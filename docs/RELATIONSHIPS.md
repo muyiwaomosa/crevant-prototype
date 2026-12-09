@@ -19,7 +19,7 @@ Nothing here opens access or changes registration. Nothing here charges, pays or
 | Events | Follows carry their source; comments record whether they were meaningful; mutes, unmutes and Support Intent are recorded, all by server triggers | INT-C01, CON-09 |
 | Integrity | Follows, Clique changes, mutes and Support Intent are idempotent and rate limited (mute 120 an hour, Support Intent 30 an hour); histories are append-only; members cannot read any of these tables directly | CON-13 |
 
-> **Approved direction, not yet implemented (founder, December 9, 2026; R3).** Decision 1 approves this Home order: unseen Clique, followed creators, reposts from followed members, then labelled recommendations (at most 1 in every 5 positions when there is enough relationship content; a labelled cold start otherwise). Every eligible post still appears; coverage stays 100%. The rows above describe current behavior until it ships. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+> **Approved direction, not yet implemented (founder, December 9, 2026, formally approved and baselined; R3).** Decision 1 approves this Home order: unseen Clique, followed creators, reposts from followed members, then labelled recommendations (at most 1 in every 5 positions when there is enough relationship content; a labelled cold start otherwise). Every eligible post still appears; coverage stays 100%. The rows above describe current behavior until it ships. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
 
 ## 2. Deliberate choices
 

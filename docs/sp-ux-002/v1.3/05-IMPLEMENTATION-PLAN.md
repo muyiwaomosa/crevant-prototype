@@ -1,6 +1,6 @@
 # D5 · Implementation and release plan (revised)
 
-SP-UX-002 v1.3. **Revised December 9, 2026** for the founder decisions and proposed final decisions ([register](00-DECISION-REGISTER.md), [final approval pack §7](06-FINAL-APPROVAL-PACK.md#7-revised-development-and-release-schedule)). Replaces the earlier five-wave, 26-day plan. The estimate of about 20.5 development days and 8 to 10 working days elapsed is accepted, subject to actual progress and dependencies. **Gate 4 remains the immediate operational priority.**
+SP-UX-002 v1.3. **Approved and baselined December 9, 2026** (founder's formal planning approval). All dates are conditional targets, not deployment authorizations. Built from the founder decisions and proposed final decisions ([register](00-DECISION-REGISTER.md), [final approval pack §7](06-FINAL-APPROVAL-PACK.md#7-revised-development-and-release-schedule)). Replaces the earlier five-wave, 26-day plan. The estimate of about 20.5 development days and 8 to 10 working days elapsed is accepted, subject to actual progress and dependencies. **Gate 4 remains the immediate operational priority.**
 
 ## Two separate authorizations (decision 10)
 
@@ -22,7 +22,7 @@ SP-UX-002 v1.3. **Revised December 9, 2026** for the founder decisions and propo
   | SP-TA-001's existing coverage and reach definitions | New measurement design |
 
 * **Work runs in parallel streams**, ordered only by real technical dependencies, instead of strict waves.
-* **Releases grouped by readiness** (R0, R1a, R1b, R2, R3), with switch-ons inside a release covered by that release's single acceptance, so you approve less often and nothing waits on an unrelated part.
+* **Releases grouped by readiness** (groundwork deployment, then Releases 1 to 4), with switch-ons inside a release covered by that release's single acceptance, so you approve less often and nothing waits on an unrelated part.
 
 ## Work streams
 
@@ -52,20 +52,20 @@ Each release is one pull request to main (or a short series), one Production dep
 
 | Release | Contents | Member-visible | Target | Founder approvals |
 |---|---|---|---|---|
-| **R0 · Groundwork** | S1 | No | December 16, after Gate 4 closes | Deployment approval |
-| **R1a · Experience** | S2 post layout and views, S3 navigation, header and profile, S6 Quick Feedback | Yes | **December 22**, only if the four conditions below hold; otherwise January 5 | Acceptance, deployment approval |
-| **R1b · Topics and interests** | S4: three topics, taxonomy tx-0.3, topic pages, My Interests, Discover | Yes | **January 5, 2027** (its groundwork finishes about December 23, too late for December acceptance) | Acceptance, deployment approval |
-| **R2 · Home recommendations** | S5. During the pilot (under 1,000 active members): on for everyone, coverage rules automatic, reach reviewed weekly. Comparison group from 1,000 active members | Yes | After R1b and a full baseline week: **from January 7** | Acceptance, deployment approval |
-| **R3 · Recognition and Champions** | S6 recognition, S7 | Yes | Only after you separately authorize publication of Rewards Rules 1.5-interim and Privacy Notice 1.4-interim and members have accepted them. Earliest **January 12** | Policy authorization, acceptance, deployment approval |
+| **Groundwork deployment** (invisible) | S1 | No | December 16, after Gate 4 closes | Deployment approval |
+| **Release 1 · Experience** | S2 post layout and views, S3 navigation, header and profile, S6 Quick Feedback | Yes | **December 22**, only if the four conditions below hold; otherwise January 5 | Acceptance, deployment approval |
+| **Release 2 · Topics, interests and publishing** | S4: three topics, taxonomy tx-0.3, topic pages, My Interests, Discover | Yes | **January 5, 2027** (its groundwork finishes about December 23, too late for December acceptance) | Acceptance, deployment approval |
+| **Release 3 · Home recommendations** | S5. During the pilot (under 1,000 active members): on for everyone, coverage rules automatic, reach reviewed weekly. Comparison group from 1,000 active members | Yes | After Release 2 and a full baseline week: **from January 7** | Acceptance, deployment approval |
+| **Release 4 · Recognition and Champions** | S6 recognition, S7 | Yes | Only after you separately authorize publication of Rewards Rules 1.5-interim and Privacy Notice 1.4-interim and members have accepted them. No date set: follows separate approval of policy publication, member re-acceptance arrangements and Production readiness | Policy authorization, acceptance, deployment approval |
 
 **December 22 conditions** (all four, checked on December 21):
 
 1. The pilot week-one review is complete.
-2. Every acceptance criterion for R1a is met.
+2. Every acceptance criterion for Release 1 is met.
 3. Production stability is confirmed (no open Gate 4 or pilot incident, error rates normal).
 4. Operational support is available over the following days.
 
-If any one fails, R1a moves to January 5 with R1b.
+If any one fails, Release 1 moves to January 5 with Release 2.
 
 ### Calendar (Toronto)
 
@@ -73,37 +73,38 @@ If any one fails, R1a moves to January 5 with R1b.
 |---|---|
 | Dec 10 to 11 | Gate 4, unchanged and first priority: openers publish, points test, final acceptance, G4-12 registration |
 | Dec 14 | Development starts, if Gate 4 has closed and you authorize development |
-| Dec 14 to 16 | S1 built and tested; R0 deployed Dec 16 (invisible); baseline measurement starts |
+| Dec 14 to 16 | S1 built and tested; groundwork deployed Dec 16 (invisible, with its own deployment approval); baseline measurement starts |
 | Dec 14 to 18 | S2, S3 and S6 Quick Feedback built in parallel |
 | About Dec 18 | Pilot week-one review |
-| Dec 18 to 21 | R1a integrated testing and rehearsal; acceptance and the four checks Dec 21 |
-| Dec 22 | R1a released, if all four conditions hold |
+| Dec 18 to 21 | Release 1 integrated testing and rehearsal; acceptance and the four checks Dec 21 |
+| Dec 22 | Release 1 released, if all four conditions hold |
 | Dec 14 to 23 | S4, S5, S6 recognition and S7 built; integrated testing |
 | Dec 24 to Jan 1 | No releases |
-| Jan 4 | R1b acceptance (and R1a, if it moved) |
-| Jan 5 | R1b released |
-| From Jan 7 | R2, after the baseline week |
-| From Jan 12 | R3, only after the policy authorizations and re-acceptance |
+| Jan 4 | Release 2 acceptance (and Release 1, if it moved) |
+| Jan 5 | Release 2 released |
+| From Jan 7 | Release 3, after the baseline week |
+| After separate policy authorization | Release 4, only after policy publication, re-acceptance arrangements and Production readiness are approved |
 
 ## Gate checklist (every release, unchanged)
 
 1. Pull request to main; all six CI checks green (App, Database, Integration, Browser, Public site, Production compatibility); no test skipped or weakened.
 2. Security review of new functions and row-level security; full regression suite green.
 3. Rehearsal on the local stand-in matching Production, with the new switches on and off.
-4. Founder acceptance against the prototype journeys for that release.
-5. Production deployment approval; migrations applied by the approved path; any founder SQL in one `do` block.
-6. Switches turned on in order; a diagnostic query confirms the expected state; the release's measures are watched for 24 hours.
-7. Implementation register entry with the evidence.
+4. Founder acceptance against the prototype journeys for that release, and a side-by-side visual comparison with the approved baseline ([baseline/](baseline/README.md)) at mobile and desktop widths. Any material deviation goes to the founder through change control.
+5. Traceability: every acceptance criterion for the release in [07-TRACEABILITY.md](07-TRACEABILITY.md) is met, with its evidence linked.
+6. Production deployment approval; migrations applied by the approved path; any founder SQL in one `do` block.
+7. Switches turned on in order; a diagnostic query confirms the expected state; the release's measures are watched for 24 hours.
+8. [Implementation register](IMPLEMENTATION-REGISTER.md) entry with the evidence.
 
 ## Rollback
 
 | Release | If something goes wrong |
 |---|---|
-| R0 | Switches are off, so nothing is visible. New tables are unused and can stay. |
-| R1a | Turn off `ux13_post_layout`, `ux13_navigation`, `ux13_layout` or `ux13_feedback`: today's card, routes and header return. No data is rewritten. |
-| R1b | Turn off `ux13_three_topics`, `ux13_my_interests` or `ux13_discover`; re-activate tx-0.2 if needed (it stays stored). No data is rewritten. |
-| R2 | Turn off `ux13_home_suggestions` (also automatic on coverage, the coverage fail-safe or confirmed reach deterioration): Home returns to relationship content only, immediately. |
-| R3 | Turn off `feedback_recognition` or `community_champions`. Awards are non-redeemable, audited rows that can be reversed by the normal reversal path with founder approval. |
+| Groundwork | Switches are off, so nothing is visible. New tables are unused and can stay. |
+| Release 1 | Turn off `ux13_post_layout`, `ux13_navigation`, `ux13_layout` or `ux13_feedback`: today's card, routes and header return. No data is rewritten. |
+| Release 2 | Turn off `ux13_three_topics`, `ux13_my_interests` or `ux13_discover`; re-activate tx-0.2 if needed (it stays stored). No data is rewritten. |
+| Release 3 | Turn off `ux13_home_suggestions` (also automatic on coverage, the coverage fail-safe or confirmed reach deterioration): Home returns to relationship content only, immediately. |
+| Release 4 | Turn off `feedback_recognition` or `community_champions`. Awards are non-redeemable, audited rows that can be reversed by the normal reversal path with founder approval. |
 
 ## Protected throughout
 

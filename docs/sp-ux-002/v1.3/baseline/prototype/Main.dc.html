@@ -1,0 +1,1533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Splitpost prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2447a6}a:hover{color:#1d3a8a}
+.hs{scrollbar-width:none}.hs::-webkit-scrollbar{display:none}
+button{-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #2447a6;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#69737f}
+@keyframes sk{0%{opacity:.55}50%{opacity:1}100%{opacity:.55}}
+.sk{animation:sk 1.2s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: {{rootW}}; height: {{rootH}}; display: flex; flex-direction: column; background: #faf7f1; font-family: Inter, system-ui, sans-serif; color: #1b2430; overflow: hidden; position: relative">
+
+<sc-if value="{{showHeader}}" hint-placeholder-val="{{true}}">
+<header style="height: 64px; flex: none; background: #2447a6; display: flex; align-items: center; gap: 8px; padding: 0 {{hdrPad}}; box-sizing: border-box; color: #faf7f1; z-index: 10">
+<div style="display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0">
+<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#faf7f1"></circle><path d="M15 1a14 14 0 0 1 0 28z" fill="#a8d9cf"></path><circle cx="15" cy="15" r="5.5" fill="#2447a6"></circle></svg>
+<span style="font: 800 19px Archivo, sans-serif; letter-spacing: -0.01em">Splitpost</span>
+</div>
+<button aria-label="Help Shape Splitpost" title="Help Shape Splitpost" onClick="{{openFeedback}}" style="width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(250,247,241,0.14); color: #faf7f1; display: grid; place-items: center; cursor: pointer; padding: 0">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M12 13.2s-3.2-1.8-3.2-3.9a1.7 1.7 0 0 1 3.2-.8 1.7 1.7 0 0 1 3.2.8c0 2.1-3.2 3.9-3.2 3.9z"></path></svg>
+</button>
+<button aria-label="Create a post" title="Create a post" onClick="{{openCompose}}" style="width: 40px; height: 40px; border-radius: 12px; border: 0; background: #faf7f1; color: #2447a6; display: grid; place-items: center; cursor: pointer; padding: 0">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+</button>
+</header>
+</sc-if>
+
+<div style="flex: 1; min-height: 0; display: flex; justify-content: center; gap: {{bodyGap}}">
+
+<sc-if value="{{isDesktop}}" hint-placeholder-val="{{false}}">
+<nav aria-label="Primary" style="width: 232px; flex: none; padding: 20px 0; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+<sc-for list="{{navItems}}" as="n" hint-placeholder-count="5">
+<button aria-current="{{n.current}}" onClick="{{n.go}}" style="height: 48px; border-radius: 14px; border: 0; background: {{n.bg}}; color: {{n.fg}}; display: flex; align-items: center; gap: 12px; padding: 0 14px; font: 600 15px Inter, sans-serif; cursor: pointer; text-align: left">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+<span>{{n.label}}</span>
+</button>
+</sc-for>
+</nav>
+</sc-if>
+
+<div style="position: relative; width: {{colW}}; flex: none; min-height: 0; overflow: hidden; background: #faf7f1">
+
+<!-- HOME (kept mounted so scroll position survives Back) -->
+<section aria-label="Home" style="position: absolute; inset: 0; overflow-y: auto; display: flex; visibility: {{dHome}}; flex-direction: column">
+<div style="padding: 10px 0 8px; border-bottom: 1px solid #e8e3d8; flex: none">
+<div class="hs" role="list" aria-label="Your Clique" style="display: flex; gap: 6px; overflow-x: auto; padding: 0 12px">
+<button onClick="{{editClique}}" style="flex: none; width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; font: 500 11px Inter, sans-serif; color: #424d5a; white-space: nowrap">
+<span style="width: 54px; height: 54px; border-radius: 999px; border: 1.5px dashed #5a7dcb; display: grid; place-items: center; color: #2447a6; box-sizing: border-box">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+</span>
+<span>Edit Clique</span>
+</button>
+<sc-for list="{{cliqueItems}}" as="c" hint-placeholder-count="4">
+<button role="listitem" aria-label="{{c.aria}}" onClick="{{c.open}}" style="flex: none; width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; font: 500 11px Inter, sans-serif; color: #262f3b; position: relative; white-space: nowrap">
+<span style="width: 54px; height: 54px; border-radius: 999px; box-sizing: border-box; border: 2.5px solid {{c.ring}}; padding: 1.5px; display: block">
+<span style="width: 46px; height: 46px; border-radius: 999px; background: {{c.bg}}; color: {{c.fg}}; display: grid; place-items: center; font: 800 15px Archivo, sans-serif">{{c.ini}}</span>
+</span>
+<sc-if value="{{c.unseen}}" hint-placeholder-val="{{true}}">
+<span aria-hidden="true" style="position: absolute; top: -2px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #2447a6; color: #faf7f1; border: 2px solid #faf7f1; font: 700 10px/14px Inter, sans-serif; text-align: center">{{c.count}}</span>
+</sc-if>
+<span>{{c.first}}</span>
+</button>
+</sc-for>
+<sc-if value="{{cliqueEmpty}}" hint-placeholder-val="{{false}}">
+<span style="align-self: center; max-width: 230px; font: 400 13px/1.4 Inter, sans-serif; color: #566271">Your Clique is the few creators you never want to miss. Add them from any profile.</span>
+</sc-if>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 12px 12px {{padB}}">
+<sc-if value="{{coldStart}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: flex-start; gap: 10px; padding: 4px 4px 0">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f5c50" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>
+<span style="font: 400 14px/1.45 Inter, sans-serif; color: #333d4a">{{coldIntro}} <button onClick="{{openInterests}}" style="border: 0; background: none; padding: 0; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer; text-decoration: underline">Personalize your feed</button></span>
+</div>
+</sc-if>
+<sc-for list="{{homeFeed}}" as="p" hint-placeholder-count="3">
+<sc-if value="{{p.dividerBefore}}" hint-placeholder-val="{{false}}">
+<div role="separator" style="display: flex; align-items: center; gap: 10px; padding: 8px 4px 0; font: 650 12px Inter, sans-serif; color: #1f5c50"><span>{{p.dividerText}}</span><span style="flex: 1; height: 1px; background: #d6cfc1"></span></div>
+</sc-if>
+<dc-import name="Post" post="{{p}}" hint-size="100%,520px"></dc-import>
+</sc-for>
+<div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 22px 20px 8px">
+<span style="width: 44px; height: 44px; border-radius: 999px; background: #e7f4f1; color: #1f5c50; display: grid; place-items: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+</span>
+<span style="font: 800 17px Archivo, sans-serif; color: #12255a">{{endTitle}}</span>
+<span style="font-size: 13px; line-height: 1.5; color: #566271; max-width: 280px">{{endText}}</span>
+<button onClick="{{goDiscover}}" style="margin-top: 4px; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid #b8c8ec; background: #ffffff; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">Explore Discover</button>
+</div>
+</div>
+</section>
+
+<!-- DISCOVER (kept mounted) -->
+<section aria-label="Discover" style="position: absolute; inset: 0; overflow-y: auto; display: flex; visibility: {{dDiscover}}; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="padding: 14px 14px 0; display: flex; flex-direction: column; gap: 12px">
+<button onClick="{{openSearch}}" style="height: 46px; border-radius: 999px; border: 1px solid #d6cfc1; background: #ffffff; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: #566271; font: 400 15px Inter, sans-serif; cursor: text; text-align: left">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3"></path></svg>
+<span>Search creators, topics and posts</span>
+</button>
+<button onClick="{{openInterests}}" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #e7f4f1; border: 0; text-align: left; cursor: pointer; color: #1f5c50">
+<span style="width: 40px; height: 40px; flex: none; border-radius: 999px; background: #a8d9cf; display: grid; place-items: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v5M16.5 18.5h5"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 15px Inter, sans-serif">Personalize your feed</span>
+<span style="font: 400 13px Inter, sans-serif">Choose the things you love to see more of.</span>
+</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+</button>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 6px 6px 14px">
+<h2 style="margin: 0; font: 800 20px Archivo, sans-serif; color: #12255a">Explore Topics</h2>
+<button onClick="{{seeAllTopics}}" style="min-height: 44px; padding: 0 8px; border: 0; background: none; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">See all</button>
+</div>
+<div class="hs" style="flex: none; display: flex; gap: 10px; overflow-x: auto; padding: 0 14px 4px; scroll-padding: 14px; scroll-snap-type: x mandatory">
+<sc-for list="{{topicTiles}}" as="t" hint-placeholder-count="5">
+<button onClick="{{t.open}}" style="flex: none; width: 140px; height: 84px; border-radius: 18px; border: 0; background: {{t.bg}}; color: {{t.fg}}; text-align: left; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; scroll-snap-align: start">
+<span style="font: 800 15px/1.15 Archivo, sans-serif">{{t.label}}</span>
+<span style="font: 600 11px Inter, sans-serif">{{t.n}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 6px 6px 14px">
+<h2 style="margin: 0; font: 800 20px Archivo, sans-serif; color: #12255a">Popular Posts</h2>
+<button onClick="{{seeAllPopular}}" style="min-height: 44px; padding: 0 8px; border: 0; background: none; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">See all</button>
+</div>
+<div class="hs" style="flex: none; display: flex; gap: 10px; overflow-x: auto; padding: 0 14px 4px; scroll-padding: 14px; scroll-snap-type: x mandatory">
+<sc-for list="{{popularPreviews}}" as="p" hint-placeholder-count="3">
+<div style="flex: none; width: 236px; scroll-snap-align: start">
+<dc-import name="Post" post="{{p}}" variant="preview" hint-size="236px,318px"></dc-import>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 6px 6px 14px">
+<h2 style="margin: 0; font: 800 20px Archivo, sans-serif; color: #12255a">Creators to Discover</h2>
+<button onClick="{{seeAllCreators}}" style="min-height: 44px; padding: 0 8px; border: 0; background: none; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">See all</button>
+</div>
+<div class="hs" style="flex: none; display: flex; gap: 10px; overflow-x: auto; padding: 0 14px 4px; scroll-padding: 14px; scroll-snap-type: x mandatory">
+<sc-for list="{{creatorCards}}" as="c" hint-placeholder-count="3">
+<div style="flex: none; width: 152px; box-sizing: border-box; background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; scroll-snap-align: start; min-height: 228px">
+<button aria-label="{{c.aria}}" onClick="{{c.open}}" style="width: 60px; height: 60px; border-radius: 999px; border: 0; padding: 0; background: {{c.bg}}; color: {{c.fg}}; font: 800 19px Archivo, sans-serif; cursor: pointer; margin-bottom: 4px">{{c.ini}}</button>
+<span style="font: 650 14px Inter, sans-serif; color: #1b2430; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span>
+<span style="font: 400 12px Inter, sans-serif; color: #566271">{{c.topic}}</span>
+<span style="font: 600 11px Inter, sans-serif; color: {{c.metaFg}}; background: {{c.metaBg}}; border-radius: 999px; padding: 2px 8px">{{c.meta}}</span>
+<button aria-pressed="{{c.following}}" onClick="{{c.follow}}" style="margin-top: auto; width: 100%; min-height: 40px; border-radius: 999px; border: 1px solid {{c.fBorder}}; background: {{c.fBg}}; color: {{c.fFg}}; font: 650 13px Inter, sans-serif; cursor: pointer">{{c.fLabel}}</button>
+</div>
+</sc-for>
+</div>
+<span style="display: block; padding: 8px 14px 0; font: 400 12px Inter, sans-serif; color: #566271">New creators appear here every week, not only the most followed.</span>
+</section>
+
+<!-- SEE ALL (kept mounted while in the stack) -->
+<section aria-label="{{seeTitle}}" style="position: absolute; inset: 0; overflow-y: auto; display: flex; visibility: {{dSeeAll}}; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<h1 style="margin: 0; font: 800 19px Archivo, sans-serif; color: #12255a">{{seeTitle}}</h1>
+</div>
+<sc-if value="{{seeTopics}}" hint-placeholder-val="{{false}}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px">
+<sc-for list="{{topicTiles}}" as="t" hint-placeholder-count="6">
+<button onClick="{{t.open}}" style="height: 92px; border-radius: 18px; border: 0; background: {{t.bg}}; color: {{t.fg}}; text-align: left; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer">
+<span style="font: 800 16px/1.15 Archivo, sans-serif">{{t.label}}</span>
+<span style="font: 600 12px Inter, sans-serif">{{t.n}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{seePopular}}" hint-placeholder-val="{{false}}">
+<div class="hs" role="group" aria-label="Filter posts" style="display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px 4px">
+<sc-for list="{{popFilters}}" as="c" hint-placeholder-count="4">
+<button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid {{c.border}}; background: {{c.bg}}; color: {{c.fg}}; font: 600 13px Inter, sans-serif; cursor: pointer">{{c.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{loading}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 12px">
+<div class="sk" aria-label="Loading posts" style="height: 300px; border-radius: 22px; background: #ece7dc"></div>
+<div class="sk" style="height: 300px; border-radius: 22px; background: #ece7dc"></div>
+</div>
+</sc-if>
+<sc-if value="{{notLoading}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 12px">
+<sc-for list="{{popularFull}}" as="p" hint-placeholder-count="2">
+<dc-import name="Post" post="{{p}}" hint-size="100%,520px"></dc-import>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{seeCreators}}" hint-placeholder-val="{{false}}">
+<div class="hs" role="group" aria-label="Filter creators" style="display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px 4px">
+<sc-for list="{{creatorFilters}}" as="c" hint-placeholder-count="3">
+<button aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid {{c.border}}; background: {{c.bg}}; color: {{c.fg}}; font: 600 13px Inter, sans-serif; cursor: pointer">{{c.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; padding: 6px 14px">
+<sc-for list="{{creatorRows}}" as="c" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #ece7dc">
+<button aria-label="{{c.aria}}" onClick="{{c.open}}" style="width: 48px; height: 48px; flex: none; border-radius: 999px; border: 0; padding: 0; background: {{c.bg}}; color: {{c.fg}}; font: 800 16px Archivo, sans-serif; cursor: pointer">{{c.ini}}</button>
+<button onClick="{{c.open}}" style="flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 15px Inter, sans-serif; color: #1b2430">{{c.name}}</span>
+<span style="font: 400 13px Inter, sans-serif; color: #566271">@{{c.handle}} · {{c.topic}}</span>
+<span style="align-self: flex-start; font: 600 11px Inter, sans-serif; color: {{c.metaFg}}; background: {{c.metaBg}}; border-radius: 999px; padding: 2px 8px">{{c.meta}}</span>
+</button>
+<button aria-pressed="{{c.following}}" onClick="{{c.follow}}" style="flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid {{c.fBorder}}; background: {{c.fBg}}; color: {{c.fFg}}; font: 650 13px Inter, sans-serif; cursor: pointer">{{c.fLabel}}</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</section>
+
+<!-- SEARCH (kept mounted while in the stack, so the query and results survive Back) -->
+<section aria-label="Search" style="position: absolute; inset: 0; overflow-y: auto; display: flex; visibility: {{dSearch}}; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: sticky; top: 0; z-index: 5; height: 60px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; flex: none; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search Splitpost</label>
+<input id="q" type="search" value="{{query}}" onChange="{{onQuery}}" placeholder="Search creators, topics and posts" style="flex: 1; min-width: 0; height: 42px; border-radius: 999px; border: 1px solid #d6cfc1; background: #ffffff; padding: 0 16px; font: 400 15px Inter, sans-serif; color: #1b2430; box-sizing: border-box">
+</div>
+<sc-if value="{{noQuery}}" hint-placeholder-val="{{true}}">
+<div style="padding: 16px 14px; display: flex; flex-direction: column; gap: 10px">
+<span style="font: 650 13px Inter, sans-serif; color: #424d5a">Try</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{searchSuggestions}}" as="s" hint-placeholder-count="4">
+<button onClick="{{s.pick}}" style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #d6cfc1; background: #ffffff; color: #333d4a; font: 500 13px Inter, sans-serif; cursor: pointer">{{s.label}}</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{hasQuery}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{noResults}}" hint-placeholder-val="{{false}}">
+<div style="padding: 48px 28px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center">
+<span style="font: 800 17px Archivo, sans-serif; color: #12255a">No results for "{{query}}"</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #566271">Try a topic like Football (Soccer) or Gospel, or a creator's name.</span>
+</div>
+</sc-if>
+<sc-if value="{{hasCreatorResults}}" hint-placeholder-val="{{false}}">
+<h2 style="margin: 0; padding: 16px 14px 4px; font: 800 17px Archivo, sans-serif; color: #12255a">Creators</h2>
+<div style="display: flex; flex-direction: column; padding: 0 14px">
+<sc-for list="{{creatorResults}}" as="c" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 0">
+<button aria-label="{{c.aria}}" onClick="{{c.open}}" style="width: 44px; height: 44px; flex: none; border-radius: 999px; border: 0; padding: 0; background: {{c.bg}}; color: {{c.fg}}; font: 800 15px Archivo, sans-serif; cursor: pointer">{{c.ini}}</button>
+<button onClick="{{c.open}}" style="flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 15px Inter, sans-serif; color: #1b2430">{{c.name}}</span>
+<span style="font: 400 13px Inter, sans-serif; color: #566271">@{{c.handle}} · {{c.topic}}</span>
+</button>
+<button aria-pressed="{{c.following}}" onClick="{{c.follow}}" style="flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid {{c.fBorder}}; background: {{c.fBg}}; color: {{c.fFg}}; font: 650 13px Inter, sans-serif; cursor: pointer">{{c.fLabel}}</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{hasTopicResults}}" hint-placeholder-val="{{false}}">
+<h2 style="margin: 0; padding: 16px 14px 8px; font: 800 17px Archivo, sans-serif; color: #12255a">Topics</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px">
+<sc-for list="{{topicResults}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.open}}" style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: #e5ede9; color: #1f5c50; font: 600 13px Inter, sans-serif; cursor: pointer">{{t.label}}<span style="font-weight: 400"> · {{t.parent}}</span></button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{hasPostResults}}" hint-placeholder-val="{{false}}">
+<h2 style="margin: 0; padding: 18px 14px 8px; font: 800 17px Archivo, sans-serif; color: #12255a">Posts</h2>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px">
+<sc-for list="{{postResults}}" as="p" hint-placeholder-count="1">
+<dc-import name="Post" post="{{p}}" hint-size="100%,520px"></dc-import>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+</section>
+
+<!-- TOPIC: a category or a subcategory -->
+<sc-if value="{{isTopic}}" hint-placeholder-val="{{false}}">
+<section aria-label="{{tp.title}}" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<h1 style="margin: 0; font: 800 19px Archivo, sans-serif; color: #12255a">{{tp.title}}</h1>
+</div>
+<div style="padding: 14px 14px 4px; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{tp.isSub}}" hint-placeholder-val="{{false}}">
+<button onClick="{{tp.openParent}}" style="align-self: flex-start; min-height: 32px; border: 0; background: none; padding: 0; color: #2447a6; font: 600 13px Inter, sans-serif; cursor: pointer">Part of {{tp.parent}}</button>
+</sc-if>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #424d5a">{{tp.blurb}}</span>
+<button aria-pressed="{{tp.inInterests}}" onClick="{{tp.toggleInterest}}" style="align-self: flex-start; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid {{tp.iBorder}}; background: {{tp.iBg}}; color: {{tp.iFg}}; font: 650 14px Inter, sans-serif; cursor: pointer">{{tp.iLabel}}</button>
+</div>
+<sc-if value="{{tp.isCat}}" hint-placeholder-val="{{true}}">
+<div class="hs" style="flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 8px 14px 6px">
+<sc-for list="{{tp.subs}}" as="s" hint-placeholder-count="5">
+<button onClick="{{s.open}}" style="flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #d6cfc1; background: #ffffff; color: #333d4a; font: 600 13px Inter, sans-serif; cursor: pointer">{{s.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{loading}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 12px">
+<div class="sk" aria-label="Loading posts" style="height: 300px; border-radius: 22px; background: #ece7dc"></div>
+<div class="sk" style="height: 200px; border-radius: 22px; background: #ece7dc"></div>
+</div>
+</sc-if>
+<sc-if value="{{notLoading}}" hint-placeholder-val="{{true}}">
+<sc-if value="{{tp.empty}}" hint-placeholder-val="{{false}}">
+<div style="margin: 18px 14px; padding: 28px 20px; border-radius: 22px; border: 1px dashed #d6cfc1; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center">
+<span style="font: 800 17px Archivo, sans-serif; color: #12255a">No posts in {{tp.title}} yet</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #566271">Be the first to post about it.</span>
+<button onClick="{{openCompose}}" style="margin-top: 6px; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #2447a6; color: #faf7f1; font: 650 14px Inter, sans-serif; cursor: pointer">Create a post</button>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 12px">
+<sc-for list="{{tp.posts}}" as="p" hint-placeholder-count="2">
+<dc-import name="Post" post="{{p}}" hint-size="100%,520px"></dc-import>
+</sc-for>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<!-- PROFILE: creator, member or your own -->
+<sc-if value="{{isProfile}}" hint-placeholder-val="{{false}}">
+<section aria-label="{{pr.name}}" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: relative; flex: none; width: 100%; aspect-ratio: {{coverRatio}}; background: {{pr.c0}}; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; right: -8%; top: -30%; width: 62%; aspect-ratio: 1; border-radius: 50%; background: {{pr.c1}}"></div>
+<div aria-hidden="true" style="position: absolute; left: 6%; bottom: -22%; width: 46%; aspect-ratio: 1; border-radius: 50%; background: {{pr.c2}}"></div>
+<sc-if value="{{pr.canBack}}" hint-placeholder-val="{{true}}">
+<button aria-label="Back" onClick="{{back}}" style="position: absolute; top: 12px; left: 12px; width: 40px; height: 40px; border-radius: 999px; border: 0; background: rgba(18,37,90,0.6); color: #faf7f1; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+</sc-if>
+<sc-if value="{{pr.isOwner}}" hint-placeholder-val="{{false}}">
+<button onClick="{{changeCover}}" style="position: absolute; right: 12px; bottom: 12px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: rgba(18,37,90,0.62); color: #faf7f1; display: flex; align-items: center; gap: 6px; font: 600 13px Inter, sans-serif; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>
+Change cover
+</button>
+</sc-if>
+</div>
+<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 10px; position: relative">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: -54px">
+<div role="img" aria-label="{{pr.picAria}}" style="width: 108px; height: 108px; flex: none; border-radius: 999px; box-sizing: border-box; border: 4px solid #faf7f1; background: {{pr.av0}}; color: {{pr.av1}}; display: grid; place-items: center; font: 800 34px Archivo, sans-serif">{{pr.ini}}</div>
+<div style="display: flex; gap: 8px; padding-bottom: 6px">
+<sc-if value="{{pr.isOwner}}" hint-placeholder-val="{{false}}">
+<button onClick="{{editProfile}}" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #b8c8ec; background: #ffffff; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">Edit profile</button>
+</sc-if>
+<sc-if value="{{pr.notOwner}}" hint-placeholder-val="{{true}}">
+<button aria-pressed="{{pr.following}}" onClick="{{pr.follow}}" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid {{pr.fBorder}}; background: {{pr.fBg}}; color: {{pr.fFg}}; font: 650 14px Inter, sans-serif; cursor: pointer">{{pr.fLabel}}</button>
+<sc-if value="{{pr.creator}}" hint-placeholder-val="{{true}}">
+<button aria-pressed="{{pr.inClique}}" onClick="{{pr.clique}}" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid {{pr.cBorder}}; background: {{pr.cBg}}; color: {{pr.cFg}}; font: 650 14px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; gap: 6px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg>
+{{pr.cLabel}}
+</button>
+</sc-if>
+</sc-if>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<h1 style="margin: 0; font: 800 26px/1.15 Archivo, sans-serif; color: #12255a">{{pr.name}}</h1>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font: 400 14px Inter, sans-serif; color: #566271">@{{pr.handle}}</span>
+<sc-if value="{{pr.hasRel}}" hint-placeholder-val="{{true}}">
+<span style="font: 600 11px Inter, sans-serif; color: {{pr.relFg}}; background: {{pr.relBg}}; border-radius: 999px; padding: 2px 8px">{{pr.rel}}</span>
+</sc-if>
+</div>
+</div>
+<p style="margin: 0; font: 400 15px/1.5 Inter, sans-serif; color: #262f3b">{{pr.bio}}</p>
+<sc-if value="{{pr.hasTopics}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{pr.topics}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.open}}" style="min-height: 30px; padding: 0 11px; border-radius: 999px; border: 0; background: #e5ede9; color: #1f5c50; font: 600 12px Inter, sans-serif; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; gap: 20px; padding: 4px 0 2px">
+<sc-for list="{{pr.stats}}" as="s" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column">
+<span style="font: 800 17px Archivo, sans-serif; color: #1b2430">{{s.n}}</span>
+<span style="font: 400 12px Inter, sans-serif; color: #566271">{{s.label}}</span>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{pr.isOwner}}" hint-placeholder-val="{{false}}">
+<div style="border-radius: 18px; background: #ffffff; border: 1px solid #ece7dc; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 6px; padding: 10px 14px 4px; font: 600 12px Inter, sans-serif; color: #566271">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+Only you can see this
+</div>
+<sc-for list="{{ownerLinks}}" as="o" hint-placeholder-count="4">
+<button onClick="{{o.go}}" style="width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border: 0; border-top: 1px solid #ece7dc; background: none; font: 500 15px Inter, sans-serif; color: #1b2430; cursor: pointer; text-align: left">
+<span>{{o.label}}</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#69737f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<div role="tablist" aria-label="Profile content" style="display: flex; margin-top: 12px; border-bottom: 1px solid #e8e3d8; padding: 0 16px; gap: 24px">
+<sc-for list="{{pr.tabs}}" as="t" hint-placeholder-count="2">
+<button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="min-height: 46px; padding: 0 2px; border: 0; border-bottom: 2.5px solid {{t.line}}; margin-bottom: -1px; background: none; color: {{t.fg}}; font: 650 15px Inter, sans-serif; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{pr.empty}}" hint-placeholder-val="{{false}}">
+<div style="margin: 18px 14px; padding: 28px 20px; border-radius: 22px; border: 1px dashed #d6cfc1; text-align: center; display: flex; flex-direction: column; gap: 6px">
+<span style="font: 800 17px Archivo, sans-serif; color: #12255a">{{pr.emptyTitle}}</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #566271">{{pr.emptyText}}</span>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 12px">
+<sc-for list="{{pr.posts}}" as="p" hint-placeholder-count="2">
+<dc-import name="Post" post="{{p}}" hint-size="100%,520px"></dc-import>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<!-- POST DETAIL -->
+<sc-if value="{{isPost}}" hint-placeholder-val="{{false}}">
+<section aria-label="Post" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<h1 style="margin: 0; font: 800 19px Archivo, sans-serif; color: #12255a">Post</h1>
+</div>
+<div style="padding: 12px">
+<sc-for list="{{detailPost}}" as="p" hint-placeholder-count="1">
+<dc-import name="Post" post="{{p}}" hint-size="100%,520px"></dc-import>
+</sc-for>
+</div>
+<h2 style="margin: 0; padding: 6px 16px 4px; font: 800 17px Archivo, sans-serif; color: #12255a">Comments</h2>
+<sc-for list="{{comments}}" as="c" hint-placeholder-count="2">
+<div style="display: flex; gap: 10px; padding: 10px 16px">
+<span aria-hidden="true" style="width: 34px; height: 34px; flex: none; border-radius: 999px; background: {{c.bg}}; color: {{c.fg}}; display: grid; place-items: center; font: 800 12px Archivo, sans-serif">{{c.ini}}</span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 13px Inter, sans-serif; color: #1b2430">{{c.name}} <span style="font-weight: 400; color: #566271">· {{c.time}}</span></span>
+<span style="font: 400 14px/1.45 Inter, sans-serif; color: #262f3b">{{c.text}}</span>
+</div>
+</div>
+</sc-for>
+</section>
+</sc-if>
+
+<!-- COMPOSER: one composer, format decided by what you add -->
+<sc-if value="{{isCompose}}" hint-placeholder-val="{{false}}">
+<section aria-label="Create a post" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; background: #faf7f1">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button onClick="{{back}}" style="min-height: 44px; padding: 0 10px; border: 0; background: none; color: #333d4a; font: 600 15px Inter, sans-serif; cursor: pointer">Cancel</button>
+<h1 style="margin: 0; font: 800 17px Archivo, sans-serif; color: #12255a">New post</h1>
+<button onClick="{{publish}}" aria-disabled="{{cp.cantPublish}}" style="min-height: 38px; padding: 0 18px; border-radius: 999px; border: 0; background: {{cp.pubBg}}; color: {{cp.pubFg}}; font: 650 14px Inter, sans-serif; cursor: pointer">Publish</button>
+</div>
+<div style="padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 999px; background: #2447a6; color: #faf7f1; display: grid; place-items: center; font: 800 14px Archivo, sans-serif">JL</span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 15px Inter, sans-serif">Jordan Lee</span>
+<span style="font: 500 12px Inter, sans-serif; color: #1f5c50">{{cp.format}} · set automatically</span>
+</div>
+</div>
+<sc-if value="{{cp.hasMedia}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; width: 100%; aspect-ratio: {{cp.ratio}}; border-radius: 16px; overflow: hidden; background: #f6b888">
+<div aria-hidden="true" style="position: absolute; left: 52%; top: 14%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: #94481a"></div>
+<div aria-hidden="true" style="position: absolute; left: 8%; bottom: 0; width: 58%; height: 40%; border-radius: 18px 18px 0 0; background: #fde6d3"></div>
+<sc-if value="{{cp.isVideo}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 999px; background: rgba(18,37,90,0.6); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="#faf7f1" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg></span>
+</sc-if>
+<button onClick="{{removeMedia}}" style="position: absolute; left: 10px; top: 10px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: rgba(18,37,90,0.66); color: #faf7f1; font: 600 13px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; gap: 4px">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+Remove
+</button>
+</div>
+</sc-if>
+<label for="cap" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">{{cp.capLabel}}</label>
+<textarea id="cap" value="{{composeText}}" onChange="{{onCompose}}" placeholder="{{cp.placeholder}}" rows="4" style="width: 100%; box-sizing: border-box; min-height: 108px; resize: none; border-radius: 16px; border: 1px solid #d6cfc1; background: #ffffff; padding: 12px 14px; font: 400 16px/1.5 Inter, sans-serif; color: #1b2430"></textarea>
+<sc-if value="{{cp.noMedia}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; gap: 10px">
+<button onClick="{{addPhoto}}" style="flex: 1; min-height: 48px; border-radius: 14px; border: 1px dashed #8aa4dd; background: #eef2fb; color: #1d3a8a; display: flex; align-items: center; justify-content: center; gap: 8px; font: 650 14px Inter, sans-serif; cursor: pointer">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM21 15l-3.1-3.1a2 2 0 0 0-2.8 0L6 21"></path></svg>
+Add photo
+</button>
+<button onClick="{{addVideo}}" style="flex: 1; min-height: 48px; border-radius: 14px; border: 1px dashed #8aa4dd; background: #eef2fb; color: #1d3a8a; display: flex; align-items: center; justify-content: center; gap: 8px; font: 650 14px Inter, sans-serif; cursor: pointer">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 13l5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"></path></svg>
+Add video
+</button>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font: 650 15px Inter, sans-serif">Topics</span>
+<span style="font: 500 12px Inter, sans-serif; color: #566271">{{cp.count}} of 3</span>
+</div>
+<span style="font: 400 13px/1.45 Inter, sans-serif; color: #566271">Choosing a subcategory adds its category for you, without using up a topic.</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{cp.topics}}" as="t" hint-placeholder-count="1">
+<button aria-label="{{t.aria}}" onClick="{{t.remove}}" style="min-height: 34px; padding: 0 8px 0 12px; border-radius: 999px; border: 0; background: #e5ede9; color: #1f5c50; font: 600 13px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; gap: 4px">{{t.label}}
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+</button>
+</sc-for>
+<sc-if value="{{cp.canAdd}}" hint-placeholder-val="{{true}}">
+<button onClick="{{togglePicker}}" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px dashed #5a7dcb; background: #ffffff; color: #2447a6; font: 600 13px Inter, sans-serif; cursor: pointer">+ Add topic</button>
+</sc-if>
+</div>
+<sc-if value="{{cp.hasImplied}}" hint-placeholder-val="{{false}}">
+<span style="font: 400 12px Inter, sans-serif; color: #424d5a">Also listed under {{cp.implied}}</span>
+</sc-if>
+<sc-if value="{{cp.full}}" hint-placeholder-val="{{false}}">
+<span role="status" style="font: 500 12px Inter, sans-serif; color: #94481a">That's 3 topics, the most a post can have. Remove one to choose another.</span>
+</sc-if>
+<sc-if value="{{cp.picker}}" hint-placeholder-val="{{false}}">
+<div style="border-radius: 16px; border: 1px solid #d6cfc1; background: #ffffff; padding: 10px; display: flex; flex-direction: column; gap: 8px">
+<label for="tq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Find a topic</label>
+<input id="tq" value="{{topicQuery}}" onChange="{{onTopicQuery}}" placeholder="Find a topic, like Football (Soccer) or Gospel" style="height: 40px; border-radius: 10px; border: 1px solid #d6cfc1; padding: 0 12px; font: 400 15px Inter, sans-serif; box-sizing: border-box">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{cp.options}}" as="o" hint-placeholder-count="6">
+<button onClick="{{o.pick}}" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #d6cfc1; background: #faf7f1; color: #262f3b; font: 500 13px Inter, sans-serif; cursor: pointer">{{o.label}} <span style="color: #566271">· {{o.parent}}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: #f4f1ea; font: 400 12px/1.5 Inter, sans-serif; color: #424d5a">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+<span>Photos up to 25 MB, videos up to 5 minutes. Every post goes through the same checks as today before it's published.</span>
+</div>
+</div>
+</section>
+</sc-if>
+
+<!-- MY INTERESTS: one screen -->
+<sc-if value="{{isInterests}}" hint-placeholder-val="{{false}}">
+<section aria-label="My Interests" style="position: absolute; inset: 0; display: flex; flex-direction: column; background: #faf7f1">
+<div style="height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<span style="font: 650 15px Inter, sans-serif; color: #424d5a">Personalize your feed</span>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font: 800 26px Archivo, sans-serif; color: #12255a">My Interests</h1>
+<span style="font: 400 15px Inter, sans-serif; color: #424d5a">Choose the things you love to see more of.</span>
+</div>
+<div style="position: relative">
+<label for="iq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search interests</label>
+<input id="iq" type="search" value="{{intQuery}}" onChange="{{onIntQuery}}" placeholder="Search interests" style="width: 100%; box-sizing: border-box; height: 44px; border-radius: 999px; border: 1px solid #d6cfc1; background: #ffffff; padding: 0 16px; font: 400 15px Inter, sans-serif; color: #1b2430">
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font: 650 13px Inter, sans-serif; color: #424d5a">Selected · {{mi.count}}</span>
+<sc-if value="{{mi.none}}" hint-placeholder-val="{{false}}">
+<span style="font: 400 14px Inter, sans-serif; color: #566271">Nothing selected yet. Pick a few below and your feed will follow.</span>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{mi.selected}}" as="s" hint-placeholder-count="4">
+<button aria-label="{{s.aria}}" onClick="{{s.remove}}" style="min-height: 34px; padding: 0 8px 0 12px; border-radius: 999px; border: 0; background: #2447a6; color: #faf7f1; font: 600 13px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; gap: 4px">{{s.label}}
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+</button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{mi.searching}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font: 650 13px Inter, sans-serif; color: #424d5a">Results</span>
+<sc-if value="{{mi.noResults}}" hint-placeholder-val="{{false}}">
+<span style="font: 400 14px Inter, sans-serif; color: #566271">Nothing matches "{{intQuery}}". Try a broader word, like Music.</span>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{mi.results}}" as="o" hint-placeholder-count="4">
+<button aria-pressed="{{o.on}}" onClick="{{o.toggle}}" style="min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: 600 13px Inter, sans-serif; cursor: pointer">{{o.label}} <span style="font-weight: 400">· {{o.parent}}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{mi.browsing}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; border-radius: 18px; background: #ffffff; border: 1px solid #ece7dc; overflow: hidden">
+<sc-for list="{{mi.cats}}" as="c" hint-placeholder-count="6">
+<div style="border-top: 1px solid #ece7dc">
+<button aria-expanded="{{c.open}}" onClick="{{c.toggleOpen}}" style="width: 100%; min-height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 0; background: none; cursor: pointer; text-align: left">
+<span style="flex: 1; font: 600 15px Inter, sans-serif; color: #1b2430">{{c.label}}</span>
+<sc-if value="{{c.sensitive}}" hint-placeholder-val="{{false}}">
+<span style="font: 600 11px Inter, sans-serif; color: #424d5a; background: #f4f1ea; border-radius: 999px; padding: 2px 8px">Sensitive</span>
+</sc-if>
+<span style="font: 600 12px Inter, sans-serif; color: #2447a6">{{c.sel}}</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#69737f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{c.rot}})"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{c.open}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 14px 14px">
+<sc-for list="{{c.chips}}" as="o" hint-placeholder-count="6">
+<button aria-pressed="{{o.on}}" onClick="{{o.toggle}}" style="min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: 600 13px Inter, sans-serif; cursor: pointer">{{o.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #ffffff; border: 1px solid #ece7dc">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span id="sugl" style="font: 600 15px Inter, sans-serif">Suggested posts on Home</span>
+<span style="font: 400 13px/1.4 Inter, sans-serif; color: #566271">A few posts picked from your interests, always labelled. Posts from people you follow come first.</span>
+</span>
+<button role="switch" aria-checked="{{suggestOn}}" aria-labelledby="sugl" onClick="{{toggleSuggest}}" style="width: 50px; height: 30px; flex: none; border-radius: 999px; border: 0; padding: 3px; background: {{swBg}}; cursor: pointer; display: flex; justify-content: {{swJustify}}">
+<span style="width: 24px; height: 24px; border-radius: 999px; background: #ffffff; box-shadow: 0 1px 2px rgb(23 47 112/.25)"></span>
+</button>
+</div>
+<span style="display: flex; gap: 6px; align-items: flex-start; font: 400 12px/1.5 Inter, sans-serif; color: #566271">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+Your interests are private. They shape your feed and are never shown on your profile.
+</span>
+</div>
+<div style="flex: none; padding: 10px 16px 16px; border-top: 1px solid #e8e3d8; background: #faf7f1">
+<button onClick="{{back}}" style="width: 100%; min-height: 48px; border-radius: 999px; border: 0; background: #2447a6; color: #faf7f1; font: 650 16px Inter, sans-serif; cursor: pointer">Done</button>
+</div>
+</section>
+</sc-if>
+
+<!-- SETTINGS -->
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{false}}">
+<section aria-label="Settings" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<h1 style="margin: 0; font: 800 19px Archivo, sans-serif; color: #12255a">Settings</h1>
+</div>
+<div style="margin: 14px; border-radius: 18px; background: #ffffff; border: 1px solid #ece7dc; overflow: hidden">
+<sc-for list="{{settingsRows}}" as="r" hint-placeholder-count="5">
+<button onClick="{{r.go}}" style="width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 0; border-top: {{r.border}}; background: none; cursor: pointer; text-align: left">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 600 15px Inter, sans-serif; color: #1b2430">{{r.label}}</span>
+<span style="font: 400 13px Inter, sans-serif; color: #566271">{{r.sub}}</span>
+</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#69737f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+</button>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<!-- HELP SHAPE SPLITPOST -->
+<sc-if value="{{isFeedback}}" hint-placeholder-val="{{false}}">
+<section aria-label="Help Shape Splitpost" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; background: #faf7f1">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<h1 style="margin: 0; font: 800 19px Archivo, sans-serif; color: #12255a">Help Shape Splitpost</h1>
+</div>
+<sc-if value="{{fbForm}}" hint-placeholder-val="{{true}}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<span style="font: 400 15px/1.5 Inter, sans-serif; color: #333d4a">Tell us what would make Splitpost better. The team reads every message.</span>
+<div role="radiogroup" aria-label="What kind of feedback?" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{fbTypes}}" as="t" hint-placeholder-count="4">
+<button role="radio" aria-checked="{{t.on}}" onClick="{{t.pick}}" style="min-height: 76px; border-radius: 16px; border: 1.5px solid {{t.border}}; background: {{t.bg}}; padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; cursor: pointer; text-align: left; color: {{t.fg}}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+<span style="font: 650 14px Inter, sans-serif">{{t.label}}</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="fbt" style="font: 650 14px Inter, sans-serif">Your message</label>
+<textarea id="fbt" value="{{fbText}}" onChange="{{onFb}}" rows="5" placeholder="{{fbPlaceholder}}" aria-invalid="{{fbInvalid}}" aria-describedby="fbe" style="width: 100%; box-sizing: border-box; min-height: 120px; resize: none; border-radius: 14px; border: 1px solid {{fbBorder}}; background: #ffffff; padding: 12px 14px; font: 400 15px/1.5 Inter, sans-serif; color: #1b2430"></textarea>
+<span id="fbe" role="alert" style="font: 500 13px Inter, sans-serif; color: #b3261e">{{fbError}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: #ffffff; border: 1px solid #ece7dc; font: 400 13px/1.5 Inter, sans-serif; color: #424d5a">
+<span>Only the Splitpost team can see your feedback.</span>
+<span>If your idea becomes a verified improvement, you may be recognised with 50 Connection Points. These are recognition points: they count your contribution and can't be redeemed. Nothing is given just for sending feedback.</span>
+</div>
+<button onClick="{{sendFb}}" style="min-height: 48px; border-radius: 999px; border: 0; background: #2447a6; color: #faf7f1; font: 650 16px Inter, sans-serif; cursor: pointer">Send feedback</button>
+<button onClick="{{openMyFb}}" style="min-height: 44px; border: 0; background: none; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">See my feedback</button>
+</div>
+</sc-if>
+<sc-if value="{{fbSent}}" hint-placeholder-val="{{false}}">
+<div role="status" style="padding: 40px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px">
+<span style="width: 56px; height: 56px; border-radius: 999px; background: #e7f4f1; color: #1f5c50; display: grid; place-items: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+</span>
+<span style="font: 800 20px Archivo, sans-serif; color: #12255a">Thanks, Jordan. We've got it.</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #424d5a; max-width: 300px">{{fbSentText}}</span>
+<button onClick="{{openMyFb}}" style="margin-top: 6px; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #2447a6; color: #faf7f1; font: 650 15px Inter, sans-serif; cursor: pointer">Track it in My feedback</button>
+<button onClick="{{fbAnother}}" style="min-height: 44px; border: 0; background: none; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">Send something else</button>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<!-- MY FEEDBACK -->
+<sc-if value="{{isMyFb}}" hint-placeholder-val="{{false}}">
+<section aria-label="My feedback" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<h1 style="margin: 0; font: 800 19px Archivo, sans-serif; color: #12255a">My feedback</h1>
+</div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{fbItems}}" as="f" hint-placeholder-count="3">
+<div style="background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font: 600 11px Inter, sans-serif; color: #566271; text-transform: uppercase; letter-spacing: 0.04em">{{f.type}} · {{f.date}}</span>
+<span style="font: 650 15px/1.35 Inter, sans-serif; color: #1b2430">{{f.title}}</span>
+</div>
+<span style="flex: none; font: 650 12px Inter, sans-serif; color: {{f.fg}}; background: {{f.bg}}; border-radius: 999px; padding: 4px 10px">{{f.status}}</span>
+</div>
+<ol aria-label="Progress" style="list-style: none; margin: 0; padding: 0; display: flex; gap: 4px">
+<sc-for list="{{f.steps}}" as="s" hint-placeholder-count="6">
+<li title="{{s.label}}" style="flex: 1; height: 6px; border-radius: 999px; background: {{s.bg}}"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">{{s.label}} {{s.state}}</span></li>
+</sc-for>
+</ol>
+<span style="font: 400 13px/1.45 Inter, sans-serif; color: #424d5a">{{f.note}}</span>
+</div>
+</sc-for>
+<span style="font: 400 12px/1.5 Inter, sans-serif; color: #566271">Steps: submitted, in review, accepted, being built, verified, recognised. Recognition is approved by the founder and recorded before it's issued.</span>
+</div>
+</section>
+</sc-if>
+
+<!-- MY SPLIT -->
+<sc-if value="{{isSplit}}" hint-placeholder-val="{{false}}">
+<section aria-label="My Split" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="padding: 16px 14px; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font: 800 26px Archivo, sans-serif; color: #12255a">My Split</h1>
+<div style="background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font: 800 17px Archivo, sans-serif; color: #12255a">Connection Points</span>
+<span style="font: 600 12px Inter, sans-serif; color: #566271">No cash value</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 16px; background: #f4f1ea">
+<span style="font: 650 13px Inter, sans-serif; color: #333d4a">Recognized</span>
+<span style="font: 800 26px Archivo, sans-serif; color: #12255a">1,184</span>
+<span style="font: 400 12px/1.4 Inter, sans-serif; color: #424d5a">Counts your contribution. Not reward-eligible.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 16px; background: #eef2fb">
+<span style="font: 650 13px Inter, sans-serif; color: #1d3a8a">Reward-eligible</span>
+<span style="font: 800 26px Archivo, sans-serif; color: #12255a">100</span>
+<span style="font: 400 12px/1.4 Inter, sans-serif; color: #333d4a">From qualified referrals.</span>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid #ece7dc; font: 400 13px/1.45 Inter, sans-serif; color: #333d4a">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1f5c50" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"></path></svg>
+<span>Recognized includes <strong style="font-weight: 650">50 for feedback that shipped</strong>. Recognition points can't be redeemed.</span>
+</div>
+</div>
+<div style="border-radius: 22px; border: 1px dashed #d6cfc1; padding: 16px; font: 400 13px/1.5 Inter, sans-serif; color: #566271; text-align: center">The rest of My Split stays exactly as it is today.</div>
+<button onClick="{{openChampions}}" style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 22px; background: #ffffff; border: 1px solid #ece7dc; cursor: pointer; text-align: left">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 14px; background: #fde6d3; color: #7a3a12; display: grid; place-items: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22M14 14.7V17c0 .6.5 1 1 1.2 1.1.5 2 2 2 3.8M18 2H6v7a6 6 0 0 0 12 0z"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 15px Inter, sans-serif; color: #1b2430">Community Champions</span>
+<span style="font: 400 13px Inter, sans-serif; color: #566271">{{champTeaser}}</span>
+</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#69737f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+</button>
+<button onClick="{{openMyFb}}" style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 22px; background: #ffffff; border: 1px solid #ece7dc; cursor: pointer; text-align: left">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 14px; background: #eef2fb; color: #1d3a8a; display: grid; place-items: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 15px Inter, sans-serif; color: #1b2430">My feedback</span>
+<span style="font: 400 13px Inter, sans-serif; color: #566271">3 ideas · 1 recognised</span>
+</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#69737f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+</button>
+</div>
+</section>
+</sc-if>
+
+<!-- COMMUNITY CHAMPIONS -->
+<sc-if value="{{isChamps}}" hint-placeholder-val="{{false}}">
+<section aria-label="Community Champions" style="position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: {{padB}}; box-sizing: border-box">
+<div style="position: sticky; top: 0; z-index: 5; height: 56px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #faf7f1; border-bottom: 1px solid #e8e3d8">
+<button aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: none; color: #1b2430; display: grid; place-items: center; cursor: pointer; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<h1 style="margin: 0; font: 800 19px Archivo, sans-serif; color: #12255a">Community Champions</h1>
+</div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div role="tablist" aria-label="Ranking period" style="display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: #ece7dc">
+<sc-for list="{{champTabs}}" as="t" hint-placeholder-count="3">
+<button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="flex: 1; min-height: 38px; border-radius: 999px; border: 0; background: {{t.bg}}; color: {{t.fg}}; font: 650 14px Inter, sans-serif; cursor: pointer; box-shadow: {{t.shadow}}">{{t.label}}</button>
+</sc-for>
+</div>
+<span style="font: 400 13px/1.5 Inter, sans-serif; color: #424d5a">Ranked by verified Connection Points earned {{champWhen}}. Recognition only, no prizes.</span>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #eef2fb; color: #12255a">
+<span style="font: 800 20px Archivo, sans-serif; min-width: 40px">{{champMe.rank}}</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 650 15px Inter, sans-serif">{{champMe.title}}</span>
+<span style="font: 400 13px Inter, sans-serif; color: #333d4a">{{champMe.sub}}</span>
+</span>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; overflow: hidden">
+<sc-for list="{{champRows}}" as="r" hint-placeholder-count="8">
+<li style="display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; border-top: {{r.border}}">
+<span style="width: 26px; font: 800 15px Archivo, sans-serif; color: {{r.rankFg}}">{{r.rank}}</span>
+<span aria-hidden="true" style="width: 34px; height: 34px; flex: none; border-radius: 999px; background: {{r.bg}}; color: {{r.fg}}; display: grid; place-items: center; font: 800 12px Archivo, sans-serif">{{r.ini}}</span>
+<span style="flex: 1; font: 600 15px Inter, sans-serif; color: #1b2430">{{r.name}}</span>
+<span style="font: 650 14px Inter, sans-serif; color: #12255a">{{r.pts}}</span>
+</li>
+</sc-for>
+</ol>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #ffffff; border: 1px solid #ece7dc">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span id="chl" style="font: 600 15px Inter, sans-serif">Show me in Community Champions</span>
+<span style="font: 400 13px/1.4 Inter, sans-serif; color: #566271">Only your display name and points are shown. Turn this off any time.</span>
+</span>
+<button role="switch" aria-checked="{{champShow}}" aria-labelledby="chl" onClick="{{toggleChampShow}}" style="width: 50px; height: 30px; flex: none; border-radius: 999px; border: 0; padding: 3px; background: {{chBg}}; cursor: pointer; display: flex; justify-content: {{chJustify}}">
+<span style="width: 24px; height: 24px; border-radius: 999px; background: #ffffff; box-shadow: 0 1px 2px rgb(23 47 112/.25)"></span>
+</button>
+</div>
+<button aria-expanded="{{champHow}}" onClick="{{toggleChampHow}}" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">How rankings work
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{champHowRot}})"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{champHow}}" hint-placeholder-val="{{false}}">
+<ul style="margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font: 400 13px/1.5 Inter, sans-serif; color: #333d4a">
+<li>Counts: confirmed Clique points from qualified views, eligible confirmed Boost points, approved referral points, and feedback recognition points once issued.</li>
+<li>Doesn't count: points waiting for review, unverified, reversed or fraudulent points, and points from earlier rule versions. Sample, test and team accounts never appear.</li><li>Counting recognition points here doesn't make them redeemable. They stay under Recognized.</li>
+<li>Weekly runs Monday to Sunday, Toronto time. Monthly runs by calendar month.</li>
+<li>Sample, test and team accounts never appear.</li>
+<li>Accounts under review for unusual activity are held back until the review ends.</li>
+<li>Members who switch this off are skipped, and the ranks close up.</li>
+</ul>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+<!-- Bottom sheets -->
+<sc-if value="{{hasSheet}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: flex-end">
+<button aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; padding: 0; background: rgba(18,37,90,0.34); cursor: pointer"></button>
+<div role="dialog" aria-label="{{sh.title}}" style="position: relative; background: #ffffff; border-radius: 22px 22px 0 0; padding: 10px 16px 22px; box-shadow: 0 -8px 40px -12px rgb(23 47 112/.28),0 1px 2px rgb(23 47 112/.08); display: flex; flex-direction: column; gap: 10px">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 999px; background: #ddd6c8"></span>
+<span style="font: 800 19px Archivo, sans-serif; color: #12255a">{{sh.title}}</span>
+<sc-if value="{{sh.isViews}}" hint-placeholder-val="{{false}}">
+<span style="font: 800 34px Archivo, sans-serif; color: #12255a">{{sh.big}}</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #333d4a">Everyone sees this number. It counts each member once, and never shows who viewed.</span>
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #333d4a">Qualified views, the ones that can earn Connection Points, are counted separately under stricter rules. They aren't shown here.</span>
+<button onClick="{{openInsights}}" style="min-height: 44px; border-radius: 999px; border: 1px solid #b8c8ec; background: #ffffff; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">Open Insights</button>
+</sc-if>
+<sc-if value="{{sh.isConsent}}" hint-placeholder-val="{{false}}">
+<span style="font: 400 14px/1.5 Inter, sans-serif; color: #333d4a">{{sh.text}}</span>
+<button onClick="{{sh.yes}}" style="min-height: 46px; border-radius: 999px; border: 0; background: #2447a6; color: #faf7f1; font: 650 15px Inter, sans-serif; cursor: pointer">Yes, use it for my feed</button>
+<button onClick="{{closeSheet}}" style="min-height: 44px; border-radius: 999px; border: 0; background: none; color: #333d4a; font: 600 14px Inter, sans-serif; cursor: pointer">Not now</button>
+</sc-if>
+<sc-if value="{{sh.isMore}}" hint-placeholder-val="{{false}}">
+<sc-for list="{{sh.items}}" as="i" hint-placeholder-count="3">
+<button onClick="{{i.go}}" style="min-height: 48px; display: flex; align-items: center; padding: 0 4px; border: 0; border-top: 1px solid #ece7dc; background: none; color: {{i.fg}}; font: 500 15px Inter, sans-serif; cursor: pointer; text-align: left">{{i.label}}</button>
+</sc-for>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}">
+<div role="status" style="position: absolute; left: 50%; bottom: {{toastB}}; transform: translateX(-50%); z-index: 40; max-width: 320px; padding: 10px 16px; border-radius: 999px; background: #1b2430; color: #faf7f1; font: 500 13px Inter, sans-serif; text-align: center; box-shadow: 0 10px 30px -18px rgb(23 47 112/.5)">{{toast}}</div>
+</sc-if>
+
+<sc-if value="{{showBottomNav}}" hint-placeholder-val="{{true}}">
+<nav aria-label="Primary" style="position: absolute; left: 10px; right: 10px; bottom: 10px; height: 64px; z-index: 20; background: #ffffff; border: 1px solid #e8e3d8; border-radius: 22px; box-shadow: 0 10px 30px -18px rgb(23 47 112/.5); display: flex; align-items: center; padding: 0 4px; box-sizing: border-box">
+<sc-for list="{{navItems}}" as="n" hint-placeholder-count="5">
+<button aria-current="{{n.current}}" onClick="{{n.go}}" style="flex: 1; height: 54px; margin: 0 2px; border-radius: 16px; border: 0; background: {{n.bg}}; color: {{n.fg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 600 11px Inter, sans-serif; cursor: pointer; padding: 0">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+<span>{{n.label}}</span>
+</button>
+</sc-for>
+</nav>
+</sc-if>
+
+</div>
+
+<sc-if value="{{isDesktop}}" hint-placeholder-val="{{false}}">
+<aside aria-label="For you" style="width: 300px; flex: none; padding: 20px 0; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box">
+<div style="background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<span style="font: 800 17px Archivo, sans-serif; color: #12255a">My Interests</span>
+<span style="font: 400 13px Inter, sans-serif; color: #424d5a">Choose the things you love to see more of.</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{railInterests}}" as="s" hint-placeholder-count="4">
+<span style="font: 600 12px Inter, sans-serif; color: #1d3a8a; background: #eef2fb; border-radius: 999px; padding: 4px 10px">{{s.label}}</span>
+</sc-for>
+</div>
+<button onClick="{{openInterests}}" style="min-height: 40px; border-radius: 999px; border: 1px solid #b8c8ec; background: #ffffff; color: #2447a6; font: 650 14px Inter, sans-serif; cursor: pointer">Personalize your feed</button>
+</div>
+<sc-if value="{{railShowCreators}}" hint-placeholder-val="{{true}}">
+<div style="background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; padding: 16px 16px 8px; display: flex; flex-direction: column">
+<span style="font: 800 17px Archivo, sans-serif; color: #12255a; padding-bottom: 6px">Creators to Discover</span>
+<sc-for list="{{railCreators}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #ece7dc">
+<button aria-label="{{c.aria}}" onClick="{{c.open}}" style="width: 40px; height: 40px; flex: none; border-radius: 999px; border: 0; padding: 0; background: {{c.bg}}; color: {{c.fg}}; font: 800 14px Archivo, sans-serif; cursor: pointer">{{c.ini}}</button>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font: 650 14px Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span>
+<span style="font: 400 12px Inter, sans-serif; color: #566271">{{c.meta}}</span>
+</span>
+<button aria-pressed="{{c.following}}" onClick="{{c.follow}}" style="flex: none; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid {{c.fBorder}}; background: {{c.fBg}}; color: {{c.fFg}}; font: 650 12px Inter, sans-serif; cursor: pointer">{{c.fLabel}}</button>
+</div>
+</sc-for>
+<button onClick="{{seeAllCreators}}" style="min-height: 40px; border: 0; background: none; color: #2447a6; font: 650 13px Inter, sans-serif; cursor: pointer">See all</button>
+</div>
+</sc-if>
+</aside>
+</sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["mobile","desktop"],"default":"mobile","section":"Prototype"},"member":{"editor":"enum","options":["established","new"],"default":"established","section":"Prototype"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.initial(props);
+  }
+
+  // 'established': a member with relationships. 'new': cold start, no follows or Clique yet, two interests picked at sign-up.
+  initial(props) {
+    const fresh = (props && props.member) === 'new';
+    return {
+      memberMode: fresh ? 'new' : 'established',
+      stack: [{ s: 'home' }],
+      liked: {}, saved: {}, reposted: {},
+      following: fresh ? {} : { amara: 1, dev: 1, grace: 1, leo: 1, nia: 1, maya: 1, jon: 1 },
+      clique: fresh ? {} : { amara: 1, grace: 1, nia: 1, jon: 1 },
+      interests: fresh ? { 'sports/Football (Soccer)': 1, 'food/African cuisine': 1 } : { 'sports/Football (Soccer)': 1, 'food/African cuisine': 1, 'travel/Budget travel': 1, 'faith/Bible Study': 1, 'tech': 1, 'fitness/Running': 1 },
+      consented: { faith: 1 },
+      openCat: 'sports', intQuery: '', suggestOn: true,
+      query: '', popFilter: 'all', creatorFilter: 'all',
+      composeMedia: null, composeText: '', composeTopics: [], picker: false, topicQuery: '',
+      myPosts: [],
+      fbType: 'feature', fbText: '', fbError: '', fbSent: false, fbDup: false, fbExtra: [],
+      champPeriod: 'week', champShow: true, champHow: false,
+      sheet: null, toast: '', loading: false
+    };
+  }
+
+  componentDidUpdate(prev) {
+    if ((prev.member ?? 'established') !== (this.props.member ?? 'established')) this.setState(this.initial(this.props));
+  }
+
+  componentWillUnmount() { clearTimeout(this._tt); clearTimeout(this._lt); }
+
+  d() {
+    if (this._d) return this._d;
+    const C = {
+      amara: { name: 'Amara Okafor', handle: 'amaracooks', ini: 'AO', av: ['#fde6d3', '#7a3a12'], topics: ['food/African cuisine', 'food/Home cooking & recipes', 'food/Baking'], bio: 'Lagos-born, Toronto kitchen. Weeknight West African food that tastes like Sunday.', st: ['4,812', '201', '236'], cover: ['#f6b888', '#fde6d3', '#94481a'], creator: true },
+      dev: { name: 'Dev Patel', handle: 'devbuilds', ini: 'DP', av: ['#dce4f6', '#172f70'], topics: ['tech/AI', 'tech/Software & coding'], bio: 'Building small, useful software in public. Notes on AI that actually ships.', st: ['2,190', '340', '118'], cover: ['#b8c8ec', '#eef2fb', '#2447a6'], creator: true },
+      grace: { name: 'Grace Mensah', handle: 'gracenotes', ini: 'GM', av: ['#e7f4f1', '#1f5c50'], topics: ['music/Gospel', 'faith/Worship', 'music/Singing'], bio: 'Choir director and arranger. Rehearsal takes, harmonies and the songs that carry us.', st: ['6,034', '188', '302'], cover: ['#a8d9cf', '#e7f4f1', '#1f5c50'], creator: true },
+      leo: { name: 'Leo Tremblay', handle: 'leoruns', ini: 'LT', av: ['#ece7dc', '#262f3b'], topics: ['fitness/Running', 'fitness/Cardio'], bio: 'Montreal runner. Honest training logs, slow miles and the odd fast one.', st: ['1,388', '420', '97'], cover: ['#ddd6c8', '#f4f1ea', '#333d4a'], creator: true },
+      nia: { name: 'Nia Campbell', handle: 'niareads', ini: 'NC', av: ['#fef4ec', '#7a3a12'], topics: ['books/Fiction', 'books/African literature', 'books/Reading lists'], bio: 'Reading my way through the shelf I was told to skip. One review a week.', st: ['3,207', '512', '164'], cover: ['#fde6d3', '#fef4ec', '#b35a22'], creator: true },
+      kofi: { name: 'Kofi Asante', handle: 'kofiball', ini: 'KA', av: ['#dce4f6', '#1d3a8a'], topics: ['sports/Football (Soccer)'], bio: 'Youth football coach in Accra. Drills, matchday notes and the kids who make it worth it.', st: ['214', '96', '23'], cover: ['#8aa4dd', '#dce4f6', '#172f70'], creator: true, emerging: true },
+      sofia: { name: 'Sofia Reyes', handle: 'sofiatravels', ini: 'SR', av: ['#e7f4f1', '#1f5c50'], topics: ['travel/Budget travel', 'travel/Solo travel', 'travel/Europe'], bio: 'Two bags, one budget spreadsheet. City guides for under $50 a day.', st: ['9,640', '275', '410'], cover: ['#a8d9cf', '#e7f4f1', '#2447a6'], creator: true },
+      jon: { name: 'Jon Baptiste', handle: 'jonbaptiste', ini: 'JB', av: ['#eef2fb', '#12255a'], topics: ['faith/Bible Study', 'faith/Prayer'], bio: 'Pastor and dad of three. A short Bible study every Wednesday.', st: ['2,744', '160', '188'], cover: ['#b8c8ec', '#eef2fb', '#12255a'], creator: true },
+      tariq: { name: 'Tariq Bello', handle: 'tariqfc', ini: 'TB', av: ['#fde6d3', '#7a3a12'], topics: ['sports/Football (Soccer)', 'sports/Athletics'], bio: 'Sunday league midfielder, weekday stats nerd.', st: ['58', '140', '9'], cover: ['#f6b888', '#fef4ec', '#7a3a12'], creator: true, emerging: true },
+      ebere: { name: 'Ebere Nwosu', handle: 'eberepaints', ini: 'EN', av: ['#e7f4f1', '#1f5c50'], topics: ['art/Painting & drawing', 'art/Digital art'], bio: 'Painter. Portraits in oil, studies on the train.', st: ['31', '77', '0'], cover: ['#a8d9cf', '#fef4ec', '#1f5c50'], creator: true, emerging: true },
+      marcus: { name: 'Marcus Hill', handle: 'marcuslifts', ini: 'MH', av: ['#ece7dc', '#1b2430'], topics: ['fitness/Strength Training', 'fitness/Calisthenics'], bio: 'Strength coach. Programs that fit around a real job.', st: ['1,102', '230', '61'], cover: ['#ddd6c8', '#f4f1ea', '#1b2430'], creator: true },
+      maya: { name: 'Maya Cole', handle: 'mayacole', ini: 'MC', av: ['#ece7dc', '#333d4a'], topics: [], bio: 'Choir alto. Mostly here for the music and the recipes.', st: ['312', '288', '4'], cover: ['#ddd6c8', '#f4f1ea', '#424d5a'], creator: false },
+      me: { name: 'Jordan Lee', handle: 'jordanlee', ini: 'JL', av: ['#2447a6', '#faf7f1'], topics: [], bio: 'Weekend cook, weekday product designer. Learning to run without complaining.', st: ['128', '164', '12'], cover: ['#5a7dcb', '#b8c8ec', '#12255a'], creator: false }
+    };
+    const sc = (a, b, c) => ({ bg: a, ca: b, cb: c });
+    const P = {
+      p1: { author: 'amara', kind: 'photo', time: '2h', views: 1248, likes: 312, comments: 48, reposts: 21, tags: ['food/African cuisine', 'food/Home cooking & recipes'], caption: 'Sunday jollof, the smoky party kind. Full recipe is in the comments, and no, there are no shortcuts.', m: sc('#f6b888', '#94481a', '#fde6d3') },
+      p6: { author: 'nia', kind: 'text', time: '4h', views: 642, likes: 96, comments: 31, reposts: 8, tags: ['books/Fiction', 'books/African literature'], caption: 'Re-read Things Fall Apart this week. Different book at 34 than at 16. Okonkwo is still Okonkwo, but this time I couldn’t stop thinking about Nwoye.' },
+      p3: { author: 'grace', kind: 'video', time: '6h', dur: '2:48', views: 3410, likes: 702, comments: 88, reposts: 140, tags: ['music/Gospel', 'faith/Worship'], caption: 'Rehearsal take of the new choir arrangement. Altos, the second verse is yours.', m: sc('#1f5c50', '#a8d9cf', '#12255a') },
+      p2: { author: 'dev', kind: 'text', time: '8h', views: 846, likes: 154, comments: 37, reposts: 22, tags: ['tech/AI', 'tech/Software & coding'], caption: 'Three things I wish I knew before shipping my first AI feature:\n1. Write the evaluation before the prompt.\n2. Log every failure you can’t explain.\n3. Your users will find the edge case on day one.' },
+      p4: { author: 'kofi', kind: 'photo', time: '9h', views: 87, likes: 19, comments: 4, reposts: 2, tags: ['sports/Football (Soccer)'], caption: 'Under-12s final. Ten passes before the winner, and every one of them was on purpose.', m: sc('#8aa4dd', '#faf7f1', '#24704f') },
+      p5: { author: 'leo', kind: 'video', time: '12h', dur: '4:12', views: 512, likes: 64, comments: 12, reposts: 5, tags: ['fitness/Running', 'fitness/Cardio'], caption: 'Tempo Tuesday: 5 km with 3 at threshold. Splits, and the one form cue that fixed my shins.', m: sc('#ddd6c8', '#333d4a', '#b3b9c2') },
+      p8: { author: 'jon', kind: 'photo', time: '1d', views: 1031, likes: 220, comments: 41, reposts: 30, tags: ['faith/Bible Study', 'faith/Prayer'], caption: 'This week’s study: Psalm 23, verse by verse. Bring a notebook, and bring a friend.', m: sc('#b8c8ec', '#12255a', '#eef2fb') },
+      p9: { author: 'grace', kind: 'text', time: '1d', views: 958, likes: 188, comments: 120, reposts: 6, tags: ['faith/Prayer', 'music/Gospel'], caption: 'Prayer requests for Sunday. Leave yours below and we’ll pray through every one at rehearsal.' },
+      p11: { author: 'amara', kind: 'photo', time: '1d', views: 2210, likes: 401, comments: 52, reposts: 33, tags: ['food/Quick meals', 'food/African cuisine'], caption: 'Plantain three ways, twenty minutes, one pan.', m: sc('#fde6d3', '#f6b888', '#24704f') },
+      p7: { author: 'sofia', kind: 'photo', time: '1d', views: 5872, likes: 911, comments: 140, reposts: 205, tags: ['travel/Budget travel', 'travel/Europe'], caption: 'Lisbon on $40 a day: where I slept, what I ate and the free viewpoint nobody told me about.', m: sc('#a8d9cf', '#f6b888', '#2447a6') },
+      p10: { author: 'tariq', kind: 'photo', time: '2d', views: 34, likes: 6, comments: 2, reposts: 0, tags: ['sports/Football (Soccer)', 'sports/Athletics'], caption: 'Pre-season fitness test. Beep test level 11.4, which my knees would like to discuss.', m: sc('#dce4f6', '#1d3a8a', '#a8d9cf') },
+      p12: { author: 'me', kind: 'text', time: '3d', views: 57, likes: 14, comments: 3, reposts: 0, tags: ['food/Home cooking & recipes'], caption: 'First attempt at Amara’s jollof. Smoky, slightly burnt, completely worth it.' },
+      p13: { author: 'marcus', kind: 'photo', time: '3d', views: 1460, likes: 230, comments: 29, reposts: 17, tags: ['fitness/Strength Training'], caption: 'Three lifts, twice a week, for twelve weeks. Here’s the whole plan on one page.', m: sc('#ece7dc', '#1b2430', '#f6b888') }
+    };
+    const reposts = [{ by: 'maya', id: 'p13' }, { by: 'me', id: 'p1' }];
+    const T = [
+      ['food', 'Food & cooking', 'standard', ['Home cooking & recipes', 'Baking', 'Quick meals', 'World cuisines', 'African cuisine', 'Caribbean cuisine', 'Plant-based', 'Restaurants & eating out', 'Street food', 'Drinks', 'Meal prep', 'Grilling & BBQ', 'Nutrition & meal planning']],
+      ['money', 'Money & business', 'standard', ['Entrepreneurship', 'Investing', 'Personal Finance', 'Budgeting', 'Marketing', 'Sales', 'Economics', 'Saving', 'Paying off debt', 'Side income', 'Running a business', 'Financial planning', 'Retirement planning', 'Real estate', 'E-commerce', 'Money & family', 'Business strategy', 'Content creation']],
+      ['tech', 'Tech', 'standard', ['AI', 'Software & coding', 'Gadgets', 'Cybersecurity', 'Data & analytics', 'Apps & tools', 'Digital skills', 'Robotics']],
+      ['learning', 'Learning', 'standard', ['Languages', 'Science', 'History', 'Maths', 'Study skills', 'University life', 'Online learning', 'Homeschooling', 'Philosophy', 'Teaching']],
+      ['music', 'Music', 'standard', ['Gospel', 'Afrobeats', 'Hip-Hop', 'R&B', 'Jazz', 'Classical', 'Pop', 'Rock', 'Country', 'Reggae', 'Music Production', 'Instruments', 'Latin', 'Electronic', 'Singing', 'Songwriting']],
+      ['film', 'Film & TV', 'standard', ['Movies', 'TV series', 'Documentaries', 'Animation & anime', 'Nollywood & African cinema', 'Film & TV reviews', 'Filmmaking', 'Reality TV']],
+      ['comedy', 'Comedy', 'standard', ['Stand-up', 'Sketches & skits', 'Memes', 'Satire', 'Everyday humour']],
+      ['gaming', 'Gaming', 'standard', ['Console gaming', 'PC gaming', 'Mobile gaming', 'Esports', 'Game reviews', 'Retro games', 'Game development', 'Tabletop games', 'Game streaming']],
+      ['art', 'Art & design', 'standard', ['Painting & drawing', 'Digital art', 'Graphic design', 'Photography', 'Crafts & DIY', 'Architecture & interiors', 'Culture & heritage', 'Sculpture']],
+      ['style', 'Fashion & beauty', 'standard', ['Streetwear', 'Menswear', 'Womenswear', 'African fashion', 'Modest fashion', 'Skincare', 'Makeup', 'Hair care', 'Natural hair', 'Grooming', 'Sustainable fashion', 'Sneakers']],
+      ['books', 'Books & writing', 'standard', ['Fiction', 'Non-fiction', 'Book reviews', 'Poetry', 'Creative writing', 'Self-publishing', 'African literature', 'Children’s books', 'Reading lists']],
+      ['fitness', 'Fitness', 'standard', ['Calisthenics', 'Strength Training', 'Running', 'Cardio', 'Mobility', 'Bodybuilding', 'Home Workouts', 'Yoga & pilates', 'Healthy living']],
+      ['sports', 'Sports', 'standard', ['Football (Soccer)', 'Basketball', 'Tennis', 'American Football', 'Cricket', 'Hockey', 'Boxing', 'Golf', 'Athletics', 'Swimming', 'Cycling', 'Rugby', 'Motorsports', 'Baseball', 'MMA', 'Volleyball', 'Table tennis', 'Outdoors & adventure']],
+      ['wellness', 'Health & wellness', 'high', ['Sleep', 'Stress & rest', 'Emotional wellbeing', 'Mental health', 'Mindfulness', 'Women’s health', 'Men’s health', 'Healthy ageing', 'Health information', 'Recovery', 'Preventive health']],
+      ['faith', 'Faith & Spirituality', 'high', ['Christianity', 'Bible Study', 'Prayer', 'Theology', 'Worship', 'Discipleship', 'Testimonies', 'Other Faiths', 'Church life']],
+      ['travel', 'Travel', 'standard', ['Travel tips', 'Budget travel', 'Luxury travel', 'Solo travel', 'Family travel', 'Road trips', 'Africa', 'Europe', 'The Americas', 'Asia & Pacific', 'Middle East', 'Adventure travel']],
+      ['family', 'Family & parenting', 'elevated', ['Parenting', 'Babies & early years', 'Parenting teens', 'Child development', 'Family life', 'Blended & step families', 'Caregiving', 'Home & everyday living', 'Adoption & fostering', 'Grandparenting', 'School life', 'Pregnancy']],
+      ['relationships', 'Relationships & dating', 'elevated', ['Marriage & partnership', 'Dating', 'Friendship', 'Communication', 'Working through conflict', 'Healthy boundaries', 'Trust & intimacy', 'Single life', 'Weddings', 'Long-distance relationships']],
+      ['career', 'Career & work', 'standard', ['Career growth', 'Leadership', 'Job search & interviews', 'Negotiation', 'Working with others', 'Public speaking', 'Career change', 'Project management', 'Remote work', 'Freelancing', 'Early career']],
+      ['growth', 'Personal growth', 'standard', ['Habits & productivity', 'Confidence', 'Reflection & journaling', 'Purpose & values', 'Mindset & resilience', 'Decision-making', 'Goal setting', 'Emotional intelligence', 'Wisdom & life lessons', 'Critical thinking']],
+      ['community', 'Community & giving back', 'standard', ['Volunteering & service', 'Mentoring', 'Local community', 'Social impact & causes', 'Cultural communities', 'Fundraising', 'Environment', 'Civic life']],
+      ['stories', 'Life moments & stories', 'standard', ['Celebrations', 'Personal stories', 'Grief & loss', 'Milestones', 'Migration stories', 'Overcoming adversity', 'Gratitude']]
+    ];
+    const tints = [['#eef2fb', '#1d3a8a'], ['#e7f4f1', '#1f5c50'], ['#fef4ec', '#7a3a12'], ['#f4f1ea', '#333d4a']];
+    const cats = T.map((t, i) => ({ id: t[0], label: t[1], sens: t[2], subs: t[3], tint: tints[i % 4] }));
+    const catById = {};
+    cats.forEach(c => { catById[c.id] = c; });
+    const blurbs = { sports: 'Matchdays, training and the stories behind the score.', food: 'Recipes, kitchens and what everyone’s eating.', music: 'From choir lofts to studio sessions.', faith: 'Study, prayer, worship and testimony.', fitness: 'Training that fits a real life.' };
+    this._d = { C, P, reposts, cats, catById, blurbs };
+    return this._d;
+  }
+
+  top() { const s = this.state.stack; return s[s.length - 1]; }
+  push(f) {
+    const extra = {};
+    if (f.s === 'seeall' || f.s === 'topic') {
+      extra.loading = true;
+      clearTimeout(this._lt);
+      this._lt = setTimeout(() => this.setState({ loading: false }), 650);
+    }
+    this.setState(Object.assign({ stack: this.state.stack.concat([f]), sheet: null }, extra));
+  }
+  replaceTop(patch) {
+    const s = this.state.stack.slice();
+    s[s.length - 1] = Object.assign({}, s[s.length - 1], patch);
+    this.setState({ stack: s });
+  }
+  back() {
+    const s = this.state.stack;
+    if (s.length > 1) this.setState({ stack: s.slice(0, -1), sheet: null, loading: false });
+  }
+  goTab(t) { this.setState({ stack: [{ s: t }], sheet: null, loading: false }); }
+  say(msg) {
+    this.setState({ toast: msg });
+    clearTimeout(this._tt);
+    this._tt = setTimeout(() => this.setState({ toast: '' }), 2400);
+  }
+  flip(field, id) {
+    const o = Object.assign({}, this.state[field]);
+    if (o[id]) delete o[id]; else o[id] = 1;
+    this.setState({ [field]: o });
+    return !!o[id];
+  }
+
+  catOf(tag) { return tag.split('/')[0]; }
+  subOf(tag) { return tag.split('/')[1]; }
+  hasInterestFor(tag) {
+    const i = this.state.interests;
+    return !!(i[this.catOf(tag)] || i[tag]);
+  }
+  matchReason(p) {
+    for (const t of p.tags) {
+      if (this.state.interests[t]) return this.subOf(t);
+      if (this.state.interests[this.catOf(t)]) return this.d().catById[this.catOf(t)].label;
+    }
+    return null;
+  }
+
+  toggleInterest(key) {
+    const D = this.d();
+    const cat = D.catById[key.split('/')[0]];
+    const on = !!this.state.interests[key];
+    if (!on && cat.sens === 'high' && !this.state.consented[cat.id]) {
+      this.setState({ sheet: { k: 'consent', key: key, cat: cat.id } });
+      return;
+    }
+    this.flip('interests', key);
+  }
+
+  fmt(n) { return n.toLocaleString('en-US'); }
+  fmtK(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace(/\.0$/, '') + 'k' : String(n); }
+
+  allPosts() {
+    const D = this.d();
+    const out = Object.assign({}, D.P);
+    this.state.myPosts.forEach(p => { out[p.id] = p; });
+    return out;
+  }
+
+  mkPost(id, opts) {
+    opts = opts || {};
+    const st = this.state, D = this.d();
+    const p = this.allPosts()[id];
+    const a = D.C[p.author];
+    const own = p.author === 'me';
+    const liked = !!st.liked[id], saved = !!st.saved[id], rp = !!st.reposted[id];
+    const inClique = !!st.clique[p.author], following = !!st.following[p.author];
+    const rb = opts.reposter ? D.C[opts.reposter] : null;
+    const m = p.m || { bg: '#f6b888', ca: '#94481a', cb: '#fde6d3' };
+    const ink = '#424d5a';
+    return {
+      id: id, variantKey: id,
+      isText: p.kind === 'text', isPhoto: p.kind === 'photo', isVideo: p.kind === 'video', hasMedia: p.kind !== 'text',
+      ratio: p.kind === 'video' ? '16 / 10' : '4 / 3',
+      isRepost: !!rb, reposterName: rb ? (opts.reposter === 'me' ? 'You' : rb.name) : '',
+      openReposter: () => { if (rb) this.push({ s: 'profile', id: opts.reposter }); },
+      suggested: !!opts.reason, reason: opts.reason ? (opts.popular ? 'Popular on Splitpost · suggested while you find people to follow' : 'Suggested for you · because you like ' + opts.reason) : '',
+      canFollow: !!opts.reason && !own && !following, followLabel: 'Follow',
+      follow: () => { const on = this.flip('following', p.author); this.say(on ? 'Following ' + a.name + '. Their posts now come before suggestions.' : 'Unfollowed ' + a.name); },
+      name: a.name, handle: a.handle, ini: a.ini, avBg: a.av[0], avFg: a.av[1],
+      relClique: !own && inClique, relFollowing: !own && !inClique && following, relYou: own,
+      newCreator: !!a.emerging && !following,
+      time: p.time, caption: p.caption, hasTags: p.tags.length > 0,
+      tags: p.tags.map(t => ({ label: this.subOf(t), open: () => this.push({ s: 'topic', cat: this.catOf(t), sub: this.subOf(t) }) })),
+      showViews: p.views >= 5, viewsShort: this.fmtK(p.views), viewsAria: this.fmt(p.views) + ' views',
+      own: own, notOwn: !own,
+      likesLabel: this.fmt(p.likes + (liked ? 1 : 0)), commentsLabel: this.fmt(p.comments), repostsLabel: this.fmt(p.reposts + (rp ? 1 : 0)),
+      liked: liked, likeColor: liked ? '#e0483a' : ink, likeFill: liked ? '#e0483a' : 'none',
+      reposted: rp, repostColor: rp ? '#2447a6' : ink,
+      saved: saved, saveColor: saved ? '#2447a6' : ink, saveFill: saved ? '#2447a6' : 'none',
+      dur: p.dur || '', bg: m.bg, ca: m.ca, cb: m.cb,
+      like: () => this.flip('liked', id),
+      save: () => { const on = this.flip('saved', id); this.say(on ? 'Saved' : 'Removed from Saved'); },
+      repost: () => { const on = this.flip('reposted', id); this.say(on ? 'Reposted to your followers' : 'Repost removed'); },
+      comment: () => this.push({ s: 'post', id: id }),
+      share: () => this.say('Share options open, the same as today'),
+      more: () => this.setState({ sheet: { k: 'more', id: id, suggested: !!opts.reason } }),
+      open: () => this.push({ s: 'post', id: id }),
+      author: () => this.push({ s: 'profile', id: p.author }),
+      viewsTap: () => this.setState({ sheet: { k: 'views', id: id } })
+    };
+  }
+
+  // Home order (decision 1): 1 unseen Clique, 2 followed creators, 3 reposts by followed members, 4 suggestions.
+  // With enough relationship posts, at most 1 suggestion in every 5 positions and never inside the unseen Clique block.
+  // Without (cold start), relationship posts first, then labelled suggestions below them.
+  homeIds() {
+    const st = this.state;
+    const P = this.d().P;
+    const unseenIds = ['p1', 'p6', 'p3', 'p11'];
+    const order = ['p1', 'p6', 'p3', 'p2', 'p5', 'p8', 'p9', 'p11', 'p4', 'p7', 'p10', 'p13'];
+    const mine = st.myPosts.map(p => ({ id: p.id }));
+    const tier1 = unseenIds.filter(id => st.clique[P[id].author]).map(id => ({ id: id }));
+    const used = {};
+    tier1.forEach(x => { used[x.id] = 1; });
+    const tier2 = order.filter(id => !used[id] && st.following[P[id].author]).map(id => ({ id: id }));
+    tier2.forEach(x => { used[x.id] = 1; });
+    const tier3 = this.d().reposts.filter(r => r.by !== 'me' && st.following[r.by] && !used[r.id]).map(r => ({ id: r.id, reposter: r.by }));
+    tier3.forEach(x => { used[x.id] = 1; });
+    const rel = tier1.concat(tier2, tier3);
+    const pool = Object.keys(P).filter(id => !used[id] && P[id].author !== 'me' && !st.following[P[id].author]);
+    const matched = pool.filter(id => this.matchReason(P[id])).map(id => ({ id: id, reason: this.matchReason(P[id]) }));
+    const popular = rel.length < 4
+      ? pool.filter(id => !this.matchReason(P[id])).sort((x, y) => P[y].views - P[x].views).map(id => ({ id: id, reason: 'popular', popular: true }))
+      : [];
+    const recs = st.suggestOn ? matched.concat(popular) : [];
+    const out = mine.slice();
+    if (rel.length >= 4) {
+      let ri = 0, pos = 0;
+      rel.forEach((r, i) => {
+        out.push(r); pos++;
+        if (i >= tier1.length - 1 && (pos + 1) % 5 === 0 && ri < recs.length) { out.push(recs[ri++]); pos++; }
+      });
+    } else {
+      rel.forEach(r => out.push(r));
+      recs.slice(0, 8).forEach((r, i) => out.push(i === 0 ? Object.assign({ divider: rel.length ? 'More from your interests' : 'Picked for you' }, r) : r));
+    }
+    return out;
+  }
+
+  creatorCard(id) {
+    const D = this.d(), st = this.state, a = D.C[id];
+    const f = !!st.following[id];
+    const cat = D.catById[this.catOf(a.topics[0])];
+    return {
+      id: id, name: a.name, handle: a.handle, ini: a.ini, bg: a.av[0], fg: a.av[1],
+      aria: 'Open ' + a.name + '’s profile',
+      topic: this.subOf(a.topics[0]) + ' · ' + cat.label,
+      meta: a.emerging ? 'New creator' : a.st[0] + ' followers',
+      metaBg: a.emerging ? '#fde6d3' : '#f4f1ea', metaFg: a.emerging ? '#7a3a12' : '#424d5a',
+      following: f, fLabel: f ? 'Following' : 'Follow',
+      fBg: f ? '#ffffff' : '#2447a6', fFg: f ? '#2447a6' : '#faf7f1', fBorder: f ? '#b8c8ec' : '#2447a6',
+      open: () => this.push({ s: 'profile', id: id }),
+      follow: () => {
+        const on = this.flip('following', id);
+        if (!on && st.clique[id]) this.flip('clique', id);
+        this.say(on ? 'Following ' + a.name : 'Unfollowed ' + a.name);
+      }
+    };
+  }
+
+  chip(on) {
+    return on ? { bg: '#2447a6', fg: '#faf7f1', border: '#2447a6' } : { bg: '#ffffff', fg: '#333d4a', border: '#d6cfc1' };
+  }
+
+  renderVals() {
+    const st = this.state, D = this.d(), f = this.top();
+    const desk = (this.props.device ?? 'mobile') === 'desktop';
+    const s = f.s;
+    const topLevel = ['home', 'discover', 'split', 'me'].indexOf(s) >= 0;
+    const inStack = (name) => st.stack.some(x => x.s === name);
+    const tabOf = { home: 'home', discover: 'discover', split: 'split', me: 'me' }[st.stack[0].s];
+    const fullScreen = ['compose', 'interests', 'feedback'].indexOf(s) >= 0;
+    const showNav = !desk && !fullScreen;
+    const padB = showNav ? '92px' : '24px';
+
+    const icons = {
+      home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+      discover: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z',
+      create: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 8v8M8 12h8',
+      split: 'M21 12A9 9 0 1 1 12 3v9zM15 3.5A9 9 0 0 1 20.5 9H15z',
+      me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'
+    };
+    const navItems = [['home', 'Home'], ['discover', 'Discover'], ['create', 'Create'], ['split', 'My Split'], ['me', 'Profile']].map(n => {
+      const on = n[0] === 'create' ? s === 'compose' : (tabOf === n[0] && s !== 'compose');
+      return {
+        label: n[1], d: icons[n[0]], current: on ? 'page' : 'false',
+        bg: on ? '#eef2fb' : 'transparent', fg: on ? '#2447a6' : '#566271',
+        go: () => n[0] === 'create' ? this.push({ s: 'compose' }) : this.goTab(n[0])
+      };
+    });
+
+    // Clique strip
+    const unseen = { amara: 2, grace: 1, nia: 1, jon: 0 };
+    const cliqueEmpty = Object.keys(st.clique).length === 0;
+    const cliqueItems = Object.keys(st.clique).map(id => {
+      const a = D.C[id], n = unseen[id] || 0;
+      return {
+        ini: a.ini, bg: a.av[0], fg: a.av[1], first: a.name.split(' ')[0],
+        ring: n ? '#a8d9cf' : 'transparent', unseen: n > 0, count: String(n),
+        aria: a.name + (n ? ', ' + n + ' new ' + (n === 1 ? 'post' : 'posts') : ''),
+        open: () => this.push({ s: 'profile', id: id })
+      };
+    });
+
+    const homeFeed = this.homeIds().map(x => Object.assign(this.mkPost(x.id, { reposter: x.reposter, reason: x.reason, popular: x.popular }), { dividerBefore: !!x.divider, dividerText: x.divider || '' }));
+    const relCount = homeFeed.filter(p => !p.suggested && !p.own).length;
+    const coldStart = relCount < 4;
+
+    // Discover
+    const topicTiles = D.cats.map(c => ({ label: c.label, n: c.subs.length + ' topics', bg: c.tint[0], fg: c.tint[1], open: () => this.push({ s: 'topic', cat: c.id }) }));
+    const popularIds = ['p7', 'p3', 'p4', 'p1', 'p2', 'p13', 'p10', 'p8'];
+    const popularPreviews = popularIds.slice(0, 6).map(id => this.mkPost(id));
+    const discoverCreatorIds = ['kofi', 'sofia', 'ebere', 'marcus', 'tariq'];
+    const creatorCards = discoverCreatorIds.map(id => this.creatorCard(id));
+
+    // See all
+    const seeKind = s === 'seeall' ? f.kind : (st.stack.filter(x => x.s === 'seeall').slice(-1)[0] || {}).kind;
+    const seeTitle = { topics: 'Explore Topics', popular: 'Popular Posts', creators: 'Creators to Discover' }[seeKind] || '';
+    const popFilters = [['all', 'All'], ['photo', 'Photos'], ['video', 'Videos'], ['text', 'Text']].map(x => Object.assign({ label: x[1], on: st.popFilter === x[0], pick: () => this.setState({ popFilter: x[0] }) }, this.chip(st.popFilter === x[0])));
+    const allP = this.allPosts();
+    const popularFull = popularIds.filter(id => st.popFilter === 'all' || allP[id].kind === st.popFilter).map(id => this.mkPost(id));
+    const creatorFilters = [['all', 'All'], ['new', 'New creators'], ['established', 'Established']].map(x => Object.assign({ label: x[1], on: st.creatorFilter === x[0], pick: () => this.setState({ creatorFilter: x[0] }) }, this.chip(st.creatorFilter === x[0])));
+    const allCreatorIds = ['kofi', 'sofia', 'ebere', 'marcus', 'tariq', 'amara', 'dev', 'grace', 'leo', 'nia', 'jon'];
+    const creatorRows = allCreatorIds.filter(id => st.creatorFilter === 'all' || (st.creatorFilter === 'new') === !!D.C[id].emerging).map(id => this.creatorCard(id));
+
+    // Search
+    const q = st.query.trim().toLowerCase();
+    let creatorResults = [], topicResults = [], postResults = [];
+    if (q) {
+      creatorResults = allCreatorIds.filter(id => { const a = D.C[id]; return (a.name + ' ' + a.handle + ' ' + a.topics.join(' ')).toLowerCase().indexOf(q) >= 0; }).map(id => this.creatorCard(id));
+      D.cats.forEach(c => {
+        if (c.label.toLowerCase().indexOf(q) >= 0) topicResults.push({ label: c.label, parent: 'Category', open: () => this.push({ s: 'topic', cat: c.id }) });
+        c.subs.forEach(sb => { if (sb.toLowerCase().indexOf(q) >= 0) topicResults.push({ label: sb, parent: c.label, open: () => this.push({ s: 'topic', cat: c.id, sub: sb }) }); });
+      });
+      topicResults = topicResults.slice(0, 8);
+      postResults = Object.keys(allP).filter(id => (allP[id].caption + ' ' + allP[id].tags.join(' ')).toLowerCase().indexOf(q) >= 0).slice(0, 4).map(id => this.mkPost(id));
+    }
+    const searchSuggestions = ['foot', 'jollof', 'Gospel', 'grace', 'budget'].map(x => ({ label: x, pick: () => this.setState({ query: x }) }));
+
+    // Topic
+    let tp = { title: '', subs: [], posts: [] };
+    if (s === 'topic') {
+      const cat = D.catById[f.cat];
+      const key = f.sub ? f.cat + '/' + f.sub : f.cat;
+      const inI = !!st.interests[key] || (!!f.sub && !!st.interests[f.cat]);
+      const ids = Object.keys(allP).filter(id => allP[id].tags.some(t => f.sub ? t === key : this.catOf(t) === f.cat));
+      tp = {
+        title: f.sub || cat.label, isSub: !!f.sub, isCat: !f.sub, parent: cat.label,
+        openParent: () => this.push({ s: 'topic', cat: f.cat }),
+        blurb: f.sub ? 'Posts tagged ' + f.sub + '. They also appear under ' + cat.label + '.' : (D.blurbs[f.cat] || 'Everything people are sharing about ' + cat.label + '.'),
+        inInterests: inI, iLabel: inI ? '✓ In My Interests' : 'Add to My Interests',
+        iBg: inI ? '#e7f4f1' : '#ffffff', iFg: inI ? '#1f5c50' : '#2447a6', iBorder: inI ? '#a8d9cf' : '#b8c8ec',
+        toggleInterest: () => { if (f.sub && st.interests[f.cat] && !st.interests[key]) { this.say('Already included with all of ' + cat.label); return; } this.toggleInterest(key); },
+        subs: cat.subs.map(sb => ({ label: sb, open: () => this.push({ s: 'topic', cat: f.cat, sub: sb }) })),
+        posts: ids.map(id => this.mkPost(id)), empty: ids.length === 0
+      };
+    }
+
+    // Profile
+    let pr = { name: '', tabs: [], posts: [], stats: [], topics: [] };
+    if (s === 'profile' || s === 'me') {
+      const id = s === 'me' ? 'me' : f.id;
+      const a = D.C[id];
+      const owner = id === 'me';
+      const tab = f.tab || 'posts';
+      const fol = !!st.following[id], inC = !!st.clique[id];
+      const orig = (owner ? st.myPosts.map(x => x.id) : []).concat(Object.keys(D.P).filter(pid => D.P[pid].author === id));
+      const reps = (owner ? Object.keys(st.reposted) : []).concat(D.reposts.filter(r => r.by === id).map(r => r.id)).filter((x, i, arr) => arr.indexOf(x) === i);
+      const list = tab === 'posts' ? orig.map(pid => this.mkPost(pid)) : reps.map(pid => this.mkPost(pid, { reposter: id }));
+      pr = {
+        name: a.name, handle: a.handle, ini: a.ini, av0: a.av[0], av1: a.av[1], bio: a.bio,
+        picAria: a.name + ' profile picture',
+        c0: a.cover[0], c1: a.cover[1], c2: a.cover[2],
+        canBack: st.stack.length > 1, isOwner: owner, notOwner: !owner, creator: a.creator,
+        hasRel: !owner && (inC || fol), rel: inC ? 'In your Clique' : 'Following',
+        relBg: inC ? '#e7f4f1' : '#f4f1ea', relFg: inC ? '#1f5c50' : '#424d5a',
+        hasTopics: a.topics.length > 0,
+        topics: a.topics.map(t => ({ label: this.subOf(t), open: () => this.push({ s: 'topic', cat: this.catOf(t), sub: this.subOf(t) }) })),
+        stats: [{ n: a.st[0], label: 'Followers' }, { n: a.st[1], label: 'Following' }, { n: a.st[2], label: 'Posts' }],
+        following: fol, fLabel: fol ? 'Following' : 'Follow',
+        fBg: fol ? '#ffffff' : '#2447a6', fFg: fol ? '#2447a6' : '#faf7f1', fBorder: fol ? '#b8c8ec' : '#2447a6',
+        follow: () => { const on = this.flip('following', id); if (!on && st.clique[id]) this.flip('clique', id); },
+        inClique: inC, cLabel: inC ? 'In Clique' : 'Add to Clique',
+        cBg: inC ? '#a8d9cf' : '#ffffff', cFg: inC ? '#1f5c50' : '#1f5c50', cBorder: inC ? '#a8d9cf' : '#a8d9cf',
+        clique: () => {
+          if (!fol) { this.say('Follow ' + a.name.split(' ')[0] + ' first, then add them to your Clique'); return; }
+          const on = this.flip('clique', id);
+          this.say(on ? a.name.split(' ')[0] + ' is in your Clique' : 'Removed from your Clique');
+        },
+        tabs: [['posts', 'Posts'], ['reposts', 'Reposts']].map(t => ({ label: t[1], on: tab === t[0], fg: tab === t[0] ? '#12255a' : '#566271', line: tab === t[0] ? '#2447a6' : 'transparent', pick: () => this.replaceTop({ tab: t[0] }) })),
+        posts: list, empty: list.length === 0,
+        emptyTitle: tab === 'posts' ? 'No posts yet' : 'No reposts yet',
+        emptyText: tab === 'posts' ? (owner ? 'Your posts will show up here.' : a.name.split(' ')[0] + ' hasn’t posted yet. Follow to see their first post on Home.') : 'Posts shared from other creators will show up here.'
+      };
+    }
+    const ownerLinks = [
+      ['Saved posts', () => this.say('Saved posts open, the same as today')],
+      ['Insights', () => this.say('Insights open, the same as today')],
+      ['My Interests', () => this.push({ s: 'interests' })],
+      ['Settings', () => this.push({ s: 'settings' })]
+    ].map(x => ({ label: x[0], go: x[1] }));
+
+    // Composer
+    const ct = st.composeTopics;
+    const cq = st.topicQuery.trim().toLowerCase();
+    const opts = [];
+    D.cats.forEach(c => c.subs.forEach(sb => { const k = c.id + '/' + sb; if (ct.indexOf(k) < 0 && (!cq || sb.toLowerCase().indexOf(cq) >= 0 || c.label.toLowerCase().indexOf(cq) >= 0)) opts.push({ k: k, label: sb, parent: c.label }); }));
+    const suggestedFirst = ['food/Home cooking & recipes', 'fitness/Running', 'sports/Football (Soccer)', 'food/African cuisine', 'travel/Budget travel', 'tech/AI'];
+    const ordered = cq ? opts : suggestedFirst.filter(k => ct.indexOf(k) < 0).map(k => ({ k: k, label: this.subOf(k), parent: D.catById[this.catOf(k)].label }));
+    const implied = [];
+    ct.forEach(k => { const l = D.catById[this.catOf(k)].label; if (implied.indexOf(l) < 0) implied.push(l); });
+    const hasContent = st.composeText.trim().length > 0 || !!st.composeMedia;
+    const cp = {
+      format: st.composeMedia === 'photo' ? 'Photo post' : st.composeMedia === 'video' ? 'Video post' : 'Text post',
+      hasMedia: !!st.composeMedia, noMedia: !st.composeMedia, isVideo: st.composeMedia === 'video',
+      ratio: st.composeMedia === 'video' ? '16 / 10' : '4 / 3',
+      placeholder: st.composeMedia ? 'Write a caption' : 'What would you like to share?',
+      capLabel: st.composeMedia ? 'Caption' : 'Post text',
+      count: String(ct.length), canAdd: ct.length < 3, full: ct.length >= 3,
+      topics: ct.map(k => ({ label: this.subOf(k), aria: 'Remove ' + this.subOf(k), remove: () => this.setState({ composeTopics: ct.filter(x => x !== k) }) })),
+      hasImplied: implied.length > 0, implied: implied.join(' and '),
+      picker: st.picker && ct.length < 3,
+      options: ordered.slice(0, 10).map(o => ({ label: o.label, parent: o.parent, pick: () => this.setState({ composeTopics: ct.concat([o.k]), topicQuery: '' }) })),
+      cantPublish: !hasContent, pubBg: hasContent ? '#2447a6' : '#dce4f6', pubFg: hasContent ? '#faf7f1' : '#5a7dcb'
+    };
+
+    // My Interests
+    const iq = st.intQuery.trim().toLowerCase();
+    const selKeys = Object.keys(st.interests);
+    const mi = {
+      count: String(selKeys.length), none: selKeys.length === 0, searching: !!iq, browsing: !iq,
+      selected: selKeys.map(k => {
+        const c = D.catById[this.catOf(k)], sub = this.subOf(k);
+        const label = sub || ('All of ' + c.label);
+        return { label: label, aria: 'Remove ' + label, remove: () => this.flip('interests', k) };
+      }),
+      results: [], noResults: false,
+      cats: D.cats.map(c => {
+        const all = !!st.interests[c.id];
+        const n = selKeys.filter(k => k === c.id || k.indexOf(c.id + '/') === 0).length;
+        const open = st.openCat === c.id;
+        return {
+          label: c.label, sensitive: c.sens !== 'standard', sel: all ? 'All' : (n ? n + ' selected' : ''),
+          open: open, rot: open ? '180deg' : '0deg',
+          toggleOpen: () => this.setState({ openCat: open ? null : c.id }),
+          chips: [Object.assign({ label: 'All of ' + c.label, on: all, toggle: () => this.toggleInterest(c.id) }, this.chip(all))].concat(
+            c.subs.map(sb => { const on = !!st.interests[c.id + '/' + sb] || all; return Object.assign({ label: sb, on: on, toggle: () => { if (all) { this.say('Already included with All of ' + c.label); return; } this.toggleInterest(c.id + '/' + sb); } }, this.chip(on)); }))
+        };
+      })
+    };
+    if (iq) {
+      D.cats.forEach(c => {
+        if (c.label.toLowerCase().indexOf(iq) >= 0) { const on = !!st.interests[c.id]; mi.results.push(Object.assign({ label: 'All of ' + c.label, parent: 'Category', on: on, toggle: () => this.toggleInterest(c.id) }, this.chip(on))); }
+        c.subs.forEach(sb => { if (sb.toLowerCase().indexOf(iq) >= 0) { const k = c.id + '/' + sb; const on = !!st.interests[k]; mi.results.push(Object.assign({ label: sb, parent: c.label, on: on, toggle: () => this.toggleInterest(k) }, this.chip(on))); } });
+      });
+      mi.noResults = mi.results.length === 0;
+    }
+
+    // Feedback
+    const fbTypes = [
+      ['feature', 'Feature suggestion', 'M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4'],
+      ['experience', 'Experience idea', 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v5M16.5 18.5h5'],
+      ['bug', 'Bug report', 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7'],
+      ['general', 'General feedback', 'M7.9 20A9 9 0 1 0 4 16.1L2 22z']
+    ].map(t => { const on = st.fbType === t[0]; return { label: t[1], d: t[2], on: on, bg: on ? '#eef2fb' : '#ffffff', fg: on ? '#12255a' : '#333d4a', border: on ? '#2447a6' : '#ece7dc', pick: () => this.setState({ fbType: t[0] }) }; });
+    const fbPh = { feature: 'What would you like Splitpost to do?', experience: 'What could feel simpler or nicer?', bug: 'What happened, and what did you expect?', general: 'Anything on your mind' }[st.fbType];
+    const steps = ['Submitted', 'In review', 'Accepted', 'Being built', 'Verified', 'Recognised'];
+    const mkSteps = (n) => steps.map((l, i) => ({ label: l, state: i < n ? 'done' : 'not yet', bg: i < n ? (n === 6 ? '#24704f' : '#2447a6') : '#ece7dc' }));
+    const fbItems = st.fbExtra.concat([
+      { type: 'Feature suggestion', date: 'Nov 18', title: 'Let me reorder my Clique so my favourites come first', status: 'Recognised', fg: '#24704f', bg: '#e6f2ec', steps: mkSteps(6), note: 'Shipped and verified on Dec 2. Recognised with 50 Connection Points (recognition only, not redeemable). Thank you.' },
+      { type: 'Bug report', date: 'Dec 3', title: 'Video upload stalls on slow Wi-Fi at 90%', status: 'In review', fg: '#1d3a8a', bg: '#eef2fb', steps: mkSteps(2), note: 'The team is looking into it. We’ll update this when there’s news.' },
+      { type: 'Experience idea', date: 'Dec 6', title: 'Dark mode for late-night reading', status: 'Linked', fg: '#424d5a', bg: '#f4f1ea', steps: mkSteps(1), note: 'Someone suggested this first, so we linked yours to the earlier idea. Recognition goes to the first verified submission.' }
+    ]);
+
+    // Champions
+    const boards = {
+      week: [['Adaeze N.', 212], ['Marcus H.', 188], ['Priya S.', 171], ['Tomás R.', 160], ['Hannah K.', 149], ['Yusuf A.', 133], ['Chloé B.', 120], ['Daniel O.', 112]],
+      month: [['Priya S.', 802], ['Adaeze N.', 774], ['Yusuf A.', 690], ['Grace M.', 655], ['Marcus H.', 610], ['Lena F.', 588], ['Tomás R.', 540], ['Hannah K.', 502]],
+      all: [['Grace M.', 9410], ['Priya S.', 8120], ['Adaeze N.', 7760], ['Kwame D.', 6904], ['Yusuf A.', 6350], ['Lena F.', 6012], ['Marcus H.', 5877], ['Rosa V.', 5240]]
+    };
+    const avs = [['#eef2fb', '#1d3a8a'], ['#e7f4f1', '#1f5c50'], ['#fef4ec', '#7a3a12'], ['#f4f1ea', '#333d4a']];
+    const champRows = boards[st.champPeriod].map((r, i) => ({
+      rank: String(i + 1), rankFg: i < 3 ? '#2447a6' : '#566271', name: r[0], pts: this.fmt(r[1]),
+      ini: r[0].split(' ').map(w => w[0]).join(''), bg: avs[i % 4][0], fg: avs[i % 4][1], border: i ? '1px solid #ece7dc' : '0'
+    }));
+    const meRank = { week: ['#14', '36'], month: ['#41', '148'], all: ['#212', '1,284'] }[st.champPeriod];
+    const champMe = st.champShow
+      ? { rank: meRank[0], title: 'You', sub: meRank[1] + ' verified points ' + (st.champPeriod === 'all' ? 'in total' : st.champPeriod === 'week' ? 'this week' : 'this month') }
+      : { rank: '—', title: 'You’re hidden from rankings', sub: 'Your points still count for you. Only the public list skips you.' };
+    const champTabs = [['week', 'Weekly'], ['month', 'Monthly'], ['all', 'All-time']].map(t => { const on = st.champPeriod === t[0]; return { label: t[1], on: on, bg: on ? '#ffffff' : 'transparent', fg: on ? '#12255a' : '#424d5a', shadow: on ? '0 1px 2px rgb(23 47 112/.12)' : 'none', pick: () => this.setState({ champPeriod: t[0] }) }; });
+
+    // Sheets
+    let sh = { title: '', isViews: false, isConsent: false, isMore: false };
+    if (st.sheet) {
+      const k = st.sheet.k;
+      if (k === 'views') {
+        const p = allP[st.sheet.id];
+        sh = { title: 'Views on your post', isViews: true, isConsent: false, isMore: false, big: this.fmt(p.views) };
+      } else if (k === 'consent') {
+        const c = D.catById[st.sheet.cat];
+        const key = st.sheet.key;
+        sh = {
+          title: 'Use ' + c.label + ' for your feed?', isConsent: true, isViews: false, isMore: false,
+          text: c.label + ' is a sensitive interest. If you say yes, we’ll use it only to pick posts for your feed. It’s never shown on your profile and never used for advertising.',
+          yes: () => { const cons = Object.assign({}, st.consented); cons[c.id] = 1; const ints = Object.assign({}, st.interests); ints[key] = 1; this.setState({ consented: cons, interests: ints, sheet: null }); }
+        };
+      } else if (k === 'more') {
+        const items = [];
+        if (st.sheet.suggested) items.push({ label: 'Show fewer posts like this', fg: '#1b2430', go: () => { this.setState({ sheet: null }); this.say('Got it. You’ll see fewer posts like this.'); } });
+        items.push({ label: 'Copy link', fg: '#1b2430', go: () => { this.setState({ sheet: null }); this.say('Link copied'); } });
+        items.push({ label: 'Mute this creator', fg: '#1b2430', go: () => { this.setState({ sheet: null }); this.say('Muted. You can undo this in Settings.'); } });
+        items.push({ label: 'Report post', fg: '#b3261e', go: () => { this.setState({ sheet: null }); this.say('Report opens, the same as today'); } });
+        sh = { title: 'Post options', isMore: true, isViews: false, isConsent: false, items: items };
+      }
+    }
+
+    const settingsRows = [
+      ['My Interests', 'Personalize your feed', () => this.push({ s: 'interests' })],
+      ['Notifications', 'Unchanged in this update', () => this.say('Notifications are unchanged in this update')],
+      ['Privacy', 'Unchanged in this update', () => this.say('Privacy settings are unchanged in this update')],
+      ['Help', 'Guides and contact', () => this.say('Help is unchanged in this update')],
+      ['Account', 'Email, password and sign-out', () => this.say('Account settings are unchanged in this update')]
+    ].map((r, i) => ({ label: r[0], sub: r[1], go: r[2], border: i ? '1px solid #ece7dc' : '0' }));
+
+    const railInterests = selKeys.slice(0, 6).map(k => ({ label: this.subOf(k) || D.catById[k].label }));
+    const railCreators = ['kofi', 'ebere', 'sofia'].map(id => this.creatorCard(id));
+    // Decision 4 (Dec 9): no duplicate creators card in the rail where the page already shows creators.
+    const railShowCreators = !(s === 'discover' || (s === 'seeall' && seeKind === 'creators'));
+
+    const post = s === 'post' ? allP[f.id] : null;
+
+    return {
+      rootW: desk ? '1440px' : '390px', rootH: desk ? '900px' : '844px',
+      isDesktop: desk, showHeader: desk || topLevel, hdrPad: desk ? '24px' : '14px',
+      cliqueEmpty: cliqueEmpty, coldStart: coldStart,
+      coldIntro: relCount === 0 ? 'Welcome to Splitpost. Until you follow people, Home shows labelled posts picked from your interests and what\u2019s popular. Follow anyone you like and their posts come first.' : 'Follow a few more creators and Home will fill with their posts first.',
+      endTitle: coldStart ? 'Find people to follow' : 'You\u2019re all caught up',
+      endText: coldStart ? 'Posts from people you follow always come first on Home. Discover has creators for every interest.' : 'You\u2019ve seen every post from the people you follow in the last 7 days.',
+      bodyGap: desk ? '24px' : '0px', colW: desk ? '600px' : '390px', padB: padB,
+      showBottomNav: showNav, navItems: navItems,
+      dHome: s === 'home' ? 'visible' : 'hidden',
+      dDiscover: s === 'discover' ? 'visible' : 'hidden',
+      dSeeAll: s === 'seeall' ? 'visible' : 'hidden',
+      dSearch: s === 'search' ? 'visible' : 'hidden',
+      isTopic: s === 'topic', isProfile: s === 'profile' || s === 'me', isPost: s === 'post',
+      isCompose: s === 'compose', isInterests: s === 'interests', isSettings: s === 'settings',
+      isFeedback: s === 'feedback', isMyFb: s === 'myfeedback', isSplit: s === 'split', isChamps: s === 'champions',
+      back: () => this.back(),
+      openFeedback: () => this.push({ s: 'feedback' }),
+      openCompose: () => this.push({ s: 'compose' }),
+      openSettings: () => this.push({ s: 'settings' }),
+      openSearch: () => this.push({ s: 'search' }),
+      openInterests: () => this.push({ s: 'interests' }),
+      openChampions: () => this.push({ s: 'champions' }),
+      openMyFb: () => this.push({ s: 'myfeedback' }),
+      openInsights: () => { this.setState({ sheet: null }); this.say('Insights open, the same as today'); },
+      goDiscover: () => this.goTab('discover'),
+      editClique: () => this.say('Edit Clique opens your Clique list, the same as today'),
+      changeCover: () => this.say('Choose a photo. It’s cropped to the new, taller cover.'),
+      editProfile: () => this.say('Edit profile opens, the same as today'),
+      cliqueItems: cliqueItems, homeFeed: homeFeed,
+      topicTiles: topicTiles, popularPreviews: popularPreviews, creatorCards: creatorCards,
+      seeAllTopics: () => this.push({ s: 'seeall', kind: 'topics' }),
+      seeAllPopular: () => this.push({ s: 'seeall', kind: 'popular' }),
+      seeAllCreators: () => this.push({ s: 'seeall', kind: 'creators' }),
+      seeTitle: seeTitle, seeTopics: seeKind === 'topics', seePopular: seeKind === 'popular', seeCreators: seeKind === 'creators',
+      popFilters: popFilters, popularFull: popularFull, creatorFilters: creatorFilters, creatorRows: creatorRows,
+      loading: st.loading, notLoading: !st.loading,
+      query: st.query, onQuery: (e) => this.setState({ query: e.target.value }),
+      noQuery: !q, hasQuery: !!q, noResults: !!q && !creatorResults.length && !topicResults.length && !postResults.length,
+      hasCreatorResults: creatorResults.length > 0, hasTopicResults: topicResults.length > 0, hasPostResults: postResults.length > 0,
+      creatorResults: creatorResults, topicResults: topicResults, postResults: postResults, searchSuggestions: searchSuggestions,
+      tp: tp, pr: pr, ownerLinks: ownerLinks,
+      coverRatio: desk ? '5 / 2' : '2 / 1',
+      detailPost: post ? [this.mkPost(f.id)] : [],
+      comments: [
+        { ini: 'MC', name: 'Maya Cole', time: '1h', text: 'Saving this for the weekend. Thank you!', bg: '#ece7dc', fg: '#333d4a' },
+        { ini: 'TR', name: 'Tomás R.', time: '40m', text: 'Tried it last night. Worth every minute.', bg: '#eef2fb', fg: '#1d3a8a' }
+      ],
+      composeText: st.composeText, onCompose: (e) => this.setState({ composeText: e.target.value }),
+      addPhoto: () => this.setState({ composeMedia: 'photo' }), addVideo: () => this.setState({ composeMedia: 'video' }),
+      removeMedia: () => this.setState({ composeMedia: null }),
+      togglePicker: () => this.setState({ picker: !st.picker }),
+      topicQuery: st.topicQuery, onTopicQuery: (e) => this.setState({ topicQuery: e.target.value }),
+      cp: cp,
+      publish: () => {
+        if (!hasContent) { this.say('Write something or add a photo or video first'); return; }
+        const id = 'n' + Date.now();
+        const np = { id: id, isNew: true, author: 'me', kind: st.composeMedia || 'text', time: 'Just now', views: 0, likes: 0, comments: 0, reposts: 0, tags: ct.slice(), caption: st.composeText.trim(), dur: st.composeMedia === 'video' ? '0:42' : '', m: { bg: '#f6b888', ca: '#94481a', cb: '#fde6d3' } };
+        this.setState({ myPosts: [np].concat(st.myPosts), composeMedia: null, composeText: '', composeTopics: [], picker: false, topicQuery: '', stack: [{ s: 'home' }] });
+        this.say('Your post is live');
+      },
+      intQuery: st.intQuery, onIntQuery: (e) => this.setState({ intQuery: e.target.value }),
+      mi: mi,
+      suggestOn: st.suggestOn, toggleSuggest: () => this.setState({ suggestOn: !st.suggestOn }),
+      swBg: st.suggestOn ? '#2447a6' : '#b3b9c2', swJustify: st.suggestOn ? 'flex-end' : 'flex-start',
+      settingsRows: settingsRows,
+      fbForm: !st.fbSent, fbSent: st.fbSent, fbTypes: fbTypes, fbText: st.fbText, fbPlaceholder: fbPh,
+      onFb: (e) => this.setState({ fbText: e.target.value, fbError: '' }),
+      fbError: st.fbError, fbInvalid: st.fbError ? 'true' : 'false', fbBorder: st.fbError ? '#b3261e' : '#d6cfc1',
+      fbSentText: st.fbDup ? 'This sounds like an idea someone has already shared, so we’ve linked yours to it. You’ll see updates in My feedback.' : 'You’ll see its progress in My feedback. If it becomes a verified improvement, you may be recognised.',
+      sendFb: () => {
+        const t = st.fbText.trim();
+        if (t.length < 10) { this.setState({ fbError: 'Add a few more words so the team can act on it.' }); return; }
+        const dup = /dark mode/i.test(t);
+        const label = { feature: 'Feature suggestion', experience: 'Experience idea', bug: 'Bug report', general: 'General feedback' }[st.fbType];
+        const item = { type: label, date: 'Today', title: t.length > 70 ? t.slice(0, 68) + '…' : t, status: dup ? 'Linked' : 'Submitted', fg: dup ? '#424d5a' : '#1d3a8a', bg: dup ? '#f4f1ea' : '#eef2fb', steps: mkSteps(1), note: dup ? 'Linked to an earlier idea.' : 'Thanks. The team will review it soon.' };
+        this.setState({ fbSent: true, fbDup: dup, fbExtra: [item].concat(st.fbExtra), fbText: '' });
+      },
+      fbAnother: () => this.setState({ fbSent: false, fbDup: false }),
+      fbItems: fbItems,
+      champTeaser: st.champShow ? 'You’re #14 this week' : 'See who’s helping the community most',
+      champTabs: champTabs, champRows: champRows, champMe: champMe,
+      champWhen: { week: 'this week', month: 'this month', all: 'since launch' }[st.champPeriod],
+      champShow: st.champShow, toggleChampShow: () => this.setState({ champShow: !st.champShow }),
+      chBg: st.champShow ? '#2447a6' : '#b3b9c2', chJustify: st.champShow ? 'flex-end' : 'flex-start',
+      champHow: st.champHow, toggleChampHow: () => this.setState({ champHow: !st.champHow }), champHowRot: st.champHow ? '180deg' : '0deg',
+      hasSheet: !!st.sheet, sh: sh, closeSheet: () => this.setState({ sheet: null }),
+      hasToast: !!st.toast, toast: st.toast, toastB: showNav ? '88px' : '20px',
+      railInterests: railInterests, railCreators: railCreators, railShowCreators: railShowCreators
+    };
+  }
+}
+</script>
+</body>
+</html>

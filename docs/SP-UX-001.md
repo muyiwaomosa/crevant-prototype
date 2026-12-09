@@ -190,7 +190,7 @@ migration.
     7. Connection Score and 2,500 qualification;
     8. My Split (points, eligibility, simulated rewards).
 
-> **Approved direction, not yet implemented (founder, December 9, 2026; R3).** Decision 1 adds labelled, capped recommendations to Home after relationship content. Not yet built. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+> **Approved direction, not yet implemented (founder, December 9, 2026, formally approved and baselined; R3).** Decision 1 adds labelled, capped recommendations to Home after relationship content. Not yet built. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
 
     Every figure comes from `app_points_schedule` and
     `app_connection_progress`. Where those aren't available, the stop

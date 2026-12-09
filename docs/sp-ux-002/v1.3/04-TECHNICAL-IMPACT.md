@@ -1,6 +1,6 @@
 # D4 · Technical impact assessment
 
-SP-UX-002 v1.3. **Revised December 9, 2026 for the founder decisions** ([register](00-DECISION-REGISTER.md)). What each requirement changes in the application, the database, privacy, Connection Points, performance and tests. Every change sits behind its own feature switch (`ops.feature_on`) so it can be turned off without a deployment. No new service, infrastructure or recurring cost is needed anywhere.
+SP-UX-002 v1.3. **Baselined December 9, 2026** after the founder's formal planning approval ([register](00-DECISION-REGISTER.md)). Changes after this point go through change control. What each requirement changes in the application, the database, privacy, Connection Points, performance and tests. Every change sits behind its own feature switch (`ops.feature_on`) so it can be turned off without a deployment. No new service, infrastructure or recurring cost is needed anywhere.
 
 ## 1. Summary
 
@@ -131,8 +131,16 @@ Reviewed against the prototype and today's app. The primary navigation (Home, Di
 * Periods: weekly (Monday to Sunday) and monthly (calendar month) in Toronto time; all-time from the day Champions launches. Points count in the period they were confirmed.
 * **Counted categories ([pack §3](06-FINAL-APPROVAL-PACK.md#3-community-champions-ranking-rules)):** confirmed Clique points from `sim.loyalty_ledger` (status recognized or approved), eligible confirmed Boost and Boost Plus points, approved referral points (qualified and own-audience, subject to your confirmation), and issued `feedback_recognition` points. Not counted: pending, unverified, rejected or reversed rows, rows held or reversed for fraud, and legacy points from earlier rule versions.
 * Exclusions: `ops.is_sample`, `ops.is_synthetic`, `ops.is_managed`, `social.is_official`, accounts under review or restricted (`ops.member_standing`), anyone held for fraud review, and anyone not opted in.
-* Display name, position and points only; no profile link for members whose profile is private; members you've blocked, or who blocked you, are hidden from each other's view of the board (Privacy Notice 1.4-interim, pack §5). No prizes.
-* Computed nightly into a small table by the existing cron; the page reads only that table.
+* Display name, position and counted points only; no profile link for members whose profile is private. No prizes.
+* Totals are computed nightly into a small table by the existing cron. **The totals table decides only the numbers, never who is shown.**
+* **Immediate privacy enforcement (amendment P1), at the data-access level:**
+  * Members can't read the totals table directly: row-level security refuses every `select` by `anon` and `authenticated`. The only way in is a security-definer read function, `app_champions(period)`.
+  * On every call the function applies the **current** state, read live in the same query: the caller's and each row's `show_in_champions` preference; account status (deleted, under review, restricted); and blocks in either direction between the caller and each row (`social.blocks`). A row failing any check is never returned, whatever the totals table holds.
+  * Positions are computed at read time over the rows the caller may see, so a hidden member leaves no gap that could reveal a block.
+  * Opting out commits the preference, and the very next call excludes the member. A block or unblock takes effect on the next call. Account deletion removes the preference and ranking rows in the deletion transaction, and the function also requires a live account.
+  * No caching that could serve stale visibility: responses carry `Cache-Control: no-store`; the app's short-lived list cache (`useLoad`) is bypassed for Champions and cleared on opt-out, block and unblock; nothing is cached at the edge.
+  * The function returns only display name, position and counted points. No earnings or simulated amounts, referral detail, viewing signals, interests or relationship information leave the database.
+  * Database tests cover each case (opt-out, block, blocked-by, deletion, restriction) on the very next call, without a refresh, with stale totals rows deliberately present. They also check that direct table access is refused. These are acceptance criteria AC-7.3-P1 to P7 in [07-TRACEABILITY.md](07-TRACEABILITY.md).
 * Fraud safeguards: reversed rows drop out at the next refresh; a week above a configurable multiple of the member's median week is held for founder review before appearing.
 * Policy: dated notes now sit on the five prohibitions; the exact Member Privacy Notice 1.4-interim text is in [pack §5](06-FINAL-APPROVAL-PACK.md#5-exact-member-privacy-notice-amendment).
 

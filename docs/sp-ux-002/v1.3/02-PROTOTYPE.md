@@ -2,6 +2,8 @@
 
 **Open it:** https://claude.ai/artifact/GAbhbLsnhGJKv7pCT5KPe4 (private to you until you share it). Press Play on "Mobile prototype" or "Desktop prototype". Everything in it is fictional: the people, posts, numbers and rankings are made up for the review.
 
+**Visually accepted by the founder on December 9, 2026. This is the mandatory visual acceptance baseline.** The accepted version is preserved in the repository, independent of the link: [baseline/](baseline/README.md) (source, journey checks, screenshots at mobile and desktop widths, hashes; artifact version `1796848163-9374`). Any material deviation needs founder approval through change control.
+
 ## What's on the canvas
 
 | Artboard | What it shows |

@@ -192,7 +192,7 @@ enhancement (post-launch backlog).
 | BL-3 | Media backup and recovery approach for photos and videos | Required before any cohort beyond the controlled pilot |
 | BL-4 | App topic names aligned with launch market segments | Not needed (founder, Nov 27): segments need not match the app's topics |
 
-> **Approved direction, not yet implemented (founder, December 9, 2026; R2).** BL-1 is partly reversed by decision 9: an opt-in Community Champions leaderboard is approved. A weighted Connection Score and advanced achievements stay deferred. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+> **Approved direction, not yet implemented (founder, December 9, 2026, formally approved and baselined; R2).** BL-1 is partly reversed by decision 9: an opt-in Community Champions leaderboard is approved. A weighted Connection Score and advanced achievements stay deferred. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
 
 ## 6. Ready to release
 

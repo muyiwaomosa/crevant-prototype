@@ -1,0 +1,76 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-09T21:30:00Z"
+  },
+  "title": "SP-UX-002 v1.3 Integrated Prototype",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile prototype (press Play)",
+      "is_interactive": true
+    },
+    "Desktop.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Desktop prototype (press Play)",
+      "is_interactive": true
+    },
+    "PostAnatomy.dc.html": {
+      "x": 0,
+      "y": 1020,
+      "w": 1720,
+      "h": 1160,
+      "title": "Post layout: one component, every format"
+    },
+    "Post.dc.html": {
+      "x": 1800,
+      "y": 1020,
+      "w": 390,
+      "h": 540,
+      "title": "Post component (reusable)"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Desktop.dc.html",
+    "PostAnatomy.dc.html",
+    "Post.dc.html"
+  ],
+  "notes": {
+    "title": {
+      "x": 0,
+      "y": -300,
+      "text": "SP-UX-002 v1.3 · Engagement & Experience prototype",
+      "kind": "title1",
+      "maxW": 2170
+    },
+    "journeys": {
+      "x": 1990,
+      "y": 0,
+      "w": 380,
+      "text": "Journeys to try in Play\n\n1. Discover → Sports → Football (Soccer) → Back → Back. You land on Discover where you left it.\n2. Discover → Search 'foot' → open Kofi → Back. Your results and query are still there.\n3. Profile → open a post → Back to the profile.\n4. Profile → Settings → My Interests → Back. You return to Settings.\n5. My Interests: remove Football (Soccer) and watch the suggested post leave Home.\n6. Create: write, add a photo, pick up to 3 topics, Publish.\n7. the 'Help Shape Splitpost' icon in the header → send an idea → My feedback.\n8. My Split → Community Champions → switch periods, opt out.\n9. Cold start: Tweaks › member = new. Home shows a welcome line and labelled 'Picked for you' posts. Tap Follow on one and that creator's posts move above the suggestions.",
+      "size": "s",
+      "fill": "blue"
+    },
+    "decisions": {
+      "x": 1990,
+      "y": 560,
+      "w": 380,
+      "text": "Founder decisions shown here (Dec 9, final approval pack; not yet built)\n\nD1. Home order: unseen Clique, then followed creators, then reposts from people you follow, then labelled suggestions. At most 1 suggestion in every 5 positions once there is enough relationship content. New members get a cold start (Tweaks › member). Suggestions can be switched off in My Interests. Distribution coverage stays at 100%.\nD2. View count sits bottom left on the media. Like, Comment, Repost, Share and Save stay in the bar.\nD3/D4. Header: Help Shape Splitpost + Create. Insights and Settings live on your own profile. On desktop Discover the rail no longer repeats Creators to Discover.\nD5/D6. Up to 3 topics per post, shown as public clickable tags. Taxonomy tx-0.3 with the Dec 9 review (Football (Soccer), Volleyball, Recovery and others).\nD8. Feedback that ships earns 50 recognition points, counted under Recognized, never redeemable.\nD9. Community Champions: opt in, weekly, monthly and all time, no prizes. Counts Clique, Boost, approved referral and issued recognition points.",
+      "size": "s",
+      "fill": "orange"
+    }
+  },
+  "designSystems": []
+}

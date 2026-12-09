@@ -1,6 +1,8 @@
 # SP-UX-002 v1.3 · Final approval pack
 
-Prepared December 9, 2026 from the founder's proposed final decisions of the same day. **One document, seven items.** Approving this pack settles every remaining SP-UX-002 v1.3 decision.
+Prepared December 9, 2026 from the founder's proposed final decisions of the same day. **One document, seven items.**
+
+> **Formally approved by the founder, December 9, 2026: all seven items, with the final amendments recorded in the [decision register](00-DECISION-REGISTER.md#formal-planning-approval-december-9-2026).** The most important is the **immediate privacy enforcement amendment (P1)**, which is written into §3, §4 and §5 below. Approval of §4 and §5 is approval of draft wording only: neither policy version is published or activated, and no member re-acceptance is triggered, without separate founder authorization. Planning and design are approved and baselined; implementation awaits Gate 4 close-out and separate development authorization.
 
 **What approval of this pack does not do.** It authorizes no application implementation, no Production change and no spending. It doesn't activate any policy version or ask members to re-accept anything; each of those needs its own explicit authorization later. **Gate 4 remains the immediate operational priority**, and nothing here touches it.
 
@@ -13,7 +15,7 @@ Prepared December 9, 2026 from the founder's proposed final decisions of the sam
 | 5 | Exact Member Privacy Notice amendment | [§5](#5-exact-member-privacy-notice-amendment) |
 | 6 | Final integrated prototype | [§6](#6-final-integrated-prototype) |
 | 7 | Revised development and release schedule | [§7](#7-revised-development-and-release-schedule) |
-| | Approval checklist | [Approve](#approval-checklist) |
+| | Approval record | [Record](#approval-record) |
 
 ---
 
@@ -34,7 +36,7 @@ Accepted in principle on December 9: the 22 categories, every existing id kept, 
 
 No post, label or member interest is rewritten. The loader check (exit 0, 22 categories, 257 topic records, every relation resolved) shows only that the seed is structurally valid.
 
-**To approve:** the list in 03-TAXONOMY.md, including the 10 additions, the 10 "covered" decisions and the Football (Soccer) label.
+**Approved and baselined December 9, 2026.** Further expansion follows actual member behaviour, through change control.
 
 ---
 
@@ -83,7 +85,7 @@ A decline above 10% that isn't statistically confirmed stays a **Warning** with 
 
 Reach is measured on posts whose 7-day window has closed, so the automatic signal lags by about a week. A 48-hour reach figure is shown beside it as an early indicator but never triggers anything. Every number above is a setting you can change without a deployment.
 
-**To approve:** the minimums, the under-1,000 rule, the four states and the fail-safe in 2.1.
+**Approved in full December 9, 2026.** Recommendations suspended for confirmed deterioration or coverage failure need founder approval before reactivation.
 
 ---
 
@@ -96,16 +98,17 @@ As decided on December 9. Champions recognizes meaningful contribution, not only
 | **Counts** | Confirmed Clique points from qualified views (4 per view). Eligible confirmed Boost and Boost Plus points. Approved referral points. Verified, issued feedback recognition points (50 per award) |
 | **Doesn't count** | Points pending review, unverified, reversed or declined; points reversed or held for fraud; points from earlier rule versions (the retired engagement points), so every period is comparable for new and early members |
 | **Never shown** | Sample creators, Splitpost's own and test accounts, team accounts, accounts under review or restricted, and anyone who hasn't opted in |
-| **Participation** | Opt-in. Members choose to appear in My Split and can leave at any time; leaving removes them at the next daily update |
+| **Participation** | Opt-in. Members choose to appear in My Split and can leave at any time |
+| **Privacy enforcement (P1)** | Opting out, blocking or being blocked, and account deletion take effect on the ranking **immediately** when the action completes, enforced at the data-access level. Totals may be recalculated daily, but no stored total, cached response or stale record can override a member's current choice ([04 §9](04-TECHNICAL-IMPACT.md#9-community-champions-73-decision-9-reversal-r2)) |
 | **Periods** | Weekly (Monday to Sunday) and monthly (calendar month), Toronto time; all-time from the day Champions launches. Points count in the period they were confirmed |
-| **Shown** | Display name and counted points only. Never simulated earnings, referrals or who someone follows |
+| **Shown** | To other eligible signed-in members: display name, ranking position and counted points only. Never earnings or simulated financial amounts, individual referral activity, viewing signals, private interests or private relationship information |
 | **Prizes** | None. No additional financial prize of any kind |
 | **Redeemability** | Counting recognition points in Champions **doesn't make them redeemable**. They stay under **Recognized** in My Split, never become reward-eligible and never enter the fan pool |
 | **Fraud safeguards** | Reversed points drop out at the next nightly refresh. A week far above a member's usual activity (a configurable multiple of their median week) is held for founder review before appearing |
 
-**One reading to confirm.** "Approved referral points" is read as **both** kinds of referral the Rewards Rules have: qualified referrals and own-audience referrals, once approved. If you meant qualified referrals only, say so and own-audience points will be excluded.
+**Referral reading confirmed (December 9):** both approved referral types count, qualified referrals and own-audience referrals.
 
-**To approve:** the rules above, and the referral reading.
+**Approved December 9, 2026**, with the immediate privacy enforcement amendment.
 
 ---
 
@@ -158,14 +161,15 @@ In plain words: a new, capped, founder-decided way to be recognized, never redee
 
 > ## 1B. Community Champions
 >
-> * **Community Champions** is an optional ranking of members by Connection Points for this week, this month and all time. You appear only if you choose to, in My Split, and you can leave at any time. Leaving removes you at the next daily update.
-> * It shows your display name and the points that count, nothing else. It never shows your simulated earnings, your referrals or who you follow.
+> * **Community Champions** is an optional ranking of members by Connection Points for this week, this month and all time. You appear only if you choose to, in My Split, and you can leave at any time. **When you leave, you stop being shown to other members straight away.**
+> * Other members see only your display name, your position and the points that count. It never shows your simulated earnings or any other financial amount, your referral activity, your viewing signals, your interests or who you follow.
+> * **Blocking works here too, straight away.** If you block someone, or they block you, neither of you sees the other in Community Champions from the moment the block is made. If you delete your account, you are removed straight away.
 > * **What counts:** confirmed Clique points (section 2), eligible confirmed Boost and Boost Plus points (section 3), approved referral points (section 7) and recognition points once issued (section 1A). Points count in the week and month they were confirmed.
 > * **What doesn't count:** points under review, unverified, reversed or declined; points reversed or held because of suspected fraud; and points from earlier rule versions.
 > * Sample creators, Splitpost's own and test accounts, team accounts, and accounts under review or restricted are not shown.
 > * **There are no prizes.** A ranking is not a reward, an entitlement or a promise of anything. Recognition points counted here stay non-redeemable.
 
-In plain words: an opt-in, prize-free ranking with the counting rules from §3.
+In plain words: an opt-in, prize-free ranking with the counting rules from §3. Leaving, blocking and deleting your account take effect on it at once, not at the next daily calculation (P1).
 
 ### 4.6 Section 2, "What doesn't earn"
 
@@ -191,7 +195,7 @@ In plain words: an opt-in, prize-free ranking with the counting rules from §3.
 | Proposed | Changes to point values, Boost, slots, the cooldown, qualified view thresholds, recognition awards and their limits, what counts in Community Champions, limits or calculations get a new rule version, are announced before they take effect, apply going forward only, and never remove points already confirmed. … (rest unchanged) |
 | In plain words | Recognition and Champions rules can only change through a new version, like everything else. |
 
-**To approve:** sections 4.1 to 4.8 as the text of Rewards Rules 1.5-interim.
+**Draft wording approved December 9, 2026**, including the P1 wording in 4.5. Not published or activated; no re-acceptance until separately authorized.
 
 ---
 
@@ -229,7 +233,7 @@ Against the current approved version, [Member Privacy Notice 1.3-interim](../../
 
 ### 5.5 Section 5, new bullet (after the Clique points bullet)
 
-> * **Community Champions** is off unless you turn it on. If you choose to appear, signed-in members can see your display name, your position and the points that count toward the ranking for this week, this month and all time. They never see your simulated earnings, your referrals, your viewing signals or who you follow. People you've blocked, and people who blocked you, don't see you there. You can leave at any time in My Split; you're removed at the next daily update. Splitpost's own, sample, test and team accounts never appear.
+> * **Community Champions** is off unless you turn it on. If you choose to appear, other eligible signed-in members can see only your display name, your ranking position and the points that count toward the ranking for this week, this month and all time. They never see your earnings or any simulated financial amount, your individual referral activity, your viewing signals, your private interests or your private relationship information, such as who you follow or who is in your Clique. You can leave at any time in My Split. **Leaving, blocking and deleting your account take effect straight away:** from the moment you leave, no other member sees you there; from the moment you block someone, or someone blocks you, neither of you sees the other there; and if you delete your account, you're removed at once. Our daily ranking calculation never overrides these choices. Splitpost's own, sample, test and team accounts never appear.
 
 ### 5.6 Section 5, points bullet (amended)
 
@@ -244,13 +248,13 @@ Against the current approved version, [Member Privacy Notice 1.3-interim](../../
 
 ### 5.8 Section 10, retention table (new row after "Clique points, awards, progress and reviews")
 
-> | Community Champions choice and the daily ranking totals | Your choice: until you change it or delete your account. Ranking totals: replaced every day; on account deletion you're removed at the next update |
+> | Community Champions choice and the daily ranking totals | Your choice: until you change it or delete your account. Ranking totals: recalculated every day; they never decide who is shown, because leaving, blocks and account deletion apply straight away. On account deletion your ranking records are deleted with your account |
 
 ### 5.9 Section 11, "Changes" (new entry)
 
 > **Version 1.4-interim ([date]):** adds Community Champions (sections 2, 5, 8 and 10) and the record of feedback recognition awards (section 2).
 
-**To approve:** sections 5.1 to 5.9 as the text of Member Privacy Notice 1.4-interim.
+**Draft wording approved December 9, 2026**, including the P1 wording in 5.5 and 5.8. Not published or activated; no re-acceptance until separately authorized.
 
 ---
 
@@ -266,6 +270,8 @@ https://claude.ai/artifact/GAbhbLsnhGJKv7pCT5KPe4 (press Play on Mobile or Deskt
 * Community Champions, opt-in, with "How rankings work" listing the §3 rules; recognition points shown under Recognized in My Split.
 
 It was checked in a real browser at mobile and desktop widths. The automated journey checks pass, but they are not a substitute for that visual review.
+
+**Visually accepted by the founder December 9, 2026, and now the mandatory visual acceptance baseline.** Versioned evidence that doesn't depend on the link: [baseline/](baseline/README.md) (prototype source, journey checks, 17 screenshots and their hashes, artifact version `1796848163-9374`).
 
 ---
 
@@ -285,18 +291,20 @@ Detail in [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md).
 * **Recognition and Champions** wait for your separate authorization to publish Rewards Rules 1.5-interim and Privacy Notice 1.4-interim and to ask for re-acceptance.
 * **Development and Production release stay separately authorized.**
 
+**Approved December 9, 2026**, with the founder's release numbering: Release 1 (December 22, conditional), Release 2 (January 5), Release 3 (from January 7), Release 4 (after separate policy authorization). All dates are conditional targets, not deployment authorizations.
+
 ---
 
-## Approval checklist
+## Approval record
 
-| # | Approve | Your answer |
+| # | Item | Founder decision, December 9, 2026 |
 |---|---|---|
-| 1 | Final taxonomy (§1, 03-TAXONOMY.md) | |
-| 2 | Monitoring and suspension rules, including the reliability minimums and the under-1,000 rule (§2) | |
-| 3 | Champions rules, including the referral reading (§3) | |
-| 4 | Rewards Rules 1.5-interim text (§4), not yet to be published | |
-| 5 | Privacy Notice 1.4-interim text (§5), not yet to be published | |
-| 6 | Final prototype (§6) | |
-| 7 | Schedule (§7) | |
+| 1 | Final taxonomy (§1) | **Approved**, baselined; change control for further expansion |
+| 2 | Monitoring and suspension rules (§2) | **Approved in full** |
+| 3 | Champions rules (§3) | **Approved**; both referral types count; **P1 immediate privacy enforcement** added |
+| 4 | Rewards Rules 1.5-interim text (§4) | **Draft wording approved**, with P1; not published |
+| 5 | Privacy Notice 1.4-interim text (§5) | **Draft wording approved**, with P1; not published |
+| 6 | Final prototype (§6) | **Visually accepted**; mandatory baseline |
+| 7 | Schedule (§7) | **Approved**; dates are conditional targets |
 
-Separate, later authorizations, not requested here: development (after Gate 4 closes); each Production release; publication of the two policy versions and member re-acceptance.
+Separate, later authorizations, not given: development (after Gate 4 closes; [request](08-DEVELOPMENT-AUTHORIZATION-REQUEST.md)); each Production release; publication of the two policy versions with member re-acceptance.

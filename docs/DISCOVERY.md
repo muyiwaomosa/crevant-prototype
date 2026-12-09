@@ -21,7 +21,7 @@ Discover starts from what the member says they care about, not from popularity:
 
 Discovery never changes Home: it only reads, and a test proves discovered creators don't reach Home without a follow (DSC-12).
 
-> **Approved direction, not yet implemented (founder, December 9, 2026; R3).** Decision 1 approves labelled, capped interest-based recommendations on Home, below unseen Clique, followed creators and reposts, at most 1 in every 5 positions, switchable off, with 100% coverage of eligible followed posts kept. Until it ships, the text above describes current behavior and DSC-12 stands. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+> **Approved direction, not yet implemented (founder, December 9, 2026, formally approved and baselined; R3).** Decision 1 approves labelled, capped interest-based recommendations on Home, below unseen Clique, followed creators and reposts, at most 1 in every 5 positions, switchable off, with 100% coverage of eligible followed posts kept. Until it ships, the text above describes current behavior and DSC-12 stands. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
 
 ## Assessments requested by the founder
 

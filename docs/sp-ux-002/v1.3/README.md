@@ -1,10 +1,16 @@
 # SP-UX-002 v1.3 · Engagement & Experience Update: founder review pack
 
-Status: **final approval pack ready, December 9, 2026.** The founder's first decisions and proposed final decisions are recorded in the [register](00-DECISION-REGISTER.md). Everything still to approve is consolidated in one document, the **[final approval pack](06-FINAL-APPROVAL-PACK.md)**. No application implementation, Production change or spending is authorized; no policy version is activated and no re-acceptance is triggered. **Gate 4 remains the immediate operational priority.**
+**Status: SP-UX-002 v1.3 · Planning complete. Design approved. Baselined. Awaiting development authorization.**
+
+The founder formally approved all seven items of the [final approval pack](06-FINAL-APPROVAL-PACK.md) on December 9, 2026, with amendment P1 (immediate privacy enforcement for Community Champions). No application implementation, database migration, Production change, feature activation, policy publication, member re-acceptance or spending has occurred or is authorized. **Gate 4 remains the immediate operational priority.**
 
 | # | Deliverable | Where |
 |---|---|---|
-| | **Final approval pack** (start here) | [06-FINAL-APPROVAL-PACK.md](06-FINAL-APPROVAL-PACK.md) |
+| | **Final approval pack**, formally approved (start here) | [06-FINAL-APPROVAL-PACK.md](06-FINAL-APPROVAL-PACK.md) |
+| | Requirements traceability and acceptance criteria | [07-TRACEABILITY.md](07-TRACEABILITY.md) |
+| | Development authorization request (for after Gate 4) | [08-DEVELOPMENT-AUTHORIZATION-REQUEST.md](08-DEVELOPMENT-AUTHORIZATION-REQUEST.md) |
+| | Visual acceptance baseline (versioned evidence) | [baseline/](baseline/README.md) |
+| | Implementation register | [IMPLEMENTATION-REGISTER.md](IMPLEMENTATION-REGISTER.md) |
 | | Founder decision register | [00-DECISION-REGISTER.md](00-DECISION-REGISTER.md) |
 | D1 | Current-state assessment | [01-CURRENT-STATE-ASSESSMENT.md](01-CURRENT-STATE-ASSESSMENT.md) |
 | D2 | Final integrated prototype, mobile and desktop | https://claude.ai/artifact/GAbhbLsnhGJKv7pCT5KPe4 (press Play on either prototype), guide in [02-PROTOTYPE.md](02-PROTOTYPE.md) |
@@ -14,17 +20,7 @@ Status: **final approval pack ready, December 9, 2026.** The founder's first dec
 
 ## Remaining founder decisions
 
-All in the [final approval pack](06-FINAL-APPROVAL-PACK.md#approval-checklist), with a checklist at the end:
-
-1. Final taxonomy changes (10 additions, 10 covered by existing topics, Football (Soccer)).
-2. Recommendation monitoring and suspension rules, including the reliability minimums and what happens while the pilot is small.
-3. Community Champions ranking rules, including one reading to confirm (both kinds of approved referral points count).
-4. Exact Rewards Rules 1.5-interim text.
-5. Exact Member Privacy Notice 1.4-interim text.
-6. Final integrated prototype.
-7. Development and release schedule.
-
-Later and separate: development authorization once Gate 4 closes, each Production release, and publication of the two policy versions with member re-acceptance.
+None for planning. Still to come, each separately: development authorization once Gate 4 closes ([request](08-DEVELOPMENT-AUTHORIZATION-REQUEST.md)); each Production deployment and release; publication of Rewards Rules 1.5-interim and Privacy Notice 1.4-interim with member re-acceptance.
 
 ## What we found first
 

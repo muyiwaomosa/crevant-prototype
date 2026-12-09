@@ -37,7 +37,7 @@ and financially eligible contributions under existing rules), Connection Score
 ranking, leaderboard or mandatory streak. Qualification, points, financial
 eligibility and progression never determine content distribution.
 
-> **Approved direction, not yet implemented (founder, December 9, 2026; R2).** Decision 9 allows an opt-in, prize-free Community Champions ranking. Mandatory streaks remain excluded. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
+> **Approved direction, not yet implemented (founder, December 9, 2026, formally approved and baselined; R2).** Decision 9 allows an opt-in, prize-free Community Champions ranking. Mandatory streaks remain excluded. See the [SP-UX-002 v1.3 decision register](sp-ux-002/v1.3/00-DECISION-REGISTER.md).
 
 **Unified identity:** one account per member; creator and consumer
 qualification operate independently within it; no account types or role

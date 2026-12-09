@@ -1,6 +1,6 @@
 # D3 · Complete content taxonomy (tx-0.3) for review
 
-**Status: accepted in principle December 9, 2026; final changes below for consolidated approval.** The 22 categories, the kept ids and the three deprecations are accepted in principle. Nothing here is loaded or active. The machine-readable seed, with every id, synonym and sensitivity, is [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json); the list below is generated from it, so the two cannot disagree.
+**Status: approved and baselined, December 9, 2026** (founder's formal planning approval, [register](00-DECISION-REGISTER.md)). This is the tx-0.3 baseline. Existing posts, classifications, member interests and history are preserved. Further expansion is to be informed by actual member behaviour and goes through change control. Nothing here is loaded or active. The machine-readable seed, with every id, synonym and sensitivity, is [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json); the list below is generated from it, so the two cannot disagree.
 
 ## At a glance
 
