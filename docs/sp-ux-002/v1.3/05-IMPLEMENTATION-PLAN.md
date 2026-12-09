@@ -6,7 +6,7 @@ SP-UX-002 v1.3. **Approved and baselined December 9, 2026** (founder's formal pl
 
 | Authorization | What it allows | When it can be given |
 |---|---|---|
-| **Development** | Building and testing in isolation (branches, local stand-in, CI). Nothing reaches Production. | Once Gate 4 is closed and this review pack is approved. Earliest Monday, December 14. |
+| **Development** | Building and testing in isolation (branches, local stand-in, CI). Nothing reaches Production. | **Granted December 9, 2026** (founder's revised commencement decision): development began December 9 in the dedicated branch `claude/sp-ux-002-v1.3-dev`, on the six isolation conditions in the [implementation register](IMPLEMENTATION-REGISTER.md#development-authorization-december-9-2026). Gate 4 takes priority over any conflicting development activity. |
 | **Production release** | Deploying a release and turning its switches on. One approval per release below. | Per release, after its acceptance. **No member-visible change before the pilot week-one review.** |
 
 ## What changed from the earlier plan
@@ -52,7 +52,7 @@ Each release is one pull request to main (or a short series), one Production dep
 
 | Release | Contents | Member-visible | Target | Founder approvals |
 |---|---|---|---|---|
-| **Groundwork deployment** (invisible) | S1 | No | December 16, after Gate 4 closes | Deployment approval |
+| **Groundwork deployment** (invisible) | S1 | No | From December 15, after Gate 4 closes (was December 16) | Deployment approval |
 | **Release 1 · Experience** | S2 post layout and views, S3 navigation, header and profile, S6 Quick Feedback | Yes | **December 22**, only if the four conditions below hold; otherwise January 5 | Acceptance, deployment approval |
 | **Release 2 · Topics, interests and publishing** | S4: three topics, taxonomy tx-0.3, topic pages, My Interests, Discover | Yes | **January 5, 2027** (its groundwork finishes about December 23, too late for December acceptance) | Acceptance, deployment approval |
 | **Release 3 · Home recommendations** | S5. During the pilot (under 1,000 active members): on for everyone, coverage rules automatic, reach reviewed weekly. Comparison group from 1,000 active members | Yes | After Release 2 and a full baseline week: **from January 7** | Acceptance, deployment approval |
@@ -69,21 +69,27 @@ If any one fails, Release 1 moves to January 5 with Release 2.
 
 ### Calendar (Toronto)
 
+Revised December 9 for the earlier start. Release targets are unchanged; the earlier start adds margin before them, it does not pull any release forward.
+
 | Dates | What |
 |---|---|
-| Dec 10 to 11 | Gate 4, unchanged and first priority: openers publish, points test, final acceptance, G4-12 registration |
-| Dec 14 | Development starts, if Gate 4 has closed and you authorize development |
-| Dec 14 to 16 | S1 built and tested; groundwork deployed Dec 16 (invisible, with its own deployment approval); baseline measurement starts |
-| Dec 14 to 18 | S2, S3 and S6 Quick Feedback built in parallel |
+| Dec 9 | Development starts in the dedicated, isolated branch (isolation confirmed first). S1, S2, S3, S6 Quick Feedback and S7 groundwork begin in parallel |
+| Dec 10 to 11 | **Gate 4, unchanged and first priority:** openers publish, points test, final acceptance, G4-12 registration. Development continues only where it cannot touch Gate 4, and pauses whenever Gate 4 needs attention |
+| Dec 9 to 14 | S1 built and tested locally and in CI |
+| From Dec 15 | Groundwork deployed (invisible; with its own deployment approval, only after Gate 4 has closed); baseline measurement starts |
+| Dec 9 to 16 | S2, S3 and S6 Quick Feedback built in parallel |
+| Dec 9 to 18 | S4, S5, S6 recognition and S7 built (was Dec 14 to 23) |
 | About Dec 18 | Pilot week-one review |
-| Dec 18 to 21 | Release 1 integrated testing and rehearsal; acceptance and the four checks Dec 21 |
+| Dec 16 to 21 | Release 1 integrated testing and rehearsal; acceptance and the four checks Dec 21 |
 | Dec 22 | Release 1 released, if all four conditions hold |
-| Dec 14 to 23 | S4, S5, S6 recognition and S7 built; integrated testing |
+| Dec 18 to 23 | Integrated testing of Releases 2 and 3 |
 | Dec 24 to Jan 1 | No releases |
 | Jan 4 | Release 2 acceptance (and Release 1, if it moved) |
 | Jan 5 | Release 2 released |
 | From Jan 7 | Release 3, after the baseline week |
 | After separate policy authorization | Release 4, only after policy publication, re-acceptance arrangements and Production readiness are approved |
+
+Development is expected to complete in about 8 to 10 working days, so around December 18 to 22, allowing for reduced capacity on December 10 and 11.
 
 ## Gate checklist (every release, unchanged)
 

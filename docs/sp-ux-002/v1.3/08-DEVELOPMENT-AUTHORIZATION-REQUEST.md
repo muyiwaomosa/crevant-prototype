@@ -4,7 +4,7 @@
 
 ## What is requested
 
-Authorization to build and test SP-UX-002 v1.3 streams S1 to S7 ([05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md)) **in isolation**, from Monday, December 14, 2026:
+Authorization to build and test SP-UX-002 v1.3 streams S1 to S7 ([05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md)) **in isolation**, from Monday, December 14, 2026 (**granted December 9, 2026, with commencement brought forward to December 9**; see the [implementation register](IMPLEMENTATION-REGISTER.md#development-authorization-december-9-2026)):
 
 * work on feature branches, with pull requests to `main` and all six CI checks;
 * migrations written and run only on local and CI databases and the local stand-in;
@@ -39,7 +39,7 @@ Authorization to build and test SP-UX-002 v1.3 streams S1 to S7 ([05-IMPLEMENTAT
 
 | When | Approval | For |
 |---|---|---|
-| About December 16 | Production deployment approval | Groundwork (invisible; switches off; starts the coverage and reach baseline) |
+| From December 15 (was about December 16) | Production deployment approval | Groundwork (invisible; switches off; starts the coverage and reach baseline) |
 | December 21 | Release 1 acceptance, the four conditions, deployment approval | Post layout and views, navigation, header, profile, Quick Feedback (December 22) |
 | January 4 | Release 2 acceptance and deployment approval | Taxonomy tx-0.3 activation, three topics, My Interests, Discover, publishing (January 5) |
 | From January 7 | Release 3 acceptance and deployment approval | Home recommendations |
