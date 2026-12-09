@@ -67,9 +67,9 @@ Founder actions are marked **(F)**; everything else is Claude's. Each SQL file r
 | G4-7 | Claude stages all five batches with `sample-media-upload.mjs --target members`, from the preserved files (section 6), stopping at the first checksum difference | Claude | 134 of 134, every sha256 equal to the reviewed manifest |
 | G4-8 | `docs/sp-act-001/media/gate-4/08-apply-all.sql`: one paste. Applied on Dec 9 (see section 13 and the register): all five batches committed, verified after the fact. Do not run it again. It records the 8 introductions' fingerprints, runs the five apply files' calls unchanged, and undoes everything unless every fingerprint is identical, each of the 8 has one photo and the totals are 22, 22, 90. Then the check in section 7 and `08-introductions-fingerprint.sql` | **F** | 22 pictures, 22 covers, 82 queued and 8 published photos; fingerprints unchanged |
 | G4-9 | Revoke: delete the Supabase secret; Claude verifies 401 twice; delete the network secret | **F**, Claude | 401; no credential left |
-| G4-10 | `07e` with its first time set (by December 10, 20:00), then `gate-4/10-guarded-resume.sql` (one statement; section 7) | **F** | `moved` 110, `photo_openers_missing_image` 0, overdue 0, queue running |
-| G4-11 | Profile and photo checks while the openers publish (section 8); `07d` after the last one | **F** | Every value true, `opening_published` 132 |
-| G4-12 | Registration: `10-open-registration.sql` when you choose, then `11-pilot-start.sql` before December 12, 00:00 if not already set | **F** | Registration open at 103, 50, 25; pilot start recorded |
+| G4-10 | `07e` with its first time set (by December 10, 20:00), then `gate-4/10-guarded-resume.sql` (one statement; section 7). 07e passed on Dec 9 (G4-10A) | **F** | `moved` 110, `photo_openers_missing_image` 0, overdue 0, queue running |
+| G4-11 | `GATE-4-ACCEPTANCE-CHECKLIST.md` sections B and C: `gate-4/11-production-diagnostic.sql` (read only), profile and photo checks (section 8), the Connection Points acceptance test, `07d` after the last opener, then the founder's acceptance | **F** | Every value true, `opening_published` 132, +4 points per qualified view of a new Clique post |
+| G4-12 | After acceptance only: `10-open-registration.sql` (one statement since Dec 9), then `11-pilot-start.sql` before December 12, 00:00 (checklist section D) | **F** | Registration open at 103, 50, 25; pilot start recorded |
 
 Steps G4-2 to G4-9 fit in one sitting of about 90 minutes. G4-10 must start by December 10, 20:00.
 

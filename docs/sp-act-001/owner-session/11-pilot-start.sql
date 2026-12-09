@@ -1,8 +1,7 @@
 -- SP-ACT-001 owner session, step 11 (last): the formal 60-day pilot measurement start, 2026-12-12 00:00 America/Toronto,
 -- the same day as simulation day 1. ops.set_pilot_start (20261228000000) accepts a future time, refuses a past one,
 -- and fixes the start once it is reached; until then it can still be changed. Run it before that moment.
--- Running it again with the same time changes nothing.
-begin;
+-- Running it again with the same time changes nothing. One statement (Dec 9, the G4-8 lesson): no transaction wrapper needed.
 do $$
 declare
   v_start constant timestamptz := '2026-12-12 00:00:00 America/Toronto';
@@ -18,7 +17,6 @@ begin
     perform ops.set_pilot_start('founder', v_start, 'SP-ACT-001: formal 60-day pilot measurement start, simulation day 1');
   end if;
 end $$;
-commit;
 
 -- Expected: pilot_starts_at 2026-12-12 05:00:00+00 (00:00 Toronto), one SP-ACT-001 event.
 select b.starts_at as pilot_starts_at,
