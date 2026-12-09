@@ -7,7 +7,7 @@ import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
 import { clearSessionCaches } from './sessionCaches'
-import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ProfileDetails, type ResurfacedPost } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { useRecognize } from './recognition'
@@ -39,6 +39,8 @@ import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
+import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
+import { CliqueStrip, OwnerArea } from './ux13Layout'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -234,13 +236,15 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere, and it never
   // holds the member's own posts (UX-43; dropped here too, defensively). Before it (null): the feed, plus
   // (UX-04) shares by people the member follows, resurfaced once.
+  // SP-UX-002 v1.3 (ux13_navigation): coming back to Home shows the last feed at once, then refreshes it.
+  const homeKey = useListCacheKey('home:feed')
   const page = useLoad(async () => {
     const posts = await api.homeFeed(undefined, 'all')
     if (posts) return { posts: notMine(posts), home: true, resurfaced: null }
     const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
     // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below).
     return { posts: older, home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId) }
-  }, [api, memberId])
+  }, [api, memberId], { cacheKey: homeKey })
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -251,7 +255,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   // UX-43 before 20261231700000: the older feed can hold the member's own posts; never shown on their own Home.
   const skip = !home && memberId ? (p: Post) => p.author.id === memberId : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
-  const group = useLoad(() => api.homePriority(), [api])
+  const group = useLoad(() => api.homePriority(), [api], { cacheKey: useListCacheKey('home:priority') })
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
@@ -362,8 +366,10 @@ export function unseenBadge(n: number) {
  */
 function CliqueRow() {
   const api = useAppApi()
-  const relationships = useLoad(() => api.relationships(), [api])
-  const unseen = useLoad(() => api.unseenCreators(), [api])
+  const relationships = useLoad(() => api.relationships(), [api], { cacheKey: useListCacheKey('clique:relationships') })
+  const unseen = useLoad(() => api.unseenCreators(), [api], { cacheKey: useListCacheKey('clique:unseen') })
+  // SP-UX-002 v1.3 (ux13_layout): the compact strip, shown with an empty Clique too (with its hint line).
+  const { layout } = useUx13()
   // SP-ACT-001 R2.5: a sample creator is named as one to assistive technology (the strip shows avatars only).
   const samples = useSampleCreators().ids
   // Refresh a moment after views are recorded (at most every 2 seconds).
@@ -382,6 +388,7 @@ function CliqueRow() {
     [],
   )
   // Optional: while loading, on error, or for someone who follows nobody, it takes no space.
+  if (layout && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
   const clique = relationships.data
@@ -451,6 +458,20 @@ function CliqueRow() {
   )
 }
 
+/** The Clique strip's order (SP-UX-002 v1.3): those with unseen posts first, newest unseen first, then by latest post. */
+function stripMembers(relationships: Relationship[], unseen: Array<{ id: string; unseenCount: number; latestUnseenAt?: string | null }>) {
+  const counts = new Map(unseen.map((c) => [c.id, c]))
+  return relationships
+    .filter((r) => r.inMyClique)
+    .map((r) => ({ ...r, unseenCount: counts.get(r.id)?.unseenCount ?? 0, latestUnseenAt: counts.get(r.id)?.latestUnseenAt ?? '' }))
+    .sort(
+      (x, y) =>
+        (y.unseenCount > 0 ? 1 : 0) - (x.unseenCount > 0 ? 1 : 0) ||
+        y.latestUnseenAt.localeCompare(x.latestUnseenAt) ||
+        (y.latestPostAt ?? '').localeCompare(x.latestPostAt ?? ''),
+    )
+}
+
 // ---------------------------------------------------------------------------
 // Catch-up: one creator's unseen posts, oldest first, 20 at a time.
 
@@ -506,9 +527,11 @@ export function CatchUpPage() {
   if (!m) return <NotFoundPanel what="This member" />
   return (
     <>
-      <Link to="/app" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Home
-      </Link>
+      <NavBack parent="/app">
+        <Link to="/app" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Home
+        </Link>
+      </NavBack>
       <div className="mb-4 flex items-center gap-3">
         <MemberAvatar member={m} size={48} />
         <div className="min-w-0">
@@ -686,18 +709,34 @@ export function MemberPage() {
 function MemberProfile({ username }: { username: string }) {
   const api = useAppApi()
   const { hash } = useLocation()
-  const member = useLoad(() => api.member(username), [api, username])
+  // SP-UX-002 v1.3 (ux13_navigation): Back to a profile shows it at once from the list cache, then refreshes it.
+  const { navigation } = useUx13()
+  const member = useLoad(() => api.member(username), [api, username], { cacheKey: navigation ? `profile:${username}` : undefined })
   const m = member.data
-  const posts = useLoad(async () => (m ? api.memberPosts(m.id) : []), [api, m?.id])
-  const details = useLoad(async () => (m ? api.memberDetails(m.id) : null), [api, m?.id])
-  const website = useLoad(async () => (m ? api.memberWebsite(m.id).catch(() => null) : null), [api, m?.id])
+  const kept = (part: string) => (navigation && m ? `profile:${m.id}:${part}` : undefined)
+  const posts = useLoad(async () => (m ? api.memberPosts(m.id) : []), [api, m?.id], { cacheKey: kept('posts') })
+  const details = useLoad(async () => (m ? api.memberDetails(m.id) : null), [api, m?.id], { cacheKey: kept('details') })
+  const website = useLoad(async () => (m ? api.memberWebsite(m.id).catch(() => null) : null), [api, m?.id], { cacheKey: kept('website') })
   // UX-04: your own reposts; UX-33: someone else's only while profile_reposts is on (20261231700000). Null where
   // the migration isn't applied or the server says not_found (no tab then).
   const visitorReposts = useFeatures().profileReposts === true
-  const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts])
+  const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts], {
+    cacheKey: kept(`shares:${visitorReposts}`),
+  })
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
-  const [params] = useSearchParams()
-  const [tab, setTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
+  const [params, setParams] = useSearchParams()
+  const [localTab, setLocalTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
+  // SP-UX-002 v1.3 (ux13_navigation): the tab lives in the address (a new entry), so Back and a reload keep it.
+  const urlTab: 'posts' | 'shared' = ['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts'
+  const tab = navigation ? urlTab : localTab
+  const setTab = (t: 'posts' | 'shared') => {
+    if (!navigation) return setLocalTab(t)
+    if (t === urlTab) return
+    const next = new URLSearchParams(params)
+    if (t === 'shared') next.set('tab', 'reposts')
+    else next.delete('tab')
+    setParams(next)
+  }
   const sharedTab = !!m && (m.isMe || visitorReposts) && Array.isArray(shares.data)
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
@@ -870,11 +909,12 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
 
 /** The profile while it loads: the same identity block, so nothing moves when it arrives. */
 function ProfileSkeleton() {
+  const { layout } = useUx13()
   return (
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
-      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1] desk:rounded-b-card" />
+      <div className={clsx('-mx-3 -mt-3 bg-brand-600 desk:rounded-b-card', layout ? 'aspect-[2/1] desk:aspect-[5/2]' : 'aspect-[12/5] desk:aspect-[3/1]')} />
       <div className="relative grid gap-3 px-1">
-        <span className="-mt-12 block size-24 rounded-full bg-ink-100 ring-4 ring-paper" />
+        <span className={clsx('block rounded-full bg-ink-100 ring-4 ring-paper', layout ? '-mt-[54px] size-[108px]' : '-mt-12 size-24')} />
         <Skeleton height={28} width="55%" />
         <Skeleton height={14} width="30%" />
         <Skeleton height={14} />
@@ -940,31 +980,38 @@ function ProfileHeader({
   const creator = usePublicCreatorInfo(member.id)
   const hasPicture = useHasPicture(member.id)
   const [photo, setPhoto] = useState(false)
+  // SP-UX-002 v1.3: ux13_layout (AC-6-1, 6-2, 6-4, AC-3.4-2): the larger cover, the 108px picture, the owner area,
+  // and no Connection Score on profiles; ux13_navigation: Back on other members' profiles.
+  const ux = useUx13()
   const bio = details?.bio?.trim() || null
   const followReason = details?.followReason?.trim() || null
   return (
     <header data-testid="profile-header" className="relative">
       {/* Full bleed under the header band: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
       {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; the camera button on your own while covers are on. */}
-      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1] desk:rounded-b-card" data-testid="profile-cover-band">
+      <div
+        className={clsx('relative -mx-3 -mt-3 overflow-hidden desk:rounded-b-card', ux.layout ? 'aspect-[2/1] desk:aspect-[5/2]' : 'aspect-[12/5] desk:aspect-[3/1]')}
+        data-testid="profile-cover-band"
+      >
         <MemberCover id={member.id} name={member.displayName} />
         {/* A soft fade at the foot, so the overlapping picture always sits on a calm edge (decorative). */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-brand-900/20 to-transparent" />
         {member.isMe && <OwnCoverButton />}
+        {ux.navigation && !member.isMe && <BackButton parent="/app/discover" tone="cover" className="absolute left-3 top-3" />}
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
       <div className="relative px-1">
         {/* The circular picture toward the lower left of the cover, in a clean ivory border; only it overlaps the cover. */}
-        <div className="relative -mt-12 w-fit desk:-mt-14" data-testid="profile-picture">
+        <div className={clsx('relative w-fit', ux.layout ? '-mt-[54px]' : '-mt-12 desk:-mt-14')} data-testid="profile-picture">
           <span className="block rounded-full bg-paper p-1 [--avatar-gap:var(--color-paper)]">
             {member.isMe && !official ? (
               // A tap on the picture opens the sheet too; keyboard and screen reader users have the camera button
               // beside it (one control, named "Add/Change profile picture"), so the picture itself is not a second one.
               <span className="block cursor-pointer rounded-full" onClick={() => setPhoto(true)} data-testid="profile-picture-open">
-                <PictureAvatar id={member.id} name={member.displayName} size={96} />
+                <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} />
               </span>
             ) : (
-              <PictureAvatar id={member.id} name={member.displayName} size={96} ring={clique ? 'clique' : 'none'} />
+              <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} ring={clique ? 'clique' : 'none'} />
             )}
           </span>
           {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-1 -right-2" />}
@@ -977,7 +1024,7 @@ function ProfileHeader({
               </h1>
               <OfficialBadge memberId={member.id} size="md" />
               <SampleCreatorBadge memberId={member.id} size="md" />
-              <LevelBadge c={connection} memberId={member.id} />
+              {!ux.layout && <LevelBadge c={connection} memberId={member.id} />}
             </div>
             <p className="mt-0.5 break-all text-body text-sp-identity-muted">@{member.username}</p>
           </div>
@@ -1017,7 +1064,7 @@ function ProfileHeader({
               </div>
             ))}
           </dl>
-          <MemberConnectionPanel c={connection} name={member.displayName} />
+          {!ux.layout && <MemberConnectionPanel c={connection} name={member.displayName} />}
           {/* The actions on one row: Edit profile for you; Follow, Join Clique and Share for someone else. */}
           <div className="flex min-w-0 flex-col gap-2" data-testid="profile-actions">
             {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
@@ -1035,6 +1082,7 @@ function ProfileHeader({
             )}
           </div>
           <MoreAboutMe info={creator} />
+          {ux.layout && member.isMe && <OwnerArea />}
         </div>
       </div>
       {photo && <AvatarEditor open hasPicture={hasPicture === true} onClose={() => setPhoto(false)} />}
@@ -1186,6 +1234,9 @@ export function PostPage() {
   const { id = '' } = useParams()
   const linkState = useLocation().state as { from?: string; reason?: string | null } | null
   const fromDiscover = linkState?.from === 'discover'
+  // SP-UX-002 v1.3 (ux13_navigation): every post has Back, to wherever it was opened from in the app.
+  const { navigation } = useUx13()
+  const back = useBack(fromDiscover ? '/app/discover' : '/app')
   const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
   const post = useLoad(() => api.post(id), [api, id])
   const comments = useLoad(() => api.comments(id), [api, id])
@@ -1203,9 +1254,14 @@ export function PostPage() {
     <>
       <h1 className="sr-only">Post by {p.author.displayName}</h1>
       {/* UX-38: opened from a Discover tile: a way back to the same place, and why it was shown. */}
+      {navigation && !fromDiscover && (
+        <div className="-ml-2.5 mb-1">
+          <BackButton parent="/app" />
+        </div>
+      )}
       {fromDiscover && (
         <div className="mb-2 flex items-center gap-2" data-testid="post-from-discover">
-          <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
+          <button type="button" onClick={() => (navigation ? back() : navigate(-1))} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
             <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
           <span aria-hidden="true" className="font-display text-title font-extrabold text-ink-900">
@@ -1328,7 +1384,7 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
 
 export function SavedPage() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api])
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
   return (
     <>
       <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
@@ -1379,9 +1435,11 @@ export function ProfilePage() {
   if (editing)
     return (
       <>
-        <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
-        </Link>
+        <NavBack parent="/app/profile">
+          <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
+          </Link>
+        </NavBack>
         <PageHeader title="Edit profile" subtitle="How you present yourself to other members." />
         <ProfileFace />
       </>

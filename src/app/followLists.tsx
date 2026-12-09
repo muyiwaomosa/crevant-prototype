@@ -7,6 +7,7 @@ import type { FollowListEntry, FollowListKind, Member } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, useLoad } from './components'
 import { useFeatures } from './onboarding'
+import { NavBack } from './navigation'
 
 /**
  * Followers and Following (UX-44, 20261231700000): /app/u/<username>/followers
@@ -101,13 +102,15 @@ function FollowList({ member, kind }: { member: Member; kind: FollowListKind }) 
   if (missing) return <Unavailable own={member.isMe} />
   return (
     <div data-testid="follow-list" data-kind={kind}>
-      <Link
-        to={own ? '/app/profile' : `/app/u/${member.username}`}
-        className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700"
-        data-testid="follow-list-back"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {own ? 'Your profile' : member.displayName}
-      </Link>
+      <NavBack parent={own ? '/app/profile' : `/app/u/${member.username}`}>
+        <Link
+          to={own ? '/app/profile' : `/app/u/${member.username}`}
+          className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700"
+          data-testid="follow-list-back"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {own ? 'Your profile' : member.displayName}
+        </Link>
+      </NavBack>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h1 className="font-display text-title font-extrabold tracking-[-0.01em] text-ink-900">
           {title}

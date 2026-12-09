@@ -4297,6 +4297,14 @@ describe('feedback (Build 5.2c)', () => {
       expect(screen.getByRole('radio', { name: label })).toBeTruthy()
     // The founder's inbox link is only for the founder.
     expect(screen.queryByRole('link', { name: 'Open the feedback inbox' })).toBeNull()
+    // SP-UX-002 v1.3 reversal R1 (AC-3.4-3): with ux13_layout on, the header has the feedback entry, Help Shape Splitpost.
+    cleanup()
+    const on = fakeApi()
+    on.onb.features = { ...on.onb.features, ux13Layout: true }
+    renderApp('/app/help', on.api)
+    const header = await screen.findByTestId('member-header')
+    const entry = await within(header).findByRole('link', { name: 'Help Shape Splitpost' })
+    expect(entry.getAttribute('href')).toBe('/app/feedback')
   })
 
   it('validates before sending, sends once, and shows the approved confirmation', async () => {

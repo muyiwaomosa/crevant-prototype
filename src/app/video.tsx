@@ -20,6 +20,7 @@ import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
+import { NavBack } from './navigation'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
@@ -501,9 +502,11 @@ export function VideoTestPage() {
 
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Profile
-      </Link>
+      <NavBack parent="/app/profile">
+        <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Profile
+        </Link>
+      </NavBack>
       <PageHeader
         title="Video device test"
         subtitle="Check that videos work on this phone or computer. Nothing here is published, and test uploads are deleted after 24 hours."

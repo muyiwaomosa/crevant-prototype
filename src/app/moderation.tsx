@@ -27,6 +27,7 @@ import { PhotoStoragePanel, ReportPhoto } from './media'
 import { ReportVideo } from './video'
 import { useFeedbackAccess } from './feedback'
 import { useCoverStatus } from './covers'
+import { NavBack } from './navigation'
 
 /**
  * Reporting and founder-only moderation (Build 5, Stage 5.2a).
@@ -381,9 +382,11 @@ export function ModerationReportPage() {
   const canDismiss = r.status === 'open'
   return (
     <>
-      <button type="button" onClick={() => navigate('/app/moderation')} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to reports
-      </button>
+      <NavBack parent="/app/moderation">
+        <button type="button" onClick={() => navigate('/app/moderation')} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to reports
+        </button>
+      </NavBack>
       <PageHeader title={`${reasonLabel(r.reason)}: ${TARGET_LABEL[r.targetType].toLowerCase()}`} subtitle={`Reported ${new Date(r.createdAt).toLocaleString()}. Status: ${STATUS_TEXT[r.status]}.`} />
       <Card className="space-y-4 p-5">
         {r.priority && <PriorityBadge />}
@@ -751,9 +754,11 @@ export function ModerationAppealsPage() {
   }
   return (
     <>
-      <Link to="/app/moderation" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to reports
-      </Link>
+      <NavBack parent="/app/moderation">
+        <Link to="/app/moderation" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to reports
+        </Link>
+      </NavBack>
       <PageHeader title="Appeals" subtitle="Members asking us to look again. Reversing restores the content or ends the limit, and the member is told." />
       <div role="group" aria-label="Which appeals" className="mb-4 flex gap-2">
         {(['open', 'decided'] as const).map((t) => (

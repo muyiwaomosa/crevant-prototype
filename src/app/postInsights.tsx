@@ -8,6 +8,7 @@ import { useAppApi } from './AppApiContext'
 import { messageFor } from './api'
 import { actionClass } from './content'
 import { MeterRows, Ring, SplitBar, TimelineBars } from './insightCharts'
+import { NavBack } from './navigation'
 
 /**
  * Post Insights (SP-UX-001 UX-06, extended by UX-24 Phase 1): aggregate
@@ -340,9 +341,11 @@ export function PostInsightsPage() {
   const excerpt = post.data ? post.data.body.trim().split(/\n/)[0] : ''
   return (
     <>
-      <Link to={`/app/post/${id}`} className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="post-insights-back">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the post
-      </Link>
+      <NavBack parent={`/app/post/${id}`}>
+        <Link to={`/app/post/${id}`} className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="post-insights-back">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the post
+        </Link>
+      </NavBack>
       <div className="grid gap-1 pb-3">
         <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">Post insights</h1>
         <p className="text-sm text-ink-500">Only you see this.</p>

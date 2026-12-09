@@ -19,6 +19,7 @@ import {
 } from './api'
 import { useAppApi } from './AppApiContext'
 import { When } from './components'
+import { NavBack } from './navigation'
 
 /**
  * Member feedback and the founder's inbox (Build 5, Stage 5.2c).
@@ -544,9 +545,11 @@ export function FeedbackEntryPage() {
 
   return (
     <>
-      <button type="button" onClick={() => navigate('/app/feedback/inbox')} className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the inbox
-      </button>
+      <NavBack parent="/app/feedback/inbox">
+        <button type="button" onClick={() => navigate('/app/feedback/inbox')} className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the inbox
+        </button>
+      </NavBack>
       <PageHeader title={categoryLabel(e.category)} subtitle={`Sent ${new Date(e.createdAt).toLocaleString()}. Status: ${statusLabel(e.status)}.`} />
       <Card className="space-y-5 p-5">
         <p className="whitespace-pre-wrap break-words text-subhead leading-relaxed text-ink-900">{e.body}</p>
