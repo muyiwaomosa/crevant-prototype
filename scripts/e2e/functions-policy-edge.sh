@@ -234,7 +234,9 @@ done
 name="fnpol-join-parses-$RANDOM"
 P=$(start "$name" "$NEW" join-waitlist "https://$STAGING.supabase.co" "${WENV[@]}")
 probe "$P" >/dev/null
-if docker logs "$name" 2>&1 | grep -q 'WAITLIST_DB_URL'; then ok "control: on staging the same settings ARE read (the wrong database setting is reported)"; else bad "control: the staging copy did not report the wrong database setting"; fi
+# (The log line can arrive a moment after the probe answers: read the logs for up to 15 seconds before deciding.)
+seen=no; for _ in $(seq 1 30); do if docker logs "$name" 2>&1 | grep -q 'WAITLIST_DB_URL'; then seen=yes; break; fi; sleep 0.5; done
+if [ "$seen" = yes ]; then ok "control: on staging the same settings ARE read (the wrong database setting is reported)"; else bad "control: the staging copy did not report the wrong database setting"; fi
 
 echo "Functions policy tests: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]
