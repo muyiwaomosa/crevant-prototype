@@ -124,7 +124,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270124300000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270125000000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
