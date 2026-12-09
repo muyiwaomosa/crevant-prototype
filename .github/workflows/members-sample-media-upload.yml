@@ -1,0 +1,96 @@
+name: Sample creator media upload on member Production
+run-name: sample media upload on member Production (${{ inputs.batch }}) at ${{ inputs.expected_commit }}
+
+# Stages a reviewed, committed batch of sample creator images (SP-ACT-001, 20270125000000) on MEMBER
+# Production through the post-media function's /sample route (scripts/media/sample-media-upload.mjs).
+# Staging a file makes nothing visible: pictures, covers and photos appear only once the founder runs the
+# batch's apply.sql. The server re-encodes every image with the member upload code; the run stops at the
+# first file whose stored bytes differ from the reviewed manifest. It changes no setting and no schedule.
+#
+# Safety, none depending on the others:
+#   * Owner only (github.actor and github.triggering_actor), main only, and expected_commit must equal the
+#     commit being run.
+#   * The members-production environment (required reviewer) holds the only key (MEMBERS_SAMPLE_MEDIA_KEY).
+#     A first job with no environment refuses if it is visible at repository or organization level.
+#   * The member Production project reference must be typed, and must match config/supabase-projects.json;
+#     the upload script sends the key only to that project's functions address and never prints it.
+#   * The batch must be a committed folder under docs/sp-act-001/media/batches/ with a manifest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: "The committed batch folder name under docs/sp-act-001/media/batches/ (for example media-test-1)"
+        type: string
+        required: true
+      expected_commit:
+        description: "The full commit SHA you reviewed (must equal the commit this run uses)"
+        type: string
+        required: true
+      confirm_project_ref:
+        description: "Type the member Production project reference to confirm"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sample-media-upload-members-production
+  cancel-in-progress: false
+
+jobs:
+  # No environment on purpose: this job sees only repository and organization secrets.
+  secret-scope:
+    name: Refuse the sample media key stored outside its environment
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Refuse if the key exists at repository or organization level
+        env:
+          OUTSIDE_KEY: ${{ secrets.MEMBERS_SAMPLE_MEDIA_KEY }}
+        run: |
+          if [ -n "$OUTSIDE_KEY" ]; then
+            echo "::error::MEMBERS_SAMPLE_MEDIA_KEY is set at repository or organization level. Only the members-production environment may hold it. Delete that secret. Nothing was done."
+            exit 1
+          fi
+
+      - name: The run is at the reviewed commit, with a valid batch name
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          RUN_COMMIT: ${{ github.sha }}
+          BATCH: ${{ inputs.batch }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::expected_commit must be a full 40 character commit SHA. Nothing was done."; exit 1; }
+          [ "$EXPECTED_COMMIT" = "$RUN_COMMIT" ] || { echo "::error::This run uses $RUN_COMMIT, not the reviewed commit $EXPECTED_COMMIT. Nothing was done."; exit 1; }
+          [[ "$BATCH" =~ ^[a-z0-9-]{3,40}$ ]] || { echo "::error::The batch name must be a folder name (lowercase letters, digits and hyphens). Nothing was done."; exit 1; }
+
+  upload:
+    name: Stage sample media on member Production
+    needs: secret-scope
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: members-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Confirm the member Production project
+        env:
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: |
+          set -euo pipefail
+          want=$(node -e "process.stdout.write(require('./config/supabase-projects.json').memberProduction.ref)")
+          [ "$CONFIRM_PROJECT_REF" = "$want" ] || { echo "::error::The typed project reference does not match member Production. Nothing was done."; exit 1; }
+
+      - name: Stage the batch
+        env:
+          SAMPLE_MEDIA_KEY: ${{ secrets.MEMBERS_SAMPLE_MEDIA_KEY }}
+          BATCH: ${{ inputs.batch }}
+        run: |
+          set -euo pipefail
+          dir="docs/sp-act-001/media/batches/$BATCH"
+          [ -f "$dir/manifest.json" ] && [ -d "$dir/upload" ] || { echo "::error::$dir has no prepared batch (manifest.json and upload/). Nothing was done."; exit 1; }
+          node scripts/media/sample-media-upload.mjs --target members --batch "$dir"

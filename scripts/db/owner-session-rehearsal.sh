@@ -124,13 +124,13 @@ echo "Stand-in ready: $(q "select count(*) || ' migrations, latest ' || max(vers
 run "$DIR/01-prechecks.sql"
 if [ $code -eq 0 ] && [ "$(q "select count(*) from ops.sample_post_queue")" = 0 ]; then
   pre=$(psql "$URL" -X -q -At -f "$DIR/01-prechecks.sql")
-  if jq -e '.migrations.latest == "20270124200000" and .migrations.count == 83 and .migrations.sp_act_001_all_eight and (.migrations.referral_auto_confirm_released | not) and (.migrations.held_recorded | length == 0)
+  if jq -e '.migrations.latest == "20270124300000" and .migrations.count == 84 and .migrations.sp_act_001_all_eight and .migrations.referral_auto_confirm_released and (.switches.referral_auto_confirm | not) and (.migrations.held_recorded | length == 0)
             and .rewards.consolidated_rules_in_force and .rewards.referral_award_cp_after_handover == 10 and .rewards.loyalty_config_in_force == "loyalty-eb2-a"
             and .registration.total_cap == 103 and .registration.daily_cap == 50 and .registration.per_referrer_daily_cap == 25
             and .launch_gate.launch_founder_set and .launch_gate.gate_trigger_enabled and (.launch_gate.pilot_starts_at == null)
             and .policies_required.privacy == "1.2-interim" and (.switches.registration_funnel | not) and (.official_account_set_up | not)
             and .sample.creators == 0 and .sample.queue_paused and .taxonomy_active == "tx-0.2" and .pg_cron_installed' <<<"$pre" >/dev/null; then
-    ok "step 1: pre-checks read the expected state (83 migrations through 20270124200000, consolidated rules with 10 CP referrals, D2 capacity, gate closed with the founder named, nothing provisioned)"
+    ok "step 1: pre-checks read the expected state (84 migrations through 20270124300000, referral auto-confirm released and off, consolidated rules with 10 CP referrals, D2 capacity, gate closed with the founder named, nothing provisioned)"
   else bad "step 1: unexpected pre-check values: $pre"; fi
 else bad "step 1: pre-checks (exit $code): $out"; fi
 echo "      rewards: $(jq -c '.rewards | del(.referral_awards_issued)' <<<"$pre")"
@@ -304,6 +304,54 @@ rollback;
 SQL
 )
 if [ "$(jq -c '.queue_running_no_failures' <<<"$r" 2>/dev/null)" = false ]; then ok "step 9: a paused queue reads false"; else bad "step 9 smoke failure case: $r"; fi
+
+# Step 7c (founder-approved change, Dec 8): bring the 132 opening posts forward, then 7d checks them. Run after 9, before 10.
+# First the failure path: one of the other 1,980 posts changed makes part 2 stop with the queue left paused; the documented line resumes it.
+q "update ops.sample_post_queue set scheduled_at = scheduled_at + interval '1 minute' where id = (select max(id) from ops.sample_post_queue)" >/dev/null
+run "$DIR/07c-opening-posts-now.sql"
+if [ $code -ne 0 ] && grep -q 'STOP: the other 1,980 posts are not as loaded' <<<"$out" && [ "$(q "select paused from ops.sample_publishing")" = t ] &&
+   [ "$(q "select count(*) from ops.sample_post_queue where batch = 'seed-1' and scheduled_at < '2026-12-09 00:00 America/Toronto'")" = 0 ]; then
+  ok "step 7c: a changed remaining post stops part 2, no opening post moved, queue left paused"
+else bad "step 7c guard (exit $code): $out"; fi
+q "update ops.sample_post_queue set scheduled_at = scheduled_at - interval '1 minute' where id = (select max(id) from ops.sample_post_queue)" >/dev/null
+q "select ops.sample_queue_resume('founder', 'SP-ACT-001 opening posts: change not made, original schedule kept')" >/dev/null
+[ "$(q "select paused from ops.sample_publishing")" = f ] && ok "step 7c: the documented resume line restores the original schedule" || bad "step 7c resume line"
+# The real run, with creator_profiles on as on member Production (check 067), so the creator labels are written as there.
+r=$(as_founder "select public.app_founder_set_switch('creator_profiles', true, 'rehearsal: on as on member Production (check 067)')")
+[ "$(q "select ops.feature_on('creator_profiles')")" = t ] || bad "could not turn creator_profiles on: $r"
+before=$(q "select now()")
+run "$DIR/07c-opening-posts-now.sql"
+r=$(q "select count(*) || ' ' || count(*) filter (where scheduled_at > '$before'::timestamptz + interval '4 minutes' and scheduled_at < '$before'::timestamptz + interval '22 hours')
+       || ' ' || (select count(*) from ops.sample_post_queue where batch is distinct from 'seed-1' and status = 'approved' and scheduled_at >= '2026-12-12 00:00 America/Toronto')
+       || ' ' || (select paused from ops.sample_publishing)
+       || ' ' || (select count(*) from ops.sample_actions where reason like 'SP-ACT-001 opening posts brought forward: 132 seed-1 posts%')
+       from ops.sample_post_queue where batch = 'seed-1' and status = 'approved'")
+if [ $code -eq 0 ] && [ "$r" = "132 132 1980 false 1" ]; then
+  ok "step 7c: 132 opening posts rescheduled within the next 22 hours, the 1,980 others unchanged from Dec 12, queue resumed, recorded once"
+else bad "step 7c (exit $code): $r $out"; fi
+echo "      7c output: $(grep -E '^ *[0-9]+ \|' <<<"$out" | head -1)"
+r=$(q "select (select count(*) from ops.sample_post_queue a join ops.sample_post_queue b on a.user_id = b.user_id and a.id <> b.id and abs(extract(epoch from a.scheduled_at - b.scheduled_at)) < 4 * 3600 where a.batch = 'seed-1')
+       || ' ' || (select count(*) from ops.sample_post_queue a join ops.sample_post_queue b on a.user_id <> b.user_id and abs(extract(epoch from a.scheduled_at - b.scheduled_at)) < 180 where a.batch = 'seed-1')
+       || ' ' || (select count(distinct x.n) from (select user_id, count(*) n from ops.sample_post_queue where batch = 'seed-1' group by user_id) x)
+       || ' ' || round(extract(epoch from max(scheduled_at) - min(scheduled_at)) / 3600, 1)
+       from ops.sample_post_queue where batch = 'seed-1'")
+if [ "${r% *}" = "0 0 1" ]; then ok "step 7c: no two posts of one creator within 4 hours, none of two creators within 3 minutes (span ${r##* } hours)"; else bad "step 7c spacing: $r"; fi
+run "$DIR/07c-opening-posts-now.sql"
+if [ $code -ne 0 ] && grep -q 'STOP: already done' <<<"$out" && [ "$(q "select paused from ops.sample_publishing")" = f ]; then ok "step 7c: running it again refuses (already done), nothing changed"; else bad "step 7c rerun (exit $code): $out"; fi
+r=$(psql "$URL" -X -q -At -f "$DIR/07d-opening-posts-check.sql" 2>&1)
+if [ "$(jq -c '[.opening_published, .all_done, .remaining_1980_approved, .zero_failures]' <<<"$r" 2>/dev/null)" = '[0,false,true,true]' ]; then ok "step 7d: before the posts are due, nothing published and all_done false"; else bad "step 7d before: $r"; fi
+# TEST ONLY time travel: move the 132 back by the same amount so all are due now (order kept), then let the worker run as pg_cron would.
+q "update ops.sample_post_queue set scheduled_at = scheduled_at - ((select max(scheduled_at) from ops.sample_post_queue where batch = 'seed-1') - now() + interval '1 minute') where batch = 'seed-1'" >/dev/null
+runs=""; for i in 1 2 3 4; do runs="$runs $(q "select ops.publish_due_sample_posts()")"; done
+r=$(psql "$URL" -X -q -At -f "$DIR/07d-opening-posts-check.sql" 2>&1)
+if [ "$runs" = " 50 50 32 0" ] && [ "$(jq -c '[del(.opening_published)[]] | unique' <<<"$r" 2>/dev/null)" = '[true]' ] && [ "$(jq .opening_published <<<"$r")" = 132 ]; then
+  ok "step 7d: the worker publishes the 132 in batches of 50 (runs:$runs); 22 creators with 6 each, 1,980 approved with dates unchanged, zero failures, registration still paused"
+else bad "step 7d after (runs:$runs): $r"; fi
+r=$(q "select count(*) || ' ' || count(*) filter (where p.created_at >= q.updated_at) || ' ' || (select count(*) from intel.post_labels l join ops.sample_post_queue x on x.post_id = l.post_id where x.batch = 'seed-1' and l.facet = 'interest' and l.source = 'creator')
+       from ops.sample_post_queue q join social.posts p on p.id = q.post_id and p.client_request_id = q.request_id and p.author_id = q.user_id where q.batch = 'seed-1'")
+if [ "$r" = "132 132 132" ]; then ok "step 7d: each opening post published once on its own request id and creator, dated when published (not backdated), with its creator label"; else bad "step 7d posts: $r"; fi
+r=$(psql "$URL" -X -q -At -f "$DIR/09-smoke-test.sql" 2>&1)
+if [ "$(jq -c '[del(.cron_jobs)[]] | unique' <<<"$r" 2>/dev/null)" = '[true]' ]; then ok "step 9 again after 7c and 7d: all checks still true"; else bad "step 9 after 7c: $r"; fi
 
 # Step 10: opening registration. First, its refusal while an earlier step is missing.
 r=$(psql "$URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL

@@ -17,6 +17,7 @@
 // role is used only afterwards, for Storage and the svc_* steps.
 import { checkHeader, ImageRejected, makeVariants, MAX_INPUT_BYTES, syntheticPhoto } from './image.ts'
 import { MAX_VIDEO_BYTES, readVideoHeader, VideoRejected } from './video.ts'
+import { AVATAR, COVER, ImageRejected as IdentityRejected, MAX_INPUT_BYTES as IDENTITY_MAX_INPUT_BYTES, reencode } from './identity.ts'
 
 export type RpcResult = { ok: true; data: unknown } | { ok: false; status: number; code: string }
 
@@ -36,10 +37,16 @@ export interface Deps {
   readRange(bucket: Bucket, path: string, start: number, length: number): Promise<{ bytes: Uint8Array; size: number } | null>
   /** True only for the exact drain key (constant time); false if none is configured. */
   drainKeyMatches(presented: string): boolean
+  /** True only for the exact sample media key (constant time); false if none is configured (the route then refuses). */
+  sampleKeyMatches(presented: string): boolean
+  /** Stores a sample creator's picture or cover in its own bucket (never overwriting). */
+  uploadIdentity(bucket: IdentityBucket, path: string, bytes: Uint8Array): Promise<boolean>
   log(event: string, detail?: Record<string, string | number | boolean>): void
 }
 
 export type Bucket = 'post-photos' | 'post-videos'
+/** Where sample creators' pictures and covers go: the members' own buckets (20270125000000). */
+export type IdentityBucket = 'avatars' | 'profile-covers'
 /** Every bucket the deletion queue may name (20261231500000 adds profile covers, deleted here only). */
 export type DrainBucket = Bucket | 'profile-covers'
 export const DRAIN_BUCKETS: readonly DrainBucket[] = ['post-photos', 'post-videos', 'profile-covers']
@@ -207,6 +214,15 @@ export async function handle(req: Request, action: string, deps: Deps): Promise<
     if (!deps.drainKeyMatches(presented)) return json(401, { error: 'not_signed_in' })
     const r = await drain(deps, 'scheduled', 100)
     return json(r.ok ? 200 : 502, { deleted: r.deleted, failed: r.failed })
+  }
+
+  if (action === 'sample') {
+    // SP-ACT-001 sample creators (20270125000000): the founder's batch upload stages one image for a sample
+    // post, picture or cover. It carries no member: it must present the sample media key (a secret only the
+    // upload workflow and this function know). All it can do is store server-encoded files at paths the
+    // database chooses for sample creators; nothing becomes visible until the owner applies the batch.
+    if (!deps.sampleKeyMatches(req.headers.get('x-sample-media-key') ?? '')) return json(401, { error: 'not_signed_in' })
+    return await sampleUpload(req, deps)
   }
 
   const token = bearer(req)
@@ -533,4 +549,79 @@ async function handleVideo(req: Request, action: string, deps: Deps, asCaller: C
   }
 
   return json(404, { error: 'not_found' })
+}
+
+const SAMPLE_KEY = /^[a-z]{2,20}-[a-z0-9-]{2,20}$/
+const SAMPLE_USERNAME = /^[a-z0-9_]{3,30}$/
+const IDENTITY_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/
+const hex = async (b: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b as unknown as BufferSource)), (x) => x.toString(16).padStart(2, '0')).join('')
+const sampleRefused = (r: { status: number; code: string }) =>
+  r.code === 'not_found' ? json(404, { error: 'not_found' }) : r.code === 'already_approved' ? json(409, { error: 'already_approved' })
+  : r.code === 'storage_full' ? json(507, { error: 'storage_full' })
+  : r.code === 'invalid_request' ? json(400, { error: 'invalid_request' }) : json(r.status >= 500 ? 502 : 400, { error: 'unknown' })
+
+/** One sample image: encoded here first (a bad image creates nothing), then staged where the database says. */
+export async function sampleUpload(req: Request, deps: Deps): Promise<Response> {
+  const kind = req.headers.get('x-sample-kind') ?? ''
+  const target = req.headers.get('x-sample-target') ?? ''
+  if (kind === 'photo' ? !SAMPLE_KEY.test(target) : !((kind === 'avatar' || kind === 'cover') && SAMPLE_USERNAME.test(target))) {
+    return json(400, { error: 'invalid_request' })
+  }
+  const bytes = await readBody(req, kind === 'photo' ? MAX_INPUT_BYTES : IDENTITY_MAX_INPUT_BYTES)
+  if (!bytes) return json(413, { error: 'too_large' })
+
+  if (kind === 'photo') {
+    let v: ReturnType<typeof makeVariants>
+    try {
+      v = makeVariants(bytes)
+    } catch (e) {
+      return json(400, { error: 'invalid_image', reason: e instanceof ImageRejected ? e.code : 'not_decodable' })
+    }
+    const begin = await deps.serviceRpc('svc_sample_photo_begin', { p_key: target })
+    if (!begin.ok) return sampleRefused(begin)
+    const row = (Array.isArray(begin.data) ? begin.data[0] : null) as { upload_id?: unknown; full_path?: unknown; feed_path?: unknown } | null
+    if (!row || typeof row.upload_id !== 'string' || !UUID.test(row.upload_id) || typeof row.full_path !== 'string' || typeof row.feed_path !== 'string'
+        || !PHOTO_PATH.test(row.full_path) || !PHOTO_PATH.test(row.feed_path)) {
+      deps.log('sample_begin_unexpected')
+      return json(502, { error: 'unknown' })
+    }
+    if (!(await deps.upload(row.full_path, v.full)) || !(await deps.upload(row.feed_path, v.feed))) {
+      await deps.serviceRpc('svc_sample_media_failed', { p_id: row.upload_id })
+      deps.log('sample_upload_failed', { kind })
+      return json(502, { error: 'unknown' })
+    }
+    const sha256 = await hex(v.full)
+    const stored = await deps.serviceRpc('svc_sample_photo_stored', {
+      p_upload: row.upload_id, p_width: v.width, p_height: v.height, p_full_bytes: v.full.length, p_feed_bytes: v.feed.length, p_sha256: sha256,
+    })
+    if (!stored.ok) return sampleRefused(stored)
+    deps.log('sample_staged', { kind, full_bytes: v.full.length, feed_bytes: v.feed.length })
+    return json(200, { kind, target, width: v.width, height: v.height, full_bytes: v.full.length, feed_bytes: v.feed.length, sha256 })
+  }
+
+  const spec = kind === 'avatar' ? AVATAR : COVER
+  let out: Uint8Array
+  try {
+    out = reencode(bytes, spec)
+  } catch (e) {
+    return json(400, { error: 'invalid_image', reason: e instanceof IdentityRejected ? e.code : 'not_decodable' })
+  }
+  const begin = await deps.serviceRpc('svc_sample_identity_begin', { p_username: target, p_kind: kind })
+  if (!begin.ok) return sampleRefused(begin)
+  const row = (Array.isArray(begin.data) ? begin.data[0] : null) as { id?: unknown; bucket?: unknown; path?: unknown } | null
+  const bucket: IdentityBucket = kind === 'avatar' ? 'avatars' : 'profile-covers'
+  if (!row || typeof row.id !== 'string' || !UUID.test(row.id) || row.bucket !== bucket || typeof row.path !== 'string' || !IDENTITY_FILE.test(row.path)) {
+    deps.log('sample_begin_unexpected')
+    return json(502, { error: 'unknown' })
+  }
+  if (!(await deps.uploadIdentity(bucket, row.path, out))) {
+    await deps.serviceRpc('svc_sample_media_failed', { p_id: row.id })
+    deps.log('sample_upload_failed', { kind })
+    return json(502, { error: 'unknown' })
+  }
+  const sha256 = await hex(out)
+  const stored = await deps.serviceRpc('svc_sample_identity_stored', { p_id: row.id, p_bytes: out.length, p_sha256: sha256 })
+  if (!stored.ok) return sampleRefused(stored)
+  deps.log('sample_staged', { kind, bytes: out.length })
+  return json(200, { kind, target, width: spec.width, height: spec.height, bytes: out.length, sha256 })
 }
