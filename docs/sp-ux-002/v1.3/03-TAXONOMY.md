@@ -1,6 +1,6 @@
 # D3 · Complete content taxonomy (tx-0.3) for review
 
-**Status: pending founder decision (decision 7).** Revised December 9, 2026 into a readable list, as you asked. Nothing here is loaded or active. The machine-readable seed, with every id, synonym and sensitivity, is [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json); the list below is generated from it, so the two cannot disagree.
+**Status: accepted in principle December 9, 2026; final changes below for consolidated approval.** The 22 categories, the kept ids and the three deprecations are accepted in principle. Nothing here is loaded or active. The machine-readable seed, with every id, synonym and sensitivity, is [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json); the list below is generated from it, so the two cannot disagree.
 
 ## At a glance
 
@@ -9,11 +9,42 @@
 | Categories | 22 | Unchanged from tx-0.2, the version live today |
 | Existing subcategories, unchanged | 74 | Same id, same name |
 | Renamed | 4 | Same id, new name, old name kept as a search synonym |
-| New | 166 | Added in tx-0.3 |
+| New | 176 | Added in tx-0.3 (166 in the first draft, plus 10 from your December 9 review) |
 | Deprecated | 3 | Kept for old posts, no longer offered for new ones |
-| **Subcategories you can choose** | **244** | 74 + 4 + 166 |
+| **Subcategories you can choose** | **254** | 74 + 4 + 176 |
 
 No post, label or member interest is rewritten by any of this.
+
+## Your December 9 review of proposed additions
+
+You accepted the 22 categories, the kept ids and the three deprecations in principle, and asked us to check 20 proposed additions against existing topics and synonyms. Where an existing topic already covers the subject, we added the word as a search synonym instead of a new topic, so searching for it still finds the right posts.
+
+| Category | Proposed | Result | Reason |
+|---|---|---|---|
+| Personal growth | Discipline | **Covered** by Habits & productivity | "discipline" is already its synonym; "self-discipline" added |
+| Personal growth | Motivation | **Covered** by Mindset & resilience | Same posts; "motivation", "motivational", "inspiration" added as synonyms |
+| Personal growth | Time management | **Covered** by Habits & productivity | "time management" added as a synonym |
+| Money & business | Business strategy | **Added** | Not covered: Running a business is day-to-day operations, Entrepreneurship is starting out |
+| Money & business | Content creation | **Added** | Nothing covered it, and it matters on a creator platform |
+| Money & business | Business operations | **Covered**: it is the existing topic Running a business (id `top.business_operations`) | Would be an exact duplicate; synonym added |
+| Tech | Robotics | **Added** | Not covered by AI or Gadgets |
+| Tech | Innovation | **Covered** by Something else in Tech and Entrepreneurship | Too broad to be its own topic; synonym added to both |
+| Sports | Volleyball | **Added** | Not covered |
+| Sports | Table tennis | **Added** | Not covered ("ping pong" as synonym) |
+| Learning | Teaching | **Added** | Not covered: Homeschooling is for parents |
+| Learning | Research | **Covered** by Science and University life | Synonyms added ("research", "academic research", "phd") |
+| Books & writing | Biographies | **Covered** by Non-fiction | "biography" was already a synonym; "biographies", "autobiography" added |
+| Health & wellness | Recovery | **Added**, **high** sensitivity | Not covered. Covers addiction, illness, injury and surgery; never inferred or used for ads |
+| Health & wellness | Preventive health | **Added**, elevated, like Health information | Check-ups and screening are distinct from general health news |
+| Travel | Adventure travel | **Added** | Outdoors & adventure (Sports) is local recreation like hiking; trips like treks and safaris belong in Travel |
+| Travel | Culture & experiences | **Covered** by Culture & heritage (Art & design) plus the region topics | Would duplicate Culture & heritage; travel synonyms added to it |
+| Art & design | Illustration | **Covered** by Painting & drawing and Digital art | "illustration" was already a synonym of both |
+| Art & design | Sculpture | **Added** | Not covered (ceramics and pottery as synonyms) |
+| Career & work | Workplace productivity | **Covered** by Habits & productivity and Project management | Synonyms added to both |
+
+**Result: 10 added, 10 covered by existing topics.** No new categories.
+
+**Renamed: Football is now "Football (Soccer)"**, with "football" and "soccer" kept as synonyms. American Football stays as it is, so the two can't be confused. Football is new in tx-0.3, so no existing post is affected.
 
 ## How to read the list
 
@@ -50,26 +81,26 @@ Each of these was one topic in tx-0.2 that combined two or three different thing
 
 ### Money & business
 
-16 subcategories you can choose.
+18 subcategories you can choose.
 
 * **Existing, unchanged:** Budgeting [elevated], Paying off debt [high], Saving [elevated], Side income, Money & family [elevated], Running a business, Financial planning [elevated], Retirement planning [elevated]
 * **Renamed:** Investing (was "Investing basics"), Entrepreneurship (was "Starting a business"), Personal finance (was "Personal finance basics")
-* **New:** Marketing, Sales, Economics, Real estate, E-commerce
+* **New:** Marketing, Sales, Economics, Real estate, E-commerce, **Business strategy** (added in your Dec 9 review), **Content creation** (added in your Dec 9 review)
 * **Deprecated:** Sales & marketing (split into Marketing and Sales)
 
 ### Tech
 
-8 subcategories you can choose.
+9 subcategories you can choose.
 
 * **Existing, unchanged:** Something else in Tech (catch-all, id kept from tx-0.2)
-* **New:** AI, Software & coding, Gadgets, Cybersecurity, Data & analytics, Apps & tools, Digital skills
+* **New:** AI, Software & coding, Gadgets, Cybersecurity, Data & analytics, Apps & tools, Digital skills, **Robotics** (added in your Dec 9 review)
 
 ### Learning
 
-10 subcategories you can choose.
+11 subcategories you can choose.
 
 * **Existing, unchanged:** Something else in Learning (catch-all, id kept from tx-0.2)
-* **New:** Languages, Science, History, Maths, Study skills, University life, Online learning, Homeschooling, Philosophy
+* **New:** Languages, Science, History, Maths, Study skills, University life, Online learning, Homeschooling, Philosophy, **Teaching** (added in your Dec 9 review)
 
 ### Music
 
@@ -101,10 +132,10 @@ Each of these was one topic in tx-0.2 that combined two or three different thing
 
 ### Art & design
 
-8 subcategories you can choose.
+9 subcategories you can choose.
 
 * **Existing, unchanged:** Something else in Art & design (catch-all, id kept from tx-0.2), Culture & heritage
-* **New:** Painting & drawing, Digital art, Graphic design, Photography, Crafts & DIY, Architecture & interiors
+* **New:** Painting & drawing, Digital art, Graphic design, Photography, Crafts & DIY, Architecture & interiors, **Sculpture** (added in your Dec 9 review)
 * **Deprecated:** Photography & crafts (split into Photography and Crafts & DIY)
 
 ### Fashion & beauty
@@ -131,17 +162,17 @@ Each of these was one topic in tx-0.2 that combined two or three different thing
 
 ### Sports
 
-17 subcategories you can choose.
+19 subcategories you can choose.
 
 * **Existing, unchanged:** Something else in Sports (catch-all, id kept from tx-0.2), Outdoors & adventure
-* **New:** Football, Basketball, Tennis, American Football, Cricket, Hockey, Boxing, Golf, Athletics, Swimming, Cycling, Rugby, Motorsports, Baseball, MMA
+* **New:** Football (Soccer), Basketball, Tennis, American Football, Cricket, Hockey, Boxing, Golf, Athletics, Swimming, Cycling, Rugby, Motorsports, Baseball, MMA, **Volleyball** (added in your Dec 9 review), **Table tennis** (added in your Dec 9 review)
 
 ### Health & wellness
 
-11 subcategories you can choose. Whole category is **high** sensitivity.
+13 subcategories you can choose. Whole category is **high** sensitivity.
 
 * **Existing, unchanged:** Sleep [elevated], Stress & rest [elevated], Emotional wellbeing, Nutrition & meal planning [elevated], Health information [elevated]
-* **New:** Mental health, Mindfulness, Women’s health, Men’s health, Healthy ageing, Living with a long-term condition
+* **New:** Mental health, Mindfulness, Women’s health, Men’s health, Healthy ageing, Living with a long-term condition, **Recovery** (added in your Dec 9 review), **Preventive health [elevated]** (added in your Dec 9 review)
 
 ### Faith & Spirituality
 
@@ -153,10 +184,10 @@ Each of these was one topic in tx-0.2 that combined two or three different thing
 
 ### Travel
 
-12 subcategories you can choose.
+13 subcategories you can choose.
 
 * **Existing, unchanged:** Something else in Travel (catch-all, id kept from tx-0.2)
-* **New:** Travel tips, Budget travel, Luxury travel, Solo travel, Family travel, Road trips, Africa, Europe, The Americas, Asia & Pacific, Middle East
+* **New:** Travel tips, Budget travel, Luxury travel, Solo travel, Family travel, Road trips, Africa, Europe, The Americas, Asia & Pacific, Middle East, **Adventure travel** (added in your Dec 9 review)
 
 ### Family & parenting
 
@@ -202,7 +233,7 @@ Each of these was one topic in tx-0.2 that combined two or three different thing
 
 ## What approval covers, and what it does not
 
-Approving decision 7 approves the names, the grouping, the sensitivities and the three deprecations above. The loader check we ran (`scripts/taxonomy/load.mjs`, exit 0: 22 categories, 247 topic records, every relation resolved) shows only that the file is **structurally valid**. It is not evidence that the names or groupings are right; that is your call.
+Approving decision 7 approves the names, the grouping, the sensitivities and the three deprecations above. The loader check we ran (`scripts/taxonomy/load.mjs`, exit 0: 22 categories, 257 topic records, every relation resolved) shows only that the file is **structurally valid**. It is not evidence that the names or groupings are right; that is your call.
 
 ## Migration
 

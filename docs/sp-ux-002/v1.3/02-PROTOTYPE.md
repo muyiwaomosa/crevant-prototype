@@ -11,15 +11,15 @@
 | Post layout | The one post component in four formats (photo in your Clique, video repost, text only, suggested post from a new creator) and its preview size, with the seven layout points numbered. |
 | Post component | The component on its own. |
 
-Revised December 9, 2026 for the founder decisions. Two sticky notes on the canvas list the journeys and the decisions it shows. Tweaks (on each prototype): `member` switches between an **established** member (with follows and a Clique) and a **new** member with no relationships yet, to show the cold start; the mobile artboard's `device` switch shows the desktop layout. The header is Help Shape Splitpost + Create, as approved.
+Revised December 9, 2026 for the founder decisions. Two sticky notes on the canvas list the journeys and the decisions it shows. Tweaks (on each prototype): `member` switches between an **established** member (with follows and a Clique) and a **new** member with no relationships yet, to show the cold start; the mobile artboard's `device` switch shows the desktop layout. The header is Help Shape Splitpost + Create, as approved. On desktop, the right rail drops its Creators to Discover card on Discover and the creators See All page, where the page already shows creators. The topic picker includes the final taxonomy additions and Football (Soccer).
 
 ## Journeys to try
 
-1. Discover → Sports → Football → Back → Back. You land on Discover, scrolled where you were.
+1. Discover → Sports → Football (Soccer) → Back → Back. You land on Discover, scrolled where you were.
 2. Discover → search "foot" → open Kofi → Back. The query and results are still there.
 3. Profile → open a post → Back to the profile.
 4. Profile → Settings → My Interests → Back to Settings.
-5. My Interests: remove Football. The suggested Football post leaves Home. Turn off "Suggested posts on Home" and all suggestions go.
+5. My Interests: remove Football (Soccer). The suggested Football post leaves Home. Turn off "Suggested posts on Home" and all suggestions go.
 6. My Interests: pick anything under Health & wellness. You're asked once, in plain words, before it's used.
 7. Create: write, add a photo (it appears above the caption), pick up to 3 topics (their categories are added for you), Publish. Your post appears at the top of Home without a view count until it reaches 5 views.
 8. Feedback icon in the header → send an idea → Track it in My feedback. Try "dark mode" to see the duplicate handling.

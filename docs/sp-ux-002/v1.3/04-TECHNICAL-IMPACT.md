@@ -51,11 +51,13 @@ SP-UX-002 v1.3. **Revised December 9, 2026 for the founder decisions** ([registe
 
 **Measurement.** A small server-side table records, per day and per followed post: eligible followers, followers it was served to (written by the feed function as ids only, no extra client calls) and followers who viewed it (from existing view records). The existing nightly cron rolls it up by creator cohort (new, established) for the founder dashboard. It runs for a full week with recommendations off before they are switched on, to set the baseline.
 
-**Automatic suspension** (thresholds for approval, [register §1](00-DECISION-REGISTER.md)):
+**Automatic suspension** (rules in the [final approval pack §2](06-FINAL-APPROVAL-PACK.md#2-recommendation-monitoring-and-suspension-rules)):
 
-* **Coverage:** any eligible followed post not served because of the recommendation path switches `ux13_home_suggestions` off for everyone at once and alerts you. Zero tolerance, because by design it cannot happen without a defect.
-* **Reach:** during rollout 10% of members keep recommendations off as a comparison group. If 7-day followed-post reach for members with recommendations falls more than 10% (relative) below the comparison group for 3 consecutive days (each day needing at least 500 follower-post pairs per group), recommendations switch off and come to you. More than 5% for 3 days raises a warning only.
-* Both thresholds are settings. Turning recommendations back on after a suspension needs your approval.
+* **Coverage:** any eligible followed post made unavailable by the recommendation path switches `ux13_home_suggestions` off for everyone at once and alerts you. This applies at any pilot size. If coverage can't be measured for 24 hours, recommendations are also switched off (fail-safe).
+* **Reach:** a daily evaluation job assigns one of four states: insufficient data, normal, warning, confirmed deterioration. Only confirmed deterioration (more than 10% relative decline, statistically confirmed with follower-clustered errors, 3 days in a row, all reliability minimums met) switches recommendations off. The minimums are per group: 2,500 follower-post pairs, 100 active followers, 20 creators, 99% data completeness, for 7 consecutive days.
+* **Comparison group:** held back only once there are 1,000 active members. Below that, reach is shown as insufficient data alongside a before-and-after view for your weekly review, and nothing about reach acts automatically.
+* All thresholds and minimums are settings. Turning recommendations back on after a suspension needs your approval.
+* Extra work against the earlier estimate: the four-state evaluation and the before-and-after view add about half a day to S5, absorbed in its 3.5 days by dropping the staged 10% rollout, which a pilot of this size doesn't need.
 
 **Documents:** dated notes now sit in DISCOVERY.md, RELATIONSHIPS.md, CONSTITUTION-DRAFT §3.2, SP-DESIGN-001 and SP-UX-001 (reversal R3). The current-behavior text is rewritten in the same change that ships the feature.
 
@@ -120,19 +122,19 @@ Reviewed against the prototype and today's app. The primary navigation (Home, Di
 * A founder-only award record (`sim.recognition_awards`: member, feedback id, amount, approved_by, approved_at, reason) written from the review page. The points job reads this record, never `ops.feedback`, so feedback stays private. Every award is audited.
 * A new point action `feedback_recognition` in `sim.point_rules` with `redeemable = false` and amount 50, so the redemption and fan pool calculations skip it by the same rule they already apply. No balance that is or could become reward-eligible changes.
 * Caps in settings: 1 per member per calendar month, 3 per member during the pilot; duplicates credited to the first verified submission only; sample, test and team accounts refused by the existing guards.
-* Rewards Rules 1.5-interim ([draft for approval](governance/REWARDS-RULES-1.5-interim-DRAFT.md)) adds sections 1A and 1B and amends sections 1, 2, 9 and 11. The switch stays off until that version is published and accepted.
-* Recognition points are excluded from Community Champions (proposal in [register §2](00-DECISION-REGISTER.md)).
+* Rewards Rules 1.5-interim ([exact text, pack §4](06-FINAL-APPROVAL-PACK.md#4-exact-rewards-rules-15-interim-amendments)) adds sections 1A and 1B and amends sections 1, 2, 9 and 11. The switch stays off until you separately authorize publication and that version is accepted.
+* Issued recognition points **count** in Community Champions (final decision), which reads them from the ledger without changing `redeemable = false`, so they stay non-redeemable.
 
 ## 9. Community Champions (7.3; decision 9, reversal R2)
 
 * A member preference (`show_in_champions`, default **false**: opt-in), set from the Champions page in My Split.
 * Periods: weekly (Monday to Sunday) and monthly (calendar month) in Toronto time; all-time from the day Champions launches. Points count in the period they were confirmed.
-* **Counted categories (for approval, [register §2](00-DECISION-REGISTER.md)):** confirmed Clique points from `sim.loyalty_ledger` (status recognized or approved, including Boost) and approved qualified referral points. Not counted: pending, rejected or reversed rows, own-audience referral points, feedback recognition, legacy points from earlier rule versions, simulated estimates.
+* **Counted categories ([pack §3](06-FINAL-APPROVAL-PACK.md#3-community-champions-ranking-rules)):** confirmed Clique points from `sim.loyalty_ledger` (status recognized or approved), eligible confirmed Boost and Boost Plus points, approved referral points (qualified and own-audience, subject to your confirmation), and issued `feedback_recognition` points. Not counted: pending, unverified, rejected or reversed rows, rows held or reversed for fraud, and legacy points from earlier rule versions.
 * Exclusions: `ops.is_sample`, `ops.is_synthetic`, `ops.is_managed`, `social.is_official`, accounts under review or restricted (`ops.member_standing`), anyone held for fraud review, and anyone not opted in.
-* Display name and points only; no profile link for members whose profile is private. No prizes.
+* Display name, position and points only; no profile link for members whose profile is private; members you've blocked, or who blocked you, are hidden from each other's view of the board (Privacy Notice 1.4-interim, pack §5). No prizes.
 * Computed nightly into a small table by the existing cron; the page reads only that table.
 * Fraud safeguards: reversed rows drop out at the next refresh; a week above a configurable multiple of the member's median week is held for founder review before appearing.
-* Policy: dated notes now sit on the five prohibitions; the Member Privacy Notice needs a short Champions line (listed in the Rewards Rules draft).
+* Policy: dated notes now sit on the five prohibitions; the exact Member Privacy Notice 1.4-interim text is in [pack §5](06-FINAL-APPROVAL-PACK.md#5-exact-member-privacy-notice-amendment).
 
 ## 10. Metrics (section 10)
 

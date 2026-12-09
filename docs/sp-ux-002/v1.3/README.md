@@ -1,31 +1,30 @@
 # SP-UX-002 v1.3 · Engagement & Experience Update: founder review pack
 
-Status: **founder decisions received December 9, 2026.** Decisions 1 to 6 and 8 to 10 are decided; decision 7 (taxonomy) is pending. These decisions authorize revisions to the planning documents, governance drafts and prototype only. **Implementation is not yet authorized.** Nothing here changes the application, the database, Production, Gate 4 (SP-ACT-001) or spending.
+Status: **final approval pack ready, December 9, 2026.** The founder's first decisions and proposed final decisions are recorded in the [register](00-DECISION-REGISTER.md). Everything still to approve is consolidated in one document, the **[final approval pack](06-FINAL-APPROVAL-PACK.md)**. No application implementation, Production change or spending is authorized; no policy version is activated and no re-acceptance is triggered. **Gate 4 remains the immediate operational priority.**
 
 | # | Deliverable | Where |
 |---|---|---|
-| | **Founder decision register** (start here) | [00-DECISION-REGISTER.md](00-DECISION-REGISTER.md) |
+| | **Final approval pack** (start here) | [06-FINAL-APPROVAL-PACK.md](06-FINAL-APPROVAL-PACK.md) |
+| | Founder decision register | [00-DECISION-REGISTER.md](00-DECISION-REGISTER.md) |
 | D1 | Current-state assessment | [01-CURRENT-STATE-ASSESSMENT.md](01-CURRENT-STATE-ASSESSMENT.md) |
-| D2 | Integrated interactive prototype, mobile and desktop, revised for the decisions | https://claude.ai/artifact/GAbhbLsnhGJKv7pCT5KPe4 (press Play on either prototype), guide in [02-PROTOTYPE.md](02-PROTOTYPE.md) |
-| D3 | Complete content taxonomy, readable list for review | [03-TAXONOMY.md](03-TAXONOMY.md), seed [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json) |
-| D4 | Technical impact assessment, revised | [04-TECHNICAL-IMPACT.md](04-TECHNICAL-IMPACT.md) |
-| D5 | Implementation and release plan, revised | [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md) |
-| | Rewards Rules 1.5-interim, draft changes for approval | [governance/REWARDS-RULES-1.5-interim-DRAFT.md](governance/REWARDS-RULES-1.5-interim-DRAFT.md) |
+| D2 | Final integrated prototype, mobile and desktop | https://claude.ai/artifact/GAbhbLsnhGJKv7pCT5KPe4 (press Play on either prototype), guide in [02-PROTOTYPE.md](02-PROTOTYPE.md) |
+| D3 | Final taxonomy, readable list | [03-TAXONOMY.md](03-TAXONOMY.md), seed [taxonomy/content-taxonomy.v0.3.json](taxonomy/content-taxonomy.v0.3.json) |
+| D4 | Technical impact assessment | [04-TECHNICAL-IMPACT.md](04-TECHNICAL-IMPACT.md) |
+| D5 | Development and release plan | [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md) |
 
-## Outstanding founder decisions (consolidated)
+## Remaining founder decisions
 
-Everything still needing you, in one place. None of these blocks development from starting once it is authorized; each blocks only the release named.
+All in the [final approval pack](06-FINAL-APPROVAL-PACK.md#approval-checklist), with a checklist at the end:
 
-| # | Decision | Our recommendation | Blocks |
-|---|---|---|---|
-| A | **Taxonomy tx-0.3** (decision 7) | Approve as listed in [03-TAXONOMY.md](03-TAXONOMY.md), or mark the names to change | R1 topic, interest and Discover parts |
-| B | **Recommendation suspension thresholds** | Coverage: suspend on any displacement (zero tolerance). Reach: suspend if 7-day reach falls more than 10% below the comparison group for 3 days; warn at 5%. [Register §1](00-DECISION-REGISTER.md) | R2 |
-| C | **Community Champions point categories** | Count confirmed Clique points and approved qualified referral points; exclude own-audience referrals, feedback recognition, legacy points and anything pending or reversed. [Register §2](00-DECISION-REGISTER.md) | R3 |
-| D | **Rewards Rules 1.5-interim** | Approve the [draft changes](governance/REWARDS-RULES-1.5-interim-DRAFT.md), then publish through the usual path with member re-acceptance | R3 |
-| E | **Member Privacy Notice line for Champions** | One sentence: name and counted points are shown to other members only if you opt in | R3 |
-| F | **R1 timing** | January 5, 2027 (no releases over the holidays); December 22 is possible if you prefer | R1 |
-| G | **Development authorization** | Give it once Gate 4 has closed and this pack is approved; earliest Monday, December 14 | All development |
-| H | **Navigation duplication fixes** | Hide the desktop rail's creators card on Discover; keep the other entry points ([04 §7](04-TECHNICAL-IMPACT.md)) | Nothing; folded into R1 if approved |
+1. Final taxonomy changes (10 additions, 10 covered by existing topics, Football (Soccer)).
+2. Recommendation monitoring and suspension rules, including the reliability minimums and what happens while the pilot is small.
+3. Community Champions ranking rules, including one reading to confirm (both kinds of approved referral points count).
+4. Exact Rewards Rules 1.5-interim text.
+5. Exact Member Privacy Notice 1.4-interim text.
+6. Final integrated prototype.
+7. Development and release schedule.
+
+Later and separate: development authorization once Gate 4 closes, each Production release, and publication of the two policy versions with member re-acceptance.
 
 ## What we found first
 

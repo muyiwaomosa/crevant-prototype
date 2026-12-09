@@ -589,7 +589,8 @@
         "startup",
         "founder",
         "small business",
-        "starting a business"
+        "starting a business",
+        "innovation"
       ],
       "status": "active",
       "introduced_in": "tx-0.1",
@@ -631,7 +632,9 @@
       "synonyms": [
         "operations",
         "hiring",
-        "cash flow"
+        "cash flow",
+        "business operations",
+        "processes"
       ],
       "status": "active",
       "introduced_in": "tx-0.1",
@@ -781,6 +784,48 @@
       ]
     },
     {
+      "id": "top.business_strategy",
+      "label": "Business strategy",
+      "interest": "int.money",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "strategy",
+        "growth strategy",
+        "competition",
+        "pricing",
+        "business model"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.career",
+        "dim.finances"
+      ],
+      "added_in_review": "2026-12-09"
+    },
+    {
+      "id": "top.content_creation",
+      "label": "Content creation",
+      "interest": "int.money",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "content creator",
+        "creator economy",
+        "growing an audience",
+        "brand deals",
+        "youtube",
+        "podcasting"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.career"
+      ],
+      "added_in_review": "2026-12-09"
+    },
+    {
       "id": "top.technology",
       "label": "Technology",
       "interest": "int.tech",
@@ -790,7 +835,9 @@
         "tech",
         "gadgets",
         "AI",
-        "apps"
+        "apps",
+        "innovation",
+        "emerging tech"
       ],
       "status": "active",
       "introduced_in": "tx-0.1",
@@ -925,6 +972,24 @@
       ]
     },
     {
+      "id": "top.robotics",
+      "label": "Robotics",
+      "interest": "int.tech",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "robots",
+        "automation",
+        "drones"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.lifestyle"
+      ],
+      "added_in_review": "2026-12-09"
+    },
+    {
       "id": "top.learning_education",
       "label": "Learning & education",
       "interest": "int.learning",
@@ -970,7 +1035,9 @@
       "synonyms": [
         "physics",
         "biology",
-        "space"
+        "space",
+        "research",
+        "academic research"
       ],
       "status": "proposed",
       "introduced_in": "tx-0.3",
@@ -1035,7 +1102,9 @@
       "synonyms": [
         "college",
         "campus",
-        "student life"
+        "student life",
+        "phd",
+        "postgraduate research"
       ],
       "status": "proposed",
       "introduced_in": "tx-0.3",
@@ -1090,6 +1159,25 @@
       "dimensions": [
         "dim.personal_growth"
       ]
+    },
+    {
+      "id": "top.teaching",
+      "label": "Teaching",
+      "interest": "int.learning",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "teachers",
+        "classroom",
+        "lesson planning",
+        "tutoring"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.career"
+      ],
+      "added_in_review": "2026-12-09"
     },
     {
       "id": "top.music",
@@ -1817,7 +1905,10 @@
         "culture",
         "heritage",
         "festivals",
-        "museums"
+        "museums",
+        "cultural travel",
+        "local experiences",
+        "festivals abroad"
       ],
       "dimensions": [
         "dim.lifestyle",
@@ -1835,7 +1926,8 @@
       "synonyms": [
         "painting",
         "sketching",
-        "illustration"
+        "illustration",
+        "illustrator"
       ],
       "status": "proposed",
       "introduced_in": "tx-0.3",
@@ -1927,6 +2019,25 @@
       "dimensions": [
         "dim.lifestyle"
       ]
+    },
+    {
+      "id": "top.sculpture",
+      "label": "Sculpture",
+      "interest": "int.art",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "ceramics",
+        "pottery",
+        "carving",
+        "3d art"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.lifestyle"
+      ],
+      "added_in_review": "2026-12-09"
     },
     {
       "id": "top.style_beauty",
@@ -2175,7 +2286,9 @@
       "everyday": true,
       "synonyms": [
         "memoir",
-        "biography"
+        "biography",
+        "biographies",
+        "autobiography"
       ],
       "status": "proposed",
       "introduced_in": "tx-0.3",
@@ -2512,14 +2625,15 @@
     },
     {
       "id": "top.football",
-      "label": "Football",
+      "label": "Football (Soccer)",
       "interest": "int.sports",
       "sensitivity": "standard",
       "everyday": true,
       "synonyms": [
         "soccer",
         "premier league",
-        "afcon"
+        "afcon",
+        "football"
       ],
       "status": "proposed",
       "introduced_in": "tx-0.3",
@@ -2735,6 +2849,38 @@
       ]
     },
     {
+      "id": "top.volleyball",
+      "label": "Volleyball",
+      "interest": "int.sports",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "beach volleyball"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.lifestyle"
+      ],
+      "added_in_review": "2026-12-09"
+    },
+    {
+      "id": "top.table_tennis",
+      "label": "Table tennis",
+      "interest": "int.sports",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "ping pong"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.lifestyle"
+      ],
+      "added_in_review": "2026-12-09"
+    },
+    {
       "id": "top.sleep",
       "label": "Sleep",
       "interest": "int.wellness",
@@ -2911,6 +3057,46 @@
       "dimensions": [
         "dim.health"
       ]
+    },
+    {
+      "id": "top.recovery",
+      "label": "Recovery",
+      "interest": "int.wellness",
+      "sensitivity": "high",
+      "everyday": false,
+      "synonyms": [
+        "addiction recovery",
+        "sobriety",
+        "rehabilitation",
+        "recovering from surgery",
+        "injury recovery"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.health"
+      ],
+      "added_in_review": "2026-12-09",
+      "note": "Covers recovery from addiction, illness, injury or surgery. High sensitivity: never inferred, never used for ads or audience analytics."
+    },
+    {
+      "id": "top.preventive_health",
+      "label": "Preventive health",
+      "interest": "int.wellness",
+      "sensitivity": "elevated",
+      "everyday": true,
+      "synonyms": [
+        "check-ups",
+        "health screening",
+        "vaccines",
+        "prevention"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.health"
+      ],
+      "added_in_review": "2026-12-09"
     },
     {
       "id": "top.faith_spirituality",
@@ -3305,6 +3491,25 @@
       "dimensions": [
         "dim.lifestyle"
       ]
+    },
+    {
+      "id": "top.adventure_travel",
+      "label": "Adventure travel",
+      "interest": "int.travel",
+      "sensitivity": "standard",
+      "everyday": true,
+      "synonyms": [
+        "trekking",
+        "safari",
+        "expeditions",
+        "adventure trips"
+      ],
+      "status": "proposed",
+      "introduced_in": "tx-0.3",
+      "dimensions": [
+        "dim.lifestyle"
+      ],
+      "added_in_review": "2026-12-09"
     },
     {
       "id": "top.parenting",
@@ -3835,7 +4040,9 @@
       "synonyms": [
         "projects",
         "planning",
-        "agile"
+        "agile",
+        "workplace productivity",
+        "time management at work"
       ],
       "dimensions": [
         "dim.career"
@@ -3920,7 +4127,10 @@
         "discipline",
         "routines",
         "productivity",
-        "procrastination"
+        "procrastination",
+        "time management",
+        "workplace productivity",
+        "self-discipline"
       ],
       "status": "active",
       "introduced_in": "tx-0.1",
@@ -4027,7 +4237,10 @@
         "mindset",
         "resilience",
         "perseverance",
-        "grit"
+        "grit",
+        "motivation",
+        "motivational",
+        "inspiration"
       ],
       "dimensions": [
         "dim.personal_growth"
