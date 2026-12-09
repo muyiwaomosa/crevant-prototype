@@ -470,9 +470,10 @@ test('an independent migration redefines nothing and uses nothing that only a he
   const heldBeforeM2 = heldNamesBefore('20261231500000')
   assert.ok(!heldBeforeM2.has('public.app_discover_feed'))
   for (const o of m2) assert.ok(!heldBeforeM2.has(o.name), `20261231500000 defines ${o.name}, which a held migration defines or replaces`)
-  // (Only held migrations older than M2 constrain it: the held SP-ACT-001 sample media 20270125000000 replaces the
-  // drain claim after it, keeping every member rule and adding only its exemptions for staged sample images.)
-  assert.ok(heldNames.has('public.svc_media_drain_claim') && !heldBeforeM2.has('public.svc_media_drain_claim'))
+  // (The SP-ACT-001 sample media 20270125000000, now released, replaces the drain claim after M2, keeping every
+  // member rule and adding only its exemptions for staged sample images; no held migration defines it.)
+  assert.ok(!heldNames.has('public.svc_media_drain_claim') && !heldBeforeM2.has('public.svc_media_drain_claim'))
+  assert.ok(definedObjects(read(`supabase/migrations/${file('20270125000000')}`)).some((o) => o.replace && o.name === 'public.svc_media_drain_claim'))
   assert.ok(!/app_feed_items_page|app_set_profile_details|app_founder_overview|app_founder_activation|app_ad_for|app_my_campaign_report/.test(read(`supabase/migrations/${file('20261231500000')}`).replace(/--.*$/gm, '')))
   // M3 (the viewer counts switch) replaces only M2's app_post_viewer_counts (same signature), creates nothing, and
   // touches nothing a held migration defines.
@@ -1054,14 +1055,18 @@ test('the referral auto-confirm member Production release: one migration release
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const last = REFERRAL_RELEASE[REFERRAL_RELEASE.length - 1]
   const before = lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`)
-  const laterHeld = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > last)
+  // Migrations written after the release were held until their own release: read from the hold before the sample
+  // media release (scripts/fixtures/members-before-sample-media-release) and the repository's list for anything newer.
+  const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > last)
+  const laterHeld = [...new Map([...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...heldLater]
+    .filter((l) => l.slice(0, 14) > last).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[SP_ACT_001_RELEASE.length - 1]).map((l) => l.slice(0, 14)), REFERRAL_RELEASE)
-  assert.deepEqual(before.filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !laterHeld.includes(l)))
+  assert.deepEqual(before.filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l)))
   assert.deepEqual(lines(`${BEFORE_REFERRAL_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14))).slice(-REFERRAL_RELEASE.length).map((l) => l.slice(0, 14)), REFERRAL_RELEASE)
   const newer = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > SP_ACT_001_RELEASE[SP_ACT_001_RELEASE.length - 1])
   assert.deepEqual(newer.filter((v) => v <= last), REFERRAL_RELEASE)
-  assert.deepEqual(newer.filter((v) => v > last && !SAMPLE_MEDIA_RELEASE.includes(v)), laterHeld.map((l) => l.slice(0, 14)))
+  assert.deepEqual(newer.filter((v) => v > last), laterHeld.map((l) => l.slice(0, 14)))
   const dir = mkdtempSync(join(tmpdir(), 'referral-release-'))
   try {
     cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
@@ -1079,7 +1084,7 @@ test('the referral auto-confirm member Production release: one migration release
   }
   assert.deepEqual(heldGuardProblems('.'), [])
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
-  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...laterHeld.map((l) => l.slice(0, 14))])
+  assert.deepEqual(run('held').trim().split('\n'), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...heldLater.map((l) => l.slice(0, 14))])
   const checked = new Set(read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l)).map((l) => l.split(' ')[1]))
   for (const v of REFERRAL_RELEASE) assert.ok(checked.has(v), `${v} has a member check`)
 })
