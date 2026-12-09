@@ -266,7 +266,10 @@ async function signIn(page, email) {
       check('joining alone earns Remi nothing yet', pts(r) === 0, String(pts(r)))
       await page.goto(`${APP}/app/u/rwc${RUN}`)
       await page.getByRole('button', { name: /^Follow/ }).first().click()
-      await page.waitForFunction(() => /Following/.test(document.body.innerText))
+      // Wait for the follow button itself to change, which happens only once the server has recorded the follow. Every
+      // profile shows a "Following" count, so waiting for the word anywhere on the page passed before the click was
+      // saved, and closing the browser then could cancel the request (the referral was never qualified).
+      await page.getByRole('button', { name: /^Following \(/ }).first().waitFor()
       await ctx.close()
     }
     check('her own first follow makes it a qualified referral, waiting for review (100)',
