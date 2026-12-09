@@ -1,12 +1,11 @@
--- SP-ACT-001 Gate 4, step G4-8: applies all five reviewed batches on member Production as ONE statement,
--- with the founder's condition on the 8 published introductions built in. Founder, SQL Editor of member
--- Production, after Claude reports all 134 files staged (G4-7). Paste the whole file and Run.
+-- SP-ACT-001 Gate 4, step G4-8: DONE on member Production on Dec 9, 2026. DO NOT RUN IT THERE AGAIN.
+-- All five batches are applied and verified (docs/sp-act-001/IMPLEMENTATION-REGISTER.md, G4-8 entries).
 --
--- Why one statement (corrected Dec 9, 2026): the first version used temporary tables inside begin ... commit.
--- The hosted SQL Editor ran its statements separately, so a temporary table created ON COMMIT DROP was gone
--- before the next statement and the run stopped with 42P01 (relation "g4_intro_before" does not exist).
--- A single DO block is always one transaction, however the editor sends it: it needs no temporary table,
--- no begin and no commit, and any STOP below undoes everything it did.
+-- Kept for the record and any future use elsewhere, after validation in the hosted SQL Editor. The first
+-- version (temporary tables inside begin ... commit) stopped on member Production with 42P01 (relation
+-- "g4_intro_before" does not exist) while its five batch calls committed in one transaction; the cause is
+-- not established. This version is a single DO block: no temporary table, no begin or commit, and any STOP
+-- undoes everything, because PostgreSQL runs a single statement atomically.
 --
 -- What it does, all or nothing:
 --   1. records the fingerprint of the 8 published introductions that receive a photo in place (the same
