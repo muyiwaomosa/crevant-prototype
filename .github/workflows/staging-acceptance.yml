@@ -8,7 +8,14 @@ name: Staging acceptance
 #   browser  e2e/hosted/sp-act-001.hosted.cjs against the hosted staging app, desktop and mobile, as test accounts
 #            seeded for this run only (scripts/db/staging-acceptance-accounts.sql) and always removed at its end.
 #   all      both, sql first (the browser suite runs only once the SQL suite has passed).
-# Results go to the run summary; the browser suite's screenshots and results are a short-lived artifact.
+#   ux13     SP-UX-002 v1.3 (docs/sp-ux-002/v1.3/10-STAGING-READINESS.md section 3 step 8): e2e/hosted/sp-ux-002-v13.hosted.cjs,
+#            the twelve journeys of 02-PROTOTYPE.md at mobile (390x844) and desktop (1440x900) and a screenshot of every
+#            approved baseline screen, named as the baseline names it, in the same browser job, as test accounts and
+#            content seeded for this run only (scripts/db/staging-acceptance-ux13-accounts.sql, after it has checked
+#            that every v1.3 switch is on and tx-0.3 is active) and always removed at its end with the others
+#            (scripts/db/staging-acceptance-accounts.sql -v mode=remove). Compare the screenshots with the baseline
+#            locally: node scripts/ux13-visual-compare.mjs --hosted <artifact folder> --out <folder>.
+# Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
 #   * Started by hand only, from the protected staging branch at a verified, reviewed commit, by the repository
@@ -29,12 +36,13 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both"
+        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both; ux13 = the SP-UX-002 v1.3 journeys and baseline screenshots"
         type: choice
         options:
           - all
           - sql
           - browser
+          - ux13
         default: all
         required: true
       confirm_project_ref:
@@ -112,7 +120,7 @@ jobs:
     needs: [release-commit, sql]
     if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     environment: staging
     env:
       PGSSLMODE: verify-full
@@ -161,7 +169,7 @@ jobs:
 
       - name: Seed the test accounts (any left from an earlier run removed first)
         id: seed
-        if: inputs.suite != 'sql'
+        if: inputs.suite == 'browser' || inputs.suite == 'all'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
@@ -172,9 +180,39 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
 
+      - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy)
+        if: inputs.suite == 'ux13'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          [ -n "$STAGING_FOUNDER_ACCOUNT_ID" ] || { echo "::error::The staging environment secret STAGING_FOUNDER_ACCOUNT_ID is not set. Nothing was done."; exit 1; }
+          if ! out="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1)"; then
+            echo "$out"
+            echo "::error::Staging is not ready for the SP-UX-002 v1.3 acceptance: $(grep -o 'refused: .*' <<<"$out" | head -1). Nothing was seeded or run."
+            exit 1
+          fi
+          echo "$out"
+
+      - name: Seed the v1.3 test accounts and content (any acceptance accounts left from an earlier run removed first)
+        id: seed_ux13
+        if: inputs.suite == 'ux13'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-ux13-accounts.sql)"
+          echo "$out"
+          echo "recognition=$(grep -o 'UX13 RECOGNITION: .*' <<<"$out" | sed 's/^UX13 RECOGNITION: //' | tr -cd '[:alnum:] :;,._()-' | head -c 300)" >> "$GITHUB_OUTPUT"
+
       - name: Read the run's inputs (the creator's referral link, required documents, a sample creator, the seeded one first)
         id: inputs
-        if: inputs.suite != 'sql'
+        if: inputs.suite == 'browser' || inputs.suite == 'all'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           PGCONNECT_TIMEOUT: '15'
@@ -200,15 +238,21 @@ jobs:
           REGISTER_CODE: ${{ steps.inputs.outputs.register_code }}
           REQUIRED_POLICIES: ${{ steps.inputs.outputs.required_policies }}
           SAMPLE: ${{ steps.inputs.outputs.sample }}
+          SUITE: ${{ inputs.suite }}
+          UX13_RECOGNITION: ${{ steps.seed_ux13.outputs.recognition }}
         run: |
           if [ -z "$STAGING_VERCEL_BYPASS_SECRET" ]; then
             echo "::error::The staging environment secret STAGING_VERCEL_BYPASS_SECRET is empty or not set, so the protected staging app cannot be opened. Nothing was run."
             exit 1
           fi
           echo "::add-mask::$STAGING_VERCEL_BYPASS_SECRET"
-          export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
-          [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
-          node e2e/hosted/sp-act-001.hosted.cjs
+          if [ "$SUITE" = ux13 ]; then
+            node e2e/hosted/sp-ux-002-v13.hosted.cjs
+          else
+            export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
+            [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
+            node e2e/hosted/sp-act-001.hosted.cjs
+          fi
 
       - name: Remove the test accounts (always)
         if: always() && inputs.suite != 'sql' && steps.target.outcome == 'success'
@@ -221,18 +265,22 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           left="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select (select count(*) from auth.users where email like '%@staging-acceptance.invalid' or raw_user_meta_data ->> 'staging_acceptance' = 'true')
                                                                                    + (select count(*) from public.profiles where username = 'acceptance_sample')
-                                                                                   + (select count(*) from ops.sample_post_queue where content_key = 'staging-acceptance-sample')")"
+                                                                                   + (select count(*) from ops.sample_post_queue where content_key = 'staging-acceptance-sample')
+                                                                                   + (select count(*) from social.posts where body like '%(Staging acceptance test data, removed after each run.)')
+                                                                                   + (select count(*) from ops.feedback where body like '%(Staging acceptance test data.)')")"
           if [ "$left" != 0 ]; then
-            echo "::error::$left acceptance account(s) or sample creator record(s) are still on staging after removal. Run this workflow again, or scripts/db/staging-acceptance-accounts.sql with -v mode=remove."
+            echo "::error::$left acceptance account(s), sample creator record(s) or v1.3 test posts or feedback are still on staging after removal. Run this workflow again, or scripts/db/staging-acceptance-accounts.sql with -v mode=remove."
             exit 1
           fi
           echo "No acceptance account remains on staging."
 
       - name: Write the results to the run summary
         if: always() && inputs.suite != 'sql'
+        env:
+          SUITE: ${{ inputs.suite }}
         run: |
           {
-            echo "### Hosted browser acceptance"
+            if [ "$SUITE" = ux13 ]; then echo "### SP-UX-002 v1.3 hosted acceptance (journeys and baseline screenshots)"; else echo "### Hosted browser acceptance"; fi
             echo
             if [ -f "$RESULTS_DIR/results.md" ]; then cat "$RESULTS_DIR/results.md"; else echo "No results (the browser acceptance did not run)."; fi
           } >> "$GITHUB_STEP_SUMMARY"

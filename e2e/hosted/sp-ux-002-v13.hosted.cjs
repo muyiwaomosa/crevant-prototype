@@ -1,0 +1,765 @@
+'use strict'
+/**
+ * SP-UX-002 v1.3 hosted acceptance (docs/sp-ux-002/v1.3/10-STAGING-READINESS.md section 3 step 8 and section 4):
+ * the twelve journeys of docs/sp-ux-002/v1.3/02-PROTOTYPE.md, each with its expected result, at mobile (390x844) and
+ * desktop (1440x900), against the hosted staging app only, plus a screenshot of every screen of the approved visual
+ * baseline (docs/sp-ux-002/v1.3/baseline/screenshots), named as the baseline names it, at the same viewport, for the
+ * side-by-side comparison (scripts/ux13-visual-compare.mjs). Run by the workflow "Staging acceptance" (suite ux13)
+ * after scripts/db/staging-acceptance-ux13-accounts.sql has checked that every v1.3 switch is on and tx-0.3 is active
+ * and seeded the run's accounts and content, which scripts/db/staging-acceptance-accounts.sql removes afterwards:
+ *
+ *   STAGING_VERCEL_BYPASS_SECRET=... STAGING_ACCEPTANCE_PASSWORD=... node e2e/hosted/sp-ux-002-v13.hosted.cjs
+ *   node e2e/hosted/sp-ux-002-v13.hosted.cjs --list      (the plan: journeys and screenshot names; no secret, no network)
+ *
+ * Optional: UX13_RECOGNITION (the seed's "UX13 RECOGNITION" line: whether the 50 recognition points were awarded),
+ * RESULTS_DIR (default e2e-hosted-results: screens/ named as the baseline, steps/ one per journey step that matters,
+ * results.json and results.md, nothing else), UX13_TIMEOUT_MS (default 20000, each wait).
+ *
+ * First, before any journey, it checks what the app itself reads: every v1.3 switch on (the app's own app_features
+ * answer) and the active taxonomy tx-0.3 (Football (Soccer) under Sports in the app's topic catalog). If not, it
+ * fails at once, saying what is off, and runs nothing else.
+ *
+ * The Vercel protection bypass secret is project-wide, so it goes to the approved staging host only, exactly as in
+ * e2e/hosted/sp-act-001.hosted.cjs:
+ *   - the app's address is the constant STAGING_HOST below (https); STAGING_URL, if set, must name exactly it;
+ *   - the header is added per request by context.route, and only when the request's host is exactly STAGING_HOST; the
+ *     request is fetched without following redirects (maxRedirects 0), so the header never follows a redirect, and the
+ *     answer must come from STAGING_HOST; the Supabase API, fonts and every other host get the request untouched;
+ *   - no context-wide headers, no bypass cookie, no service workers (every request passes the route);
+ *   - a main-frame navigation to any other host fails the run;
+ *   - nothing is recorded but screenshots: no recording of the session (no HAR file and no video), and no request headers, bodies or console output
+ *     are printed or saved (the app's own switch and catalog answers are read, never kept).
+ * A first check (before any browser) proves the bypass works: the staging root with the header is 200 and the app's
+ * page; without it, Vercel's protection answers. Only the two status codes are reported.
+ *
+ * Changes on staging: only as the run's own accounts, all removed with them (interests changed and restored, a
+ * photo post published and deleted again, a feedback item, follows, the Champions choice, views). The funnel
+ * recording call is answered locally, so no funnel row is written.
+ *
+ * Results: one row per journey (J1 to J12) and viewport, pass, fail, skip (with the reason) or review (works, but
+ * differs from the prototype by an earlier founder decision, named, for the visual acceptance), and "screens" (every
+ * baseline screenshot captured). Exit 1 if any row fails.
+ */
+const fs = require('node:fs')
+const path = require('node:path')
+const crypto = require('node:crypto')
+
+const STAGING_HOST = 'splitpost-app-git-staging-crevant.vercel.app'
+const APP = `https://${STAGING_HOST}`
+const BYPASS_HEADER = 'x-vercel-protection-bypass'
+
+// The viewports of the approved baseline (02-PROTOTYPE.md: the 390 x 844 and 1440 x 900 boards).
+const VIEWPORTS = {
+  mobile: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+}
+// Every baseline screenshot (docs/sp-ux-002/v1.3/baseline/screenshots), by the screen it shows.
+const SCREENS = {
+  mobile: {
+    home: 'm01-home.png', suggested: 'm02-home-suggested-post.png', discover: 'm03-discover.png', profile: 'm04-profile.png',
+    composer: 'm05-composer-topics.png', split: 'm06-my-split.png', champions: 'm07-champions.png',
+    feedback: 'm08-help-shape-splitpost.png', cold: 'm09-cold-start-home.png', afterFollow: 'm10-cold-start-after-follow.png',
+  },
+  desktop: {
+    home: 'd01-home.png', suggested: 'd02-home-suggested-post.png', discover: 'd03-discover.png', profile: 'd04-profile.png',
+    composer: 'd05-composer-topics.png', champions: 'd06-champions.png', cold: 'd07-cold-start-home.png',
+  },
+}
+const JOURNEYS = {
+  J1: 'Discover › Sports › Football (Soccer) › Back › Back: on Discover, scrolled where you were, rows where they were',
+  J2: 'Discover › search "foot" › open a creator › Back: the query and results are still there',
+  J3: 'Profile › open a post › Back: back on the profile at the same place',
+  J4: 'Profile › Settings › My Interests › Back: back on Settings',
+  J5: 'My Interests: remove Football (Soccer), the Football suggestion leaves Home; Suggested posts on Home off, all suggestions go',
+  J6: 'My Interests: a Health & wellness topic asks once, in plain words, before it is used',
+  J7: 'Create: write, add a photo (above the caption), up to 3 topics (categories added), Publish; no view count under 5 views',
+  J8: 'Help Shape Splitpost › send an idea › Track it in My feedback; the "dark mode" duplicate is handled',
+  J9: 'My Split › Community Champions › Weekly, Monthly, All-time; Show me off: hidden at once, no reload',
+  J10: 'Own post › the eye: explains what the public count means (Post insights)',
+  J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
+  J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
+}
+const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
+  'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions']
+
+if (process.argv.includes('--list')) {
+  console.log(JSON.stringify({ viewports: VIEWPORTS, journeys: JOURNEYS, screens: SCREENS }, null, 2))
+  process.exit(0)
+}
+const { chromium } = require('playwright')
+
+if (process.env.STAGING_URL && new URL(process.env.STAGING_URL).host !== STAGING_HOST) {
+  console.error(`Refusing: STAGING_URL is not https://${STAGING_HOST}`)
+  process.exit(1)
+}
+if (process.env.STAGING_URL && new URL(process.env.STAGING_URL).protocol !== 'https:') {
+  console.error('Refusing: STAGING_URL is not https')
+  process.exit(1)
+}
+const need = (k) => {
+  const v = process.env[k]
+  if (!v) {
+    console.error(`Missing ${k}`)
+    process.exit(1)
+  }
+  return v
+}
+const SECRET = need('STAGING_VERCEL_BYPASS_SECRET')
+const PASSWORD = need('STAGING_ACCEPTANCE_PASSWORD')
+// Not passed on to anything this script starts.
+delete process.env.STAGING_VERCEL_BYPASS_SECRET
+delete process.env.STAGING_ACCEPTANCE_PASSWORD
+const RECOGNITION = (process.env.UX13_RECOGNITION || '').trim()
+const TIMEOUT = Math.max(2000, Number(process.env.UX13_TIMEOUT_MS) || 20000)
+const OUT = path.resolve(process.env.RESULTS_DIR || 'e2e-hosted-results')
+const SCREEN_DIR = path.join(OUT, 'screens')
+const STEP_DIR = path.join(OUT, 'steps')
+fs.mkdirSync(SCREEN_DIR, { recursive: true })
+fs.mkdirSync(STEP_DIR, { recursive: true })
+
+const ACCOUNT = {
+  established: (vp) => `acceptance-ux13-established-${vp}@staging-acceptance.invalid`,
+  fresh: (vp) => `acceptance-ux13-new-${vp}@staging-acceptance.invalid`,
+}
+const KOFI = { name: 'Acceptance Kofi Footwork', username: 'acceptance_ux13_kofi_foot' }
+const CLIQUE_NAME = 'Acceptance Grace'
+const REPOSTER_NAME = 'Acceptance Maya'
+const WELLNESS = ['Sleep', 'Stress & rest']
+const RUN = crypto.randomBytes(3).toString('hex')
+const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const awarded = (vp) => new RegExp(`\\b${vp} awarded\\b`).test(RECOGNITION)
+
+// ---------------------------------------------------------------------------
+// Results: one entry per journey and viewport.
+const results = []
+const offHost = []
+const captured = new Set()
+function record(row, viewport, outcome, detail) {
+  results.push({ row: String(row), viewport, outcome, detail: flat(detail).slice(0, 400) })
+  console.log(`${outcome.toUpperCase().padEnd(6)}  ${row} (${viewport})${detail ? `: ${flat(detail).slice(0, 400)}` : ''}`)
+}
+// A step of a journey: one screenshot in steps/.
+async function step(page, vp, row, what) {
+  const file = path.join(STEP_DIR, `${vp}-${row}-${what}.png`.replace(/[^a-z0-9.-]+/gi, '-').toLowerCase())
+  await page.screenshot({ path: file, fullPage: false }).catch(() => {})
+}
+// A baseline screen: named as the baseline names it, at the same viewport.
+async function screen(page, vp, key) {
+  const name = SCREENS[vp][key]
+  if (!name) return
+  await sleep(600)
+  await page.screenshot({ path: path.join(SCREEN_DIR, name), fullPage: false }).then(() => captured.add(name), () => {})
+}
+// A journey: its own checks; an exception is a fail with its message (never headers or bodies).
+async function journey(n, vp, page, fn) {
+  const notes = []
+  try {
+    const r = await fn(notes)
+    const [outcome, detail] = Array.isArray(r) ? r : [r ? 'pass' : 'fail', '']
+    if (page) await step(page, vp, n, 'end')
+    record(n, vp, outcome, [detail, ...notes].filter(Boolean).join('; '))
+  } catch (e) {
+    if (page) await step(page, vp, n, 'error')
+    record(n, vp, 'fail', [...notes, String(e && e.message ? e.message : e).split('\n')[0]].join('; '))
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The bypass, to the approved host only.
+async function guardedContext(browser, viewport) {
+  const ctx = await browser.newContext({ ...VIEWPORTS[viewport], serviceWorkers: 'block', locale: 'en-CA' })
+  await ctx.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    // R1.8: the funnel recording call is answered here, so the acceptance writes no funnel row.
+    if (url.pathname.endsWith('/rest/v1/rpc/app_record_funnel_event')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'false' })
+    }
+    if (url.protocol === 'https:' && url.host === STAGING_HOST) {
+      const response = await route.fetch({ headers: { ...request.headers(), [BYPASS_HEADER]: SECRET }, maxRedirects: 0 })
+      if (new URL(response.url()).host !== STAGING_HOST) {
+        offHost.push('a response with the bypass header came from another host')
+        return route.abort()
+      }
+      return route.fulfill({ response })
+    }
+    return route.continue()
+  })
+  ctx.on('page', (p) => watchPage(p))
+  return ctx
+}
+function watchPage(page) {
+  page.on('framenavigated', (frame) => {
+    if (frame !== page.mainFrame()) return
+    const u = frame.url()
+    if (u === 'about:blank') return
+    const url = new URL(u)
+    if (url.host !== STAGING_HOST || url.protocol !== 'https:') offHost.push(`the page went to another host (${url.host})`)
+  })
+}
+async function newPage(ctx) {
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(TIMEOUT)
+  return page
+}
+
+async function bypassWorks() {
+  const withHeader = await fetch(`${APP}/`, { headers: { [BYPASS_HEADER]: SECRET }, redirect: 'manual' })
+  const html = withHeader.status === 200 ? await withHeader.text() : ''
+  const appPage = /<!doctype html>/i.test(html) && html.includes('<div id="root"></div>')
+  const without = await fetch(`${APP}/`, { redirect: 'manual' })
+  await without.arrayBuffer().catch(() => {})
+  const loc = without.headers.get('location') || ''
+  const protectedAnswer = [401, 403].includes(without.status) ||
+    (without.status >= 300 && without.status < 400 && /^https:\/\/vercel\.com\//.test(loc))
+  const detail = `with the header ${withHeader.status}${appPage ? ' (the app)' : ''}; without it ${without.status}`
+  return [withHeader.status === 200 && appPage && protectedAnswer ? 'pass' : 'fail', detail]
+}
+
+// ---------------------------------------------------------------------------
+// Helpers on the app's pages.
+const appUrl = (p) => `${APP}${p}`
+const here = (page) => new URL(page.url()).pathname + new URL(page.url()).search
+const visible = (loc, timeout = TIMEOUT / 2) => loc.first().waitFor({ timeout }).then(() => true, () => false)
+const backButton = (page) => page.locator('[data-testid="nav-back"]:visible').first()
+async function signIn(page, email) {
+  await page.goto(appUrl('/sign-in?next=%2Fapp'))
+  await page.getByLabel('Email address', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.waitForURL(new RegExp(`^${APP.replace(/\./g, '\\.')}/app`), { timeout: TIMEOUT * 1.5 })
+}
+// Education moments and tips that may open over a page: closed, so they never cover what is checked.
+async function closeMoments(page) {
+  for (const id of ['education-first-follow', 'education-first-points']) {
+    const m = page.getByTestId(id)
+    if (await m.isVisible().catch(() => false)) await m.getByRole('button', { name: /^Close: / }).click().catch(() => {})
+  }
+}
+async function openHome(page) {
+  await page.goto(appUrl('/app'))
+  await page.locator('[data-testid="home-feed"][data-loaded="true"]').waitFor()
+  await sleep(800)
+  await closeMoments(page)
+  await page.evaluate(() => window.scrollTo(0, 0))
+}
+// Home as shown: every post in order, with its author, whether it is a labelled suggestion (and its label), in the
+// unseen Clique block, or a repost.
+async function homeRows(page) {
+  return page.locator('[data-testid="home-feed"]').evaluate((feed) =>
+    [...feed.querySelectorAll('article[data-testid="post"]')].map((a) => {
+      const label = a.querySelector('[data-testid="suggestion-label"]')
+      return {
+        author: (a.getAttribute('aria-label') || '').replace(/^Post by /, ''),
+        suggestion: !!label,
+        label: label ? label.textContent.replace(/\s+/g, ' ').replace(/Follow(ing)?$/, '').trim() : null,
+        follow: label ? !!label.querySelector('button') : false,
+        clique: !!a.closest('[data-testid="clique-first-group"]'),
+        repostBy: (a.querySelector('[data-testid="reposted-by"] a')?.textContent || '').trim() || null,
+        divider: (a.closest('[data-testid="suggestions-divider-group"]')?.querySelector('[role="separator"]')?.textContent || '').trim() || null,
+      }
+    }))
+}
+// My Interests saves a moment after the last change (and when the screen closes).
+async function saveInterests(page) {
+  await sleep(1500)
+  await page.getByRole('button', { name: 'Done', exact: true }).click().catch(() => {})
+  await sleep(800)
+}
+async function selectedCount(page) {
+  const t = flat(await page.getByText(/^Selected · \d+$/).first().innerText())
+  return Number(t.replace(/\D+/g, ''))
+}
+// A test photo made in the page (a drawn picture, 1200 x 900), as a file for the composer.
+async function testPhoto(page) {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 1200
+    c.height = 900
+    const x = c.getContext('2d')
+    const g = x.createLinearGradient(0, 0, 1200, 900)
+    g.addColorStop(0, '#2f6fde')
+    g.addColorStop(1, '#3fc1a5')
+    x.fillStyle = g
+    x.fillRect(0, 0, 1200, 900)
+    x.fillStyle = '#ffffff'
+    x.font = 'bold 64px sans-serif'
+    x.fillText('Staging acceptance test photo', 120, 470)
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1]
+  })
+  return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
+}
+const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
+
+// ---------------------------------------------------------------------------
+// Ready: what the app itself reads, once signed in. Every v1.3 switch on, tx-0.3 active.
+async function ready(page) {
+  // A fresh load, so the reads seen are this page's own (a read left from the page before has no body to read).
+  await page.goto('about:blank')
+  const body = (r) => Promise.race([r.json(), sleep(TIMEOUT).then(() => null)])
+  const features = page.waitForResponse((r) => r.url().endsWith('/rest/v1/rpc/app_features') && r.request().method() === 'POST', { timeout: TIMEOUT * 1.5 })
+    .then(body).catch(() => null)
+  const catalog = page.waitForResponse((r) => r.url().endsWith('/rest/v1/rpc/app_topic_catalog'), { timeout: TIMEOUT * 1.5 })
+    .then(body).catch(() => null)
+  await page.goto(appUrl('/app/discover'))
+  const f = await features
+  const off = f ? V13_SWITCHES.filter((k) => f[k] !== true) : V13_SWITCHES
+  const c = await catalog
+  const interests = c && Array.isArray(c.interests) ? c.interests : []
+  const sports = interests.find((i) => i.id === 'int.sports')
+  const football = !!sports && Array.isArray(sports.topics) && sports.topics.some((t) => t.id === 'top.football' && /Football \(Soccer\)/.test(t.label))
+  const problems = []
+  if (!f) problems.push('the app did not read its switches (app_features)')
+  else if (off.length) problems.push(`switches off: ${off.join(', ')}`)
+  if (!c) problems.push('the app did not read its topic catalog (app_topic_catalog)')
+  else if (!football || interests.length !== 22) problems.push(`the active taxonomy is not tx-0.3 (${interests.length} interests; Football (Soccer) under Sports: ${football})`)
+  return problems
+}
+
+// ---------------------------------------------------------------------------
+// The established review member: J12, J5, J1, J2, J3, J10, J4, J6, J7, J8, J9, and the baseline screens.
+async function established(browser, vp) {
+  const ctx = await guardedContext(browser, vp)
+  const page = await newPage(ctx)
+  try {
+    await signIn(page, ACCOUNT.established(vp))
+    const problems = await ready(page)
+    if (problems.length) {
+      record('ready', vp, 'fail', `not ready for the v1.3 acceptance, nothing else was run: ${problems.join('; ')}`)
+      return false
+    }
+    record('ready', vp, 'pass', 'every v1.3 switch on in the app; tx-0.3 active (22 interests, Football (Soccer) under Sports)')
+
+    // Home (m01, d01), then J12 and the suggested post (m02, d02).
+    await journey('J12', vp, page, async (notes) => {
+      await openHome(page)
+      await screen(page, vp, 'home')
+      const rows = await homeRows(page)
+      const clique = rows.filter((r) => r.clique)
+      const after = rows.filter((r) => !r.clique)
+      const firstNonClique = rows.findIndex((r) => !r.clique)
+      const cliqueFirst = clique.length >= 1 && rows.slice(0, clique.length).every((r) => r.clique) && clique.every((r) => r.author === CLIQUE_NAME && !r.suggestion)
+      const sugg = after.filter((r) => r.suggestion)
+      let windowOk = true
+      for (let i = 0; i + 5 <= after.length; i++) if (after.slice(i, i + 5).filter((r) => r.suggestion).length > 1) windowOk = false
+      const labelled = sugg.every((r) => /^(Suggested for you · |Popular on Splitpost)/.test(r.label || '') && r.follow)
+      // The repost credits both people: Maya (who reposted) and the post's author.
+      const repost = after.some((r) => r.repostBy === REPOSTER_NAME && r.author && r.author !== REPOSTER_NAME && !r.suggestion)
+      const followedFirst = firstNonClique >= 0 && !rows[firstNonClique].suggestion
+      notes.push(`${rows.length} posts: Clique block ${clique.length} (${cliqueFirst ? 'first, all Acceptance Grace' : 'NOT first or not the Clique'}), ${sugg.length} suggestions (${labelled ? 'labelled, with Follow' : 'NOT all labelled'}), at most 1 in 5 ${windowOk}, repost credit ${repost}`)
+      await step(page, vp, 'J12', 'top')
+      // The first suggestion (m02, d02).
+      const first = page.locator('[data-testid="home-feed"] [data-testid="suggestion-label"]').first()
+      if (await first.count()) {
+        await first.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+        await page.evaluate(() => window.scrollBy(0, -72))
+        await screen(page, vp, 'suggested')
+      }
+      return cliqueFirst && followedFirst && sugg.length >= 1 && labelled && windowOk && repost
+    })
+
+    // J5: My Interests: remove Football (Soccer), then Suggested posts on Home off.
+    await journey('J5', vp, page, async (notes) => {
+      await openHome(page)
+      const before = (await homeRows(page)).filter((r) => r.suggestion && /Football \(Soccer\)/.test(r.label || '')).length
+      await page.goto(appUrl('/app/interests'))
+      await page.getByTestId('my-interests').waitFor()
+      await page.getByRole('button', { name: 'Remove Football (Soccer)' }).click()
+      await saveInterests(page)
+      await openHome(page)
+      const rowsAfter = await homeRows(page)
+      const footballAfter = rowsAfter.filter((r) => r.suggestion && /Football \(Soccer\)/.test(r.label || '')).length
+      await step(page, vp, 'J5', 'football-removed')
+      await page.goto(appUrl('/app/interests'))
+      const sw = page.getByRole('switch', { name: 'Suggested posts on Home' })
+      await sw.waitFor()
+      const wasOn = (await sw.getAttribute('aria-checked')) === 'true'
+      if (wasOn) await sw.click()
+      await saveInterests(page)
+      await openHome(page)
+      const none = (await homeRows(page)).filter((r) => r.suggestion).length
+      await step(page, vp, 'J5', 'suggestions-off')
+      // Put the member back as seeded: Football (Soccer) and suggestions on.
+      await page.goto(appUrl('/app/interests'))
+      await page.getByLabel('Search interests').fill('Football')
+      await page.getByTestId('interests-results').getByRole('button', { name: /^Football \(Soccer\)/ }).click()
+      await page.getByRole('switch', { name: 'Suggested posts on Home' }).click()
+      await saveInterests(page)
+      notes.push(`Football suggestions before ${before}, after removing Football (Soccer) ${footballAfter}; with Suggested posts on Home off ${none} suggestions; restored`)
+      if (before === 0) return ['fail', 'no Football (Soccer) suggestion on Home to begin with']
+      return footballAfter === 0 && wasOn && none === 0
+    })
+
+    // Discover (m03, d03) and J1.
+    await journey('J1', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/discover'))
+      await page.getByTestId('discover13').waitFor()
+      await page.getByTestId('topic-tile').first().waitFor()
+      await page.getByTestId('popular-preview').first().waitFor().catch(() => {})
+      await sleep(800)
+      await screen(page, vp, 'discover')
+      const row = page.getByRole('group', { name: 'Explore Topics' })
+      const tile = row.getByRole('link', { name: /^Sports\b/ })
+      await tile.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
+      await sleep(500)
+      const y0 = await page.evaluate(() => window.scrollY)
+      const x0 = await row.evaluate((el) => el.scrollLeft)
+      await tile.click()
+      await page.waitForURL(/\/app\/topics\/int\.sports$/)
+      await step(page, vp, 'J1', 'sports')
+      await page.getByRole('link', { name: 'Football (Soccer)', exact: true }).first().click()
+      await page.waitForURL(/\/app\/topics\/int\.sports\/top\.football$/)
+      const posts = await visible(page.locator('article[data-testid="post"]').filter({ hasText: 'Kofi' }))
+      await step(page, vp, 'J1', 'football')
+      await backButton(page).click()
+      await page.waitForURL(/\/app\/topics\/int\.sports$/)
+      await backButton(page).click()
+      await page.waitForURL(/\/app\/discover$/)
+      let y1 = -1
+      let x1 = -1
+      for (let i = 0; i < 12; i++) {
+        y1 = await page.evaluate(() => window.scrollY)
+        x1 = await page.getByRole('group', { name: 'Explore Topics' }).evaluate((el) => el.scrollLeft).catch(() => -1)
+        if (near(y1, y0) && near(x1, x0)) break
+        await sleep(250)
+      }
+      notes.push(`Football (Soccer) lists Kofi's posts ${posts}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}`)
+      return posts && near(y1, y0) && near(x1, x0)
+    })
+
+    // J2: search "foot", open Kofi, Back.
+    await journey('J2', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/discover'))
+      await page.getByTestId('discover-search-open').click()
+      await page.waitForURL(/\/app\/discover\/search/)
+      await page.getByLabel('Search Splitpost').fill('foot')
+      await page.waitForURL(/\/app\/discover\/search\?q=foot$/)
+      const creator = page.getByRole('link', { name: new RegExp(KOFI.name) }).first()
+      await creator.waitFor()
+      const topic = await visible(page.getByRole('link', { name: /Football \(Soccer\)/ }))
+      await step(page, vp, 'J2', 'results')
+      await creator.click()
+      await page.waitForURL(new RegExp(`/app/u/${KOFI.username}$`))
+      await page.getByRole('heading', { name: KOFI.name }).first().waitFor()
+      await backButton(page).click()
+      await page.waitForURL(/\/app\/discover\/search\?q=foot$/)
+      const value = await page.getByLabel('Search Splitpost').inputValue()
+      const still = await visible(page.getByRole('link', { name: new RegExp(KOFI.name) }), 1500)
+      notes.push(`results: Kofi, Football (Soccer) topic ${topic}; after Back the query "${value}", results shown at once ${still}`)
+      return value === 'foot' && still && topic
+    })
+
+    // Profile (m04, d04), J3 and J10.
+    await journey('J3', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/profile'))
+      await page.getByTestId('owner-area').waitFor()
+      await sleep(800)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await screen(page, vp, 'profile')
+      const link = page.locator('main [data-testid="post-permalink"]:visible').first()
+      await link.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await sleep(400)
+      const y0 = await page.evaluate(() => window.scrollY)
+      await link.click()
+      await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+      await step(page, vp, 'J3', 'post')
+      await backButton(page).click()
+      await page.waitForURL(/\/app\/profile(\?.*)?$/)
+      let y1 = -1
+      for (let i = 0; i < 12; i++) {
+        y1 = await page.evaluate(() => window.scrollY)
+        if (near(y1, y0, 12)) break
+        await sleep(250)
+      }
+      notes.push(`back on ${here(page)}; scroll ${y0} then ${y1}`)
+      return near(y1, y0, 12)
+    })
+    await journey('J10', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/profile'))
+      const eye = page.locator('main [data-testid="post-views"]:visible').first()
+      await eye.waitFor()
+      const number = /\d/.test(flat(await eye.innerText()))
+      await eye.click()
+      await page.waitForURL(/\/app\/post\/[0-9a-f-]+\/insights$/)
+      await page.getByTestId('post-insights').waitFor()
+      const how = page.getByTestId('how-we-count').or(page.getByTestId('total-views-note'))
+      const explained = await visible(how)
+      const words = explained ? flat(await how.first().innerText()) : ''
+      notes.push(`eye ${number ? 'with a number' : 'without a number (under 5 views)'} opens Post insights; how the count works: ${words.slice(0, 160) || 'not shown'}`)
+      return explained && /view/i.test(words)
+    })
+
+    // J4: Profile › Settings › My Interests › Back.
+    await journey('J4', vp, page, async () => {
+      await page.goto(appUrl('/app/profile'))
+      await page.getByTestId('owner-area').getByRole('link', { name: 'Settings' }).click()
+      await page.waitForURL(/\/app\/settings$/)
+      await page.getByTestId('settings-list').getByRole('link', { name: /My Interests/ }).click()
+      await page.waitForURL(/\/app\/interests$/)
+      await page.getByTestId('my-interests').waitFor()
+      await step(page, vp, 'J4', 'my-interests')
+      await backButton(page).click()
+      await page.waitForURL(/\/app\/settings$/)
+      return [here(page) === '/app/settings' ? 'pass' : 'fail', `Back from My Interests: ${here(page)}`]
+    })
+
+    // J6: a Health & wellness topic asks once, in plain words.
+    await journey('J6', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/interests'))
+      await page.getByTestId('my-interests').waitFor()
+      const n0 = await selectedCount(page)
+      const search = page.getByLabel('Search interests')
+      const pick = async (label) => {
+        await search.fill(label)
+        await page.getByTestId('interests-results').getByRole('button', { name: new RegExp(`^${label.replace(/[&]/g, '\\$&')}`) }).first().click()
+      }
+      const sheet = page.getByTestId('interest-consent')
+      await pick(WELLNESS[0])
+      const asked = await visible(sheet, 5000)
+      const words = asked ? flat(await sheet.innerText()) : ''
+      const title = await visible(page.getByText('Use Health & wellness for your feed?'), 2000)
+      await step(page, vp, 'J6', 'asked')
+      if (asked) await sheet.getByRole('button', { name: 'Not now' }).click()
+      const nNotNow = await selectedCount(page)
+      await pick(WELLNESS[0])
+      const again = await visible(sheet, 5000)
+      if (again) await sheet.getByRole('button', { name: 'Yes, use it for my feed' }).click()
+      const nYes = await selectedCount(page)
+      await pick(WELLNESS[1])
+      const third = await visible(sheet, 2500)
+      const nSecond = await selectedCount(page)
+      // Put the member back: the two topics removed.
+      for (const w of WELLNESS) await page.getByRole('button', { name: `Remove ${w}` }).click().catch(() => {})
+      await saveInterests(page)
+      const plain = /sensitive interest/.test(words) && /only to pick posts for your feed/.test(words) && /never used for advertising/.test(words)
+      notes.push(`asked ${asked} ("${title ? 'Use Health & wellness for your feed?' : 'no title'}", plain words ${plain}); Not now added nothing ${nNotNow === n0}; asked again until answered ${again}; Yes added it ${nYes === n0 + 1}; a second Health & wellness topic asked again ${third} (added ${nSecond === n0 + 2})`)
+      return asked && title && plain && nNotNow === n0 && again && nYes === n0 + 1 && !third && nSecond === n0 + 2
+    })
+
+    // The composer (m05, d05) and J7.
+    await journey('J7', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/new'))
+      await page.getByTestId('composer-format').waitFor()
+      const text = `Staging acceptance photo post ${vp} ${RUN} (test data, removed after each run)`
+      await page.getByLabel('Post text').fill(text)
+      let photo = 'not offered (photos are off on staging)'
+      let photoAbove = null
+      if (await page.getByRole('button', { name: 'Add photo' }).count()) {
+        await page.getByTestId('media-input').setInputFiles(await testPhoto(page))
+        const att = page.getByTestId('photo-attachment')
+        if (await visible(att, TIMEOUT)) {
+          const a = await att.boundingBox()
+          const c = await page.getByLabel('Caption').boundingBox().catch(() => null)
+          photoAbove = !!(a && c && a.y + a.height <= c.y + 1)
+          photo = `added, ${photoAbove ? 'above' : 'NOT above'} the caption`
+        } else photo = 'did not attach'
+      }
+      const format = flat(await page.getByTestId('composer-format').innerText())
+      const add = async (q, label) => {
+        await page.getByRole('button', { name: '+ Add topic' }).click()
+        await page.getByPlaceholder('Find a topic, like Football (Soccer) or Gospel').fill(q)
+        await page.getByTestId('topic-options').getByRole('button', { name: new RegExp(`^${label.replace(/[()&]/g, '\\$&')}`) }).first().click()
+      }
+      await add('Football', 'Football (Soccer)')
+      await add('Home cooking', 'Home cooking & recipes')
+      await add('Basketball', 'Basketball')
+      const topics = page.getByTestId('post-topics')
+      await topics.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      const three = await visible(topics.getByText('3 of 3'), 3000)
+      const most = await visible(topics.getByText("That's 3 topics, the most a post can have. Remove one to choose another."), 3000)
+      const noMore = (await topics.getByRole('button', { name: '+ Add topic' }).count()) === 0
+      const implied = await visible(topics.getByText('Also listed under Sports and Food & cooking'), 3000)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await screen(page, vp, 'composer')
+      await topics.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await step(page, vp, 'J7', 'topics')
+      notes.push(`format "${format}"; photo ${photo}; 3 of 3 ${three}, the limit said ${most}, no fourth ${noMore}, categories added ${implied}`)
+      // Publish.
+      await page.getByTestId('composer-bar').getByRole('button', { name: 'Publish' }).click()
+      await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
+      await page.locator('[data-testid="home-feed"][data-loaded="true"]').waitFor()
+      const top = (await homeRows(page))[0]
+      const onTop = !!top && /Acceptance Ama/.test(top.author)
+      await page.getByRole('button', { name: 'View post' }).click()
+      await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+      const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
+      await post.waitFor()
+      const tags = await post.getByTestId('post-tag').allInnerTexts()
+      const views = post.getByTestId('post-views')
+      const count = (await views.count()) ? /\d/.test(flat(await views.first().innerText())) : false
+      let order = null
+      if (photoAbove !== null) {
+        const ph = await post.getByTestId('post-photo').boundingBox().catch(() => null)
+        const cap = await post.getByTestId('post-caption').boundingBox().catch(() => null)
+        order = !!(ph && cap && ph.y + ph.height <= cap.y + 1)
+      }
+      await step(page, vp, 'J7', 'published')
+      notes.push(`published: tags ${tags.map(flat).join(', ')}; ${order === null ? 'no photo' : `photo above the caption ${order}`}; a view count number ${count}; at the top of Home ${onTop}`)
+      // The photo post is deleted again (its files are queued for deletion); the rest goes with the account.
+      await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+      await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
+      await page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true }).click().catch(() => {})
+      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order))
+      if (!ok) return false
+      if (photoAbove === null) return ['skip', 'the photo step needs photos on (the rest passed)']
+      // Home never shows the member's own posts (UX-43, founder decision); the prototype shows it at the top.
+      if (!onTop) return ['review', 'the new post is not at the top of Home: the app never shows your own posts on Home (UX-43); the prototype does (journey 7). For the founder at visual acceptance']
+      return true
+    })
+
+    // Help Shape Splitpost (m08) and J8.
+    await journey('J8', vp, page, async (notes) => {
+      await openHome(page)
+      await page.getByTestId('member-header').getByRole('link', { name: 'Help Shape Splitpost' }).click()
+      await page.waitForURL(/\/app\/feedback$/)
+      const form = page.getByTestId('quick-feedback')
+      await form.waitFor()
+      await sleep(500)
+      await screen(page, vp, 'feedback')
+      const types = []
+      for (const t of ['Feature suggestion', 'Experience idea', 'Bug report', 'General feedback']) if (await page.getByRole('radio', { name: t }).count()) types.push(t)
+      await page.getByRole('radio', { name: 'Feature suggestion' }).check()
+      await page.getByRole('textbox', { name: 'Your message' }).fill(`A dark mode for the whole app, please (staging acceptance ${RUN})`)
+      await page.getByRole('button', { name: 'Send feedback' }).click()
+      await page.getByText(/We've got it\./).waitFor()
+      await step(page, vp, 'J8', 'sent')
+      await page.getByRole('link', { name: 'Track it in My feedback' }).click()
+      await page.waitForURL(/\/app\/feedback\/mine$/)
+      const items = page.getByTestId('my-feedback-item')
+      await items.first().waitFor()
+      const texts = (await items.allInnerTexts()).map(flat)
+      const mine = texts.find((t) => t.includes(RUN)) || ''
+      const linked = texts.some((t) => /Dark mode would make evening reading easier/.test(t) && /Someone suggested this first/.test(t))
+      const recognised = texts.some((t) => /Recognised with 50 Connection Points \(recognition only, not redeemable\)/.test(t))
+      await step(page, vp, 'J8', 'my-feedback')
+      notes.push(`four types ${types.length === 4}; sent and tracked: ${/Submitted/.test(mine) ? 'Submitted' : mine.slice(0, 60) || 'not listed'}; the earlier dark mode idea linked as a duplicate ("Someone suggested this first") ${linked}; recognised item ${recognised}`)
+      if (!awarded(vp)) return [types.length === 4 && /Submitted/.test(mine) && linked ? 'pass' : 'fail', `recognition not awarded by the seed (${RECOGNITION || 'not given'})`]
+      return types.length === 4 && /Submitted/.test(mine) && linked && recognised
+    })
+
+    // My Split (m06), Community Champions (m07, d06) and J9.
+    await journey('J9', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/split'))
+      const entry = page.getByTestId('split-champions-entry')
+      await entry.waitFor()
+      await sleep(800)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await screen(page, vp, 'split')
+      const note = await visible(page.getByTestId('split-recognition-note'), 4000)
+      const noteText = note ? flat(await page.getByTestId('split-recognition-note').innerText()) : ''
+      await entry.click()
+      await page.waitForURL(/\/app\/split\/champions$/)
+      const sw = page.getByRole('switch', { name: 'Show me in Community Champions' })
+      await sw.waitFor()
+      const reads = []
+      for (const [tab, period] of [['Monthly', 'month'], ['All-time', 'all'], ['Weekly', 'week']]) {
+        const read = page.waitForResponse((r) => r.url().endsWith('/rest/v1/rpc/app_champions') && (r.request().postData() || '').includes(`"${period}"`), { timeout: TIMEOUT })
+          .then(() => true, () => false)
+        await page.getByRole('tab', { name: tab }).click()
+        reads.push(`${tab} ${(await read) && (await page.getByRole('tab', { name: tab }).getAttribute('aria-selected')) === 'true'}`)
+      }
+      await page.getByRole('button', { name: 'How rankings work' }).click()
+      const how = await visible(page.getByTestId('champions-how'), 3000)
+      const optedIn = (await sw.getAttribute('aria-checked')) === 'true'
+      await screen(page, vp, 'champions')
+      await sw.click()
+      let hidden = false
+      for (let i = 0; i < 12 && !hidden; i++) {
+        hidden = (await sw.getAttribute('aria-checked')) === 'false' && /hidden from rankings/.test(flat(await page.getByTestId('champions-me').innerText()))
+        if (!hidden) await sleep(250)
+      }
+      await step(page, vp, 'J9', 'hidden')
+      await page.reload()
+      await page.getByRole('switch', { name: 'Show me in Community Champions' }).waitFor()
+      const kept = (await page.getByRole('switch', { name: 'Show me in Community Champions' }).getAttribute('aria-checked')) === 'false'
+      notes.push(`periods read fresh: ${reads.join(', ')}; How rankings work ${how}; opted in at start ${optedIn}; off: hidden at once without a reload ${hidden}, still off after a reload ${kept}; test accounts are never ranked, by design, so "you" never appears in the list`)
+      if (awarded(vp)) notes.push(`My Split recognition note: ${noteText || 'not shown'}`)
+      const recognitionOk = !awarded(vp) || /Recognized includes 50/.test(noteText)
+      return reads.every((r) => r.endsWith('true')) && how && optedIn && hidden && kept && recognitionOk
+    })
+    return true
+  } finally {
+    await ctx.close()
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The new member: the cold start (m09, d07), J11, and after following (m10).
+async function coldStart(browser, vp) {
+  const ctx = await guardedContext(browser, vp)
+  const page = await newPage(ctx)
+  try {
+    await signIn(page, ACCOUNT.fresh(vp))
+    await journey('J11', vp, page, async (notes) => {
+      await openHome(page)
+      const welcome = page.getByTestId('home-suggestions-welcome')
+      await welcome.waitFor()
+      const line = flat(await welcome.innerText())
+      const hint = await visible(page.getByTestId('clique-row').getByTestId('clique-hint'), 4000)
+      const rows = await homeRows(page)
+      const picked = rows.length > 0 && rows.every((r) => r.suggestion && r.follow) && rows[0].divider === 'Picked for you'
+      await screen(page, vp, 'cold')
+      notes.push(`welcome "${line.slice(0, 70)}…", empty Clique hint ${hint}, ${rows.length} labelled posts under "${rows[0] ? rows[0].divider : '-'}", each with Follow ${picked}`)
+      if (!rows.length) return false
+      const who = rows[0].author
+      await page.locator('[data-testid="home-feed"] article[data-testid="post"]').first().getByTestId('suggestion-label').getByRole('button', { name: /^Follow / }).click()
+      await closeMoments(page)
+      let moved = false
+      let line2 = ''
+      for (let i = 0; i < 40 && !moved; i++) {
+        await sleep(500)
+        await closeMoments(page)
+        const now = await homeRows(page)
+        line2 = flat(await welcome.innerText().catch(() => ''))
+        const firstSuggestion = now.findIndex((r) => r.suggestion)
+        const theirs = now.map((r, j) => (r.author === who && !r.suggestion ? j : -1)).filter((j) => j >= 0)
+        moved = theirs.length > 0 && (firstSuggestion === -1 || theirs.every((j) => j < firstSuggestion))
+      }
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await screen(page, vp, 'afterFollow')
+      notes.push(`followed ${who}: their posts above the suggestions ${moved}; the line now "${line2.slice(0, 70)}"`)
+      return /^Welcome to Splitpost\./.test(line) && hint && picked && moved && /^Follow a few more creators/.test(line2)
+    })
+  } finally {
+    await ctx.close()
+  }
+}
+
+// ---------------------------------------------------------------------------
+;(async () => {
+  let browser
+  try {
+    const [b, detail] = await bypassWorks()
+    record('bypass', 'both', b, detail)
+    if (b !== 'pass') throw new Error('the protection bypass does not work as expected; nothing else was run')
+    browser = await chromium.launch()
+    for (const vp of ['mobile', 'desktop']) {
+      if (!(await established(browser, vp))) throw new Error('the staging app is not ready for the v1.3 acceptance (see the ready row); nothing else was run')
+      await coldStart(browser, vp)
+    }
+  } catch (e) {
+    record('run', 'both', 'fail', String(e && e.message ? e.message : e).split('\n')[0])
+  } finally {
+    if (browser) await browser.close().catch(() => {})
+  }
+  const all = [...Object.values(SCREENS.mobile), ...Object.values(SCREENS.desktop)]
+  const missing = all.filter((n) => !captured.has(n))
+  record('screens', 'both', missing.length ? 'fail' : 'pass',
+    missing.length ? `not captured: ${missing.join(', ')}` : `all ${all.length} baseline screens captured in screens/ (compare: node scripts/ux13-visual-compare.mjs)`)
+  if (offHost.length) record('host', 'both', 'fail', [...new Set(offHost)].join('; '))
+  else record('host', 'both', 'pass', `every page stayed on ${STAGING_HOST}; the bypass header went to it only`)
+
+  const order = (r) => (r === 'bypass' ? -2 : r === 'ready' ? -1 : /^J\d+$/.test(r) ? Number(r.slice(1)) : 99)
+  results.sort((a, b) => order(a.row) - order(b.row) || a.viewport.localeCompare(b.viewport))
+  const failed = results.filter((r) => r.outcome === 'fail').length
+  const review = results.filter((r) => r.outcome === 'review').length
+  const md = ['| Journey | Viewport | Result | What was checked and seen |', '|---|---|---|---|',
+    ...results.map((r) => `| ${r.row}${JOURNEYS[r.row] ? `: ${JOURNEYS[r.row]}` : ''} | ${r.viewport} | ${r.outcome.toUpperCase()} | ${r.detail.replace(/\|/g, '\\|')} |`)].join('\n')
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2))
+  fs.writeFileSync(path.join(OUT, 'results.md'), `${md}\n`)
+  console.log(`\n${md}\n`)
+  console.log(failed ? `SP-UX-002 V1.3 HOSTED ACCEPTANCE: FAIL (${failed} failed${review ? `, ${review} for review` : ''})`
+    : `SP-UX-002 V1.3 HOSTED ACCEPTANCE: PASS${review ? ` (${review} for the founder's review)` : ''}`)
+  process.exit(failed ? 1 : 0)
+})()
