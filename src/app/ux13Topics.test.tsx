@@ -648,6 +648,21 @@ describe('S4 follow-up', () => {
     expect(within(card).getByRole('link', { name: 'Personalize your feed' }).getAttribute('href')).toBe('/app/interests')
   })
 
+  it('Home (baseline m09, d01): the welcome line links to My Interests, and the desktop rail has the My Interests card; off, neither', async () => {
+    const { t } = topicsApi({ available: true, nodes: [{ id: 'top.recipes', consented: false }], suggestionsOn: true })
+    const picked = { ...post('s1', 'Picked from your interests'), suggestion: { reason: 'interest', label: 'Suggested for you · based on your interests', topic: 'top.recipes', divider: 'Picked for you' } } as Post
+    renderAt('/app', makeApi({ ux13MyInterests: true }, { ux13Topics: t, homeFeed: async () => [picked] }).api)
+    const welcome = await screen.findByTestId('home-suggestions-welcome')
+    expect(within(welcome).getByRole('link', { name: 'Personalize your feed' }).getAttribute('href')).toBe('/app/interests')
+    const card = await screen.findByTestId('side-my-interests')
+    expect(await within(card).findByText('Recipes')).toBeTruthy()
+    cleanup()
+    renderAt('/app', makeApi({}, { ux13Topics: t, homeFeed: async () => [picked] }).api)
+    const plain = await screen.findByTestId('home-suggestions-welcome')
+    expect(within(plain).queryByRole('link')).toBeNull()
+    expect(screen.queryByTestId('side-my-interests')).toBeNull()
+  })
+
   it('the universal composer: Cancel, New post and Publish on top, the format set automatically, the limits note; off as before', async () => {
     renderAt('/app/new', makeApi({ ux13ThreeTopics: true }).api)
     expect((await screen.findByTestId('composer-format')).textContent).toBe('Text post · set automatically')
