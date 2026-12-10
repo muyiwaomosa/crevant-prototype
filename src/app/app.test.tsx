@@ -9587,6 +9587,74 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(screen.getAllByTestId('post')).toHaveLength(21)
   })
 
+  it('SP-UX-002 v1.3 S5: a labelled suggestion shows its reason and Follow; "Show fewer posts like this" removes that topic; paging counts only the page’s own posts', async () => {
+    const f = setup()
+    const now = Date.now()
+    const ids = Array.from({ length: 21 }, (_, i) => f.seedPost('c2', `Followed ${i}`, now - i * H))
+    const sugA = f.seedPost('c5', 'A suggested recipe', now - 5 * H - 60_000)
+    const sugB = f.seedPost('c6', 'Another suggested recipe', now - 30 * H)
+    const label = 'Suggested for you · because you like Recipes'
+    const suggestion = { reason: 'interest' as const, label, topic: 'top.recipes', divider: null }
+    // 20 followed posts (a full page) plus two suggestions, the last row of the page a suggestion.
+    const page1 = [...ids.slice(0, 6).map((id) => asPost(f, id)), asPost(f, sugA, { suggestion }), ...ids.slice(6, 20).map((id) => asPost(f, id)), asPost(f, sugB, { suggestion })]
+    const page2 = [asPost(f, ids[20])]
+    const home = vi.fn(async (before?: PostCursor) => (before ? page2 : page1))
+    f.api.homeFeed = home
+    const fewer = vi.fn(async () => true)
+    f.api.homeShowFewer = fewer
+    const follow = vi.spyOn(f.api, 'follow')
+    renderApp('/app', f.api)
+    await screen.findByText('A suggested recipe')
+    const card = screen.getAllByTestId('post').find((p) => p.textContent?.includes('A suggested recipe'))!
+    expect(within(card).getByTestId('suggestion-label').textContent).toContain(label)
+    // Followed posts carry no label.
+    const followed = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Followed 0'))!
+    expect(within(followed).queryByTestId('suggestion-label')).toBeNull()
+    expect(screen.getAllByTestId('suggestion-label')).toHaveLength(2)
+    fireEvent.click(within(card).getByRole('button', { name: 'Follow Creator 5' }))
+    await waitFor(() => expect(follow).toHaveBeenCalledWith('c5', 'post'))
+    // The next page starts after the last followed post, never after the suggestion below it.
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older posts' }))
+    await screen.findByText('Followed 20')
+    expect(home).toHaveBeenLastCalledWith({ createdAt: new Date(now - 19 * H).toISOString(), id: ids[19] }, 'all')
+    const other = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Another suggested recipe'))!
+    fireEvent.click(within(other).getByRole('button', { name: 'More options for this post by Creator 6' }))
+    fireEvent.click(within(other).getByRole('button', { name: 'Show fewer posts like this' }))
+    await waitFor(() => expect(screen.queryByText('Another suggested recipe')).toBeNull())
+    expect(fewer).toHaveBeenCalledWith('top.recipes')
+    expect(screen.queryByText('A suggested recipe')).toBeNull()
+    expect(await screen.findByText('Got it. You’ll see fewer posts like this.')).toBeTruthy()
+    // Followed posts never carry the menu item.
+    fireEvent.click(within(screen.getAllByTestId('post').find((p) => p.textContent?.includes('Followed 1'))!).getByRole('button', { name: 'More options for this post by Creator 2' }))
+    expect(screen.queryByRole('button', { name: 'Show fewer posts like this' })).toBeNull()
+  })
+
+  it('SP-UX-002 v1.3 S5: at cold start Home shows the welcome line and the divider above the suggestions; without suggestions, neither', async () => {
+    const f = setup()
+    const a = f.seedPost('c5', 'Picked from your interests')
+    const b = f.seedPost('c6', 'Popular right now')
+    f.api.homeFeed = async () => [
+      asPost(f, a, { suggestion: { reason: 'interest', label: 'Suggested for you · based on your interests', topic: 'top.recipes', divider: 'Picked for you' } }),
+      asPost(f, b, { suggestion: { reason: 'popular', label: 'Popular on Splitpost · suggested while you find people to follow', topic: null, divider: null } }),
+    ]
+    renderApp('/app', f.api)
+    await screen.findByText('Popular right now')
+    expect(screen.getByTestId('home-suggestions-welcome').textContent).toContain('Until you follow people, Home shows labelled posts')
+    expect(screen.getByRole('separator').textContent).toBe('Picked for you')
+    // A popular suggestion has no topic, so no "Show fewer" item.
+    const pop = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Popular right now'))!
+    fireEvent.click(within(pop).getByRole('button', { name: 'More options for this post by Creator 6' }))
+    expect(screen.queryByRole('button', { name: 'Show fewer posts like this' })).toBeNull()
+    cleanup()
+    const g = setup()
+    const c = g.seedPost('c2', 'Just a followed post')
+    g.api.homeFeed = async () => [asPost(g, c)]
+    renderApp('/app', g.api)
+    await screen.findByText('Just a followed post')
+    expect(screen.queryByTestId('home-suggestions-welcome')).toBeNull()
+    expect(screen.queryByTestId('suggestion-label')).toBeNull()
+  })
+
   it('before the migration (null), Home merges the feed and the resurfaced shares as before (the default feed, even on an old ?feed= address)', async () => {
     const f = setup()
     const id = f.seedPost('c2', 'The original, shared')
