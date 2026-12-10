@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { type DiscoverRankingSettings, type DiscoverSettings, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
@@ -39,12 +40,15 @@ export function DiscoverSettingsPage() {
   const ranked = useFeaturesState()?.goalDiscover === true && !!api.discoverRankingSettings
   // SP-MVP-EXT-001 (08 revision 3, screen 03): while the preference switches are on, this page is Make Splitpost yours.
   const flow = usePreferencesFlow()
+  // SP-UX-002 v1.3 S4: while ux13_my_interests is on, My Interests takes the place of Make Splitpost yours.
+  const myInterests = useFeaturesState()?.ux13MyInterests === true
   const activity = (
     <>
       {settings?.available && <ActivitySettings settings={settings} onChange={setSettings} />}
       {ranked && <ForYouChoices />}
     </>
   )
+  if (flow && myInterests) return <Navigate to="/app/interests" replace />
   if (flow) return <MakeSplitpostYoursPage flow={flow} activity={settings?.available || ranked ? activity : null} />
   return (
     <>

@@ -1,6 +1,30 @@
 {
   "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
   "rpcs": {
+    "app_topic_catalog": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover / ux13_my_interests (off). ux13Topics.topicCatalog returns null when missing: My Interests says it is not available yet, Discover shows no topic tiles and the topic pages say the topic is not available. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_my_interests": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). ux13Topics.myInterests returns null when missing: My Interests says it is not available yet and topic pages show no Add to My Interests. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_set_my_interests": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). Called only from My Interests and the topic pages, which offer it only after app_my_interests answered; throws not_available when missing. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_topic_posts": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.topicPosts returns null when missing (the topic page shows its empty state). Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_popular_posts": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.popularPosts returns null when missing (Popular Posts shows nothing). Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_search_all": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.searchAll returns null when missing (the search says No results). Tests: src/app/api/ux13Topics.test.ts."
+    },
     "app_post_topics": {
       "migration": "20270126000000_ux13_groundwork.sql",
       "note": "SP-UX-002 v1.3 S1, behind ux13_post_layout (off). postTopics returns {} when missing, so posts show no tags. Tests: src/app/api.postTopics.test.ts."

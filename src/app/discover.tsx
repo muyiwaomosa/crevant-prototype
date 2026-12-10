@@ -30,6 +30,7 @@ import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
 import { topicIcon } from './topicIcons'
 import { openedFromInApp, useListCacheKey, useUx13 } from './navigation'
 import { readLoadCache, writeLoadCache } from './loadCache'
+import { Discover13Page, useUx13Discover } from './discover13'
 import { OUTSIDE_INTERESTS_LABEL, forYouTiers, isActivityReason, matchingTopics, normalizeSearch, searchPostsWithTopics } from './discoverSearch'
 
 /**
@@ -72,7 +73,13 @@ const TABS = [
 ] as const
 type TabKey = (typeof TABS)[number]['key']
 
+/** Discover: the SP-UX-002 v1.3 sections while ux13_discover is on (discover13.tsx), otherwise exactly as before. */
 export function DiscoverPage() {
+  const { discover } = useUx13Discover()
+  return discover ? <Discover13Page /> : <TabbedDiscoverPage />
+}
+
+function TabbedDiscoverPage() {
   const api = useAppApi()
   const memberId = useMaybeMyProfile()?.profile.id
   const topics = useTopicList()

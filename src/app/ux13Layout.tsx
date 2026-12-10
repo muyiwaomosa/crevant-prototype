@@ -5,6 +5,7 @@ import type { Relationship } from './api'
 import { MemberAvatar } from './components'
 import { featureFor, useFeedbackAccess } from './feedback'
 import { SAMPLE_LABEL_SUFFIX } from './sampleCreators'
+import { useFeaturesState } from './onboarding'
 
 /**
  * SP-UX-002 v1.3, stream S3 (04-TECHNICAL-IMPACT §7, decision 3; baseline
@@ -131,11 +132,12 @@ export function CliqueStrip({ clique, samples }: { clique: StripMember[]; sample
  * places only you have. Insights and Settings moved here from the header.
  */
 export function OwnerArea() {
+  // SP-UX-002 v1.3 S4: My Interests, between Insights and Settings (baseline m04, d04), while ux13_my_interests is on.
+  const interests = useFeaturesState()?.ux13MyInterests === true
   const rows: Array<[string, string, string]> = [
     ['/app/saved', 'Saved posts', 'owner-saved'],
     ['/app/insights', 'Insights', 'owner-insights'],
-    // TODO(SP-UX-002 v1.3, My Interests stream, ux13_my_interests): add "My Interests" here, between Insights and
-    // Settings (baseline m04, d04), once its screen has a route. There is no My Interests route yet.
+    ...(interests ? ([['/app/interests', 'My Interests', 'owner-interests']] as Array<[string, string, string]>) : []),
     ['/app/settings', 'Settings', 'owner-settings'],
   ]
   return (

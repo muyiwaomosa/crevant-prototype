@@ -13,6 +13,8 @@ import { VideoTestPage } from './video'
 import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
 import { PostInsightsPage } from './postInsights'
 import { DiscoverSettingsPage } from './discoverSettings'
+import { MyInterestsRoute } from './myInterests'
+import { DiscoverSearchPage, DiscoverSeeAllPage, TopicPage, Ux13DiscoverRoute } from './discover13'
 import { WhatYouSharePage } from './makeYours'
 import { BoostPage } from './boost'
 import { FollowListPage } from './followLists'
@@ -32,6 +34,13 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
       <Route element={<MemberArea api={api} />}>
           <Route index element={<FeedPage />} />
           <Route path="discover" element={<DiscoverPage />} />
+          {/* SP-UX-002 v1.3 S4 (ux13_discover): See All, the one search and the topic pages; "not found" while off. */}
+          <Route path="discover/topics" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSeeAllPage what="topics" /></Ux13DiscoverRoute>} />
+          <Route path="discover/popular" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSeeAllPage what="popular" /></Ux13DiscoverRoute>} />
+          <Route path="discover/creators" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSeeAllPage what="creators" /></Ux13DiscoverRoute>} />
+          <Route path="discover/search" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSearchPage /></Ux13DiscoverRoute>} />
+          <Route path="topics/:interest" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><TopicPage /></Ux13DiscoverRoute>} />
+          <Route path="topics/:interest/:topic" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><TopicPage /></Ux13DiscoverRoute>} />
           <Route path="new" element={<ComposePage />} />
           <Route path="post/:id" element={<PostPage />} />
           <Route path="post/:id/insights" element={<PostInsightsPage />} />
@@ -59,6 +68,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
           <Route path="settings/discover" element={<DiscoverSettingsPage />} />
+          <Route path="interests" element={<MyInterestsRoute />} />
           {/* SP-MVP-EXT-001 (08 revision 3, screen 13a): only linked while creator_profiles and the preference switches are on. */}
           <Route path="settings/sharing" element={<WhatYouSharePage />} />
           {/* A stub for now: the Boost package builds this page. */}

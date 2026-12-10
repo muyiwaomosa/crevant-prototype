@@ -7,18 +7,21 @@ import { Message } from '../public/auth/AuthUi'
 import {
   AppApiError,
   LIMITS,
+  LEGACY_MAX_POST_TOPICS,
   MAX_POST_TOPICS,
   NO_LABELS,
   messageFor,
+  postTopicLimit,
   type PointsScheduleItem,
   type Post,
+  type LabelTopic,
   type PostLabelOptions,
   type PostLabels,
   type PostMeta,
   type Topic,
 } from './api'
 import { useAppApi } from './AppApiContext'
-import { useFeatures } from './onboarding'
+import { peekFeatures, useFeatures, useFeaturesState } from './onboarding'
 import { ErrorNote } from './components'
 import { useRecognize } from './recognition'
 import { useConnection } from './connection'
@@ -201,6 +204,10 @@ export function useTopicList(): Topic[] | null {
  * always agrees with it. A retry of the same post is fine, and so is a
  * database without labels yet: the post keeps its topic.
  */
+/** How many topics a post may carry right now: 3 while ux13_three_topics is on (SP-UX-002 v1.3 S4), else 2. */
+export function threeTopicLimit(api: ReturnType<typeof useAppApi>): number {
+  return postTopicLimit(peekFeatures(api)?.ux13ThreeTopics)
+}
 export async function categorize(api: ReturnType<typeof useAppApi>, postId: string, topic: string | undefined, labels?: PostLabels) {
   if (topic) {
     try {
@@ -212,7 +219,7 @@ export async function categorize(api: ReturnType<typeof useAppApi>, postId: stri
   }
   if (!labels || !hasLabels(labels)) return
   try {
-    await api.setPostLabels(postId, labels)
+    await api.setPostLabels(postId, labels, threeTopicLimit(api))
   } catch (e) {
     // Labels are optional: before the migration, or while switched off, the post stands as published.
     if (!(e instanceof AppApiError && (e.code === 'not_available' || e.code === 'post_labels_unavailable'))) throw e
@@ -282,20 +289,154 @@ export function topicMatches(choice: { key: string; label: string; synonyms?: st
  * optional. Before 20270117000000, or while labels are switched off, the sheet
  * offers the legacy topics the same way, with no tags or purpose.
  */
-export function SubjectPicker({
-  value,
-  onChange,
-  topics,
-  options,
-  describedBy,
-}: {
+export function SubjectPicker(props: SubjectPickerProps) {
+  // SP-UX-002 v1.3 S4: while ux13_three_topics is on (and the creator labels are there), up to 3 topics from any
+  // categories; otherwise exactly today's picker.
+  const three = useFeaturesState()?.ux13ThreeTopics === true
+  return three && props.options ? <ThreeTopicPicker value={props.value} onChange={props.onChange} options={props.options} describedBy={props.describedBy} /> : <LabelSubjectPicker {...props} />
+}
+type SubjectPickerProps = {
   value: PostCategory
   onChange: (v: PostCategory) => void
   /** The legacy topics (app_topics). */
   topics: Topic[]
   options: PostLabelOptions | null
   describedBy?: string
+}
+
+/**
+ * The composer's Topics (SP-UX-002 v1.3 m05, while ux13_three_topics is on): up to 3 subcategories from any
+ * categories, found by search; each category is implied ("Also listed under"), never using up a topic. The post's
+ * subject is the first topic's category (what app_set_post_labels requires); the purpose stays as it was.
+ */
+export function ThreeTopicPicker({
+  value,
+  onChange,
+  options,
+  describedBy,
+}: {
+  value: PostCategory
+  onChange: (v: PostCategory) => void
+  options: PostLabelOptions
+  describedBy?: string
 }) {
+  const [picker, setPicker] = useState(false)
+  const [query, setQuery] = useState('')
+  const inputId = useId()
+  const { labels } = value
+  const subjectOf = (id: string) => options.subjects.find((x) => x.id === id) ?? null
+  const chosen = labels.topics.map((id) => options.topics.find((t) => t.id === id)).filter((t): t is LabelTopic => t !== undefined)
+  const implied: string[] = []
+  for (const t of chosen) {
+    const label = subjectOf(t.subject)?.label
+    if (label && !implied.includes(label)) implied.push(label)
+  }
+  const full = chosen.length >= MAX_POST_TOPICS
+  const set = (next: LabelTopic[]) => {
+    const first = next[0] ? subjectOf(next[0].subject) : null
+    onChange({ topic: first?.legacySlug ?? '', labels: { subject: first?.id ?? null, topics: next.map((t) => t.id), purpose: labels.purpose } })
+  }
+  const q = searchable(query.trim())
+  const open = options.topics.filter((t) => !labels.topics.includes(t.id))
+  const offered = q
+    ? open.filter((t) => searchable(t.label).includes(q) || searchable(subjectOf(t.subject)?.label ?? '').includes(q))
+    : [...open].sort((a, b) => Number(options.suggested.topics.includes(b.id)) - Number(options.suggested.topics.includes(a.id)))
+  const purposes = options.purposes
+  return (
+    <fieldset className="min-w-0 space-y-4" aria-describedby={describedBy} data-testid="subject-picker">
+      <div className="flex flex-col gap-2" data-testid="post-topics">
+        <div className="flex items-baseline justify-between">
+          <legend className="text-body font-semibold text-ink-900">Topics</legend>
+          <span className="text-xs font-medium text-ink-600">{chosen.length} of {MAX_POST_TOPICS}</span>
+        </div>
+        <span className="text-meta leading-[1.45] text-ink-600">Choosing a subcategory adds its category for you, without using up a topic.</span>
+        <div className="flex flex-wrap gap-1.5">
+          {chosen.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-label={`Remove ${t.label}`}
+              onClick={() => set(chosen.filter((x) => x.id !== t.id))}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-sp-topic-chip pl-3 pr-2 text-meta font-semibold text-sp-secondary-text focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+              data-testid="topic-chip"
+            >
+              {t.label}
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          ))}
+          {!full && (
+            <button
+              type="button"
+              aria-expanded={picker}
+              onClick={() => setPicker((x) => !x)}
+              className="min-h-[34px] rounded-full border border-dashed border-brand-400 bg-white px-3 text-meta font-semibold text-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+            >
+              + Add topic
+            </button>
+          )}
+        </div>
+        {implied.length > 0 && <span className="text-xs text-ink-700">Also listed under {implied.join(' and ')}</span>}
+        {full && (
+          <span role="status" className="text-xs font-medium text-sp-accent-text">
+            That's 3 topics, the most a post can have. Remove one to choose another.
+          </span>
+        )}
+        {picker && !full && (
+          <div className="flex flex-col gap-2 rounded-2xl border border-field-edge bg-white p-2.5" data-testid="topic-options">
+            <label htmlFor={inputId} className="sr-only">
+              Find a topic
+            </label>
+            <input
+              id={inputId}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Find a topic, like Football (Soccer) or Gospel"
+              className="h-10 rounded-[10px] border border-field-edge px-3 text-body"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {offered.slice(0, 10).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    set([...chosen, t])
+                    setQuery('')
+                  }}
+                  className="min-h-[34px] rounded-full border border-field-edge bg-paper px-3 text-meta font-medium text-ink-800"
+                >
+                  {t.label} <span className="text-ink-600">· {subjectOf(t.subject)?.label ?? ''}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      {purposes.length > 0 && (
+        <div role="group" aria-label="What are you sharing?" className="space-y-2 border-t border-hairline pt-4">
+          <p className="text-body font-bold text-ink-900">What are you sharing?</p>
+          <div className="flex flex-wrap gap-2">
+            {purposes.map((x) => {
+              const on = labels.purpose === x.id
+              return (
+                <PickChip key={x.id} on={on} onClick={() => onChange({ topic: value.topic, labels: { ...labels, purpose: on ? null : x.id } })}>
+                  {x.label}
+                </PickChip>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </fieldset>
+  )
+}
+
+function LabelSubjectPicker({
+  value,
+  onChange,
+  topics,
+  options,
+  describedBy,
+}: SubjectPickerProps) {
   const legacySuggestions = useCreatorTopicSuggestions(options === null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -336,10 +477,10 @@ export function SubjectPicker({
     [...rows].sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id)))
   const tags = labels.topics.map((id) => options?.topics.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => t !== undefined)
   const offered = suggestedFirst(subjectTopics, options?.suggested.topics ?? []).filter((t) => !labels.topics.includes(t.id))
-  const full = labels.topics.length >= MAX_POST_TOPICS
+  const full = labels.topics.length >= LEGACY_MAX_POST_TOPICS
   const setTags = (next: string[]) => {
     // The list folds away once the limit is reached; Add a tag opens it again after a removal.
-    if (next.length >= MAX_POST_TOPICS) setAdding(false)
+    if (next.length >= LEGACY_MAX_POST_TOPICS) setAdding(false)
     onChange({ topic: value.topic, labels: { ...labels, subject: chosen, topics: next } })
   }
   const close = () => {
@@ -425,7 +566,7 @@ export function SubjectPicker({
               </span>
             ))}
             {full ? (
-              <span className="px-2 text-meta text-ink-500">Up to {MAX_POST_TOPICS} tags</span>
+              <span className="px-2 text-meta text-ink-500">Up to {LEGACY_MAX_POST_TOPICS} tags</span>
             ) : (
               <button
                 type="button"
@@ -560,7 +701,7 @@ export function EditPost({
     setBefore(NO_LABELS)
     setError(null)
     // The post's own labels, where there are any (null before 20270117000000).
-    api.postCreatorLabels(post.id).then(
+    api.postCreatorLabels(post.id, threeTopicLimit(api)).then(
       (l) => {
         if (!l) return
         setBefore(l)
@@ -595,7 +736,7 @@ export function EditPost({
       await api.editPost(post.id, body, nextTopic)
       if (JSON.stringify(category.labels) !== JSON.stringify(before)) {
         try {
-          await api.setPostLabels(post.id, category.labels)
+          await api.setPostLabels(post.id, category.labels, threeTopicLimit(api))
         } catch (e) {
           if (!(e instanceof AppApiError && (e.code === 'not_available' || e.code === 'post_labels_unavailable'))) throw e
         }

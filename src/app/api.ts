@@ -5,6 +5,7 @@ import { isMissingFunction } from './missingFunction'
 export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
+import { createUx13TopicsApi, type Ux13TopicsApi } from './api/ux13Topics'
 import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
 import {
   clearDiscoverRankingSettings,
@@ -744,7 +745,12 @@ export type PostLabelOptions = {
   suggested: { subjects: string[]; topics: string[]; purposes: string[] }
 }
 export const NO_LABELS: PostLabels = { subject: null, topics: [], purpose: null }
-export const MAX_POST_TOPICS = 2
+/** The most topics a post can carry: 3 while ux13_three_topics is on (SP-UX-002 v1.3 S4), else 2 as before. */
+export const MAX_POST_TOPICS = 3
+export const LEGACY_MAX_POST_TOPICS = 2
+export function postTopicLimit(threeTopics: boolean | undefined): number {
+  return threeTopics === true ? MAX_POST_TOPICS : LEGACY_MAX_POST_TOPICS
+}
 export type Inviter = { id: string; username: string; displayName: string; following: boolean; postingTopics: string[] }
 export type InvitationLink = {
   code: string
@@ -926,6 +932,15 @@ export type Features = {
    * Off: every post renders exactly as before.
    */
   ux13PostLayout?: boolean
+  /**
+   * SP-UX-002 v1.3 S4 (created off, absent means off): ux13_three_topics lets a post carry up to 3 topics from any
+   * categories (the composer); ux13_my_interests turns on the one My Interests screen (/app/interests) in place of
+   * Tune For you; ux13_discover the Discover sections, See All, the one search and the topic pages
+   * (src/app/myInterests.tsx, src/app/discover13.tsx).
+   */
+  ux13ThreeTopics?: boolean
+  ux13MyInterests?: boolean
+  ux13Discover?: boolean
 }
 
 /**
@@ -1383,9 +1398,10 @@ export interface AppApi {
   /** The subjects, topics and purposes a creator can label a post with; null before 20270117000000 or while unavailable. */
   postLabelOptions(): Promise<PostLabelOptions | null>
   /** The creator labels of the member's own post; null for anyone else's, or before 20270117000000. */
-  postCreatorLabels(postId: string): Promise<PostLabels | null>
+  /** maxTopics: 3 while ux13_three_topics is on (postTopicLimit), else 2 as before. */
+  postCreatorLabels(postId: string, maxTopics?: number): Promise<PostLabels | null>
   /** Sets the creator labels of the member's own post (all of them: an empty choice clears them). Throws not_available before 20270117000000. */
-  setPostLabels(postId: string, labels: PostLabels): Promise<PostLabels>
+  setPostLabels(postId: string, labels: PostLabels, maxTopics?: number): Promise<PostLabels>
   editPost(postId: string, body: string, topic: string | null): Promise<void>
   postEdits(postId: string): Promise<PostEdit[]>
   save(postId: string): Promise<void>
@@ -1618,6 +1634,12 @@ export interface AppApi {
    */
   memberPreferences?: MemberPreferencesApi
   /**
+   * SP-UX-002 v1.3 S4 (20270126300000): My Interests, the topic catalog, topic pages, Popular Posts and the one search,
+   * called only while ux13_my_interests or ux13_discover is on. Reads answer null before the migration. Optional: a
+   * data layer without it keeps today's screens.
+   */
+  ux13Topics?: Ux13TopicsApi
+  /**
    * SP-MVP-EXT-001 FR-01 (20270111000000, switch goal_discover): For you as the intentional ranking, with the server's
    * explanation for each post, and the member's own ranking choices. Called only while goal_discover is on. The reads
    * answer null when the functions are missing; For you answers available: false while the switch is off, so
@@ -1833,6 +1855,8 @@ const MESSAGES: Record<string, string> = {
   post_labels_unavailable: "Topics and tags aren't available right now. Nothing else was changed.",
   post_labels_not_allowed: "Topics can't be added to this post right now.",
   too_many_post_topics: 'Choose up to 2 tags.',
+  invalid_interest: 'One of those interests isn’t available any more. Please choose again.',
+  too_many_interests: 'Choose up to 100 interests.',
   invalid_label: "One of those choices isn't available any more. Please choose again.",
   topic_not_in_subject: 'Choose tags under the topic you picked.',
   label_rejected: "That topic was taken off this post during review, so it can't be added again.",
@@ -2688,9 +2712,9 @@ const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim()
 const asTopics = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : [])
 
 /** A creator label answer (20270117000000), read defensively. */
-export function toPostLabels(v: unknown): PostLabels {
+export function toPostLabels(v: unknown, maxTopics: number = LEGACY_MAX_POST_TOPICS): PostLabels {
   const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
-  return { subject: asText(r.subject), topics: asTopics(r.topics).slice(0, MAX_POST_TOPICS), purpose: asText(r.purpose) }
+  return { subject: asText(r.subject), topics: asTopics(r.topics).slice(0, Math.min(maxTopics, MAX_POST_TOPICS)), purpose: asText(r.purpose) }
 }
 
 /** The label choices (20270117000000); null while the server says they are not available. */
@@ -3861,26 +3885,26 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toLabelOptions(data)
     },
-    async postCreatorLabels(postId) {
+    async postCreatorLabels(postId, maxTopics) {
       const { data, error } = await client.rpc('app_post_creator_labels', { p_post: postId })
       if (error) {
         if (isMissingFunction(error, 'app_post_creator_labels')) return null
         throw toAppError(error)
       }
-      return data == null ? null : toPostLabels(data)
+      return data == null ? null : toPostLabels(data, maxTopics)
     },
-    async setPostLabels(postId, labels) {
+    async setPostLabels(postId, labels, maxTopics = LEGACY_MAX_POST_TOPICS) {
       const { data, error } = await client.rpc('app_set_post_labels', {
         p_post: postId,
         p_subject: labels.subject,
-        p_topics: labels.topics.slice(0, MAX_POST_TOPICS),
+        p_topics: labels.topics.slice(0, Math.min(maxTopics, MAX_POST_TOPICS)),
         p_purpose: labels.purpose,
       })
       if (error) {
         if (isMissingFunction(error, 'app_set_post_labels')) throw new AppApiError('not_available')
         throw toAppError(error)
       }
-      return toPostLabels(data)
+      return toPostLabels(data, maxTopics)
     },
     editPost: (postId, body, topic) => rpc<void>('app_edit_post', { p_post: postId, p_body: body, p_topic: topic }),
     async postEdits(postId) {
@@ -4871,7 +4895,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
@@ -4883,6 +4907,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     readingSessionReport: (session, requestId, intervals) => createReadingApi(client).report(session, requestId, intervals),
     readingSessionEnd: (session, requestId, intervals) => createReadingApi(client).end(session, requestId, intervals),
     memberPreferences: createMemberPreferencesApi(client),
+    ux13Topics: createUx13TopicsApi(client),
     discoverForYou: (limit) => fetchDiscoverForYou(client, limit ?? 30),
     discoverRankingSettings: () => fetchDiscoverRankingSettings(client),
     setDiscoverRankingSettings: (choice) => setDiscoverRankingSettings(client, choice),

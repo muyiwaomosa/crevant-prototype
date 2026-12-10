@@ -24,7 +24,7 @@ import { DetailsEditor, SuggestedPeople, WebsiteLink } from './profileDetails'
 import { BackgroundPrompt, usePreferencesFlow } from './makeYours'
 import { CreatorTopicChips, MoreAboutMe, usePublicCreatorInfo } from './profileIdentity'
 import { ReportButton, useModeration } from './moderation'
-import { FirstPostGuide, useFeatures } from './onboarding'
+import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
 import { POST_LIVE } from './publishing'
@@ -1446,10 +1446,13 @@ export function SettingsPage() {
   const guide = useGettingStarted()
   // SP-MVP-EXT-001 (08 revision 3): while the preference switches are on, Discover and interests is Make Splitpost yours, with What you share beside it.
   const flow = usePreferencesFlow()
+  // SP-UX-002 v1.3 S4: My Interests first while ux13_my_interests is on (it takes the place of Make Splitpost yours).
+  const myInterests = useFeaturesState()?.ux13MyInterests === true
   const settings: Array<[string, string]> = [
+    ...(myInterests ? ([['/app/interests', 'My Interests']] as Array<[string, string]>) : []),
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
-    ['/app/settings/discover', flow ? 'Make Splitpost yours' : 'Discover and interests'],
+    ...(myInterests && flow ? [] : ([['/app/settings/discover', flow ? 'Make Splitpost yours' : 'Discover and interests']] as Array<[string, string]>)),
     ...(flow?.creator ? ([['/app/settings/sharing', 'What you share']] as Array<[string, string]>) : []),
     ['/app/privacy', 'Your data and privacy'],
     ['/app/clique', 'Your Clique'],
