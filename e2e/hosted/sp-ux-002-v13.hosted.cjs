@@ -602,6 +602,8 @@ async function established(browser, vp) {
       await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
       const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
       await post.waitFor()
+      // The tags are read just after the post shows (one batched call): wait for them before reading.
+      await post.getByTestId('post-tag').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
       const tags = await post.getByTestId('post-tag').allInnerTexts()
       const views = post.getByTestId('post-views')
       const count = (await views.count()) ? /\d/.test(flat(await views.first().innerText())) : false
