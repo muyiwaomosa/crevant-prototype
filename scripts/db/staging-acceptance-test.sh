@@ -305,6 +305,35 @@ after=$(state)
   || fail "remove touched the other sample creator"
 echo "PASS: the accounts seed signs in with the run's password (never printed), seeds a sample creator with a published post, and remove leaves every count as it was"
 
+# 5b. Every subject already has an active sample creator (Staging once tx-0.3 is active and the review creators are
+# seeded): row 15 makes room inside its rolled back transaction; the accounts seed (which commits) refuses instead.
+"${P[@]}" >/dev/null <<'SQL'
+do $$
+declare r record; u uuid; i int := 0;
+begin
+  for r in select n.id from taxonomy.nodes n where n.version_id = taxonomy.active_version() and taxonomy.selectable_subject(n.version_id, n.id)
+             and not exists (select 1 from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null and m.topic = n.id)
+           order by n.id loop
+    i := i + 1;
+    u := gen_random_uuid();
+    insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values (u, 'sample-all-' || i || '@sample.invalid', now(), '{}');
+    perform ops.provision_sample_creator('founder', u, r.id, 'sample_all_' || i, 'Sample All ' || i, 'A sample creator.', 'staging acceptance test');
+  end loop;
+end $$;
+SQL
+[ "$(q "select count(*) from taxonomy.nodes n where n.version_id = taxonomy.active_version() and taxonomy.selectable_subject(n.version_id, n.id)
+        and not exists (select 1 from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null and m.topic = n.id)")" = 0 ] \
+  || fail "the setup did not give every subject a sample creator"
+before=$(state)
+out=$(run) || { echo "$out" | grep -E "FAIL|ERROR" | head -20 >&2; fail "the runner failed when every subject already has a sample creator"; }
+grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPTANCE: PASS" <<<"$out" || fail "no PASS line when every subject already has a sample creator"
+[ "$(state)" = "$before" ] || fail "the runner kept a change when every subject already has a sample creator"
+out=$(acc seed "$PW" || true)
+grep -q "refused: every content subject already has an active sample creator; nothing was changed" <<<"$out" \
+  || fail "the accounts seed did not refuse when every subject already has a sample creator"
+[ "$(state)" = "$before" ] || fail "a refused seed changed something"
+echo "PASS: when every subject already has a sample creator, row 15 retires one for its rolled back transaction only (nothing kept), and the accounts seed refuses, changing nothing"
+
 # 6. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null
 before=$(state)
