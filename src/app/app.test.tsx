@@ -5533,6 +5533,40 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
     expect(screen.getByRole('button', { name: 'Choose a topic' })).toBeTruthy()
   })
 
+  it('SP-UX-002 v1.3 journey 7: on Create (ux13_three_topics) three topics from two categories are saved with the post', async () => {
+    const fake = fakeApi()
+    fake.onb.features = { ...fake.onb.features, ux13ThreeTopics: true }
+    fake.labels.options = {
+      ...options(),
+      topics: [
+        { id: 'top.recipes', label: 'Home cooking & recipes', subject: 'int.food', sensitivity: 'standard' },
+        { id: 'top.ai', label: 'AI', subject: 'int.tech', sensitivity: 'standard' },
+        { id: 'top.gadgets', label: 'Gadgets', subject: 'int.tech', sensitivity: 'standard' },
+      ],
+    }
+    const saved: PostLabels[] = []
+    const base = fake.api.setPostLabels!
+    fake.api.setPostLabels = async (id, l, max) => {
+      saved.push(l)
+      return l.topics.length > 2 ? l : base(id, l, max)
+    }
+    renderApp('/app/new', fake.api)
+    fireEvent.change(await screen.findByLabelText('Post text'), { target: { value: 'Three topics, two categories' } })
+    const add = async (q: string, label: RegExp) => {
+      if (!screen.queryByTestId('topic-options')) fireEvent.click(await screen.findByRole('button', { name: '+ Add topic' }))
+      fireEvent.change(screen.getByPlaceholderText(/Find a topic/), { target: { value: q } })
+      fireEvent.click(within(screen.getByTestId('topic-options')).getByRole('button', { name: label }))
+    }
+    await add('AI', /^AI/)
+    await add('Home', /^Home cooking/)
+    await add('Gad', /^Gadgets/)
+    expect(within(screen.getByTestId('post-topics')).getByText('3 of 3')).toBeTruthy()
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }))
+    await waitFor(() => expect(saved.length).toBe(1))
+    expect(saved[0]).toEqual({ subject: 'int.tech', topics: ['top.ai', 'top.recipes', 'top.gadgets'], purpose: null })
+    expect([...fake.postTopics.values()]).toEqual(['tech'])
+  })
+
   it('a topic on its own (one without a legacy topic) is enough; tags up to two and a purpose are optional', async () => {
     const fake = fakeApi()
     fake.labels.options = options()
