@@ -1,0 +1,66 @@
+# SP-UX-002 v1.3 · Founder decision register
+
+Decisions given by the founder on **December 9, 2026** on the [review pack](README.md), in two rounds: the first decisions, then the **proposed final decisions** the same day. Everything still to approve is in one place: the [final approval pack](06-FINAL-APPROVAL-PACK.md).
+
+**What these decisions authorize.** Revisions to the planning documents, the governance drafts and the prototype, and nothing else. No application implementation, Production change or spending is authorized. No policy version is activated and no member re-acceptance is triggered. Gate 4 (SP-ACT-001) remains the immediate operational priority.
+
+## Formal planning approval, December 9, 2026
+
+**Project status: SP-UX-002 v1.3 · Planning complete. Design approved. Baselined. Awaiting development authorization.**
+
+The founder formally approved all seven items of the [final approval pack](06-FINAL-APPROVAL-PACK.md) on December 9, 2026, concluding the planning and design phase. Decision authority: founder. Implementation authorization: pending Gate 4 close-out and a separate founder authorization ([request](08-DEVELOPMENT-AUTHORIZATION-REQUEST.md)).
+
+| Pack item | Founder decision |
+|---|---|
+| 1 Final taxonomy | Approved and baselined: 22 categories, 254 selectable subcategories, every existing id kept, 176 new, synonyms instead of duplicates, 4 renames, 3 deprecations, Football (Soccer), existing sensitivity and privacy safeguards, up to 3 subcategories per post across categories with the parent implied free. Existing posts, classifications, member interests and history preserved. Further expansion through change control, informed by member behaviour |
+| 2 Monitoring and suspension | Approved in full: 100% coverage; immediate suspension on any recommendation-caused unavailability; suspension if coverage can't be measured for 24 hours; at most 1 in 5; cold start; labels and controls; 5% warning; above 10% for 3 days with statistical confirmation; reliability minimums (2,500 pairs, 100 active followers, 20 creators, 99% completeness, 7 days); under-1,000 rule with weekly founder review; four states. Coverage safeguards active at every size. Reactivation after a suspension needs founder approval |
+| 3 Community Champions | Approved, opt-in via My Split; reversal R2 recorded. Counts Clique qualified-view points, Boost, Boost Plus, qualified referral, own-audience referral and issued feedback recognition points. Excludes pending, unverified, reversed, declined, fraudulent and retired engagement points, and sample, Splitpost-owned, test, team, under-review and restricted accounts. Weekly, monthly, all-time, Toronto time, no prizes. Counting never changes financial eligibility or redeemability. **Amendment P1 below** |
+| 4 Rewards Rules 1.5-interim | Draft wording approved, with P1. Not published or activated; no re-acceptance without separate authorization |
+| 5 Privacy Notice 1.4-interim | Draft wording approved, with P1 (immediate restrictions replace "next daily update"; only display name, position and counted points shown). Not published or activated; no re-acceptance without separate authorization |
+| 6 Integrated prototype | Visually accepted; the mandatory visual acceptance baseline, preserved in [baseline/](baseline/README.md). Material deviation needs founder approval through change control |
+| 7 Schedule | Approved: about 20.5 development days, 8 to 10 working days elapsed; development from December 14 if Gate 4 closes, the planning baseline is complete and development is authorized; Release 1 December 22 on four conditions (else January 5); Release 2 January 5; Release 3 from January 7; Release 4 after separate policy authorization. Dates are conditional targets, not deployment authorizations |
+
+### Amendment P1: immediate privacy enforcement for Community Champions
+
+Ranking totals may be calculated and refreshed daily, but privacy enforcement must not depend on that schedule. When a member opts out, blocks another member, is blocked, or deletes their account, the leaderboard visibility restriction takes effect **immediately** when that action completes. It is enforced **at the data-access level**, not only by hiding things in the app. No previously calculated ranking record, cached response or stale leaderboard data may override a member's current privacy choices.
+
+Incorporated in: [pack §3, §4.5, §5.5 and §5.8](06-FINAL-APPROVAL-PACK.md); [04-TECHNICAL-IMPACT.md §9](04-TECHNICAL-IMPACT.md#9-community-champions-73-decision-9-reversal-r2) (design); [07-TRACEABILITY.md](07-TRACEABILITY.md) acceptance criteria AC-7.3-P1 to P7.
+
+### Approved governance reversals
+
+R1 (feedback in the header), R2 (leaderboard prohibition) and R3 (followed-only Home) below are approved. The dated notes in the affected documents now record them as approved; their current-behaviour text is rewritten when each feature ships.
+
+## Earlier status key
+
+The table below kept its original columns; "Final status" now reflects the formal approval.
+
+## Register
+
+| # | Decision | Final status (Dec 9) | What was decided | Still needed |
+|---|---|---|---|---|
+| 1 | Home recommendations | **Approved (pack §2)** | Home order: (1) unseen Clique, (2) followed creators, (3) reposts from followed members, (4) interest-based recommendations. At most 1 recommendation in every 5 positions when there is enough relationship content; a labelled cold start for members without relationships. Recommendations are labelled, never displace eligible followed content and can be switched off. **The 100% eligible distribution coverage commitment stays; it is not reduced to 99%.** Coverage and reach are reported separately. **Final round:** the 100% commitment and immediate suspension on any recommendation-caused unavailability are approved; the reach thresholds (warning at 5%, suspension above 10% for 3 days) are approved in principle, subject to minimum sample sizes and reliability requirements, with insufficient data kept apart from confirmed deterioration. | None |
+| 2 | View count placement | **Approved** | Views move to the bottom left of the media. Like, Comment, Repost, Share and Save stay in the bar. No Share or Save over media. Creator Insights preserved. | None |
+| 3 | Home header | **Approved** | Header holds Feedback and Create. Settings is not substituted for Create. Insights and Settings move to the owner area of your own profile. Navigation reviewed for duplication without changing the primary navigation on its own. **Final round:** removal of the duplicate Creators to Discover card from the desktop right rail where Discover already shows it is approved; primary navigation unchanged. | None |
+| 4 | Quick Feedback in the header | **Approved** | "Help Shape Splitpost" returns to the header. **Reversal recorded** (R1 below). | None |
+| 5 | Topics per post | **Approved** | Up to 3 subcategories across different categories. Each implies its category without using a slot. | None |
+| 6 | Public topic tags | **Approved** | Tags shown publicly and clickable. Sensitive-topic and advertising safeguards unchanged. | None |
+| 7 | Taxonomy tx-0.3 | **Approved and baselined (pack §1)** | The 22 categories, every existing id and the three deprecations are accepted in principle. 20 proposed additions were reviewed against existing topics: 10 added, 10 covered by an existing topic with a new synonym. Football renamed "Football (Soccer)". No redundant categories. The loader check is evidence of structural validity only. | None |
+| 8 | Feedback recognition | **Draft policy wording approved (pack §4); publication separate** | 50 non-redeemable Connection Points for feedback that ships. Monthly and pilot limits, duplicate controls, founder authorization and audit approved. Shown clearly apart from reward-eligible points. No new currency or financial entitlement. | None |
+| 9 | Community Champions | **Approved with P1 (pack §3, §5)** | **Reversal recorded** (R2 below). Opt-in. Weekly, monthly and all-time. Sample, test, team, fraudulent and under-review accounts excluded. Verified, eligible points only. No prizes. Reached from My Split. **Final round:** counts confirmed Clique points, eligible confirmed Boost points, approved referral points and issued feedback recognition points; excludes pending, unverified, reversed and fraudulent points and sample, test and team accounts. Counting recognition points never makes them redeemable. | None |
+| 10 | Release timing | **Approved (pack §7)** | No member-visible change before the pilot week-one review. Development authorization and Production release authorization are separate decisions. Once Gate 4 is closed and the review pack is approved, development may proceed in isolation and in parallel, respecting real technical dependencies. **Final round:** about 20.5 development days and 8 to 10 working days elapsed accepted, subject to progress; development targeted for Monday, December 14; first member-visible release targeted for December 22 on four conditions, January 5 as fallback; nothing incomplete forced into December. | None: development authorized December 9 (see below) |
+
+## Recorded reversals
+
+| Ref | Earlier decision | Reversed by | Effect |
+|---|---|---|---|
+| **R1** | December 1, 2026: feedback removed from the header (commit `835421a`); a test asserts its absence. | Decision 4, December 9, 2026 | "Help Shape Splitpost" returns to the header. The absence test is replaced by a presence test when built. |
+| **R2** | November 26, 2026 (BL-1): "There are no leaderboards." Recorded in REWARDS.md, CONNECTION-SCORE-PRIVACY.md, SP-PRG-001.md, ACCEPTANCE-CHECKLIST.md (BL-1) and DELIVERY-TRACKER.md. | Decision 9, December 9, 2026 | An opt-in, prize-free Community Champions board is allowed. Each of those documents now carries a dated note pointing here; the old text stays as history until the feature ships. |
+| **R3** | Home is followed posts only; "Discovery never changes Home" (DISCOVERY.md, RELATIONSHIPS.md, CONSTITUTION-DRAFT §3.2, SP-DESIGN-001, SP-UX-001). | Decision 1, December 9, 2026 | Labelled, capped recommendations may appear on Home below the relationship tiers. Coverage stays 100%. Same dated-note treatment. |
+
+## Earlier proposals, now superseded
+
+The first-round proposals for the suspension thresholds and the Champions point categories are replaced by the founder's proposed final decisions above. The current rules are in the [final approval pack](06-FINAL-APPROVAL-PACK.md): §2 for monitoring and suspension, §3 for Champions. The main differences: reach suspension now needs minimum sample sizes and reliability before it can act (the pilot is too small for a 10% comparison group); and Champions now counts Boost, all approved referral points and issued feedback recognition points.
+
+## Revised development commencement, December 9, 2026
+
+The founder revised decision 10's commencement: there is no need to wait until December 14 when development can safely proceed in isolation. Development of SP-UX-002 v1.3 — Engagement & Experience Update was authorized to begin December 9, subject to six conditions: a dedicated isolated branch; Gate 4 and pilot launch unaffected; no Production changes; no unapproved migrations, feature activations or policy publications; no additional spending; approved scope and visual baseline unchanged. Gate 4 takes priority on any conflict. Development authorization is not Production deployment authorization. The isolation confirmation and the revised calendar are in the [implementation register](IMPLEMENTATION-REGISTER.md#development-authorization-december-9-2026) and [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md#calendar-toronto). This is the only change to the December 9 baseline (commit 19259aa); scope, taxonomy, prototype, technical requirements, policy drafts and release targets are unchanged. The final approval pack is left as approved; its December 14 start date is superseded by this entry.

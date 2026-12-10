@@ -193,13 +193,20 @@ export function FirstPostGuide() {
 
 // One request per page load: the switches the screens depend on (20261212000000).
 const featureCache = new WeakMap<AppApi, Promise<Features | null>>()
-function loadFeatures(api: AppApi): Promise<Features | null> {
+/** The answer once it is in (SP-UX-002 v1.3 S3: read synchronously so a page coming back renders its kept state at once). */
+const featureAnswers = new WeakMap<AppApi, Features | null>()
+export function loadFeatures(api: AppApi): Promise<Features | null> {
   let p = featureCache.get(api)
   if (!p) {
     p = api.features().catch(() => null)
     featureCache.set(api, p)
+    void p.then((x) => featureAnswers.set(api, x))
   }
   return p
+}
+/** The switches if they have already loaded for this account, else undefined. Never starts a request. */
+export function peekFeatures(api: AppApi): Features | null | undefined {
+  return featureAnswers.has(api) ? featureAnswers.get(api) : undefined
 }
 /** The switches as the server reports them: undefined while loading, null before the migration or when unreachable. */
 export function useFeaturesState(): Features | null | undefined {

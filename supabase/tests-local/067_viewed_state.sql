@@ -424,7 +424,16 @@ begin
                -- (app_creator_insights) and the founder's view of a sample creator, and the founder's activation
                -- measure "first view" (owner only, counts and times, no points or money).
                and not (n.nspname = 'ops' and p.proname = 'creator_insights')
-               and not (n.nspname = 'analytics' and p.proname = 'activation_member_rows')) then
+               and not (n.nspname = 'analytics' and p.proname = 'activation_member_rows')
+               -- SP-UX-002 v1.3 (20270126100000): Home reach, whether each eligible follower viewed a followed post
+               -- within its 7-day window (counts per post, owner only, no points or money; tested in 795).
+               and not (n.nspname = 'analytics' and p.proname = 'home_measure')
+               -- SP-UX-002 v1.3 S5 (20270126600000): Home suggestions leave out posts the member already viewed and find
+               -- the unseen Clique block (ops.home_suggest, the member's own views only), and the reach evaluation reads
+               -- whether each eligible follower viewed a followed post within its window (analytics.home_reach_pairs;
+               -- numbers only, no points or money; tested in 820).
+               and not (n.nspname = 'ops' and p.proname = 'home_suggest')
+               and not (n.nspname = 'analytics' and p.proname = 'home_reach_pairs')) then
     raise exception 'FAIL: something outside the social core reads viewed state';
   end if;
   raise notice 'PASS: viewed state carries no points, money or reward data, and nothing outside the social core reads it';

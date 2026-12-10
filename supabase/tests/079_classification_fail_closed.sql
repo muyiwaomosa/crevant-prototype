@@ -65,6 +65,37 @@ begin
     and not (n.nspname = 'ops' and p.proname = 'sample_rehash_labels'
              and p.prosrc ~ 'update intel\.post_labels l set content_hash' and p.prosrc ~ 'l\.post_id = p_post' and p.prosrc ~ 'l\.source = ''creator'''
              and p.prosrc !~ 'from intel\.post_labels' and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1)
+    -- SP-UX-002 v1.3 (20270126000000): public post topics read only the creator's own topic labels of visible posts,
+    -- only while ux13_post_layout is on, in one read.
+    and not (n.nspname = 'public' and p.proname = 'app_post_topics'
+             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'x\.facet = ''topic'''
+             and p.prosrc ~ 'ops\.feature_on\(''ux13_post_layout''\)'
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1)
+    -- SP-UX-002 v1.3 S4 (20270126300000): topic pages read only the creator's own topic and subject labels, accepted
+    -- or confirmed, only while ux13_discover is on, in one read, and nothing else of the intel schema.
+    and not (n.nspname = 'public' and p.proname = 'app_topic_posts'
+             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'x\.facet in \(''topic'', ''interest''\)'
+             and p.prosrc ~ 'x\.review_state in \(''accepted'', ''confirmed''\)'
+             and p.prosrc ~ 'ops\.feature_on\(''ux13_discover''\)'
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.', 'g')) = 1)
+    -- SP-UX-002 v1.3 S5 (20270126600000): Home suggestions read only the creator's own topic and subject labels of
+    -- the given posts, accepted or confirmed, only while ux13_home_suggestions is on, in one read of intel. Home itself
+    -- (app_home_*) still never reads labels (checked below).
+    and not (n.nspname = 'ops' and p.proname = 'home_topic_labels'
+             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'x\.facet in \(''topic'', ''interest''\)'
+             and p.prosrc ~ 'x\.review_state in \(''accepted'', ''confirmed''\)'
+             and p.prosrc ~ 'ops\.feature_on\(''ux13_home_suggestions''\)'
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.', 'g')) = 1)
+    -- SP-UX-002 v1.3 measures (20270126600000, AC-10-2): topics per post reads only the count of the creator's own
+    -- topic labels, accepted or confirmed, in one read of intel, and returns counts only (topics, posts); it is read
+    -- only by the founder's ops.home_measures_report (checked in 820).
+    and not (n.nspname = 'ops' and p.proname = 'post_topic_counts'
+             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'x\.facet = ''topic'''
+             and p.prosrc ~ 'x\.review_state in \(''accepted'', ''confirmed''\)'
+             and p.prosrc ~ 'pg_catalog\.count\(distinct x\.node_id\) from intel\.post_labels x'
+             and pg_get_function_result(p.oid) = 'TABLE(topics integer, posts bigint)'
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.', 'g')) = 1)
     and not (n.nspname = 'discover' and p.proname = 'creator_subjects'
              and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'ops\.feature_on\(''(goal_discover|creator_profiles)''\)'
              and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1);

@@ -88,6 +88,7 @@ import {
   type RegistrationOutcome,
 } from './api'
 import { MemberArea, joiningCode } from './MemberArea'
+import { PostItem } from './components'
 import MemberRoutes from './MemberRoutes'
 import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
 import { POLICY_UPDATED_MESSAGE } from '../public/policies/served'
@@ -97,6 +98,7 @@ import { NoticesPage } from './governance'
 import { AdsManagePage, campaignStory } from './ads'
 import { ControlCenterPage, InsightsPage, attentionStory, contributionStory, founderStory, moneyStory, overviewCsv, retentionStory } from './insights'
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage, featureFor } from './feedback'
+import { MyFeedbackPage } from './quickFeedback'
 import { fitWithin } from './photoPrep'
 import { mediaKindOf } from './media'
 import { VideoTestPage, clampRatio } from './video'
@@ -2210,6 +2212,7 @@ function renderApp(path: string, api: AppApi) {
             <Route path="privacy" element={<MemberPrivacyPage />} />
             <Route path="video-test" element={<VideoTestPage />} />
             <Route path="feedback" element={<FeedbackPage />} />
+            <Route path="feedback/mine" element={<MyFeedbackPage />} />
             <Route path="feedback/inbox" element={<FeedbackInboxPage />} />
             <Route path="feedback/inbox/:id" element={<FeedbackEntryPage />} />
             <Route path="*" element={<AppNotFound />} />
@@ -4297,6 +4300,14 @@ describe('feedback (Build 5.2c)', () => {
       expect(screen.getByRole('radio', { name: label })).toBeTruthy()
     // The founder's inbox link is only for the founder.
     expect(screen.queryByRole('link', { name: 'Open the feedback inbox' })).toBeNull()
+    // SP-UX-002 v1.3 reversal R1 (AC-3.4-3): with ux13_layout on, the header has the feedback entry, Help Shape Splitpost.
+    cleanup()
+    const on = fakeApi()
+    on.onb.features = { ...on.onb.features, ux13Layout: true }
+    renderApp('/app/help', on.api)
+    const header = await screen.findByTestId('member-header')
+    const entry = await within(header).findByRole('link', { name: 'Help Shape Splitpost' })
+    expect(entry.getAttribute('href')).toBe('/app/feedback')
   })
 
   it('validates before sending, sends once, and shows the approved confirmation', async () => {
@@ -4503,6 +4514,21 @@ describe('photo posts (Build 5.3)', () => {
       expect(b.getAttribute('type')).toBe('button')
       expect(b.className).toMatch(/\bh-11\b/)
     }
+  })
+
+  it('SP-UX-002 v1.3 AC-4.1-2: in the universal composer (ux13_three_topics) the photo comes above the caption', async () => {
+    const f = fakeApi('me', { photos: true })
+    f.onb.features = { ...f.onb.features, ux13ThreeTopics: true }
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
+    choose()
+    const preview = await screen.findByRole('img', { name: "The photo you're adding" })
+    const caption = screen.getByRole('textbox', { name: 'Caption' })
+    expect(caption.getAttribute('placeholder')).toBe('Write a caption')
+    expect(preview.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const media = screen.getByTestId('photo-attachment')
+    const text = caption.closest('[data-composer-section="text"]')!
+    expect(media.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('changing or removing the photo keeps the caption', async () => {
@@ -9578,6 +9604,74 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(screen.getAllByTestId('post')).toHaveLength(21)
   })
 
+  it('SP-UX-002 v1.3 S5: a labelled suggestion shows its reason and Follow; "Show fewer posts like this" removes that topic; paging counts only the page’s own posts', async () => {
+    const f = setup()
+    const now = Date.now()
+    const ids = Array.from({ length: 21 }, (_, i) => f.seedPost('c2', `Followed ${i}`, now - i * H))
+    const sugA = f.seedPost('c5', 'A suggested recipe', now - 5 * H - 60_000)
+    const sugB = f.seedPost('c6', 'Another suggested recipe', now - 30 * H)
+    const label = 'Suggested for you · because you like Recipes'
+    const suggestion = { reason: 'interest' as const, label, topic: 'top.recipes', divider: null }
+    // 20 followed posts (a full page) plus two suggestions, the last row of the page a suggestion.
+    const page1 = [...ids.slice(0, 6).map((id) => asPost(f, id)), asPost(f, sugA, { suggestion }), ...ids.slice(6, 20).map((id) => asPost(f, id)), asPost(f, sugB, { suggestion })]
+    const page2 = [asPost(f, ids[20])]
+    const home = vi.fn(async (before?: PostCursor) => (before ? page2 : page1))
+    f.api.homeFeed = home
+    const fewer = vi.fn(async () => true)
+    f.api.homeShowFewer = fewer
+    const follow = vi.spyOn(f.api, 'follow')
+    renderApp('/app', f.api)
+    await screen.findByText('A suggested recipe')
+    const card = screen.getAllByTestId('post').find((p) => p.textContent?.includes('A suggested recipe'))!
+    expect(within(card).getByTestId('suggestion-label').textContent).toContain(label)
+    // Followed posts carry no label.
+    const followed = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Followed 0'))!
+    expect(within(followed).queryByTestId('suggestion-label')).toBeNull()
+    expect(screen.getAllByTestId('suggestion-label')).toHaveLength(2)
+    fireEvent.click(within(card).getByRole('button', { name: 'Follow Creator 5' }))
+    await waitFor(() => expect(follow).toHaveBeenCalledWith('c5', 'suggestion'))
+    // The next page starts after the last followed post, never after the suggestion below it.
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older posts' }))
+    await screen.findByText('Followed 20')
+    expect(home).toHaveBeenLastCalledWith({ createdAt: new Date(now - 19 * H).toISOString(), id: ids[19] }, 'all')
+    const other = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Another suggested recipe'))!
+    fireEvent.click(within(other).getByRole('button', { name: 'More options for this post by Creator 6' }))
+    fireEvent.click(within(other).getByRole('button', { name: 'Show fewer posts like this' }))
+    await waitFor(() => expect(screen.queryByText('Another suggested recipe')).toBeNull())
+    expect(fewer).toHaveBeenCalledWith('top.recipes')
+    expect(screen.queryByText('A suggested recipe')).toBeNull()
+    expect(await screen.findByText('Got it. You’ll see fewer posts like this.')).toBeTruthy()
+    // Followed posts never carry the menu item.
+    fireEvent.click(within(screen.getAllByTestId('post').find((p) => p.textContent?.includes('Followed 1'))!).getByRole('button', { name: 'More options for this post by Creator 2' }))
+    expect(screen.queryByRole('button', { name: 'Show fewer posts like this' })).toBeNull()
+  })
+
+  it('SP-UX-002 v1.3 S5: at cold start Home shows the welcome line and the divider above the suggestions; without suggestions, neither', async () => {
+    const f = setup()
+    const a = f.seedPost('c5', 'Picked from your interests')
+    const b = f.seedPost('c6', 'Popular right now')
+    f.api.homeFeed = async () => [
+      asPost(f, a, { suggestion: { reason: 'interest', label: 'Suggested for you · based on your interests', topic: 'top.recipes', divider: 'Picked for you' } }),
+      asPost(f, b, { suggestion: { reason: 'popular', label: 'Popular on Splitpost · suggested while you find people to follow', topic: null, divider: null } }),
+    ]
+    renderApp('/app', f.api)
+    await screen.findByText('Popular right now')
+    expect(screen.getByTestId('home-suggestions-welcome').textContent).toContain('Until you follow people, Home shows labelled posts')
+    expect(screen.getByRole('separator').textContent).toBe('Picked for you')
+    // A popular suggestion has no topic, so no "Show fewer" item.
+    const pop = screen.getAllByTestId('post').find((p) => p.textContent?.includes('Popular right now'))!
+    fireEvent.click(within(pop).getByRole('button', { name: 'More options for this post by Creator 6' }))
+    expect(screen.queryByRole('button', { name: 'Show fewer posts like this' })).toBeNull()
+    cleanup()
+    const g = setup()
+    const c = g.seedPost('c2', 'Just a followed post')
+    g.api.homeFeed = async () => [asPost(g, c)]
+    renderApp('/app', g.api)
+    await screen.findByText('Just a followed post')
+    expect(screen.queryByTestId('home-suggestions-welcome')).toBeNull()
+    expect(screen.queryByTestId('suggestion-label')).toBeNull()
+  })
+
   it('before the migration (null), Home merges the feed and the resurfaced shares as before (the default feed, even on an old ?feed= address)', async () => {
     const f = setup()
     const id = f.seedPost('c2', 'The original, shared')
@@ -12739,5 +12833,165 @@ describe('SP-ACT-001 R1.6: finishing joining (20270119000000)', () => {
     expect(joiningCode(` https://x.example/register/${CODE.toUpperCase()}/ `)).toBe(CODE)
     expect(joiningCode(CODE)).toBe(CODE)
     expect(joiningCode('   ')).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// SP-UX-002 v1.3 S2 (post and views), behind ux13_post_layout. Off: the card
+// as it always was (every test above runs with the switch absent). On: media,
+// then caption, then the public topic tags; the eye in the media's bottom-left
+// corner (the text panel's for text posts); Share and Save stay in the bar.
+
+describe('SP-UX-002 v1.3 S2: post and views (ux13_post_layout)', () => {
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+  const TAGS = [
+    { id: 'top.recipes', label: 'Home cooking & recipes', interest: 'int.food', interestLabel: 'Food & cooking' },
+    { id: 'top.african', label: 'African cuisine', interest: 'int.food', interestLabel: 'Food & cooking' },
+  ]
+  const before = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  function setup(on: boolean | undefined) {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    const photo = f.seedPost('c1', 'Sunday jollof')
+    f.posts.find((p) => p.id === photo)!.media = { kind: 'photo', width: 1600, height: 1200, description: 'A pot of jollof' }
+    const text = f.seedPost('c1', 'Three things I wish I knew')
+    const mine = f.seedPost('me', 'My own photo')
+    f.posts.find((p) => p.id === mine)!.media = { kind: 'photo', width: 1600, height: 1200, description: 'My photo' }
+    const mineText = f.seedPost('me', 'My own words')
+    f.ux.viewerCounts = { [photo]: 1248, [text]: 48, [mine]: 1240, [mineText]: 4 }
+    if (on !== undefined) f.onb.features = { ...f.onb.features, ux13PostLayout: on }
+    const topicCalls: string[][] = []
+    f.api.postTopics = async (ids) => {
+      topicCalls.push(ids)
+      return Object.fromEntries(ids.map((id) => [id, TAGS]))
+    }
+    return { f, photo, text, mine, mineText, topicCalls }
+  }
+  const card = (t: string) => screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!
+
+  for (const on of [undefined, false] as const) {
+    it(`switch ${on === undefined ? 'absent' : 'off'}: the card is unchanged (caption above the media, the eye in the bar, no tags, no tag read)`, async () => {
+      const { f, topicCalls } = setup(on)
+      renderApp('/app', f.api)
+      await screen.findByText('Three things I wish I knew')
+      await settle()
+      const c = card('Sunday jollof')
+      const eye = await within(c).findByTestId('post-views')
+      expect(within(c).getByTestId('post-actions').contains(eye)).toBe(true)
+      expect(eye.getAttribute('data-placement')).toBeNull()
+      expect(before(within(c).getByText('Sunday jollof'), within(c).getByTestId('post-photo'))).toBe(true)
+      expect(screen.queryByTestId('post-tags')).toBeNull()
+      expect(screen.queryByTestId('media-overlay')).toBeNull()
+      expect(screen.queryByTestId('post-text-panel')).toBeNull()
+      expect(topicCalls).toEqual([])
+    })
+  }
+
+  it('switch on: media, then caption, then tags, then the bar; the eye on the media bottom left; Share and Save in the bar; one tag read for the page', async () => {
+    const { f, photo, text, topicCalls } = setup(true)
+    renderApp('/app', f.api)
+    await screen.findByText('Three things I wish I knew')
+    await settle()
+    const c = card('Sunday jollof')
+    const media = within(c).getByTestId('post-photo')
+    const caption = within(c).getByTestId('post-caption')
+    const tags = await within(c).findByTestId('post-tags')
+    const bar = within(c).getByTestId('post-actions')
+    expect(caption.textContent).toBe('Sunday jollof')
+    expect(before(media, caption) && before(caption, tags) && before(tags, bar)).toBe(true)
+    // The eye: inside the picture's frame, bottom-left, a plain label on someone else's post; never in the bar.
+    const eye = within(c).getByTestId('post-views')
+    expect(media.contains(eye)).toBe(true)
+    expect(eye.getAttribute('data-placement')).toBe('media')
+    expect(eye.tagName).toBe('SPAN')
+    expect(eye.getAttribute('title')).toBe('1,248 viewers')
+    const overlay = within(media).getByTestId('media-overlay')
+    expect(overlay.className).toMatch(/\bleft-2\.5\b/)
+    expect(overlay.className).toMatch(/\bbottom-2\.5\b/)
+    expect(within(bar).queryByTestId('post-views')).toBeNull()
+    // Share and Save stay where they are: in the bar, never on the media.
+    expect(within(bar).getByTestId('share-action')).toBeTruthy()
+    expect(within(bar).getByTestId('save-button')).toBeTruthy()
+    expect(within(media).queryByTestId('share-action')).toBeNull()
+    expect(within(media).queryByTestId('save-button')).toBeNull()
+    // Tags: the creator's order, each a link to its topic page.
+    const links = within(tags).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['Home cooking & recipes', 'African cuisine'])
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/app/topics/int.food/top.recipes', '/app/topics/int.food/top.african'])
+    // A text post: the eye at the bottom of its text panel.
+    const t = card('Three things I wish I knew')
+    const panel = within(t).getByTestId('post-text-panel')
+    expect(within(panel).getByTestId('post-views').getAttribute('data-placement')).toBe('panel')
+    expect(before(panel, within(t).getByTestId('post-tags'))).toBe(true)
+    // One batched read for every card on screen.
+    expect(topicCalls.length).toBe(1)
+    expect([...topicCalls[0]].sort()).toEqual([photo, text].sort())
+  })
+
+  it('switch on: a tag opens its topic route, and the app does not break before the topic pages exist', async () => {
+    const { f } = setup(true)
+    renderApp('/app', f.api)
+    await screen.findByText('Three things I wish I knew')
+    const tags = await within(card('Sunday jollof')).findByTestId('post-tags')
+    fireEvent.click(within(tags).getByRole('link', { name: 'African cuisine' }))
+    expect(await screen.findByText("This page isn't available")).toBeTruthy()
+  })
+
+  it('switch on: on your own post the eye on the media (and on a text panel) opens Post insights', async () => {
+    const { f, mine, mineText } = setup(true)
+    renderApp('/app/profile', f.api)
+    await screen.findByText('My own words')
+    await settle()
+    const media = within(card('My own photo')).getByTestId('post-photo')
+    const own = await within(media).findByRole('link', { name: '1.2k viewers, see Post insights' })
+    expect(own.getAttribute('href')).toBe(`/app/post/${mine}/insights`)
+    expect(own.getAttribute('data-placement')).toBe('media')
+    const panel = within(card('My own words')).getByTestId('post-text-panel')
+    const quiet = within(panel).getByRole('link', { name: 'Post insights: how this post is doing' })
+    expect(quiet.getAttribute('href')).toBe(`/app/post/${mineText}/insights`)
+    expect(within(card('My own photo')).getByTestId('post-actions').querySelector('[data-testid="post-views"]')).toBeNull()
+    fireEvent.click(own)
+    await waitFor(() => expect(screen.queryByTestId('post-photo')).toBeNull())
+  })
+
+  it('preview size: one link opens the post; the eye on the media bottom left as a plain label; the first tag', async () => {
+    const { f, photo } = setup(true)
+    const post: Post = {
+      id: photo,
+      author: { id: 'c1', username: 'creator_1', displayName: 'Creator 1' },
+      body: 'Sunday jollof',
+      createdAt: new Date().toISOString(),
+      likeCount: 0,
+      commentCount: 0,
+      likedByMe: false,
+      authorInMyClique: false,
+      isMine: false,
+      media: { kind: 'photo', width: 1600, height: 1200, description: null },
+    } as Post
+    render(
+      <AuthProvider client={fakeAuthClient()}>
+        <MemoryRouter initialEntries={['/app/preview']}>
+          <Routes>
+            <Route path="app" element={<MemberArea api={f.api} />}>
+              <Route path="preview" element={<PostItem post={post} size="preview" />} />
+              <Route path="post/:id" element={<PostPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    )
+    const preview = await screen.findByTestId('post-preview')
+    const eye = await within(preview).findByTestId('post-views')
+    expect(within(preview).getByTestId('preview-media').contains(eye)).toBe(true)
+    expect(eye.tagName).toBe('SPAN')
+    expect(eye.getAttribute('data-placement')).toBe('preview')
+    expect(await within(preview).findByText('Home cooking & recipes')).toBeTruthy()
+    expect(within(preview).queryByTestId('post-actions')).toBeNull()
+    const links = within(preview).getAllByRole('link')
+    expect(links).toHaveLength(1)
+    expect(links[0].getAttribute('href')).toBe(`/app/post/${photo}`)
   })
 })

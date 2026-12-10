@@ -1,0 +1,823 @@
+import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
+import clsx from 'clsx'
+import { discoverPeopleCardsOf, type DiscoverPersonCard, type Post } from './api'
+import type { CatalogInterest, CreatorCohort, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
+import { useAppApi } from './AppApiContext'
+import { ErrorNote, MemberAvatar, PostItem, profilePath, useLoad } from './components'
+import { BackButton, useKeptScrollX, useListCacheKey, useUrlParamSetter } from './navigation'
+import { loadFeatures, peekFeatures } from './onboarding'
+import { InterestConsentSheet } from './myInterests'
+import { ContextRailPortal, SideCard } from './shell'
+import { railShowsCreators } from './ux13Layout'
+
+/**
+ * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
+ * (while ux13_my_interests is on), Explore Topics, Popular Posts and Creators to Discover, each with See All; one
+ * search across creators, topics and posts; and the topic pages (/app/topics/:interest and
+ * /app/topics/:interest/:topic). With the switch off none of this renders: Discover is exactly as before and the
+ * other addresses are the app's own "not found".
+ */
+
+/** ux13_discover and ux13_my_interests, read synchronously once loaded (like useUx13). Absent means off. */
+export function useUx13Discover(): { discover: boolean; myInterests: boolean; loaded: boolean } {
+  const api = useAppApi()
+  const [f, setF] = useState(() => peekFeatures(api))
+  useEffect(() => {
+    let live = true
+    loadFeatures(api).then((x) => live && setF(x))
+    return () => {
+      live = false
+    }
+  }, [api])
+  return { discover: f?.ux13Discover === true, myInterests: f?.ux13MyInterests === true, loaded: f !== undefined }
+}
+
+/** Renders the page only while ux13_discover is on; otherwise the app's own "not found" (as before). */
+export function Ux13DiscoverRoute({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  // Read synchronously once loaded, so a page coming back (Back) renders in its first frame.
+  const { discover, loaded } = useUx13Discover()
+  if (!loaded) return null
+  return <>{discover ? children : fallback}</>
+}
+
+const TINTS = ['bg-brand-50 text-brand-700', 'bg-sp-secondary-tint text-sp-secondary-text', 'bg-spark-50 text-spark-700', 'bg-ink-50 text-ink-700']
+const interestPath = (i: { id: string }) => `/app/topics/${encodeURIComponent(i.id)}`
+
+/**
+ * The list cache (ux13_navigation only, src/app/loadCache.ts) keeps each answer for the way back, so Back shows the
+ * page at once and the kept scroll position can be restored (AC-2.2-1). Without the switch, nothing is cached.
+ */
+const CACHE = 'ux13discover'
+
+function useCatalog() {
+  const api = useAppApi()
+  return useLoad(
+    async () => {
+      const c = (await api.ux13Topics?.topicCatalog()) ?? null
+      return c?.available ? c : null
+    },
+    [api],
+    { cacheKey: useListCacheKey(`${CACHE}:catalog`) },
+  )
+}
+
+function SectionHead({ title, to }: { title: string; to: string }) {
+  return (
+    <div className="flex items-center justify-between pb-1.5 pl-0 pr-0 pt-[18px]">
+      <h2 className="font-display text-xl font-extrabold text-brand-900">{title}</h2>
+      <Link to={to} className="flex min-h-11 items-center px-2 text-sm font-semibold text-brand-600">
+        See all
+      </Link>
+    </div>
+  )
+}
+
+function TopicTile({ interest, index, tall = false }: { interest: CatalogInterest; index: number; tall?: boolean }) {
+  return (
+    <Link
+      to={interestPath(interest)}
+      className={clsx(TINTS[index % TINTS.length], 'flex flex-col justify-between rounded-[18px] p-3 text-left', tall ? 'h-[92px]' : 'h-[84px] w-[140px] flex-none snap-start')}
+      data-testid="topic-tile"
+    >
+      <span className={clsx('font-display font-extrabold leading-[1.15]', tall ? 'text-base' : 'text-body')}>{interest.label}</span>
+      <span className={clsx('font-semibold', tall ? 'text-xs' : 'text-micro')}>
+        {interest.topics.length} {interest.topics.length === 1 ? 'topic' : 'topics'}
+      </span>
+    </Link>
+  )
+}
+
+function FollowButton({ person, source, onChange, wide = false, compact = false }: { person: { id: string; displayName: string; followedByMe: boolean }; source: 'discover' | 'search'; onChange: (following: boolean) => void; wide?: boolean; compact?: boolean }) {
+  const api = useAppApi()
+  const [busy, setBusy] = useState(false)
+  const following = person.followedByMe
+  async function toggle(e: MouseEvent<HTMLButtonElement>) {
+    e.preventDefault()
+    e.stopPropagation()
+    if (busy) return
+    setBusy(true)
+    try {
+      if (following) await api.unfollow(person.id)
+      else await api.follow(person.id, source)
+      onChange(!following)
+    } catch {
+      /* the button keeps its state */
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={following}
+      disabled={busy}
+      onClick={(e) => void toggle(e)}
+      aria-label={following ? `Following ${person.displayName}, tap to unfollow` : `Follow ${person.displayName}`}
+      className={clsx(
+        'flex-none rounded-full border font-semibold disabled:opacity-60',
+        compact ? 'min-h-[34px] px-3 text-xs' : 'min-h-10 text-meta',
+        wide ? 'mt-auto w-full' : compact ? '' : 'px-4',
+        following ? 'border-field-edge bg-white text-ink-700' : 'border-brand-600 bg-brand-600 text-paper',
+      )}
+    >
+      {following ? 'Following' : 'Follow'}
+    </button>
+  )
+}
+
+/** Creators to Discover: app_discover_creators (with the New creator flag), else the People cards as before. */
+async function loadCreators(api: ReturnType<typeof useAppApi>, cohort: CreatorCohort | null): Promise<Array<DiscoverPersonCard & { isNewCreator?: boolean }>> {
+  const withCohort = (await api.ux13Topics?.discoverCreators(cohort)) ?? null
+  if (withCohort) return withCohort
+  // Before the migration there is no cohort: every filter shows everyone, as the People grid does.
+  return discoverPeopleCardsOf(api, '')
+}
+
+/** "New creator" (baseline m03): only for a creator social.is_new_creator counts as new. No follower counts. */
+function NewCreatorBadge({ person, className }: { person: { isNewCreator?: boolean }; className?: string }) {
+  if (person.isNewCreator !== true) return null
+  return (
+    <span className={clsx('rounded-full bg-spark-100 px-2 py-0.5 text-micro font-semibold text-spark-700', className)} data-testid="new-creator">
+      New creator
+    </span>
+  )
+}
+
+function CreatorCard({ person, onChange }: { person: DiscoverPersonCard & { isNewCreator?: boolean }; onChange: (following: boolean) => void }) {
+  const to = profilePath(person)
+  return (
+    <div className="flex min-h-[228px] w-[152px] flex-none snap-start flex-col items-center gap-1 rounded-[22px] border border-card-edge bg-white px-3 pb-3 pt-3.5 text-center" data-testid="creator-card">
+      {to ? (
+        <Link to={to} aria-label={`Open ${person.displayName}`} className="mb-1">
+          <MemberAvatar member={person} size={60} />
+        </Link>
+      ) : (
+        <MemberAvatar member={person} size={60} className="mb-1" />
+      )}
+      <span className="max-w-full truncate text-sm font-semibold text-ink-900">{person.displayName}</span>
+      {person.postingTopics[0] && <span className="text-xs text-muted">{person.postingTopics[0].label}</span>}
+      <NewCreatorBadge person={person} />
+      <FollowButton person={person} source="discover" onChange={onChange} wide />
+    </div>
+  )
+}
+
+function CreatorRow({ person, topic, source, onChange }: { person: { id: string; username: string; displayName: string; followedByMe: boolean; isNewCreator?: boolean }; topic: string | null; source: 'discover' | 'search'; onChange: (following: boolean) => void }) {
+  const to = profilePath(person)
+  const body = (
+    <>
+      <MemberAvatar member={person} size={48} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-body font-semibold text-ink-900">{person.displayName}</span>
+        <span className="truncate text-meta text-muted">
+          @{person.username}
+          {topic ? ` · ${topic}` : ''}
+        </span>
+        <NewCreatorBadge person={person} className="self-start" />
+      </span>
+    </>
+  )
+  return (
+    <div className="flex items-center gap-3 border-b border-card-edge py-2.5" data-testid="creator-row">
+      {to ? (
+        <Link to={to} className="flex min-w-0 flex-1 items-center gap-3">
+          {body}
+        </Link>
+      ) : (
+        <span className="flex min-w-0 flex-1 items-center gap-3">{body}</span>
+      )}
+      <FollowButton person={person} source={source} onChange={onChange} />
+    </div>
+  )
+}
+
+function Scroller({ children, label }: { children: ReactNode; label: string }) {
+  // Back returns each row to where it was scrolled (ux13_navigation).
+  const ref = useKeptScrollX<HTMLDivElement>(label)
+  return (
+    <div ref={ref} role="group" aria-label={label} className="-mx-4 flex flex-none snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 scroll-px-4">
+      {children}
+    </div>
+  )
+}
+
+function PostsSkeleton() {
+  return (
+    <div className="flex flex-col gap-3 py-3" aria-label="Loading posts" role="status">
+      <div className="h-[300px] animate-pulse rounded-[22px] bg-ink-100" />
+      <div className="h-[200px] animate-pulse rounded-[22px] bg-ink-100" />
+    </div>
+  )
+}
+
+/** The same loading pattern for the topics grid (See All Topics). */
+function TopicsSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-2.5 py-3.5" aria-label="Loading topics" role="status">
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <div key={n} className="h-[92px] animate-pulse rounded-[18px] bg-ink-100" />
+      ))}
+    </div>
+  )
+}
+
+/** The same loading pattern for the creators list (See All Creators). */
+function CreatorsSkeleton() {
+  return (
+    <div className="flex flex-col gap-2.5 py-3" aria-label="Loading creators" role="status">
+      {[0, 1, 2, 3].map((n) => (
+        <div key={n} className="h-[56px] animate-pulse rounded-[18px] bg-ink-100" />
+      ))}
+    </div>
+  )
+}
+
+/** The same loading pattern for a Discover row, shaped like the row it stands for. */
+function RowSkeleton({ label, item }: { label: string; item: string }) {
+  return (
+    <div className="-mx-4 flex flex-none gap-2.5 overflow-hidden px-4 pb-1" aria-label={label} role="status">
+      {[0, 1, 2].map((n) => (
+        <div key={n} className={clsx('flex-none animate-pulse bg-ink-100', item)} />
+      ))}
+    </div>
+  )
+}
+
+/** The desktop rail's My Interests card on Discover (baseline d03): a few of the member's interests and the way in. */
+function MyInterestsRailCard() {
+  const api = useAppApi()
+  const data = useLoad(async () => {
+    const t = api.ux13Topics
+    if (!t) return null
+    const [catalog, mine] = await Promise.all([t.topicCatalog(), t.myInterests()])
+    if (!catalog?.available || !mine?.available) return null
+    const labels = new Map<string, string>()
+    for (const i of catalog.interests) {
+      labels.set(i.id, `All of ${i.label}`)
+      for (const t2 of i.topics) labels.set(t2.id, t2.label)
+    }
+    return mine.nodes.map((n) => labels.get(n.id)).filter((l): l is string => !!l)
+  }, [api])
+  if (data.data === null) return null
+  return (
+    <ContextRailPortal>
+      <SideCard title="My Interests" testId="side-my-interests">
+        <p className="m-0 text-meta leading-normal text-muted">Choose the things you love to see more of.</p>
+        {data.data && data.data.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {data.data.slice(0, 6).map((l) => (
+              <li key={l} className="rounded-full bg-brand-50 px-2 py-0.5 text-caption font-semibold text-brand-700">
+                {l}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to="/app/interests" className="flex min-h-9 items-center justify-center rounded-full border border-brand-600 text-sm font-semibold text-brand-700">
+          Personalize your feed
+        </Link>
+      </SideCard>
+    </ContextRailPortal>
+  )
+}
+
+/**
+ * The desktop rail's Creators to Discover card (AC-3.5-3, baseline d01): the first three of app_discover_creators,
+ * each with Follow, and See all. Rendered by the shell while ux13_layout is on; shown only while ux13_discover is on
+ * (the call and its See All exist only then) and never on Discover or its See All pages, which list the same people.
+ */
+export function RailCreatorsCard() {
+  const { pathname } = useLocation()
+  const { discover } = useUx13Discover()
+  if (!discover || !railShowsCreators(pathname)) return null
+  return <RailCreatorsList />
+}
+
+function RailCreatorsList() {
+  const api = useAppApi()
+  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 3), [api])
+  if (!creators.data || creators.data.length === 0) return null
+  return (
+    <section className="grid rounded-2xl border border-hairline bg-card px-3.5 pb-2 pt-3.5" data-testid="side-creators">
+      {/* Not a heading: the rail is beside the page, not part of its outline. */}
+      <p className="pb-1.5 font-display text-body font-extrabold leading-[1.5] tracking-[-0.01em] text-ink-900">Creators to Discover</p>
+      <ul>
+        {creators.data.map((c) => {
+          const to = profilePath(c)
+          const meta = c.isNewCreator === true ? 'New creator' : (c.postingTopics[0]?.label ?? `@${c.username}`)
+          return (
+            <li key={c.id} className="flex items-center gap-2.5 border-t border-card-edge py-2" data-testid="side-creator">
+              {to ? (
+                <Link to={to} aria-label={`Open ${c.displayName}`} className="flex-none rounded-full">
+                  <MemberAvatar member={c} size={40} />
+                </Link>
+              ) : (
+                <MemberAvatar member={c} size={40} className="flex-none" />
+              )}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-semibold text-ink-900">{c.displayName}</span>
+                <span className="text-xs text-muted">{meta}</span>
+              </span>
+              <FollowButton
+                person={c}
+                source="discover"
+                compact
+                onChange={(following) => creators.setData((xs) => xs?.map((x) => (x.id === c.id ? { ...x, followedByMe: following } : x)))}
+              />
+            </li>
+          )
+        })}
+      </ul>
+      <Link to="/app/discover/creators" className="flex min-h-10 items-center justify-center text-meta font-semibold text-brand-600">
+        See all
+      </Link>
+    </section>
+  )
+}
+
+/** Discover's front page while ux13_discover is on. */
+export function Discover13Page() {
+  const api = useAppApi()
+  const navigate = useNavigate()
+  const { myInterests } = useUx13Discover()
+  const catalog = useCatalog()
+  const popular = useLoad(async () => (await api.ux13Topics?.popularPosts(null, 10)) ?? [], [api], { cacheKey: useListCacheKey(`${CACHE}:popular-row`) })
+  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 10), [api], { cacheKey: useListCacheKey(`${CACHE}:creators-row`) })
+  return (
+    <section aria-label="Discover" className="flex flex-col" data-testid="discover13">
+      {myInterests && <MyInterestsRailCard />}
+      <div className="flex flex-col gap-3 pt-1">
+        <button
+          type="button"
+          onClick={() => navigate('/app/discover/search')}
+          className="flex h-[46px] items-center gap-2.5 rounded-full border border-field-edge bg-white px-4 text-left text-body text-muted"
+          data-testid="discover-search-open"
+        >
+          <Search className="size-[18px]" aria-hidden="true" />
+          <span>Search creators, topics and posts</span>
+        </button>
+        {myInterests && (
+          <Link to="/app/interests" className="flex items-center gap-3 rounded-[18px] bg-sp-secondary-tint px-3.5 py-3 text-left text-sp-secondary-text" data-testid="personalize-feed">
+            <span className="grid size-10 flex-none place-items-center rounded-full bg-sp-secondary">
+              <SlidersHorizontal className="size-5" aria-hidden="true" />
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5">
+              <span className="text-body font-semibold">Personalize your feed</span>
+              <span className="text-meta">Choose the things you love to see more of.</span>
+            </span>
+            <ChevronRight className="size-5" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      <SectionHead title="Explore Topics" to="/app/discover/topics" />
+      {catalog.loading && !catalog.data && <RowSkeleton label="Loading topics" item="h-[84px] w-[140px] rounded-[18px]" />}
+      {catalog.data && (
+        <Scroller label="Explore Topics">
+          {catalog.data.interests.map((i, n) => (
+            <TopicTile key={i.id} interest={i} index={n} />
+          ))}
+        </Scroller>
+      )}
+      {catalog.error !== null && <ErrorNote error={catalog.error} />}
+      <SectionHead title="Popular Posts" to="/app/discover/popular" />
+      {popular.loading && !popular.data && <RowSkeleton label="Loading posts" item="h-[300px] w-[236px] rounded-[22px]" />}
+      {popular.data && (
+        <Scroller label="Popular Posts">
+          {popular.data.map((p) => (
+            <div key={p.id} className="w-[236px] flex-none snap-start" data-testid="popular-preview">
+              <PostItem post={p} size="preview" linkState={{ from: 'discover', reason: null }} />
+            </div>
+          ))}
+        </Scroller>
+      )}
+      {popular.error !== null && <ErrorNote error={popular.error} />}
+      <SectionHead title="Creators to Discover" to="/app/discover/creators" />
+      {creators.loading && !creators.data && <RowSkeleton label="Loading creators" item="h-[228px] w-[152px] rounded-[22px]" />}
+      {creators.data && (
+        <Scroller label="Creators to Discover">
+          {creators.data.map((c) => (
+            <CreatorCard key={c.id} person={c} onChange={(following) => creators.setData((xs) => xs?.map((x) => (x.id === c.id ? { ...x, followedByMe: following } : x)))} />
+          ))}
+        </Scroller>
+      )}
+      {creators.error !== null && <ErrorNote error={creators.error} />}
+      <span className="block pt-2 text-xs text-muted">New creators appear here every week, not only the most followed.</span>
+    </section>
+  )
+}
+
+function PageBar({ title, parent, children }: { title?: string; parent: string; children?: ReactNode }) {
+  return (
+    <div className="sticky top-0 z-[5] -mx-4 flex h-14 flex-none items-center gap-1 border-b border-hairline bg-paper px-2">
+      <BackButton parent={parent} />
+      {title && <h1 className="font-display text-wordmark font-extrabold text-brand-900">{title}</h1>}
+      {children}
+    </div>
+  )
+}
+
+const POPULAR_FILTERS: Array<[PopularKind | null, string]> = [
+  [null, 'All'],
+  ['photo', 'Photos'],
+  ['video', 'Videos'],
+  ['text', 'Text'],
+]
+const FILTER_ON = 'border-brand-600 bg-brand-600 text-paper'
+const FILTER_OFF = 'border-field-edge bg-white text-ink-700'
+
+/** See All (/app/discover/topics, /app/discover/popular?kind=, /app/discover/creators). */
+export function DiscoverSeeAllPage({ what }: { what: 'topics' | 'popular' | 'creators' }) {
+  const title = what === 'topics' ? 'Explore Topics' : what === 'popular' ? 'Popular Posts' : 'Creators to Discover'
+  return (
+    <section aria-label={title} className="flex flex-col" data-testid={`see-all-${what}`}>
+      <PageBar title={title} parent="/app/discover" />
+      {what === 'topics' && <AllTopics />}
+      {what === 'popular' && <AllPopular />}
+      {what === 'creators' && <AllCreators />}
+    </section>
+  )
+}
+
+function AllTopics() {
+  const catalog = useCatalog()
+  if (catalog.error !== null) return <ErrorNote error={catalog.error} />
+  if (catalog.loading && !catalog.data) return <TopicsSkeleton />
+  return (
+    <div className="grid grid-cols-2 gap-2.5 py-3.5">
+      {catalog.data?.interests.map((i, n) => (
+        <TopicTile key={i.id} interest={i} index={n} tall />
+      ))}
+    </div>
+  )
+}
+
+function AllPopular() {
+  const api = useAppApi()
+  // AC-3.5-4: the filter lives in the address (a new entry while ux13_navigation is on), so Back keeps it.
+  const { params, set } = useUrlParamSetter()
+  const raw = params.get('kind')
+  const kind = POPULAR_FILTERS.some(([k]) => k === raw) ? (raw as PopularKind) : null
+  const list = useLoad(async () => (await api.ux13Topics?.popularPosts(kind, 30)) ?? [], [api, kind], { cacheKey: useListCacheKey(`${CACHE}:popular:${kind ?? 'all'}`) })
+  return (
+    <>
+      <div role="group" aria-label="Filter posts" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-3">
+        {POPULAR_FILTERS.map(([k, label]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={k === kind}
+            onClick={() => {
+              const p = new URLSearchParams(params)
+              if (k) p.set('kind', k)
+              else p.delete('kind')
+              set(p)
+            }}
+            className={clsx('min-h-9 flex-none rounded-full border px-3.5 text-meta font-semibold', k === kind ? FILTER_ON : FILTER_OFF)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {list.loading ? (
+        <PostsSkeleton />
+      ) : list.error !== null ? (
+        <ErrorNote error={list.error} />
+      ) : (
+        <div className="flex flex-col gap-3 py-3">
+          {list.data?.map((p) => (
+            <PostItem key={p.id} post={p} linkState={{ from: 'discover', reason: null }} />
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+const CREATOR_FILTERS: Array<[CreatorCohort | null, string]> = [
+  [null, 'All'],
+  ['new', 'New creators'],
+  ['established', 'Established'],
+]
+
+function AllCreators() {
+  const api = useAppApi()
+  const { params, set } = useUrlParamSetter()
+  const raw = params.get('creators')
+  const cohort = CREATOR_FILTERS.some(([k]) => k === raw) ? (raw as CreatorCohort) : null
+  const list = useLoad(() => loadCreators(api, cohort), [api, cohort], { cacheKey: useListCacheKey(`${CACHE}:creators:${cohort ?? 'all'}`) })
+  return (
+    <>
+    <div role="group" aria-label="Filter creators" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-3">
+      {CREATOR_FILTERS.map(([k, label]) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={k === cohort}
+          onClick={() => {
+            const p = new URLSearchParams(params)
+            if (k) p.set('creators', k)
+            else p.delete('creators')
+            set(p)
+          }}
+          className={clsx('min-h-9 flex-none rounded-full border px-3.5 text-meta font-semibold', k === cohort ? FILTER_ON : FILTER_OFF)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+    {list.error !== null && <ErrorNote error={list.error} />}
+    {list.loading && !list.data && list.error === null && <CreatorsSkeleton />}
+    <div className="flex flex-col py-1.5">
+      {list.data?.map((c) => (
+        <CreatorRow
+          key={c.id}
+          person={c}
+          topic={c.postingTopics[0]?.label ?? null}
+          source="discover"
+          onChange={(following) => list.setData((xs) => xs?.map((x) => (x.id === c.id ? { ...x, followedByMe: following } : x)))}
+        />
+      ))}
+    </div>
+    </>
+  )
+}
+
+/** One search across creators, topics and posts (/app/discover/search?q=). */
+export function DiscoverSearchPage() {
+  const api = useAppApi()
+  const [params, setParams] = useSearchParams()
+  const inputId = useId()
+  const urlQuery = params.get('q') ?? ''
+  const [query, setQuery] = useState(urlQuery)
+  const catalog = useCatalog()
+  const q = urlQuery.trim()
+  useEffect(() => setQuery(urlQuery), [urlQuery])
+  // The address follows the box a moment after typing stops, so Back and a reload keep the search.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (query === urlQuery) return
+      const p = new URLSearchParams(params)
+      if (query) p.set('q', query)
+      else p.delete('q')
+      setParams(p, { replace: true })
+    }, 300)
+    return () => clearTimeout(t)
+  }, [query, urlQuery, params, setParams])
+  const results = useLoad(async () => (q.length >= 2 ? ((await api.ux13Topics?.searchAll(q)) ?? null) : null), [api, q], {
+    cacheKey: useListCacheKey(q.length >= 2 ? `${CACHE}:search:${q}` : null),
+  })
+  const data = results.data
+  const creators: SearchCreator[] | null = data?.creators ?? null
+  // A follow is kept with the results (and their cached copy, so Back shows it too).
+  const setFollowing = (id: string, following: boolean) =>
+    results.setData((d) => (d ? { ...d, creators: d.creators.map((x) => (x.id === id ? { ...x, followedByMe: following } : x)) } : d))
+  const none = !!data && data.creators.length === 0 && data.topics.length === 0 && data.posts.length === 0
+  const suggestions = (catalog.data?.interests ?? []).slice(0, 5).map((i) => i.label)
+  return (
+    <section aria-label="Search" className="flex flex-col" data-testid="discover-search">
+      <PageBar parent="/app/discover">
+        <label htmlFor={inputId} className="sr-only">
+          Search Splitpost
+        </label>
+        <input
+          id={inputId}
+          type="search"
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search creators, topics and posts"
+          className="h-[42px] min-w-0 flex-1 rounded-full border border-field-edge bg-white px-4 text-body text-ink-900"
+        />
+      </PageBar>
+      {q.length < 2 ? (
+        suggestions.length > 0 && (
+          <div className="flex flex-col gap-2.5 py-4">
+            <span className="text-meta font-semibold text-ink-600">Try</span>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((s) => (
+                <button key={s} type="button" onClick={() => setQuery(s)} className="min-h-9 rounded-full border border-field-edge bg-white px-3.5 text-meta font-medium text-ink-700">
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      ) : results.loading ? (
+        <PostsSkeleton />
+      ) : results.error !== null ? (
+        <ErrorNote error={results.error} />
+      ) : none || !data ? (
+        <div className="flex flex-col items-center gap-2 px-7 py-12 text-center">
+          <span className="font-display text-subhead font-extrabold text-brand-900">No results for "{q}"</span>
+          <span className="text-sm leading-normal text-muted">Try a topic like Football (Soccer) or Gospel, or a creator's name.</span>
+        </div>
+      ) : (
+        <>
+          {creators && creators.length > 0 && (
+            <>
+              <h2 className="pb-1 pt-4 font-display text-subhead font-extrabold text-brand-900">Creators</h2>
+              <div className="flex flex-col">
+                {creators.map((c) => (
+                  <CreatorRow key={c.id} person={c} topic={null} source="search" onChange={(following) => setFollowing(c.id, following)} />
+                ))}
+              </div>
+            </>
+          )}
+          {data.topics.length > 0 && (
+            <>
+              <h2 className="pb-2 pt-4 font-display text-subhead font-extrabold text-brand-900">Topics</h2>
+              <div className="flex flex-wrap gap-2">
+                {data.topics.map((t) => (
+                  <Link
+                    key={t.id}
+                    to={t.kind === 'interest' ? interestPath(t) : `${interestPath({ id: t.interest })}/${encodeURIComponent(t.id)}`}
+                    className="inline-flex min-h-9 items-center rounded-full bg-sp-topic-chip px-3.5 text-meta font-semibold text-sp-secondary-text"
+                  >
+                    {t.label}
+                    {t.kind === 'topic' && <span className="font-normal">&nbsp;· {t.interestLabel}</span>}
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+          {data.posts.length > 0 && (
+            <>
+              <h2 className="pb-2 pt-[18px] font-display text-subhead font-extrabold text-brand-900">Posts</h2>
+              <div className="flex flex-col gap-3 pb-3">
+                {data.posts.map((p) => (
+                  <PostItem key={p.id} post={p} linkState={{ from: 'discover', reason: null }} />
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** A category's or a subcategory's page (/app/topics/:interest, /app/topics/:interest/:topic). */
+export function TopicPage() {
+  const { interest: interestId = '', topic: topicId } = useParams()
+  const catalog = useCatalog()
+  if (catalog.loading) return <PostsSkeleton />
+  const interest = catalog.data?.interests.find((i) => i.id === interestId)
+  const topic = topicId ? interest?.topics.find((t) => t.id === topicId) : undefined
+  if (!catalog.data || !interest || (topicId && !topic)) {
+    return (
+      <section className="flex flex-col">
+        <PageBar parent="/app/discover" />
+        {catalog.error !== null ? <ErrorNote error={catalog.error} /> : <p className="py-6 text-body text-ink-600">This topic isn’t available.</p>}
+      </section>
+    )
+  }
+  return <TopicView key={topic?.id ?? interest.id} interest={interest} topicId={topic?.id ?? null} />
+}
+
+function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: string | null }) {
+  const api = useAppApi()
+  const navigate = useNavigate()
+  // Opened from a post's tag (PostTags passes this in the history state): a tag tap, recorded by the server (AC-10-2).
+  const via = (useLocation().state as { via?: unknown } | null)?.via === 'tag' ? 'tag' : 'topic'
+  const { myInterests } = useUx13Discover()
+  const topic = topicId ? interest.topics.find((t) => t.id === topicId) ?? null : null
+  const node = topic?.id ?? interest.id
+  const title = topic?.label ?? interest.label
+  // Kept in the list cache with the pages already shown (ux13_navigation), so Back returns to the same list.
+  const list = useLoad(
+    async (): Promise<{ posts: Post[]; more: boolean }> => {
+      const xs = (await api.ux13Topics?.topicPosts(node, null, via)) ?? []
+      return { posts: xs, more: xs.length >= 20 }
+    },
+    [api, node, via],
+    { cacheKey: useListCacheKey(`${CACHE}:topic:${node}`) },
+  )
+  const posts = list.data?.posts ?? null
+  const more = list.data?.more ?? false
+  const [moreError, setMoreError] = useState<unknown>(null)
+  const error = list.error ?? moreError
+  const [busy, setBusy] = useState(false)
+  async function loadMore() {
+    if (!posts || busy || !api.ux13Topics) return
+    setBusy(true)
+    try {
+      const next = (await api.ux13Topics.topicPosts(node, posts[posts.length - 1] ?? null)) ?? []
+      list.setData({ posts: [...posts, ...next], more: next.length >= 20 })
+    } catch (e) {
+      setMoreError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const blurb = topic ? `Posts tagged ${topic.label}. They also appear under ${interest.label}.` : interest.description || `Everything people are sharing about ${interest.label}.`
+  return (
+    <section aria-label={title} className="flex flex-col" data-testid="topic-page">
+      <PageBar title={title} parent={topic ? interestPath(interest) : '/app/discover'} />
+      <div className="flex flex-col gap-2.5 pb-1 pt-3.5">
+        {topic && (
+          <Link to={interestPath(interest)} className="flex min-h-8 items-center self-start text-meta font-semibold text-brand-600">
+            Part of {interest.label}
+          </Link>
+        )}
+        <span className="text-sm leading-normal text-ink-600">{blurb}</span>
+        {myInterests && <InterestButton interest={interest} node={node} />}
+      </div>
+      {!topic && interest.topics.length > 0 && (
+        <div className="-mx-4 flex flex-none gap-2 overflow-x-auto px-4 pb-1.5 pt-2">
+          {interest.topics.map((t) => (
+            <Link key={t.id} to={`${interestPath(interest)}/${encodeURIComponent(t.id)}`} className="flex min-h-9 flex-none items-center rounded-full border border-field-edge bg-white px-3.5 text-meta font-semibold text-ink-700">
+              {t.label}
+            </Link>
+          ))}
+        </div>
+      )}
+      {error !== null && <ErrorNote error={error} />}
+      {posts === null && error === null ? (
+        <PostsSkeleton />
+      ) : posts && posts.length === 0 && error === null ? (
+        <div className="my-[18px] flex flex-col items-center gap-2 rounded-[22px] border border-dashed border-field-edge px-5 py-7 text-center" data-testid="topic-empty">
+          <span className="font-display text-subhead font-extrabold text-brand-900">No posts in {title} yet</span>
+          <span className="text-sm leading-normal text-muted">Be the first to post about it.</span>
+          <button type="button" onClick={() => navigate('/app/new')} className="mt-1.5 min-h-10 rounded-full bg-brand-600 px-[18px] text-sm font-semibold text-paper">
+            Create a post
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 py-3">
+          {posts?.map((p) => (
+            <PostItem key={p.id} post={p} />
+          ))}
+          {more && (
+            <button type="button" disabled={busy} onClick={() => void loadMore()} className="min-h-10 self-center rounded-full border border-field-edge bg-white px-4 text-sm font-semibold text-ink-700 disabled:opacity-60">
+              {busy ? 'Loading…' : 'Show more'}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** "Add to My Interests" / "✓ In My Interests" on a topic page (ux13_my_interests). */
+function InterestButton({ interest, node }: { interest: CatalogInterest; node: string }) {
+  const api = useAppApi()
+  const [mine, setMine] = useState<MyInterests | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    let live = true
+    api.ux13Topics
+      ?.myInterests()
+      .then((m) => live && setMine(m?.available ? m : null))
+      .catch(() => live && setMine(null))
+    return () => {
+      live = false
+    }
+  }, [api])
+  if (!mine) return null
+  const ids = mine.nodes.map((n) => n.id)
+  const inInterests = ids.includes(node) || ids.includes(interest.id)
+  const topic = interest.topics.find((t) => t.id === node)
+  const high = interest.sensitivity === 'high' || topic?.sensitivity === 'high'
+  const areaOk = mine.nodes.some((n) => n.consented && (n.id === interest.id || interest.topics.some((t) => t.id === n.id)))
+  const save = async (next: string[], consent: boolean) => {
+    try {
+      const m = await api.ux13Topics!.setMyInterests(next, consent)
+      setMine(m)
+      setError(null)
+    } catch (e) {
+      setError(e)
+    }
+  }
+  const toggle = () => {
+    if (ids.includes(node)) return void save(ids.filter((id) => id !== node), false)
+    if (inInterests) return
+    if (high && !areaOk) return setAsking(true)
+    const rest = topic ? ids : ids.filter((id) => !interest.topics.some((t) => t.id === id))
+    void save([...rest, node], false)
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={inInterests}
+        onClick={toggle}
+        className={clsx('min-h-10 self-start rounded-full border px-4 text-sm font-semibold', inInterests ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-brand-600 bg-brand-600 text-paper')}
+        data-testid="topic-interest"
+      >
+        {inInterests ? '✓ In My Interests' : 'Add to My Interests'}
+      </button>
+      {error !== null && <ErrorNote error={error} />}
+      <InterestConsentSheet
+        label={asking ? interest.label : null}
+        onClose={() => setAsking(false)}
+        onYes={() => {
+          setAsking(false)
+          const rest = topic ? ids : ids.filter((id) => !interest.topics.some((t) => t.id === id))
+          void save([...rest, node], true)
+        }}
+      />
+    </>
+  )
+}

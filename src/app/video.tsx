@@ -20,6 +20,7 @@ import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
+import { NavBack } from './navigation'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
@@ -161,7 +162,7 @@ export function clampRatio(r: number): number {
 }
 
 /** The player: no autoplay, nothing loaded before play, standard controls, never swiped away. */
-export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean }) {
+export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
   const media = post.media as VideoMedia
   const ctx = useContext(Ctx)
   const api = useAppApi()
@@ -277,6 +278,15 @@ export function PostVideo({ post, bleed = false }: { post: Post; bleed?: boolean
             }}
             data-testid="post-video-player"
           />
+        )}
+        {/*
+          SP-UX-002 v1.3 S2 (ux13_post_layout): the eye at the video's left edge, held just above the browser's own
+          controls bar so it never covers play, the timeline or the volume.
+        */}
+        {overlay && (
+          <div className="pointer-events-none absolute bottom-[52px] left-2.5 z-[1]" data-testid="media-overlay">
+            {overlay}
+          </div>
         )}
       </div>
       <p className="mt-1 text-meta text-ink-600">Video, {formatDuration(media.durationMs)}</p>
@@ -501,9 +511,11 @@ export function VideoTestPage() {
 
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Profile
-      </Link>
+      <NavBack parent="/app/profile">
+        <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Profile
+        </Link>
+      </NavBack>
       <PageHeader
         title="Video device test"
         subtitle="Check that videos work on this phone or computer. Nothing here is published, and test uploads are deleted after 24 hours."

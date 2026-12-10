@@ -110,6 +110,17 @@
       "approvedBy": "founder",
       "approvedAt": "2026-12-08",
       "verifyRunId": 48152814912
+    },
+    {
+      "target": "member-production",
+      "ref": "brfdqkondnnzsguailcc",
+      "function": "post-media",
+      "commit": "db1ef754084d7884cf45e723cb2d33b97beeac78",
+      "version": 6,
+      "build": "db1ef754084d7884cf45e723cb2d33b97beeac78.7463ea393e813d1ca045f084a9888ba076ad541cd29cec007a7202f5272fe5ec",
+      "approvedBy": "founder",
+      "approvedAt": "2026-12-09",
+      "verifyRunId": 48328038988
     }
   ]
 }

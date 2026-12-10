@@ -80,6 +80,8 @@ begin
                               'app_founder_official_status', 'app_founder_official_withdraw',
                               -- 20261228000000 adds the early access and pilot split; checked in 044.
                               'app_founder_program',
+                              'app_founder_home_measurement',  -- SP-UX-002 v1.3 coverage measurement (20270126100000)
+                              'app_founder_home_recommendations',  -- SP-UX-002 v1.3 S5 Home recommendations status (20270126600000; checked in 820)
                               -- 20261230000000 adds the Connection progression overview; checked in 046.
                               'app_founder_connection_overview', 'app_founder_decide_connection_qualification', 'app_founder_hold_award', 'app_founder_integrity_flags',
                               'app_founder_integrity_scan', 'app_founder_points_reconciliation', 'app_founder_release_award',
@@ -114,7 +116,13 @@ begin
                               -- 20270119000000 adds the registration funnel counts; checked in 087.
                               'app_founder_registration_funnel',
                               -- 20270122000000 adds the reporting classes, sample creators and activation measures; checked in 090.
-                              'app_founder_reporting_classes', 'app_founder_sample_creators', 'app_founder_activation_measures'))
+                              'app_founder_reporting_classes', 'app_founder_sample_creators', 'app_founder_activation_measures',
+                              -- 20270126000000 (SP-UX-002 v1.3, held from member Production) adds the founder's duplicate link,
+                              -- behind ux13_feedback; checked in 790.
+                              'app_founder_feedback_link',
+                              -- 20270126400000 (SP-UX-002 v1.3 S6, held from member Production) adds the founder's feedback
+                              -- recognition award and its reversal, behind feedback_recognition; checked in 810.
+                              'app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;
@@ -161,7 +169,12 @@ begin
   where (n.nspname = 'public' or n.nspname = 'social')
     and p.prosrc ~ '\mops\.feedback(_notes|_actions)?\M'
     and p.proname not in ('app_feedback_submit', 'app_founder_feedback', 'app_founder_feedback_add_note',
-                          'app_founder_feedback_list', 'app_founder_feedback_set_status');
+                          'app_founder_feedback_list', 'app_founder_feedback_set_status',
+                          -- SP-UX-002 v1.3 (20270126000000): the founder's duplicate link, and the member's own items only.
+                          'app_founder_feedback_link', 'app_my_feedback')
+    -- SP-UX-002 v1.3 S6 (20270126400000): the founder's recognition award and its reversal (status and history only).
+    and not (p.proname in ('app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse')
+             and to_regprocedure('sim.feedback_recognition_points(uuid)') is not null);
   if cardinality(found) > 0 then
     raise exception 'FAIL: other functions read feedback: %', found;
   end if;

@@ -73,6 +73,10 @@ scripts/db/taxonomy-v02-load-test.sh
 # none can be decided under delegated authority, Ask is active with its member wording, nothing pending is served.
 scripts/db/taxonomy-review-test.sh
 
+# SP-UX-002 v1.3 tx-0.3 (AC-5-1 to 5-4): loaded and activated over tx-0.2 with labels and interests set, ids kept,
+# nothing rewritten, deprecated topics refused, synonyms found; the founder rollback to tx-0.2 and roll forward.
+scripts/db/taxonomy-v03-load-test.sh
+
 # Two real sessions at once: a request id is stored once (issue #48).
 scripts/db/request-ids-concurrency-test.sh
 

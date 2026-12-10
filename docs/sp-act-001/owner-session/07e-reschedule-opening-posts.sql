@@ -14,8 +14,10 @@
 --   * the other 1,980 posts keep exactly their times (the same fingerprint as 07c);
 --   * recorded in ops.sample_actions ('schedule_moved').
 -- Running it again plans the same posts again from the time given (it never touches a published post).
-begin;
-create temporary table opening_plan (queue_id bigint primary key, user_id uuid not null, old_at timestamptz not null, new_at timestamptz not null) on commit drop;
+--
+-- One statement (Dec 9, 2026, after G4-8): the working table is created inside the do block, so the plan, every
+-- check, the update and the record run as one statement, atomic however the SQL Editor sends the file. The
+-- read-only result after it reads the recorded 'schedule_moved' action (check occurred_at is from this run).
 do $$
 declare
   c_first_toronto constant timestamp := '2026-12-10 08:00';  -- <<< the first new time, Toronto (set before running)
@@ -33,6 +35,8 @@ declare
   v_final timestamptz;
   r record;
 begin
+  drop table if exists pg_temp.opening_plan;
+  create temporary table opening_plan (queue_id bigint primary key, user_id uuid not null, old_at timestamptz not null, new_at timestamptz not null) on commit drop;
   if pg_catalog.to_regclass('ops.sample_identity_media') is null then
     raise exception 'STOP: 20270125000000 (sample media) is not applied; photo openers would publish as text';
   end if;
@@ -121,11 +125,15 @@ begin
             v_moved, pg_catalog.to_char(v_first at time zone 'America/Toronto', 'YYYY-MM-DD HH24:MI'), pg_catalog.to_char(v_final at time zone 'America/Toronto', 'YYYY-MM-DD HH24:MI')),
           pg_catalog.jsonb_build_object('moved', v_moved, 'first', v_first, 'last', v_final, 'deadline', v_deadline));
 end $$;
--- Expected: one row. moved 110, first and last times in Toronto before the pilot start, queue_paused true,
--- photo openers still missing an image (must be 0 before the founder resumes publishing).
-select (select count(*) from opening_plan) as moved,
-       (select pg_catalog.min(new_at) at time zone 'America/Toronto' from opening_plan) as first_due_toronto,
-       (select pg_catalog.max(new_at) at time zone 'America/Toronto' from opening_plan) as last_due_toronto,
+-- Expected: one row from this run (occurred_at now): moved 110, first and last times in Toronto before the pilot
+-- start, queue_paused true, photo openers still missing an image 0 (must be 0 before the founder resumes publishing).
+select a.occurred_at,
+       (a.detail ->> 'moved')::int as moved,
+       (a.detail ->> 'first')::timestamptz at time zone 'America/Toronto' as first_due_toronto,
+       (a.detail ->> 'last')::timestamptz at time zone 'America/Toronto' as last_due_toronto,
        (select s.paused from ops.sample_publishing s where s.id) as queue_paused,
-       (select count(*) from ops.sample_post_queue q where q.batch = 'seed-1' and q.status = 'approved' and q.format = 'photo' and q.media_approved_at is null) as photo_openers_missing_image;
-commit;
+       (select count(*) from ops.sample_post_queue q where q.batch = 'seed-1' and q.status = 'approved' and q.format = 'photo' and q.media_approved_at is null) as photo_openers_missing_image
+from ops.sample_actions a
+where a.action = 'schedule_moved'
+order by a.id desc
+limit 1;

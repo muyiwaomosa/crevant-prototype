@@ -27,6 +27,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { campaignStory } from './ads'
 import { Steps, Tag } from './insights'
+import { NavBack } from './navigation'
 
 const OBJECTIVES: Array<{ value: AdObjective; label: string }> = [
   { value: 'awareness', label: 'More people know about us' },
@@ -43,9 +44,12 @@ const STATUS_TEXT: Record<string, string> = {
 
 function Back() {
   return (
-    <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Profile
-    </Link>
+    // SP-UX-002 v1.3 (ux13_navigation): Back goes back in the app, else to Settings.
+    <NavBack parent="/app/settings">
+      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Profile
+      </Link>
+    </NavBack>
   )
 }
 

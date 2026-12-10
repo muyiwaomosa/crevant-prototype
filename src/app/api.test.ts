@@ -894,6 +894,7 @@ describe('SP-UX-001 baseline (20261231400000)', () => {
 
 describe('Home, one entry per original post (20261231700000)', () => {
   const MISSING_HOME = { code: 'PGRST202', message: 'Could not find the function public.app_home_feed_page(p_before_at, p_before_id, p_filter, p_limit) in the schema cache' }
+  const MISSING_PAGE = { code: 'PGRST202', message: 'Could not find the function public.app_home_page(p_before_at, p_before_id, p_filter, p_limit) in the schema cache' }
   const row = (extra: Record<string, unknown> = {}) => ({
     id: 'p1', author_id: 'x', author_username: 'xavier', author_display_name: 'Xavier', body: 'Hello', created_at: '2026-12-01T09:00:00Z',
     like_count: '3', comment_count: 2, liked_by_me: false, author_in_my_clique: false, is_mine: false, media: null,
@@ -903,9 +904,10 @@ describe('Home, one entry per original post (20261231700000)', () => {
 
   it('reads app_home_feed_page with the filter and cursor, and keeps the creator, counts and reposters', async () => {
     const reposters = [{ id: 'a', username: 'ada', display_name: 'Ada' }, { id: 'b', username: 'bo', display_name: 'Bo' }]
-    const { api, calls } = fakeClient([{ data: [row({ reposted_by_id: 'a', reposted_by_username: 'ada', reposted_by_display_name: 'Ada', reposters, reposter_count: 3 })] }])
+    const { api, calls } = fakeClient([{ error: MISSING_PAGE }, { data: [row({ reposted_by_id: 'a', reposted_by_username: 'ada', reposted_by_display_name: 'Ada', reposters, reposter_count: 3 })] }])
     const [p] = (await api.homeFeed({ createdAt: '2026-12-02T00:00:00Z', id: 'z' }, 'following'))!
-    expect(calls).toEqual([{ fn: 'app_home_feed_page', args: { p_filter: 'following', p_before_at: '2026-12-02T00:00:00Z', p_before_id: 'z', p_limit: 20 } }])
+    const args = { p_filter: 'following', p_before_at: '2026-12-02T00:00:00Z', p_before_id: 'z', p_limit: 20 }
+    expect(calls).toEqual([{ fn: 'app_home_page', args }, { fn: 'app_home_feed_page', args }])
     expect(p.author).toEqual({ id: 'x', username: 'xavier', displayName: 'Xavier' })
     expect([p.likeCount, p.commentCount, p.activityAt]).toEqual([3, 2, '2026-12-01T10:00:00Z'])
     expect(p.reposters).toEqual([{ id: 'a', username: 'ada', displayName: 'Ada' }, { id: 'b', username: 'bo', displayName: 'Bo' }])
@@ -913,7 +915,7 @@ describe('Home, one entry per original post (20261231700000)', () => {
   })
 
   it('an original keeps no reposters; incomplete names are never shown and the count never falls below the names', async () => {
-    const { api } = fakeClient([{ data: [row(), row({ id: 'p2', reposters: [{ id: 'a', username: null, display_name: 'Ada' }, { id: 'b', username: 'bo', display_name: 'Bo' }, { id: 'c', username: 'cy', display_name: 'Cy' }, { id: 'd', username: 'di', display_name: 'Di' }], reposter_count: 1 })] }])
+    const { api } = fakeClient([{ error: MISSING_PAGE }, { data: [row(), row({ id: 'p2', reposters: [{ id: 'a', username: null, display_name: 'Ada' }, { id: 'b', username: 'bo', display_name: 'Bo' }, { id: 'c', username: 'cy', display_name: 'Cy' }, { id: 'd', username: 'di', display_name: 'Di' }], reposter_count: 1 })] }])
     const [a, b] = (await api.homeFeed())!
     expect(a.reposters).toEqual([])
     expect(a.reposterCount).toBe(0)
@@ -922,8 +924,18 @@ describe('Home, one entry per original post (20261231700000)', () => {
   })
 
   it('is null before the migration, and any other error is thrown', async () => {
-    expect(await fakeClient([{ error: MISSING_HOME }]).api.homeFeed()).toBeNull()
-    await expect(fakeClient([{ error: { code: 'P0001', message: 'invalid_filter' } }]).api.homeFeed()).rejects.toBeInstanceOf(AppApiError)
+    expect(await fakeClient([{ error: MISSING_PAGE }, { error: MISSING_HOME }]).api.homeFeed()).toBeNull()
+    await expect(fakeClient([{ error: MISSING_PAGE }, { error: { code: 'P0001', message: 'invalid_filter' } }]).api.homeFeed()).rejects.toBeInstanceOf(AppApiError)
+  })
+
+  it('SP-UX-002 v1.3: reads app_home_page where it exists, with the same arguments, and never falls back on its other errors', async () => {
+    const { api, calls } = fakeClient([{ data: [row()] }])
+    const [p] = (await api.homeFeed(undefined, 'all'))!
+    expect(calls).toEqual([{ fn: 'app_home_page', args: { p_filter: 'all', p_before_at: null, p_before_id: null, p_limit: 20 } }])
+    expect(p.id).toBe('p1')
+    const failing = fakeClient([{ error: { code: 'P0001', message: 'invalid_filter' } }])
+    await expect(failing.api.homeFeed()).rejects.toBeInstanceOf(AppApiError)
+    expect(failing.calls.map((c) => c.fn)).toEqual(['app_home_page'])
   })
 
   it('the earlier feed functions get Following as their "all"', async () => {
@@ -1014,6 +1026,41 @@ describe('functions ahead of member Production degrade when missing', () => {
     expect(await api.officialFeed()).toEqual([])
     expect(await api.founderOfficial()).toBeNull()
     await expect(api.discoverSettings()).rejects.toBeInstanceOf(AppApiError)
+  })
+
+  it('Quick Feedback and recognition (20270126000000, 20270126400000): absent or switched off reads as not offered', async () => {
+    const off = { code: 'P0001', message: 'not_available' }
+    const { api, calls } = fakeClient([
+      { error: missing('app_my_feedback', 'p_limit') },
+      { error: off },
+      { data: [{ id: 'f1', type: 'bug', feature: 'other', body: 'It broke', status: 'linked', created_at: 'c', updated_at: 'u' }] },
+      { error: missing('app_something_else') },
+      { error: missing('app_my_feedback_recognition') },
+      { error: off },
+      { data: { points: 50, awards: 1 } },
+      { error: missing('app_founder_feedback_link', 'p_duplicate_of, p_id') },
+      { error: missing('app_founder_feedback_recognise', 'p_id, p_reason') },
+      { error: missing('app_founder_feedback_recognition_reverse', 'p_id, p_reason') },
+      { error: { code: 'P0001', message: 'monthly_limit' } },
+    ])
+    expect(await api.myFeedback!()).toBeNull()
+    expect(calls[0]).toEqual({ fn: 'app_my_feedback', args: { p_limit: 100 } })
+    expect(await api.myFeedback!()).toBeNull()
+    expect(await api.myFeedback!()).toEqual([{ id: 'f1', type: 'bug', feature: 'other', body: 'It broke', status: 'linked', createdAt: 'c', updatedAt: 'u' }])
+    await expect(api.myFeedback!()).rejects.toBeInstanceOf(AppApiError)
+    expect(await api.myFeedbackRecognition!()).toBeNull()
+    expect(await api.myFeedbackRecognition!()).toBeNull()
+    expect(await api.myFeedbackRecognition!()).toEqual({ points: 50, awards: 1 })
+    await expect(api.founderLinkFeedback!('a', 'b')).rejects.toMatchObject({ code: 'not_available' })
+    await expect(api.founderRecogniseFeedback!('a', 'why')).rejects.toMatchObject({ code: 'not_available' })
+    await expect(api.founderReverseFeedbackRecognition!('a', 'why')).rejects.toMatchObject({ code: 'not_available' })
+    await expect(api.founderRecogniseFeedback!('a', 'why')).rejects.toMatchObject({ code: 'monthly_limit' })
+    expect(calls.slice(7).map((c) => c.fn)).toEqual([
+      'app_founder_feedback_link',
+      'app_founder_feedback_recognise',
+      'app_founder_feedback_recognition_reverse',
+      'app_founder_feedback_recognise',
+    ])
   })
 
   it('sample creators (20270121000000): null without the function, the rows mapped with it, other errors thrown', async () => {

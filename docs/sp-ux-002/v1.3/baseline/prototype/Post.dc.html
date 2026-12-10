@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; box-sizing: border-box; padding: {{pad}}; font-family: Inter, system-ui, sans-serif; color: #1b2430; background: {{ground}}">
+
+<sc-if value="{{isFull}}" hint-placeholder-val="{{true}}">
+<article aria-label="{{p.aria}}" style="box-sizing: border-box; width: 100%; background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; box-shadow: 0 1px 2px rgb(23 47 112/.06),0 8px 24px -16px rgb(23 47 112/.25); padding: 12px 14px 2px; display: flex; flex-direction: column; gap: 10px">
+
+<sc-if value="{{p.isRepost}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 6px; margin: 0 0 -4px 2px; font: 600 12px Inter, sans-serif; color: #566271">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l3-3 3 3M13 18H7a2 2 0 0 1-2-2V6M22 15l-3 3-3-3M11 6h6a2 2 0 0 1 2 2v10"></path></svg>
+<button onClick="{{p.openReposter}}" style="border: 0; background: none; padding: 0; font: 700 12px Inter, sans-serif; color: #333d4a; cursor: pointer">{{p.reposterName}}</button>
+<span>reposted</span>
+</div>
+</sc-if>
+
+<sc-if value="{{p.suggested}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 6px; margin: 0 0 -2px 2px; font: 600 12px Inter, sans-serif; color: #1f5c50">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>
+<span style="flex: 1; min-width: 0">{{p.reason}}</span>
+<sc-if value="{{p.canFollow}}" hint-placeholder-val="{{false}}">
+<button onClick="{{p.follow}}" style="flex: none; min-height: 32px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #1f5c50; background: #fff; color: #1f5c50; font: 650 13px Inter, sans-serif; cursor: pointer">{{p.followLabel}}</button>
+</sc-if>
+</div>
+</sc-if>
+
+<div style="display: flex; align-items: center; gap: 10px">
+<button aria-label="{{p.authorAria}}" onClick="{{p.author}}" style="width: 40px; height: 40px; flex: none; border-radius: 999px; border: 0; padding: 0; background: {{p.avBg}}; color: {{p.avFg}}; font: 800 14px Archivo, sans-serif; cursor: pointer">{{p.ini}}</button>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<div style="display: flex; align-items: center; gap: 6px; min-width: 0">
+<button onClick="{{p.author}}" style="border: 0; background: none; padding: 0; font: 650 15px Inter, sans-serif; color: #1b2430; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{p.name}}</button>
+<sc-if value="{{p.relClique}}" hint-placeholder-val="{{true}}">
+<span style="flex: none; font: 600 11px Inter, sans-serif; color: #1f5c50; background: #e7f4f1; border-radius: 999px; padding: 2px 8px">Clique</span>
+</sc-if>
+<sc-if value="{{p.relFollowing}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font: 600 11px Inter, sans-serif; color: #424d5a; background: #f4f1ea; border-radius: 999px; padding: 2px 8px">Following</span>
+</sc-if>
+<sc-if value="{{p.relYou}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font: 600 11px Inter, sans-serif; color: #1d3a8a; background: #eef2fb; border-radius: 999px; padding: 2px 8px">You</span>
+</sc-if>
+<sc-if value="{{p.newCreator}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font: 600 11px Inter, sans-serif; color: #7a3a12; background: #fde6d3; border-radius: 999px; padding: 2px 8px">New creator</span>
+</sc-if>
+</div>
+<span style="font: 400 12px Inter, sans-serif; color: #566271">@{{p.handle}} · {{p.time}}</span>
+</div>
+<button aria-label="More options" onClick="{{p.more}}" style="width: 40px; height: 40px; flex: none; margin-right: -8px; border-radius: 999px; border: 0; background: none; color: #424d5a; display: grid; place-items: center; cursor: pointer; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+</button>
+</div>
+
+<sc-if value="{{p.hasMedia}}" hint-placeholder-val="{{true}}">
+<div style="position: relative; width: 100%; aspect-ratio: {{p.ratio}}; border-radius: 16px; overflow: hidden; background: {{p.bg}}">
+<div aria-hidden="true" style="position: absolute; left: 54%; top: 12%; width: 38%; aspect-ratio: 1; border-radius: 50%; background: {{p.ca}}"></div>
+<div aria-hidden="true" style="position: absolute; left: 7%; bottom: 0; width: 60%; height: 42%; border-radius: 20px 20px 0 0; background: {{p.cb}}"></div>
+<button aria-label="{{p.openAria}}" onClick="{{p.open}}" style="position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer"></button>
+<sc-if value="{{p.isVideo}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 999px; background: rgba(18,37,90,0.6); display: grid; place-items: center; pointer-events: none">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="#faf7f1" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>
+</span>
+<span style="position: absolute; right: 10px; bottom: 10px; height: 26px; padding: 0 8px; border-radius: 999px; background: rgba(18,37,90,0.66); color: #faf7f1; font: 650 12px/26px Inter, sans-serif; pointer-events: none">{{p.dur}}</span>
+</sc-if>
+<sc-if value="{{p.overlayOwn}}" hint-placeholder-val="{{false}}">
+<button aria-label="{{p.viewsAria}}. Open your post insights." onClick="{{p.viewsTap}}" style="position: absolute; left: 10px; bottom: 10px; height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: 999px; border: 0; background: rgba(18,37,90,0.66); color: #faf7f1; font: 650 12px Inter, sans-serif; cursor: pointer">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>
+<span>{{p.viewsShort}}</span>
+</button>
+</sc-if>
+<sc-if value="{{p.overlayPublic}}" hint-placeholder-val="{{true}}">
+<span aria-label="{{p.viewsAria}}" role="img" style="position: absolute; left: 10px; bottom: 10px; height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border-radius: 999px; background: rgba(18,37,90,0.66); color: #faf7f1; font: 650 12px Inter, sans-serif; pointer-events: none">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>
+<span aria-hidden="true">{{p.viewsShort}}</span>
+</span>
+</sc-if>
+</div>
+<button onClick="{{p.open}}" style="border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: 400 15px/1.5 Inter, sans-serif; color: #1b2430; white-space: pre-line">{{p.caption}}</button>
+</sc-if>
+
+<sc-if value="{{p.isText}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; background: #faf7f1; border: 1px solid #ece7dc; border-radius: 16px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 12px">
+<button onClick="{{p.open}}" style="border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: 400 17px/1.5 Inter, sans-serif; color: #1b2430; white-space: pre-line">{{p.caption}}</button>
+<sc-if value="{{p.overlayOwn}}" hint-placeholder-val="{{false}}">
+<button aria-label="{{p.viewsAria}}. Open your post insights." onClick="{{p.viewsTap}}" style="align-self: flex-start; height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px 0 7px; border-radius: 999px; border: 0; background: #ece7dc; color: #424d5a; font: 650 12px Inter, sans-serif; cursor: pointer">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>
+<span>{{p.viewsShort}}</span>
+</button>
+</sc-if>
+<sc-if value="{{p.overlayPublic}}" hint-placeholder-val="{{true}}">
+<span aria-label="{{p.viewsAria}}" role="img" style="align-self: flex-start; height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px 0 7px; border-radius: 999px; background: #ece7dc; color: #424d5a; font: 650 12px Inter, sans-serif">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>
+<span aria-hidden="true">{{p.viewsShort}}</span>
+</span>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{p.hasTags}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{p.tags}}" as="t" hint-placeholder-count="2">
+<button onClick="{{t.open}}" style="min-height: 30px; padding: 0 11px; border-radius: 999px; border: 0; background: #e5ede9; color: #1f5c50; font: 600 12px Inter, sans-serif; cursor: pointer">{{t.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+
+<div role="group" aria-label="Post actions" style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #ece7dc; margin: 0 -6px; padding-top: 2px">
+<button aria-label="Like" aria-pressed="{{p.liked}}" onClick="{{p.like}}" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; background: none; color: {{p.likeColor}}; font: 600 13px Inter, sans-serif; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="{{p.likeFill}}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"></path></svg>
+<span>{{p.likesLabel}}</span>
+</button>
+<button aria-label="Comment" onClick="{{p.comment}}" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; background: none; color: #424d5a; font: 600 13px Inter, sans-serif; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"></path></svg>
+<span>{{p.commentsLabel}}</span>
+</button>
+<button aria-label="Repost" aria-pressed="{{p.reposted}}" onClick="{{p.repost}}" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; background: none; color: {{p.repostColor}}; font: 600 13px Inter, sans-serif; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l3-3 3 3M13 18H7a2 2 0 0 1-2-2V6M22 15l-3 3-3-3M11 6h6a2 2 0 0 1 2 2v10"></path></svg>
+<span>{{p.repostsLabel}}</span>
+</button>
+<button aria-label="Share" onClick="{{p.share}}" style="width: 44px; height: 44px; display: inline-grid; place-items: center; border: 0; background: none; color: #424d5a; cursor: pointer; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 21.7a.5.5 0 0 0 .9 0L22 2.5a.5.5 0 0 0-.6-.6L2.3 8.6a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1zM21.9 2.1 11 13"></path></svg>
+</button>
+<button aria-label="Save" aria-pressed="{{p.saved}}" onClick="{{p.save}}" style="width: 44px; height: 44px; display: inline-grid; place-items: center; border: 0; background: none; color: {{p.saveColor}}; cursor: pointer; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="{{p.saveFill}}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+</button>
+</div>
+</article>
+</sc-if>
+
+<sc-if value="{{isPreview}}" hint-placeholder-val="{{false}}">
+<article aria-label="{{p.aria}}" style="position: relative; box-sizing: border-box; width: 100%; background: #ffffff; border: 1px solid #ece7dc; border-radius: 22px; overflow: hidden; box-shadow: 0 1px 2px rgb(23 47 112/.06),0 8px 24px -16px rgb(23 47 112/.25)">
+<sc-if value="{{p.hasMedia}}" hint-placeholder-val="{{true}}">
+<div style="position: relative; height: 200px; background: {{p.bg}}; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 50%; top: 12%; width: 44%; aspect-ratio: 1; border-radius: 50%; background: {{p.ca}}"></div>
+<div aria-hidden="true" style="position: absolute; left: 7%; bottom: 0; width: 62%; height: 40%; border-radius: 18px 18px 0 0; background: {{p.cb}}"></div>
+<sc-if value="{{p.isVideo}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 999px; background: rgba(18,37,90,0.6); display: grid; place-items: center">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="#faf7f1" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>
+</span>
+</sc-if>
+<sc-if value="{{p.showViews}}" hint-placeholder-val="{{true}}">
+<span aria-label="{{p.viewsAria}}" role="img" style="position: absolute; left: 8px; bottom: 8px; height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px 0 7px; border-radius: 999px; background: rgba(18,37,90,0.66); color: #faf7f1; font: 650 12px Inter, sans-serif">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>
+<span aria-hidden="true">{{p.viewsShort}}</span>
+</span>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{p.isText}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; height: 200px; box-sizing: border-box; background: #faf7f1; padding: 14px 14px 44px; overflow: hidden">
+<span style="display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; font: 400 15px/1.45 Inter, sans-serif; color: #1b2430; white-space: pre-line">{{p.caption}}</span>
+<sc-if value="{{p.showViews}}" hint-placeholder-val="{{true}}">
+<span aria-label="{{p.viewsAria}}" role="img" style="position: absolute; left: 8px; bottom: 8px; height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px 0 7px; border-radius: 999px; background: #ece7dc; color: #424d5a; font: 650 12px Inter, sans-serif">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg>
+<span aria-hidden="true">{{p.viewsShort}}</span>
+</span>
+</sc-if>
+</div>
+</sc-if>
+<div style="padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<span aria-hidden="true" style="width: 28px; height: 28px; flex: none; border-radius: 999px; background: {{p.avBg}}; color: {{p.avFg}}; display: grid; place-items: center; font: 800 11px Archivo, sans-serif">{{p.ini}}</span>
+<span style="font: 650 13px Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{p.name}}</span>
+<sc-if value="{{p.newCreator}}" hint-placeholder-val="{{false}}">
+<span style="flex: none; font: 600 10px Inter, sans-serif; color: #7a3a12; background: #fde6d3; border-radius: 999px; padding: 2px 6px">New</span>
+</sc-if>
+</div>
+<sc-if value="{{p.hasMedia}}" hint-placeholder-val="{{true}}">
+<span style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 400 13px/1.4 Inter, sans-serif; color: #333d4a; height: 36px">{{p.caption}}</span>
+</sc-if>
+<span style="font: 600 12px Inter, sans-serif; color: #1f5c50">{{p.firstTag}}</span>
+</div>
+<button aria-label="{{p.openAria}}" onClick="{{p.open}}" style="position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 22px"></button>
+</article>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"post":{"editor":null,"tsType":"object"},"variant":{"editor":"enum","options":["full","preview"],"default":"full"},"$preview":{"width":390,"height":540}}'>
+class Component extends DCLogic {
+  sample() {
+    const noop = () => {};
+    return {
+      isText: false, isPhoto: true, isVideo: false, hasMedia: true, ratio: '4 / 3',
+      isRepost: false, reposterName: '', openReposter: noop, suggested: false, reason: '', canFollow: false, followLabel: 'Follow', follow: noop,
+      name: 'Amara Okafor', handle: 'amaracooks', ini: 'AO', avBg: '#fde6d3', avFg: '#7a3a12',
+      relClique: true, relFollowing: false, relYou: false, newCreator: false,
+      time: '2h', caption: 'Sunday jollof, the smoky party kind. Full recipe is in the comments, and no, there are no shortcuts.',
+      hasTags: true, tags: [{ label: 'African cuisine', open: noop }, { label: 'Home cooking & recipes', open: noop }],
+      showViews: true, viewsShort: '1.2k', viewsAria: '1,248 views', own: false, notOwn: true,
+      likesLabel: '312', commentsLabel: '48', repostsLabel: '21',
+      liked: false, likeColor: '#424d5a', likeFill: 'none', reposted: false, repostColor: '#424d5a',
+      saved: false, saveColor: '#424d5a', saveFill: 'none', dur: '',
+      bg: '#f6b888', ca: '#94481a', cb: '#fde6d3',
+      like: noop, save: noop, repost: noop, comment: noop, share: noop, more: noop, open: noop, author: noop, viewsTap: noop
+    };
+  }
+  renderVals() {
+    const given = this.props.post;
+    const p = Object.assign({}, given || this.sample());
+    const variant = this.props.variant ?? 'full';
+    p.overlayOwn = !!(p.showViews && p.own);
+    p.overlayPublic = !!(p.showViews && !p.own);
+    p.firstTag = p.tags && p.tags.length ? p.tags[0].label : '';
+    p.aria = 'Post by ' + p.name;
+    p.authorAria = 'Open ' + p.name + '’s profile';
+    p.openAria = 'Open post by ' + p.name;
+    return {
+      p: p,
+      isFull: variant !== 'preview', isPreview: variant === 'preview',
+      pad: given ? '0px' : '16px', ground: given ? 'transparent' : '#faf7f1'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import { MemberArea } from './MemberArea'
 import { AppNotFound, CatchUpPage, CliquePage, ComposePage, DiscoverPage, FeedPage, MemberPage, PostPage, ProfilePage, SavedPage } from './pages'
 import { MySplitPage, RewardsReviewPage } from './split'
+import { ChampionsPage } from './champions'
 import { NoticesPage } from './governance'
 import { AdsManagePage } from './ads'
 import { ControlCenterPage, InsightsPage } from './insights'
@@ -9,10 +10,13 @@ import { GuideReplays, HelpPage } from './guide'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { ModerationQueuePage, ModerationAppealsPage, ModerationReportPage } from './moderation'
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
+import { MyFeedbackPage } from './quickFeedback'
 import { VideoTestPage } from './video'
 import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
 import { PostInsightsPage } from './postInsights'
 import { DiscoverSettingsPage } from './discoverSettings'
+import { MyInterestsRoute } from './myInterests'
+import { DiscoverSearchPage, DiscoverSeeAllPage, TopicPage, Ux13DiscoverRoute } from './discover13'
 import { WhatYouSharePage } from './makeYours'
 import { BoostPage } from './boost'
 import { FollowListPage } from './followLists'
@@ -32,6 +36,13 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
       <Route element={<MemberArea api={api} />}>
           <Route index element={<FeedPage />} />
           <Route path="discover" element={<DiscoverPage />} />
+          {/* SP-UX-002 v1.3 S4 (ux13_discover): See All, the one search and the topic pages; "not found" while off. */}
+          <Route path="discover/topics" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSeeAllPage what="topics" /></Ux13DiscoverRoute>} />
+          <Route path="discover/popular" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSeeAllPage what="popular" /></Ux13DiscoverRoute>} />
+          <Route path="discover/creators" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSeeAllPage what="creators" /></Ux13DiscoverRoute>} />
+          <Route path="discover/search" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><DiscoverSearchPage /></Ux13DiscoverRoute>} />
+          <Route path="topics/:interest" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><TopicPage /></Ux13DiscoverRoute>} />
+          <Route path="topics/:interest/:topic" element={<Ux13DiscoverRoute fallback={<AppNotFound />}><TopicPage /></Ux13DiscoverRoute>} />
           <Route path="new" element={<ComposePage />} />
           <Route path="post/:id" element={<PostPage />} />
           <Route path="post/:id/insights" element={<PostInsightsPage />} />
@@ -42,6 +53,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="saved" element={<SavedPage />} />
           <Route path="split" element={<MySplitPage />} />
           <Route path="split/review" element={<RewardsReviewPage />} />
+          {/* SP-UX-002 v1.3 S7: Community Champions, only while community_champions is on (not found otherwise). */}
+          <Route path="split/champions" element={<ChampionsPage />} />
           <Route path="catch-up/:username" element={<CatchUpPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="insights" element={<InsightsPage />} />
@@ -59,6 +72,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="settings/privacy" element={<PrivacySettingsPage />} />
           <Route path="settings/discover" element={<DiscoverSettingsPage />} />
+          <Route path="interests" element={<MyInterestsRoute />} />
           {/* SP-MVP-EXT-001 (08 revision 3, screen 13a): only linked while creator_profiles and the preference switches are on. */}
           <Route path="settings/sharing" element={<WhatYouSharePage />} />
           {/* A stub for now: the Boost package builds this page. */}
@@ -68,6 +82,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="video-test" element={<VideoTestPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="feedback" element={<FeedbackPage />} />
+          <Route path="feedback/mine" element={<MyFeedbackPage />} />
           <Route path="feedback/inbox" element={<FeedbackInboxPage />} />
           <Route path="feedback/inbox/:id" element={<FeedbackEntryPage />} />
           <Route path="*" element={<AppNotFound />} />
