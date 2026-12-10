@@ -245,6 +245,12 @@ function RowSkeleton({ label, item }: { label: string; item: string }) {
   )
 }
 
+/** The same card on Home's desktop rail (baseline d01), while ux13_my_interests is on. */
+export function HomeInterestsRailCard() {
+  const { myInterests } = useUx13Discover()
+  return myInterests ? <MyInterestsRailCard /> : null
+}
+
 /** The desktop rail's My Interests card on Discover (baseline d03): a few of the member's interests and the way in. */
 function MyInterestsRailCard() {
   const api = useAppApi()
