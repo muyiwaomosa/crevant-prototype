@@ -33,6 +33,14 @@
       "migration": "20270126300000_ux13_topics_interests.sql",
       "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.searchAll returns null when missing (the search says No results). Tests: src/app/api/ux13Topics.test.ts."
     },
+    "app_champions": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off). champions returns null when missing (or not_available), so My Split shows no Champions entry and /app/split/champions is not found. Tests: src/app/champions.test.tsx."
+    },
+    "app_champions_set_show": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off); only called from the Champions page, which needs app_champions. setShowInChampions throws not_available when missing. Tests: src/app/champions.test.tsx."
+    },
     "app_post_topics": {
       "migration": "20270126000000_ux13_groundwork.sql",
       "note": "SP-UX-002 v1.3 S1, behind ux13_post_layout (off). postTopics returns {} when missing, so posts show no tags. Tests: src/app/api.postTopics.test.ts."

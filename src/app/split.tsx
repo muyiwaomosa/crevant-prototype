@@ -13,6 +13,7 @@ import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, RE
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
 import { SUPPORTER_RETIRED_LINE, ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
+import { ChampionsEntry } from './champions'
 import { ReferralVisibilityCard } from './education'
 import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
@@ -199,6 +200,8 @@ export function MySplitPage() {
           </section>
           {/* SP-UX-002 v1.3 (ux13_feedback): the member's own feedback; nothing while the switch is off. */}
           <MyFeedbackEntry />
+          {/* SP-UX-002 v1.3 S7 (m06): the Community Champions entry, below the rest of My Split, while community_champions is on. */}
+          <ChampionsEntry />
           <Disclosure />
           <FounderReviewLink />
         </div>

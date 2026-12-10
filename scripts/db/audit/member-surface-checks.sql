@@ -533,6 +533,11 @@ begin
     expected := expected || array['public.app_founder_feedback_recognise(uuid,text)', 'public.app_founder_feedback_recognition_reverse(uuid,text)',
                                   'public.app_my_feedback_recognition()'];
   end if;
+  -- SP-UX-002 v1.3 Community Champions (20270126500000): the ranking (the only read path to the totals, P1) and the
+  -- member's own opt-in, both refused while community_champions is off; tested in 830.
+  if to_regprocedure('public.app_champions(text)') is not null then
+    expected := expected || array['public.app_champions(text)', 'public.app_champions_set_show(boolean)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
