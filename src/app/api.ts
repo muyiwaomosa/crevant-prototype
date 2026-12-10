@@ -1917,6 +1917,8 @@ export function shortTextProblem(raw: string, max: number, what: string): string
 
 /** An error the database (or the app) explains with a known code. */
 export class AppApiError extends Error {
+  /** The database's SQLSTATE for an otherwise unknown error (diagnostics only; never shown as text). */
+  sqlstate?: string
   constructor(public code: string) {
     super(code)
     this.name = 'AppApiError'
@@ -2129,7 +2131,9 @@ export function toAppError(err: PgError): AppApiError {
   if (/profiles_username_(format|not_reserved)/.test(text)) return new AppApiError('username_invalid')
   if (/profiles_display_name_valid/.test(text)) return new AppApiError('display_name_invalid')
   if (/fetch|network/i.test(msg)) return new AppApiError('network')
-  return new AppApiError('unknown')
+  const unknown = new AppApiError('unknown')
+  if (err.code && /^[0-9A-Z]{5}$/.test(err.code)) unknown.sqlstate = err.code
+  return unknown
 }
 
 type PostRow = {

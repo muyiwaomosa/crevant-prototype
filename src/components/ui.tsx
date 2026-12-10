@@ -385,10 +385,13 @@ export function Sheet({
   description,
   children,
   footer,
+  testId = 'sheet',
 }: {
   open: boolean
   onClose: () => void
   title: string
+  /** The dialog's data-testid ("sheet" unless a caller names it). */
+  testId?: string
   /** One line under the title, announced as the dialog's description. */
   description?: ReactNode
   children: ReactNode
@@ -451,7 +454,7 @@ export function Sheet({
         aria-label={title}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        data-testid="sheet"
+        data-testid={testId}
         className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-card outline-none motion-safe:animate-sheet desk:w-[440px] desk:rounded-card"
       >
         {/* The handle area: the grabber and the title row drag the sheet down on phones (no page scroll while dragging). */}

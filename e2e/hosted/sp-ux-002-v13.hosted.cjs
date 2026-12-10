@@ -240,10 +240,20 @@ async function closeMoments(page) {
 }
 async function openHome(page) {
   await page.goto(appUrl('/app'))
-  await page.locator('[data-testid="home-feed"][data-loaded="true"]').waitFor()
+  await homeLoaded(page)
   await sleep(800)
   await closeMoments(page)
   await page.evaluate(() => window.scrollTo(0, 0))
+}
+// Home loaded, or the app's error note: then the failure names the SQLSTATE the note carries (an attribute the app
+// sets for unknown errors; no response is read here).
+async function homeLoaded(page) {
+  const loaded = page.locator('[data-testid="home-feed"][data-loaded="true"]')
+  const note = page.locator('main [data-testid="error-note"]')
+  await loaded.or(note).first().waitFor()
+  if (await loaded.count()) return
+  const code = await note.first().getAttribute('data-error-code').catch(() => null)
+  throw new Error(`Home showed "Something went wrong" (error code ${code || 'not given'})`)
 }
 // Home as shown: every post in order, with its author, whether it is a labelled suggestion (and its label), in the
 // unseen Clique block, or a repost.
@@ -482,13 +492,18 @@ async function established(browser, vp) {
       await eye.waitFor()
       const number = /\d/.test(flat(await eye.innerText()))
       await eye.click()
-      await page.waitForURL(/\/app\/post\/[0-9a-f-]+\/insights$/)
-      await page.getByTestId('post-insights').waitFor()
-      const how = page.getByTestId('how-we-count').or(page.getByTestId('total-views-note'))
-      const explained = await visible(how)
-      const words = explained ? flat(await how.first().innerText()) : ''
-      notes.push(`eye ${number ? 'with a number' : 'without a number (under 5 views)'} opens Post insights; how the count works: ${words.slice(0, 160) || 'not shown'}`)
-      return explained && /view/i.test(words)
+      // The prototype: a sheet that explains the public number, then Open Insights.
+      const sheet = page.getByTestId('views-sheet')
+      const explained = await visible(sheet)
+      const words = explained ? flat(await sheet.getByTestId('views-explained').innerText()) : ''
+      if (explained) await step(page, vp, 'J10', 'sheet')
+      let insights = false
+      if (explained) {
+        await sheet.getByRole('link', { name: 'Open Insights' }).or(sheet.getByRole('button', { name: 'Open Insights' })).first().click()
+        insights = await page.waitForURL(/\/app\/post\/[0-9a-f-]+\/insights$/).then(() => page.getByTestId('post-insights').waitFor()).then(() => true, () => false)
+      }
+      notes.push(`eye ${number ? 'with a number' : 'without a number (under 5 viewers)'}: the sheet explains "${words.slice(0, 120) || 'not shown'}"; Open Insights opens Post insights ${insights}`)
+      return explained && /counts each member once/.test(words) && /never shows who viewed/.test(words) && insights
     })
 
     // J4: Profile › Settings › My Interests › Back.
@@ -558,7 +573,8 @@ async function established(browser, vp) {
       }
       const format = flat(await page.getByTestId('composer-format').innerText())
       const add = async (q, label) => {
-        await page.getByRole('button', { name: '+ Add topic' }).click()
+        // The list stays open after a pick, as in the prototype: open it only when it is closed.
+        if (!(await page.getByTestId('topic-options').count())) await page.getByRole('button', { name: '+ Add topic' }).click()
         await page.getByPlaceholder('Find a topic, like Football (Soccer) or Gospel').fill(q)
         await page.getByTestId('topic-options').getByRole('button', { name: new RegExp(`^${label.replace(/[()&]/g, '\\$&')}`) }).first().click()
       }
@@ -579,7 +595,7 @@ async function established(browser, vp) {
       // Publish.
       await page.getByTestId('composer-bar').getByRole('button', { name: 'Publish' }).click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
-      await page.locator('[data-testid="home-feed"][data-loaded="true"]').waitFor()
+      await homeLoaded(page)
       const top = (await homeRows(page))[0]
       const onTop = !!top && /Acceptance Ama/.test(top.author)
       await page.getByRole('button', { name: 'View post' }).click()
@@ -700,21 +716,30 @@ async function coldStart(browser, vp) {
       const who = rows[0].author
       await page.locator('[data-testid="home-feed"] article[data-testid="post"]').first().getByTestId('suggestion-label').getByRole('button', { name: /^Follow / }).click()
       await closeMoments(page)
+      // After one follow, Home has their posts first. With fewer than 4 relationship rows it is still a cold start: the
+      // line asks for a few more follows and the suggestions stay below, under their divider. With 4 or more, suggestions
+      // mix in (at most 1 in 5, no divider, no line). Either way their first post comes before any suggestion.
       let moved = false
       let line2 = ''
-      for (let i = 0; i < 40 && !moved; i++) {
-        await sleep(500)
+      let mode = ''
+      for (let i = 0; i < 20 && !moved; i++) {
+        await sleep(750)
         await closeMoments(page)
         const now = await homeRows(page)
-        line2 = flat(await welcome.innerText().catch(() => ''))
+        line2 = (await welcome.count()) ? flat(await welcome.innerText()) : ''
         const firstSuggestion = now.findIndex((r) => r.suggestion)
-        const theirs = now.map((r, j) => (r.author === who && !r.suggestion ? j : -1)).filter((j) => j >= 0)
-        moved = theirs.length > 0 && (firstSuggestion === -1 || theirs.every((j) => j < firstSuggestion))
+        const firstTheirs = now.findIndex((r) => r.author === who && !r.suggestion)
+        const before = firstTheirs === 0 || (firstTheirs > 0 && (firstSuggestion === -1 || firstTheirs < firstSuggestion))
+        const cold = /^Follow a few more creators/.test(line2) && now.slice(0, Math.max(firstSuggestion, 0)).every((r) => !r.suggestion)
+        const shares = now.map((r) => r.suggestion)
+        const mixed = !line2 && now.every((r) => !r.divider) && shares.every((x, j) => !x || !shares.slice(Math.max(0, j - 4), j).some(Boolean))
+        mode = cold ? 'cold start (few follows)' : mixed ? 'mixed (4 or more relationship rows)' : 'neither'
+        moved = before && (cold || mixed)
       }
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'afterFollow')
-      notes.push(`followed ${who}: their posts above the suggestions ${moved}; the line now "${line2.slice(0, 70)}"`)
-      return /^Welcome to Splitpost\./.test(line) && hint && picked && moved && /^Follow a few more creators/.test(line2)
+      notes.push(`followed ${who}: their first post before any suggestion, ${mode} ${moved}; the line now "${line2.slice(0, 70)}"`)
+      return /^Welcome to Splitpost\./.test(line) && hint && picked && moved
     })
   } finally {
     await ctx.close()
