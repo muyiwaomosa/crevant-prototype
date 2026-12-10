@@ -7,6 +7,8 @@ The founder formally approved all seven items of the [final approval pack](06-FI
 | # | Deliverable | Where |
 |---|---|---|
 | | **Final approval pack**, formally approved (start here) | [06-FINAL-APPROVAL-PACK.md](06-FINAL-APPROVAL-PACK.md) |
+| | **Founder acceptance pack and Staging review instructions** (Dec 10) | [12-FOUNDER-ACCEPTANCE-PACK.md](12-FOUNDER-ACCEPTANCE-PACK.md) |
+| | Combined Releases 1 and 2: Production readiness | [11-PRODUCTION-RELEASE-PLAN.md §6](11-PRODUCTION-RELEASE-PLAN.md) |
 | | Requirements traceability and acceptance criteria | [07-TRACEABILITY.md](07-TRACEABILITY.md) |
 | | Development authorization request (for after Gate 4) | [08-DEVELOPMENT-AUTHORIZATION-REQUEST.md](08-DEVELOPMENT-AUTHORIZATION-REQUEST.md) |
 | | Visual acceptance baseline (versioned evidence) | [baseline/](baseline/README.md) |

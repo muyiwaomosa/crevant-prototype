@@ -70,18 +70,18 @@ The founder asked for Releases 1 and 2 to be combined, with December 14 to 15 as
 
 | Condition | Status on December 10 | Evidence |
 |---|---|---|
-| Staging deployment of the full v1.3 code | Done | PR 278 merged to `staging`; deploy-db-staging apply run 48553166398 and check run 48555044526 |
+| Staging deployment of the full v1.3 code | Done | PRs 278 to 281 merged to `staging`; deploy-db-staging apply run 48553166398 and check run 48555044526 |
 | Founder Staging SQL (activation, review seed) | Done, accepted by the founder | 01 and 02 results, Dec 10 |
-| Twelve hosted journeys, mobile and desktop | In progress | staging-acceptance run 48573195017 (suite ux13) |
-| Visual comparison against the approved baseline | Follows the hosted run | `scripts/ux13-visual-compare.mjs` report, kept privately |
+| Twelve hosted journeys, mobile and desktop | **Done**: all twelve pass at both sizes in run 48599165960 (journey 7's photo step skipped, photos are off on Staging) | 12-FOUNDER-ACCEPTANCE-PACK.md §3 and §7 |
+| Visual comparison against the approved baseline | Done, 17 of 17 screens; no material deviation open; remaining differences listed for the founder | 12-FOUNDER-ACCEPTANCE-PACK.md §4; side by side images kept privately |
 | Community Champions technical acceptance | **Closed** by the founder on Dec 10 | `830_ux13_champions.sql` (P1 to P7: opt-out, block both ways, deletion, no gaps, stale data, no-store) and the isolated evidence run (80 checks); screenshots kept privately |
-| Founder acceptance session on Staging | Pending | 10-STAGING-READINESS.md §4 |
+| Founder acceptance session on Staging | Pending, next step | 12-FOUNDER-ACCEPTANCE-PACK.md §2 |
 | Gate 4 closed (opening posts, acceptance, G4-12 registration) | Pending, Dec 10 to 11 | Gate 4 has priority; nothing here touches member Production |
 | One full stable pilot day on Production | Pilot starts Dec 12; first full day Dec 13 | Production monitoring |
 | CI green on the pull request to `main` | At deployment | Required checks unchanged |
 | Founder's explicit Production authorization | Pending | One consolidated request (§4) |
 
-If the hosted journeys and the founder's session pass, every technical condition is met by December 11, and the remaining conditions are time-based (Gate 4 and one stable pilot day). **December 14 is achievable for the deployment, with December 15 as the fallback.**
+With the hosted journeys and visual comparison done, the only technical condition left is the founder's session. If it passes, every technical condition is met by December 11, and the remaining conditions are time-based (Gate 4 and one stable pilot day). **December 14 is achievable for the deployment, with December 15 as the fallback.**
 
 ### 6.2 What can be released when
 
