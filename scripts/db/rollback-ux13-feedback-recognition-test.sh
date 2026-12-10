@@ -9,8 +9,8 @@ SQL=scripts/db/staging-rollback-ux13-feedback-recognition.sql
 PHRASE='REMOVE STAGING UX13 FEEDBACK RECOGNITION'
 V=20270126400000
 PRESENT="to_regprocedure('public.app_my_feedback_recognition()') is not null and to_regclass('sim.recognition_events') is not null"
-NEXT_SQL=scripts/db/staging-rollback-ux13-groundwork.sql
-NEXT_LABEL='the UX13 groundwork'
+NEXT_SQL=scripts/db/staging-rollback-ux13-topics-interests.sql
+NEXT_LABEL='the UX13 topics and interests'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 USER_SQL="insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('00000000-0000-4000-8000-0000d1810099', 'ux13-s6-rollback@example.test', now(), '{}');"

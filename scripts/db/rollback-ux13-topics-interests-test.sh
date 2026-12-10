@@ -10,8 +10,8 @@ SQL=scripts/db/staging-rollback-ux13-topics-interests.sql
 PHRASE='REMOVE STAGING UX13 TOPICS INTERESTS'
 V=20270126300000
 PRESENT="to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer)') is not null and to_regclass('social.member_interest_settings') is not null"
-NEXT_SQL=scripts/db/staging-rollback-ux13-groundwork.sql
-NEXT_LABEL='the UX13 groundwork'
+NEXT_SQL=scripts/db/staging-rollback-ux13-home-measurement.sql
+NEXT_LABEL='the UX13 Home measurement'
 . scripts/db/rollback-ext-lib.sh
 USER_SQL="insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('00000000-0000-4000-8000-0000d1400099', 'ux13s4-rollback@example.test', now(), '{}');"
 common_refusals

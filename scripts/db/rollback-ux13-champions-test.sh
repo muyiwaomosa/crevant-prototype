@@ -9,8 +9,8 @@ SQL=scripts/db/staging-rollback-ux13-champions.sql
 PHRASE='REMOVE STAGING UX13 CHAMPIONS'
 V=20270126500000
 PRESENT="to_regprocedure('public.app_champions(text)') is not null and to_regclass('sim.champions_totals') is not null"
-NEXT_SQL=scripts/db/staging-rollback-ux13-groundwork.sql
-NEXT_LABEL='the UX13 groundwork'
+NEXT_SQL=scripts/db/staging-rollback-ux13-feedback-recognition.sql
+NEXT_LABEL='the UX13 feedback recognition'
 . scripts/db/rollback-ext-lib.sh
 USER_SQL="insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('00000000-0000-4000-8000-0000d1370099', 'ux13c-rollback@example.test', now(), '{}');"
 common_refusals
