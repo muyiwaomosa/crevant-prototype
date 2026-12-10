@@ -6,8 +6,8 @@ import { discoverPeopleCardsOf, type DiscoverPersonCard, type Post } from './api
 import type { CatalogInterest, CreatorCohort, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatar, PostItem, profilePath, useLoad } from './components'
-import { BackButton, useUrlParamSetter } from './navigation'
-import { loadFeatures, peekFeatures, useFeaturesState } from './onboarding'
+import { BackButton, useKeptScrollX, useListCacheKey, useUrlParamSetter } from './navigation'
+import { loadFeatures, peekFeatures } from './onboarding'
 import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
 import { railShowsCreators } from './ux13Layout'
@@ -36,20 +36,31 @@ export function useUx13Discover(): { discover: boolean; myInterests: boolean; lo
 
 /** Renders the page only while ux13_discover is on; otherwise the app's own "not found" (as before). */
 export function Ux13DiscoverRoute({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
-  const features = useFeaturesState()
-  if (features === undefined) return null
-  return <>{features?.ux13Discover === true ? children : fallback}</>
+  // Read synchronously once loaded, so a page coming back (Back) renders in its first frame.
+  const { discover, loaded } = useUx13Discover()
+  if (!loaded) return null
+  return <>{discover ? children : fallback}</>
 }
 
 const TINTS = ['bg-brand-50 text-brand-700', 'bg-sp-secondary-tint text-sp-secondary-text', 'bg-spark-50 text-spark-700', 'bg-ink-50 text-ink-700']
 const interestPath = (i: { id: string }) => `/app/topics/${encodeURIComponent(i.id)}`
 
+/**
+ * The list cache (ux13_navigation only, src/app/loadCache.ts) keeps each answer for the way back, so Back shows the
+ * page at once and the kept scroll position can be restored (AC-2.2-1). Without the switch, nothing is cached.
+ */
+const CACHE = 'ux13discover'
+
 function useCatalog() {
   const api = useAppApi()
-  return useLoad(async () => {
-    const c = (await api.ux13Topics?.topicCatalog()) ?? null
-    return c?.available ? c : null
-  }, [api])
+  return useLoad(
+    async () => {
+      const c = (await api.ux13Topics?.topicCatalog()) ?? null
+      return c?.available ? c : null
+    },
+    [api],
+    { cacheKey: useListCacheKey(`${CACHE}:catalog`) },
+  )
 }
 
 function SectionHead({ title, to }: { title: string; to: string }) {
@@ -183,8 +194,10 @@ function CreatorRow({ person, topic, source, onChange }: { person: { id: string;
 }
 
 function Scroller({ children, label }: { children: ReactNode; label: string }) {
+  // Back returns each row to where it was scrolled (ux13_navigation).
+  const ref = useKeptScrollX<HTMLDivElement>(label)
   return (
-    <div role="group" aria-label={label} className="-mx-4 flex flex-none snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 scroll-px-4">
+    <div ref={ref} role="group" aria-label={label} className="-mx-4 flex flex-none snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 scroll-px-4">
       {children}
     </div>
   )
@@ -195,6 +208,39 @@ function PostsSkeleton() {
     <div className="flex flex-col gap-3 py-3" aria-label="Loading posts" role="status">
       <div className="h-[300px] animate-pulse rounded-[22px] bg-ink-100" />
       <div className="h-[200px] animate-pulse rounded-[22px] bg-ink-100" />
+    </div>
+  )
+}
+
+/** The same loading pattern for the topics grid (See All Topics). */
+function TopicsSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-2.5 py-3.5" aria-label="Loading topics" role="status">
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <div key={n} className="h-[92px] animate-pulse rounded-[18px] bg-ink-100" />
+      ))}
+    </div>
+  )
+}
+
+/** The same loading pattern for the creators list (See All Creators). */
+function CreatorsSkeleton() {
+  return (
+    <div className="flex flex-col gap-2.5 py-3" aria-label="Loading creators" role="status">
+      {[0, 1, 2, 3].map((n) => (
+        <div key={n} className="h-[56px] animate-pulse rounded-[18px] bg-ink-100" />
+      ))}
+    </div>
+  )
+}
+
+/** The same loading pattern for a Discover row, shaped like the row it stands for. */
+function RowSkeleton({ label, item }: { label: string; item: string }) {
+  return (
+    <div className="-mx-4 flex flex-none gap-2.5 overflow-hidden px-4 pb-1" aria-label={label} role="status">
+      {[0, 1, 2].map((n) => (
+        <div key={n} className={clsx('flex-none animate-pulse bg-ink-100', item)} />
+      ))}
     </div>
   )
 }
@@ -296,8 +342,8 @@ export function Discover13Page() {
   const navigate = useNavigate()
   const { myInterests } = useUx13Discover()
   const catalog = useCatalog()
-  const popular = useLoad(async () => (await api.ux13Topics?.popularPosts(null, 10)) ?? [], [api])
-  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 10), [api])
+  const popular = useLoad(async () => (await api.ux13Topics?.popularPosts(null, 10)) ?? [], [api], { cacheKey: useListCacheKey(`${CACHE}:popular-row`) })
+  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 10), [api], { cacheKey: useListCacheKey(`${CACHE}:creators-row`) })
   return (
     <section aria-label="Discover" className="flex flex-col" data-testid="discover13">
       {myInterests && <MyInterestsRailCard />}
@@ -325,6 +371,7 @@ export function Discover13Page() {
         )}
       </div>
       <SectionHead title="Explore Topics" to="/app/discover/topics" />
+      {catalog.loading && !catalog.data && <RowSkeleton label="Loading topics" item="h-[84px] w-[140px] rounded-[18px]" />}
       {catalog.data && (
         <Scroller label="Explore Topics">
           {catalog.data.interests.map((i, n) => (
@@ -334,6 +381,7 @@ export function Discover13Page() {
       )}
       {catalog.error !== null && <ErrorNote error={catalog.error} />}
       <SectionHead title="Popular Posts" to="/app/discover/popular" />
+      {popular.loading && !popular.data && <RowSkeleton label="Loading posts" item="h-[300px] w-[236px] rounded-[22px]" />}
       {popular.data && (
         <Scroller label="Popular Posts">
           {popular.data.map((p) => (
@@ -345,6 +393,7 @@ export function Discover13Page() {
       )}
       {popular.error !== null && <ErrorNote error={popular.error} />}
       <SectionHead title="Creators to Discover" to="/app/discover/creators" />
+      {creators.loading && !creators.data && <RowSkeleton label="Loading creators" item="h-[228px] w-[152px] rounded-[22px]" />}
       {creators.data && (
         <Scroller label="Creators to Discover">
           {creators.data.map((c) => (
@@ -393,6 +442,7 @@ export function DiscoverSeeAllPage({ what }: { what: 'topics' | 'popular' | 'cre
 function AllTopics() {
   const catalog = useCatalog()
   if (catalog.error !== null) return <ErrorNote error={catalog.error} />
+  if (catalog.loading && !catalog.data) return <TopicsSkeleton />
   return (
     <div className="grid grid-cols-2 gap-2.5 py-3.5">
       {catalog.data?.interests.map((i, n) => (
@@ -408,7 +458,7 @@ function AllPopular() {
   const { params, set } = useUrlParamSetter()
   const raw = params.get('kind')
   const kind = POPULAR_FILTERS.some(([k]) => k === raw) ? (raw as PopularKind) : null
-  const list = useLoad(async () => (await api.ux13Topics?.popularPosts(kind, 30)) ?? [], [api, kind])
+  const list = useLoad(async () => (await api.ux13Topics?.popularPosts(kind, 30)) ?? [], [api, kind], { cacheKey: useListCacheKey(`${CACHE}:popular:${kind ?? 'all'}`) })
   return (
     <>
       <div role="group" aria-label="Filter posts" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-3">
@@ -455,7 +505,7 @@ function AllCreators() {
   const { params, set } = useUrlParamSetter()
   const raw = params.get('creators')
   const cohort = CREATOR_FILTERS.some(([k]) => k === raw) ? (raw as CreatorCohort) : null
-  const list = useLoad(() => loadCreators(api, cohort), [api, cohort])
+  const list = useLoad(() => loadCreators(api, cohort), [api, cohort], { cacheKey: useListCacheKey(`${CACHE}:creators:${cohort ?? 'all'}`) })
   return (
     <>
     <div role="group" aria-label="Filter creators" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-3">
@@ -477,6 +527,7 @@ function AllCreators() {
       ))}
     </div>
     {list.error !== null && <ErrorNote error={list.error} />}
+    {list.loading && !list.data && list.error === null && <CreatorsSkeleton />}
     <div className="flex flex-col py-1.5">
       {list.data?.map((c) => (
         <CreatorRow
@@ -499,7 +550,6 @@ export function DiscoverSearchPage() {
   const inputId = useId()
   const urlQuery = params.get('q') ?? ''
   const [query, setQuery] = useState(urlQuery)
-  const [creators, setCreators] = useState<SearchCreator[] | null>(null)
   const catalog = useCatalog()
   const q = urlQuery.trim()
   useEffect(() => setQuery(urlQuery), [urlQuery])
@@ -514,9 +564,14 @@ export function DiscoverSearchPage() {
     }, 300)
     return () => clearTimeout(t)
   }, [query, urlQuery, params, setParams])
-  const results = useLoad(async () => (q.length >= 2 ? ((await api.ux13Topics?.searchAll(q)) ?? null) : null), [api, q])
-  useEffect(() => setCreators(results.data?.creators ?? null), [results.data])
+  const results = useLoad(async () => (q.length >= 2 ? ((await api.ux13Topics?.searchAll(q)) ?? null) : null), [api, q], {
+    cacheKey: useListCacheKey(q.length >= 2 ? `${CACHE}:search:${q}` : null),
+  })
   const data = results.data
+  const creators: SearchCreator[] | null = data?.creators ?? null
+  // A follow is kept with the results (and their cached copy, so Back shows it too).
+  const setFollowing = (id: string, following: boolean) =>
+    results.setData((d) => (d ? { ...d, creators: d.creators.map((x) => (x.id === id ? { ...x, followedByMe: following } : x)) } : d))
   const none = !!data && data.creators.length === 0 && data.topics.length === 0 && data.posts.length === 0
   const suggestions = (catalog.data?.interests ?? []).slice(0, 5).map((i) => i.label)
   return (
@@ -564,7 +619,7 @@ export function DiscoverSearchPage() {
               <h2 className="pb-1 pt-4 font-display text-subhead font-extrabold text-brand-900">Creators</h2>
               <div className="flex flex-col">
                 {creators.map((c) => (
-                  <CreatorRow key={c.id} person={c} topic={null} source="search" onChange={(following) => setCreators((xs) => xs?.map((x) => (x.id === c.id ? { ...x, followedByMe: following } : x)) ?? null)} />
+                  <CreatorRow key={c.id} person={c} topic={null} source="search" onChange={(following) => setFollowing(c.id, following)} />
                 ))}
               </div>
             </>
@@ -627,34 +682,28 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
   const topic = topicId ? interest.topics.find((t) => t.id === topicId) ?? null : null
   const node = topic?.id ?? interest.id
   const title = topic?.label ?? interest.label
-  const [posts, setPosts] = useState<Post[] | null>(null)
-  const [more, setMore] = useState(false)
-  const [error, setError] = useState<unknown>(null)
+  // Kept in the list cache with the pages already shown (ux13_navigation), so Back returns to the same list.
+  const list = useLoad(
+    async (): Promise<{ posts: Post[]; more: boolean }> => {
+      const xs = (await api.ux13Topics?.topicPosts(node)) ?? []
+      return { posts: xs, more: xs.length >= 20 }
+    },
+    [api, node],
+    { cacheKey: useListCacheKey(`${CACHE}:topic:${node}`) },
+  )
+  const posts = list.data?.posts ?? null
+  const more = list.data?.more ?? false
+  const [moreError, setMoreError] = useState<unknown>(null)
+  const error = list.error ?? moreError
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    let live = true
-    api.ux13Topics
-      ?.topicPosts(node)
-      .then((xs) => {
-        if (!live) return
-        setPosts(xs ?? [])
-        setMore((xs ?? []).length >= 20)
-      })
-      .catch((e) => live && setError(e))
-    if (!api.ux13Topics) setPosts([])
-    return () => {
-      live = false
-    }
-  }, [api, node])
   async function loadMore() {
     if (!posts || busy || !api.ux13Topics) return
     setBusy(true)
     try {
       const next = (await api.ux13Topics.topicPosts(node, posts[posts.length - 1] ?? null)) ?? []
-      setPosts([...posts, ...next])
-      setMore(next.length >= 20)
+      list.setData({ posts: [...posts, ...next], more: next.length >= 20 })
     } catch (e) {
-      setError(e)
+      setMoreError(e)
     } finally {
       setBusy(false)
     }
