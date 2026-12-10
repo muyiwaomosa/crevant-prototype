@@ -8,7 +8,7 @@ import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, useToast, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
-import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
+import { AppApiError, LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
 import { useAppApi, useMaybeAppApi } from './AppApiContext'
 import { cacheKeyOf, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
 import { useTrackView } from './ViewTracker'
@@ -190,7 +190,13 @@ export function When({ iso }: { iso: string }) {
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
-  return <Message tone="error">{messageFor(error)}</Message>
+  // An unknown error keeps the database's SQLSTATE as an attribute only (for diagnosis; the text stays the same).
+  const sqlstate = error instanceof AppApiError ? error.sqlstate : undefined
+  return (
+    <div className="contents" data-testid="error-note" data-error-code={sqlstate}>
+      <Message tone="error">{messageFor(error)}</Message>
+    </div>
+  )
 }
 
 /**

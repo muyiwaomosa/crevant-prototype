@@ -2263,6 +2263,11 @@ describe('data layer helpers', () => {
     expect(toAppError({ code: '23514', message: 'new row violates check constraint "posts_body_valid"' }).code).toBe('posts_body_valid')
     expect(toAppError({ message: 'a stack trace mentioning empty things' }).code).toBe('unknown')
     expect(toAppError({ message: 'TypeError: Failed to fetch' }).code).toBe('network')
+    // An unknown error keeps only the SQLSTATE, for diagnosis (the message stays generic).
+    const timeout = toAppError({ code: '57014', message: 'canceling statement due to statement timeout' })
+    expect([timeout.code, timeout.sqlstate]).toEqual(['unknown', '57014'])
+    expect(messageFor(timeout)).toBe('Something went wrong. Please try again.')
+    expect(toAppError({ code: 'PGRST301', message: 'x' }).sqlstate).toBeUndefined()
     expect(messageFor(new AppApiError('clique_full'))).toMatch(/full for now/)
     expect(messageFor(new Error('relation "social.posts" does not exist'))).toBe('Something went wrong. Please try again.')
   })
