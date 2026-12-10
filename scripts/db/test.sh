@@ -173,4 +173,6 @@ scripts/db/staging-v13-founder-test.sh
 # the acceptance passes with and without policy requirements, leaves nothing behind, and refuses member Production.
 scripts/db/staging-loyalty-acceptance-test.sh
 scripts/db/staging-acceptance-test.sh
+# The SP-UX-002 v1.3 hosted acceptance accounts (suite ux13): readiness refusals, the seed, and the existing removal.
+scripts/db/staging-acceptance-ux13-test.sh
 echo "Database checks passed"

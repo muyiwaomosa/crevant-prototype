@@ -438,7 +438,8 @@ rm -rf "$adir"
 # the staging acceptance helpers (scripts/db/staging-acceptance/accounts-lib.sql,
 # pg_temp.sa_gate), used by the SP-ACT-001 acceptance and the referral auto-confirm
 # acceptance (both always rolled back) and the hosted browser test accounts
-# (committed only once the gate is as it began). The guard after next pins them to it.
+# (committed only once the gate is as it began), and the SP-UX-002 v1.3 hosted acceptance accounts
+# (scripts/db/staging-acceptance-ux13-accounts.sql, the same pattern). The guard after next pins them to it.
 guard "no workflow or non-test script opens external member access" \
   "[ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" .github scripts supabase/migrations supabase/tests supabase/tests-members | grep -vxE 'scripts/db/(local-open-launch-gate\\.sh|rollback-member-launch-gate-test\\.sh|members-workflow-test\\.sh|staging-review-fixture-test\\.sh|staging-review-fixture\\.sql|staging-acceptance/accounts-lib\\.sql)' )\" ]"
 guard "the staging review fixture opens the gate only in fx_grant, closes it there, and checks it before commit" \
@@ -452,8 +453,8 @@ sa_gate_pinned() {
   awk '/create function pg_temp.sa_gate/{g=1} /create function pg_temp.sa_grant/{g=0} g && /set_external_access/{n++} END{exit n!=2}' $f || return 1
   # Its only callers, each checking before its end that the gate is as it began and its switches came in pairs.
   [ "$(grep -rlE 'accounts-lib\.sql' scripts .github --include='*.sql' --include='*.sh' --include='*.yml' | grep -vxE "$f|scripts/db/test-guards\.sh" | sort | tr '\n' ' ')" \
-    = 'scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance/referral-auto-confirm.sql scripts/db/staging-acceptance/sp-act-001.sql ' ] || return 1
-  for c in scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-acceptance/referral-auto-confirm.sql; do
+    = 'scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance-ux13-accounts.sql scripts/db/staging-acceptance/referral-auto-confirm.sql scripts/db/staging-acceptance/sp-act-001.sql ' ] || return 1
+  for c in scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance-ux13-accounts.sql scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-acceptance/referral-auto-confirm.sql; do
     grep -qF "is distinct from current_setting('sa.gate_open')" $c || return 1
     grep -qF "count(*) filter (where e.action = 'external_access_opened')" $c || return 1
   done
@@ -464,7 +465,7 @@ sa_gate_pinned() {
 # inside its uncommitted transaction, and it refuses to commit unless the gate is as it began.
 guard "the v1.3 Staging review seed opens the gate once, closes it at once, and checks it before commit" \
   "f=docs/sp-ux-002/v1.3/staging/02-staging-v13-review-seed.sql; [ \"\$(grep -c \"set_external_access('staging-review-fixture', tru[e]\" \$f)\" = 1 ] && [ \"\$(grep -c \"set_external_access('staging-review-fixture', false)\" \$f)\" = 1 ] && [ \"\$(grep -cF \"set_external_access('\" \$f)\" = 2 ] && grep -q 'the launch gate is not as it began' \$f && [ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" docs/sp-ux-002/v1.3/staging | grep -vx \$f)\" ]"
-guard "the staging acceptance opens the gate only in sa_gate, closes it there, and its three callers check it before their end" sa_gate_pinned
+guard "the staging acceptance opens the gate only in sa_gate, closes it there, and its four callers check it before their end" sa_gate_pinned
 
 guard "the member deploy refuses membership recorded without the launch gate" \
   "grep -q 'Membership (20261122000000) is recorded without the launch gate (20261129000000)' $mw"
