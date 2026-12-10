@@ -43,7 +43,11 @@ declare
     -- SP-UX-002 v1.3 (20270126000000): public post topics, the topics a creator chose for their own post, shown on
     -- the post to members who may see it; source creator only, only while ux13_post_layout is on (pinned in 079).
     -- It reads no member data.
-    'public.app_post_topics'];
+    'public.app_post_topics',
+    -- SP-UX-002 v1.3 S4 (20270126300000): topic pages, the visible posts whose creator chose a topic (or, for an
+    -- interest, its subject or one of its topics); source creator, topic and subject facets only, only while
+    -- ux13_discover is on, in one read (pinned in 079). It reads no member data beyond the displayed counts.
+    'public.app_topic_posts'];
   readers text[];
   views text[];
   nosy text[];
@@ -73,7 +77,11 @@ begin
   select coalesce(array_agg(distinct n.nspname || '.' || p.proname), '{}') into nosy
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where (n.nspname = 'intel' or (n.nspname || '.' || p.proname) = any (allowed))
-    and p.prosrc ~* '(member_topics|creator_topics|focus\.|messages|social\.comments|profile_details|ops\.connections)';
+    -- SP-UX-002 v1.3 S4 (20270126300000): a topic page shows each post's comment count, as every post list does;
+    -- that one expression, exactly, is the only read of comments it may make.
+    and (case when (n.nspname || '.' || p.proname) = 'public.app_topic_posts'
+              then replace(p.prosrc, '(select count(*) from social.comments c where c.post_id = s.id and c.deleted_at is null)', '')
+              else p.prosrc end) ~* '(member_topics|creator_topics|focus\.|messages|social\.comments|profile_details|ops\.connections)';
   if cardinality(nosy) > 0 then
     raise exception 'FAIL: classification isolation: classification functions read member data: %', nosy;
   end if;

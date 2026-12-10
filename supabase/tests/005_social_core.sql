@@ -43,7 +43,7 @@ begin
     where n.nspname = 'social' and c.relkind in ('r', 'p')
       and c.relname not in ('posts', 'follows', 'follow_events', 'clique_members', 'likes', 'comments', 'post_views',
                             -- profile details (20261123000000), once applied
-                            'topics', 'profile_details', 'member_topics', 'member_interest_nodes',
+                            'topics', 'profile_details', 'member_topics', 'member_interest_nodes', 'member_interest_settings',
                             -- profile pictures (20261125000000), once applied
                             'avatars', 'avatar_uploads', 'avatar_events',
                             -- photo posts (20261127000000), once applied
@@ -237,6 +237,9 @@ declare
   -- feedback and the founder's duplicate link.
   ux13_groundwork text[] := array['app_founder_feedback_link', 'app_my_feedback', 'app_post_topics'];
   ux13_measurement text[] := array['app_founder_home_measurement', 'app_home_page'];
+  -- SP-UX-002 v1.3 S4 (20270126300000, held from member Production): My Interests, the topic catalog, topic pages,
+  -- Popular Posts and the one search (each refused while its switch is off; checked in 800).
+  ux13_topics_interests text[] := array['app_my_interests', 'app_popular_posts', 'app_search_all', 'app_set_my_interests', 'app_topic_catalog', 'app_topic_posts'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -391,6 +394,9 @@ begin
   end if;
   if to_regprocedure('public.app_home_page(text,timestamptz,uuid,integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_measurement) x);
+  end if;
+  if to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_topics_interests) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

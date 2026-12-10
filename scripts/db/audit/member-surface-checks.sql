@@ -518,6 +518,13 @@ begin
   if to_regprocedure('public.app_home_page(text,timestamptz,uuid,integer)') is not null then
     expected := expected || array['public.app_home_page(text,timestamp with time zone,uuid,integer)', 'public.app_founder_home_measurement(integer)'];
   end if;
+  -- SP-UX-002 v1.3 S4 (20270126300000): My Interests (the caller's own rows only), the topic catalog, topic pages,
+  -- Popular Posts and the one search (visible posts only); each refused while its switch is off; tested in 800.
+  if to_regprocedure('public.app_topic_posts(text,timestamptz,uuid,integer)') is not null then
+    expected := expected || array['public.app_my_interests()', 'public.app_set_my_interests(text[],boolean,boolean)',
+                                  'public.app_topic_catalog()', 'public.app_topic_posts(text,timestamp with time zone,uuid,integer)',
+                                  'public.app_popular_posts(text,integer)', 'public.app_search_all(text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

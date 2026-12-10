@@ -71,6 +71,14 @@ begin
              and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'x\.facet = ''topic'''
              and p.prosrc ~ 'ops\.feature_on\(''ux13_post_layout''\)'
              and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1)
+    -- SP-UX-002 v1.3 S4 (20270126300000): topic pages read only the creator's own topic and subject labels, accepted
+    -- or confirmed, only while ux13_discover is on, in one read, and nothing else of the intel schema.
+    and not (n.nspname = 'public' and p.proname = 'app_topic_posts'
+             and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'x\.facet in \(''topic'', ''interest''\)'
+             and p.prosrc ~ 'x\.review_state in \(''accepted'', ''confirmed''\)'
+             and p.prosrc ~ 'ops\.feature_on\(''ux13_discover''\)'
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1
+             and (select count(*) from regexp_matches(p.prosrc, 'intel\.', 'g')) = 1)
     and not (n.nspname = 'discover' and p.proname = 'creator_subjects'
              and p.prosrc ~ 'x\.source = ''creator''' and p.prosrc ~ 'ops\.feature_on\(''(goal_discover|creator_profiles)''\)'
              and (select count(*) from regexp_matches(p.prosrc, 'intel\.post_labels', 'g')) = 1);
