@@ -398,6 +398,63 @@ describe('Header (AC-3.4-1, AC-3.4-3, ux13_layout)', () => {
   })
 })
 
+describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
+  const creators = [
+    { id: '00000000-0000-4000-8000-000000000051', username: 'kofi', displayName: 'Kofi Asante', isNewCreator: true, postingTopics: [] },
+    { id: '00000000-0000-4000-8000-000000000052', username: 'ebere', displayName: 'Ebere Nwosu', isNewCreator: false, postingTopics: [{ id: 'int.food', label: 'Food & cooking', legacySlug: 'food' }] },
+    { id: '00000000-0000-4000-8000-000000000053', username: 'sofia', displayName: 'Sofia Reyes', isNewCreator: false, postingTopics: [] },
+    { id: '00000000-0000-4000-8000-000000000054', username: 'tunde', displayName: 'Tunde Bello', isNewCreator: false, postingTopics: [] },
+  ].map((c) => ({ ...c, statement: null, statementSource: null, reason: 'new_to_explore' as const, followedByMe: false, inMyClique: false }))
+  const topicsApi = () =>
+    ({
+      topicCatalog: async () => ({ available: true, interests: [] }),
+      myInterests: async () => null,
+      setMyInterests: async () => null,
+      topicPosts: async () => [],
+      popularPosts: async () => [],
+      searchAll: async () => null,
+      discoverCreators: async () => creators,
+    }) as unknown as AppApi['ux13Topics']
+  const DISCOVER = { ...LAYOUT, ux13Discover: true }
+  const rail = () => screen.getByTestId('context-rail')
+
+  it('on: Home shows the card (three creators, Follow, See all); Discover and its creators See All do not', async () => {
+    const follows: string[] = []
+    const { api } = makeApi(DISCOVER, { ux13Topics: topicsApi(), follow: (async (id: string) => void follows.push(id)) as never })
+    renderAt('/app', api)
+    const card = await within(await screen.findByTestId('context-rail')).findByTestId('side-creators')
+    expect(within(card).getByText('Creators to Discover')).toBeTruthy()
+    const rows = within(card).getAllByTestId('side-creator')
+    expect(rows.map((r) => r.textContent)).toEqual(['KAKofi AsanteNew creatorFollow', 'ENEbere NwosuFood & cookingFollow', 'SRSofia Reyes@sofiaFollow'])
+    expect(within(card).getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/app/discover/creators')
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Follow Kofi Asante' }))
+    await waitFor(() => expect(within(rows[0]).getByRole('button', { name: /Following Kofi Asante/ })).toBeTruthy())
+    expect(follows).toEqual([creators[0].id])
+    cleanup()
+    renderAt('/app/discover', api)
+    await screen.findByTestId('discover13')
+    await act(async () => {})
+    expect(within(rail()).queryByTestId('side-creators')).toBeNull()
+    cleanup()
+    renderAt('/app/discover/creators', api)
+    await screen.findByTestId('see-all-creators')
+    await act(async () => {})
+    expect(within(rail()).queryByTestId('side-creators')).toBeNull()
+  })
+
+  it('off: no card with ux13_layout off, nor while ux13_discover is off', async () => {
+    for (const switches of [{ ux13Discover: true }, LAYOUT]) {
+      const { api } = makeApi(switches, { ux13Topics: topicsApi() })
+      renderAt('/app', api)
+      await screen.findByTestId('home-feed')
+      await act(async () => {})
+      expect(within(rail()).queryByTestId('side-creators')).toBeNull()
+      cleanup()
+      clearLoadCache()
+    }
+  })
+})
+
 describe('Owner area and profile (AC-3.4-2, AC-6)', () => {
   it('on: your own profile has "Only you can see this" with Saved posts, Insights and Settings; the larger cover and picture', async () => {
     const { api } = makeApi(LAYOUT)
@@ -418,12 +475,59 @@ describe('Owner area and profile (AC-3.4-2, AC-6)', () => {
     expect(screen.queryByTestId('owner-area')).toBeNull()
   })
 
+  it('on (m04, d04): Edit profile is an outline button beside the picture; the owner area follows the counts straight away', async () => {
+    const { api } = makeApi(LAYOUT)
+    renderAt('/app/profile', api)
+    const area = await screen.findByTestId('owner-area')
+    const edit = screen.getByRole('link', { name: 'Edit profile' })
+    expect(edit.getAttribute('href')).toBe('/app/profile?edit=1')
+    // Beside the picture, in the same row, and an outline button (not the full-width primary pill).
+    expect(edit.parentElement).toBe(screen.getByTestId('profile-picture').parentElement)
+    expect(edit.className).toMatch(/border-brand-200/)
+    expect(edit.className).toMatch(/bg-white/)
+    expect(edit.className).not.toMatch(/flex-1|w-full/)
+    expect(screen.getAllByRole('link', { name: 'Edit profile' })).toHaveLength(1)
+    // No Share profile below the counts on your own profile.
+    expect(screen.queryByTestId('profile-share')).toBeNull()
+    expect(screen.getByTestId('profile-counts').nextElementSibling).toBe(area)
+    // Add profile picture (while there is none) stays, after the owner area.
+    const actions = await screen.findByTestId('profile-actions')
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Add profile picture'])
+    expect(area.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+    // Another member's profile keeps its actions (Follow and Share) below the counts.
+    renderAt('/app/u/grace', api)
+    await screen.findByRole('heading', { name: 'Grace Mensah' })
+    expect(screen.queryByTestId('profile-edit')).toBeNull()
+    expect(within(screen.getByTestId('profile-actions')).getByTestId('profile-share')).toBeTruthy()
+  })
+
+  it('on (AC-6-4): Followers, Following and Posts, yours and others', async () => {
+    const { api } = makeApi(LAYOUT)
+    renderAt('/app/profile', api)
+    await screen.findByTestId('owner-area')
+    const labels = () => [...screen.getByTestId('profile-counts').querySelectorAll('dt')].map((dt) => dt.textContent)
+    expect(labels()).toEqual(['Followers', 'Following', 'Posts'])
+    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers3Following2Posts1')
+    cleanup()
+    renderAt('/app/u/grace', api)
+    await screen.findByRole('heading', { name: 'Grace Mensah' })
+    expect(labels()).toEqual(['Followers', 'Following', 'Posts'])
+    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers3Following2Posts1')
+  })
+
   it('off: no owner area, the cover as before', async () => {
     const { api } = makeApi({})
     renderAt('/app/profile', api)
     await screen.findByTestId('profile-header')
     expect(screen.queryByTestId('owner-area')).toBeNull()
     expect(screen.getByTestId('profile-cover-band').className).toMatch(/aspect-\[12\/5\]/)
+    // Followers and Following only; Edit profile and Share below the counts, as before.
+    expect(screen.getByTestId('profile-counts').textContent).toBe('Followers3Following2')
+    const actions = screen.getByTestId('profile-actions')
+    expect(within(actions).getByRole('link', { name: 'Edit profile' })).toBeTruthy()
+    expect(within(actions).getByTestId('profile-share')).toBeTruthy()
+    expect(screen.queryByTestId('profile-edit')).toBeNull()
   })
 })
 

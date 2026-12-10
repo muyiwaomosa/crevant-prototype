@@ -969,11 +969,13 @@ function TilesSkeleton() {
  * returns them to every member). In Cliques, Active supporters and Published content are no longer on the profile;
  * the member's own figures stay in Insights.
  */
-function profileCounts(member: Member): Array<[string, number]> {
+function profileCounts(member: Member, ux13Layout = false): Array<[string, number]> {
   return [
     ['Followers', member.followerCount],
     // UX-44: Following beside Followers; each opens its list where the member may see it.
     ['Following', member.followingCount],
+    // SP-UX-002 v1.3 (ux13_layout, AC-6-4; baseline m04, d04): Posts after them, from app_member's post count.
+    ...(ux13Layout ? ([['Posts', member.postCount]] as Array<[string, number]>) : []),
   ]
 }
 
@@ -997,7 +999,12 @@ function ProfileHeader({
   details: ProfileDetails | null | undefined
   website: string | null | undefined
 }) {
-  const counts = profileCounts(member)
+  // SP-UX-002 v1.3: ux13_layout (AC-6-1, 6-2, 6-4, AC-3.4-2): the larger cover, the 108px picture, the owner area,
+  // and no Connection Score on profiles; ux13_navigation: Back on other members' profiles.
+  const ux = useUx13()
+  const counts = profileCounts(member, ux.layout)
+  // AC-3.4-2 (baseline m04, d04): on your own profile Edit profile sits beside the picture, and the owner area follows the counts.
+  const ownLayout = ux.layout && member.isMe
   // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on;
   // never on a database without the lists (before 20261231700000), where the counts stay plain numbers.
   const features = useFeatures()
@@ -1010,11 +1017,25 @@ function ProfileHeader({
   const creator = usePublicCreatorInfo(member.id)
   const hasPicture = useHasPicture(member.id)
   const [photo, setPhoto] = useState(false)
-  // SP-UX-002 v1.3: ux13_layout (AC-6-1, 6-2, 6-4, AC-3.4-2): the larger cover, the 108px picture, the owner area,
-  // and no Connection Score on profiles; ux13_navigation: Back on other members' profiles.
-  const ux = useUx13()
   const bio = details?.bio?.trim() || null
   const followReason = details?.followReason?.trim() || null
+  // The circular picture toward the lower left of the cover, in a clean ivory border; only it overlaps the cover.
+  const picture = (
+    <div className={clsx('relative w-fit', ux.layout ? '-mt-[54px]' : '-mt-12 desk:-mt-14')} data-testid="profile-picture">
+      <span className="block rounded-full bg-paper p-1 [--avatar-gap:var(--color-paper)]">
+        {member.isMe && !official ? (
+          // A tap on the picture opens the sheet too; keyboard and screen reader users have the camera button
+          // beside it (one control, named "Add/Change profile picture"), so the picture itself is not a second one.
+          <span className="block cursor-pointer rounded-full" onClick={() => setPhoto(true)} data-testid="profile-picture-open">
+            <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} />
+          </span>
+        ) : (
+          <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} ring={clique ? 'clique' : 'none'} />
+        )}
+      </span>
+      {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-1 -right-2" />}
+    </div>
+  )
   return (
     <header data-testid="profile-header" className="relative">
       {/* Full bleed under the header band: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
@@ -1031,21 +1052,21 @@ function ProfileHeader({
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
       <div className="relative px-1">
-        {/* The circular picture toward the lower left of the cover, in a clean ivory border; only it overlaps the cover. */}
-        <div className={clsx('relative w-fit', ux.layout ? '-mt-[54px]' : '-mt-12 desk:-mt-14')} data-testid="profile-picture">
-          <span className="block rounded-full bg-paper p-1 [--avatar-gap:var(--color-paper)]">
-            {member.isMe && !official ? (
-              // A tap on the picture opens the sheet too; keyboard and screen reader users have the camera button
-              // beside it (one control, named "Add/Change profile picture"), so the picture itself is not a second one.
-              <span className="block cursor-pointer rounded-full" onClick={() => setPhoto(true)} data-testid="profile-picture-open">
-                <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} />
-              </span>
-            ) : (
-              <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} ring={clique ? 'clique' : 'none'} />
-            )}
-          </span>
-          {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-1 -right-2" />}
-        </div>
+        {ownLayout ? (
+          // AC-3.4-2 (m04, d04): Edit profile, an outline button, beside the picture.
+          <div className="flex items-end justify-between gap-2.5">
+            {picture}
+            <Link
+              to="/app/profile?edit=1"
+              className="mb-1.5 inline-flex min-h-10 items-center rounded-full border border-brand-200 bg-white px-4 text-body font-semibold text-brand-600 transition-colors hover:bg-brand-50"
+              data-testid="profile-edit"
+            >
+              Edit profile
+            </Link>
+          </div>
+        ) : (
+          picture
+        )}
         <div className="mt-3 grid gap-3">
           <div className="min-w-0 max-w-full" data-testid="profile-identity">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -1075,7 +1096,7 @@ function ProfileHeader({
           <CreatorTopicChips topics={creator.topics} name={member.isMe ? 'you' : member.displayName} />
           <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1" data-testid="profile-counts">
             {counts.map(([label, value]) => (
-              <div key={label} className="flex flex-row-reverse items-baseline justify-end gap-1.5">
+              <div key={label} className={ux.layout ? 'flex flex-col-reverse' : 'flex flex-row-reverse items-baseline justify-end gap-1.5'}>
                 <dt className="text-meta text-sp-identity-muted">{label}</dt>
                 <dd className="font-display text-subhead font-bold tabular-nums leading-none text-sp-identity-ink">
                   {listsOpen && listOf[label] ? (
@@ -1095,24 +1116,27 @@ function ProfileHeader({
             ))}
           </dl>
           {!ux.layout && <MemberConnectionPanel c={connection} name={member.displayName} />}
+          {ownLayout && <OwnerArea />}
           {/* The actions on one row: Edit profile for you; Follow, Join Clique and Share for someone else. */}
-          <div className="flex min-w-0 flex-col gap-2" data-testid="profile-actions">
-            {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
-            {/* Founder directive B1: an explicit way in while you have no picture; gone once one is saved (the camera stays). */}
-            {member.isMe && !official && hasPicture === false && (
-              <button
-                type="button"
-                onClick={() => setPhoto(true)}
-                aria-haspopup="dialog"
-                className={clsx(buttonClass('tint'), 'min-h-11 w-full')}
-                data-testid="profile-add-picture"
-              >
-                <Camera className="h-4 w-4" aria-hidden="true" /> Add profile picture
-              </button>
-            )}
-          </div>
+          {/* With ux13_layout your own Edit profile is beside the picture, so only Add profile picture can remain here. */}
+          {(!ownLayout || (!official && hasPicture === false)) && (
+            <div className="flex min-w-0 flex-col gap-2" data-testid="profile-actions">
+              {ownLayout ? null : member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+              {/* Founder directive B1: an explicit way in while you have no picture; gone once one is saved (the camera stays). */}
+              {member.isMe && !official && hasPicture === false && (
+                <button
+                  type="button"
+                  onClick={() => setPhoto(true)}
+                  aria-haspopup="dialog"
+                  className={clsx(buttonClass('tint'), 'min-h-11 w-full')}
+                  data-testid="profile-add-picture"
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" /> Add profile picture
+                </button>
+              )}
+            </div>
+          )}
           <MoreAboutMe info={creator} />
-          {ux.layout && member.isMe && <OwnerArea />}
         </div>
       </div>
       {photo && <AvatarEditor open hasPicture={hasPicture === true} onClose={() => setPhoto(false)} />}
