@@ -97,3 +97,24 @@ No group changes any genuine member's points or rewards. Each switch can be turn
 ### 6.3 No condition is waived here
 
 The only open choice about a release condition is still §3 (Option 1 or Option 2 for group B). It will appear once, in the consolidated Production authorization request.
+
+### 6.4 Update after the founder acceptance corrections (December 10, evening)
+
+The founder accepted the build on December 10 subject to FA-01 to FA-04, and added FA-05 (media before the caption, an approved requirement not yet met). All five are built, merged to `staging` with CI green, and verified on hosted Staging (12-FOUNDER-ACCEPTANCE-PACK.md §8). Target unchanged: **December 14 for the combined activation of Groups A and B**, subject to final founder acceptance, Gate 4 completion, pilot stability and explicit Production authorization. Groups C and D stay under their approved monitoring and policy requirements.
+
+| Condition | Status, evening of December 10 |
+|---|---|
+| FA-01 to FA-04 on Staging | **Done**; hosted checks pass on mobile and desktop (run 48632449527) |
+| FA-05 media before the caption | **Done** on Staging: the video case is verified hosted at both sizes; photo by app tests, plus the founder's own photo check (pack §8.2, step 7). On Production it takes effect with `ux13_post_layout` (Group B); until then Production shows the caption first, as today |
+| Hosted photo and video composer regression | **Video done** (attach, ready, publish, order, delete, both sizes). **Photo**: Staging photo posting is founder-only, so the hosted accounts can't post one; covered by app tests and the founder's step 7. This Staging restriction is not the Production pilot configuration: genuine member photo and video publishing is approved and on in Production under Gate 4, and nothing in v1.3 changes Production media permissions or safeguards |
+| Final founder acceptance of the corrections | **Pending**: pack §8.2 |
+| Gate 4, one stable pilot day | Unchanged: Gate 4 has priority; pilot starts Dec 12 |
+| Production authorization | Pending, one consolidated request |
+
+**Monitored risk: Home timeouts (57014).** No longer intermittent on desktop only: in the last three hosted runs they hit whichever journeys ran late in the run, at either size, and never in the first half. The Staging diagnostic found no locks or open transactions; the Home query is fast and doesn't grow with posts; one Home load sends about 35 API calls together, almost all from before v1.3. The working explanation is Staging database capacity under sustained automated load. What it means for Production depends on Production's database size and real pilot traffic, which is far lighter and less concentrated than a hosted run. Before activation:
+
+1. Founder: Supabase database report for Staging over the two run windows (CPU, connections, top queries). Read only, no cost.
+2. If capacity is confirmed, the Production check is the same report for member Production during the first pilot day, with the Home error rate from monitoring. Activation of A and B proceeds only if Home is stable there; this is the existing "pilot stability" condition, not a new gate.
+3. If a single query stands out instead, it is investigated before any infrastructure or application change is proposed. No timeout is raised, no safeguard is weakened and no spending is added to pass acceptance.
+
+PR 284 also removes one way the timeouts surfaced to members: a single failed read of the switches no longer drops the v1.3 layouts for the rest of the session.

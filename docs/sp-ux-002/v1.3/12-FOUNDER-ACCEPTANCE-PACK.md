@@ -127,3 +127,47 @@ All 17 baseline screens (m01 to m10, d01 to d07) were captured on Staging and co
 | Hosted screenshots and side by side comparison | private evidence pack, sent Dec 10 (not in this repository) |
 | Champions isolated evidence | private pack (12 screenshots, test output), sent Dec 10 |
 
+
+## 8. Founder acceptance corrections FA-01 to FA-05 (December 10)
+
+Recorded in the [decision register](00-DECISION-REGISTER.md#founder-acceptance-findings-december-10-2026). Built in PR 282 (FA-01 to FA-04) and PR 284 (FA-05), with hosted check fixes in PR 283. All merged to `staging` with the six required checks green. Full app test suite: 2033 passed.
+
+### 8.1 Hosted results, final run 48632449527 (Staging at 8ae0e751)
+
+| Check | Mobile | Desktop |
+|---|---|---|
+| FA-01 profile: no owner panel, no Add profile picture, camera icon kept, Posts and Reposts tabs, Saved posts in the owner menu | Pass | Pass |
+| FA-02 Discover: all ten Popular Posts previews 236 × 318 px | Pass | Pass |
+| FA-03 carousels: scrollbar height 0, page overflow 0 px, keyboard scrolls a row | Pass | Pass |
+| FA-04 header: Insights, Help Shape Splitpost, Settings, each 40 px; no Create | Pass | Pass |
+| FA-05 / media regression: publish a 3 s video; video above the caption on the post page and on your profile | Pass | Pass |
+| FA-05 sweep of full-sized photo and video cards on Home, a topic page and a creator profile | Not covered: none on those screens | Not covered |
+| Journeys J1 to J6, J9, J10, J12 | Pass | Pass |
+| J7 Create with 3 topics | Pass, photo step not covered | Pass, photo step not covered |
+| J8, J11 | Pass | **Fail: Home timed out (57014)**, see 8.3 |
+| Baseline screens | 17 of 17 across the two sizes, except d07 (J11 desktop) | |
+
+FA-05 for photos is covered by the app tests (photo above the caption on Home, the post page, Saved, Reposts and your profile), because photo posting on Staging is limited to the founder. Your photo check (8.2, step 7) completes it on Staging.
+
+### 8.2 Your Staging review of the corrections
+
+Sign in at https://splitpost-app-git-staging-crevant.vercel.app as the review supporter (section 2). Check each on a phone and on a computer.
+
+| # | Do this | You should see |
+|---|---|---|
+| 1 | Look at the header anywhere | Logo and wordmark left; Insights, Help Shape Splitpost and Settings icons right, the same size; no + |
+| 2 | Profile | No "Only you can see this" panel, no "Add profile picture" button; camera icons on the picture and cover; Edit profile with a ⋯ beside it |
+| 3 | Profile › ⋯ | One item, Saved posts, which opens Saved. Someone else's profile has no ⋯ |
+| 4 | Settings, and Discover › Personalize your feed | Both open My Interests |
+| 5 | Discover › Popular Posts | Every card the same size, text, photo or video; captions at most two lines; the creator in the same place |
+| 6 | Swipe a Discover row; on a computer use the arrows or Tab then arrow keys | It scrolls; no scrollbar; the page never moves sideways |
+| 7 | As yourself (the founder): Create › Add photo, a caption, Publish; open the post; then Create › Add video, Publish | Photo or video above the caption, then tags, then the bar, on the post, your profile, Home of a follower and Saved. Delete both afterwards. For the photo, photos must be on (staging/README.md step 6) |
+| 8 | Post a photo with no caption | No empty caption gap under the photo |
+
+Then, in the Staging SQL editor: `05-staging-video-check-off.sql` (expected `f`), and, if you turned photos on, the photo off line in staging/README.md step 6.
+
+### 8.3 The Home timeout (monitored risk)
+
+Your read-only diagnostic (06) found video correctly on and no open transactions or lock waits. In the last three runs the timeouts (57014) appeared only late in a run, on whichever journeys came then, never in the first half. The Home query takes about 85 ms locally and doesn't grow with 3,000 extra posts. One Home load sends about 35 API calls together, almost all from before v1.3. The pattern fits the Staging database running short of capacity under sustained automated load, not a slow query or anything in the FA work. The Supabase database report for the run windows (CPU, connections, top queries) would confirm it. No timeout, safeguard or spending was changed. Related fix in PR 284: a failed read of the switches no longer pins the earlier layouts for the session.
+
+Private evidence (not in this repository): before and after pairs for m01, d01, m03, d03, m04, d04, the owner menu and Discover steps, and the published video at both sizes.
