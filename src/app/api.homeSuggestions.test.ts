@@ -75,7 +75,7 @@ describe('SP-UX-002 v1.3 S5: Home suggestions', () => {
           last_check: { at: '2026-12-09T05:47:00Z', measure_healthy: true, failsafe_acted: false, reach_state: 'insufficient_data' },
           alerts: [{ kind: 'coverage', reason: 'x', at: '2026-12-09T10:00:00Z', suspended: true }],
           reach: [
-            { day: '2026-12-09', state: 'insufficient_data', active_members: 12, decline: null, short: { active_members: 1000 } },
+            { day: '2026-12-09', state: 'insufficient_data', active_members: 12, decline: null, short: { active_members: { have: 12, need: 1000 } } },
             { day: '2026-12-08', state: 'bogus' },
           ],
           before_after: {
@@ -94,7 +94,7 @@ describe('SP-UX-002 v1.3 S5: Home suggestions', () => {
     expect(s.suspended).toBe(true)
     expect(s.suspension?.kind).toBe('coverage')
     expect(s.coverage).toEqual({ status: 'displacement_detected', displacements: 2, measureHealthy: true, lastMeasured: '2026-12-09T09:00:00Z' })
-    expect(s.reach).toEqual([{ day: '2026-12-09', state: 'insufficient_data', activeMembers: 12, decline: null, short: ['active_members'] }])
+    expect(s.reach).toEqual([{ day: '2026-12-09', state: 'insufficient_data', activeMembers: 12, decline: null, short: [{ name: 'active_members', have: 12, need: 1000 }] }])
     expect(s.beforeAfter).toEqual({ activatedAt: '2026-12-01T00:00:00Z', members: 3, lower: 1, higher: 1 })
     expect(toHomeRecommendationsStatus(null).coverage.status).toBe('ok')
   })

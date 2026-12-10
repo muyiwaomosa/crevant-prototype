@@ -20,7 +20,7 @@ import {
 } from './api'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { useAppApi } from './AppApiContext'
-import { InvitationLinksPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
+import { HomeRecommendationsPanel, InvitationLinksPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
@@ -1009,6 +1009,7 @@ export function ControlCenterPage() {
         <RegistrationPanel />
         <InvitationLinksPanel />
         <WaitlistPanel />
+        <HomeRecommendationsPanel />
         <SwitchesPanel />
         <GoalsPanel />
         <ActivationPanel />

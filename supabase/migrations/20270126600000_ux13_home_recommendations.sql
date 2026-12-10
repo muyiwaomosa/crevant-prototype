@@ -24,7 +24,8 @@
 --          area only with consent). At most 2 per creator on a page, at least 1 in 3 from a new creator when one is
 --          available. Labels: "Suggested for you · because you like <interest>" (a neutral "based on your interests"
 --          for high-sensitivity topics, which are never named) or "Popular on Splitpost · suggested while you find
---          people to follow".
+--          people to follow". A post on a high-sensitivity topic is never a popular suggestion: only an interest match
+--          the member chose, with consent.
 --        * Not suggested: while the member turned suggestions off (social.member_interest_settings), while Home
 --          measurement is unhealthy (fail-safe, analytics.home_measure_healthy), for the reach comparison group once
 --          it is held back (1,000 active members), and in the Following and Clique filters.
@@ -426,8 +427,10 @@ begin
     from eligible e
     left join matched m on m.post_id = e.id
     left join main_topic mt on mt.post_id = e.id
-    -- Popular posts only at cold start.
-    where m.post_id is not null or v_cold
+    -- Popular posts only at cold start, and never one on a high-sensitivity topic: a member sees such a post only as
+    -- an interest match they chose, with consent.
+    where m.post_id is not null
+       or (v_cold and not exists (select 1 from lab l where l.post_id = e.id and l.high))
   )
   select coalesce(pg_catalog.array_agg(r.id order by r.rk), '{}'), coalesce(pg_catalog.array_agg(r.author_id order by r.rk), '{}'),
          coalesce(pg_catalog.array_agg(r.is_new order by r.rk), '{}'), coalesce(pg_catalog.array_agg(r.reason order by r.rk), '{}'),
@@ -481,7 +484,7 @@ begin
   end loop;
 end;
 $$;
-comment on function ops.home_suggest(uuid, text, uuid[], integer, timestamptz, timestamptz) is 'The labelled suggestions for one Home page (SP-UX-002 v1.3, 20270126600000): only while ux13_home_suggestions is on, Home measurement is healthy, the member has suggestions on and is not in the held-back comparison group, and in the all view. Mixing (4 or more relationship rows): at most 1 in every home_rec_every_n positions counted after the unseen Clique block, interest matches only, within the page''s time span. Cold start: up to one page below the relationship rows, interest matches then popular posts of 7 days, with the divider. Exclusions, caps (2 per creator, 1 in 3 from a new creator) and labels as in the migration header. Server only.';
+comment on function ops.home_suggest(uuid, text, uuid[], integer, timestamptz, timestamptz) is 'The labelled suggestions for one Home page (SP-UX-002 v1.3, 20270126600000): only while ux13_home_suggestions is on, Home measurement is healthy, the member has suggestions on and is not in the held-back comparison group, and in the all view. Mixing (4 or more relationship rows): at most 1 in every home_rec_every_n positions counted after the unseen Clique block, interest matches only, within the page''s time span. Cold start: up to one page below the relationship rows, interest matches then popular posts of 7 days (never one on a high-sensitivity topic), with the divider. Exclusions, caps (2 per creator, 1 in 3 from a new creator) and labels as in the migration header. Server only.';
 revoke all on function ops.home_suggest(uuid, text, uuid[], integer, timestamptz, timestamptz) from public, anon, authenticated, service_role;
 
 -- Home: the same page as before, with suggestions added (never replacing or moving a relationship row).

@@ -99,7 +99,7 @@ export interface HomeRecommendationsStatus {
   suspension: { kind: string | null; reason: string; at: string } | null
   coverage: { status: 'ok' | 'displacement_detected'; displacements: number; measureHealthy: boolean; lastMeasured: string | null }
   lastCheck: { at: string; measureHealthy: boolean; failsafeActed: boolean; reachState: string } | null
-  reach: Array<{ day: string; state: 'insufficient_data' | 'normal' | 'warning' | 'confirmed_deterioration'; activeMembers: number; decline: number | null; short: string[] }>
+  reach: Array<{ day: string; state: 'insufficient_data' | 'normal' | 'warning' | 'confirmed_deterioration'; activeMembers: number; decline: number | null; short: Array<{ name: string; have: number | null; need: number | null }> }>
   alerts: Array<{ kind: string; reason: string; at: string; suspended: boolean }>
   beforeAfter: { activatedAt: string | null; members: number; lower: number; higher: number }
 }
@@ -2194,7 +2194,11 @@ export function toHomeRecommendationsStatus(x: unknown): HomeRecommendationsStat
         state: e.state as (typeof STATES)[number],
         activeMembers: Number(e.active_members ?? 0) || 0,
         decline: e.decline === null || e.decline === undefined ? null : Number(e.decline),
-        short: Object.keys(objOf(e.short)),
+        short: Object.entries(objOf(e.short)).map(([name, v]) => {
+          const o = objOf(v)
+          const num = (x: unknown) => (x === null || x === undefined || x === '' || Number.isNaN(Number(x)) ? null : Number(x))
+          return { name, have: num(o.have), need: num(o.need) }
+        }),
       })),
     alerts: (Array.isArray(r.alerts) ? r.alerts : [])
       .map((e) => objOf(e))

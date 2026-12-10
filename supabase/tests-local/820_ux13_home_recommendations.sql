@@ -303,6 +303,10 @@ begin
   perform pg_temp.ok(not exists (select 1 from jsonb_array_elements(s) e where e ->> 'suggestion_label' ~ '(Prayer|Faith)'), 'a sensitive topic is never named');
   perform pg_temp.ok(not exists (select 1 from jsonb_array_elements(s) e where e ->> 'id' = pg_temp.u('9b')::text and e ->> 'suggestion_reason' = 'interest'),
                      'without consent a sensitive area is not used');
+  -- Nor is a post on a sensitive topic ever a popular suggestion (the page has room, so it is not crowded out).
+  perform pg_temp.ok(jsonb_array_length(s) < 20 and not (pg_temp.u('9b') = any (array(select (e ->> 'id')::uuid from jsonb_array_elements(s) e))),
+                     'without consent: H''s prayer post is not suggested at all, not even as popular');
+  perform pg_temp.ok(not (pg_temp.u('13') = any (pg_temp.authors(s))), 'H (only sensitive posts) is not among the popular suggestions');
   update social.member_interest_nodes set consented_at = now() where member_id = pg_temp.u('12') and node_id = 'int.faith';
   s := pg_temp.sugg(pg_temp.home('12'));
   perform pg_temp.ok(exists (select 1 from jsonb_array_elements(s) e where e ->> 'id' = pg_temp.u('9b')::text and e ->> 'suggestion_reason' = 'interest'

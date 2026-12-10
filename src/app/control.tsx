@@ -8,7 +8,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BadgeCheck, Check, Copy } from 'lucide-react'
 import { Avatar, Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type FounderMemberRequest, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
+import { messageFor, type FounderMemberRequest, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
 import { useAppApi } from './AppApiContext'
 import { PostComposer } from './media'
 import { OFFICIAL_AVATAR } from './officialContext'
@@ -213,6 +213,101 @@ export function InvitationLinksPanel() {
             )
           })}
         </ul>
+      )}
+    </Panel>
+  )
+}
+
+const REACH_STATE: Record<HomeRecommendationsStatus['reach'][number]['state'], string> = {
+  insufficient_data: 'Not enough data yet',
+  normal: 'Normal',
+  warning: 'Warning',
+  confirmed_deterioration: 'Confirmed deterioration',
+}
+const ALERT_KIND: Record<string, string> = {
+  coverage: 'Coverage',
+  failsafe: 'Fail-safe',
+  reach_confirmed: 'Reach confirmed lower',
+  reach_warning: 'Reach warning',
+}
+const when = (iso: string) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleString() : 'unknown time')
+const minimumName = (name: string) => {
+  const t = name.replace(/[._]/g, ' ')
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+/**
+ * SP-UX-002 v1.3 S5 (20270126600000): Home recommendations. Suggestions switch themselves off when a page would have
+ * displaced a followed post, when Home measurement is unhealthy (daily fail-safe) or when lower reach is confirmed;
+ * this says so and why. Turning them back on stays the founder's own switch (ux13_home_suggestions, Operational
+ * switches). Renders nothing where the function is missing.
+ */
+export function HomeRecommendationsPanel() {
+  const api = useAppApi()
+  const [s, setS] = useState<HomeRecommendationsStatus | null | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    if (!api.founderHomeRecommendations) return setS(null)
+    api.founderHomeRecommendations().then(
+      (x) => setS(x),
+      (e) => (setError(e), setS(null)),
+    )
+  }, [api])
+  if (s === undefined) return <Spinner label="Loading Home recommendations…" />
+  if (!s) return error ? <Message tone="error">{messageFor(error)}</Message> : null
+  const reach = s.reach[0] ?? null
+  return (
+    <Panel title="Home recommendations" testId="home-recommendations-panel">
+      {s.suspended && (
+        <Message tone="error">
+          <span className="block font-semibold" data-testid="home-recommendations-suspended">
+            Suggestions were switched off automatically{s.suspension ? ` on ${when(s.suspension.at)}` : ''}.
+          </span>
+          {s.suspension?.reason && <span className="block">{s.suspension.reason}</span>}
+          <span className="block">Turn ux13_home_suggestions back on in Operational switches once you are satisfied.</span>
+        </Message>
+      )}
+      <dl className="grid grid-cols-1 gap-2 text-body sm:grid-cols-2">
+        <div className="rounded-xl bg-paper px-3 py-2">
+          <dt className="text-meta text-ink-600">Suggestions</dt>
+          <dd className="font-semibold text-ink-900" data-testid="home-recommendations-switch">
+            {s.switchOn ? 'On' : s.suspended ? 'Off (suspended)' : 'Off'}
+          </dd>
+        </div>
+        <div className="rounded-xl bg-paper px-3 py-2">
+          <dt className="text-meta text-ink-600">Last fail-safe check</dt>
+          <dd className="font-semibold text-ink-900" data-testid="home-recommendations-check">
+            {s.lastCheck
+              ? `${when(s.lastCheck.at)}: measurement ${s.lastCheck.measureHealthy ? 'healthy' : 'unhealthy'}${s.lastCheck.failsafeActed ? ', suggestions switched off' : ''}`
+              : 'Not run yet'}
+          </dd>
+        </div>
+      </dl>
+      <div className="rounded-xl bg-paper px-3 py-2 text-body" data-testid="home-recommendations-reach">
+        <p className="text-meta text-ink-600">Reach{reach ? ` (${reach.day})` : ''}</p>
+        <p className="font-semibold text-ink-900">{reach ? REACH_STATE[reach.state] : 'Not evaluated yet'}</p>
+        {reach && reach.short.length > 0 && (
+          <ul className="mt-1 space-y-0.5 text-meta text-ink-700">
+            {reach.short.map((m) => (
+              <li key={m.name}>
+                {minimumName(m.name)}: {m.have ?? '–'} of {m.need ?? '–'} needed
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {s.alerts.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-ink-800">Alerts, newest first</h3>
+          <ul className="mt-1 space-y-1 text-meta text-ink-700" data-testid="home-recommendations-alerts">
+            {s.alerts.map((a, i) => (
+              <li key={i}>
+                {when(a.at)}: {ALERT_KIND[a.kind] ?? a.kind}
+                {a.suspended ? ' (switched off)' : ''}. {a.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Panel>
   )

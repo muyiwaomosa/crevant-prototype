@@ -51,7 +51,7 @@
     },
     "app_founder_home_recommendations": {
       "migration": "20270126600000_ux13_home_recommendations.sql",
-      "note": "SP-UX-002 v1.3 S5. founderHomeRecommendations returns null when missing. Tests: src/app/api.homeSuggestions.test.ts."
+      "note": "SP-UX-002 v1.3 S5. founderHomeRecommendations returns null when missing, and the Control Center's Home recommendations panel renders nothing. Tests: src/app/api.homeSuggestions.test.ts, src/app/homeRecommendationsPanel.test.tsx."
     },
     "app_founder_waitlist_overview": {
       "migration": "20261224000000_waitlist_invitations.sql",
