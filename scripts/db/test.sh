@@ -166,6 +166,9 @@ scripts/db/staging-review-fixture-test.sh
 # The SP-MVP-EXT-001 staging configuration (scripts/db/staging-config.sql), platform neutral, with its payload
 # file from scripts/taxonomy/write-payload-sql.mjs: refusals change nothing, tx-0.2 loads whole, switches stay off.
 scripts/db/staging-config-test.sh
+# The SP-UX-002 v1.3 Staging founder files (docs/sp-ux-002/v1.3/staging): activation, review seed and its removal on a
+# staging-shaped database of their own, test accounts only, genuine members unchanged.
+scripts/db/staging-v13-founder-test.sh
 # The staging loyalty scripts (activate, verify, trace, acceptance) on a staging-shaped database of their own:
 # the acceptance passes with and without policy requirements, leaves nothing behind, and refuses member Production.
 scripts/db/staging-loyalty-acceptance-test.sh
