@@ -39,7 +39,24 @@ declare
     -- already-published sample post, these two helpers read the post's content hash and move that post's own
     -- creator labels to the new hash (no job, no provider call, no other label). They read no member data and
     -- write no post (the apply, which writes the post, never reads the intel schema itself; check 066).
-    'ops.sample_label_hash', 'ops.sample_rehash_labels'];
+    'ops.sample_label_hash', 'ops.sample_rehash_labels',
+    -- SP-UX-002 v1.3 (20270126000000): public post topics, the topics a creator chose for their own post, shown on
+    -- the post to members who may see it; source creator only, only while ux13_post_layout is on (pinned in 079).
+    -- It reads no member data.
+    'public.app_post_topics',
+    -- SP-UX-002 v1.3 S4 (20270126300000): topic pages, the visible posts whose creator chose a topic (or, for an
+    -- interest, its subject or one of its topics); source creator, topic and subject facets only, only while
+    -- ux13_discover is on, in one read (pinned in 079). It reads no member data beyond the displayed counts.
+    'public.app_topic_posts',
+    -- SP-UX-002 v1.3 S5 (20270126600000): Home suggestions' one read of labels: the creator's own topic and subject
+    -- labels of the given candidate posts, accepted or confirmed, only while ux13_home_suggestions is on (pinned in
+    -- 079). It reads no member data; the matching with the member's interests happens in ops.home_suggest, which
+    -- never reads the intel schema.
+    'ops.home_topic_labels',
+    -- SP-UX-002 v1.3 measures (20270126600000, AC-10-2): topics per post, how many topics the creator chose for each
+    -- recent post of a genuine creator, counted (counts only, founder only, through ops.home_measures_report; pinned
+    -- in 079). It reads no member data.
+    'ops.post_topic_counts'];
   readers text[];
   views text[];
   nosy text[];
@@ -69,7 +86,11 @@ begin
   select coalesce(array_agg(distinct n.nspname || '.' || p.proname), '{}') into nosy
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where (n.nspname = 'intel' or (n.nspname || '.' || p.proname) = any (allowed))
-    and p.prosrc ~* '(member_topics|creator_topics|focus\.|messages|social\.comments|profile_details|ops\.connections)';
+    -- SP-UX-002 v1.3 S4 (20270126300000): a topic page shows each post's comment count, as every post list does;
+    -- that one expression, exactly, is the only read of comments it may make.
+    and (case when (n.nspname || '.' || p.proname) = 'public.app_topic_posts'
+              then replace(p.prosrc, '(select count(*) from social.comments c where c.post_id = s.id and c.deleted_at is null)', '')
+              else p.prosrc end) ~* '(member_topics|creator_topics|focus\.|messages|social\.comments|profile_details|ops\.connections)';
   if cardinality(nosy) > 0 then
     raise exception 'FAIL: classification isolation: classification functions read member data: %', nosy;
   end if;

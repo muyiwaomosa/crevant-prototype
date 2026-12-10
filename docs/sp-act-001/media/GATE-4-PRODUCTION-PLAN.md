@@ -65,11 +65,11 @@ Founder actions are marked **(F)**; everything else is Claude's. Each SQL file r
 | G4-5 | `03-set-formats.sql` on member Production | **F** | `formats_set` recorded; 90 photo, 2,022 text (A) |
 | G4-6 | Temporary upload key: a fresh `SAMPLE_MEDIA_KEY` in member Production's Edge Function secrets, and the same value as this session's network secret for `brfdqkondnnzsguailcc.supabase.co`, header `x-sample-media-key`, no prefix. Claude never sees it | **F** | No-op probe answers 400, not 401 |
 | G4-7 | Claude stages all five batches with `sample-media-upload.mjs --target members`, from the preserved files (section 6), stopping at the first checksum difference | Claude | 134 of 134, every sha256 equal to the reviewed manifest |
-| G4-8 | `docs/sp-act-001/media/gate-4/08-apply-all.sql`: one paste, one transaction. It records the 8 introductions' fingerprints, runs the five apply files' calls unchanged, and undoes everything unless every fingerprint is identical, each of the 8 has one photo and the totals are 22, 22, 90. Then the check in section 7 and `08-introductions-fingerprint.sql` | **F** | 22 pictures, 22 covers, 82 queued and 8 published photos; fingerprints unchanged |
+| G4-8 | `docs/sp-act-001/media/gate-4/08-apply-all.sql`: one paste. Applied on Dec 9 (see section 13 and the register): all five batches committed, verified after the fact. Do not run it again. It records the 8 introductions' fingerprints, runs the five apply files' calls unchanged, and undoes everything unless every fingerprint is identical, each of the 8 has one photo and the totals are 22, 22, 90. Then the check in section 7 and `08-introductions-fingerprint.sql` | **F** | 22 pictures, 22 covers, 82 queued and 8 published photos; fingerprints unchanged |
 | G4-9 | Revoke: delete the Supabase secret; Claude verifies 401 twice; delete the network secret | **F**, Claude | 401; no credential left |
-| G4-10 | `07e` with its first time set (by December 10, 20:00), then the guarded resume (section 7) | **F** | `moved` 110, `photo_openers_missing_image` 0, overdue 0, queue running |
-| G4-11 | Profile and photo checks while the openers publish (section 8); `07d` after the last one | **F** | Every value true, `opening_published` 132 |
-| G4-12 | Registration: `10-open-registration.sql` when you choose, then `11-pilot-start.sql` before December 12, 00:00 if not already set | **F** | Registration open at 103, 50, 25; pilot start recorded |
+| G4-10 | `07e` with its first time set (by December 10, 20:00), then `gate-4/10-guarded-resume.sql` (one statement; section 7). 07e passed on Dec 9 (G4-10A) | **F** | `moved` 110, `photo_openers_missing_image` 0, overdue 0, queue running |
+| G4-11 | `GATE-4-ACCEPTANCE-CHECKLIST.md` sections B and C: `gate-4/11-production-diagnostic.sql` (read only), profile and photo checks (section 8), the Connection Points acceptance test, `07d` after the last opener, then the founder's acceptance | **F** | Every value true, `opening_published` 132, +4 points per qualified view of a new Clique post |
+| G4-12 | After acceptance only: `10-open-registration.sql` (one statement since Dec 9), then `11-pilot-start.sql` before December 12, 00:00 (checklist section D) | **F** | Registration open at 103, 50, 25; pilot start recorded |
 
 Steps G4-2 to G4-9 fit in one sitting of about 90 minutes. G4-10 must start by December 10, 20:00.
 
@@ -102,20 +102,7 @@ select
 
 Expected: `22, 22, 132, 90, 42, 0, 0, 2, true, true`.
 
-**G4-10, the guarded resume** (after `07e`):
-
-```sql
-do $$
-begin
-  if exists (select 1 from ops.sample_post_queue q where q.status = 'approved' and q.scheduled_at <= pg_catalog.now()) then
-    raise exception 'STOP: posts are overdue; resuming would publish them at once';
-  end if;
-  if exists (select 1 from ops.sample_post_queue q where q.batch = 'seed-1' and q.status = 'approved' and q.format = 'photo' and q.media_approved_at is null) then
-    raise exception 'STOP: an opening photo post has no approved image';
-  end if;
-end $$;
-select ops.sample_queue_resume('founder', 'SP-ACT-001 Gate 4: opening posts with their images, schedule from 07e');
-```
+**G4-10, the guarded resume** (after `07e`): `docs/sp-act-001/media/gate-4/10-guarded-resume.sql`, one `do` block (changed Dec 9 from a check followed by a separate resume statement, so a STOP can never be followed by a resume). It refuses, leaving the queue paused, if the queue is already running, if any approved post is overdue, or if an opening photo post has no approved image; otherwise it resumes. The read-only result after it: `queue_paused` false, `overdue` 0, the next and last opening times in Toronto, `openers_waiting` 110.
 
 ## 8. Founder visual and functional checks
 
@@ -166,5 +153,6 @@ A throwaway local PostgreSQL 16 database built exactly as `scripts/db/owner-sess
 * G4-5: the new `03-set-formats.sql`: `changed 90`; 90 photo, 2,022 text, no later post a photo post.
 * G4-7: the server's staging calls for all 134 files with the reviewed sha256 (a stand-in for the upload).
 * G4-8: a copy of `08-apply-all.sql` made to fail its last check rolled back everything (no picture, no photo). The real file committed 22 pictures, 22 covers, 82 queued and 8 published photos. Section 7's check read `22 22 132 90 42 0 0 2 t t`. `08-introductions-fingerprint.sql` before and after: post id, time, author, likes, comments, points and fingerprint identical for all 8; each now has `media_kind` photo and one photo with its approved alt text. A second run stops and changes nothing.
+* G4-8 on member Production (Dec 9), corrected record: the original file stopped in the SQL Editor with 42P01 (relation "g4_intro_before" does not exist), but all five batches had committed in one transaction; the in-file checks did not complete and were verified afterwards on the committed state (fingerprints, photos, totals: all passed). Root cause not established; see the register's G4-8 entries for the facts and the open hypotheses. A note first written here said nothing was applied; that was wrong and is withdrawn. Lesson applied: files the founder runs in the SQL Editor keep every change and check inside one statement (`08-apply-all.sql` kept as one `do` block for the record; `07e` and `gate-4/10-guarded-resume.sql` changed the same way, validated in three execution modes).
 * G4-10: `07e` moved 110 (from December 9, 07:15 to December 10, 08:03 when run on the evening of December 8), queue still paused, no opening photo without its image. The guarded resume refused while a post was overdue, then ran after `07e`.
 * G4-11: the worker published the 110 (50, 50, 10); `07d` all true with 132 published; 90 opening photo posts carry their image and alt text, 42 are text with no media; the 1,980 later posts are text, approved, from December 12.

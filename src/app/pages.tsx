@@ -7,14 +7,13 @@ import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
 import { clearSessionCaches } from './sessionCaches'
-import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ProfileDetails, type ResurfacedPost } from './api'
+import { LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { useRecognize } from './recognition'
 import { HomeOnboarding, checklistComplete, useGettingStarted } from './guide'
 import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
-import { PostTile } from './tiles'
 import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
 import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
@@ -25,7 +24,7 @@ import { DetailsEditor, SuggestedPeople, WebsiteLink } from './profileDetails'
 import { BackgroundPrompt, usePreferencesFlow } from './makeYours'
 import { CreatorTopicChips, MoreAboutMe, usePublicCreatorInfo } from './profileIdentity'
 import { ReportButton, useModeration } from './moderation'
-import { FirstPostGuide, useFeatures } from './onboarding'
+import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
 import { POST_LIVE } from './publishing'
@@ -39,6 +38,8 @@ import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
+import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
+import { CliqueStrip, OwnerArea } from './ux13Layout'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -78,17 +79,22 @@ export function mergeFeed(feed: Post[], resurfaced: ResurfacedPost[], hide: Set<
   return shown
 }
 
+/** A page's own posts: everything but Home's labelled suggestions (SP-UX-002 v1.3 S5). */
+function pageOf(posts: Post[]): Post[] {
+  return posts.some((p) => p.suggestion) ? posts.filter((p) => !p.suggestion) : posts
+}
+
 /** Posts with "Show older posts", newest first. */
 function PostList({
   posts,
   loadOlder,
   onDeleted,
   hide,
-  grid = false,
   resurfaced,
   sharedAt = false,
   sharer,
   skip,
+  onFollowed,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -97,8 +103,6 @@ function PostList({
   hide?: Set<string>
   /** Posts never shown here (Home's UX-43 fallback: the member's own); paging still counts them, so no page ends early. */
   skip?: (p: Post) => boolean
-  /** Profiles (SP-DESIGN-002): a three-column grid that opens each post, with the same paging. */
-  grid?: boolean
   /**
    * Home's "all" view only (UX-04): posts resurfaced by followed members' shares,
    * merged in by activity time. Each post shows once: the first (newest)
@@ -110,21 +114,29 @@ function PostList({
   sharedAt?: boolean
   /** Whose reposts these are, when not your own (UX-33): "[Name] reposted this". */
   sharer?: string
+  /** SP-UX-002 v1.3 S5, Home only: after following a suggested post's creator. */
+  onFollowed?: () => void
 }) {
   const [older, setOlder] = useState<Post[]>([])
-  const [done, setDone] = useState(posts.length < 20)
+  // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
+  // and continues after the last of them, so a suggestion never ends or shifts a page.
+  const [done, setDone] = useState(pageOf(posts).length < 20)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  // Topics the member chose "Show fewer posts like this" for: their suggestions leave the list at once.
+  const [fewer, setFewer] = useState<Set<string>>(() => new Set())
   const all = [...posts, ...older]
   const merged = mergeFeed(all, resurfaced ?? [], hide, done)
-  const shown = skip ? merged.filter((p) => !skip(p)) : merged
+  const kept = skip ? merged.filter((p) => !skip(p)) : merged
+  const shown = fewer.size === 0 ? kept : kept.filter((p) => !(p.suggestion?.topic && fewer.has(p.suggestion.topic)))
   useEffect(() => {
     setOlder([])
-    setDone(posts.length < 20)
+    setDone(pageOf(posts).length < 20)
   }, [posts])
 
   async function more() {
-    const last = all[all.length - 1]
+    const own = pageOf(all)
+    const last = own[own.length - 1]
     if (!last || busy) return
     setBusy(true)
     setError(null)
@@ -135,7 +147,7 @@ function PostList({
         const seen = new Set([...posts, ...o].map((x) => x.id))
         return [...o, ...next.filter((x) => !seen.has(x.id))]
       })
-      if (next.length < 20) setDone(true)
+      if (pageOf(next).length < 20) setDone(true)
     } catch (e) {
       setError(e)
     } finally {
@@ -145,17 +157,8 @@ function PostList({
 
   return (
     <div className="space-y-3">
-      {grid ? (
-        <ul className="grid grid-cols-3 gap-1 overflow-hidden rounded-[18px]" data-testid="profile-grid">
-          {shown.map((p) => (
-            <li key={p.id}>
-              <PostTile post={p} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        shown.map((p) => {
-          const item = (
+      {shown.map((p) => {
+        const item = (
             <PostItem
               key={p.id}
               post={p}
@@ -163,8 +166,21 @@ function PostList({
                 setOlder((o) => o.filter((x) => x.id !== id))
                 onDeleted?.(id)
               }}
+              onShowFewer={p.suggestion ? (topic) => setFewer((f) => new Set(f).add(topic)) : undefined}
+              onFollowed={p.suggestion ? onFollowed : undefined}
             />
           )
+          if (p.suggestion?.divider)
+            return (
+              <div key={p.id} data-testid="suggestions-divider-group">
+                <p role="separator" className="mb-3 flex items-center gap-3 px-1 text-meta font-semibold text-sp-muted">
+                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+                  <span>{p.suggestion.divider}</span>
+                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+                </p>
+                {item}
+              </div>
+            )
           if (!sharedAt || !p.activityAt) return item
           return (
             <div key={p.id} data-testid="shared-item">
@@ -177,8 +193,7 @@ function PostList({
               {item}
             </div>
           )
-        })
-      )}
+      })}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
@@ -234,13 +249,15 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere, and it never
   // holds the member's own posts (UX-43; dropped here too, defensively). Before it (null): the feed, plus
   // (UX-04) shares by people the member follows, resurfaced once.
+  // SP-UX-002 v1.3 (ux13_navigation): coming back to Home shows the last feed at once, then refreshes it.
+  const homeKey = useListCacheKey('home:feed')
   const page = useLoad(async () => {
     const posts = await api.homeFeed(undefined, 'all')
     if (posts) return { posts: notMine(posts), home: true, resurfaced: null }
     const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
     // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below).
     return { posts: older, home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId) }
-  }, [api, memberId])
+  }, [api, memberId], { cacheKey: homeKey })
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -251,9 +268,15 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   // UX-43 before 20261231700000: the older feed can hold the member's own posts; never shown on their own Home.
   const skip = !home && memberId ? (p: Post) => p.author.id === memberId : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
-  const group = useLoad(() => api.homePriority(), [api])
+  const group = useLoad(() => api.homePriority(), [api], { cacheKey: useListCacheKey('home:priority') })
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
+  // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
+  const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
+    ? null
+    : visible.some((p) => !p.suggestion)
+      ? 'Follow a few more creators and Home will fill with their posts first.'
+      : 'Welcome to Splitpost. Until you follow people, Home shows labelled posts picked from your interests and what’s popular. Follow anyone you like and their posts come first.'
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
   const me = useLoad(async () => (visible && visible.length === 0 ? api.me() : null), [api, visible?.length === 0])
   return (
@@ -325,9 +348,16 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
       )}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
       {(withComposer || withAd) && feed.data && rest.length > 0 && <AdSlot surface="feed" />}
+      {/* SP-UX-002 v1.3 S5: one line when Home starts filling with labelled suggestions (few or no follows). */}
+      {welcome && (
+        <p className="mb-3 rounded-card bg-sp-secondary-tint px-4 py-3 text-body text-sp-secondary-text" data-testid="home-suggestions-welcome">
+          {welcome}
+        </p>
+      )}
       {feed.data && (rest.length > 0 || (skip !== undefined && feed.data.length >= 20)) && (
         <PostList
           posts={feed.data}
+          onFollowed={() => void feed.reload()}
           hide={groupIds}
           resurfaced={resurfaced ?? undefined}
           skip={skip}
@@ -362,8 +392,10 @@ export function unseenBadge(n: number) {
  */
 function CliqueRow() {
   const api = useAppApi()
-  const relationships = useLoad(() => api.relationships(), [api])
-  const unseen = useLoad(() => api.unseenCreators(), [api])
+  const relationships = useLoad(() => api.relationships(), [api], { cacheKey: useListCacheKey('clique:relationships') })
+  const unseen = useLoad(() => api.unseenCreators(), [api], { cacheKey: useListCacheKey('clique:unseen') })
+  // SP-UX-002 v1.3 (ux13_layout): the compact strip, shown with an empty Clique too (with its hint line).
+  const { layout } = useUx13()
   // SP-ACT-001 R2.5: a sample creator is named as one to assistive technology (the strip shows avatars only).
   const samples = useSampleCreators().ids
   // Refresh a moment after views are recorded (at most every 2 seconds).
@@ -382,6 +414,7 @@ function CliqueRow() {
     [],
   )
   // Optional: while loading, on error, or for someone who follows nobody, it takes no space.
+  if (layout && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
   const clique = relationships.data
@@ -451,6 +484,20 @@ function CliqueRow() {
   )
 }
 
+/** The Clique strip's order (SP-UX-002 v1.3): those with unseen posts first, newest unseen first, then by latest post. */
+function stripMembers(relationships: Relationship[], unseen: Array<{ id: string; unseenCount: number; latestUnseenAt?: string | null }>) {
+  const counts = new Map(unseen.map((c) => [c.id, c]))
+  return relationships
+    .filter((r) => r.inMyClique)
+    .map((r) => ({ ...r, unseenCount: counts.get(r.id)?.unseenCount ?? 0, latestUnseenAt: counts.get(r.id)?.latestUnseenAt ?? '' }))
+    .sort(
+      (x, y) =>
+        (y.unseenCount > 0 ? 1 : 0) - (x.unseenCount > 0 ? 1 : 0) ||
+        y.latestUnseenAt.localeCompare(x.latestUnseenAt) ||
+        (y.latestPostAt ?? '').localeCompare(x.latestPostAt ?? ''),
+    )
+}
+
 // ---------------------------------------------------------------------------
 // Catch-up: one creator's unseen posts, oldest first, 20 at a time.
 
@@ -506,9 +553,11 @@ export function CatchUpPage() {
   if (!m) return <NotFoundPanel what="This member" />
   return (
     <>
-      <Link to="/app" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Home
-      </Link>
+      <NavBack parent="/app">
+        <Link to="/app" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Home
+        </Link>
+      </NavBack>
       <div className="mb-4 flex items-center gap-3">
         <MemberAvatar member={m} size={48} />
         <div className="min-w-0">
@@ -624,6 +673,8 @@ export function ComposePage() {
   const photos = usePhotosEnabled()
   const videos = useVideoStatus()?.enabled === true
   const toast = useToast()
+  // SP-UX-002 v1.3 S4: the universal composer carries its own note on limits (baseline m05).
+  const universal = useFeaturesState()?.ux13ThreeTopics === true
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
@@ -645,10 +696,12 @@ export function ComposePage() {
           }}
         />
       </Card>
-      <p className="mt-3 px-1 text-meta text-ink-600">
-        {photos || videos ? 'Text, or one photo or video with an optional caption.' : 'Text posts for now.'} It goes into the Home feed of everyone who follows you. Pick a topic so
-        people who care about it can find it in Discover.
-      </p>
+      {!universal && (
+        <p className="mt-3 px-1 text-meta text-ink-600">
+          {photos || videos ? 'Text, or one photo or video with an optional caption.' : 'Text posts for now.'} It goes into the Home feed of everyone who follows you. Pick a topic so
+          people who care about it can find it in Discover.
+        </p>
+      )}
       <div className="mt-4">
         {/* SP-ACT-001 R1.10: intent and what you share, asked here rather than in first run (switches on only). */}
         <CreatePrompts />
@@ -686,18 +739,34 @@ export function MemberPage() {
 function MemberProfile({ username }: { username: string }) {
   const api = useAppApi()
   const { hash } = useLocation()
-  const member = useLoad(() => api.member(username), [api, username])
+  // SP-UX-002 v1.3 (ux13_navigation): Back to a profile shows it at once from the list cache, then refreshes it.
+  const { navigation } = useUx13()
+  const member = useLoad(() => api.member(username), [api, username], { cacheKey: navigation ? `profile:${username}` : undefined })
   const m = member.data
-  const posts = useLoad(async () => (m ? api.memberPosts(m.id) : []), [api, m?.id])
-  const details = useLoad(async () => (m ? api.memberDetails(m.id) : null), [api, m?.id])
-  const website = useLoad(async () => (m ? api.memberWebsite(m.id).catch(() => null) : null), [api, m?.id])
+  const kept = (part: string) => (navigation && m ? `profile:${m.id}:${part}` : undefined)
+  const posts = useLoad(async () => (m ? api.memberPosts(m.id) : []), [api, m?.id], { cacheKey: kept('posts') })
+  const details = useLoad(async () => (m ? api.memberDetails(m.id) : null), [api, m?.id], { cacheKey: kept('details') })
+  const website = useLoad(async () => (m ? api.memberWebsite(m.id).catch(() => null) : null), [api, m?.id], { cacheKey: kept('website') })
   // UX-04: your own reposts; UX-33: someone else's only while profile_reposts is on (20261231700000). Null where
   // the migration isn't applied or the server says not_found (no tab then).
   const visitorReposts = useFeatures().profileReposts === true
-  const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts])
+  const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts], {
+    cacheKey: kept(`shares:${visitorReposts}`),
+  })
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
-  const [params] = useSearchParams()
-  const [tab, setTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
+  const [params, setParams] = useSearchParams()
+  const [localTab, setLocalTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
+  // SP-UX-002 v1.3 (ux13_navigation): the tab lives in the address (a new entry), so Back and a reload keep it.
+  const urlTab: 'posts' | 'shared' = ['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts'
+  const tab = navigation ? urlTab : localTab
+  const setTab = (t: 'posts' | 'shared') => {
+    if (!navigation) return setLocalTab(t)
+    if (t === urlTab) return
+    const next = new URLSearchParams(params)
+    if (t === 'shared') next.set('tab', 'reposts')
+    else next.delete('tab')
+    setParams(next)
+  }
   const sharedTab = !!m && (m.isMe || visitorReposts) && Array.isArray(shares.data)
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
@@ -870,11 +939,12 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
 
 /** The profile while it loads: the same identity block, so nothing moves when it arrives. */
 function ProfileSkeleton() {
+  const { layout } = useUx13()
   return (
     <div role="status" aria-label="Loading profile" data-testid="profile-loading">
-      <div className="-mx-3 -mt-3 aspect-[12/5] bg-brand-600 desk:aspect-[3/1] desk:rounded-b-card" />
+      <div className={clsx('-mx-3 -mt-3 bg-brand-600 desk:rounded-b-card', layout ? 'aspect-[2/1] desk:aspect-[5/2]' : 'aspect-[12/5] desk:aspect-[3/1]')} />
       <div className="relative grid gap-3 px-1">
-        <span className="-mt-12 block size-24 rounded-full bg-ink-100 ring-4 ring-paper" />
+        <span className={clsx('block rounded-full bg-ink-100 ring-4 ring-paper', layout ? '-mt-[54px] size-[108px]' : '-mt-12 size-24')} />
         <Skeleton height={28} width="55%" />
         <Skeleton height={14} width="30%" />
         <Skeleton height={14} />
@@ -899,11 +969,13 @@ function TilesSkeleton() {
  * returns them to every member). In Cliques, Active supporters and Published content are no longer on the profile;
  * the member's own figures stay in Insights.
  */
-function profileCounts(member: Member): Array<[string, number]> {
+function profileCounts(member: Member, ux13Layout = false): Array<[string, number]> {
   return [
     ['Followers', member.followerCount],
     // UX-44: Following beside Followers; each opens its list where the member may see it.
     ['Following', member.followingCount],
+    // SP-UX-002 v1.3 (ux13_layout, AC-6-4; baseline m04, d04): Posts after them, from app_member's post count.
+    ...(ux13Layout ? ([['Posts', member.postCount]] as Array<[string, number]>) : []),
   ]
 }
 
@@ -927,7 +999,12 @@ function ProfileHeader({
   details: ProfileDetails | null | undefined
   website: string | null | undefined
 }) {
-  const counts = profileCounts(member)
+  // SP-UX-002 v1.3: ux13_layout (AC-6-1, 6-2, 6-4, AC-3.4-2): the larger cover, the 108px picture, the owner area,
+  // and no Connection Score on profiles; ux13_navigation: Back on other members' profiles.
+  const ux = useUx13()
+  const counts = profileCounts(member, ux.layout)
+  // AC-3.4-2 (baseline m04, d04): on your own profile Edit profile sits beside the picture, and the owner area follows the counts.
+  const ownLayout = ux.layout && member.isMe
   // UX-44: the Followers and Following counts open their lists: yours always, others' while follow_lists_public is on;
   // never on a database without the lists (before 20261231700000), where the counts stay plain numbers.
   const features = useFeatures()
@@ -942,33 +1019,54 @@ function ProfileHeader({
   const [photo, setPhoto] = useState(false)
   const bio = details?.bio?.trim() || null
   const followReason = details?.followReason?.trim() || null
+  // The circular picture toward the lower left of the cover, in a clean ivory border; only it overlaps the cover.
+  const picture = (
+    <div className={clsx('relative w-fit', ux.layout ? '-mt-[54px]' : '-mt-12 desk:-mt-14')} data-testid="profile-picture">
+      <span className="block rounded-full bg-paper p-1 [--avatar-gap:var(--color-paper)]">
+        {member.isMe && !official ? (
+          // A tap on the picture opens the sheet too; keyboard and screen reader users have the camera button
+          // beside it (one control, named "Add/Change profile picture"), so the picture itself is not a second one.
+          <span className="block cursor-pointer rounded-full" onClick={() => setPhoto(true)} data-testid="profile-picture-open">
+            <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} />
+          </span>
+        ) : (
+          <PictureAvatar id={member.id} name={member.displayName} size={ux.layout ? 100 : 96} ring={clique ? 'clique' : 'none'} />
+        )}
+      </span>
+      {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-1 -right-2" />}
+    </div>
+  )
   return (
     <header data-testid="profile-header" className="relative">
       {/* Full bleed under the header band: cancels the member column's 12px gutter and top padding (phone and the 600px desktop column alike). */}
       {/* UX-19: a custom cover at its focal point (about 2.4:1 on phones, 3:1 from 900px) over the branded default; the camera button on your own while covers are on. */}
-      <div className="relative -mx-3 -mt-3 aspect-[12/5] overflow-hidden desk:aspect-[3/1] desk:rounded-b-card" data-testid="profile-cover-band">
+      <div
+        className={clsx('relative -mx-3 -mt-3 overflow-hidden desk:rounded-b-card', ux.layout ? 'aspect-[2/1] desk:aspect-[5/2]' : 'aspect-[12/5] desk:aspect-[3/1]')}
+        data-testid="profile-cover-band"
+      >
         <MemberCover id={member.id} name={member.displayName} />
         {/* A soft fade at the foot, so the overlapping picture always sits on a calm edge (decorative). */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-brand-900/20 to-transparent" />
         {member.isMe && <OwnCoverButton />}
+        {ux.navigation && !member.isMe && <BackButton parent="/app/discover" tone="cover" className="absolute left-3 top-3" />}
       </div>
       {!member.isMe && <MoreMenu member={member} onChange={onChange} />}
       <div className="relative px-1">
-        {/* The circular picture toward the lower left of the cover, in a clean ivory border; only it overlaps the cover. */}
-        <div className="relative -mt-12 w-fit desk:-mt-14" data-testid="profile-picture">
-          <span className="block rounded-full bg-paper p-1 [--avatar-gap:var(--color-paper)]">
-            {member.isMe && !official ? (
-              // A tap on the picture opens the sheet too; keyboard and screen reader users have the camera button
-              // beside it (one control, named "Add/Change profile picture"), so the picture itself is not a second one.
-              <span className="block cursor-pointer rounded-full" onClick={() => setPhoto(true)} data-testid="profile-picture-open">
-                <PictureAvatar id={member.id} name={member.displayName} size={96} />
-              </span>
-            ) : (
-              <PictureAvatar id={member.id} name={member.displayName} size={96} ring={clique ? 'clique' : 'none'} />
-            )}
-          </span>
-          {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-1 -right-2" />}
-        </div>
+        {ownLayout ? (
+          // AC-3.4-2 (m04, d04): Edit profile, an outline button, beside the picture.
+          <div className="flex items-end justify-between gap-2.5">
+            {picture}
+            <Link
+              to="/app/profile?edit=1"
+              className="mb-1.5 inline-flex min-h-10 items-center rounded-full border border-brand-200 bg-white px-4 text-body font-semibold text-brand-600 transition-colors hover:bg-brand-50"
+              data-testid="profile-edit"
+            >
+              Edit profile
+            </Link>
+          </div>
+        ) : (
+          picture
+        )}
         <div className="mt-3 grid gap-3">
           <div className="min-w-0 max-w-full" data-testid="profile-identity">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -977,7 +1075,7 @@ function ProfileHeader({
               </h1>
               <OfficialBadge memberId={member.id} size="md" />
               <SampleCreatorBadge memberId={member.id} size="md" />
-              <LevelBadge c={connection} memberId={member.id} />
+              {!ux.layout && <LevelBadge c={connection} memberId={member.id} />}
             </div>
             <p className="mt-0.5 break-all text-body text-sp-identity-muted">@{member.username}</p>
           </div>
@@ -998,7 +1096,7 @@ function ProfileHeader({
           <CreatorTopicChips topics={creator.topics} name={member.isMe ? 'you' : member.displayName} />
           <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1" data-testid="profile-counts">
             {counts.map(([label, value]) => (
-              <div key={label} className="flex flex-row-reverse items-baseline justify-end gap-1.5">
+              <div key={label} className={ux.layout ? 'flex flex-col-reverse' : 'flex flex-row-reverse items-baseline justify-end gap-1.5'}>
                 <dt className="text-meta text-sp-identity-muted">{label}</dt>
                 <dd className="font-display text-subhead font-bold tabular-nums leading-none text-sp-identity-ink">
                   {listsOpen && listOf[label] ? (
@@ -1017,23 +1115,27 @@ function ProfileHeader({
               </div>
             ))}
           </dl>
-          <MemberConnectionPanel c={connection} name={member.displayName} />
+          {!ux.layout && <MemberConnectionPanel c={connection} name={member.displayName} />}
+          {ownLayout && <OwnerArea />}
           {/* The actions on one row: Edit profile for you; Follow, Join Clique and Share for someone else. */}
-          <div className="flex min-w-0 flex-col gap-2" data-testid="profile-actions">
-            {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
-            {/* Founder directive B1: an explicit way in while you have no picture; gone once one is saved (the camera stays). */}
-            {member.isMe && !official && hasPicture === false && (
-              <button
-                type="button"
-                onClick={() => setPhoto(true)}
-                aria-haspopup="dialog"
-                className={clsx(buttonClass('tint'), 'min-h-11 w-full')}
-                data-testid="profile-add-picture"
-              >
-                <Camera className="h-4 w-4" aria-hidden="true" /> Add profile picture
-              </button>
-            )}
-          </div>
+          {/* With ux13_layout your own Edit profile is beside the picture, so only Add profile picture can remain here. */}
+          {(!ownLayout || (!official && hasPicture === false)) && (
+            <div className="flex min-w-0 flex-col gap-2" data-testid="profile-actions">
+              {ownLayout ? null : member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+              {/* Founder directive B1: an explicit way in while you have no picture; gone once one is saved (the camera stays). */}
+              {member.isMe && !official && hasPicture === false && (
+                <button
+                  type="button"
+                  onClick={() => setPhoto(true)}
+                  aria-haspopup="dialog"
+                  className={clsx(buttonClass('tint'), 'min-h-11 w-full')}
+                  data-testid="profile-add-picture"
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" /> Add profile picture
+                </button>
+              )}
+            </div>
+          )}
           <MoreAboutMe info={creator} />
         </div>
       </div>
@@ -1186,6 +1288,9 @@ export function PostPage() {
   const { id = '' } = useParams()
   const linkState = useLocation().state as { from?: string; reason?: string | null } | null
   const fromDiscover = linkState?.from === 'discover'
+  // SP-UX-002 v1.3 (ux13_navigation): every post has Back, to wherever it was opened from in the app.
+  const { navigation } = useUx13()
+  const back = useBack(fromDiscover ? '/app/discover' : '/app')
   const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
   const post = useLoad(() => api.post(id), [api, id])
   const comments = useLoad(() => api.comments(id), [api, id])
@@ -1203,9 +1308,14 @@ export function PostPage() {
     <>
       <h1 className="sr-only">Post by {p.author.displayName}</h1>
       {/* UX-38: opened from a Discover tile: a way back to the same place, and why it was shown. */}
+      {navigation && !fromDiscover && (
+        <div className="-ml-2.5 mb-1">
+          <BackButton parent="/app" />
+        </div>
+      )}
       {fromDiscover && (
         <div className="mb-2 flex items-center gap-2" data-testid="post-from-discover">
-          <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
+          <button type="button" onClick={() => (navigation ? back() : navigate(-1))} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
             <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
           <span aria-hidden="true" className="font-display text-title font-extrabold text-ink-900">
@@ -1328,7 +1438,7 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
 
 export function SavedPage() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api])
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
   return (
     <>
       <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
@@ -1379,9 +1489,11 @@ export function ProfilePage() {
   if (editing)
     return (
       <>
-        <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
-        </Link>
+        <NavBack parent="/app/profile">
+          <Link to="/app/profile" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="profile-back">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Your profile
+          </Link>
+        </NavBack>
         <PageHeader title="Edit profile" subtitle="How you present yourself to other members." />
         <ProfileFace />
       </>
@@ -1402,10 +1514,14 @@ export function SettingsPage() {
   const guide = useGettingStarted()
   // SP-MVP-EXT-001 (08 revision 3): while the preference switches are on, Discover and interests is Make Splitpost yours, with What you share beside it.
   const flow = usePreferencesFlow()
+  // SP-UX-002 v1.3 S4: My Interests first while ux13_my_interests is on (it takes the place of Make Splitpost yours).
+  const myInterests = useFeaturesState()?.ux13MyInterests === true
   const settings: Array<[string, string]> = [
+    // The Discover activity controls stay reachable, right under My Interests (S4 follow-up decision).
+    ...(myInterests ? ([['/app/interests', 'My Interests'], ['/app/settings/discover', 'Your Discover choices']] as Array<[string, string]>) : []),
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
-    ['/app/settings/discover', flow ? 'Make Splitpost yours' : 'Discover and interests'],
+    ...(myInterests ? [] : ([['/app/settings/discover', flow ? 'Make Splitpost yours' : 'Discover and interests']] as Array<[string, string]>)),
     ...(flow?.creator ? ([['/app/settings/sharing', 'What you share']] as Array<[string, string]>) : []),
     ['/app/privacy', 'Your data and privacy'],
     ['/app/clique', 'Your Clique'],
@@ -1507,6 +1623,7 @@ function ProfileFace() {
   const me = useLoad<Me>(() => api.me(), [api, profile.username, profile.displayName])
   const flow = usePreferencesFlow()
   const creator = !!flow?.creator
+  const myInterests = useFeaturesState()?.ux13MyInterests === true
   return (
     <>
       {me.error !== null && <ErrorNote error={me.error} />}
@@ -1550,8 +1667,8 @@ function ProfileFace() {
         )}
         <p className="mt-3 text-body text-ink-600">
           Your interests and what matters to you are never shown on your profile; they are in{' '}
-          <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2">
-            {flow ? 'Make Splitpost yours' : 'Discover and interests'}
+          <Link to={myInterests ? '/app/interests' : '/app/settings/discover'} className="font-semibold text-brand-700 underline underline-offset-2">
+            {myInterests ? 'My Interests' : flow ? 'Make Splitpost yours' : 'Discover and interests'}
           </Link>
           . Sharing outside Splitpost, ad preferences and blocked members are in{' '}
           <Link to="/app/settings/privacy" className="font-semibold text-brand-700 underline underline-offset-2">

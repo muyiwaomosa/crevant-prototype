@@ -120,7 +120,8 @@ export function SideCard({ title, children, testId }: { title: string; children:
 
 const sideText = 'm-0 text-meta leading-[1.5] text-muted'
 
-export function ContextRail({ slotRef }: { slotRef: (el: HTMLDivElement | null) => void }) {
+/** children: the shell's own cards after the page's (SP-UX-002 v1.3: Creators to Discover, while ux13_layout is on). */
+export function ContextRail({ slotRef, children }: { slotRef: (el: HTMLDivElement | null) => void; children?: ReactNode }) {
   return (
     <aside
       aria-label="Context"
@@ -128,6 +129,7 @@ export function ContextRail({ slotRef }: { slotRef: (el: HTMLDivElement | null) 
       className="hidden desk:sticky desk:top-16 desk:grid desk:h-[calc(100dvh-4rem)] desk:content-start desk:gap-3.5 desk:self-start desk:overflow-y-auto desk:border-l desk:border-hairline desk:p-4"
     >
       <div ref={slotRef} data-testid="context-rail-slot" className="grid gap-3.5 empty:hidden" />
+      {children}
       <CliqueCard />
       <PointsCard />
     </aside>

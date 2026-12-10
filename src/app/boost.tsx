@@ -9,6 +9,7 @@ import { CONSOLIDATED_REFERRAL_POINTS, HowPointsWork, REFERRAL_ACTIONS, fmt, qua
 import { actionLabel } from './pointsLabels'
 import { PausedNote, PausedTag, PendingNote, useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
+import { NavBack } from './navigation'
 
 /**
  * Boost your score (SP-UX-001 UX-22). One page that answers, in order:
@@ -356,9 +357,11 @@ export function BoostPage() {
   const close = useCallback(() => setOpen(null), [])
   return (
     <>
-      <Link to="/app/split" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="boost-back">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My Split
-      </Link>
+      <NavBack parent="/app/split">
+        <Link to="/app/split" className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="boost-back">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My Split
+        </Link>
+      </NavBack>
       <div className="grid gap-1 pb-3" data-testid="boost-page">
         <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">Boost your score</h1>
         <p className="text-sm text-ink-500">Earn more points by supporting creators.</p>

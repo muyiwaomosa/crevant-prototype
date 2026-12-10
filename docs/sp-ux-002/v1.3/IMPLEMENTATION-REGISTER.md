@@ -1,0 +1,41 @@
+# SP-UX-002 v1.3 · Implementation register
+
+**Status: SP-UX-002 v1.3 — Engagement & Experience Update · Planning complete. Design approved. Baselined. In development (isolated, since December 9). No Production deployment authorized.**
+
+Note: an earlier deliverable named "SP-UX-002 Value-first welcome and tailored first steps" (PR #130) used the same name. This register covers only SP-UX-002 v1.3, the Engagement & Experience Update.
+
+## Entries
+
+| Date | Entry | Evidence | Authorized by |
+|---|---|---|---|
+| 2026-12-09 | Review pack (D1 to D5) and integrated prototype submitted | [README.md](README.md), commit 7893ec1 | |
+| 2026-12-09 | Founder decisions, first round; decision register created; governance notes R1 to R3 added | [00-DECISION-REGISTER.md](00-DECISION-REGISTER.md), commit 9d2ff98 | Founder |
+| 2026-12-09 | Founder proposed final decisions; final approval pack prepared | [06-FINAL-APPROVAL-PACK.md](06-FINAL-APPROVAL-PACK.md), commit 406c336 | Founder |
+| 2026-12-09 | **Formal planning approval of all seven pack items**, with amendment P1 (immediate privacy enforcement). Taxonomy, prototype, technical impact, plan and traceability baselined; visual evidence preserved | [register](00-DECISION-REGISTER.md#formal-planning-approval-december-9-2026), [baseline/](baseline/README.md), [07-TRACEABILITY.md](07-TRACEABILITY.md), the commit that adds this entry | Founder |
+| 2026-12-09 | **Development authorized**, commencement brought forward from December 14 to December 9, on six isolation conditions; isolation confirmed (below); schedule revised | [register](00-DECISION-REGISTER.md#revised-development-commencement-december-9-2026), [05 calendar](05-IMPLEMENTATION-PLAN.md#calendar-toronto) | Founder |
+| 2026-12-09 | S1 groundwork part 1, S2 post and views and S3 navigation, header and profile built and integrated in `claude/sp-ux-002-v1.3-dev`; migration 20270126000000 held from member Production | Commits 1ecb8ba, 17907d0, e9dc489; local database suite, script tests, app tests and rollback test green | Claude, under development authorization |
+| 2026-12-09 | **Expedited Delivery Directive**: readiness-driven releases; dates become planning targets; one integrated Staging and one acceptance session; Releases 1 and 2 to be reassessed for consolidation; week-one dependency to be reassessed and any change brought for authorization | [09-DELIVERY-UPDATE.md](09-DELIVERY-UPDATE.md) | Founder |
+
+## Development authorization, December 9, 2026
+
+Development authorization is not Production deployment authorization. Gate 4 takes priority on any conflict.
+
+| Condition | How it is met (checked December 9 before any code was written) |
+|---|---|
+| Dedicated, isolated branch | `claude/sp-ux-002-v1.3-dev`, created from `origin/main` at 9428482 in a separate git worktree, with no upstream tracking of main. It does not contain the Gate 4 branch `claude/opening-posts` (62 commits, including the Gate 4 media and opener work), and that checkout is not touched. Planning documents stay on `claude/opening-posts`, where the baseline was recorded |
+| Gate 4 and pilot launch unaffected | No Gate 4 file, script, workflow or Production setting is changed. Development pauses whenever Gate 4 needs attention on December 10 and 11 |
+| No changes to Production | Every deploy and Production workflow in `.github/workflows` is manual (`workflow_dispatch`) and none is run. CI (`ci.yml`) runs only on pull requests and pushes to main; no pull request is opened during development without your request. Pushing the branch builds a protected Vercel Preview of `splitpost-app`, as every pushed branch already does; a Preview never reaches `app.splitpost.ca` and is never promoted. Migrations run only on a local Supabase inside this session's container |
+| No unapproved migrations, activations or policy publications | New migrations exist only as files in the branch and are applied only to the local database. New features are behind switches that default off. Policy drafts are not published |
+| No additional spending | Local Supabase runs in Docker in this container; the Supabase CLI is the version CI pins (2.122.1), installed outside the repository. Vercel Preview builds are within the existing plan. No paid service, credit or account is added |
+| Scope and visual baseline unchanged | Work follows [05](05-IMPLEMENTATION-PLAN.md) streams S1 to S7 and [07-TRACEABILITY.md](07-TRACEABILITY.md); member-facing screens are compared with [baseline/](baseline/README.md) before acceptance |
+
+## Implementation
+
+Development in progress in `claude/sp-ux-002-v1.3-dev` from December 9. No Production configuration, feature activation, deployment, policy publication, member re-acceptance, economic rule activation or spending has occurred. Each stream and release is recorded here with its acceptance evidence against [07-TRACEABILITY.md](07-TRACEABILITY.md).
+
+### December 10, 2026: development complete
+
+All seven streams (S1 to S7) built and integrated; six held migrations, each with a guarded Staging rollback and a rollback test run newest first. An acceptance audit against 07-TRACEABILITY.md found gaps in AC-2.2-1, 2.2-2, 3.4-2, 3.5-3, 4.1-2, 5-1 to 5-4, 6-4, 8-2, 10-2 and 10-3; all were closed with tests. Integration corrections: recognition excluded from the Connection Score (S6); hand-set "recognised" status refused (S1); no high-sensitivity popular suggestions (S5). Staging runbook and journey acceptance checklist: [10-STAGING-READINESS.md](10-STAGING-READINESS.md).
+
+Open items for the founder: follower counts in the desktop Creators to Discover card (the prototype shows them; creator cards carry none, so it shows the creator's topic or "New creator"); the creator-facing follow source label "Home suggestions"; a founder screen for held Champions weeks (SQL only for now); the 52 px offset of the video view count; deleting the retired PostTile component.
+

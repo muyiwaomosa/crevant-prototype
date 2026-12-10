@@ -45,6 +45,12 @@ export function excerpt(body: string, max = 140): string {
  * profile's posts). A photo fills the tile; a video shows its poster or first
  * frame with a small video mark (cobalt until it loads); a text post is set in the display face on its tint. The link names
  * the post, so the picture itself is decorative.
+ *
+ * @deprecated SP-UX-002 v1.3 S2: retired from the app. Its only caller, the
+ * profile grid branch of PostList (never switched on), is gone; every post
+ * now renders through PostItem (full or preview size). Kept only while its
+ * unit tests (tiles.test.tsx, sampleCreators.test.tsx) still cover it; delete
+ * it together with them once that removal is approved.
  */
 export function PostTile({ post, className }: { post: Post; className?: string }) {
   const kind = post.media?.kind

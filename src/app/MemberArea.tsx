@@ -40,6 +40,9 @@ import { completePolicySet, type ApprovedPolicy } from '../public/policies/appro
 import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
 import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
+import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
+import { HeaderActions } from './ux13Layout'
+import { RailCreatorsCard } from './discover13'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -726,11 +729,20 @@ function MemberLayout() {
   const underProfile = useOnAccountPage()
   const lit = (item: (typeof NAV)[number], isActive: boolean) => isActive || (item.to === '/app/profile' && underProfile)
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
+  // SP-UX-002 v1.3 S3: each behind its switch (absent means off, and the shell is exactly as before).
+  const ux = useUx13()
   return (
     <ToastProvider>
       <PublishingProvider>
       <ContextRailProvider value={railSlot}>
         <div className="min-h-dvh bg-paper text-body leading-[1.5]" data-testid="member-shell">
+          {/* SP-UX-002 v1.3 (ux13_navigation): where each entry was opened from, and each entry's scroll position. */}
+          {ux.navigation && (
+            <>
+              <HistoryTracker />
+              <ScrollRestoration />
+            </>
+          )}
           <a
             href="#main"
             className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink-900 focus:shadow"
@@ -747,7 +759,11 @@ function MemberLayout() {
                   {BRAND.wordmark}
                 </span>
               </Link>
-              {/* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */}
+              {/* SP-UX-002 v1.3 (ux13_layout, decision 3): Help Shape Splitpost and Create; Insights and Settings are in the owner area. */}
+              {ux.layout ? (
+                <HeaderActions />
+              ) : (
+              /* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */
               <div className="flex gap-0.5">
                 {HEADER_TOOLS.map((t) => (
                   <NavLink
@@ -768,6 +784,7 @@ function MemberLayout() {
                   </NavLink>
                 ))}
               </div>
+              )}
             </div>
           </header>
 
@@ -790,13 +807,16 @@ function MemberLayout() {
               <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
+                {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
+                {ux.navigation && <ShellBack />}
                 <Outlet />
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
               </div>
             </main>
 
-            <ContextRail slotRef={setRailSlot} />
+            {/* SP-UX-002 v1.3 (ux13_layout, AC-3.5-3; baseline d01): Creators to Discover, except on Discover and its See All pages. */}
+            <ContextRail slotRef={setRailSlot}>{ux.layout && <RailCreatorsCard />}</ContextRail>
           </div>
 
           {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. */}

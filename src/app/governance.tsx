@@ -7,6 +7,7 @@ import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, reasonLabel, type BlockedMember, type MemberNotice, type Standing } from './api'
 import { useAppApi } from './AppApiContext'
 import { When } from './components'
+import { clearLoadCache } from './loadCache'
 
 /**
  * Governance for members (IP-3, 20261206000000): blocking, the member's own
@@ -34,6 +35,8 @@ export function BlockButton({ memberId, name, onBlocked }: { memberId: string; n
     setError(null)
     try {
       await api.block(memberId)
+      // SP-UX-002 v1.3 S7 (P1): nothing kept from before the block may show in Community Champions (champions.tsx).
+      clearLoadCache('champions')
       setOpen(false)
       onBlocked()
     } catch (e) {
@@ -100,6 +103,7 @@ export function BlockedProfilePanel({ username, fallback, onUnblocked }: { usern
     setError(null)
     try {
       await api.unblock(blocked!.id)
+      clearLoadCache('champions')
       onUnblocked()
     } catch (e) {
       setError(e)
@@ -162,6 +166,7 @@ export function BlockedMembers() {
                 onClick={async () => {
                   try {
                     await api.unblock(b.id)
+                    clearLoadCache('champions')
                     await load()
                   } catch (e) {
                     setError(e)
