@@ -1016,6 +1016,41 @@ describe('functions ahead of member Production degrade when missing', () => {
     await expect(api.discoverSettings()).rejects.toBeInstanceOf(AppApiError)
   })
 
+  it('Quick Feedback and recognition (20270126000000, 20270126400000): absent or switched off reads as not offered', async () => {
+    const off = { code: 'P0001', message: 'not_available' }
+    const { api, calls } = fakeClient([
+      { error: missing('app_my_feedback', 'p_limit') },
+      { error: off },
+      { data: [{ id: 'f1', type: 'bug', feature: 'other', body: 'It broke', status: 'linked', created_at: 'c', updated_at: 'u' }] },
+      { error: missing('app_something_else') },
+      { error: missing('app_my_feedback_recognition') },
+      { error: off },
+      { data: { points: 50, awards: 1 } },
+      { error: missing('app_founder_feedback_link', 'p_duplicate_of, p_id') },
+      { error: missing('app_founder_feedback_recognise', 'p_id, p_reason') },
+      { error: missing('app_founder_feedback_recognition_reverse', 'p_id, p_reason') },
+      { error: { code: 'P0001', message: 'monthly_limit' } },
+    ])
+    expect(await api.myFeedback!()).toBeNull()
+    expect(calls[0]).toEqual({ fn: 'app_my_feedback', args: { p_limit: 100 } })
+    expect(await api.myFeedback!()).toBeNull()
+    expect(await api.myFeedback!()).toEqual([{ id: 'f1', type: 'bug', feature: 'other', body: 'It broke', status: 'linked', createdAt: 'c', updatedAt: 'u' }])
+    await expect(api.myFeedback!()).rejects.toBeInstanceOf(AppApiError)
+    expect(await api.myFeedbackRecognition!()).toBeNull()
+    expect(await api.myFeedbackRecognition!()).toBeNull()
+    expect(await api.myFeedbackRecognition!()).toEqual({ points: 50, awards: 1 })
+    await expect(api.founderLinkFeedback!('a', 'b')).rejects.toMatchObject({ code: 'not_available' })
+    await expect(api.founderRecogniseFeedback!('a', 'why')).rejects.toMatchObject({ code: 'not_available' })
+    await expect(api.founderReverseFeedbackRecognition!('a', 'why')).rejects.toMatchObject({ code: 'not_available' })
+    await expect(api.founderRecogniseFeedback!('a', 'why')).rejects.toMatchObject({ code: 'monthly_limit' })
+    expect(calls.slice(7).map((c) => c.fn)).toEqual([
+      'app_founder_feedback_link',
+      'app_founder_feedback_recognise',
+      'app_founder_feedback_recognition_reverse',
+      'app_founder_feedback_recognise',
+    ])
+  })
+
   it('sample creators (20270121000000): null without the function, the rows mapped with it, other errors thrown', async () => {
     const { api, calls } = fakeClient([
       { error: missing('app_sample_creators') },

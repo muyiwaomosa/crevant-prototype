@@ -926,6 +926,14 @@ export type Features = {
    * Off: every post renders exactly as before.
    */
   ux13PostLayout?: boolean
+  /**
+   * SP-UX-002 v1.3 S6 (switches created off, absent means off). ux13_feedback: Help Shape Splitpost becomes Quick
+   * Feedback (four types), My feedback lists the member's own items and statuses, and the founder's inbox gains the
+   * new statuses and the duplicate link. feedback_recognition (economic, Rewards Rules 1.5-interim): the founder can
+   * recognise a verified submission with non-redeemable points, shown under Recognized; the recognition notes show.
+   */
+  ux13Feedback?: boolean
+  feedbackRecognition?: boolean
 }
 
 /**
@@ -1078,11 +1086,26 @@ export type AvatarLink = { url: string; updatedAt: string | null }
 /** A storage cleanup dry run (moderators only), valid for 15 minutes. */
 export type StoragePlan = { planId: string; fileCount: number; totalBytes: number; confirmPhrase: string; expiresAt: string }
 
-/** Feedback (20261126000000). */
-export type FeedbackCategory = 'problem' | 'improvement' | 'praise'
+/** Feedback (20261126000000); feature, experience, bug and general are SP-UX-002 v1.3 Quick Feedback (ux13_feedback). */
+export type FeedbackCategory = 'problem' | 'improvement' | 'praise' | QuickFeedbackType
+export type QuickFeedbackType = 'feature' | 'experience' | 'bug' | 'general'
 /** Where the member was when they opened the form: a fixed list, never a URL or an id. */
 export type FeedbackFeature = 'home' | 'discover' | 'profile' | 'clique' | 'post' | 'create' | 'catch_up' | 'other'
-export type FeedbackStatus = 'new' | 'reviewing' | 'planned' | 'resolved' | 'closed'
+export type FeedbackStatus = 'new' | 'reviewing' | 'planned' | 'resolved' | 'closed' | Ux13FeedbackStatus
+/** SP-UX-002 v1.3 statuses (20270126000000, only while ux13_feedback is on); linked is set by the duplicate link. */
+export type Ux13FeedbackStatus = 'accepted' | 'building' | 'verified' | 'recognised' | 'linked'
+/** One of the member's own submissions (app_my_feedback): old types and statuses come back under their new names. */
+export interface MyFeedbackItem {
+  id: string
+  type: QuickFeedbackType
+  feature: FeedbackFeature
+  body: string
+  status: 'new' | 'closed' | Ux13FeedbackStatus
+  createdAt: string
+  updatedAt: string
+}
+/** The member's own feedback recognition that stands (app_my_feedback_recognition): part of Recognized, never reward-eligible. */
+export type MyFeedbackRecognition = { points: number; awards: number }
 export type Cohort = 'founder' | 'creator' | 'fan' | 'tester'
 /** Whether feedback exists on this database, and whether the member is the founder (sees the inbox). */
 export type FeedbackAccess = { available: boolean; founder: boolean }
@@ -1309,6 +1332,18 @@ export interface AppApi {
   feedbackEntry(id: string): Promise<FeedbackEntry | null>
   setFeedbackStatus(id: string, status: FeedbackStatus): Promise<void>
   addFeedbackNote(id: string, note: string): Promise<void>
+  /**
+   * SP-UX-002 v1.3 S6 (20270126000000 and 20270126400000, held from member Production). null while the switch is
+   * off or before the function exists. The member's own submissions and statuses (ux13_feedback), and their own
+   * feedback recognition (feedback_recognition).
+   */
+  myFeedback?(): Promise<MyFeedbackItem[] | null>
+  myFeedbackRecognition?(): Promise<MyFeedbackRecognition | null>
+  /** Founder: links a later submission to the earlier one it duplicates (status linked). */
+  founderLinkFeedback?(id: string, earlierId: string): Promise<void>
+  /** Founder: recognises a verified, first submission (feedback_recognition), with a reason; or reverses it. */
+  founderRecogniseFeedback?(id: string, reason: string): Promise<void>
+  founderReverseFeedbackRecognition?(id: string, reason: string): Promise<void>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -1865,6 +1900,14 @@ const MESSAGES: Record<string, string> = {
   photo_original_too_large: 'That photo is too large. Please choose one under 25 MB.',
   photo_upload_failed: "We couldn't upload your photo right now. Please try again.",
   feedback_too_short: 'Please write at least 10 characters.',
+  not_verified: 'Only a verified submission can be recognised. Set its status to Verified first.',
+  duplicate: 'This submission is linked to an earlier one. Recognition goes to the first verified submission.',
+  already_recognised: 'This idea has already been recognised.',
+  already_reversed: 'This recognition was already reversed.',
+  monthly_limit: 'This member was already recognised this month.',
+  pilot_limit: 'This member has reached the recognition limit for the pilot.',
+  not_eligible: "This account can't receive recognition.",
+  rewards_paused: 'Rewards are paused, so nothing can be awarded right now.',
   invalid_category: 'Choose what kind of feedback this is.',
   invalid_status: 'Choose a status from the list.',
   note_required: 'Write a note first.',
@@ -3447,6 +3490,44 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     async setFeedbackStatus(id, status) {
       await rpc('app_founder_feedback_set_status', { p_id: id, p_status: status })
     },
+    async myFeedback() {
+      const { data, error } = await client.rpc('app_my_feedback', { p_limit: 100 })
+      if (error) {
+        // Before the function exists, or while ux13_feedback is off: no list.
+        if (isMissingFunction(error, 'app_my_feedback') || toAppError(error).code === 'not_available') return null
+        throw toAppError(error)
+      }
+      return ((data as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
+        id: String(r.id),
+        type: r.type as QuickFeedbackType,
+        feature: r.feature as FeedbackFeature,
+        body: String(r.body ?? ''),
+        status: r.status as MyFeedbackItem['status'],
+        createdAt: String(r.created_at),
+        updatedAt: String(r.updated_at),
+      }))
+    },
+    async myFeedbackRecognition() {
+      const { data, error } = await client.rpc('app_my_feedback_recognition')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_feedback_recognition') || toAppError(error).code === 'not_available') return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      return { points: num(r.points as number), awards: num(r.awards as number) }
+    },
+    async founderLinkFeedback(id, earlierId) {
+      const { error } = await client.rpc('app_founder_feedback_link', { p_id: id, p_duplicate_of: earlierId })
+      if (error) throw isMissingFunction(error, 'app_founder_feedback_link') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async founderRecogniseFeedback(id, reason) {
+      const { error } = await client.rpc('app_founder_feedback_recognise', { p_id: id, p_reason: reason })
+      if (error) throw isMissingFunction(error, 'app_founder_feedback_recognise') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async founderReverseFeedbackRecognition(id, reason) {
+      const { error } = await client.rpc('app_founder_feedback_recognition_reverse', { p_id: id, p_reason: reason })
+      if (error) throw isMissingFunction(error, 'app_founder_feedback_recognition_reverse') ? new AppApiError('not_available') : toAppError(error)
+    },
     async addFeedbackNote(id, note) {
       await rpc('app_founder_feedback_add_note', { p_id: id, p_note: note })
     },
@@ -4871,7 +4952,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

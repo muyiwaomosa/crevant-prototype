@@ -21,6 +21,8 @@ export const ACTION_LABEL: Record<string, string> = {
   clique: 'Added someone to your Clique',
   ad_view: 'Viewed an ad',
   post_open: 'Opened a post',
+  // SP-UX-002 v1.3 (feedback_recognition, 20270126400000): recognition only, never redeemable.
+  feedback_recognition: 'Feedback recognition',
 }
 
 /** Every action of the gam2-v1 schedule and the point rules' check constraint. */
@@ -59,6 +61,7 @@ export const SOURCE_OF: Record<string, string> = {
   qualified_referral: 'Referrals',
   own_audience_referral: 'Referrals',
   original_post: 'Your posts',
+  feedback_recognition: 'Feedback recognition',
 }
 
 /**

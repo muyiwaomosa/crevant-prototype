@@ -236,6 +236,9 @@ declare
   -- SP-UX-002 v1.3 groundwork (20270126000000, held from member Production): public post topics, the member's own
   -- feedback and the founder's duplicate link.
   ux13_groundwork text[] := array['app_founder_feedback_link', 'app_my_feedback', 'app_post_topics'];
+  -- SP-UX-002 v1.3 S6 (20270126400000, held from member Production): feedback recognition, founder award and reversal,
+  -- and the member's own recognition total, all behind feedback_recognition (tested in 810).
+  ux13_recognition text[] := array['app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse', 'app_my_feedback_recognition'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -387,6 +390,9 @@ begin
   end if;
   if to_regprocedure('public.app_post_topics(uuid[])') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_groundwork) x);
+  end if;
+  if to_regprocedure('public.app_my_feedback_recognition()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_recognition) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
@@ -663,7 +669,10 @@ begin
                   -- Referral auto confirm (20270124300000): the founder's review through the one decision,
                   -- sim.review_referral, and the queue's reasons from sim.referral_escalations; whether a referral involves the
                   -- founder (sim.referral_founder_related) and its concerns (sim.referral_auto_confirm_concerns) (check 095).
-                  ~* '\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+|legacy_content_stopped|legacy_content_retired|consolidated_points|founder_points_mix|close_month_consolidated|settlement_candidates|settlement_cutoff|settlement_entries|settlement_periods|settlement_reversals|review_referral|referral_escalations|referral_founder_related|referral_auto_confirm_concerns)\M)') then
+                  ~* ('\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+|legacy_content_stopped|legacy_content_retired|consolidated_points|founder_points_mix|close_month_consolidated|settlement_candidates|settlement_cutoff|settlement_entries|settlement_periods|settlement_reversals|review_referral|referral_escalations|referral_founder_related|referral_auto_confirm_concerns'
+                     -- SP-UX-002 v1.3 S6 (20270126400000): feedback recognition through its own sim functions only (check 810).
+                     || case when to_regprocedure('sim.feedback_recognition_points(uuid)') is not null then '|feedback_recognition_(award|reverse|points)' else '' end
+                     || ')\M)')) then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;
   if exists (
