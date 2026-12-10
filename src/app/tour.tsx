@@ -231,6 +231,8 @@ const OTHER_WRITES = new Set([
   'founderWaitlistImport', 'founderWaitlistSend', 'founderWaitlistForgetEmail', 'founderWaitlistReplace', 'founderOfficialPublish',
   'founderOfficialEdit', 'founderOfficialWithdraw', 'founderSetSwitch', 'founderSetGoals', 'founderSettleEligible', 'founderDecideQualification',
   'founderPlaceHold', 'founderReleaseHold', 'founderCorrectRevenue', 'founderCorrectAllocation', 'founderResolveMemberRequest', 'founderDeleteMember',
+  // SP-UX-002 v1.3 S6: the duplicate link and feedback recognition.
+  'founderLinkFeedback', 'founderRecogniseFeedback', 'founderReverseFeedbackRecognition',
 ])
 
 /** Whether the tour sandboxes a method: the lists above, and anything named like a write that a later change adds. */

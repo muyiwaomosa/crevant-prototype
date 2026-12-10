@@ -9,6 +9,7 @@ import { GuideReplays, HelpPage } from './guide'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { ModerationQueuePage, ModerationAppealsPage, ModerationReportPage } from './moderation'
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage } from './feedback'
+import { MyFeedbackPage } from './quickFeedback'
 import { VideoTestPage } from './video'
 import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
 import { PostInsightsPage } from './postInsights'
@@ -78,6 +79,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="video-test" element={<VideoTestPage />} />
           <Route path="welcome" element={<WelcomePage />} />
           <Route path="feedback" element={<FeedbackPage />} />
+          <Route path="feedback/mine" element={<MyFeedbackPage />} />
           <Route path="feedback/inbox" element={<FeedbackInboxPage />} />
           <Route path="feedback/inbox/:id" element={<FeedbackEntryPage />} />
           <Route path="*" element={<AppNotFound />} />

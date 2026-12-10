@@ -20,6 +20,7 @@ import {
 import { useAppApi } from './AppApiContext'
 import { When } from './components'
 import { NavBack } from './navigation'
+import { FounderFeedbackTools, QuickFeedbackPage, UX13_STATUSES, quickTypeLabel, useFeedbackSwitches } from './quickFeedback'
 
 /**
  * Member feedback and the founder's inbox (Build 5, Stage 5.2c).
@@ -74,8 +75,9 @@ export const FEATURE_LABELS: Record<FeedbackFeature, string> = {
   catch_up: 'Catch up',
   other: 'Another page',
 }
-const categoryLabel = (c: FeedbackCategory) => CATEGORIES.find((x) => x.value === c)?.short ?? c
-const statusLabel = (s: FeedbackStatus) => STATUSES.find((x) => x.value === s)?.label ?? s
+// SP-UX-002 v1.3 (ux13_feedback): the Quick Feedback types and the new statuses keep their own names.
+const categoryLabel = (c: FeedbackCategory) => CATEGORIES.find((x) => x.value === c)?.short ?? quickTypeLabel(c) ?? c
+const statusLabel = (s: FeedbackStatus) => STATUSES.find((x) => x.value === s)?.label ?? UX13_STATUSES.find((x) => x.value === s)?.label ?? s
 const cohortLabel = (c: Cohort | null) => (c ? COHORTS.find((x) => x.value === c)?.label ?? c : 'Not recorded')
 
 /**
@@ -158,9 +160,21 @@ const newRequestId = () =>
     : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16))
 
 // ---------------------------------------------------------------------------
-// The form.
+// The form: Quick Feedback while ux13_feedback is on (SP-UX-002 v1.3, src/app/quickFeedback.tsx), else exactly as before.
 
 export function FeedbackPage() {
+  const switches = useFeedbackSwitches()
+  const { available, founder, ready } = useFeedbackAccess()
+  const location = useLocation()
+  const [feature] = useState<FeedbackFeature>(() => featureFromState(location.state))
+  if (switches === null) return <Spinner label="Loading…" />
+  if (!switches.quick) return <ClassicFeedbackPage />
+  if (!ready) return <Spinner label="Loading…" />
+  if (!available) return <Message tone="info">{messageFor(new AppApiError('not_available'))}</Message>
+  return <QuickFeedbackPage feature={feature} founder={founder} recognition={switches.recognition} />
+}
+
+function ClassicFeedbackPage() {
   const api = useAppApi()
   const { available, founder, ready } = useFeedbackAccess()
   const location = useLocation()
@@ -362,10 +376,20 @@ function FilterSelect<T extends string>({ label, value, options, onChange }: { l
 }
 
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.value, label: c.short }))
+// SP-UX-002 v1.3 (ux13_feedback): the four Quick Feedback types and the new statuses, in the filters too.
+const QUICK_CATEGORY_OPTIONS: Array<{ value: FeedbackCategory; label: string }> = [
+  ...CATEGORY_OPTIONS,
+  { value: 'feature', label: 'Feature suggestion' },
+  { value: 'experience', label: 'Experience idea' },
+  { value: 'bug', label: 'Bug report' },
+  { value: 'general', label: 'General feedback' },
+]
+const ALL_STATUSES = [...STATUSES, ...UX13_STATUSES]
 
 export function FeedbackInboxPage() {
   const api = useAppApi()
   const { founder, ready } = useFeedbackAccess()
+  const quick = useFeedbackSwitches()?.quick === true
   const [filters, setFilters] = useState<FeedbackFilters>({})
   const [items, setItems] = useState<FeedbackItem[] | undefined>(undefined)
   const [more, setMore] = useState(false)
@@ -406,8 +430,8 @@ export function FeedbackInboxPage() {
     <>
       <PageHeader title="Feedback inbox" subtitle="What pilot members have sent, newest first. Only you can see this." />
       <div role="group" aria-label="Filter feedback" className="mb-4 grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">
-        <FilterSelect label="Category" value={filters.category ?? ''} options={CATEGORY_OPTIONS} onChange={(v) => setFilters((f) => ({ ...f, category: v || undefined }))} />
-        <FilterSelect label="Status" value={filters.status ?? ''} options={STATUSES} onChange={(v) => setFilters((f) => ({ ...f, status: v || undefined }))} />
+        <FilterSelect label="Category" value={filters.category ?? ''} options={quick ? QUICK_CATEGORY_OPTIONS : CATEGORY_OPTIONS} onChange={(v) => setFilters((f) => ({ ...f, category: v || undefined }))} />
+        <FilterSelect label="Status" value={filters.status ?? ''} options={quick ? ALL_STATUSES : STATUSES} onChange={(v) => setFilters((f) => ({ ...f, status: v || undefined }))} />
         <FilterSelect label="Role" value={filters.cohort ?? ''} options={COHORTS} onChange={(v) => setFilters((f) => ({ ...f, cohort: v || undefined }))} />
       </div>
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
@@ -455,6 +479,16 @@ export function FeedbackInboxPage() {
   )
 }
 
+/**
+ * The statuses the founder can choose. While ux13_feedback is on: also accepted, being built and verified; linked is
+ * set by the duplicate link and recognised by the recognition award, so they're shown only as the current status.
+ */
+function statusOptions(quick: boolean, current: FeedbackStatus): Array<{ value: FeedbackStatus; label: string }> {
+  if (!quick) return STATUSES
+  const choose = [...STATUSES, ...UX13_STATUSES.filter((s) => s.value !== 'linked' && s.value !== 'recognised')]
+  return choose.some((s) => s.value === current) ? choose : [...choose, { value: current, label: statusLabel(current) }]
+}
+
 function StatusBadge({ status }: { status: FeedbackStatus }) {
   return (
     <span
@@ -472,6 +506,7 @@ export function FeedbackEntryPage() {
   const api = useAppApi()
   const navigate = useNavigate()
   const { founder, ready } = useFeedbackAccess()
+  const switches = useFeedbackSwitches()
   const { id = '' } = useParams()
   const statusId = useId()
   const noteId = useId()
@@ -588,7 +623,7 @@ export function FeedbackEntryPage() {
               onChange={(ev) => setStatus(ev.target.value as FeedbackStatus)}
               className="mt-1.5 block min-h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-body text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             >
-              {STATUSES.map((s) => (
+              {statusOptions(switches?.quick === true, e.status).map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
                 </option>
@@ -599,6 +634,8 @@ export function FeedbackEntryPage() {
             {busy === 'status' ? 'Saving…' : 'Save status'}
           </button>
         </div>
+
+        {switches?.quick && <FounderFeedbackTools entry={e} recognition={switches.recognition} onChanged={load} />}
 
         <section aria-labelledby={`${noteId}-notes`}>
           <h2 id={`${noteId}-notes`} className="text-sm font-semibold text-ink-800">

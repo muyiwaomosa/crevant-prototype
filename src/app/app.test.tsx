@@ -98,6 +98,7 @@ import { NoticesPage } from './governance'
 import { AdsManagePage, campaignStory } from './ads'
 import { ControlCenterPage, InsightsPage, attentionStory, contributionStory, founderStory, moneyStory, overviewCsv, retentionStory } from './insights'
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage, featureFor } from './feedback'
+import { MyFeedbackPage } from './quickFeedback'
 import { fitWithin } from './photoPrep'
 import { mediaKindOf } from './media'
 import { VideoTestPage, clampRatio } from './video'
@@ -2211,6 +2212,7 @@ function renderApp(path: string, api: AppApi) {
             <Route path="privacy" element={<MemberPrivacyPage />} />
             <Route path="video-test" element={<VideoTestPage />} />
             <Route path="feedback" element={<FeedbackPage />} />
+            <Route path="feedback/mine" element={<MyFeedbackPage />} />
             <Route path="feedback/inbox" element={<FeedbackInboxPage />} />
             <Route path="feedback/inbox/:id" element={<FeedbackEntryPage />} />
             <Route path="*" element={<AppNotFound />} />

@@ -48,6 +48,26 @@
     "app_founder_waitlist_forget": {
       "migration": "20261224000000_waitlist_invitations.sql",
       "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_my_feedback": {
+      "migration": "20270126000000_ux13_groundwork.sql",
+      "note": "SP-UX-002 v1.3 S6, behind ux13_feedback (off). myFeedback returns null when missing or switched off, so My feedback shows 'not available' and the My Split entry renders nothing. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_link": {
+      "migration": "20270126000000_ux13_groundwork.sql",
+      "note": "SP-UX-002 v1.3 S6, behind ux13_feedback (off); founder only. founderLinkFeedback throws not_available when missing, shown as a message in the founder's tools, which render only while the switch is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_recognise": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderRecogniseFeedback throws not_available when missing; the founder's recognition form renders only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_recognition_reverse": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderReverseFeedbackRecognition throws not_available when missing; shown only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_my_feedback_recognition": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). myFeedbackRecognition returns null when missing or switched off, so My Split shows no recognition note. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
     }
   }
 }

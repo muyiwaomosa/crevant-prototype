@@ -222,10 +222,12 @@ end $$;
 -- 5. Recognition awards
 do $$
 begin
-  perform pg_temp.ok((select count(*) from sim.recognition_awards) = 0, 'nothing writes recognition awards yet');
+  perform pg_temp.ok((select count(*) from sim.recognition_awards) = 0, 'no recognition award is recorded (the award path is behind feedback_recognition, off)');
   perform pg_temp.ok(pg_temp.q('03', 'select to_jsonb(count(*)) from sim.recognition_awards') ? 'error', 'a member cannot read the award record');
   perform pg_temp.ok(pg_temp.q('01', 'select to_jsonb(count(*)) from sim.recognition_awards') ? 'error', 'nor can the founder directly');
-  perform pg_temp.ok(not exists (select 1 from sim.point_rules where action = 'feedback_recognition'), 'no point rule is added by the groundwork');
+  -- The point rule arrives with S6 (20270126400000, tested in 810); without it, the groundwork adds none.
+  perform pg_temp.ok(to_regprocedure('sim.feedback_recognition_points(uuid)') is not null
+                     or not exists (select 1 from sim.point_rules where action = 'feedback_recognition'), 'no point rule is added by the groundwork');
   raise notice 'PASS: ux13 groundwork: the recognition award record exists, is empty, and is closed to members; no point rule is added';
 end $$;
 

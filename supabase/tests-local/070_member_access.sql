@@ -64,7 +64,9 @@ create function pg_temp.member_function_count() returns integer language sql sta
              + case when to_regprocedure('public.app_home_page(text,timestamptz,uuid,integer)') is not null then 2 else 0 end
              -- SP-UX-002 v1.3 S4 (20270126300000): My Interests (read, save), the topic catalog, topic pages, Popular
              -- Posts, the one search and Creators to Discover.
-             + case when to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer)') is not null then 7 else 0 end $$;
+             + case when to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer)') is not null then 7 else 0 end
+             -- SP-UX-002 v1.3 S6 (20270126400000): the founder's recognition award and reversal, and my recognition total.
+             + case when to_regprocedure('public.app_my_feedback_recognition()') is not null then 3 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it
