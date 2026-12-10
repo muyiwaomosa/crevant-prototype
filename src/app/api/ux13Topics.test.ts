@@ -130,6 +130,13 @@ describe('SP-UX-002 v1.3 S4: ux13Topics client', () => {
       nodes: [{ id: 'int.faith', consented: true }],
       suggestionsOn: false,
     })
+    // A retired pick the member still holds (founder decision, 10 December 2026): marked, with its replacements.
+    expect(
+      toMyInterests({
+        available: true,
+        nodes: [{ id: 'top.sales_marketing', consented: false, retired: true, label: 'Sales & marketing', interest: 'int.money', replaced_by: ['top.marketing', 'top.sales'] }],
+      }).nodes,
+    ).toEqual([{ id: 'top.sales_marketing', consented: false, retired: { label: 'Sales & marketing', interest: 'int.money', replacedBy: ['top.marketing', 'top.sales'] } }])
     const s = toSearchAll({
       creators: [{ id: 'c1', username: 'ada', display_name: 'Ada', followed_by_me: true }, { id: 'c2' }],
       topics: [{ id: 'top.football', kind: 'topic', label: 'Football', interest: 'int.sports', interest_label: 'Sports' }],

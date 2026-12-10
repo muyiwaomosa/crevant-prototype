@@ -42,6 +42,8 @@ Paste and run `scripts/db/taxonomy-rollback-to-tx02.sql`. It makes the stored tx
 
 To return to tx-0.3 after a rollback, paste and run `scripts/db/taxonomy-roll-forward-to-tx03.sql`. It makes the stored tx-0.3, with its activation copy, active again. Don't repeat steps 1 to 3: a release name can only be loaded once.
 
-## Known behaviour to note
+## Retired topics members already hold (founder decision, December 10)
 
-Deprecated topics stay in members' stored interests and still read back. The server refuses any save that still includes one (`invalid_interest`). The app avoids this because My Interests sends only ids from the current catalog. As a result, the next change a member makes in My Interests removes their deprecated topics. Nothing is removed until they make a change.
+Deprecated topics stay in members' stored interests and still read back, marked as retired with their replacements. My Interests shows each one selected and marked "No longer offered", with its replacement where tx-0.3 names one. Saving other changes keeps it. It's removed only when the member removes it (taps it) or picks its replacement. Choosing "All of" its category again also replaces it. A member can't choose a deprecated topic they don't already hold (`invalid_interest`), and a deprecated topic can't be used for a new post label.
+
+While tx-0.2 is active again after a rollback, members can't see their tx-0.3-only interests, so a save keeps them. They show again after the roll forward.
