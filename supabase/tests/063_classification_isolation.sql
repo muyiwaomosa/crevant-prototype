@@ -47,7 +47,12 @@ declare
     -- SP-UX-002 v1.3 S4 (20270126300000): topic pages, the visible posts whose creator chose a topic (or, for an
     -- interest, its subject or one of its topics); source creator, topic and subject facets only, only while
     -- ux13_discover is on, in one read (pinned in 079). It reads no member data beyond the displayed counts.
-    'public.app_topic_posts'];
+    'public.app_topic_posts',
+    -- SP-UX-002 v1.3 S5 (20270126600000): Home suggestions' one read of labels: the creator's own topic and subject
+    -- labels of the given candidate posts, accepted or confirmed, only while ux13_home_suggestions is on (pinned in
+    -- 079). It reads no member data; the matching with the member's interests happens in ops.home_suggest, which
+    -- never reads the intel schema.
+    'ops.home_topic_labels'];
   readers text[];
   views text[];
   nosy text[];

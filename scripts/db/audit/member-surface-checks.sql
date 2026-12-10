@@ -525,6 +525,11 @@ begin
                                   'public.app_topic_catalog()', 'public.app_topic_posts(text,timestamp with time zone,uuid,integer)',
                                   'public.app_popular_posts(text,integer)', 'public.app_search_all(text)'];
   end if;
+  -- SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" (the caller's own snoozes, switch on) and the
+  -- founder's Home recommendations status (founder only); tested in 820.
+  if to_regprocedure('public.app_home_show_fewer(text)') is not null then
+    expected := expected || array['public.app_home_show_fewer(text)', 'public.app_founder_home_recommendations()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
