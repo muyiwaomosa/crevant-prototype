@@ -166,8 +166,45 @@ Sign in at https://splitpost-app-git-staging-crevant.vercel.app as the review su
 
 Then, in the Staging SQL editor: `05-staging-video-check-off.sql` (expected `f`), and, if you turned photos on, the photo off line in staging/README.md step 6.
 
-### 8.3 The Home timeout (monitored risk)
+### 8.3 The Home timeout (monitored risk; resolved on Staging by the compute upgrade, see 8.4)
 
 Your read-only diagnostic (06) found video correctly on and no open transactions or lock waits. In the last three runs the timeouts (57014) appeared only late in a run, on whichever journeys came then, never in the first half. The Home query takes about 85 ms locally and doesn't grow with 3,000 extra posts. One Home load sends about 35 API calls together, almost all from before v1.3. The pattern fits the Staging database running short of capacity under sustained automated load, not a slow query or anything in the FA work. The Supabase database report for the run windows (CPU, connections, top queries) would confirm it. No timeout, safeguard or spending was changed. Related fix in PR 284: a failed read of the switches no longer pins the earlier layouts for the session.
+
+### 8.4 After the Staging compute upgrade, Nano to Micro (December 10, evening)
+
+The founder moved the Staging database from Nano to Micro, at no extra monthly compute cost. Nothing else changed: the same app commit (8ae0e751), the same suite, the same seed and the same sequential mobile then desktop order as the last Nano runs.
+
+**Checks before the runs**
+
+| What | How | Result |
+|---|---|---|
+| Database connectivity | Photo cleanup schedule check, run 48643589446 (read only, rolled back), and the acceptance runs' own target verification | Connected to kpudeppgokpjhvaqrprn over full TLS verification |
+| Scheduled jobs | The same check's before and after fingerprints | All five present, active and unchanged: post-media-drain (every 15 min, synchronous http), loyalty-hold-expiry (hourly at :17), ux13-home-measure, ux13-home-daily-check and ux13-champions-refresh (daily, 05:23 to 05:53 UTC) |
+| Feature switches and taxonomy | The ux13 readiness check and the hosted `ready` rows | Every v1.3 switch on; tx-0.3 active (22 interests) |
+| Media settings | The hosted composer rows | Video on with the cap set (the founder's SQL 04 still in effect); photos founder-only on Staging, as before |
+
+**Nano baseline against Micro**, timings from the run logs (time from the previous row to this one, so each covers the whole journey, not Home alone):
+
+| | Nano 48613478300 | Nano 48622579624 | Nano 48632449527 | Micro 48643881005 | Micro 48645015610 | Micro 48654284877 (PR 285) |
+|---|---|---|---|---|---|---|
+| Rows passed / failed | 21 / 9 | 25 / 4 | 28 / 3 | 30 / 1 | **31 / 0** | **31 / 0** |
+| Rows ending in a Home timeout (57014) | 4 | 1 | 2 | **0** | **0** | **0** |
+| Other waits that ran out (20 s) | 1 | 1 | 0 | 0 | 0 | 0 |
+| Mobile pass, start to end | 155 s | 150 s | 104 s | 89 s | 82 s | 88 s |
+| Desktop pass, start to end | 252 s | 248 s | 236 s | 85 s | 77 s | 86 s |
+| J12 established Home, desktop | 11.5 s (failed) | 7.7 s | 9.7 s | 3.7 s | 3.7 s | 3.2 s |
+| J11 new member Home, desktop | 25.0 s (failed) | 27.7 s | 14.6 s (failed) | 5.0 s | 4.5 s | 5.0 s |
+| J5 interests and Home, desktop | 65.7 s | 40.7 s (failed) | 25.0 s | 16.2 s | 14.8 s | 17.3 s (during the 21:45 cleanup) |
+| J8 feedback, desktop | 18.1 s (failed) | 13.0 s (failed) | 11.6 s (failed) | 3.3 s | 3.2 s | 3.3 s |
+
+On Nano the desktop pass, which always runs second, took 1.6 to 2.3 times as long as mobile and collected nearly all the failures. On Micro both sizes take the same time and nothing times out. That is what the capacity explanation in 8.3 predicted, and it rules out a slow query or anything in the FA work.
+
+The one failure on Micro (run 48643881005, FA on desktop) was the test reading the header the moment the profile appeared. The Help Shape Splitpost icon arrives when its own access read returns, and on the faster database the profile now often wins. The step screenshot a moment later shows all three icons. PR 285 makes the row wait for the icon, test only. The second Micro run passed it unchanged, and the third, on the PR 285 commit (189b3d16), passed every row.
+
+**Founder corrections on Micro:** FA-01 to FA-04 pass at both sizes in all three runs, apart from the one desktop header race above. FA-05 and media: the video is published and shown above the caption on the post page and on your profile, at both sizes, in all three runs. Photo publishing is not covered by the hosted accounts (founder-only on Staging); it stays with the app tests and your step 7 in 8.2.
+
+**Media cleanup overhead.** The cleanup runs every 15 minutes as a synchronous http call from the database, holding one connection for up to 20 seconds. Of the 7 Home timeouts on Nano, only one (18:15:18) fell within a cleanup window; the other six came well away from one, two whole runs had no cleanup in them at all, and they still timed out. So the cleanup added to the load at most once and was not the cause. To measure it on Micro, the third run was started so that its desktop pass straddled the 21:45 cleanup: J12 desktop finished at 21:45:01 in 3.2 s, and J5 desktop ran from 21:45:01 to 21:45:18, entirely inside the cleanup's 20 second window, in 17.3 s against 16.2 s and 14.8 s in the two runs with no cleanup. That is about a second, within normal run-to-run variation, and nothing timed out. On Micro the cleanup's overhead is negligible. (The run logs can't show the cleanup's own start time; it is scheduled every 15 minutes and was active and unchanged in the check that evening.)
+
+**The ~35 calls per Home load.** Measured in the app tests (35 with the older feed fallback; about 33 on Staging, where the Home function exists). About 22 are app-wide reads made once per full page load (switches, profile, policy status, tour, points, media and feedback access). About 11 belong to Home: the feed, the Clique block, unseen creators, relationships, the official feed, the ad slot, and four batched lookups (avatars, photos, post details, view counts). Each of those is one call for the whole page, not one per post, so there is no per-post fan-out. Members moving around inside the app don't repeat the 22; the hosted run does, because it reloads the page at almost every step, which makes it a much heavier load than a member's. On Micro a full Home load with all of them completes in about 3.5 seconds of journey time at either size. No change is proposed before December 14. Combining the app-wide reads is a sensible later optimisation, outside the frozen scope.
 
 Private evidence (not in this repository): before and after pairs for m01, d01, m03, d03, m04, d04, the owner menu and Discover steps, and the published video at both sizes.

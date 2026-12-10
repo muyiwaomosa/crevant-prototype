@@ -118,3 +118,22 @@ The founder accepted the build on December 10 subject to FA-01 to FA-04, and add
 3. If a single query stands out instead, it is investigated before any infrastructure or application change is proposed. No timeout is raised, no safeguard is weakened and no spending is added to pass acceptance.
 
 PR 284 also removes one way the timeouts surfaced to members: a single failed read of the switches no longer drops the v1.3 layouts for the rest of the session.
+
+### 6.5 Final readiness assessment after the Staging compute upgrade (December 10, late evening)
+
+The founder moved Staging from Nano to Micro, at no extra monthly compute cost. Member Production is already on Micro ([MEMBER-PRODUCTION.md](../../MEMBER-PRODUCTION.md)), so Staging now runs on the same database size as the pilot. Full results are in 12-FOUNDER-ACCEPTANCE-PACK.md §8.4.
+
+**What the re-run shows.** On the same commit and suite as the Nano runs: Home timeouts went from 7 across three Nano runs to none across three Micro runs. The desktop pass went from about 4 minutes to about 80 seconds, mobile and desktop now take the same time, and the Home-heavy desktop journeys run roughly two to six times faster. That confirms the capacity explanation in 6.4 and rules out a slow query or a v1.3 or FA regression. The media cleanup job coincided with at most one Nano timeout and is not a cause. On Micro, a run timed to overlap the 21:45 cleanup ran its Home journeys about a second slower at most, with no timeout. The ~35 calls per full Home load are batched (no per-post calls), mostly app-wide reads a member makes once, and complete comfortably on Micro. No code, timeout, safeguard or spending change was made for performance. The only change was test-only: PR 285, a hosted check that counted the header before the feedback icon had loaded.
+
+| Condition | Status, late evening of December 10 |
+|---|---|
+| Staging connectivity, switches, media settings, scheduled jobs | **Verified** on Micro (run 48643589446 and the acceptance runs' readiness checks) |
+| FA-01 to FA-05 on Staging | **Verified** hosted at both sizes on Micro (final run 48654284877: every row passed); photo order by app tests |
+| Video publishing | **Verified** hosted at both sizes on Micro |
+| Photo publishing | App tests; hosted accounts can't post photos on Staging (founder-only there, which is not the Production configuration). Founder's own check, pack §8.2 step 7 |
+| Home timeouts (6.4 monitored risk) | **Resolved on Staging** by the compute upgrade. It stays on the pilot-day watch list for Production, under the existing pilot stability condition: the Home error rate and the database report for member Production on the first pilot day |
+| Final founder acceptance of the corrections | Pending: pack §8.2 |
+| Gate 4, one stable pilot day | Unchanged: Gate 4 has priority; pilot starts Dec 12 |
+| Production authorization | Pending, one consolidated request |
+
+**Assessment.** No material risk remains open on the engineering side for the combined Groups A and B activation on **December 14**. It is conditional, as approved, on final founder acceptance, Gate 4, one stable pilot day and explicit Production authorization. Groups C and D are unchanged. Production deployment and activation have not been touched.
