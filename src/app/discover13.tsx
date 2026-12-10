@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
 import clsx from 'clsx'
 import { discoverPeopleCardsOf, type DiscoverPersonCard, type Post } from './api'
@@ -10,6 +10,7 @@ import { BackButton, useUrlParamSetter } from './navigation'
 import { loadFeatures, peekFeatures, useFeaturesState } from './onboarding'
 import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
+import { railShowsCreators } from './ux13Layout'
 
 /**
  * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
@@ -77,7 +78,7 @@ function TopicTile({ interest, index, tall = false }: { interest: CatalogInteres
   )
 }
 
-function FollowButton({ person, source, onChange, wide = false }: { person: { id: string; displayName: string; followedByMe: boolean }; source: 'discover' | 'search'; onChange: (following: boolean) => void; wide?: boolean }) {
+function FollowButton({ person, source, onChange, wide = false, compact = false }: { person: { id: string; displayName: string; followedByMe: boolean }; source: 'discover' | 'search'; onChange: (following: boolean) => void; wide?: boolean; compact?: boolean }) {
   const api = useAppApi()
   const [busy, setBusy] = useState(false)
   const following = person.followedByMe
@@ -104,8 +105,9 @@ function FollowButton({ person, source, onChange, wide = false }: { person: { id
       onClick={(e) => void toggle(e)}
       aria-label={following ? `Following ${person.displayName}, tap to unfollow` : `Follow ${person.displayName}`}
       className={clsx(
-        'min-h-10 flex-none rounded-full border text-meta font-semibold disabled:opacity-60',
-        wide ? 'mt-auto w-full' : 'px-4',
+        'flex-none rounded-full border font-semibold disabled:opacity-60',
+        compact ? 'min-h-[34px] px-3 text-xs' : 'min-h-10 text-meta',
+        wide ? 'mt-auto w-full' : compact ? '' : 'px-4',
         following ? 'border-field-edge bg-white text-ink-700' : 'border-brand-600 bg-brand-600 text-paper',
       )}
     >
@@ -231,6 +233,60 @@ function MyInterestsRailCard() {
         </Link>
       </SideCard>
     </ContextRailPortal>
+  )
+}
+
+/**
+ * The desktop rail's Creators to Discover card (AC-3.5-3, baseline d01): the first three of app_discover_creators,
+ * each with Follow, and See all. Rendered by the shell while ux13_layout is on; shown only while ux13_discover is on
+ * (the call and its See All exist only then) and never on Discover or its See All pages, which list the same people.
+ */
+export function RailCreatorsCard() {
+  const { pathname } = useLocation()
+  const { discover } = useUx13Discover()
+  if (!discover || !railShowsCreators(pathname)) return null
+  return <RailCreatorsList />
+}
+
+function RailCreatorsList() {
+  const api = useAppApi()
+  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 3), [api])
+  if (!creators.data || creators.data.length === 0) return null
+  return (
+    <section className="grid rounded-2xl border border-hairline bg-card px-3.5 pb-2 pt-3.5" data-testid="side-creators">
+      {/* Not a heading: the rail is beside the page, not part of its outline. */}
+      <p className="pb-1.5 font-display text-body font-extrabold leading-[1.5] tracking-[-0.01em] text-ink-900">Creators to Discover</p>
+      <ul>
+        {creators.data.map((c) => {
+          const to = profilePath(c)
+          const meta = c.isNewCreator === true ? 'New creator' : (c.postingTopics[0]?.label ?? `@${c.username}`)
+          return (
+            <li key={c.id} className="flex items-center gap-2.5 border-t border-card-edge py-2" data-testid="side-creator">
+              {to ? (
+                <Link to={to} aria-label={`Open ${c.displayName}`} className="flex-none rounded-full">
+                  <MemberAvatar member={c} size={40} />
+                </Link>
+              ) : (
+                <MemberAvatar member={c} size={40} className="flex-none" />
+              )}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-semibold text-ink-900">{c.displayName}</span>
+                <span className="text-xs text-muted">{meta}</span>
+              </span>
+              <FollowButton
+                person={c}
+                source="discover"
+                compact
+                onChange={(following) => creators.setData((xs) => xs?.map((x) => (x.id === c.id ? { ...x, followedByMe: following } : x)))}
+              />
+            </li>
+          )
+        })}
+      </ul>
+      <Link to="/app/discover/creators" className="flex min-h-10 items-center justify-center text-meta font-semibold text-brand-600">
+        See all
+      </Link>
+    </section>
   )
 }
 

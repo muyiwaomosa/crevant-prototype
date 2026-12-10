@@ -42,6 +42,7 @@ import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
 import { HeaderActions } from './ux13Layout'
+import { RailCreatorsCard } from './discover13'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -814,7 +815,8 @@ function MemberLayout() {
               </div>
             </main>
 
-            <ContextRail slotRef={setRailSlot} />
+            {/* SP-UX-002 v1.3 (ux13_layout, AC-3.5-3; baseline d01): Creators to Discover, except on Discover and its See All pages. */}
+            <ContextRail slotRef={setRailSlot}>{ux.layout && <RailCreatorsCard />}</ContextRail>
           </div>
 
           {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. */}
