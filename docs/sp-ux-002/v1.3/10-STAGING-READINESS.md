@@ -36,7 +36,7 @@ Steps marked **Claude** fall under the December 6 standing Staging authorization
 1. **Claude.** Open a pull request from the dev branch into `staging` (staging is 46 commits behind main, so this also brings Staging level with main). Merge once CI is green.
 2. **Claude.** Run `deploy-db-staging` in `plan`, check the plan lists exactly the expected migrations, then `apply`, then `check`.
 3. **Claude.** Confirm the Staging frontend deployed from `staging` on Vercel and that the app with every switch off matches today.
-4. **Founder.** Load and activate taxonomy tx-0.3 in the Staging SQL editor: run the load SQL Claude prepared (`scripts/taxonomy/load.mjs --sql` output, see taxonomy/TX-0.3-LOAD.md), then `select public.app_founder_taxonomy_activate('tx-0.3', 'SP-UX-002 v1.3 tx-0.3 (approved Dec 9, 2026)');`. Rollback is re-activating tx-0.2 the same way.
+4. **Founder.** Load and activate taxonomy tx-0.3 in the Staging SQL editor, exactly as in [taxonomy/TX-0.3-LOAD.md](taxonomy/TX-0.3-LOAD.md): run the load SQL (`scripts/taxonomy/load.mjs --sql` output), then the activation copy (`scripts/db/taxonomy-tx03-activation-copy.sql`, which makes the 176 new topics active in the draft, each change recorded), then activate as founder. Rollback is `scripts/db/taxonomy-rollback-to-tx02.sql` and roll forward `scripts/db/taxonomy-roll-forward-to-tx03.sql`: the existing activate function cannot bring back a retired release, so 03-TAXONOMY.md step 6 is done with these two files. Both only switch between the stored releases, refuse unless the expected one is active, and record a reason.
 5. **Founder.** Schedule the three nightly jobs in the Staging SQL editor:
    ```sql
    select cron.schedule('ux13-home-measure', '23 5 * * *', 'select analytics.home_measure()');
