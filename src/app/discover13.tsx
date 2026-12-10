@@ -3,12 +3,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
 import clsx from 'clsx'
 import { discoverPeopleCardsOf, type DiscoverPersonCard, type Post } from './api'
-import type { CatalogInterest, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
+import type { CatalogInterest, CreatorCohort, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatar, PostItem, profilePath, useLoad } from './components'
-import { BackButton } from './navigation'
+import { BackButton, useUrlParamSetter } from './navigation'
 import { loadFeatures, peekFeatures, useFeaturesState } from './onboarding'
 import { InterestConsentSheet } from './myInterests'
+import { ContextRailPortal, SideCard } from './shell'
 
 /**
  * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
@@ -113,7 +114,25 @@ function FollowButton({ person, source, onChange, wide = false }: { person: { id
   )
 }
 
-function CreatorCard({ person, onChange }: { person: DiscoverPersonCard; onChange: (following: boolean) => void }) {
+/** Creators to Discover: app_discover_creators (with the New creator flag), else the People cards as before. */
+async function loadCreators(api: ReturnType<typeof useAppApi>, cohort: CreatorCohort | null): Promise<Array<DiscoverPersonCard & { isNewCreator?: boolean }>> {
+  const withCohort = (await api.ux13Topics?.discoverCreators(cohort)) ?? null
+  if (withCohort) return withCohort
+  // Before the migration there is no cohort: every filter shows everyone, as the People grid does.
+  return discoverPeopleCardsOf(api, '')
+}
+
+/** "New creator" (baseline m03): only for a creator social.is_new_creator counts as new. No follower counts. */
+function NewCreatorBadge({ person, className }: { person: { isNewCreator?: boolean }; className?: string }) {
+  if (person.isNewCreator !== true) return null
+  return (
+    <span className={clsx('rounded-full bg-spark-100 px-2 py-0.5 text-micro font-semibold text-spark-700', className)} data-testid="new-creator">
+      New creator
+    </span>
+  )
+}
+
+function CreatorCard({ person, onChange }: { person: DiscoverPersonCard & { isNewCreator?: boolean }; onChange: (following: boolean) => void }) {
   const to = profilePath(person)
   return (
     <div className="flex min-h-[228px] w-[152px] flex-none snap-start flex-col items-center gap-1 rounded-[22px] border border-card-edge bg-white px-3 pb-3 pt-3.5 text-center" data-testid="creator-card">
@@ -126,12 +145,13 @@ function CreatorCard({ person, onChange }: { person: DiscoverPersonCard; onChang
       )}
       <span className="max-w-full truncate text-sm font-semibold text-ink-900">{person.displayName}</span>
       {person.postingTopics[0] && <span className="text-xs text-muted">{person.postingTopics[0].label}</span>}
+      <NewCreatorBadge person={person} />
       <FollowButton person={person} source="discover" onChange={onChange} wide />
     </div>
   )
 }
 
-function CreatorRow({ person, topic, source, onChange }: { person: { id: string; username: string; displayName: string; followedByMe: boolean }; topic: string | null; source: 'discover' | 'search'; onChange: (following: boolean) => void }) {
+function CreatorRow({ person, topic, source, onChange }: { person: { id: string; username: string; displayName: string; followedByMe: boolean; isNewCreator?: boolean }; topic: string | null; source: 'discover' | 'search'; onChange: (following: boolean) => void }) {
   const to = profilePath(person)
   const body = (
     <>
@@ -142,6 +162,7 @@ function CreatorRow({ person, topic, source, onChange }: { person: { id: string;
           @{person.username}
           {topic ? ` · ${topic}` : ''}
         </span>
+        <NewCreatorBadge person={person} className="self-start" />
       </span>
     </>
   )
@@ -176,6 +197,43 @@ function PostsSkeleton() {
   )
 }
 
+/** The desktop rail's My Interests card on Discover (baseline d03): a few of the member's interests and the way in. */
+function MyInterestsRailCard() {
+  const api = useAppApi()
+  const data = useLoad(async () => {
+    const t = api.ux13Topics
+    if (!t) return null
+    const [catalog, mine] = await Promise.all([t.topicCatalog(), t.myInterests()])
+    if (!catalog?.available || !mine?.available) return null
+    const labels = new Map<string, string>()
+    for (const i of catalog.interests) {
+      labels.set(i.id, `All of ${i.label}`)
+      for (const t2 of i.topics) labels.set(t2.id, t2.label)
+    }
+    return mine.nodes.map((n) => labels.get(n.id)).filter((l): l is string => !!l)
+  }, [api])
+  if (data.data === null) return null
+  return (
+    <ContextRailPortal>
+      <SideCard title="My Interests" testId="side-my-interests">
+        <p className="m-0 text-meta leading-normal text-muted">Choose the things you love to see more of.</p>
+        {data.data && data.data.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {data.data.slice(0, 6).map((l) => (
+              <li key={l} className="rounded-full bg-brand-50 px-2 py-0.5 text-caption font-semibold text-brand-700">
+                {l}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to="/app/interests" className="flex min-h-9 items-center justify-center rounded-full border border-brand-600 text-sm font-semibold text-brand-700">
+          Personalize your feed
+        </Link>
+      </SideCard>
+    </ContextRailPortal>
+  )
+}
+
 /** Discover's front page while ux13_discover is on. */
 export function Discover13Page() {
   const api = useAppApi()
@@ -183,9 +241,10 @@ export function Discover13Page() {
   const { myInterests } = useUx13Discover()
   const catalog = useCatalog()
   const popular = useLoad(async () => (await api.ux13Topics?.popularPosts(null, 10)) ?? [], [api])
-  const creators = useLoad(async () => (await discoverPeopleCardsOf(api, '')).slice(0, 10), [api])
+  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 10), [api])
   return (
     <section aria-label="Discover" className="flex flex-col" data-testid="discover13">
+      {myInterests && <MyInterestsRailCard />}
       <div className="flex flex-col gap-3 pt-1">
         <button
           type="button"
@@ -289,7 +348,8 @@ function AllTopics() {
 
 function AllPopular() {
   const api = useAppApi()
-  const [params, setParams] = useSearchParams()
+  // AC-3.5-4: the filter lives in the address (a new entry while ux13_navigation is on), so Back keeps it.
+  const { params, set } = useUrlParamSetter()
   const raw = params.get('kind')
   const kind = POPULAR_FILTERS.some(([k]) => k === raw) ? (raw as PopularKind) : null
   const list = useLoad(async () => (await api.ux13Topics?.popularPosts(kind, 30)) ?? [], [api, kind])
@@ -305,7 +365,7 @@ function AllPopular() {
               const p = new URLSearchParams(params)
               if (k) p.set('kind', k)
               else p.delete('kind')
-              setParams(p, { replace: true })
+              set(p)
             }}
             className={clsx('min-h-9 flex-none rounded-full border px-3.5 text-meta font-semibold', k === kind ? FILTER_ON : FILTER_OFF)}
           >
@@ -328,11 +388,39 @@ function AllPopular() {
   )
 }
 
+const CREATOR_FILTERS: Array<[CreatorCohort | null, string]> = [
+  [null, 'All'],
+  ['new', 'New creators'],
+  ['established', 'Established'],
+]
+
 function AllCreators() {
   const api = useAppApi()
-  const list = useLoad(() => discoverPeopleCardsOf(api, ''), [api])
-  if (list.error !== null) return <ErrorNote error={list.error} />
+  const { params, set } = useUrlParamSetter()
+  const raw = params.get('creators')
+  const cohort = CREATOR_FILTERS.some(([k]) => k === raw) ? (raw as CreatorCohort) : null
+  const list = useLoad(() => loadCreators(api, cohort), [api, cohort])
   return (
+    <>
+    <div role="group" aria-label="Filter creators" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-3">
+      {CREATOR_FILTERS.map(([k, label]) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={k === cohort}
+          onClick={() => {
+            const p = new URLSearchParams(params)
+            if (k) p.set('creators', k)
+            else p.delete('creators')
+            set(p)
+          }}
+          className={clsx('min-h-9 flex-none rounded-full border px-3.5 text-meta font-semibold', k === cohort ? FILTER_ON : FILTER_OFF)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+    {list.error !== null && <ErrorNote error={list.error} />}
     <div className="flex flex-col py-1.5">
       {list.data?.map((c) => (
         <CreatorRow
@@ -344,6 +432,7 @@ function AllCreators() {
         />
       ))}
     </div>
+    </>
   )
 }
 

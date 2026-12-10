@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { type DiscoverRankingSettings, type DiscoverSettings, type Topic } from './api'
 import { useAppApi } from './AppApiContext'
@@ -48,7 +48,25 @@ export function DiscoverSettingsPage() {
       {ranked && <ForYouChoices />}
     </>
   )
-  if (flow && myInterests) return <Navigate to="/app/interests" replace />
+  // Interests themselves are chosen there; this page keeps only the Discover activity controls, unchanged (founder
+  // decision, S4 follow-up): reached from Settings, under My Interests, and from the foot of My Interests.
+  if (myInterests) {
+    return (
+      <>
+        <PageHeader title="Your Discover choices" subtitle="What Discover may use, besides your interests." />
+        {settings !== undefined && !settings?.available && !ranked && (
+          <p className="text-body text-ink-700" data-testid="discover-choices-none">
+            There's nothing else to choose yet. Your interests are in{' '}
+            <Link to="/app/interests" className="font-semibold text-brand-700 underline underline-offset-2">
+              My Interests
+            </Link>
+            .
+          </p>
+        )}
+        {activity}
+      </>
+    )
+  }
   if (flow) return <MakeSplitpostYoursPage flow={flow} activity={settings?.available || ranked ? activity : null} />
   return (
     <>

@@ -633,6 +633,8 @@ export function ComposePage() {
   const photos = usePhotosEnabled()
   const videos = useVideoStatus()?.enabled === true
   const toast = useToast()
+  // SP-UX-002 v1.3 S4: the universal composer carries its own note on limits (baseline m05).
+  const universal = useFeaturesState()?.ux13ThreeTopics === true
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
@@ -654,10 +656,12 @@ export function ComposePage() {
           }}
         />
       </Card>
-      <p className="mt-3 px-1 text-meta text-ink-600">
-        {photos || videos ? 'Text, or one photo or video with an optional caption.' : 'Text posts for now.'} It goes into the Home feed of everyone who follows you. Pick a topic so
-        people who care about it can find it in Discover.
-      </p>
+      {!universal && (
+        <p className="mt-3 px-1 text-meta text-ink-600">
+          {photos || videos ? 'Text, or one photo or video with an optional caption.' : 'Text posts for now.'} It goes into the Home feed of everyone who follows you. Pick a topic so
+          people who care about it can find it in Discover.
+        </p>
+      )}
       <div className="mt-4">
         {/* SP-ACT-001 R1.10: intent and what you share, asked here rather than in first run (switches on only). */}
         <CreatePrompts />
@@ -1449,10 +1453,11 @@ export function SettingsPage() {
   // SP-UX-002 v1.3 S4: My Interests first while ux13_my_interests is on (it takes the place of Make Splitpost yours).
   const myInterests = useFeaturesState()?.ux13MyInterests === true
   const settings: Array<[string, string]> = [
-    ...(myInterests ? ([['/app/interests', 'My Interests']] as Array<[string, string]>) : []),
+    // The Discover activity controls stay reachable, right under My Interests (S4 follow-up decision).
+    ...(myInterests ? ([['/app/interests', 'My Interests'], ['/app/settings/discover', 'Your Discover choices']] as Array<[string, string]>) : []),
     ['/app/account', 'Your account'],
     ['/app/settings/privacy', 'Privacy, sharing and ads'],
-    ...(myInterests && flow ? [] : ([['/app/settings/discover', flow ? 'Make Splitpost yours' : 'Discover and interests']] as Array<[string, string]>)),
+    ...(myInterests ? [] : ([['/app/settings/discover', flow ? 'Make Splitpost yours' : 'Discover and interests']] as Array<[string, string]>)),
     ...(flow?.creator ? ([['/app/settings/sharing', 'What you share']] as Array<[string, string]>) : []),
     ['/app/privacy', 'Your data and privacy'],
     ['/app/clique', 'Your Clique'],
@@ -1554,6 +1559,7 @@ function ProfileFace() {
   const me = useLoad<Me>(() => api.me(), [api, profile.username, profile.displayName])
   const flow = usePreferencesFlow()
   const creator = !!flow?.creator
+  const myInterests = useFeaturesState()?.ux13MyInterests === true
   return (
     <>
       {me.error !== null && <ErrorNote error={me.error} />}
@@ -1597,8 +1603,8 @@ function ProfileFace() {
         )}
         <p className="mt-3 text-body text-ink-600">
           Your interests and what matters to you are never shown on your profile; they are in{' '}
-          <Link to="/app/settings/discover" className="font-semibold text-brand-700 underline underline-offset-2">
-            {flow ? 'Make Splitpost yours' : 'Discover and interests'}
+          <Link to={myInterests ? '/app/interests' : '/app/settings/discover'} className="font-semibold text-brand-700 underline underline-offset-2">
+            {myInterests ? 'My Interests' : flow ? 'Make Splitpost yours' : 'Discover and interests'}
           </Link>
           . Sharing outside Splitpost, ad preferences and blocked members are in{' '}
           <Link to="/app/settings/privacy" className="font-semibold text-brand-700 underline underline-offset-2">

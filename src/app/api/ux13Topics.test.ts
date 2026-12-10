@@ -1,7 +1,7 @@
 // SP-UX-002 v1.3 S4: the client for My Interests, the topic catalog, topic pages, Popular Posts and the one search.
 import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AppApiError, LEGACY_MAX_POST_TOPICS, MAX_POST_TOPICS, createSupabaseApi, postTopicLimit, toPostLabels } from '../api'
+import { AppApiError, LEGACY_MAX_POST_TOPICS, MAX_POST_TOPICS, createSupabaseApi, messageFor, postTopicLimit, toPostLabels } from '../api'
 import { createUx13TopicsApi, toMyInterests, toSearchAll, toTopicCatalog } from './ux13Topics'
 
 type Answer = { data?: unknown; error?: unknown }
@@ -78,6 +78,24 @@ describe('SP-UX-002 v1.3 S4: ux13Topics client', () => {
     const e = await api.setMyInterests(['top.prayer']).catch((x) => x)
     expect(e).toBeInstanceOf(AppApiError)
     expect(e).toMatchObject({ code: 'consent_required', detail: 'int.faith' })
+  })
+
+  it('reads Creators to Discover with the new creator flag, and refuses a 4th topic in the words of AC-4.1-3', async () => {
+    const { api, calls } = fakeClient([
+      { data: [{ id: 'c1', username: 'ada', display_name: 'Ada', posting_topics: [], reason: 'new_to_explore', followed_by_me: false, in_my_clique: false, is_new_creator: true }] },
+      { error: missing('app_discover_creators') },
+    ])
+    expect(await api.discoverCreators('new')).toMatchObject([{ id: 'c1', username: 'ada', displayName: 'Ada', isNewCreator: true }])
+    expect(calls[0].args).toEqual({ p_cohort: 'new', p_limit: 30 })
+    expect(await api.discoverCreators()).toBeNull()
+    const refusing = createSupabaseApi(
+      { rpc: async () => ({ data: null, error: { code: 'P0001', message: 'too_many_post_topics', details: 'Choose up to 3 topics.', hint: null } }) } as unknown as SupabaseClient,
+      'u1',
+    )
+    const labels = { subject: 'int.food', topics: ['a', 'b', 'c'], purpose: null }
+    await expect(refusing.setPostLabels('p1', labels, postTopicLimit(true))).rejects.toMatchObject({ code: 'too_many_post_topics_3' })
+    expect(messageFor(new AppApiError('too_many_post_topics_3'))).toBe('Choose up to 3 topics.')
+    await expect(refusing.setPostLabels('p1', labels)).rejects.toMatchObject({ code: 'too_many_post_topics' })
   })
 
   it('reads the answers defensively', () => {

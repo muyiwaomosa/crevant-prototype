@@ -5,7 +5,7 @@
 // Absence: before the migration (member Production), every read answers null (PGRST202, isMissingFunction), so the
 // screens show today's app; a save answers not_available.
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AppApiError, isMissingFunction, toAppError, toPost, type Post } from '../api'
+import { AppApiError, isMissingFunction, toAppError, toPersonCard, toPost, type DiscoverPersonCard, type Post } from '../api'
 import { list, obj, str } from './foundationsCommon'
 
 export type Sensitivity = 'standard' | 'elevated' | 'high'
@@ -21,6 +21,9 @@ export type SearchTopic = { id: string; kind: 'interest' | 'topic'; label: strin
 export type SearchAll = { creators: SearchCreator[]; topics: SearchTopic[]; posts: Post[] }
 
 export type PopularKind = 'photo' | 'video' | 'text'
+/** A People card with whether its creator is new (social.is_new_creator: under 14 days, or 3 or fewer posts in 30 days). */
+export type DiscoverCreator = DiscoverPersonCard & { isNewCreator: boolean }
+export type CreatorCohort = 'new' | 'established'
 
 export interface Ux13TopicsApi {
   /** null before 20270126300000. */
@@ -32,6 +35,8 @@ export interface Ux13TopicsApi {
   topicPosts(node: string, after?: Post | null): Promise<Post[] | null>
   popularPosts(kind?: PopularKind | null, limit?: number): Promise<Post[] | null>
   searchAll(query: string): Promise<SearchAll | null>
+  /** Creators to Discover and its See All: the People cards with isNewCreator, optionally new or established only. */
+  discoverCreators(cohort?: CreatorCohort | null): Promise<DiscoverCreator[] | null>
 }
 
 const SENS: Sensitivity[] = ['standard', 'elevated', 'high']
@@ -157,6 +162,14 @@ export function createUx13TopicsApi(client: SupabaseClient): Ux13TopicsApi {
         throw ux13Error(error)
       }
       return ((data ?? []) as Array<Parameters<typeof toPost>[0]>).map(toPost)
+    },
+    async discoverCreators(cohort) {
+      const { data, error } = await client.rpc('app_discover_creators', { p_cohort: cohort ?? null, p_limit: 30 })
+      if (error) {
+        if (isMissingFunction(error, 'app_discover_creators')) return null
+        throw ux13Error(error)
+      }
+      return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({ ...toPersonCard(r), isNewCreator: r.is_new_creator === true }))
     },
     async searchAll(query) {
       const { data, error } = await client.rpc('app_search_all', { p_query: query })

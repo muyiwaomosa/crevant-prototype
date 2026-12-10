@@ -1855,6 +1855,8 @@ const MESSAGES: Record<string, string> = {
   post_labels_unavailable: "Topics and tags aren't available right now. Nothing else was changed.",
   post_labels_not_allowed: "Topics can't be added to this post right now.",
   too_many_post_topics: 'Choose up to 2 tags.',
+  // SP-UX-002 v1.3 S4 (AC-4.1-3): the same refusal while ux13_three_topics is on.
+  too_many_post_topics_3: 'Choose up to 3 topics.',
   invalid_interest: 'One of those interests isn’t available any more. Please choose again.',
   too_many_interests: 'Choose up to 100 interests.',
   invalid_label: "One of those choices isn't available any more. Please choose again.",
@@ -2819,7 +2821,7 @@ export async function discoverPeopleCardsOf(api: AppApi, query?: string, topic?:
 }
 
 const PEOPLE_REASONS: PeopleReason[] = ['matches_interests', 'shares_interests', 'new_to_explore']
-function toPersonCard(r: Record<string, unknown>): DiscoverPersonCard {
+export function toPersonCard(r: Record<string, unknown>): DiscoverPersonCard {
   const source = r.statement_source === 'follow_reason' || r.statement_source === 'bio' ? r.statement_source : null
   const topics = Array.isArray(r.posting_topics) ? (r.posting_topics as Array<Record<string, unknown>>) : []
   return {
@@ -3902,6 +3904,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       })
       if (error) {
         if (isMissingFunction(error, 'app_set_post_labels')) throw new AppApiError('not_available')
+        if (error.message === 'too_many_post_topics' && maxTopics > LEGACY_MAX_POST_TOPICS) throw new AppApiError('too_many_post_topics_3')
         throw toAppError(error)
       }
       return toPostLabels(data, maxTopics)

@@ -192,6 +192,11 @@ function topicsApi(mine: MyInterests = { available: true, nodes: [], suggestions
     },
     topicPosts: async (node) => (node === 'top.recipes' ? [post('r1', 'My jollof recipe')] : []),
     popularPosts: async () => [post('pop1', 'A popular post')],
+    discoverCreators: async (cohort) =>
+      [
+        { ...CREATOR, statement: null, statementSource: null, postingTopics: [], reason: 'new_to_explore' as const, followedByMe: false, inMyClique: false, isNewCreator: true },
+        { id: '00000000-0000-4000-8000-000000000022', username: 'kofi', displayName: 'Kofi Asante', statement: null, statementSource: null, postingTopics: [], reason: 'new_to_explore' as const, followedByMe: false, inMyClique: false, isNewCreator: false },
+      ].filter((c) => !cohort || (cohort === 'new') === c.isNewCreator),
     searchAll: async (q) => ({
       creators: q === 'grace' ? [{ ...CREATOR, followedByMe: false, inMyClique: false }] : [],
       topics: q === 'grace' ? [] : [{ id: 'top.recipes', kind: 'topic', label: 'Recipes', interest: 'int.food', interestLabel: 'Food & cooking' }],
@@ -359,3 +364,57 @@ describe('Composer topics (ux13_three_topics)', () => {
     expect(value.topic).toBe('food')
   })
 })
+
+describe('S4 follow-up', () => {
+  it('Creators See All: New creator badge and New creators / Established filters in the address', async () => {
+    const { t } = topicsApi()
+    const calls = vi.spyOn(t, 'discoverCreators')
+    renderAt('/app/discover/creators', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(await screen.findAllByTestId('creator-row')).toHaveLength(2)
+    expect(screen.getAllByTestId('new-creator')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Established' }))
+    await waitFor(() => expect(here).toBe('/app/discover/creators?creators=established'))
+    await waitFor(() => expect(calls).toHaveBeenLastCalledWith('established'))
+    await waitFor(() => expect(screen.getAllByTestId('creator-row')).toHaveLength(1))
+    expect(screen.queryByTestId('new-creator')).toBeNull()
+  })
+
+  it('the Discover activity controls stay reachable: a Settings row under My Interests and a link from My Interests', async () => {
+    const { t } = topicsApi()
+    renderAt('/app/settings', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)
+    const list = await screen.findByTestId('settings-list')
+    await waitFor(() => expect(within(list).getAllByRole('link')[2].textContent).toContain('Your Discover choices'))
+    expect(within(list).getAllByRole('link')[2].getAttribute('href')).toBe('/app/settings/discover')
+    cleanup()
+    renderAt('/app/interests', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)
+    expect((await screen.findByTestId('discover-choices-link')).getAttribute('href')).toBe('/app/settings/discover')
+    cleanup()
+    renderAt('/app/settings/discover', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)
+    expect(await screen.findByRole('heading', { name: 'Your Discover choices' })).toBeTruthy()
+    expect(here).toBe('/app/settings/discover')
+  })
+
+  it('the desktop rail on Discover has the My Interests card with the member\'s interests', async () => {
+    const { t } = topicsApi({ available: true, nodes: [{ id: 'top.recipes', consented: false }], suggestionsOn: true })
+    renderAt('/app/discover', makeApi({ ux13Discover: true, ux13MyInterests: true }, { ux13Topics: t }).api)
+    const card = await screen.findByTestId('side-my-interests')
+    expect(await within(card).findByText('Recipes')).toBeTruthy()
+    expect(within(card).getByRole('link', { name: 'Personalize your feed' }).getAttribute('href')).toBe('/app/interests')
+  })
+
+  it('the universal composer: Cancel, New post and Publish on top, the format set automatically, the limits note; off as before', async () => {
+    renderAt('/app/new', makeApi({ ux13ThreeTopics: true }).api)
+    expect((await screen.findByTestId('composer-format')).textContent).toBe('Text post · set automatically')
+    const bar = screen.getByTestId('composer-bar')
+    expect(within(bar).getByRole('link', { name: 'Cancel' })).toBeTruthy()
+    expect(within(bar).getByRole('button', { name: 'Publish' })).toBeTruthy()
+    expect(screen.getByLabelText('Post text').getAttribute('placeholder')).toBe('What would you like to share?')
+    expect(screen.getByTestId('composer-limits').textContent).toContain('Photos up to 25 MB, videos up to 5 minutes.')
+    cleanup()
+    renderAt('/app/new', makeApi({}).api)
+    await screen.findByTestId('post-composer')
+    expect(screen.queryByTestId('composer-format')).toBeNull()
+    expect(screen.queryByTestId('composer-limits')).toBeNull()
+  })
+})
+

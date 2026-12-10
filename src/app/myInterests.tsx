@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { ChevronDown, Lock, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Sheet, useToast } from '../components/ui'
@@ -252,6 +252,9 @@ export function MyInterestsPage() {
         <Lock className="mt-0.5 size-3.5 flex-none" strokeWidth={2.2} aria-hidden="true" />
         Your interests are private. They shape your feed and are never shown on your profile.
       </span>
+      <Link to="/app/settings/discover" className="self-start text-meta font-semibold text-brand-700 underline underline-offset-2" data-testid="discover-choices-link">
+        Your Discover choices
+      </Link>
       {error !== null && <ErrorNote error={error} />}
       <div className="-mx-4 border-t border-hairline bg-paper px-4 pb-4 pt-2.5">
         <button
