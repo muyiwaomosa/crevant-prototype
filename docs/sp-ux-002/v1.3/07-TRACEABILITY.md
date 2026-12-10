@@ -97,7 +97,7 @@ Every requirement section of SP-UX-002 v1.3 (2.1 to 10) appears above, and every
 
 ### 4.2 Post layout
 
-* **AC-4.2-1** (V): order is header, media, caption, tags, bar (`m01`, `m02`, PostAnatomy).
+* **AC-4.2-1** (V, E2E): order is header, media, caption, tags, bar (`m01`, `m02`, PostAnatomy). *FA-05, Dec 10, 2026:* on every full-sized surface (Home, Discover, profiles, reposts, Saved, the post page), for photo and video, on phones and desktop; no empty caption for media-only posts; text posts unchanged; still true after a failed read of the switches (the read is retried, never kept).
 * **AC-4.2-2** (V): the repost line credits both people.
 
 ### 4.3 Share and Save
