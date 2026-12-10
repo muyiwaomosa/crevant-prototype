@@ -114,7 +114,7 @@ select taxonomy.activate_version(taxonomy.load_version($j${
   "mappings": []}$j$, 'test', 'ux13 s4 test taxonomy'), 'test', 'ux13 s4 test taxonomy');
 
 -- Only this test's posts are live.
-update social.posts set deleted_at = now() where deleted_at is null and author_id::text not like '00000000-0000-4000-8000-0000d14000%';
+update social.posts set deleted_at = coalesce(hidden_at, now()) where deleted_at is null and author_id::text not like '00000000-0000-4000-8000-0000d14000%';
 insert into social.posts (id, author_id, body, topic, created_at) values
   (pg_temp.u('a1'), pg_temp.u('02'), 'Sunday jollof and the derby after.', null, now() - interval '1 day'),
   (pg_temp.u('a2'), pg_temp.u('02'), 'Two food topics.', null, now() - interval '2 days'),

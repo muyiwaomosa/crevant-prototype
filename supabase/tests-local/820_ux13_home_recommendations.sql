@@ -128,7 +128,7 @@ select taxonomy.activate_version(taxonomy.load_version($j${
   "mappings": []}$j$, 'test', 'ux13 s5 test taxonomy'), 'test', 'ux13 s5 test taxonomy');
 
 -- Only this test's posts are live.
-update social.posts set deleted_at = now() where deleted_at is null and author_id::text not like '00000000-0000-4000-8000-0000d15000%';
+update social.posts set deleted_at = coalesce(hidden_at, now()) where deleted_at is null and author_id::text not like '00000000-0000-4000-8000-0000d15000%';
 -- R: nine recent posts and one 10 days old (measured for reach). Q (Clique): two unseen. S: football, four recent
 -- (established) plus one M viewed, one hidden, one reported and one 8 days old. W (new): three football. P: recipes,
 -- one reposted by R. X, B, T, U, O and M: one football post each. H: one prayer post.

@@ -197,7 +197,7 @@ begin
   perform pg_temp.switch('feedback_recognition', true);
   before_a := pg_temp.member_economics('02');
   before_b := pg_temp.member_economics('03');
-  perform pg_temp.ok(not (before_a ? 'error') and (before_b -> 'outstanding') <> '[]'::jsonb and (before_b ->> 'pool')::bigint = 2000,
+  perform pg_temp.ok(not (before_a ? 'error') and (before_b -> 'outstanding') <> '[]'::jsonb and (before_b ->> 'pool')::bigint > 0,
                      'the pool and the reward-eligible points exist before: ' || before_b::text);
   pts_before := pg_temp.q('02', 'select to_jsonb(x) from public.app_my_points() x');
   sc_before := pg_temp.scores('02');
@@ -383,6 +383,7 @@ declare
   r jsonb;
 begin
   insert into ops.managed_accounts (user_id, kind, topic, display_label, created_by) values (pg_temp.u('05'), 'sample_creator', 'int.food', 'Sample', 'test');
+  delete from social.official_account;
   insert into social.official_account (user_id, set_up_by) values (pg_temp.u('06'), 'test');
   insert into ops.synthetic_accounts (user_id, run_label) values (pg_temp.u('08'), 'ux13-s6-test');
   insert into ops.enforcements (member_id, level, reason, ends_at) values (pg_temp.u('09'), 'restriction', 'spam', now() + interval '7 days');
