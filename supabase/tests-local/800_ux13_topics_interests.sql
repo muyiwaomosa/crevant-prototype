@@ -13,8 +13,12 @@
 --   * Discover (AC-3.5, AC-5-3): refused while ux13_discover is off; the catalog of interests and topics with
 --     synonyms; topic and interest pages by topic id (visible posts only: no block either way, never hidden, deleted
 --     or muted; an interest page includes its subject, its topics and its legacy topic), paged, unknown ids refused;
---     Popular Posts by unique viewers with kind filters, never the caller's own; one search across creators, topics
---     (synonyms: "soccer" finds Football (Soccer)) and posts, blocked members never found.
+--     Popular Posts by unique viewers with kind filters, never the caller's own, at most 2 per creator, never the
+--     official account or a sample (managed) creator; one search across creators, topics (synonyms: "soccer" finds
+--     Football (Soccer)) and posts, blocked members never found; a topic page's first page records topic_page_viewed
+--     (the topic id only for standard topics);
+--   * new creators: social.is_new_creator (under 14 days, or 3 or fewer live posts in 30 days), server only;
+--     app_discover_creators adds it to the People cards and filters new or established.
 --
 --   F 01 founder   C 02 creator   M 03 member   B 04 member who blocks C   X 05 second creator
 \set ON_ERROR_STOP on
@@ -287,6 +291,25 @@ insert into social.post_views (viewer_id, post_id, basis) values
   (pg_temp.u('01'), pg_temp.u('a1'), 'visible'), (pg_temp.u('03'), pg_temp.u('a6'), 'visible'), (pg_temp.u('04'), pg_temp.u('a6'), 'visible'),
   (pg_temp.u('05'), pg_temp.u('a6'), 'visible'), (pg_temp.u('01'), pg_temp.u('a6'), 'visible');
 update social.posts set media_kind = 'photo' where id = pg_temp.u('a1');
+-- A sample creator (S 06) and the official account (O 07), both members, each with a much-viewed post.
+set role supabase_auth_admin;
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+select pg_temp.u(n), 'ux13s4-' || n || '@example.test', now() - interval '10 days', '{}' from unnest(array['06', '07']) n;
+reset role;
+update public.profiles set username = 'ux13s4_' || right(id::text, 2), display_name = 'Topic Tester ' || right(id::text, 2)
+where id in (pg_temp.u('06'), pg_temp.u('07'));
+select ops.grant_member_access(pg_temp.u(n), 'fan', 'ux13s4-test') from unnest(array['06', '07']) n;
+insert into ops.age_attestations (user_id, wording_version, source)
+select pg_temp.u(n), 'adult-v1', 'test' from unnest(array['06', '07']) n on conflict do nothing;
+insert into ops.managed_accounts (user_id, kind, topic, display_label, created_by)
+values (pg_temp.u('06'), 'sample_creator', 'int.zzs4test', 'S4 test sample', 'test');
+delete from social.official_account;
+insert into social.official_account (user_id, set_up_by) values (pg_temp.u('07'), 'test');
+insert into social.posts (id, author_id, body, topic, created_at) values
+  (pg_temp.u('e1'), pg_temp.u('06'), 'A sample post.', null, now() - interval '1 hour'),
+  (pg_temp.u('f1'), pg_temp.u('07'), 'An official post.', null, now() - interval '1 hour');
+insert into social.post_views (viewer_id, post_id, basis)
+select pg_temp.u(v), pg_temp.u(p), 'visible' from unnest(array['01', '03', '04', '05']) v, unnest(array['e1', 'f1']) p;
 do $$
 declare
   r jsonb;
@@ -294,6 +317,7 @@ begin
   -- Off: nothing.
   perform pg_temp.ok(pg_temp.err(pg_temp.rows('03', 'select * from public.app_topic_posts(''top.recipes'')')) ~ 'not_available', 'off: topic pages refused');
   perform pg_temp.ok(pg_temp.err(pg_temp.rows('03', 'select * from public.app_popular_posts()')) ~ 'not_available', 'off: Popular Posts refused');
+  perform pg_temp.ok(pg_temp.err(pg_temp.rows('03', 'select * from public.app_discover_creators()')) ~ 'not_available', 'off: Creators to Discover refused');
   perform pg_temp.ok(pg_temp.err(pg_temp.q('03', 'select public.app_search_all(''soccer'')')) ~ 'not_available', 'off: search refused');
 
   perform pg_temp.switch('ux13_discover', true);
@@ -331,9 +355,14 @@ begin
   perform pg_temp.ok(pg_temp.err(pg_temp.rows(null, 'select * from public.app_topic_posts(''top.recipes'')')) ~ 'permission denied', 'topic page: visitors refused');
 
   -- Popular Posts: unique viewers, never own, hidden or muted; kind filters.
+  perform set_config('request.jwt.claims', pg_catalog.json_build_object('sub', pg_temp.u('03'), 'role', 'authenticated')::text, true);
+  perform pg_temp.ok((select count(distinct id) from social.visible_members where id in (pg_temp.u('06'), pg_temp.u('07'))) = 2,
+                     'popular: the sample and official accounts are visible members (so only the rule leaves them out)');
   r := pg_temp.rows('03', 'select * from public.app_popular_posts()');
-  perform pg_temp.ok(pg_temp.ids(r) = array[pg_temp.u('a2')::text, pg_temp.u('a1')::text, pg_temp.u('a3')::text, pg_temp.u('a4')::text, pg_temp.u('a5')::text],
-                     'popular: most viewers first, then newest; never own, hidden (a6), deleted or muted: ' || pg_temp.ids(r)::text);
+  perform pg_temp.ok(pg_temp.ids(r) = array[pg_temp.u('a2')::text, pg_temp.u('a1')::text],
+                     'popular: most viewers first, then newest, at most 2 per creator; never own, hidden (a6), deleted, muted, official or sample: ' || pg_temp.ids(r)::text);
+  perform pg_temp.ok(pg_temp.ids(pg_temp.rows('03', 'select * from public.app_popular_posts(''text'')')) = array[pg_temp.u('a2')::text, pg_temp.u('a3')::text],
+                     'popular: the per-creator cap applies after the kind filter');
   perform pg_temp.ok(pg_temp.ids(pg_temp.rows('03', 'select * from public.app_popular_posts(''photo'')')) = array[pg_temp.u('a1')::text], 'popular: photos only');
   perform pg_temp.ok(not (pg_temp.u('a1')::text = any (pg_temp.ids(pg_temp.rows('03', 'select * from public.app_popular_posts(''text'')')))), 'popular: text only');
   perform pg_temp.ok(pg_temp.rows('04', 'select * from public.app_popular_posts()') = '[]'::jsonb or not (pg_temp.u('a2')::text = any (pg_temp.ids(pg_temp.rows('04', 'select * from public.app_popular_posts()')))),
@@ -358,9 +387,46 @@ begin
   perform pg_temp.ok(pg_temp.err(pg_temp.q(null, 'select public.app_search_all(''soccer'')')) ~ 'permission denied', 'search: visitors refused');
   perform pg_temp.ok(not exists (select 1 from pg_proc p where p.proname = 'app_search_all' and p.prosrc ~ '(member_topics|member_interest|insert into|update |delete from)'),
                      'search: never reads interests and stores nothing');
+  -- Topic page views: one server-side event per page opened (the first page), the topic id only for standard topics.
+  delete from analytics.events where name = 'topic_page_viewed';
+  perform pg_temp.rows('03', 'select * from public.app_topic_posts(''top.recipes'')');
+  perform pg_temp.rows('03', format('select * from public.app_topic_posts(''top.recipes'', %L::timestamptz, %L::uuid)', now(), pg_temp.u('a1')));
+  perform pg_temp.rows('03', 'select * from public.app_topic_posts(''top.prayer'')');
+  perform pg_temp.ok((select count(*) from analytics.events where name = 'topic_page_viewed') = 2, 'topic page: one event per page opened, none for a next page');
+  perform pg_temp.ok(exists (select 1 from analytics.events where name = 'topic_page_viewed' and actor_id = pg_temp.u('03') and props = '{"kind": "topic", "node": "top.recipes"}'::jsonb),
+                     'topic page: a standard topic is recorded with its id');
+  perform pg_temp.ok(exists (select 1 from analytics.events where name = 'topic_page_viewed' and props = '{"kind": "topic"}'::jsonb),
+                     'topic page: a sensitive topic is recorded without its id');
+  perform pg_temp.ok(not has_function_privilege('authenticated', 'ops.topic_page_record(uuid, text, text, boolean)', 'execute')
+                     and not has_function_privilege('anon', 'ops.topic_page_record(uuid, text, text, boolean)', 'execute')
+                     and (select array_agg(p.proname::text) from pg_proc p where p.prosrc ~ 'ops\.topic_page_record' and p.proname <> 'topic_page_record') = array['app_topic_posts'],
+                     'topic page: the event writer is server only, called only by app_topic_posts');
+
+  -- New creators and Creators to Discover.
+  perform pg_temp.ok(social.is_new_creator(pg_temp.u('02')), 'new creator: an account under 14 days old');
+  update auth.users set created_at = now() - interval '60 days' where id in (pg_temp.u('02'), pg_temp.u('05'));
+  perform pg_temp.ok(not social.is_new_creator(pg_temp.u('02')), 'new creator: an older account with more than 3 live posts in 30 days is established');
+  perform pg_temp.ok(social.is_new_creator(pg_temp.u('05')), 'new creator: an older account with 3 or fewer live posts in 30 days is new');
+  perform pg_temp.ok(not social.is_new_creator(null), 'new creator: no one is not new');
+  perform pg_temp.ok(not has_function_privilege('authenticated', 'social.is_new_creator(uuid)', 'execute')
+                     and not has_function_privilege('anon', 'social.is_new_creator(uuid)', 'execute')
+                     and (select provolatile from pg_proc where oid = 'social.is_new_creator(uuid)'::regprocedure) = 's'
+                     and not (select prosecdef from pg_proc where oid = 'social.is_new_creator(uuid)'::regprocedure),
+                     'new creator: stable, caller''s privileges, not callable by members');
+  r := pg_temp.rows('03', 'select * from public.app_discover_creators()');
+  perform pg_temp.ok((select jsonb_agg(x - 'is_new_creator' order by o) from jsonb_array_elements(r) with ordinality e(x, o))
+                       = pg_temp.rows('03', 'select * from public.app_discover_people_cards(null, null, 50) limit 30')
+                     and jsonb_array_length(r) > 0
+                     and not exists (select 1 from jsonb_array_elements(r) x where (x ->> 'is_new_creator')::boolean is distinct from social.is_new_creator((x ->> 'id')::uuid)),
+                     'creators: exactly the People cards, each with is_new_creator: ' || r::text);
+  perform pg_temp.ok(not exists (select 1 from jsonb_array_elements(pg_temp.rows('03', 'select * from public.app_discover_creators(''new'')')) x where not (x ->> 'is_new_creator')::boolean)
+                     and not exists (select 1 from jsonb_array_elements(pg_temp.rows('03', 'select * from public.app_discover_creators(''established'')')) x where (x ->> 'is_new_creator')::boolean),
+                     'creators: new and established filters');
+  perform pg_temp.ok(pg_temp.err(pg_temp.rows('03', 'select * from public.app_discover_creators(''old'')')) ~ 'invalid_request', 'creators: an unknown cohort is refused');
+  perform pg_temp.ok(pg_temp.err(pg_temp.rows(null, 'select * from public.app_discover_creators()')) ~ 'permission denied', 'creators: visitors refused');
   -- The catalog with only Discover on.
   perform pg_temp.ok((pg_temp.q('03', 'select public.app_topic_catalog()') ->> 'available')::boolean, 'catalog: available with ux13_discover alone');
-  raise notice 'PASS: ux13 S4: Discover only while ux13_discover is on: the catalog with synonyms, topic and interest pages by topic id (visible posts only, paged, unknown ids refused), Popular Posts by unique viewers with kind filters, and one search across creators, topics (synonyms) and posts';
+  raise notice 'PASS: ux13 S4: Discover only while ux13_discover is on: the catalog with synonyms, topic and interest pages by topic id (visible posts only, paged, unknown ids refused), Popular Posts by unique viewers with kind filters (2 per creator, no official or sample accounts), one search across creators, topics (synonyms) and posts, topic page view events, and new creators (social.is_new_creator, app_discover_creators)';
 end $$;
 
 rollback;

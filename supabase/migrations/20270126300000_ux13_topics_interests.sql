@@ -25,7 +25,15 @@
 --      from the creator labels, visible posts only, the visibility of app_post_topics), public.app_popular_posts
 --      (Popular Posts and its See All, by unique viewers over 7 days) and public.app_search_all (one search across
 --      creators, topics with their synonyms, and posts). Nothing about a search is stored. A partial index on the
---      creator labels by node serves the topic pages.
+--      creator labels by node serves the topic pages. Popular Posts is approved by the frozen v1.3 baseline
+--      (07-TRACEABILITY AC-3.5-1, "Popular on Splitpost"): at most 2 posts per creator, never sample, official or
+--      managed accounts. A topic page's first page records one server-side event, topic_page_viewed, through the one
+--      writer ops.topic_page_record (analytics.record) (04-TECHNICAL-IMPACT §8 "topic page and tag taps, server-side via the topic read";
+--      AC-10-1); the topic id is recorded only for standard-sensitivity topics.
+--   4. social.is_new_creator(uuid): the new-creator cohort rule of analytics.home_measure (S1 part 2): the account
+--      is under 14 days old, or the creator has 3 or fewer live posts in the last 30 days. Server only (S5 reads it
+--      too; keep the name and signature). public.app_discover_creators: Creators to Discover and its See All, the
+--      People cards of app_discover_people_cards with is_new_creator, optionally new or established only.
 --
 -- Privacy: interests stay private (only the member's own rows, never on a profile, never for ads); a sensitive pick
 -- is used only with consent. Topic pages read only creator topic and subject labels of visible posts.
@@ -376,7 +384,7 @@ begin
   return null;
 end;
 $$;
-comment on function ops.my_interests_on_switch() is 'SP-UX-002 v1.3 (20270126300000): when ux13_my_interests is switched on, copies the legacy interests into member interests (social.member_interests_copy_legacy, additive and idempotent), in the same transaction. Server only.';
+comment on function ops.my_interests_on_switch() is 'SP-UX-002 v1.3 (20270126300000): when ux13_my_interests is switched on, copies the legacy interests into member interests (social.member_interests_copy_legacy, additive and idempotent), in the same transaction. Founder runbook: update ops.feature_switches set enabled = true, updated_by = ''<founder>'' where feature = ''ux13_my_interests''; the copy runs in that transaction (nothing else to run). Server only.';
 revoke all on function ops.my_interests_on_switch() from public, anon, authenticated, service_role;
 create trigger feature_switches_my_interests_copy
   after update of enabled on ops.feature_switches
@@ -429,6 +437,21 @@ grant execute on function public.app_topic_catalog() to authenticated;
 
 -- A topic page: the visible posts carrying a topic, or, for an interest, its subject or any of its topics (and its
 -- legacy topic), newest first, in pages.
+-- The one writer of topic page views (04-TECHNICAL-IMPACT §8, AC-10-1): an analytics event through analytics.record,
+-- the topic id only for a standard topic (AC-4.6-4). Server only; called by app_topic_posts.
+create function ops.topic_page_record(p_member uuid, p_node text, p_kind text, p_sensitive boolean)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select analytics.record('topic_page_viewed', p_member, null, null,
+    case when coalesce(p_sensitive, true) then pg_catalog.jsonb_build_object('kind', p_kind)
+         else pg_catalog.jsonb_build_object('kind', p_kind, 'node', p_node) end);
+$$;
+comment on function ops.topic_page_record(uuid, text, text, boolean) is 'SP-UX-002 v1.3 (20270126300000): records one topic_page_viewed event (analytics.record) for a topic page opened; the topic id only for a standard-sensitivity topic. Server only; called by app_topic_posts.';
+revoke all on function ops.topic_page_record(uuid, text, text, boolean) from public, anon, authenticated, service_role;
+
 create function public.app_topic_posts(p_node text, p_before_at timestamptz default null, p_before_id uuid default null, p_limit integer default 20)
 returns table (
   id uuid, author_id uuid, author_username text, author_display_name text,
@@ -437,7 +460,7 @@ returns table (
   topic text, topic_label text
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
@@ -446,6 +469,7 @@ declare
   v_ver bigint;
   v_kind text;
   v_slug text;
+  v_sensitive boolean;
   v_nodes text[];
 begin
   if not ops.feature_on('ux13_discover') then
@@ -456,10 +480,17 @@ begin
     raise exception 'not_available' using errcode = 'P0001';
   end if;
   -- A deprecated topic keeps its posts (tx-0.3): any interest or topic of the active version has a page.
-  select n.kind, n.legacy_slug into v_kind, v_slug
+  select n.kind, n.legacy_slug,
+         n.sensitivity <> 'standard' or coalesce((select par.sensitivity from taxonomy.nodes par where par.version_id = v_ver and par.id = n.parent_id), 'standard') <> 'standard'
+    into v_kind, v_slug, v_sensitive
   from taxonomy.nodes n where n.version_id = v_ver and n.id = p_node and n.kind in ('interest', 'topic');
   if v_kind is null then
     raise exception 'unknown_topic' using errcode = 'P0001';
+  end if;
+  -- Topic page views (04-TECHNICAL-IMPACT §8, AC-10-1): one server-side event per page opened (its first page),
+  -- the topic id only for standard topics (AC-4.6-4: sensitive topics stay out of analytics).
+  if p_before_at is null then
+    perform ops.topic_page_record(v_uid, p_node, v_kind, v_sensitive);
   end if;
   v_nodes := array[p_node] || case when v_kind = 'interest'
                                    then array(select t.id from taxonomy.nodes t where t.version_id = v_ver and t.parent_id = p_node and t.kind = 'topic')
@@ -489,7 +520,7 @@ begin
   limit least(greatest(coalesce(p_limit, 20), 1), 50);
 end;
 $$;
-comment on function public.app_topic_posts(text, timestamptz, uuid, integer) is 'SP-UX-002 v1.3 (20270126300000): a topic page''s posts, newest first, in pages of up to 50: live posts by visible members (no block either way, never hidden, deleted or muted) whose creator chose the topic, or, for an interest, the interest as subject, one of its topics, or its legacy topic. Reads only accepted or confirmed creator topic and subject labels. Only while ux13_discover is on; unknown_topic for an id that is not an interest or topic of the active taxonomy.';
+comment on function public.app_topic_posts(text, timestamptz, uuid, integer) is 'SP-UX-002 v1.3 (20270126300000): a topic page''s posts, newest first, in pages of up to 50: live posts by visible members (no block either way, never hidden, deleted or muted) whose creator chose the topic, or, for an interest, the interest as subject, one of its topics, or its legacy topic. Reads only accepted or confirmed creator topic and subject labels. The first page records topic_page_viewed (ops.topic_page_record; the topic id only for standard topics). Only while ux13_discover is on; unknown_topic for an id that is not an interest or topic of the active taxonomy.';
 revoke all on function public.app_topic_posts(text, timestamptz, uuid, integer) from public, anon;
 grant execute on function public.app_topic_posts(text, timestamptz, uuid, integer) to authenticated;
 
@@ -515,9 +546,10 @@ begin
   if p_kind is not null and p_kind not in ('photo', 'video', 'text') then
     raise exception 'invalid_request' using errcode = 'P0001';
   end if;
+  -- Approved by the frozen v1.3 baseline: 07-TRACEABILITY AC-3.5-1 (Popular Posts, "Popular on Splitpost").
   return query
-  with recent as (
-    select s.id, s.created_at,
+  with candidates as (
+    select s.id, s.created_at, s.author_id,
            (select count(*) from social.post_views v where v.post_id = s.id) as viewers
     from social.posts s
     where s.deleted_at is null and s.hidden_at is null
@@ -525,6 +557,16 @@ begin
       and s.author_id <> v_uid
       and (p_kind is null or (p_kind = 'text' and s.media_kind is null) or s.media_kind = p_kind)
       and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = s.author_id)
+      -- Never the official account, a sample creator or any other managed account.
+      and not social.is_official(s.author_id)
+      and not exists (select 1 from ops.managed_accounts ma where ma.user_id = s.author_id)
+  ),
+  recent as (
+    -- At most 2 posts per creator.
+    select c.id, c.created_at, c.viewers
+    from (select c0.*, pg_catalog.row_number() over (partition by c0.author_id order by c0.viewers desc, c0.created_at desc, c0.id desc) as n
+          from candidates c0) c
+    where c.n <= 2
   )
   select s.id, s.author_id, p.username, p.display_name, s.body, s.created_at,
          (select count(*) from social.likes l where l.post_id = s.id),
@@ -542,7 +584,7 @@ begin
   limit least(greatest(coalesce(p_limit, 20), 1), 50);
 end;
 $$;
-comment on function public.app_popular_posts(text, integer) is 'SP-UX-002 v1.3 (20270126300000): Discover Popular Posts and its See All: live posts of the last 7 days by visible members (no block either way, never hidden, deleted, muted or the caller''s own), most unique viewers first, optionally photo, video or text only; at most 50. View counts are not returned (the post card shows them under the existing threshold). Only while ux13_discover is on.';
+comment on function public.app_popular_posts(text, integer) is 'SP-UX-002 v1.3 (20270126300000): Discover Popular Posts and its See All (approved by 07-TRACEABILITY AC-3.5-1): live posts of the last 7 days by visible members (no block either way, never hidden, deleted, muted or the caller''s own; never the official account, sample creators or other managed accounts), at most 2 per creator, most unique viewers first, optionally photo, video or text only; at most 50. View counts are not returned (the post card shows them under the existing threshold). Only while ux13_discover is on.';
 revoke all on function public.app_popular_posts(text, integer) from public, anon;
 grant execute on function public.app_popular_posts(text, integer) to authenticated;
 
@@ -629,3 +671,54 @@ $$;
 comment on function public.app_search_all(text) is 'SP-UX-002 v1.3 (20270126300000): Discover''s one search (2 to 100 characters): up to 10 creators by name or username (visible members, never the caller), up to 8 interests and topics by label or synonym ("soccer" finds Football (Soccer)), and up to 20 live posts by their words or legacy topic name, newest first (visible members, never hidden, deleted or muted). Never interests or other private data; nothing about the search is stored. Only while ux13_discover is on.';
 revoke all on function public.app_search_all(text) from public, anon;
 grant execute on function public.app_search_all(text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. New creators: the cohort rule of analytics.home_measure, for Discover and Home suggestions (S5)
+
+create function social.is_new_creator(p_user uuid)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select p_user is not null
+     and (coalesce((select u.created_at from auth.users u where u.id = p_user) > pg_catalog.now() - interval '14 days', false)
+          or (select pg_catalog.count(*) from social.posts q
+              where q.author_id = p_user and q.deleted_at is null
+                and q.created_at > pg_catalog.now() - interval '30 days') <= 3);
+$$;
+comment on function social.is_new_creator(uuid) is 'SP-UX-002 v1.3 (20270126300000): whether a creator counts as new: the account is under 14 days old, or they have 3 or fewer live posts in the last 30 days (the cohort rule of analytics.home_measure). Caller''s privileges; not callable by members. Read by Discover (app_discover_creators) and the Home suggestions (S5): keep the name and signature.';
+revoke all on function social.is_new_creator(uuid) from public, anon, authenticated;
+
+create function public.app_discover_creators(p_cohort text default null, p_limit integer default 30)
+returns table (
+  id uuid, username text, display_name text, statement text, statement_source text,
+  posting_topics jsonb, reason text, followed_by_me boolean, in_my_clique boolean, is_new_creator boolean
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+begin
+  if not ops.feature_on('ux13_discover') then
+    raise exception 'not_available' using errcode = 'P0001';
+  end if;
+  if p_cohort is not null and p_cohort not in ('new', 'established') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  return query
+  select c.id, c.username, c.display_name, c.statement, c.statement_source, c.posting_topics, c.reason,
+         c.followed_by_me, c.in_my_clique, x.is_new
+  from public.app_discover_people_cards(null, null, 50) c
+  cross join lateral (select social.is_new_creator(c.id) as is_new) x
+  where v_uid is not null
+    and (p_cohort is null or (p_cohort = 'new') = x.is_new)
+  limit least(greatest(coalesce(p_limit, 30), 1), 50);
+end;
+$$;
+comment on function public.app_discover_creators(text, integer) is 'SP-UX-002 v1.3 (20270126300000): Creators to Discover and its See All: the People cards of app_discover_people_cards (same people, order, visibility and fields), each with is_new_creator (social.is_new_creator), optionally only new or only established creators (p_cohort new or established). Only while ux13_discover is on.';
+revoke all on function public.app_discover_creators(text, integer) from public, anon;
+grant execute on function public.app_discover_creators(text, integer) to authenticated;

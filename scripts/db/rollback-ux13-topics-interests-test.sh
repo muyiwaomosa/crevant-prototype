@@ -29,6 +29,9 @@ check_then_apply "select to_regprocedure('public.app_my_interests()') is null
                     and to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer)') is null
                     and to_regprocedure('public.app_popular_posts(text, integer)') is null
                     and to_regprocedure('public.app_search_all(text)') is null
+                    and to_regprocedure('public.app_discover_creators(text, integer)') is null
+                    and to_regprocedure('social.is_new_creator(uuid)') is null
+                    and to_regprocedure('ops.topic_page_record(uuid, text, text, boolean)') is null
                     and to_regprocedure('ops.my_interests_on_switch()') is null
                     and to_regclass('social.member_interest_settings') is null and to_regclass('intel.post_labels_creator_node') is null
                     and not exists (select 1 from pg_trigger where tgrelid = 'ops.feature_switches'::regclass and tgname = 'feature_switches_my_interests_copy')

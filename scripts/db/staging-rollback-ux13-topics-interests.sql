@@ -7,7 +7,9 @@
 --
 -- Removes public.app_my_interests, public.app_set_my_interests,
 -- public.app_topic_catalog, public.app_topic_posts, public.app_popular_posts,
--- public.app_search_all, social.member_interest_settings, the My Interests
+-- public.app_search_all, public.app_discover_creators, social.is_new_creator,
+-- ops.topic_page_record (the topic_page_viewed events it wrote are kept),
+-- social.member_interest_settings, the My Interests
 -- switch-on copy (its trigger and ops.my_interests_on_switch), the creator label
 -- index by node and the interests_setting limit name; restores
 -- public.app_set_post_labels (with its comment and grants) and the 2-topic limit
@@ -36,7 +38,9 @@ do $$
 declare
   own constant text[] := array['public.app_my_interests()', 'public.app_set_my_interests(text[], boolean, boolean)',
     'public.app_topic_catalog()', 'public.app_topic_posts(text, timestamptz, uuid, integer)',
-    'public.app_popular_posts(text, integer)', 'public.app_search_all(text)', 'ops.my_interests_on_switch()'];
+    'public.app_popular_posts(text, integer)', 'public.app_search_all(text)', 'ops.my_interests_on_switch()',
+    'public.app_discover_creators(text, integer)', 'social.is_new_creator(uuid)',
+    'ops.topic_page_record(uuid, text, text, boolean)'];
   sw constant text[] := array['ux13_three_topics', 'ux13_my_interests', 'ux13_discover'];
 begin
   if current_setting('crevant.rollback_mode') not in ('check', 'apply') then
@@ -73,7 +77,7 @@ begin
   end if;
   if exists (select 1 from pg_proc p
              where p.oid not in (select to_regprocedure(x) from unnest(own) x)
-               and p.prosrc ~ '(app_my_interests|app_set_my_interests|app_topic_catalog|app_topic_posts|app_popular_posts|app_search_all|member_interest_settings|interests_setting|my_interests_on_switch|post_labels_creator_node)') then
+               and p.prosrc ~ '(app_my_interests|app_set_my_interests|app_topic_catalog|app_topic_posts|app_popular_posts|app_search_all|app_discover_creators|is_new_creator|topic_page_record|member_interest_settings|interests_setting|my_interests_on_switch|post_labels_creator_node)') then
     raise exception 'refused, nothing changed: another function uses an object of 20270126300000';
   end if;
 end $$;
@@ -105,8 +109,11 @@ drop function public.app_my_interests();
 drop function public.app_set_my_interests(text[], boolean, boolean);
 drop function public.app_topic_catalog();
 drop function public.app_topic_posts(text, timestamptz, uuid, integer);
+drop function ops.topic_page_record(uuid, text, text, boolean);
 drop function public.app_popular_posts(text, integer);
 drop function public.app_search_all(text);
+drop function public.app_discover_creators(text, integer);
+drop function social.is_new_creator(uuid);
 drop table social.member_interest_settings;
 drop index intel.post_labels_creator_node;
 select pg_temp.narrow('social.content_actions', 'content_actions_action_check', 'action', 'interests_setting');
