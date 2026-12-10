@@ -236,6 +236,7 @@ declare
   -- SP-UX-002 v1.3 groundwork (20270126000000, held from member Production): public post topics, the member's own
   -- feedback and the founder's duplicate link.
   ux13_groundwork text[] := array['app_founder_feedback_link', 'app_my_feedback', 'app_post_topics'];
+  ux13_measurement text[] := array['app_founder_home_measurement', 'app_home_page'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -387,6 +388,9 @@ begin
   end if;
   if to_regprocedure('public.app_post_topics(uuid[])') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_groundwork) x);
+  end if;
+  if to_regprocedure('public.app_home_page(text,timestamptz,uuid,integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_measurement) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
@@ -649,7 +653,9 @@ begin
                -- synthetic fan), and the founder's class 2 and 3 figures, reporting classes, sample creators and
                -- activation measures, and creator insights, each through one ops function (check 090), the member's
                -- with the app's minimums applied by ops.creator_insights_thresholded (check 093).
-               and regexp_replace(p.prosrc, 'ops\.(is_managed|sample_overview_figures|synthetic_isolation_figures|sample_activation_figures|reporting_classes_report|sample_creators_report|activation_measures_report|creator_insights(_thresholded)?|registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding)\M', '', 'g')
+               -- And (20270126100000, SP-UX-002 v1.3) Home's served and load records, written only through ops.home_record
+               -- (ids and a count, for the coverage measurement), and the founder's figures through ops.home_measurement_report (check 795).
+               and regexp_replace(p.prosrc, 'ops\.(is_managed|sample_overview_figures|synthetic_isolation_figures|sample_activation_figures|reporting_classes_report|sample_creators_report|activation_measures_report|creator_insights(_thresholded)?|registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding|home_record|home_measurement_report)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).

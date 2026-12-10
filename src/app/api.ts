@@ -3234,12 +3234,19 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return filter === 'clique' ? posts.filter((p) => p.authorInMyClique) : posts
     },
     async homeFeed(before, filter = 'all') {
-      const { data, error } = await client.rpc('app_home_feed_page', {
+      const args = {
         p_filter: filter,
         p_before_at: before?.createdAt ?? null,
         p_before_id: before?.id ?? null,
         p_limit: 20,
-      })
+      }
+      // SP-UX-002 v1.3 (20270126100000): app_home_page returns exactly app_home_feed_page's rows and records what Home
+      // served, for the coverage measurement. Where it is missing (member Production before that release), the
+      // earlier function, unchanged.
+      const next = await client.rpc('app_home_page', args)
+      if (!next.error) return ((next.data ?? []) as PostRow[]).map(toPost)
+      if (!isMissingFunction(next.error, 'app_home_page')) throw toAppError(next.error)
+      const { data, error } = await client.rpc('app_home_feed_page', args)
       if (error) {
         if (isMissingFunction(error, 'app_home_feed_page')) return null
         throw toAppError(error)

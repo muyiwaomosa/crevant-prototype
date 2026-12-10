@@ -129,8 +129,10 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
-# The later SP-UX-002 v1.3 groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
+# The later SP-UX-002 v1.3 Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
 # rollbacks, as on staging), and applied again below.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 HOME MEASUREMENT' \
+  -f scripts/db/staging-rollback-ux13-home-measurement.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 Home measurement rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 GROUNDWORK' \
   -f scripts/db/staging-rollback-ux13-groundwork.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 groundwork rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SAMPLE MEDIA' \
@@ -153,6 +155,8 @@ q "insert into supabase_migrations.schema_migrations values ('20270124300000') o
 q "insert into supabase_migrations.schema_migrations values ('20270125000000') on conflict do nothing" >/dev/null
 "${P[@]}" -f supabase/migrations/20270126000000_ux13_groundwork.sql >/dev/null || fail "20270126000000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270126000000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126100000_ux13_home_measurement.sql >/dev/null || fail "20270126100000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126100000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.
