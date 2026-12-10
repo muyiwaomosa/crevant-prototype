@@ -33,6 +33,8 @@ Every switch ships off. With every switch off the app behaves exactly as it does
 
 Steps marked **Claude** fall under the December 6 standing Staging authorization (RELEASE-GOVERNANCE.md). Steps marked **Founder** need you, because no Staging workflow can set switches, load the taxonomy or schedule jobs.
 
+Your steps 4, 5 and 7 are consolidated into one SQL file, and the review content into a second: [staging/README.md](staging/README.md) has the exact files, order, expected results and undo.
+
 1. **Claude.** Open a pull request from the dev branch into `staging` (staging is 46 commits behind main, so this also brings Staging level with main). Merge once CI is green.
 2. **Claude.** Run `deploy-db-staging` in `plan`, check the plan lists exactly the expected migrations, then `apply`, then `check`.
 3. **Claude.** Confirm the Staging frontend deployed from `staging` on Vercel and that the app with every switch off matches today.

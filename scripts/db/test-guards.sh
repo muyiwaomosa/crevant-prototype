@@ -459,6 +459,11 @@ sa_gate_pinned() {
   done
   ! grep -qE 'staging-acceptance|staging_acceptance' scripts/db/members-*.sh scripts/db/members-*.sql scripts/db/production-* .github/workflows/*production*
 }
+# The SP-UX-002 v1.3 Staging review seed (a founder SQL editor file, docs/sp-ux-002/v1.3/staging) gives its one new
+# fixture account membership with the fixture's own pattern: opened and closed once, by 'staging-review-fixture',
+# inside its uncommitted transaction, and it refuses to commit unless the gate is as it began.
+guard "the v1.3 Staging review seed opens the gate once, closes it at once, and checks it before commit" \
+  "f=docs/sp-ux-002/v1.3/staging/02-staging-v13-review-seed.sql; [ \"\$(grep -c \"set_external_access('staging-review-fixture', tru[e]\" \$f)\" = 1 ] && [ \"\$(grep -c \"set_external_access('staging-review-fixture', false)\" \$f)\" = 1 ] && [ \"\$(grep -cF \"set_external_access('\" \$f)\" = 2 ] && grep -q 'the launch gate is not as it began' \$f && [ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" docs/sp-ux-002/v1.3/staging | grep -vx \$f)\" ]"
 guard "the staging acceptance opens the gate only in sa_gate, closes it there, and its three callers check it before their end" sa_gate_pinned
 
 guard "the member deploy refuses membership recorded without the launch gate" \
