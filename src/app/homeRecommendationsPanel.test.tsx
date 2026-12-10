@@ -81,6 +81,39 @@ describe('SP-UX-002 v1.3 S5: Home recommendations panel', () => {
     ])
   })
 
+  it('shows the measures (AC-10-2): coverage by cohort, suggestion share, topic and tag taps, follows by source, topics per post', async () => {
+    const days = vi.fn(async () => [
+      { postedOn: '2026-12-01', cohort: 'established' as const, posts: 3, creators: 2, eligible: 40, served: 38, viewed: 20 },
+      { postedOn: '2026-12-02', cohort: 'established' as const, posts: 1, creators: 1, eligible: 10, served: 10, viewed: 5 },
+      { postedOn: '2026-12-02', cohort: 'new' as const, posts: 2, creators: 2, eligible: 8, served: 8, viewed: 6 },
+    ])
+    show({
+      founderHomeRecommendations: vi.fn(async () =>
+        status({
+          measures: {
+            days: 28,
+            suggestionShare: { pages: 4, relationship: 90, interest: 8, popular: 2, share: 0.1 },
+            topicTaps: { topic: 9, tag: 4 },
+            followsBySource: { discover: 5, suggestion: 3 },
+            topicsPerPost: { '0': 10, '1': 6, '2': 2, '3': 1 },
+          },
+        }),
+      ),
+      founderHomeMeasurement: days,
+    })
+    const m = await screen.findByTestId('home-measures')
+    expect(days).toHaveBeenCalledWith(28)
+    expect(m.textContent).toContain('Measures, last 28 days')
+    const cov = await within(m).findByTestId('home-measures-coverage')
+    expect(cov.textContent).toContain('Established creators: 4 posts, delivery 96%, reach 50% of 50 eligible')
+    expect(cov.textContent).toContain('New creators: 2 posts, delivery 100%, reach 75% of 8 eligible')
+    expect(within(m).getByTestId('home-measures-share').textContent).toContain('10%')
+    expect(within(m).getByTestId('home-measures-share').textContent).toContain('8 from interests, 2 popular, 90 followed rows')
+    expect(within(m).getByTestId('home-measures-taps').textContent).toContain('9 from topics, 4 from post tags')
+    expect(within(m).getByTestId('home-measures-follows').textContent).toContain('Discover: 5, Home suggestions: 3')
+    expect(within(m).getByTestId('home-measures-topics').textContent).toContain('none: 10, 1: 6, 2: 2, 3: 1')
+  })
+
   it('renders nothing where the function is missing (null) or the method is absent', async () => {
     const missing = vi.fn(async () => null)
     const { container } = show({ founderHomeRecommendations: missing })

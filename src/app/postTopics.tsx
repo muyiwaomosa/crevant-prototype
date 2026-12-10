@@ -108,6 +108,8 @@ export function PostTags({ tags, className }: { tags: PostTopicTag[]; className?
             {to ? (
               <Link
                 to={to}
+                // A tag tap (AC-10-2): the topic page tells the server it was opened from a post's tag.
+                state={{ via: 'tag' }}
                 className={`${tagClass} hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500`}
                 data-testid="post-tag"
               >

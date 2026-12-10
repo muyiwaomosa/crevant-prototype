@@ -29,7 +29,8 @@
 --      (07-TRACEABILITY AC-3.5-1, "Popular on Splitpost"): at most 2 posts per creator, never sample, official or
 --      managed accounts. A topic page's first page records one server-side event, topic_page_viewed, through the one
 --      writer ops.topic_page_record (analytics.record) (04-TECHNICAL-IMPACT §8 "topic page and tag taps, server-side via the topic read";
---      AC-10-1); the topic id is recorded only for standard-sensitivity topics.
+--      AC-10-1); the topic id is recorded only for standard-sensitivity topics. The app passes p_via 'tag' when the
+--      page was opened from a post's tag, so tag taps and topic taps are told apart (props via: tag or topic; AC-10-2).
 --   4. social.is_new_creator(uuid): the new-creator cohort rule of analytics.home_measure (S1 part 2): the account
 --      is under 14 days old, or the creator has 3 or fewer live posts in the last 30 days. Server only (S5 reads it
 --      too; keep the name and signature). public.app_discover_creators: Creators to Discover and its See All, the
@@ -438,8 +439,9 @@ grant execute on function public.app_topic_catalog() to authenticated;
 -- A topic page: the visible posts carrying a topic, or, for an interest, its subject or any of its topics (and its
 -- legacy topic), newest first, in pages.
 -- The one writer of topic page views (04-TECHNICAL-IMPACT §8, AC-10-1): an analytics event through analytics.record,
--- the topic id only for a standard topic (AC-4.6-4). Server only; called by app_topic_posts.
-create function ops.topic_page_record(p_member uuid, p_node text, p_kind text, p_sensitive boolean)
+-- the topic id only for a standard topic (AC-4.6-4), and whether the page was opened from a post's tag (a tag tap)
+-- or from anywhere else (a topic tap) (AC-10-2). Server only; called by app_topic_posts.
+create function ops.topic_page_record(p_member uuid, p_node text, p_kind text, p_sensitive boolean, p_via text)
 returns void
 language sql
 security definer
@@ -447,12 +449,14 @@ set search_path = ''
 as $$
   select analytics.record('topic_page_viewed', p_member, null, null,
     case when coalesce(p_sensitive, true) then pg_catalog.jsonb_build_object('kind', p_kind)
-         else pg_catalog.jsonb_build_object('kind', p_kind, 'node', p_node) end);
+         else pg_catalog.jsonb_build_object('kind', p_kind, 'node', p_node) end
+    || pg_catalog.jsonb_build_object('via', case when p_via = 'tag' then 'tag' else 'topic' end));
 $$;
-comment on function ops.topic_page_record(uuid, text, text, boolean) is 'SP-UX-002 v1.3 (20270126300000): records one topic_page_viewed event (analytics.record) for a topic page opened; the topic id only for a standard-sensitivity topic. Server only; called by app_topic_posts.';
-revoke all on function ops.topic_page_record(uuid, text, text, boolean) from public, anon, authenticated, service_role;
+comment on function ops.topic_page_record(uuid, text, text, boolean, text) is 'SP-UX-002 v1.3 (20270126300000): records one topic_page_viewed event (analytics.record) for a topic page opened; the topic id only for a standard-sensitivity topic; via tag (opened from a post''s tag) or topic (anywhere else). Server only; called by app_topic_posts.';
+revoke all on function ops.topic_page_record(uuid, text, text, boolean, text) from public, anon, authenticated, service_role;
 
-create function public.app_topic_posts(p_node text, p_before_at timestamptz default null, p_before_id uuid default null, p_limit integer default 20)
+create function public.app_topic_posts(p_node text, p_before_at timestamptz default null, p_before_id uuid default null, p_limit integer default 20,
+                                       p_via text default null)
 returns table (
   id uuid, author_id uuid, author_username text, author_display_name text,
   body text, created_at timestamptz, like_count bigint, comment_count bigint,
@@ -488,9 +492,10 @@ begin
     raise exception 'unknown_topic' using errcode = 'P0001';
   end if;
   -- Topic page views (04-TECHNICAL-IMPACT §8, AC-10-1): one server-side event per page opened (its first page),
-  -- the topic id only for standard topics (AC-4.6-4: sensitive topics stay out of analytics).
+  -- the topic id only for standard topics (AC-4.6-4: sensitive topics stay out of analytics), and whether it was
+  -- opened from a post's tag (p_via 'tag') or from anywhere else (AC-10-2).
   if p_before_at is null then
-    perform ops.topic_page_record(v_uid, p_node, v_kind, v_sensitive);
+    perform ops.topic_page_record(v_uid, p_node, v_kind, v_sensitive, p_via);
   end if;
   v_nodes := array[p_node] || case when v_kind = 'interest'
                                    then array(select t.id from taxonomy.nodes t where t.version_id = v_ver and t.parent_id = p_node and t.kind = 'topic')
@@ -520,9 +525,9 @@ begin
   limit least(greatest(coalesce(p_limit, 20), 1), 50);
 end;
 $$;
-comment on function public.app_topic_posts(text, timestamptz, uuid, integer) is 'SP-UX-002 v1.3 (20270126300000): a topic page''s posts, newest first, in pages of up to 50: live posts by visible members (no block either way, never hidden, deleted or muted) whose creator chose the topic, or, for an interest, the interest as subject, one of its topics, or its legacy topic. Reads only accepted or confirmed creator topic and subject labels. The first page records topic_page_viewed (ops.topic_page_record; the topic id only for standard topics). Only while ux13_discover is on; unknown_topic for an id that is not an interest or topic of the active taxonomy.';
-revoke all on function public.app_topic_posts(text, timestamptz, uuid, integer) from public, anon;
-grant execute on function public.app_topic_posts(text, timestamptz, uuid, integer) to authenticated;
+comment on function public.app_topic_posts(text, timestamptz, uuid, integer, text) is 'SP-UX-002 v1.3 (20270126300000): a topic page''s posts, newest first, in pages of up to 50: live posts by visible members (no block either way, never hidden, deleted or muted) whose creator chose the topic, or, for an interest, the interest as subject, one of its topics, or its legacy topic. Reads only accepted or confirmed creator topic and subject labels. The first page records topic_page_viewed (ops.topic_page_record; the topic id only for standard topics; p_via ''tag'' when opened from a post''s tag, otherwise a topic tap). Only while ux13_discover is on; unknown_topic for an id that is not an interest or topic of the active taxonomy.';
+revoke all on function public.app_topic_posts(text, timestamptz, uuid, integer, text) from public, anon;
+grant execute on function public.app_topic_posts(text, timestamptz, uuid, integer, text) to authenticated;
 
 -- Popular Posts: the most viewed posts of the last 7 days (unique viewers), optionally of one kind.
 create function public.app_popular_posts(p_kind text default null, p_limit integer default 20)

@@ -48,6 +48,7 @@ const SOURCE_LABEL: Record<string, string> = {
   profile: 'Your profile',
   comment: 'A comment',
   catch_up: 'Catch up',
+  suggestion: 'Home suggestions',
   other: 'Other',
 }
 

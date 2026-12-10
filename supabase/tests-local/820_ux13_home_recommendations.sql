@@ -18,7 +18,10 @@
 --   * reach: the statistics from real pairs; the four states from synthetic statistics, insufficient_data below 1,000
 --     active members (with what is short) and nothing acting, normal, warning (also a large unconfirmed decline),
 --     confirmed_deterioration after 3 days, suspending; the before-and-after view;
---   * the founder read is founder only; every new table is closed to members.
+--   * the founder read is founder only; every new table is closed to members;
+--   * the measures (AC-10-2): suggestion share counted per all-view page, topic and tag taps, follows by source (a
+--     Follow on a suggestion records 'suggestion', with no point or reward), topics per post; and AC-10-3: sample,
+--     synthetic, test and official activity is left out of every measure and of the reach pairs.
 --
 --   F 01 founder   M 02 member   R 03 followed creator   Q 04 Clique creator   S 05 established creator (football)
 --   W 06 new creator (football)   P 07 creator (recipes)   X 08 sample creator   B 09 blocked by M   T 10 mutes M
@@ -225,6 +228,7 @@ declare
 begin
   perform pg_temp.switch('ux13_home_suggestions', true);
   delete from analytics.home_served;
+  delete from analytics.home_mix_daily;
   a := pg_temp.feed('02');
   b := pg_temp.home('02');
   s := pg_temp.sugg(b);
@@ -268,10 +272,14 @@ begin
   perform pg_temp.ok((select count(*) from analytics.home_served where member_id = pg_temp.u('02')) = jsonb_array_length(a)
                      and not exists (select 1 from analytics.home_served where member_id = pg_temp.u('02') and post_id = any (pg_temp.ids(s))),
                      'only relationship rows are recorded as served');
+  -- Suggestion share (AC-10-2): the page's rows are counted, relationship rows and suggestions by reason.
+  perform pg_temp.ok((select to_jsonb(m) - 'day' from analytics.home_mix_daily m) = '{"pages": 1, "relationship": 13, "interest": 3, "popular": 0}'::jsonb,
+                     'the suggestion share counts the page: ' || coalesce((select to_jsonb(m)::text from analytics.home_mix_daily m), 'none'));
   perform pg_temp.ok(not exists (select 1 from ops.home_alerts), 'a normal page raises no alert');
   -- The Following and Clique filters never get suggestions.
   perform pg_temp.ok(jsonb_array_length(pg_temp.sugg(pg_temp.home('02', 'following'))) = 0
                      and jsonb_array_length(pg_temp.sugg(pg_temp.home('02', 'clique'))) = 0, 'no suggestion in the Following and Clique filters');
+  perform pg_temp.ok((select pages from analytics.home_mix_daily) = 1, 'the suggestion share counts the all view only');
   raise notice 'PASS: ux13 home suggestions: mixing adds at most 1 in 5 (counted after the Clique block, never inside it), keeps every relationship row in order, interest matches only, labelled, at most 2 per creator, a new creator in each 3, every exclusion honoured, only relationship rows served';
 end $$;
 
@@ -425,6 +433,18 @@ begin
     (pg_temp.u('02'), ((now() - interval '9 days') at time zone 'America/Toronto')::date)
   on conflict do nothing;
   insert into social.post_views (viewer_id, post_id, viewed_at, basis) values (pg_temp.u('02'), pg_temp.u('9a'), now() - interval '9 days', 'visible');
+  -- AC-10-3: the official account O follows R, was active and viewed the post; M follows the sample creator X, whose
+  -- 10-day-old post M was active for and viewed. Neither pair counts.
+  insert into social.follows (follower_id, creator_id, followed_at) values
+    (pg_temp.u('14'), pg_temp.u('03'), now() - interval '30 days'), (pg_temp.u('02'), pg_temp.u('08'), now() - interval '30 days');
+  insert into social.posts (id, author_id, body, created_at) values (pg_temp.u('9c'), pg_temp.u('08'), 'X, ten days ago.', now() - interval '10 days');
+  insert into analytics.home_loads (member_id, day) values (pg_temp.u('14'), ((now() - interval '9 days') at time zone 'America/Toronto')::date)
+  on conflict do nothing;
+  insert into social.post_views (viewer_id, post_id, viewed_at, basis) values
+    (pg_temp.u('14'), pg_temp.u('9a'), now() - interval '9 days', 'visible'), (pg_temp.u('02'), pg_temp.u('9c'), now() - interval '9 days', 'visible');
+  perform pg_temp.ok((select count(*) from analytics.home_reach_pairs(d - 14, d - 8)) = 1
+                     and not exists (select 1 from analytics.home_reach_pairs(d - 14, d - 8) x where x.follower_id = pg_temp.u('14') or x.author_id = pg_temp.u('08')),
+                     'AC-10-3: the reach pairs leave out the official account and sample creators');
   perform analytics.home_reach_collect(d);
   perform pg_temp.ok((select sum(pairs) from analytics.home_reach_daily where day = d) = 1 and (select sum(viewed) from analytics.home_reach_daily where day = d) = 1
                      and (select count(*) from analytics.home_reach_daily where day = d) = 2, 'the day''s statistics: one eligible pair, viewed, in two groups');
@@ -507,6 +527,62 @@ begin
                           from generate_series(1, 1000) g) between 60 and 140, 'a 10% comparison group is held back')
   from (select pg_temp.u('02') x) y;
   raise notice 'PASS: ux13 reach: at 1,000 active members and every minimum met 7 days in a row: normal, warning (5%% and an unconfirmed 12%%), and confirmed deterioration only after 3 confirmed days, which suspends suggestions with history and an alert; the comparison group is held back';
+end $$;
+
+-- ===========================================================================
+-- 8b. The measures (AC-10-1 to AC-10-3).
+do $$
+declare
+  r jsonb;
+  pts bigint;
+  expected bigint;
+begin
+  -- Active members are genuine members only: a test account active every day does not count.
+  perform ops.grant_member_access(pg_temp.u('12'), 'tester', 'ux13s5-test');
+  insert into analytics.home_loads (member_id, day)
+  select pg_temp.u('12'), (now() at time zone 'America/Toronto')::date - k from generate_series(0, 20) k on conflict do nothing;
+  perform analytics.home_reach_evaluate((now() at time zone 'America/Toronto')::date - 7);
+  perform pg_temp.ok((select active_members from analytics.home_reach_states where day = (now() at time zone 'America/Toronto')::date - 7) = 1000,
+                     'AC-10-3: active members leave out test accounts');
+  -- Suggestion share: never counted for a sample, synthetic, test or official account.
+  perform pg_temp.ok(not ops.home_mix_record(pg_temp.u('14'), 'all', 5, 1, 0) and not ops.home_mix_record(pg_temp.u('08'), 'all', 5, 1, 0)
+                     and not ops.home_mix_record(pg_temp.u('12'), 'all', 5, 1, 0) and ops.home_mix_record(pg_temp.u('02'), 'all', 0, 0, 0),
+                     'AC-10-3: the suggestion share leaves out sample, test and official accounts');
+  -- Follows by source: a Follow on a suggestion records 'suggestion', and no point or reward follows from it.
+  select count(*) into pts from sim.points_ledger;
+  perform pg_temp.ok(pg_temp.err(pg_temp.q('02', format('select to_jsonb(public.app_follow(%L, ''suggestion''))', pg_temp.u('06')))) is null,
+                     'a member follows from a suggestion');
+  perform pg_temp.ok(exists (select 1 from social.follow_events where follower_id = pg_temp.u('02') and creator_id = pg_temp.u('06')
+                             and action = 'followed' and source = 'suggestion'), 'the follow records the source suggestion');
+  perform pg_temp.ok((select count(*) from sim.points_ledger) = pts, 'no point or reward comes from the source');
+  perform pg_temp.ok(pg_temp.err(pg_temp.q('02', format('select to_jsonb(public.app_follow(%L, ''nowhere''))', pg_temp.u('07')))) ~ 'invalid_request',
+                     'an unknown source is still refused');
+  -- A follow by the official account and one of the sample creator are left out.
+  insert into social.follow_events (follower_id, creator_id, action, source) values
+    (pg_temp.u('14'), pg_temp.u('05'), 'followed', 'suggestion'), (pg_temp.u('02'), pg_temp.u('08'), 'followed', 'suggestion');
+  -- Topic and tag taps: from a genuine member, one of each; the official account's tag tap is left out.
+  delete from analytics.events where name = 'topic_page_viewed';
+  perform ops.topic_page_record(pg_temp.u('02'), 'top.football', 'topic', false, 'tag');
+  perform ops.topic_page_record(pg_temp.u('02'), 'top.football', 'topic', false, null);
+  perform ops.topic_page_record(pg_temp.u('14'), 'top.football', 'topic', false, 'tag');
+  -- Topics per post: R's a2 carries three topics; X's and O's labelled posts are left out.
+  perform pg_temp.label('a2', 'top.recipes'); perform pg_temp.label('a2', 'top.football'); perform pg_temp.label('a2', 'top.prayer');
+  select count(*) into expected from social.posts p
+  where p.deleted_at is null and p.hidden_at is null and p.created_at > now() - interval '28 days'
+    and p.author_id not in (pg_temp.u('08'), pg_temp.u('14'), pg_temp.u('12'));
+  r := pg_temp.q('01', 'select public.app_founder_home_recommendations()') -> 'measures';
+  perform pg_temp.ok((r ->> 'days')::int = 28 and r -> 'topic_taps' = '{"topic": 1, "tag": 1}'::jsonb, 'topic and tag taps apart: ' || r::text);
+  perform pg_temp.ok((r -> 'follows_by_source' ->> 'suggestion')::int = 1, 'follows by source, the suggestion follow alone counted: ' || (r -> 'follows_by_source')::text);
+  perform pg_temp.ok((r -> 'suggestion_share' ->> 'interest')::int >= 3 and (r -> 'suggestion_share' ->> 'relationship')::int >= 13
+                     and (r -> 'suggestion_share' ->> 'share')::numeric > 0 and (r -> 'suggestion_share' ->> 'share')::numeric < 1, 'suggestion share: ' || (r -> 'suggestion_share')::text);
+  perform pg_temp.ok((r -> 'topics_per_post' ->> '3')::int = 1
+                     and (select sum(v::bigint) from jsonb_each_text(r -> 'topics_per_post') x(k, v)) = expected,
+                     format('topics per post (genuine creators only, %s posts): %s', expected, r -> 'topics_per_post'));
+  perform pg_temp.ok(not has_function_privilege('authenticated', 'ops.home_measures_report(integer)', 'execute')
+                     and not has_function_privilege('authenticated', 'ops.post_topic_counts(integer)', 'execute')
+                     and not has_function_privilege('authenticated', 'ops.home_mix_record(uuid, text, integer, integer, integer)', 'execute')
+                     and pg_temp.q('02', 'select to_jsonb(count(*)) from analytics.home_mix_daily') ? 'error', 'the measures are server only and closed to members');
+  raise notice 'PASS: ux13 measures: suggestion share per all-view page, topic and tag taps apart, follows by source with the suggestion source (no points), topics per post, on the founder read; sample, synthetic, test and official activity left out of every measure, the reach pairs and active members';
 end $$;
 
 -- ===========================================================================

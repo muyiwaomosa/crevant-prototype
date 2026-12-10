@@ -9,6 +9,7 @@ import { clearLoadCache } from './loadCache'
 import { ThreeTopicPicker, type PostCategory } from './content'
 import type { AppApi, DiscoverTopic, Features, Member, PostLabelOptions, Post } from './api'
 import type { MyInterests, TopicCatalog, Ux13TopicsApi } from './api/ux13Topics'
+import { PostTags } from './postTopics'
 
 /**
  * SP-UX-002 v1.3 S4: My Interests (ux13_my_interests), Discover, See All, the one search and the topic pages
@@ -133,7 +134,8 @@ function Probe() {
   return null
 }
 
-function renderAt(path: string | string[], api: AppApi) {
+type Entry = string | { pathname: string; state: unknown }
+function renderAt(path: Entry | Entry[], api: AppApi) {
   for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`]) window.localStorage.setItem(k, 'seen')
   window.localStorage.setItem(`splitpost.first-steps.${ME.id}`, 'hidden')
   const entries = Array.isArray(path) ? path : [path]
@@ -296,6 +298,41 @@ describe('Discover (ux13_discover)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add to My Interests' }))
     await screen.findByRole('button', { name: '✓ In My Interests' })
     expect(saved.at(-1)?.nodes).toEqual(['top.recipes'])
+  })
+
+  it('a topic page opened from a post\'s tag is read as a tag tap; from anywhere else as a topic tap (AC-10-2)', async () => {
+    const { t } = topicsApi()
+    const via: Array<string | null | undefined> = []
+    t.topicPosts = async (node, _after, v) => {
+      via.push(v)
+      return node === 'top.recipes' ? [post('r1', 'My jollof recipe')] : []
+    }
+    renderAt([{ pathname: '/app/topics/int.food/top.recipes', state: { via: 'tag' } }], makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    await screen.findByText('My jollof recipe')
+    expect(via).toEqual(['tag'])
+    cleanup()
+    renderAt('/app/topics/int.food/top.recipes', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    await screen.findByText('My jollof recipe')
+    expect(via).toEqual(['tag', 'topic'])
+  })
+
+  it('a post\'s tag opens its topic page saying it came from the tag', async () => {
+    let state: unknown = null
+    function Topic() {
+      state = useLocation().state
+      return <p>topic page</p>
+    }
+    render(
+      <MemoryRouter initialEntries={['/app']}>
+        <Routes>
+          <Route path="/app" element={<PostTags tags={[{ id: 'top.recipes', interest: 'int.food', label: 'Recipes', interestLabel: 'Food & cooking' }]} />} />
+          <Route path="/app/topics/:interest/:topic" element={<Topic />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('link', { name: 'Recipes' }))
+    await screen.findByText('topic page')
+    expect(state).toEqual({ via: 'tag' })
   })
 
   it('an empty topic invites a post; an unknown one says so', async () => {

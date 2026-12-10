@@ -102,6 +102,32 @@ export interface HomeRecommendationsStatus {
   reach: Array<{ day: string; state: 'insufficient_data' | 'normal' | 'warning' | 'confirmed_deterioration'; activeMembers: number; decline: number | null; short: Array<{ name: string; have: number | null; need: number | null }> }>
   alerts: Array<{ kind: string; reason: string; at: string; suspended: boolean }>
   beforeAfter: { activatedAt: string | null; members: number; lower: number; higher: number }
+  /** The SP-UX-002 v1.3 measures (AC-10-2), counts only; absent before they were added. */
+  measures?: HomeMeasures | null
+}
+
+/**
+ * SP-UX-002 v1.3 measures on the founder dashboard (AC-10-2), counts over the last `days` days, sample, synthetic,
+ * test and official activity left out (AC-10-3): suggestion share of the all view of Home, topic pages opened from a
+ * topic or from a post's tag, follows by source and topics per post (0 to 3).
+ */
+export interface HomeMeasures {
+  days: number
+  suggestionShare: { pages: number; relationship: number; interest: number; popular: number; share: number | null }
+  topicTaps: { topic: number; tag: number }
+  followsBySource: Record<string, number>
+  topicsPerPost: Record<string, number>
+}
+
+/** SP-UX-002 v1.3 coverage (app_founder_home_measurement): per day and creator cohort, numbers only. */
+export interface HomeMeasurementRow {
+  postedOn: string
+  cohort: 'new' | 'established'
+  posts: number
+  creators: number
+  eligible: number
+  served: number
+  viewed: number
 }
 
 /** Connection Points (20261205000000). All values are SIMULATED during the pilot: never money. */
@@ -347,7 +373,8 @@ export interface Member extends MemberSummary {
 }
 
 /** Where a follow started: a journey source, never a relationship stage. */
-export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other'
+/** Where a follow started. 'suggestion': the Follow on a Home suggestion (SP-UX-002 v1.3 S5, 20270126600000). */
+export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other' | 'suggestion'
 /** A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment. */
 export type SupportChoice = 'usd_3' | 'usd_5' | 'usd_10' | 'not_sure'
 /** The wording a member agrees to when allowing public previews (recorded with their choice). */
@@ -1701,6 +1728,11 @@ export interface AppApi {
   /** SP-UX-002 v1.3 S5: the founder's Home recommendations status; null where the function is missing. Optional. */
   founderHomeRecommendations?(): Promise<HomeRecommendationsStatus | null>
   /**
+   * SP-UX-002 v1.3 coverage (20270126100000): the founder's Home delivery and reach per day and creator cohort over
+   * the last `days` days; null where the function is missing. Optional.
+   */
+  founderHomeMeasurement?(days?: number): Promise<HomeMeasurementRow[] | null>
+  /**
    * SP-MVP-EXT-001 (C2, round 3): the member's own Clique loyalty account (app_loyalty_summary): each Clique
    * creator's Boost status. null while clique_loyalty is off or before 20270110000000 (member Production today).
    * Optional: a data layer without it shows the levels as before.
@@ -2209,7 +2241,46 @@ export function toHomeRecommendationsStatus(x: unknown): HomeRecommendationsStat
       lower: members.filter((m) => m.baseline_reach != null && m.since_reach != null && Number(m.since_reach) < Number(m.baseline_reach)).length,
       higher: members.filter((m) => m.baseline_reach != null && m.since_reach != null && Number(m.since_reach) > Number(m.baseline_reach)).length,
     },
+    measures: r.measures && typeof r.measures === 'object' ? toHomeMeasures(r.measures) : null,
   }
+}
+
+const measureCount = (v: unknown): number => {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+}
+const measureCounts = (v: unknown): Record<string, number> =>
+  Object.fromEntries(Object.entries(objOf(v)).filter(([k]) => /^[a-z0-9_]{1,40}$/.test(k)).map(([k, n]) => [k, measureCount(n)]))
+
+/** The founder's measures (ops.home_measures_report), counts only. */
+export function toHomeMeasures(x: unknown): HomeMeasures {
+  const r = objOf(x)
+  const share = objOf(r.suggestion_share)
+  const taps = objOf(r.topic_taps)
+  const s = share.share === null || share.share === undefined || Number.isNaN(Number(share.share)) ? null : Number(share.share)
+  return {
+    days: measureCount(r.days) || 28,
+    suggestionShare: { pages: measureCount(share.pages), relationship: measureCount(share.relationship), interest: measureCount(share.interest), popular: measureCount(share.popular), share: s },
+    topicTaps: { topic: measureCount(taps.topic), tag: measureCount(taps.tag) },
+    followsBySource: measureCounts(r.follows_by_source),
+    topicsPerPost: measureCounts(r.topics_per_post),
+  }
+}
+
+/** Coverage rows (app_founder_home_measurement), numbers only. */
+export function toHomeMeasurementRows(x: unknown): HomeMeasurementRow[] {
+  return (Array.isArray(x) ? x : [])
+    .map((e) => objOf(e))
+    .filter((e) => e.cohort === 'new' || e.cohort === 'established')
+    .map((e) => ({
+      postedOn: String(e.posted_on ?? ''),
+      cohort: e.cohort as 'new' | 'established',
+      posts: measureCount(e.posts),
+      creators: measureCount(e.creators),
+      eligible: measureCount(e.eligible),
+      served: measureCount(e.served),
+      viewed: measureCount(e.viewed),
+    }))
 }
 
 /** The reposters a Home row names (20261231700000): only complete names, never more than the count says. */
@@ -4443,6 +4514,12 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const { data, error } = await client.rpc('app_founder_home_recommendations')
       if (!error) return toHomeRecommendationsStatus(data)
       if (isMissingFunction(error, 'app_founder_home_recommendations')) return null
+      throw toAppError(error)
+    },
+    async founderHomeMeasurement(days = 28) {
+      const { data, error } = await client.rpc('app_founder_home_measurement', { p_days: days })
+      if (!error) return toHomeMeasurementRows(data)
+      if (isMissingFunction(error, 'app_founder_home_measurement')) return null
       throw toAppError(error)
     },
     async postTopics(postIds) {

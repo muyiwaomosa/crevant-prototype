@@ -678,6 +678,8 @@ export function TopicPage() {
 function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: string | null }) {
   const api = useAppApi()
   const navigate = useNavigate()
+  // Opened from a post's tag (PostTags passes this in the history state): a tag tap, recorded by the server (AC-10-2).
+  const via = (useLocation().state as { via?: unknown } | null)?.via === 'tag' ? 'tag' : 'topic'
   const { myInterests } = useUx13Discover()
   const topic = topicId ? interest.topics.find((t) => t.id === topicId) ?? null : null
   const node = topic?.id ?? interest.id
@@ -685,10 +687,10 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
   // Kept in the list cache with the pages already shown (ux13_navigation), so Back returns to the same list.
   const list = useLoad(
     async (): Promise<{ posts: Post[]; more: boolean }> => {
-      const xs = (await api.ux13Topics?.topicPosts(node)) ?? []
+      const xs = (await api.ux13Topics?.topicPosts(node, null, via)) ?? []
       return { posts: xs, more: xs.length >= 20 }
     },
-    [api, node],
+    [api, node, via],
     { cacheKey: useListCacheKey(`${CACHE}:topic:${node}`) },
   )
   const posts = list.data?.posts ?? null

@@ -48,6 +48,14 @@
 --   5. The founder's read, public.app_founder_home_recommendations: switch and suspension state with its reason, the
 --      alerts, coverage status, the last fail-safe check, the reach states and the before-and-after view (each
 --      member's reach in the baseline week before the first activation, against since). Founder only, numbers only.
+--   6. Measures (AC-10-1 to 10-3, 04-TECHNICAL-IMPACT §10), in the same founder read under "measures" (28 days,
+--      counts only): suggestion share (analytics.home_mix_daily, written by app_home_page through ops.home_mix_record),
+--      topic pages opened from a topic or from a post's tag (topic_page_viewed events, 20270126300000), follows by
+--      source (a Follow on a Home suggestion now records the source 'suggestion'; no point or reward reads a source)
+--      and topics per post (ops.post_topic_counts). Coverage (delivery and reach) stays app_founder_home_measurement.
+--      Every measure, and the reach pairs and active members above, counts genuine activity only: reporting class 1
+--      (analytics.reporting_class), never a sample or managed creator, a synthetic fan, a test account or the
+--      official account (AC-10-3).
 
 -- ---------------------------------------------------------------------------
 -- 1. Settings: the size of the reach comparison group (approved: 10%), held back only from comparison_min_members.
@@ -487,6 +495,46 @@ $$;
 comment on function ops.home_suggest(uuid, text, uuid[], integer, timestamptz, timestamptz) is 'The labelled suggestions for one Home page (SP-UX-002 v1.3, 20270126600000): only while ux13_home_suggestions is on, Home measurement is healthy, the member has suggestions on and is not in the held-back comparison group, and in the all view. Mixing (4 or more relationship rows): at most 1 in every home_rec_every_n positions counted after the unseen Clique block, interest matches only, within the page''s time span. Cold start: up to one page below the relationship rows, interest matches then popular posts of 7 days (never one on a high-sensitivity topic), with the divider. Exclusions, caps (2 per creator, 1 in 3 from a new creator) and labels as in the migration header. Server only.';
 revoke all on function ops.home_suggest(uuid, text, uuid[], integer, timestamptz, timestamptz) from public, anon, authenticated, service_role;
 
+-- Suggestion share (AC-10-2): how many rows the all view of Home returned per Toronto day, relationship rows and
+-- suggestions by reason. Counts only, no member or post id; genuine members only (AC-10-3).
+create table analytics.home_mix_daily (
+  day           date primary key,
+  pages         bigint not null default 0 check (pages >= 0),
+  relationship  bigint not null default 0 check (relationship >= 0),
+  interest      bigint not null default 0 check (interest >= 0),
+  popular       bigint not null default 0 check (popular >= 0)
+);
+comment on table analytics.home_mix_daily is 'Suggestion share (AC-10-2): per Toronto day, the all-view Home pages genuine members loaded and the rows they returned: relationship rows, interest suggestions and popular suggestions. Counts only, no ids; written only by ops.home_mix_record while Home is measured (SP-UX-002 v1.3, 20270126600000).';
+alter table analytics.home_mix_daily enable row level security;
+revoke all on table analytics.home_mix_daily from public, anon, authenticated, service_role;
+
+-- The one writer of the suggestion share counts. Server only: called by public.app_home_page for the signed-in member
+-- it resolved, with the rows that page returned.
+create function ops.home_mix_record(p_member uuid, p_filter text, p_relationship integer, p_interest integer, p_popular integer)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if p_member is null or coalesce(p_filter, 'all') <> 'all'
+     or not coalesce((select s.measure_home from ops.ux13_settings s where s.id), false)
+     -- AC-10-3: sample, synthetic, test and official accounts stay out of the measures.
+     or analytics.reporting_class(p_member, null) <> 1 then
+    return false;
+  end if;
+  insert into analytics.home_mix_daily as d (day, pages, relationship, interest, popular)
+  values ((pg_catalog.now() at time zone 'America/Toronto')::date, 1, greatest(coalesce(p_relationship, 0), 0),
+          greatest(coalesce(p_interest, 0), 0), greatest(coalesce(p_popular, 0), 0))
+  on conflict (day) do update set pages = d.pages + 1, relationship = d.relationship + excluded.relationship,
+    interest = d.interest + excluded.interest, popular = d.popular + excluded.popular;
+  return true;
+end;
+$$;
+comment on function ops.home_mix_record(uuid, text, integer, integer, integer) is 'Suggestion share (AC-10-2): adds one all-view Home page and its relationship rows and suggestions (interest, popular) to the day''s counts in analytics.home_mix_daily, while Home is measured, for genuine members only (reporting class 1). Counts only. Server only; called by public.app_home_page (SP-UX-002 v1.3, 20270126600000).';
+revoke all on function ops.home_mix_record(uuid, text, integer, integer, integer) from public, anon, authenticated, service_role;
+
 -- Home: the same page as before, with suggestions added (never replacing or moving a relationship row).
 drop function public.app_home_page(text, timestamptz, uuid, integer);
 create function public.app_home_page(p_filter text default 'all', p_before_at timestamptz default null, p_before_id uuid default null, p_limit integer default 20)
@@ -511,7 +559,8 @@ begin
       select f.* from public.app_home_feed_page(p_filter, p_before_at, p_before_id, p_limit) f
     ),
     rec as materialized (
-      select ops.home_record(v_uid, array(select pg.id from page pg)) as recorded
+      select ops.home_record(v_uid, array(select pg.id from page pg)) as recorded,
+             ops.home_mix_record(v_uid, p_filter, (select pg_catalog.count(*)::integer from page pg), 0, 0) as mixed
     )
     select pg.id, pg.author_id, pg.author_username, pg.author_display_name, pg.body, pg.created_at,
            pg.like_count, pg.comment_count, pg.liked_by_me, pg.author_in_my_clique, pg.is_mine,
@@ -549,6 +598,13 @@ begin
     select ops.home_coverage_check(v_uid,
                                    array(select pg.id from page pg order by pg.rn),
                                    array(select m.post_id from merged m where not m.sugg order by m.k1, m.k2, m.k3)) as ok
+  ),
+  -- Suggestion share (AC-10-2): the rows this page returns (no suggestion after a failed coverage check).
+  mix as materialized (
+    select ops.home_mix_record(v_uid, p_filter, (select pg_catalog.count(*)::integer from page pg),
+                               case when c.ok then (select pg_catalog.count(*)::integer from sug s where s.s_reason = 'interest') else 0 end,
+                               case when c.ok then (select pg_catalog.count(*)::integer from sug s where s.s_reason = 'popular') else 0 end) as mixed
+    from chk c
   )
   select coalesce(pg.id, sp.id), coalesce(pg.author_id, sp.author_id),
          case when m.sugg then pr.username else pg.author_username end,
@@ -569,6 +625,7 @@ begin
   from merged m
   cross join chk
   cross join rec
+  cross join mix
   left join page pg on not m.sugg and pg.id = m.post_id
   left join sug s on m.sugg and s.s_post = m.post_id
   left join social.posts sp on m.sugg and sp.id = m.post_id
@@ -581,7 +638,7 @@ begin
   end if;
 end;
 $$;
-comment on function public.app_home_page(text, timestamptz, uuid, integer) is 'Home for the signed-in member: exactly the rows and order of app_home_feed_page, and, while measurement is on, a record of what was served (ids only) and that Home was loaded today (SP-UX-002 v1.3, 20270126100000). Recommendations are added here later behind ux13_home_suggestions. SP-UX-002 v1.3 S5 (20270126600000): while ux13_home_suggestions is on, labelled suggestions (is_suggestion, suggestion_reason interest or popular, suggestion_topic for Show fewer, suggestion_label, divider) are added between or after the relationship rows by ops.home_suggest, which never removes or moves one; every page is checked (ops.home_coverage_check) and any displacement suspends suggestions and returns the relationship rows only. Only relationship rows are recorded as served. Off: the five new columns are null and everything else is as before.';
+comment on function public.app_home_page(text, timestamptz, uuid, integer) is 'Home for the signed-in member: exactly the rows and order of app_home_feed_page, and, while measurement is on, a record of what was served (ids only) and that Home was loaded today (SP-UX-002 v1.3, 20270126100000). Recommendations are added here later behind ux13_home_suggestions. SP-UX-002 v1.3 S5 (20270126600000): while ux13_home_suggestions is on, labelled suggestions (is_suggestion, suggestion_reason interest or popular, suggestion_topic for Show fewer, suggestion_label, divider) are added between or after the relationship rows by ops.home_suggest, which never removes or moves one; every page is checked (ops.home_coverage_check) and any displacement suspends suggestions and returns the relationship rows only. Only relationship rows are recorded as served; the rows of each all-view page are counted for the suggestion share (ops.home_mix_record, AC-10-2). Off: the five new columns are null and everything else is as before.';
 revoke all on function public.app_home_page(text, timestamptz, uuid, integer) from public, anon;
 grant execute on function public.app_home_page(text, timestamptz, uuid, integer) to authenticated;
 
@@ -640,6 +697,9 @@ as $$
   from social.posts p
   join social.follows f on f.creator_id = p.author_id and f.followed_at <= p.created_at and f.follower_id <> p.author_id
   where p.deleted_at is null and p.hidden_at is null
+    -- AC-10-3: genuine pairs only, as analytics.home_measure (reporting class 1: never a sample or managed creator, a
+    -- synthetic fan, a test account or the official account on either side).
+    and analytics.reporting_class(f.follower_id, p.author_id) = 1
     and (p.created_at at time zone 'America/Toronto')::date between p_from and p_to
     and p.created_at + interval '7 days' <= pg_catalog.now()
     and exists (select 1 from analytics.home_loads l where l.day <= (p.created_at at time zone 'America/Toronto')::date)
@@ -650,7 +710,7 @@ as $$
                 and l.day between (p.created_at at time zone 'America/Toronto')::date
                               and ((p.created_at + interval '7 days') at time zone 'America/Toronto')::date);
 $$;
-comment on function analytics.home_reach_pairs(date, date) is 'Eligible follower-post pairs of followed posts posted between two Toronto days whose 7-day window has closed, with whether the follower viewed the post within it (the rules of analytics.home_measure). Read by the reach statistics and the founder''s before-and-after view only. Server only (20270126600000).';
+comment on function analytics.home_reach_pairs(date, date) is 'Eligible follower-post pairs of followed posts posted between two Toronto days whose 7-day window has closed, with whether the follower viewed the post within it (the rules of analytics.home_measure; genuine pairs only, reporting class 1). Read by the reach statistics and the founder''s before-and-after view only. Server only (20270126600000).';
 revoke all on function analytics.home_reach_pairs(date, date) from public, anon, authenticated, service_role;
 
 -- The day's statistics: posts of the 7 days whose windows closed most recently (8 to 14 days before), per group.
@@ -679,6 +739,7 @@ begin
   ),
   act as (
     select l.member_id from analytics.home_loads l where l.day between p_day - 6 and p_day
+      and analytics.reporting_class(l.member_id, null) = 1
     group by l.member_id having pg_catalog.count(*) >= 3
   )
   insert into analytics.home_reach_daily (day, grp, pairs, viewed, followers, active_followers, creators, sum_n2, sum_y2, sum_ny, completeness)
@@ -733,7 +794,9 @@ begin
   select * into t from analytics.home_reach_daily d where d.day = p_day and d.grp = 'treatment';
   select * into c from analytics.home_reach_daily d where d.day = p_day and d.grp = 'comparison';
   select pg_catalog.count(*)::integer into v_active
+  -- Active members are genuine members only (AC-10-3: no sample, synthetic, test or official account).
   from (select l.member_id from analytics.home_loads l where l.day between p_day - 6 and p_day
+          and analytics.reporting_class(l.member_id, null) = 1
         group by l.member_id having pg_catalog.count(*) >= 3) a;
   if v_active < v_set.comparison_min_members then
     v_short := v_short || pg_catalog.jsonb_build_object('active_members', pg_catalog.jsonb_build_object('have', v_active, 'need', v_set.comparison_min_members));
@@ -853,6 +916,118 @@ comment on function ops.home_daily_check(date) is 'Daily (after analytics.home_m
 revoke all on function ops.home_daily_check(date) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
+-- 5b. Measures on the founder dashboard (AC-10-1, AC-10-2, AC-10-3; 04-TECHNICAL-IMPACT §10)
+
+-- Follows from a Home suggestion record their own source, 'suggestion' (before, the app sent 'post'). A follow source
+-- is a journey label only: no point action, reward, referral rule or loyalty rule reads it (sim.capture awards a
+-- qualified referral on any first follow, whatever its source), so nothing about points or rewards changes.
+alter table social.follow_events drop constraint follow_events_source;
+alter table social.follow_events add constraint follow_events_source
+  check (source is null
+         or (action = 'followed' and source in ('profile', 'discover', 'post', 'catch_up', 'comment', 'search', 'other', 'suggestion'))
+         or (action = 'unfollowed' and source = 'block'));
+
+create or replace function public.app_follow(p_creator uuid, p_source text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := social.current_member();
+begin
+  if p_creator is null or p_creator = v_uid then
+    raise exception 'cannot_follow_self' using errcode = 'P0001';
+  end if;
+  if p_source is not null and p_source not in ('profile', 'discover', 'post', 'catch_up', 'comment', 'search', 'other', 'suggestion') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  if not social.is_member(p_creator) then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from social.follows where follower_id = v_uid and creator_id = p_creator) then
+    return; -- already following: nothing changes, nothing is recorded twice
+  end if;
+  perform social.rate_check('follow', v_uid);
+  insert into social.follows (follower_id, creator_id) values (v_uid, p_creator);
+  insert into social.follow_events (follower_id, creator_id, action, source) values (v_uid, p_creator, 'followed', p_source);
+  -- A new follow starts fresh: an old mute of this creator ends.
+  if exists (select 1 from social.mutes m where m.member_id = v_uid and m.creator_id = p_creator) then
+    delete from social.mutes m where m.member_id = v_uid and m.creator_id = p_creator;
+    insert into social.mute_events (member_id, creator_id, action) values (v_uid, p_creator, 'unmuted');
+  end if;
+end;
+$$;
+comment on function public.app_follow(uuid, text) is 'Follows a member, recording where the follow started (profile, discover, post, catch_up, comment, search, other; since SP-UX-002 v1.3 S5, 20270126600000, also suggestion: the Follow on a Home suggestion). The source is a journey label only, never read by points or rewards. Following someone never adds them to the Clique.';
+
+-- Topics per post (AC-10-2): live posts of genuine creators (reporting class 1) posted in the last p_days days, by the
+-- number of topics their creator chose (creator topic labels, accepted or confirmed). Counts only, founder only.
+create function ops.post_topic_counts(p_days integer)
+returns table (topics integer, posts bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select t.n, pg_catalog.count(*)::bigint
+  from (select p.id,
+               least((select pg_catalog.count(distinct x.node_id) from intel.post_labels x
+                      where x.post_id = p.id and x.source = 'creator' and x.facet = 'topic'
+                        and x.review_state in ('accepted', 'confirmed')), 3)::integer as n
+        from social.posts p
+        where p.deleted_at is null and p.hidden_at is null
+          and p.created_at > pg_catalog.now() - pg_catalog.make_interval(days => least(greatest(coalesce(p_days, 28), 1), 90))
+          and analytics.reporting_class(p.author_id, p.author_id) = 1) t
+  group by t.n
+  order by t.n;
+$$;
+comment on function ops.post_topic_counts(integer) is 'Topics per post (AC-10-2): live posts by genuine creators (reporting class 1: never sample, synthetic, test or official accounts) of the last p_days days (1 to 90), by how many topics their creator chose (0 to 3; creator topic labels, accepted or confirmed). Counts only. Server only; read by ops.home_measures_report (SP-UX-002 v1.3, 20270126600000).';
+revoke all on function ops.post_topic_counts(integer) from public, anon, authenticated, service_role;
+
+-- The founder's measures (AC-10-2), counts only, sample and synthetic activity left out (AC-10-3: reporting class 1).
+create function ops.home_measures_report(p_days integer)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with d as (select least(greatest(coalesce(p_days, 28), 1), 90) as days,
+                    pg_catalog.now() - pg_catalog.make_interval(days => least(greatest(coalesce(p_days, 28), 1), 90)) as since)
+  select pg_catalog.jsonb_build_object(
+    'days', d.days,
+    -- Suggestion share: suggestions among all rows the all view of Home returned.
+    'suggestion_share', (
+      select pg_catalog.jsonb_build_object(
+        'pages', coalesce(pg_catalog.sum(m.pages), 0), 'relationship', coalesce(pg_catalog.sum(m.relationship), 0),
+        'interest', coalesce(pg_catalog.sum(m.interest), 0), 'popular', coalesce(pg_catalog.sum(m.popular), 0),
+        'share', round((coalesce(pg_catalog.sum(m.interest), 0) + coalesce(pg_catalog.sum(m.popular), 0))::numeric
+                       / nullif(coalesce(pg_catalog.sum(m.relationship), 0) + coalesce(pg_catalog.sum(m.interest), 0) + coalesce(pg_catalog.sum(m.popular), 0), 0), 4))
+      from analytics.home_mix_daily m
+      where m.day > (pg_catalog.now() at time zone 'America/Toronto')::date - d.days),
+    -- Topic pages opened, from a post's tag or from anywhere else (topic taps).
+    'topic_taps', (
+      select pg_catalog.jsonb_build_object(
+        'topic', pg_catalog.count(*) filter (where coalesce(e.props ->> 'via', 'topic') <> 'tag'),
+        'tag', pg_catalog.count(*) filter (where e.props ->> 'via' = 'tag'))
+      from analytics.events e
+      where e.name = 'topic_page_viewed' and e.occurred_at > d.since
+        and analytics.reporting_class(e.actor_id, null) = 1),
+    'follows_by_source', coalesce((
+      select pg_catalog.jsonb_object_agg(x.src, x.n)
+      from (select coalesce(f.source, 'unknown') as src, pg_catalog.count(*) as n
+            from social.follow_events f
+            where f.action = 'followed' and f.occurred_at > d.since
+              and analytics.reporting_class(f.follower_id, f.creator_id) = 1
+            group by 1) x), '{}'::jsonb),
+    'topics_per_post', coalesce((
+      select pg_catalog.jsonb_object_agg(t.topics::text, t.posts) from ops.post_topic_counts(d.days) t), '{}'::jsonb))
+  from d;
+$$;
+comment on function ops.home_measures_report(integer) is 'The founder''s SP-UX-002 v1.3 measures over the last p_days days (1 to 90; AC-10-2): suggestion share (all-view Home rows: relationship, interest and popular suggestions), topic pages opened from a topic or from a post''s tag, follows by source and topics per post. Counts only; sample, synthetic, test and official accounts left out (reporting class 1, AC-10-3). Server only; read by ops.home_recommendations_report (20270126600000).';
+revoke all on function ops.home_measures_report(integer) from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- 6. The founder's read
 
 create function ops.home_recommendations_report()
@@ -916,10 +1091,12 @@ begin
                            (select (p.created_at at time zone 'America/Toronto')::date from social.posts p where p.id = a.post_id) as posted
                     from analytics.home_reach_pairs(v_first_day - 7, v_today) a) pr
               group by pr.follower_id
-              limit 2000) x), '[]'::jsonb) end));
+              limit 2000) x), '[]'::jsonb) end),
+    -- The measures of 04-TECHNICAL-IMPACT §10 (AC-10-2), 28 days, counts only.
+    'measures', ops.home_measures_report(28));
 end;
 $$;
-comment on function ops.home_recommendations_report() is 'The founder''s Home recommendations status, numbers only: switch, suspension and its reason, coverage, the last fail-safe check, alerts, reach states and the before-and-after view. Server only; read by public.app_founder_home_recommendations (20270126600000).';
+comment on function ops.home_recommendations_report() is 'The founder''s Home recommendations status, numbers only: switch, suspension and its reason, coverage, the last fail-safe check, alerts, reach states and the before-and-after view. Also the measures of the last 28 days (ops.home_measures_report: suggestion share, topic and tag taps, follows by source, topics per post). Server only; read by public.app_founder_home_recommendations (20270126600000).';
 revoke all on function ops.home_recommendations_report() from public, anon, authenticated, service_role;
 
 create function public.app_founder_home_recommendations()
@@ -935,6 +1112,6 @@ begin
   return ops.home_recommendations_report();
 end;
 $$;
-comment on function public.app_founder_home_recommendations() is 'Founder only (SP-UX-002 v1.3, 20270126600000): Home recommendations: whether ux13_home_suggestions is on or automatically suspended (with the reason), coverage status, the last fail-safe check, alerts, the daily reach states (insufficient data with what is short, normal, warning, confirmed deterioration) and each member''s reach before and since activation. Numbers only. Turning suggestions back on is app_founder_set_switch.';
+comment on function public.app_founder_home_recommendations() is 'Founder only (SP-UX-002 v1.3, 20270126600000): Home recommendations: whether ux13_home_suggestions is on or automatically suspended (with the reason), coverage status, the last fail-safe check, alerts, the daily reach states (insufficient data with what is short, normal, warning, confirmed deterioration) and each member''s reach before and since activation. Also the measures of the last 28 days (suggestion share, topic and tag taps, follows by source, topics per post; AC-10-2). Numbers only. Turning suggestions back on is app_founder_set_switch.';
 revoke all on function public.app_founder_home_recommendations() from public, anon;
 grant execute on function public.app_founder_home_recommendations() to authenticated;

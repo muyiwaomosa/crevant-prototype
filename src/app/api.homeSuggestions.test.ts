@@ -97,5 +97,41 @@ describe('SP-UX-002 v1.3 S5: Home suggestions', () => {
     expect(s.reach).toEqual([{ day: '2026-12-09', state: 'insufficient_data', activeMembers: 12, decline: null, short: [{ name: 'active_members', have: 12, need: 1000 }] }])
     expect(s.beforeAfter).toEqual({ activatedAt: '2026-12-01T00:00:00Z', members: 3, lower: 1, higher: 1 })
     expect(toHomeRecommendationsStatus(null).coverage.status).toBe('ok')
+    expect(s.measures).toBeNull()
+  })
+
+  it("the founder's measures (AC-10-2): counts only, unknown keys dropped", () => {
+    const s = toHomeRecommendationsStatus({
+      measures: {
+        days: 28,
+        suggestion_share: { pages: 4, relationship: 52, interest: 6, popular: 2, share: 0.1333 },
+        topic_taps: { topic: 9, tag: 4 },
+        follows_by_source: { suggestion: 3, discover: 5, 'bad key!': 7 },
+        topics_per_post: { '0': 10, '1': 6, '3': 'x' },
+      },
+    })
+    expect(s.measures).toEqual({
+      days: 28,
+      suggestionShare: { pages: 4, relationship: 52, interest: 6, popular: 2, share: 0.1333 },
+      topicTaps: { topic: 9, tag: 4 },
+      followsBySource: { suggestion: 3, discover: 5 },
+      topicsPerPost: { '0': 10, '1': 6, '3': 0 },
+    })
+  })
+
+  it("the founder's coverage (app_founder_home_measurement): null before the function exists; rows by cohort", async () => {
+    expect(await fakeClient([{ error: missing('app_founder_home_measurement', 'p_days') }]).api.founderHomeMeasurement!()).toBeNull()
+    const { api, calls } = fakeClient([
+      {
+        data: [
+          { posted_on: '2026-12-01', cohort: 'established', posts: 3, creators: 2, eligible: 40, served: 38, viewed: 20, delivery: 0.95, reach: 0.5 },
+          { posted_on: '2026-12-01', cohort: 'bogus', posts: 1 },
+        ],
+      },
+    ])
+    expect(await api.founderHomeMeasurement!(28)).toEqual([
+      { postedOn: '2026-12-01', cohort: 'established', posts: 3, creators: 2, eligible: 40, served: 38, viewed: 20 },
+    ])
+    expect(calls).toEqual([{ fn: 'app_founder_home_measurement', args: { p_days: 28 } }])
   })
 })

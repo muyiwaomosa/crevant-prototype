@@ -24,6 +24,8 @@ export type PopularKind = 'photo' | 'video' | 'text'
 /** A People card with whether its creator is new (social.is_new_creator: under 14 days, or 3 or fewer posts in 30 days). */
 export type DiscoverCreator = DiscoverPersonCard & { isNewCreator: boolean }
 export type CreatorCohort = 'new' | 'established'
+/** How a topic page was opened: from a post's tag, or from anywhere else (a topic). */
+export type TopicVia = 'tag' | 'topic'
 
 export interface Ux13TopicsApi {
   /** null before 20270126300000. */
@@ -31,8 +33,11 @@ export interface Ux13TopicsApi {
   myInterests(): Promise<MyInterests | null>
   /** Saves the whole selection. consent_required (detail: the areas) when a new sensitive pick needs consent. */
   setMyInterests(nodes: string[], consent?: boolean, suggestionsOn?: boolean | null): Promise<MyInterests>
-  /** A topic's or an interest's posts, newest first; pass the last post to read the next page. */
-  topicPosts(node: string, after?: Post | null): Promise<Post[] | null>
+  /**
+   * A topic's or an interest's posts, newest first; pass the last post to read the next page. via 'tag' when the page
+   * was opened from a post's tag (the server records the first page as a tag tap rather than a topic tap, AC-10-2).
+   */
+  topicPosts(node: string, after?: Post | null, via?: TopicVia | null): Promise<Post[] | null>
   popularPosts(kind?: PopularKind | null, limit?: number): Promise<Post[] | null>
   searchAll(query: string): Promise<SearchAll | null>
   /** Creators to Discover and its See All: the People cards with isNewCreator, optionally new or established only. */
@@ -142,12 +147,13 @@ export function createUx13TopicsApi(client: SupabaseClient): Ux13TopicsApi {
       }
       return toMyInterests(data)
     },
-    async topicPosts(node, after) {
+    async topicPosts(node, after, via) {
       const { data, error } = await client.rpc('app_topic_posts', {
         p_node: node,
         p_before_at: after?.createdAt ?? null,
         p_before_id: after?.id ?? null,
         p_limit: 20,
+        p_via: via ?? null,
       })
       if (error) {
         if (isMissingFunction(error, 'app_topic_posts')) return null

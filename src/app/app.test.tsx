@@ -9629,7 +9629,7 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(within(followed).queryByTestId('suggestion-label')).toBeNull()
     expect(screen.getAllByTestId('suggestion-label')).toHaveLength(2)
     fireEvent.click(within(card).getByRole('button', { name: 'Follow Creator 5' }))
-    await waitFor(() => expect(follow).toHaveBeenCalledWith('c5', 'post'))
+    await waitFor(() => expect(follow).toHaveBeenCalledWith('c5', 'suggestion'))
     // The next page starts after the last followed post, never after the suggestion below it.
     fireEvent.click(await screen.findByRole('button', { name: 'Show older posts' }))
     await screen.findByText('Followed 20')
