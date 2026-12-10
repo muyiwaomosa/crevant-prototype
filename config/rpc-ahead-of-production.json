@@ -49,6 +49,10 @@
       "migration": "20270126600000_ux13_home_recommendations.sql",
       "note": "SP-UX-002 v1.3 S5, behind ux13_home_suggestions (off). homeShowFewer returns false when missing; the menu item only shows on suggestion rows, which app_home_page returns only with this migration. Tests: src/app/api.homeSuggestions.test.ts."
     },
+    "app_founder_home_measurement": {
+      "migration": "20270126100000_ux13_home_measurement.sql",
+      "note": "SP-UX-002 v1.3 coverage (AC-10-2). founderHomeMeasurement returns null when missing, and the Control Center's Home recommendations panel leaves the coverage lines out. Tests: src/app/api.homeSuggestions.test.ts, src/app/homeRecommendationsPanel.test.tsx."
+    },
     "app_founder_home_recommendations": {
       "migration": "20270126600000_ux13_home_recommendations.sql",
       "note": "SP-UX-002 v1.3 S5. founderHomeRecommendations returns null when missing, and the Control Center's Home recommendations panel renders nothing. Tests: src/app/api.homeSuggestions.test.ts, src/app/homeRecommendationsPanel.test.tsx."

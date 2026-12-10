@@ -9,7 +9,7 @@ NAME='UX13 topics and interests'
 SQL=scripts/db/staging-rollback-ux13-topics-interests.sql
 PHRASE='REMOVE STAGING UX13 TOPICS INTERESTS'
 V=20270126300000
-PRESENT="to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer)') is not null and to_regclass('social.member_interest_settings') is not null"
+PRESENT="to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer, text)') is not null and to_regclass('social.member_interest_settings') is not null"
 NEXT_SQL=scripts/db/staging-rollback-ux13-home-measurement.sql
 NEXT_LABEL='the UX13 Home measurement'
 . scripts/db/rollback-ext-lib.sh
@@ -26,12 +26,12 @@ TOPICS_BEFORE=$(q "select count(*) || '|' || coalesce(md5(string_agg(user_id::te
 check_then_apply "select to_regprocedure('public.app_my_interests()') is null
                     and to_regprocedure('public.app_set_my_interests(text[], boolean, boolean)') is null
                     and to_regprocedure('public.app_topic_catalog()') is null
-                    and to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer)') is null
+                    and to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer, text)') is null
                     and to_regprocedure('public.app_popular_posts(text, integer)') is null
                     and to_regprocedure('public.app_search_all(text)') is null
                     and to_regprocedure('public.app_discover_creators(text, integer)') is null
                     and to_regprocedure('social.is_new_creator(uuid)') is null
-                    and to_regprocedure('ops.topic_page_record(uuid, text, text, boolean)') is null
+                    and to_regprocedure('ops.topic_page_record(uuid, text, text, boolean, text)') is null
                     and to_regprocedure('ops.my_interests_on_switch()') is null
                     and to_regclass('social.member_interest_settings') is null and to_regclass('intel.post_labels_creator_node') is null
                     and not exists (select 1 from pg_trigger where tgrelid = 'ops.feature_switches'::regclass and tgname = 'feature_switches_my_interests_copy')

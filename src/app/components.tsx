@@ -114,7 +114,8 @@ function SuggestionLine({ post, onFollowed }: { post: Post; onFollowed?: () => v
     setState('busy')
     setError(null)
     try {
-      await api.follow(post.author.id, 'post')
+      // Its own source, so the founder sees follows from suggestions apart (AC-10-2); no point or reward reads it.
+      await api.follow(post.author.id, 'suggestion')
       setState('done')
       onFollowed?.()
     } catch (e) {

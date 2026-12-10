@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
 import clsx from 'clsx'
 import { discoverPeopleCardsOf, type DiscoverPersonCard, type Post } from './api'
@@ -567,6 +567,8 @@ export function TopicPage() {
 function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: string | null }) {
   const api = useAppApi()
   const navigate = useNavigate()
+  // Opened from a post's tag (PostTags passes this in the history state): a tag tap, recorded by the server (AC-10-2).
+  const via = (useLocation().state as { via?: unknown } | null)?.via === 'tag' ? 'tag' : 'topic'
   const { myInterests } = useUx13Discover()
   const topic = topicId ? interest.topics.find((t) => t.id === topicId) ?? null : null
   const node = topic?.id ?? interest.id
@@ -578,7 +580,7 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
   useEffect(() => {
     let live = true
     api.ux13Topics
-      ?.topicPosts(node)
+      ?.topicPosts(node, null, via)
       .then((xs) => {
         if (!live) return
         setPosts(xs ?? [])
@@ -589,7 +591,7 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
     return () => {
       live = false
     }
-  }, [api, node])
+  }, [api, node, via])
   async function loadMore() {
     if (!posts || busy || !api.ux13Topics) return
     setBusy(true)

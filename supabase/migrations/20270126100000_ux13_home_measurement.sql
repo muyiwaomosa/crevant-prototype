@@ -13,6 +13,8 @@
 --   3. analytics.home_measure(p_through date): for every followed post whose 7-day window has closed, counts
 --      eligible followers (following before the post, no block either way, not muting, and active on Home in the
 --      window), followers it was served to, and followers who viewed it; by creator cohort (new or established).
+--      Only genuine pairs count (AC-10-3): never a sample (managed) creator, a synthetic fan, a test account or the
+--      official account on either side (reporting class 1, analytics.reporting_class).
 --      Idempotent; records each run (the 24-hour fail-safe reads the last successful run). Scheduling is an
 --      operator step (pg_cron), like the other daily jobs. Served records older than 30 days are deleted.
 --   4. public.app_founder_home_measurement: the founder's daily view by cohort: delivery (served / eligible) and
@@ -201,7 +203,11 @@ begin
     select ps.id as post_id, f.follower_id
     from posts ps
     join social.follows f on f.creator_id = ps.author_id and f.followed_at <= ps.created_at and f.follower_id <> ps.author_id
-    where not exists (select 1 from social.blocks b where (b.blocker_id = f.follower_id and b.blocked_id = ps.author_id)
+    -- AC-10-3: sample and synthetic activity stays out, as in every organic figure: only reporting class 1 pairs
+    -- (analytics.reporting_class, 20270122000000), so never a sample (managed) creator, a synthetic fan, a test
+    -- (tester cohort) account or the official account on either side.
+    where analytics.reporting_class(f.follower_id, ps.author_id) = 1
+      and not exists (select 1 from social.blocks b where (b.blocker_id = f.follower_id and b.blocked_id = ps.author_id)
                                                    or (b.blocker_id = ps.author_id and b.blocked_id = f.follower_id))
       and not exists (select 1 from social.mutes mu where mu.member_id = f.follower_id and mu.creator_id = ps.author_id)
       and exists (select 1 from analytics.home_loads l where l.member_id = f.follower_id
@@ -231,7 +237,7 @@ begin
   return pg_catalog.jsonb_build_object('ok', true, 'through', v_through, 'posts', v_n);
 end;
 $$;
-comment on function analytics.home_measure(date) is 'Measures every followed post whose 7-day window closed by p_through (default: 8 days ago, Toronto): eligible, served, viewed, cohort. Idempotent; recorded in analytics.home_measure_runs; deletes served and load records older than 30 days. Run daily from pg_cron, for example select cron.schedule(''ux13-home-measure'', ''23 5 * * *'', ''select analytics.home_measure()'') (20270126100000).';
+comment on function analytics.home_measure(date) is 'Measures every followed post whose 7-day window closed by p_through (default: 8 days ago, Toronto): eligible, served, viewed, cohort; genuine pairs only (reporting class 1: no sample, synthetic, test or official account on either side). Idempotent; recorded in analytics.home_measure_runs; deletes served and load records older than 30 days. Run daily from pg_cron, for example select cron.schedule(''ux13-home-measure'', ''23 5 * * *'', ''select analytics.home_measure()'') (20270126100000).';
 revoke all on function analytics.home_measure(date) from public, anon, authenticated, service_role;
 
 -- Whether measurement is working: a successful run within the fail-safe window (S5 reads it).

@@ -393,12 +393,21 @@ begin
   perform pg_temp.rows('03', format('select * from public.app_topic_posts(''top.recipes'', %L::timestamptz, %L::uuid)', now(), pg_temp.u('a1')));
   perform pg_temp.rows('03', 'select * from public.app_topic_posts(''top.prayer'')');
   perform pg_temp.ok((select count(*) from analytics.events where name = 'topic_page_viewed') = 2, 'topic page: one event per page opened, none for a next page');
-  perform pg_temp.ok(exists (select 1 from analytics.events where name = 'topic_page_viewed' and actor_id = pg_temp.u('03') and props = '{"kind": "topic", "node": "top.recipes"}'::jsonb),
-                     'topic page: a standard topic is recorded with its id');
-  perform pg_temp.ok(exists (select 1 from analytics.events where name = 'topic_page_viewed' and props = '{"kind": "topic"}'::jsonb),
+  perform pg_temp.ok(exists (select 1 from analytics.events where name = 'topic_page_viewed' and actor_id = pg_temp.u('03') and props = '{"kind": "topic", "node": "top.recipes", "via": "topic"}'::jsonb),
+                     'topic page: a standard topic is recorded with its id, as a topic tap');
+  perform pg_temp.ok(exists (select 1 from analytics.events where name = 'topic_page_viewed' and props = '{"kind": "topic", "via": "topic"}'::jsonb),
                      'topic page: a sensitive topic is recorded without its id');
-  perform pg_temp.ok(not has_function_privilege('authenticated', 'ops.topic_page_record(uuid, text, text, boolean)', 'execute')
-                     and not has_function_privilege('anon', 'ops.topic_page_record(uuid, text, text, boolean)', 'execute')
+  -- Tag taps (AC-10-2): a page opened from a post's tag says so (p_via tag); anything else is a topic tap.
+  delete from analytics.events where name = 'topic_page_viewed';
+  perform pg_temp.rows('03', 'select * from public.app_topic_posts(''top.recipes'', null, null, 20, ''tag'')');
+  perform pg_temp.rows('03', 'select * from public.app_topic_posts(''top.prayer'', null, null, 20, ''tag'')');
+  perform pg_temp.rows('03', 'select * from public.app_topic_posts(''top.recipes'', null, null, 20, ''elsewhere'')');
+  perform pg_temp.ok((select count(*) filter (where props ->> 'via' = 'tag') from analytics.events where name = 'topic_page_viewed') = 2
+                     and (select count(*) filter (where props ->> 'via' = 'topic') from analytics.events where name = 'topic_page_viewed') = 1
+                     and exists (select 1 from analytics.events where name = 'topic_page_viewed' and props = '{"kind": "topic", "via": "tag"}'::jsonb),
+                     'topic page: tag taps are told apart from topic taps (any other value is a topic tap), a sensitive topic still without its id');
+  perform pg_temp.ok(not has_function_privilege('authenticated', 'ops.topic_page_record(uuid, text, text, boolean, text)', 'execute')
+                     and not has_function_privilege('anon', 'ops.topic_page_record(uuid, text, text, boolean, text)', 'execute')
                      and (select array_agg(p.proname::text) from pg_proc p where p.prosrc ~ 'ops\.topic_page_record' and p.proname <> 'topic_page_record') = array['app_topic_posts'],
                      'topic page: the event writer is server only, called only by app_topic_posts');
 

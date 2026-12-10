@@ -37,10 +37,10 @@ select set_config('crevant.rollback_mode', :'mode', true) as mode,
 do $$
 declare
   own constant text[] := array['public.app_my_interests()', 'public.app_set_my_interests(text[], boolean, boolean)',
-    'public.app_topic_catalog()', 'public.app_topic_posts(text, timestamptz, uuid, integer)',
+    'public.app_topic_catalog()', 'public.app_topic_posts(text, timestamptz, uuid, integer, text)',
     'public.app_popular_posts(text, integer)', 'public.app_search_all(text)', 'ops.my_interests_on_switch()',
     'public.app_discover_creators(text, integer)', 'social.is_new_creator(uuid)',
-    'ops.topic_page_record(uuid, text, text, boolean)'];
+    'ops.topic_page_record(uuid, text, text, boolean, text)'];
   sw constant text[] := array['ux13_three_topics', 'ux13_my_interests', 'ux13_discover'];
 begin
   if current_setting('crevant.rollback_mode') not in ('check', 'apply') then
@@ -108,8 +108,8 @@ drop function ops.my_interests_on_switch();
 drop function public.app_my_interests();
 drop function public.app_set_my_interests(text[], boolean, boolean);
 drop function public.app_topic_catalog();
-drop function public.app_topic_posts(text, timestamptz, uuid, integer);
-drop function ops.topic_page_record(uuid, text, text, boolean);
+drop function public.app_topic_posts(text, timestamptz, uuid, integer, text);
+drop function ops.topic_page_record(uuid, text, text, boolean, text);
 drop function public.app_popular_posts(text, integer);
 drop function public.app_search_all(text);
 drop function public.app_discover_creators(text, integer);

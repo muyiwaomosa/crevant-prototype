@@ -59,15 +59,18 @@ describe('SP-UX-002 v1.3 S4: ux13Topics client', () => {
   })
 
   it('sends the arguments the functions take, with keyset paging from the last post', async () => {
-    const { api, calls } = fakeClient([{ data: [row('p1')] }, { data: [] }, { data: { available: true, nodes: [], suggestions_on: false } }, { data: [] }])
+    const { api, calls } = fakeClient([{ data: [row('p1')] }, { data: [] }, { data: [] }, { data: { available: true, nodes: [], suggestions_on: false } }, { data: [] }])
     const posts = await api.topicPosts('top.recipes')
     expect(posts?.[0]).toMatchObject({ id: 'p1', likeCount: 2, author: { username: 'ada' } })
     await api.topicPosts('top.recipes', posts![0])
+    // Opened from a post's tag: a tag tap (AC-10-2).
+    await api.topicPosts('top.recipes', null, 'tag')
     await api.setMyInterests(['int.faith'], true, false)
     await api.popularPosts('photo', 10)
     expect(calls.map((c) => c.args)).toEqual([
-      { p_node: 'top.recipes', p_before_at: null, p_before_id: null, p_limit: 20 },
-      { p_node: 'top.recipes', p_before_at: '2026-12-01T10:00:00Z', p_before_id: 'p1', p_limit: 20 },
+      { p_node: 'top.recipes', p_before_at: null, p_before_id: null, p_limit: 20, p_via: null },
+      { p_node: 'top.recipes', p_before_at: '2026-12-01T10:00:00Z', p_before_id: 'p1', p_limit: 20, p_via: null },
+      { p_node: 'top.recipes', p_before_at: null, p_before_id: null, p_limit: 20, p_via: 'tag' },
       { p_nodes: ['int.faith'], p_consent: true, p_suggestions_on: false },
       { p_kind: 'photo', p_limit: 10 },
     ])

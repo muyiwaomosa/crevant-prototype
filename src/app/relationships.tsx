@@ -407,6 +407,7 @@ const SOURCE_LABEL: Record<string, string> = {
   discover: 'Discover',
   post: 'your posts',
   catch_up: 'catch-up',
+  suggestion: 'Home suggestions',
   comment: 'conversations',
   other: 'elsewhere',
   unknown: 'before sources were recorded',

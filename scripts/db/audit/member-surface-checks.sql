@@ -521,9 +521,9 @@ begin
   -- SP-UX-002 v1.3 S4 (20270126300000): My Interests (the caller's own rows only), the topic catalog, topic pages,
   -- Popular Posts, the one search and Creators to Discover (visible posts and people only); each refused while its
   -- switch is off; tested in 800.
-  if to_regprocedure('public.app_topic_posts(text,timestamptz,uuid,integer)') is not null then
+  if to_regprocedure('public.app_topic_posts(text,timestamptz,uuid,integer,text)') is not null then
     expected := expected || array['public.app_my_interests()', 'public.app_set_my_interests(text[],boolean,boolean)',
-                                  'public.app_topic_catalog()', 'public.app_topic_posts(text,timestamp with time zone,uuid,integer)',
+                                  'public.app_topic_catalog()', 'public.app_topic_posts(text,timestamp with time zone,uuid,integer,text)',
                                   'public.app_popular_posts(text,integer)', 'public.app_search_all(text)',
                                   'public.app_discover_creators(text,integer)'];
   end if;

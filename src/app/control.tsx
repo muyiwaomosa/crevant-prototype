@@ -8,7 +8,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BadgeCheck, Check, Copy } from 'lucide-react'
 import { Avatar, Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type FounderMemberRequest, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
+import { messageFor, type FounderMemberRequest, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeMeasurementRow, type HomeMeasures, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
 import { useAppApi } from './AppApiContext'
 import { PostComposer } from './media'
 import { OFFICIAL_AVATAR } from './officialContext'
@@ -246,11 +246,17 @@ export function HomeRecommendationsPanel() {
   const api = useAppApi()
   const [s, setS] = useState<HomeRecommendationsStatus | null | undefined>(undefined)
   const [error, setError] = useState<unknown>(null)
+  // Coverage (app_founder_home_measurement); null where it is missing or could not be read.
+  const [coverage, setCoverage] = useState<HomeMeasurementRow[] | null>(null)
   useEffect(() => {
     if (!api.founderHomeRecommendations) return setS(null)
     api.founderHomeRecommendations().then(
       (x) => setS(x),
       (e) => (setError(e), setS(null)),
+    )
+    api.founderHomeMeasurement?.(28).then(
+      (x) => setCoverage(x),
+      () => setCoverage(null),
     )
   }, [api])
   if (s === undefined) return <Spinner label="Loading Home recommendations…" />
@@ -309,7 +315,85 @@ export function HomeRecommendationsPanel() {
           </ul>
         </div>
       )}
+      <HomeMeasuresView measures={s.measures ?? null} coverage={coverage} />
     </Panel>
+  )
+}
+
+const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 1000) / 10}%` : '–')
+const FOLLOW_SOURCE: Record<string, string> = {
+  suggestion: 'Home suggestions',
+  discover: 'Discover',
+  search: 'Search',
+  post: 'A post',
+  profile: 'Profile',
+  comment: 'A comment',
+  catch_up: 'Catch up',
+  other: 'Other',
+  unknown: 'Not recorded',
+}
+
+/**
+ * SP-UX-002 v1.3 measures (AC-10-2), founder only, counts only, sample, synthetic, test and official activity left out
+ * (AC-10-3): coverage by creator cohort (delivery and reach, reported separately), suggestion share, topic and tag taps,
+ * follows by source and topics per post.
+ */
+function HomeMeasuresView({ measures, coverage }: { measures: HomeMeasures | null; coverage: HomeMeasurementRow[] | null }) {
+  if (!measures && !coverage) return null
+  const cohorts = (['established', 'new'] as const).map((c) => {
+    const rows = (coverage ?? []).filter((r) => r.cohort === c)
+    const sum = (k: 'posts' | 'eligible' | 'served' | 'viewed') => rows.reduce((t, r) => t + r[k], 0)
+    return { cohort: c, posts: sum('posts'), eligible: sum('eligible'), served: sum('served'), viewed: sum('viewed') }
+  })
+  const share = measures?.suggestionShare
+  const rows = share ? share.relationship + share.interest + share.popular : 0
+  const sources = Object.entries(measures?.followsBySource ?? {}).sort((x, y) => y[1] - x[1])
+  return (
+    <div className="space-y-2" data-testid="home-measures">
+      <h3 className="text-sm font-semibold text-ink-800">Measures, last {measures?.days ?? 28} days</h3>
+      {coverage && (
+        <div className="rounded-xl bg-paper px-3 py-2 text-body" data-testid="home-measures-coverage">
+          <p className="text-meta text-ink-600">Coverage of followed posts (7-day windows closed)</p>
+          <ul className="mt-1 space-y-0.5 text-meta text-ink-700">
+            {cohorts.map((c) => (
+              <li key={c.cohort}>
+                {c.cohort === 'new' ? 'New creators' : 'Established creators'}: {c.posts} posts, delivery {pct(c.served, c.eligible)}, reach {pct(c.viewed, c.eligible)} of{' '}
+                {c.eligible} eligible
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {measures && share && (
+        <dl className="grid grid-cols-1 gap-2 text-body sm:grid-cols-2">
+          <div className="rounded-xl bg-paper px-3 py-2" data-testid="home-measures-share">
+            <dt className="text-meta text-ink-600">Suggestion share</dt>
+            <dd className="font-semibold text-ink-900">{pct(share.interest + share.popular, rows)}</dd>
+            <dd className="text-meta text-ink-700">
+              {share.interest} from interests, {share.popular} popular, {share.relationship} followed rows
+            </dd>
+          </div>
+          <div className="rounded-xl bg-paper px-3 py-2" data-testid="home-measures-taps">
+            <dt className="text-meta text-ink-600">Topic pages opened</dt>
+            <dd className="text-ink-900">
+              {measures.topicTaps.topic} from topics, {measures.topicTaps.tag} from post tags
+            </dd>
+          </div>
+          <div className="rounded-xl bg-paper px-3 py-2" data-testid="home-measures-follows">
+            <dt className="text-meta text-ink-600">Follows by source</dt>
+            <dd className="text-meta text-ink-700">
+              {sources.length > 0 ? sources.map(([k, n]) => `${FOLLOW_SOURCE[k] ?? k}: ${n}`).join(', ') : 'None yet'}
+            </dd>
+          </div>
+          <div className="rounded-xl bg-paper px-3 py-2" data-testid="home-measures-topics">
+            <dt className="text-meta text-ink-600">Topics per post</dt>
+            <dd className="text-meta text-ink-700">
+              {['0', '1', '2', '3'].map((k) => `${k === '0' ? 'none' : k}: ${measures.topicsPerPost[k] ?? 0}`).join(', ')}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </div>
   )
 }
 

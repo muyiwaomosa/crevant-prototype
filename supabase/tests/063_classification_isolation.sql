@@ -52,7 +52,11 @@ declare
     -- labels of the given candidate posts, accepted or confirmed, only while ux13_home_suggestions is on (pinned in
     -- 079). It reads no member data; the matching with the member's interests happens in ops.home_suggest, which
     -- never reads the intel schema.
-    'ops.home_topic_labels'];
+    'ops.home_topic_labels',
+    -- SP-UX-002 v1.3 measures (20270126600000, AC-10-2): topics per post, how many topics the creator chose for each
+    -- recent post of a genuine creator, counted (counts only, founder only, through ops.home_measures_report; pinned
+    -- in 079). It reads no member data.
+    'ops.post_topic_counts'];
   readers text[];
   views text[];
   nosy text[];
