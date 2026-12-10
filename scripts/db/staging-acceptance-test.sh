@@ -129,8 +129,10 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
-# The later SP-UX-002 v1.3 Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
+# The later SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
 # rollbacks, as on staging), and applied again below.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 HOME RECOMMENDATIONS' \
+  -f scripts/db/staging-rollback-ux13-home-recommendations.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 Home recommendations rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 CHAMPIONS' \
   -f scripts/db/staging-rollback-ux13-champions.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 Community Champions rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 FEEDBACK RECOGNITION' \
@@ -169,6 +171,8 @@ q "insert into supabase_migrations.schema_migrations values ('20270126300000') o
 q "insert into supabase_migrations.schema_migrations values ('20270126400000') on conflict do nothing" >/dev/null
 "${P[@]}" -f supabase/migrations/20270126500000_ux13_champions.sql >/dev/null || fail "20270126500000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270126500000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126600000_ux13_home_recommendations.sql >/dev/null || fail "20270126600000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126600000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.

@@ -30,6 +30,10 @@ exception when others then
   return pg_catalog.jsonb_build_object('error', sqlerrm);
 end $$;
 grant execute on function pg_temp.q(text, text) to authenticated;
+-- The columns S5 (20270126600000) adds at the end of app_home_page (absent before it).
+create function pg_temp.s5_columns() returns text[] language sql immutable as $$
+  select array['is_suggestion', 'suggestion_reason', 'suggestion_topic', 'suggestion_label', 'divider'] $$;
+grant execute on function pg_temp.s5_columns() to authenticated;
 create function pg_temp.ok(cond boolean, what text) returns void language plpgsql as $$
 begin
   if cond is not true then raise exception 'FAIL: %', what; end if;
@@ -72,16 +76,23 @@ declare
   f text;
   a jsonb;
   b jsonb;
+  c jsonb;
 begin
   delete from analytics.home_served; delete from analytics.home_loads;
   update ops.ux13_settings set measure_home = false;
   foreach f in array array['all', 'following', 'clique'] loop
     a := pg_temp.q('02', format('select jsonb_agg(to_jsonb(x)) from public.app_home_feed_page(%L, null, null, 20) x', f));
-    b := pg_temp.q('02', format('select jsonb_agg(to_jsonb(x)) from public.app_home_page(%L, null, null, 20) x', f));
+    -- S5 (20270126600000) adds five columns at the end; with ux13_home_suggestions off they are null, and every
+    -- other column is exactly the feed page's.
+    c := pg_temp.q('02', format('select jsonb_agg(to_jsonb(x)) from public.app_home_page(%L, null, null, 20) x', f));
+    perform pg_temp.ok(not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(c) = 'array' then c else '[]' end) e, jsonb_each(e) kv
+                                   where kv.key = any (pg_temp.s5_columns()) and kv.value <> 'null'::jsonb),
+                       'the S5 columns are null with suggestions off for ' || f);
+    b := pg_temp.q('02', format('select jsonb_agg(to_jsonb(x) - pg_temp.s5_columns()) from public.app_home_page(%L, null, null, 20) x', f));
     perform pg_temp.ok(a is not distinct from b and not (b ? 'error'), 'app_home_page equals app_home_feed_page for ' || f || ': ' || coalesce(b::text, 'null'));
   end loop;
   a := pg_temp.q('02', format('select jsonb_agg(to_jsonb(x)) from public.app_home_feed_page(''all'', %L, %L, 2) x', now() - interval '1 hour', pg_temp.u('c2')));
-  b := pg_temp.q('02', format('select jsonb_agg(to_jsonb(x)) from public.app_home_page(''all'', %L, %L, 2) x', now() - interval '1 hour', pg_temp.u('c2')));
+  b := pg_temp.q('02', format('select jsonb_agg(to_jsonb(x) - pg_temp.s5_columns()) from public.app_home_page(''all'', %L, %L, 2) x', now() - interval '1 hour', pg_temp.u('c2')));
   perform pg_temp.ok(a is not distinct from b, 'the same with a cursor and a limit');
   perform pg_temp.ok((select count(*) from analytics.home_served) = 0 and (select count(*) from analytics.home_loads) = 0, 'nothing recorded while measurement is off');
 

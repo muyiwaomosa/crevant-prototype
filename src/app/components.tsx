@@ -2,10 +2,10 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
-import { Card, Chip, buttonClass, type AvatarRing } from '../components/ui'
+import { Card, Chip, buttonClass, useToast, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
@@ -100,6 +100,84 @@ export function MemberUsername({ member, className }: { member: MemberSummary; c
   )
 }
 
+/**
+ * SP-UX-002 v1.3 S5: the label above a Home suggestion (a post from someone the member does not follow), saying why
+ * it is there, with Follow for its creator. Shown only on rows the server marked as suggestions.
+ */
+function SuggestionLine({ post, onFollowed }: { post: Post; onFollowed?: () => void }) {
+  const api = useAppApi()
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [error, setError] = useState<unknown>(null)
+  if (!post.suggestion) return null
+  async function follow() {
+    if (state !== 'idle') return
+    setState('busy')
+    setError(null)
+    try {
+      await api.follow(post.author.id, 'post')
+      setState('done')
+      onFollowed?.()
+    } catch (e) {
+      setError(e)
+      setState('idle')
+    }
+  }
+  return (
+    <div className="mb-2" data-testid="suggestion-label">
+      <div className="flex items-center gap-2">
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 text-meta font-semibold text-sp-secondary-text">
+          <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">{post.suggestion.label}</span>
+        </p>
+        <button
+          type="button"
+          onClick={follow}
+          disabled={state !== 'idle'}
+          aria-label={state === 'done' ? `Following ${post.author.displayName}` : `Follow ${post.author.displayName}`}
+          className={clsx(buttonClass(state === 'done' ? 'secondary' : 'primary'), 'h-8 shrink-0 px-3 text-meta')}
+        >
+          {state === 'done' ? (
+            <>
+              <Check className="size-4" aria-hidden="true" /> Following
+            </>
+          ) : state === 'busy' ? (
+            'Following…'
+          ) : (
+            'Follow'
+          )}
+        </button>
+      </div>
+      {error !== null && <ErrorNote error={error} />}
+    </div>
+  )
+}
+
+/** SP-UX-002 v1.3 S5: "Show fewer posts like this" on a Home suggestion: that topic is not suggested for 30 days. */
+function ShowFewerItem({ topic, onDone }: { topic: string; onDone: (topic: string) => void }) {
+  const api = useAppApi()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  async function choose() {
+    if (busy || !api.homeShowFewer) return
+    setBusy(true)
+    try {
+      if (await api.homeShowFewer(topic)) {
+        onDone(topic)
+        toast({ tone: 'success', title: 'Got it. You’ll see fewer posts like this.' })
+      }
+    } catch (e) {
+      toast({ tone: 'danger', title: messageFor(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button type="button" onClick={choose} disabled={busy} className={menuItemClass}>
+      <EyeOff className="size-4" aria-hidden="true" /> Show fewer posts like this
+    </button>
+  )
+}
+
 /** Shows a time like "3h ago", with the full date on hover. */
 export function When({ iso }: { iso: string }) {
   const ts = Date.parse(iso)
@@ -139,6 +217,13 @@ type PostItemProps = {
    * baseline, Post.dc.html "preview"), the whole card opening the post.
    */
   size?: 'full' | 'preview'
+  /**
+   * SP-UX-002 v1.3 S5: Home only, on a labelled suggestion with a topic: "Show fewer posts like this" in the "···"
+   * menu. Called after the server has recorded it; the list then drops that topic's suggestions.
+   */
+  onShowFewer?: (topic: string) => void
+  /** SP-UX-002 v1.3 S5: Home only, after the member follows a suggested post's creator (Home then refreshes). */
+  onFollowed?: () => void
 }
 
 export function PostItem({ size = 'full', ...props }: PostItemProps) {
@@ -153,7 +238,7 @@ export function PostItem({ size = 'full', ...props }: PostItemProps) {
  * without the eye. A text post sits in a panel with the eye at its bottom
  * left. Off, the card is exactly as described above.
  */
-function FullPost({ post, onDeleted, linkToPost = true, linkState }: Omit<PostItemProps, 'size'>) {
+function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, onFollowed }: Omit<PostItemProps, 'size'>) {
   const api = useAppApi()
   const layout = usePostLayout()
   const tags = usePostTopics(post.id, layout)
@@ -240,6 +325,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState }: Omit<PostIt
           ) : (
             <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
           ))}
+        {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
         <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
           <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : 'none'} />
@@ -271,6 +357,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState }: Omit<PostIt
           </div>
           {!post.isMine && (
             <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
+              {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
               <ReportButton target="post" targetId={post.id} name={post.author.displayName} className="h-10 w-full justify-start rounded-input" />
             </OverflowMenu>
           )}

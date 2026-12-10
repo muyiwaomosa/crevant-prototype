@@ -81,6 +81,7 @@ begin
                               -- 20261228000000 adds the early access and pilot split; checked in 044.
                               'app_founder_program',
                               'app_founder_home_measurement',  -- SP-UX-002 v1.3 coverage measurement (20270126100000)
+                              'app_founder_home_recommendations',  -- SP-UX-002 v1.3 S5 Home recommendations status (20270126600000; checked in 820)
                               -- 20261230000000 adds the Connection progression overview; checked in 046.
                               'app_founder_connection_overview', 'app_founder_decide_connection_qualification', 'app_founder_hold_award', 'app_founder_integrity_flags',
                               'app_founder_integrity_scan', 'app_founder_points_reconciliation', 'app_founder_release_award',

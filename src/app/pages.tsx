@@ -79,6 +79,11 @@ export function mergeFeed(feed: Post[], resurfaced: ResurfacedPost[], hide: Set<
   return shown
 }
 
+/** A page's own posts: everything but Home's labelled suggestions (SP-UX-002 v1.3 S5). */
+function pageOf(posts: Post[]): Post[] {
+  return posts.some((p) => p.suggestion) ? posts.filter((p) => !p.suggestion) : posts
+}
+
 /** Posts with "Show older posts", newest first. */
 function PostList({
   posts,
@@ -89,6 +94,7 @@ function PostList({
   sharedAt = false,
   sharer,
   skip,
+  onFollowed,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -108,21 +114,29 @@ function PostList({
   sharedAt?: boolean
   /** Whose reposts these are, when not your own (UX-33): "[Name] reposted this". */
   sharer?: string
+  /** SP-UX-002 v1.3 S5, Home only: after following a suggested post's creator. */
+  onFollowed?: () => void
 }) {
   const [older, setOlder] = useState<Post[]>([])
-  const [done, setDone] = useState(posts.length < 20)
+  // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
+  // and continues after the last of them, so a suggestion never ends or shifts a page.
+  const [done, setDone] = useState(pageOf(posts).length < 20)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  // Topics the member chose "Show fewer posts like this" for: their suggestions leave the list at once.
+  const [fewer, setFewer] = useState<Set<string>>(() => new Set())
   const all = [...posts, ...older]
   const merged = mergeFeed(all, resurfaced ?? [], hide, done)
-  const shown = skip ? merged.filter((p) => !skip(p)) : merged
+  const kept = skip ? merged.filter((p) => !skip(p)) : merged
+  const shown = fewer.size === 0 ? kept : kept.filter((p) => !(p.suggestion?.topic && fewer.has(p.suggestion.topic)))
   useEffect(() => {
     setOlder([])
-    setDone(posts.length < 20)
+    setDone(pageOf(posts).length < 20)
   }, [posts])
 
   async function more() {
-    const last = all[all.length - 1]
+    const own = pageOf(all)
+    const last = own[own.length - 1]
     if (!last || busy) return
     setBusy(true)
     setError(null)
@@ -133,7 +147,7 @@ function PostList({
         const seen = new Set([...posts, ...o].map((x) => x.id))
         return [...o, ...next.filter((x) => !seen.has(x.id))]
       })
-      if (next.length < 20) setDone(true)
+      if (pageOf(next).length < 20) setDone(true)
     } catch (e) {
       setError(e)
     } finally {
@@ -152,8 +166,21 @@ function PostList({
                 setOlder((o) => o.filter((x) => x.id !== id))
                 onDeleted?.(id)
               }}
+              onShowFewer={p.suggestion ? (topic) => setFewer((f) => new Set(f).add(topic)) : undefined}
+              onFollowed={p.suggestion ? onFollowed : undefined}
             />
           )
+          if (p.suggestion?.divider)
+            return (
+              <div key={p.id} data-testid="suggestions-divider-group">
+                <p role="separator" className="mb-3 flex items-center gap-3 px-1 text-meta font-semibold text-sp-muted">
+                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+                  <span>{p.suggestion.divider}</span>
+                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+                </p>
+                {item}
+              </div>
+            )
           if (!sharedAt || !p.activityAt) return item
           return (
             <div key={p.id} data-testid="shared-item">
@@ -244,6 +271,12 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const group = useLoad(() => api.homePriority(), [api], { cacheKey: useListCacheKey('home:priority') })
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
+  // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
+  const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
+    ? null
+    : visible.some((p) => !p.suggestion)
+      ? 'Follow a few more creators and Home will fill with their posts first.'
+      : 'Welcome to Splitpost. Until you follow people, Home shows labelled posts picked from your interests and what’s popular. Follow anyone you like and their posts come first.'
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
   const me = useLoad(async () => (visible && visible.length === 0 ? api.me() : null), [api, visible?.length === 0])
   return (
@@ -315,9 +348,16 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
       )}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
       {(withComposer || withAd) && feed.data && rest.length > 0 && <AdSlot surface="feed" />}
+      {/* SP-UX-002 v1.3 S5: one line when Home starts filling with labelled suggestions (few or no follows). */}
+      {welcome && (
+        <p className="mb-3 rounded-card bg-sp-secondary-tint px-4 py-3 text-body text-sp-secondary-text" data-testid="home-suggestions-welcome">
+          {welcome}
+        </p>
+      )}
       {feed.data && (rest.length > 0 || (skip !== undefined && feed.data.length >= 20)) && (
         <PostList
           posts={feed.data}
+          onFollowed={() => void feed.reload()}
           hide={groupIds}
           resurfaced={resurfaced ?? undefined}
           skip={skip}

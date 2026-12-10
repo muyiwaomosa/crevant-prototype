@@ -76,6 +76,32 @@ export interface Post {
   reason?: string
   /** Discovery and search (20261203000000): the post's topic slug, where the server gives it. */
   topic?: string
+  /**
+   * SP-UX-002 v1.3 S5 (20270126600000, ux13_home_suggestions): set only on a labelled Home suggestion (tier 4), never
+   * on a post from someone the member follows. Its label says why; topic is what "Show fewer posts like this" snoozes
+   * (null: no menu item); divider is the line above the first cold-start suggestion.
+   */
+  suggestion?: HomeSuggestion
+}
+
+/** Why Home suggested a post (SP-UX-002 v1.3 S5). */
+export interface HomeSuggestion {
+  reason: 'interest' | 'popular'
+  label: string
+  topic: string | null
+  divider: string | null
+}
+
+/** SP-UX-002 v1.3 S5: the founder's Home recommendations status (app_founder_home_recommendations), numbers only. */
+export interface HomeRecommendationsStatus {
+  switchOn: boolean
+  suspended: boolean
+  suspension: { kind: string | null; reason: string; at: string } | null
+  coverage: { status: 'ok' | 'displacement_detected'; displacements: number; measureHealthy: boolean; lastMeasured: string | null }
+  lastCheck: { at: string; measureHealthy: boolean; failsafeActed: boolean; reachState: string } | null
+  reach: Array<{ day: string; state: 'insufficient_data' | 'normal' | 'warning' | 'confirmed_deterioration'; activeMembers: number; decline: number | null; short: string[] }>
+  alerts: Array<{ kind: string; reason: string; at: string; suspended: boolean }>
+  beforeAfter: { activatedAt: string | null; members: number; lower: number; higher: number }
 }
 
 /** Connection Points (20261205000000). All values are SIMULATED during the pilot: never money. */
@@ -1667,6 +1693,14 @@ export interface AppApi {
   /** SP-UX-002 v1.3 S7: the member's own choice to appear in Community Champions (app_champions_set_show). */
   setShowInChampions?(show: boolean): Promise<boolean>
   /**
+   * SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" on a Home suggestion: that topic is not suggested
+   * to the member for 30 days. false where the function is missing (member Production before that release; Home then
+   * has no suggestions to act on). Optional.
+   */
+  homeShowFewer?(topic: string): Promise<boolean>
+  /** SP-UX-002 v1.3 S5: the founder's Home recommendations status; null where the function is missing. Optional. */
+  founderHomeRecommendations?(): Promise<HomeRecommendationsStatus | null>
+  /**
    * SP-MVP-EXT-001 (C2, round 3): the member's own Clique loyalty account (app_loyalty_summary): each Clique
    * creator's Boost status. null while clique_loyalty is off or before 20270110000000 (member Production today).
    * Optional: a data layer without it shows the levels as before.
@@ -2087,6 +2121,12 @@ type PostRow = {
   reposted_by_display_name?: string | null
   reposters?: unknown
   reposter_count?: number | string | null
+  // SP-UX-002 v1.3 S5 (20270126600000): Home suggestions (null with ux13_home_suggestions off).
+  is_suggestion?: boolean | null
+  suggestion_reason?: string | null
+  suggestion_topic?: string | null
+  suggestion_label?: string | null
+  divider?: string | null
 }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
@@ -2111,6 +2151,60 @@ export function toPost(r: PostRow): Post {
       ? { repostedBy: { id: r.reposted_by_id, username: r.reposted_by_username, displayName: r.reposted_by_display_name } }
       : {}),
     ...(r.reposters !== undefined ? toReposters(r.reposters, r.reposter_count) : {}),
+    ...(r.is_suggestion === true && typeof r.suggestion_label === 'string' && r.suggestion_label !== ''
+      ? {
+          suggestion: {
+            reason: r.suggestion_reason === 'popular' ? ('popular' as const) : ('interest' as const),
+            label: r.suggestion_label,
+            topic: r.suggestion_topic ?? null,
+            divider: r.divider ?? null,
+          },
+        }
+      : {}),
+  }
+}
+
+/** The founder's Home recommendations status (app_founder_home_recommendations), numbers only. */
+export function toHomeRecommendationsStatus(x: unknown): HomeRecommendationsStatus {
+  const r = objOf(x)
+  const cov = objOf(r.coverage)
+  const last = r.last_check ? objOf(r.last_check) : null
+  const susp = r.suspension ? objOf(r.suspension) : null
+  const ba = objOf(r.before_after)
+  const members = (Array.isArray(ba.members) ? ba.members : []).map((m) => objOf(m))
+  const STATES = ['insufficient_data', 'normal', 'warning', 'confirmed_deterioration'] as const
+  return {
+    switchOn: r.switch_on === true,
+    suspended: r.suspended === true,
+    suspension: susp ? { kind: typeof susp.kind === 'string' ? susp.kind : null, reason: String(susp.reason ?? ''), at: String(susp.at ?? '') } : null,
+    coverage: {
+      status: cov.status === 'displacement_detected' ? 'displacement_detected' : 'ok',
+      displacements: Number(cov.displacements ?? 0) || 0,
+      measureHealthy: cov.measure_healthy === true,
+      lastMeasured: typeof cov.last_measured === 'string' ? cov.last_measured : null,
+    },
+    lastCheck: last
+      ? { at: String(last.at ?? ''), measureHealthy: last.measure_healthy === true, failsafeActed: last.failsafe_acted === true, reachState: String(last.reach_state ?? '') }
+      : null,
+    reach: (Array.isArray(r.reach) ? r.reach : [])
+      .map((e) => objOf(e))
+      .filter((e) => STATES.includes(e.state as (typeof STATES)[number]))
+      .map((e) => ({
+        day: String(e.day ?? ''),
+        state: e.state as (typeof STATES)[number],
+        activeMembers: Number(e.active_members ?? 0) || 0,
+        decline: e.decline === null || e.decline === undefined ? null : Number(e.decline),
+        short: Object.keys(objOf(e.short)),
+      })),
+    alerts: (Array.isArray(r.alerts) ? r.alerts : [])
+      .map((e) => objOf(e))
+      .map((e) => ({ kind: String(e.kind ?? ''), reason: String(e.reason ?? ''), at: String(e.at ?? ''), suspended: e.suspended === true })),
+    beforeAfter: {
+      activatedAt: typeof ba.activated_at === 'string' ? ba.activated_at : null,
+      members: members.length,
+      lower: members.filter((m) => m.baseline_reach != null && m.since_reach != null && Number(m.since_reach) < Number(m.baseline_reach)).length,
+      higher: members.filter((m) => m.baseline_reach != null && m.since_reach != null && Number(m.since_reach) > Number(m.baseline_reach)).length,
+    },
   }
 }
 
@@ -4334,6 +4428,18 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         }
       }
       return out
+    },
+    async homeShowFewer(topic) {
+      const { error } = await client.rpc('app_home_show_fewer', { p_topic: topic })
+      if (!error) return true
+      if (isMissingFunction(error, 'app_home_show_fewer')) return false
+      throw toAppError(error)
+    },
+    async founderHomeRecommendations() {
+      const { data, error } = await client.rpc('app_founder_home_recommendations')
+      if (!error) return toHomeRecommendationsStatus(data)
+      if (isMissingFunction(error, 'app_founder_home_recommendations')) return null
+      throw toAppError(error)
     },
     async postTopics(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
