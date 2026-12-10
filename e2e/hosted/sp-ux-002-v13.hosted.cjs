@@ -464,7 +464,7 @@ async function established(browser, vp) {
     // Profile (m04, d04), J3 and J10.
     await journey('J3', vp, page, async (notes) => {
       await page.goto(appUrl('/app/profile'))
-      await page.getByTestId('owner-area').waitFor()
+      await page.getByTestId('profile-edit').waitFor()
       await sleep(800)
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'profile')
@@ -506,10 +506,54 @@ async function established(browser, vp) {
       return explained && /counts each member once/.test(words) && /never shows who viewed/.test(words) && insights
     })
 
-    // J4: Profile › Settings › My Interests › Back.
+    // FA-01 to FA-04 (founder acceptance, Dec 10), on the established member's own pages.
+    await journey('FA', vp, page, async (notes) => {
+      // FA-04: the header has the brand, then Insights, Help Shape Splitpost and Settings; no Create.
+      await page.goto(appUrl('/app/profile'))
+      await page.getByTestId('profile-edit').waitFor()
+      const header = page.getByTestId('member-header')
+      const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+      const sizes = await header.locator('[data-testid="header-actions"] a').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))
+      const headerOk = JSON.stringify(labels) === JSON.stringify(['Splitpost home', 'Insights', 'Help Shape Splitpost', 'Settings']) && sizes.every((w) => w === 40)
+      notes.push(`header ${labels.join(', ')}; icon boxes ${sizes.join('/')} px`)
+      // FA-01: no owner panel, no Add profile picture; Saved posts in the owner menu beside Edit profile; tabs kept.
+      const panel = await page.getByText('Only you can see this', { exact: true }).count()
+      const addPicture = await page.getByTestId('profile-add-picture').count()
+      const camera = await page.getByTestId('profile-picture-camera').count()
+      const tabs = (await page.getByRole('tab', { name: 'Posts' }).count()) > 0 && (await page.getByRole('tab', { name: 'Reposts' }).count()) > 0
+      await page.getByRole('button', { name: 'More options for your profile' }).click()
+      const saved = page.getByTestId('profile-owner-saved')
+      const savedOk = (await saved.isVisible()) && (await saved.getAttribute('href')) === '/app/saved'
+      await step(page, vp, 'FA', 'profile-menu')
+      await page.keyboard.press('Escape')
+      const profileOk = panel === 0 && addPicture === 0 && camera === 1 && tabs && savedOk
+      notes.push(`profile: owner panel ${panel}, Add profile picture ${addPicture}, picture camera ${camera}, Posts and Reposts ${tabs}, Saved posts in the menu ${savedOk}`)
+      // FA-02 and FA-03: Discover previews all one size; rows without a visible scrollbar; the page never wider than the screen.
+      await page.goto(appUrl('/app/discover'))
+      await page.getByTestId('popular-preview').first().waitFor()
+      await sleep(800)
+      const cards = await page.getByTestId('post-preview').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
+      const sameSize = cards.length > 0 && new Set(cards).size === 1
+      const bars = await page.getByTestId('discover-row').evaluateAll((els) => els.map((e) => e.offsetHeight - e.clientHeight))
+      const noBars = bars.length > 0 && bars.every((b) => b === 0)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      // The keyboard still moves a row: focus it, press the right arrow.
+      const row = page.getByTestId('discover-row').nth(1)
+      await row.focus()
+      const before = await row.evaluate((e) => e.scrollLeft)
+      await page.keyboard.press('ArrowRight')
+      await sleep(400)
+      const moved = (await row.evaluate((e) => e.scrollLeft)) > before || (await row.evaluate((e) => e.scrollWidth <= e.clientWidth))
+      await step(page, vp, 'FA', 'discover')
+      notes.push(`Discover previews ${[...new Set(cards)].join(', ') || 'none'} (${cards.length}); scrollbar heights ${bars.join('/')}; page overflow ${overflow} px; keyboard moves a row ${moved}`)
+      return headerOk && profileOk && sameSize && noBars && overflow <= 0 && moved
+    })
+
+    // J4: Profile › Settings › My Interests › Back (FA-04: Settings is in the header again).
     await journey('J4', vp, page, async () => {
       await page.goto(appUrl('/app/profile'))
-      await page.getByTestId('owner-area').getByRole('link', { name: 'Settings' }).click()
+      await page.getByTestId('profile-edit').waitFor()
+      await page.getByTestId('member-header').getByTestId('header-settings').click()
       await page.waitForURL(/\/app\/settings$/)
       await page.getByTestId('settings-list').getByRole('link', { name: /My Interests/ }).click()
       await page.waitForURL(/\/app\/interests$/)
@@ -625,6 +669,33 @@ async function established(browser, vp) {
       // Home never shows the member's own posts (UX-43, founder decision); the prototype shows it at the top.
       if (!onTop) return ['review', 'the new post is not at the top of Home: the app never shows your own posts on Home (UX-43); the prototype does (journey 7). For the founder at visual acceptance']
       return true
+    })
+
+    // The video composer (founder acceptance step 5): only while video posts are on for Staging.
+    // A synthetic 3 second H.264 test pattern from the repository; the post is deleted again.
+    await journey('VIDEO', vp, page, async (notes) => {
+      await page.goto(appUrl('/app/new'))
+      await page.getByTestId('composer-format').waitFor()
+      if (!(await page.getByRole('button', { name: 'Add video' }).count())) return ['skip', 'not offered (video posts are off on staging)']
+      await page.getByLabel('Post text').fill(`Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`)
+      await page.getByTestId('media-input').setInputFiles(path.join(__dirname, '..', 'fixtures', 'video', 'h264-720p-3s.mp4'))
+      const ready = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+      await step(page, vp, 'VIDEO', 'attached')
+      notes.push(`attached and ready ${ready}`)
+      if (!ready) return false
+      await page.getByTestId('composer-bar').getByRole('button', { name: 'Publish' }).click()
+      await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
+      await page.getByRole('button', { name: 'View post' }).click()
+      await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+      const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
+      await post.waitFor()
+      const shown = await visible(post.getByTestId('post-video'), TIMEOUT)
+      await step(page, vp, 'VIDEO', 'published')
+      notes.push(`published with the video shown ${shown}`)
+      await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+      await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
+      await page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true }).click().catch(() => {})
+      return shown
     })
 
     // Help Shape Splitpost (m08) and J8.

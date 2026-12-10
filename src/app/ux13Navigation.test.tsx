@@ -350,17 +350,19 @@ describe('State in the address (AC-2.2-4)', () => {
 })
 
 describe('Header (AC-3.4-1, AC-3.4-3, ux13_layout)', () => {
-  it('on: Help Shape Splitpost and Create only; Insights and Settings are gone from the header', async () => {
+  it('on (FA-04): Insights, Help Shape Splitpost and Settings, the same size; no Create in the header', async () => {
     const { api } = makeApi(LAYOUT)
     renderAt('/app', api)
     const header = await screen.findByTestId('member-header')
     const help = await within(header).findByRole('link', { name: 'Help Shape Splitpost' })
     expect(help.getAttribute('href')).toBe('/app/feedback')
-    expect(within(header).getByRole('link', { name: 'Create a post' }).getAttribute('href')).toBe('/app/new')
-    expect(within(header).queryByTestId('header-insights')).toBeNull()
-    expect(within(header).queryByTestId('header-settings')).toBeNull()
-    // Brand, Help Shape Splitpost and Create: nothing else.
-    expect(within(header).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Splitpost home', 'Help Shape Splitpost', 'Create a post'])
+    expect(within(header).getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
+    expect(within(header).getByTestId('header-settings').getAttribute('href')).toBe('/app/settings')
+    expect(within(header).queryByTestId('header-create')).toBeNull()
+    // Brand on the left; Insights, Help Shape Splitpost and Settings on the right: nothing else.
+    expect(within(header).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Splitpost home', 'Insights', 'Help Shape Splitpost', 'Settings'])
+    // One size and one touch target for all three (40px), as the earlier header utilities.
+    for (const id of ['header-insights', 'header-feedback', 'header-settings']) expect(within(header).getByTestId(id).className).toMatch(/\bsize-10\b/)
     // The primary navigation is unchanged.
     const bar = screen.getByTestId('member-bar')
     expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Discover', 'Create', 'My Split', 'Profile'])
@@ -380,11 +382,12 @@ describe('Header (AC-3.4-1, AC-3.4-3, ux13_layout)', () => {
     expect(within(header).queryByRole('link', { name: 'Help Shape Splitpost' })).toBeNull()
   })
 
-  it('on, where feedback does not exist: Create only; the desktop rail never has a feedback link', async () => {
+  it('on, where feedback does not exist: Insights and Settings only; the desktop rail never has a feedback link', async () => {
     const { api } = makeApi(LAYOUT, { feedbackAccess: async () => ({ available: false, founder: false }) })
     renderAt('/app', api)
     const header = await screen.findByTestId('member-header')
-    await within(header).findByRole('link', { name: 'Create a post' })
+    await within(header).findByTestId('header-insights')
+    expect(within(header).getByTestId('header-settings')).toBeTruthy()
     await act(async () => {})
     expect(within(header).queryByRole('link', { name: 'Help Shape Splitpost' })).toBeNull()
     expect(within(screen.getByTestId('context-rail')).queryByRole('link', { name: /feedback|Help Shape/i })).toBeNull()
@@ -456,44 +459,49 @@ describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
 })
 
 describe('Owner area and profile (AC-3.4-2, AC-6)', () => {
-  it('on: your own profile has "Only you can see this" with Saved posts, Insights and Settings; the larger cover and picture', async () => {
+  it('on (FA-01): no "Only you can see this" panel; Saved posts in an owner-only menu beside Edit profile; the larger cover and picture', async () => {
     const { api } = makeApi(LAYOUT)
     renderAt('/app/profile', api)
-    const area = await screen.findByTestId('owner-area')
-    expect(within(area).getByRole('heading', { name: 'Only you can see this' })).toBeTruthy()
-    expect(within(area).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Saved posts', '/app/saved'],
-      ['Insights', '/app/insights'],
-      ['Settings', '/app/settings'],
-    ])
+    await screen.findByTestId('profile-edit')
+    expect(screen.queryByText('Only you can see this')).toBeNull()
+    expect(screen.queryByTestId('owner-area')).toBeNull()
+    expect(within(screen.getByTestId('profile-header')).queryByRole('link', { name: 'Insights' })).toBeNull()
+    const menu = screen.getByRole('button', { name: 'More options for your profile' })
+    expect(menu.closest('div')?.parentElement).toBe(screen.getByTestId('profile-edit').parentElement)
+    fireEvent.click(menu)
+    const saved = screen.getByTestId('profile-owner-saved')
+    expect(saved.textContent?.trim()).toBe('Saved posts')
+    expect(saved.getAttribute('href')).toBe('/app/saved')
     expect(screen.getByTestId('profile-cover-band').className).toMatch(/aspect-\[2\/1\].*desk:aspect-\[5\/2\]/)
     expect(screen.getByTestId('profile-picture').className).toMatch(/-mt-\[54px\]/)
     cleanup()
-    // Another member's profile: no owner area.
+    // Another member's profile: no owner menu.
     renderAt('/app/u/grace', api)
     await screen.findByRole('heading', { name: 'Grace Mensah' })
-    expect(screen.queryByTestId('owner-area')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More options for your profile' })).toBeNull()
+    expect(screen.queryByTestId('profile-owner-saved')).toBeNull()
   })
 
-  it('on (m04, d04): Edit profile is an outline button beside the picture; the owner area follows the counts straight away', async () => {
+  it('on (m04, d04; FA-01): Edit profile is an outline button beside the picture; nothing between the counts and the tabs', async () => {
     const { api } = makeApi(LAYOUT)
     renderAt('/app/profile', api)
-    const area = await screen.findByTestId('owner-area')
-    const edit = screen.getByRole('link', { name: 'Edit profile' })
+    const edit = await screen.findByRole('link', { name: 'Edit profile' })
     expect(edit.getAttribute('href')).toBe('/app/profile?edit=1')
     // Beside the picture, in the same row, and an outline button (not the full-width primary pill).
-    expect(edit.parentElement).toBe(screen.getByTestId('profile-picture').parentElement)
+    expect(edit.parentElement?.parentElement).toBe(screen.getByTestId('profile-picture').parentElement)
     expect(edit.className).toMatch(/border-brand-200/)
     expect(edit.className).toMatch(/bg-white/)
     expect(edit.className).not.toMatch(/flex-1|w-full/)
     expect(screen.getAllByRole('link', { name: 'Edit profile' })).toHaveLength(1)
     // No Share profile below the counts on your own profile.
     expect(screen.queryByTestId('profile-share')).toBeNull()
-    expect(screen.getByTestId('profile-counts').nextElementSibling).toBe(area)
-    // Add profile picture (while there is none) stays, after the owner area.
-    const actions = await screen.findByTestId('profile-actions')
-    expect(within(actions).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Add profile picture'])
-    expect(area.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // No owner panel, no "Add profile picture" and no actions row on your own profile.
+    expect(screen.queryByTestId('profile-actions')).toBeNull()
+    expect(screen.queryByTestId('profile-add-picture')).toBeNull()
+    // The camera buttons on the picture and the cover stay (FA-01), even without a picture.
+    await act(async () => {})
+    expect(screen.queryByTestId('profile-add-picture')).toBeNull()
+    expect(screen.getByTestId('profile-picture-camera')).toBeTruthy()
     cleanup()
     // Another member's profile keeps its actions (Follow and Share) below the counts.
     renderAt('/app/u/grace', api)
@@ -505,7 +513,7 @@ describe('Owner area and profile (AC-3.4-2, AC-6)', () => {
   it('on (AC-6-4): Followers, Following and Posts, yours and others', async () => {
     const { api } = makeApi(LAYOUT)
     renderAt('/app/profile', api)
-    await screen.findByTestId('owner-area')
+    await screen.findByTestId('profile-edit')
     const labels = () => [...screen.getByTestId('profile-counts').querySelectorAll('dt')].map((dt) => dt.textContent)
     expect(labels()).toEqual(['Followers', 'Following', 'Posts'])
     expect(screen.getByTestId('profile-counts').textContent).toBe('Followers3Following2Posts1')

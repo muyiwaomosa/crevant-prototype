@@ -531,7 +531,7 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
   return (
     <article
       aria-label={`Post by ${post.author.displayName}`}
-      className="relative overflow-hidden rounded-card border border-card-edge bg-card shadow-card"
+      className="relative w-full overflow-hidden rounded-card border border-card-edge bg-card shadow-card"
       data-testid="post-preview"
     >
       {kind === 'photo' || kind === 'video' ? (
@@ -549,13 +549,20 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
           </div>
         </div>
       )}
-      <div className="flex flex-col gap-1.5 px-3 pb-3 pt-2.5">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* FA-02 (founder acceptance, Dec 10): every preview the same size, text, photo or video, with or without a caption
+          or a topic. Each line keeps its place: the author, two lines of caption (empty for a text post, whose words are
+          above) and the first topic. */}
+      <div className="flex flex-col gap-1.5 px-3 pb-3 pt-2.5" data-testid="preview-footer">
+        <div className="flex h-7 min-w-0 items-center gap-2">
           <MemberAvatar member={post.author} size={28} />
           <span className="min-w-0 truncate text-meta font-[650] text-sp-ink">{post.author.displayName}</span>
         </div>
-        {kind && post.body !== '' && <span className="line-clamp-2 h-9 text-meta leading-[1.4] text-ink-700">{post.body}</span>}
-        {first && <span className="text-caption font-semibold text-sp-secondary-text">{first}</span>}
+        <span className="line-clamp-2 h-9 break-words text-meta leading-[1.4] text-ink-700" data-testid="preview-caption">
+          {kind ? post.body : ''}
+        </span>
+        <span className="h-[18px] truncate text-caption font-semibold leading-[18px] text-sp-secondary-text" data-testid="preview-topic">
+          {first ?? ''}
+        </span>
       </div>
       <Link
         to={`/app/post/${post.id}`}

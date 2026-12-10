@@ -77,6 +77,12 @@ Expected result (one row, `staging_v13_review_seed`): `sign_in` (the two review 
 
 The ten creators and five referral accounts can't sign in (reserved `.invalid` addresses, blocked in Auth).
 
+### Step 6: the photo and video composer checks (founder acceptance, Dec 10)
+
+**Video (automated).** Run `04-staging-video-check-on.sql` in the Staging SQL editor. It sets the 50 GB video storage cap if none is set (docs/VIDEO.md) and turns `video_posts` on, both as you and recorded. Expected last row: `t | 50`. Tell Claude; Claude runs the hosted journeys, whose VIDEO row attaches a 3 second synthetic test pattern from the repository, publishes it as an acceptance account, checks the player shows, and deletes the post. Then run `05-staging-video-check-off.sql` (expected: `f`). The cap stays; it only limits uploads.
+
+**Photos (you, as the founder).** Photo posting has stricter gates that stay untouched: six passing processing checks, egress thresholds, and an audience of the founder only. Opening it to test accounts would need its own approval phrase, so this check is yours. On Staging, only if photos are off: Moderation › Photo storage › Run processing check six times; then in the SQL editor `select ops.set_media_settings('founder', true, 1073741824, 5, 10);`. In Create, Add photo, check the photo sits above the caption, pick a topic, Publish, open the post (photo above the caption), then delete it. Turn photos off again: `select ops.set_media_settings('founder', false, 1073741824, 5, 10);`.
+
 ## Undo
 
 At any point, in this order, only as far as you need:
