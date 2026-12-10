@@ -12970,6 +12970,89 @@ describe('SP-UX-002 v1.3 S2: post and views (ux13_post_layout)', () => {
     expect([...topicCalls[0]].sort()).toEqual([photo, text].sort())
   })
 
+  // FA-05 (founder acceptance, Dec 10, 2026): an approved requirement, AC-4.2-1. Every full-sized post surface
+  // renders the photo or video above the caption, then the tags, then the bar; a post without words shows no
+  // caption at all; a text post is unchanged.
+  describe('FA-05: media before the caption on every full-sized post surface', () => {
+    function media(f: ReturnType<typeof fakeApi>) {
+      const video = f.seedPost('c1', 'Matchday warm-up')
+      f.posts.find((p) => p.id === video)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+      const bare = f.seedPost('c1', '')
+      f.posts.find((p) => p.id === bare)!.media = { kind: 'photo', width: 1600, height: 1200, description: 'A sunset' }
+      return { video, bare }
+    }
+    const order = (c: HTMLElement, kind: 'photo' | 'video') => {
+      const m = within(c).getByTestId(kind === 'photo' ? 'post-photo' : 'post-video')
+      const caption = within(c).getByTestId('post-caption')
+      const bar = within(c).getByTestId('post-actions')
+      return before(m, caption) && before(caption, bar)
+    }
+    const byMedia = (testId: string) => screen.getAllByTestId('post').filter((p) => within(p).queryByTestId(testId))
+
+    it('Home: photo and video above their captions; media-only shows no caption; the text post unchanged', async () => {
+      const { f } = setup(true)
+      media(f)
+      renderApp('/app', f.api)
+      await screen.findByText('Matchday warm-up')
+      await settle()
+      expect(order(card('Sunday jollof'), 'photo')).toBe(true)
+      expect(order(card('Matchday warm-up'), 'video')).toBe(true)
+      const bare = byMedia('post-photo').find((p) => !p.textContent?.includes('Sunday jollof'))!
+      expect(within(bare).queryByTestId('post-caption')).toBeNull()
+      const t = card('Three things I wish I knew')
+      expect(within(t).queryByTestId('post-photo')).toBeNull()
+      expect(within(within(t).getByTestId('post-text-panel')).getByTestId('post-caption').textContent).toBe('Three things I wish I knew')
+    })
+
+    it('the post page, Saved and the Reposts tab: media above the caption', async () => {
+      const { f, photo } = setup(true)
+      const { video } = media(f)
+      renderApp(`/app/post/${video}`, f.api)
+      await screen.findByText('Matchday warm-up')
+      await settle()
+      expect(order(card('Matchday warm-up'), 'video')).toBe(true)
+      cleanup()
+      f.saves.set(f.key('me', photo), Date.now())
+      f.saves.set(f.key('me', video), Date.now() - 1000)
+      renderApp('/app/saved', f.api)
+      await screen.findByText('Matchday warm-up')
+      await settle()
+      expect(order(card('Sunday jollof'), 'photo')).toBe(true)
+      expect(order(card('Matchday warm-up'), 'video')).toBe(true)
+      cleanup()
+      const theirs = (await f.api.memberPosts('c1')).filter((p) => p.id === photo || p.id === video)
+      f.api.memberShares = async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? theirs.map((p) => ({ ...p, activityAt: new Date().toISOString() })) : [])
+      renderApp('/app/profile?tab=reposts', f.api)
+      await screen.findByText('Matchday warm-up')
+      await settle()
+      expect(order(card('Sunday jollof'), 'photo')).toBe(true)
+      expect(order(card('Matchday warm-up'), 'video')).toBe(true)
+    })
+
+    it('your own profile: your photo above its caption', async () => {
+      const { f } = setup(true)
+      renderApp('/app/profile', f.api)
+      await screen.findByText('My own photo')
+      await settle()
+      expect(order(card('My own photo'), 'photo')).toBe(true)
+    })
+
+    it('one failed read of the switches does not pin the earlier layout: it is read again and the media moves above the caption', async () => {
+      const { f } = setup(true)
+      const real = f.api.features.bind(f.api)
+      let calls = 0
+      f.api.features = async () => {
+        calls++
+        if (calls === 1) throw new Error('canceling statement due to statement timeout')
+        return real()
+      }
+      renderApp('/app', f.api)
+      await screen.findByText('Three things I wish I knew')
+      await waitFor(() => expect(order(card('Sunday jollof'), 'photo')).toBe(true), { timeout: 3000 })
+      expect(calls).toBeGreaterThanOrEqual(2)
+    })
+  })
+
   it('switch on: a tag opens its topic route, and the app does not break before the topic pages exist', async () => {
     const { f } = setup(true)
     renderApp('/app', f.api)
