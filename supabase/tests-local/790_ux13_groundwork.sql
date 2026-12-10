@@ -209,6 +209,13 @@ begin
   perform pg_temp.ok(pg_temp.q('03', format('select to_jsonb(status) from public.app_my_feedback() where id = %L', first_id)) = '"verified"'::jsonb, 'the member sees the new status');
   perform pg_temp.ok(pg_temp.q('01', format('select to_jsonb(public.app_founder_feedback_set_status(%L, ''linked''))', later_id)) ->> 'error' = 'invalid_status',
                      'linked is set only through the link function');
+  perform pg_temp.ok(pg_temp.q('01', format('select to_jsonb(public.app_founder_feedback_set_status(%L, ''recognised''))', first_id)) ->> 'error' = 'invalid_status',
+                     'recognised is set only with a recognition award');
+  update ops.feedback set status = 'recognised' where id = first_id;
+  perform pg_temp.ok(pg_temp.q('01', format('select to_jsonb(public.app_founder_feedback_set_status(%L, ''accepted''))', first_id)) ->> 'error' = 'recognised_use_reversal',
+                     'a recognised submission leaves recognised only through the reversal');
+  perform pg_temp.ok((select status = 'recognised' from ops.feedback where id = first_id), 'and its status is unchanged');
+  update ops.feedback set status = 'verified' where id = first_id;
   perform pg_temp.ok(pg_temp.q('01', format('select to_jsonb(public.app_founder_feedback_link(%L, %L))', first_id, later_id)) ? 'error', 'an earlier submission cannot link to a later one');
   perform pg_temp.ok(pg_temp.q('03', format('select to_jsonb(public.app_founder_feedback_link(%L, %L))', later_id, first_id)) ? 'error', 'a member cannot link');
   perform pg_temp.ok(not (pg_temp.q('01', format('select to_jsonb(public.app_founder_feedback_link(%L, %L))', later_id, first_id)) ? 'error'), 'the founder links a later duplicate');

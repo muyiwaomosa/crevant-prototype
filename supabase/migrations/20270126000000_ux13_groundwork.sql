@@ -286,6 +286,8 @@ end;
 $$;
 
 -- The founder's status change: the new statuses only while ux13_feedback is on; linked needs app_founder_feedback_link.
+-- recognised is set only with a recognition award, and left only through its reversal, so the status always matches
+-- the award record (SP-UX-002 v1.3 S6).
 create or replace function public.app_founder_feedback_set_status(p_id uuid, p_status text)
 returns void
 language plpgsql
@@ -298,7 +300,7 @@ declare
 begin
   if p_status is null
      or not (p_status in ('new', 'reviewing', 'planned', 'resolved', 'closed')
-             or (p_status in ('accepted', 'building', 'verified', 'recognised') and ops.feature_on('ux13_feedback'))) then
+             or (p_status in ('accepted', 'building', 'verified') and ops.feature_on('ux13_feedback'))) then
     raise exception 'invalid_status' using errcode = 'P0001';
   end if;
   select f.status into v_from from ops.feedback f where f.id = p_id for update;
@@ -307,6 +309,10 @@ begin
   end if;
   if v_from = p_status then
     return;
+  end if;
+  if v_from = 'recognised' then
+    raise exception 'recognised_use_reversal' using errcode = 'P0001',
+      detail = 'A recognised submission changes status only through the recognition reversal.';
   end if;
   update ops.feedback set status = p_status, duplicate_of = null, updated_at = pg_catalog.now() where id = p_id;
   insert into ops.feedback_actions (feedback_id, actor_id, actor_label, action, from_status, to_status)
