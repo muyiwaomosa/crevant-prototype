@@ -227,6 +227,12 @@ test('the ux13 accounts SQL checks the v1.3 switches and tx-0.3 first, and keeps
   // No removal of its own: the one removal is the existing one; no account outside the run is written.
   assert.doesNotMatch(sql, /delete from auth\.users/)
   assert.match(sql, /refused: feedback status changes only on a run account''s own feedback/)
+  // No approval in the founder's name: no recognition award, no recognised status, the founder id only compared.
+  const code = sql.replace(/^\s*--.*$/gm, '')
+  assert.doesNotMatch(code, /feedback_recognition_award|recognition_awards|app_founder_feedback_recognise\((?!uuid,text\)'\))/i)
+  assert.doesNotMatch(code, /'recognised'/)
+  assert.doesNotMatch(code, /approved_by/)
+  assert.deepEqual([...code.matchAll(/v_founder/g)].length, 3, 'the founder id is read and compared only')
 })
 
 test('the ux13 hosted script runs the twelve journeys at the baseline viewports and captures every baseline screen', () => {
@@ -254,6 +260,11 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.deepEqual(writes, ["path.join(OUT, 'results.json')", "path.join(OUT, 'results.md')"])
   assert.equal((h.match(/writeFileSync\(/g) ?? []).length, 2)
   assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2, 'steps/ and screens/ only')
+  // The recognition display is not covered by this run: one SKIP row saying so, never a failure.
+  assert.match(h, /record\('recognition', 'both', 'skip', 'not covered by this run: /)
+  assert.doesNotMatch(h, /UX13_RECOGNITION|Recognised with 50|Recognized includes 50/)
+  assert.match(h, /const failed = results\.filter\(\(r\) => r\.outcome === 'fail'\)\.length/)
+  assert.doesNotMatch(noComments(read(WORKFLOW)), /UX13_RECOGNITION|RECOGNITION:/)
 })
 
 test('the visual comparison puts baseline and Staging side by side, locally, with no new dependency', () => {

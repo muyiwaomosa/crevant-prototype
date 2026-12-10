@@ -11,8 +11,11 @@
  *   STAGING_VERCEL_BYPASS_SECRET=... STAGING_ACCEPTANCE_PASSWORD=... node e2e/hosted/sp-ux-002-v13.hosted.cjs
  *   node e2e/hosted/sp-ux-002-v13.hosted.cjs --list      (the plan: journeys and screenshot names; no secret, no network)
  *
- * Optional: UX13_RECOGNITION (the seed's "UX13 RECOGNITION" line: whether the 50 recognition points were awarded),
- * RESULTS_DIR (default e2e-hosted-results: screens/ named as the baseline, steps/ one per journey step that matters,
+ * Not covered by this run: the recognition display (a recognised feedback item, the My Split recognition note). The
+ * seed awards no recognition, as an award records the founder as its approver and an automated run never writes an
+ * approval the founder did not give; the founder's own review seed covers it. Reported as a SKIP row, not a failure.
+ *
+ * Optional: RESULTS_DIR (default e2e-hosted-results: screens/ named as the baseline, steps/ one per journey step that matters,
  * results.json and results.md, nothing else), UX13_TIMEOUT_MS (default 20000, each wait).
  *
  * First, before any journey, it checks what the app itself reads: every v1.3 switch on (the app's own app_features
@@ -109,7 +112,6 @@ const PASSWORD = need('STAGING_ACCEPTANCE_PASSWORD')
 // Not passed on to anything this script starts.
 delete process.env.STAGING_VERCEL_BYPASS_SECRET
 delete process.env.STAGING_ACCEPTANCE_PASSWORD
-const RECOGNITION = (process.env.UX13_RECOGNITION || '').trim()
 const TIMEOUT = Math.max(2000, Number(process.env.UX13_TIMEOUT_MS) || 20000)
 const OUT = path.resolve(process.env.RESULTS_DIR || 'e2e-hosted-results')
 const SCREEN_DIR = path.join(OUT, 'screens')
@@ -128,7 +130,6 @@ const WELLNESS = ['Sleep', 'Stress & rest']
 const RUN = crypto.randomBytes(3).toString('hex')
 const flat = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const awarded = (vp) => new RegExp(`\\b${vp} awarded\\b`).test(RECOGNITION)
 
 // ---------------------------------------------------------------------------
 // Results: one entry per journey and viewport.
@@ -631,11 +632,9 @@ async function established(browser, vp) {
       const texts = (await items.allInnerTexts()).map(flat)
       const mine = texts.find((t) => t.includes(RUN)) || ''
       const linked = texts.some((t) => /Dark mode would make evening reading easier/.test(t) && /Someone suggested this first/.test(t))
-      const recognised = texts.some((t) => /Recognised with 50 Connection Points \(recognition only, not redeemable\)/.test(t))
       await step(page, vp, 'J8', 'my-feedback')
-      notes.push(`four types ${types.length === 4}; sent and tracked: ${/Submitted/.test(mine) ? 'Submitted' : mine.slice(0, 60) || 'not listed'}; the earlier dark mode idea linked as a duplicate ("Someone suggested this first") ${linked}; recognised item ${recognised}`)
-      if (!awarded(vp)) return [types.length === 4 && /Submitted/.test(mine) && linked ? 'pass' : 'fail', `recognition not awarded by the seed (${RECOGNITION || 'not given'})`]
-      return types.length === 4 && /Submitted/.test(mine) && linked && recognised
+      notes.push(`four types ${types.length === 4}; sent and tracked: ${/Submitted/.test(mine) ? 'Submitted' : mine.slice(0, 60) || 'not listed'}; the earlier dark mode idea linked as a duplicate ("Someone suggested this first") ${linked}; recognition not covered (see the recognition row)`)
+      return types.length === 4 && /Submitted/.test(mine) && linked
     })
 
     // My Split (m06), Community Champions (m07, d06) and J9.
@@ -646,8 +645,6 @@ async function established(browser, vp) {
       await sleep(800)
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'split')
-      const note = await visible(page.getByTestId('split-recognition-note'), 4000)
-      const noteText = note ? flat(await page.getByTestId('split-recognition-note').innerText()) : ''
       await entry.click()
       await page.waitForURL(/\/app\/split\/champions$/)
       const sw = page.getByRole('switch', { name: 'Show me in Community Champions' })
@@ -674,9 +671,7 @@ async function established(browser, vp) {
       await page.getByRole('switch', { name: 'Show me in Community Champions' }).waitFor()
       const kept = (await page.getByRole('switch', { name: 'Show me in Community Champions' }).getAttribute('aria-checked')) === 'false'
       notes.push(`periods read fresh: ${reads.join(', ')}; How rankings work ${how}; opted in at start ${optedIn}; off: hidden at once without a reload ${hidden}, still off after a reload ${kept}; test accounts are never ranked, by design, so "you" never appears in the list`)
-      if (awarded(vp)) notes.push(`My Split recognition note: ${noteText || 'not shown'}`)
-      const recognitionOk = !awarded(vp) || /Recognized includes 50/.test(noteText)
-      return reads.every((r) => r.endsWith('true')) && how && optedIn && hidden && kept && recognitionOk
+      return reads.every((r) => r.endsWith('true')) && how && optedIn && hidden && kept
     })
     return true
   } finally {
@@ -743,6 +738,7 @@ async function coldStart(browser, vp) {
   } finally {
     if (browser) await browser.close().catch(() => {})
   }
+  record('recognition', 'both', 'skip', 'not covered by this run: the seed awards no recognition (an award records the founder as its approver, and an automated run never writes an approval the founder did not give); the recognised feedback item and the My Split recognition note are reviewed with the founder\'s own review seed')
   const all = [...Object.values(SCREENS.mobile), ...Object.values(SCREENS.desktop)]
   const missing = all.filter((n) => !captured.has(n))
   record('screens', 'both', missing.length ? 'fail' : 'pass',
@@ -754,12 +750,14 @@ async function coldStart(browser, vp) {
   results.sort((a, b) => order(a.row) - order(b.row) || a.viewport.localeCompare(b.viewport))
   const failed = results.filter((r) => r.outcome === 'fail').length
   const review = results.filter((r) => r.outcome === 'review').length
+  const skipped = results.filter((r) => r.outcome === 'skip').length
   const md = ['| Journey | Viewport | Result | What was checked and seen |', '|---|---|---|---|',
     ...results.map((r) => `| ${r.row}${JOURNEYS[r.row] ? `: ${JOURNEYS[r.row]}` : ''} | ${r.viewport} | ${r.outcome.toUpperCase()} | ${r.detail.replace(/\|/g, '\\|')} |`)].join('\n')
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2))
   fs.writeFileSync(path.join(OUT, 'results.md'), `${md}\n`)
   console.log(`\n${md}\n`)
-  console.log(failed ? `SP-UX-002 V1.3 HOSTED ACCEPTANCE: FAIL (${failed} failed${review ? `, ${review} for review` : ''})`
-    : `SP-UX-002 V1.3 HOSTED ACCEPTANCE: PASS${review ? ` (${review} for the founder's review)` : ''}`)
+  const also = [review ? `${review} for the founder's review` : '', skipped ? `${skipped} not covered` : ''].filter(Boolean).join(', ')
+  console.log(failed ? `SP-UX-002 V1.3 HOSTED ACCEPTANCE: FAIL (${failed} failed${also ? `, ${also}` : ''})`
+    : `SP-UX-002 V1.3 HOSTED ACCEPTANCE: PASS${also ? ` (${also})` : ''}`)
   process.exit(failed ? 1 : 0)
 })()

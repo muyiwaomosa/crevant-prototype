@@ -8,7 +8,7 @@
 # is not healthy, changing nothing; it refuses member Production and another founder. seed makes the accounts with
 # the run's password (never printed) and the content the journeys need (Home mixes the established members' page
 # with labelled suggestions outside the Clique block, at most 1 in 5; a new member gets the cold start; the topics,
-# feedback, recognition (50, not redeemable) and Champions opt-in are there), and the existing removal
+# feedback and Champions opt-in are there, and no recognition is awarded: nothing records the founder as an approver), and the existing removal
 # (scripts/db/staging-acceptance-accounts.sql -v mode=remove) leaves every count as it was, apart from the records an
 # account deletion always keeps (named below).
 set -euo pipefail
@@ -126,7 +126,7 @@ grep -q "refused: give the run's password" <<<"$out" || fail "seed did not refus
 out=$(ux seed "$PW") || fail "seed: $(tail -5 <<<"$out")"
 ! grep -qF "$PW" <<<"$out" || fail "seed printed the password"
 grep -q "STAGING ACCEPTANCE UX13 ACCOUNTS: SEEDED 12 accounts" <<<"$out" || fail "seed did not report its accounts: $out"
-grep -q "UX13 RECOGNITION: mobile awarded; desktop awarded" <<<"$out" || fail "recognition was not awarded: $(grep RECOGNITION <<<"$out")"
+! grep -q "RECOGNITION" <<<"$out" || fail "seed reports a recognition: $(grep RECOGNITION <<<"$out")"
 [ "$(q "select external_access_approved from ops.member_launch_settings where id")" = f ] || fail "the gate is not closed after seed"
 [ "$(q "select count(*) from auth.users u where u.email like 'acceptance-ux13-%@staging-acceptance.invalid'
           and u.raw_user_meta_data ->> 'staging_acceptance' = 'true' and u.encrypted_password = extensions.crypt('$PW', u.encrypted_password)
@@ -149,10 +149,8 @@ for vp in mobile desktop; do
   [ "$(as "$M" "count(*) from public.app_home_priority(10)")" = 2 ] || fail "$vp the Clique block is not the two unseen Clique posts"
   [ "$(as "$M" "(public.app_my_interests() -> 'nodes')::text ~ 'top.football'")" = t ] || fail "$vp My Interests has no Football (Soccer)"
   [ "$(as "$M" "(public.app_champions('week') ->> 'show_in_champions')")" = true ] || fail "$vp Champions opt-in is off"
-  [ "$(as "$M" "string_agg(status, ',' order by status) from public.app_my_feedback(50)")" = "accepted,linked,recognised" ] || fail "$vp feedback statuses"
-  [ "$(as "$M" "public.app_my_feedback_recognition()::text")" = '{"awards": 1, "points": 50}' ] || fail "$vp recognition points"
-  [ "$(q "select count(*) from sim.points_ledger where member_id = '$M' and action = 'feedback_recognition' and not redeemable and status = 'recognized'")" = 1 ] \
-    || fail "$vp the recognition entry is not one non-redeemable recognized ledger row"
+  [ "$(as "$M" "string_agg(status, ',' order by status) from public.app_my_feedback(50)")" = "accepted,linked,verified" ] || fail "$vp feedback statuses"
+  [ "$(q "select count(*) from sim.points_ledger where member_id = '$M'")" = 0 ] || fail "$vp the seed wrote points"
   [ "$(as "$M" "count(*) from public.app_topic_posts('top.football')")" -ge 6 ] || fail "$vp the Football (Soccer) topic page has no posts"
   [ "$(as "$M" "(public.app_search_all('foot') -> 'creators')::text ~ 'acceptance_ux13_kofi_foot'")" = t ] || fail "$vp search \"foot\" does not find Kofi"
   N=$(id new-$vp)
@@ -160,9 +158,12 @@ for vp in mobile desktop; do
                  from public.app_home_page('all', null, null, 20) with ordinality h")
   [ "$(jq 'length > 0 and all(.s) and .[0].d == "Picked for you"' <<<"$cold")" = true ] || fail "$vp the new member's Home is not the cold start: $cold"
 done
+# No recognition award and no approval of any kind: nothing records the founder as having approved anything.
+[ "$(q "select (select count(*) from sim.recognition_awards) + (select count(*) from ops.feedback where status = 'recognised')
+              + (select count(*) from ops.feedback_actions where to_status = 'recognised')")" = 0 ] || fail "the seed awarded a recognition"
 # Nothing on another member's account: their post and profile as they were.
 [ "$(q "select count(*) from social.follows where follower_id = '$O' or creator_id = '$O'")" = 0 ] || fail "the seed touched another member"
-echo "PASS: seed makes 12 marked tester accounts (4 sign in with the run's password, never printed), a mixed Home with labelled suggestions outside the Clique block, the cold start, topics, feedback, 50 non-redeemable recognition points and the Champions opt-in"
+echo "PASS: seed makes 12 marked tester accounts (4 sign in with the run's password, never printed), a mixed Home with labelled suggestions outside the Clique block, the cold start, topics, feedback (no recognition award) and the Champions opt-in"
 
 out=$(ux seed "$PW" || true)
 grep -q "refused: acceptance accounts are already here" <<<"$out" || fail "a second seed did not refuse"
@@ -170,9 +171,8 @@ grep -q "refused: acceptance accounts are already here" <<<"$out" || fail "a sec
 # 3. Removal, as the workflow does it (the existing remove), leaves every count as it was apart from what an account
 # deletion always keeps, by design: the deletion register (one row per account, 12), the membership audit trail
 # (granted, then removed, 24), the gate's recorded open and close pair (2), the feedback status history under the
-# acceptance's own label (8: linked, accepted, verified and recognised for each established member; no foreign key),
-# the closed ledger rows (the 2 recognition awards and their 2 reversals: net 0), the 2 balance closures, and the
-# product events (test data, actor cleared).
+# acceptance's own label (6: linked, accepted and verified for each established member; no foreign key), and the
+# product events (test data, actor cleared). No points are written, so no ledger row or balance closure is kept.
 out=$(acc) || fail "remove: $(tail -3 <<<"$out")"
 grep -q "STAGING ACCEPTANCE ACCOUNTS: REMOVED; acceptance accounts left: 0" <<<"$out" || fail "remove did not report: $out"
 after=$(state)
@@ -181,21 +181,19 @@ after=$(state)
 events=$(( $(grep '^analytics.events=' <<<"$after" | cut -d= -f2) - $(grep '^analytics.events=' <<<"$before" | cut -d= -f2) ))
 expected=$(sed '$d' <<<"$before" | awk -F= -v OFS== -v ev="$events" '
   $1 == "ops.deletion_register" { $2 += 12 } $1 == "ops.member_access_events" { $2 += 24 }
-  $1 == "ops.member_launch_events" { $2 += 2 } $1 == "ops.feedback_actions" { $2 += 8 }
-  $1 == "sim.points_ledger" { $2 += 4 } $1 == "sim.balance_closures" { $2 += 2 } $1 == "analytics.events" { $2 += ev } { print }')
+  $1 == "ops.member_launch_events" { $2 += 2 } $1 == "ops.feedback_actions" { $2 += 6 }
+  $1 == "analytics.events" { $2 += ev } { print }')
 [ "$(sed '$d' <<<"$after")" = "$expected" ] || { diff <(echo "$expected") <(sed '$d' <<<"$after") >&2 || true; fail "seed then remove left something behind"; }
 [ "$(q "select count(*) from (select * from analytics.events order by id desc limit $events) e where e.actor_id is not null or e.data_class <> 'test'")" = 0 ] \
   || fail "the kept product events are not test data with their actor cleared"
-[ "$(q "select coalesce(sum(points), 0) from sim.points_ledger where action = 'feedback_recognition'")" = 0 ] \
-  || fail "the recognition points were not reversed with their accounts"
 [ "$(q "select (select count(*) from social.posts where body like '%(Staging acceptance test data, removed after each run.)')
               + (select count(*) from ops.feedback where body like '%(Staging acceptance test data.)')
               + (select count(*) from sim.recognition_awards) + (select count(*) from social.champion_preferences)
               + (select count(*) from social.member_interest_nodes n join auth.users u on u.id = n.member_id where u.email like '%staging-acceptance%')")" = 0 ] \
   || fail "run content is still there after remove"
 [ "$(q "select count(*) from social.posts where author_id = '$O'")" = 1 ] || fail "remove touched another member's post"
-[ "$(q "select count(*) from ops.feedback_actions where actor_label = 'staging-acceptance' and actor_id is null")" = 8 ] \
-  || fail "the kept feedback history is not the run's 8 status changes under its own label"
+[ "$(q "select count(*) from ops.feedback_actions where actor_label = 'staging-acceptance' and actor_id is null")" = 6 ] \
+  || fail "the kept feedback history is not the run's 6 status changes under its own label"
 echo "PASS: the existing removal removes the ux13 accounts and their content; only the records an account deletion keeps remain"
 
 # 4. Never on member Production.

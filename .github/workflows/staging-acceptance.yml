@@ -206,9 +206,7 @@ jobs:
         run: |
           set -euo pipefail
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
-          out="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-ux13-accounts.sql)"
-          echo "$out"
-          echo "recognition=$(grep -o 'UX13 RECOGNITION: .*' <<<"$out" | sed 's/^UX13 RECOGNITION: //' | tr -cd '[:alnum:] :;,._()-' | head -c 300)" >> "$GITHUB_OUTPUT"
+          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-ux13-accounts.sql
 
       - name: Read the run's inputs (the creator's referral link, required documents, a sample creator, the seeded one first)
         id: inputs
@@ -239,7 +237,6 @@ jobs:
           REQUIRED_POLICIES: ${{ steps.inputs.outputs.required_policies }}
           SAMPLE: ${{ steps.inputs.outputs.sample }}
           SUITE: ${{ inputs.suite }}
-          UX13_RECOGNITION: ${{ steps.seed_ux13.outputs.recognition }}
         run: |
           if [ -z "$STAGING_VERCEL_BYPASS_SECRET" ]; then
             echo "::error::The staging environment secret STAGING_VERCEL_BYPASS_SECRET is empty or not set, so the protected staging app cannot be opened. Nothing was run."

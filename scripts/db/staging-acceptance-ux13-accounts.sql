@@ -19,12 +19,10 @@
 --       established review member, onboarded, following the Clique creator, three creators and a reposter, with the
 --       Clique creator in their Clique; My Interests Football (Soccer) and Home cooking & recipes, suggestions on; two
 --       posts of their own (one with topics); Community Champions opt-in on; three feedback items: an earlier
---       "dark mode" idea linked as a duplicate of the reposter's, one in progress (accepted), and one verified and
---       recognised with 50 non-redeemable recognition points through the award path
---       (sim.feedback_recognition_award, as the founder's app_founder_feedback_recognise calls it, approved_by the
---       staging founder; the founder function itself refuses test accounts, so its own checks are not run). If the
---       award is refused (rewards paused, or the Connection qualification is live), the item stays verified and the
---       reason is reported (UX13 RECOGNITION line), and the hosted script reports recognition as a skip.
+--       "dark mode" idea linked as a duplicate of the reposter's, one in progress (accepted), and one verified.
+--       No recognition is awarded: an award records the founder as its approver, and an automated run must never
+--       write an approval the founder did not give. The recognition display is covered by the founder's own review
+--       seed, which the founder runs; the hosted script reports it as not covered by this run (a skip).
 --   acceptance-ux13-new-{mobile,desktop}@  sign in: new members, onboarded, My Interests Football (Soccer), no follows,
 --       no Clique, no posts (the cold start).
 --   acceptance-ux13-*@ creators (never sign in: banned in Auth), each a tester member with a profile and posts written
@@ -35,15 +33,15 @@
 --       football (Acceptance Kofi Footwork, an established creator): six Football (Soccer) posts, not followed;
 --       football-new (Acceptance Tunde, a new creator): three Football (Soccer) posts;  recipes (Acceptance Ebere):
 --       four Home cooking & recipes posts.
--- Every text says it is test data. Nothing here acts on, or is written for, any account that is not one of these; the
--- staging founder's id is only recorded as the approver of the one recognition award. Every account that signs in
+-- Every text says it is test data. Nothing here acts on, or is written for, any account that is not one of these, and
+-- nothing records the staging founder as having done or approved anything (their id is only compared). Every account that signs in
 -- uses the password given in STAGING_ACCEPTANCE_PASSWORD (or -v password): made for each run and masked by the
 -- workflow, stored only as a bcrypt hash, never printed. seed refuses if any acceptance account is already there.
 --
 -- Removal (scripts/db/staging-acceptance-accounts.sql -v mode=remove) closes each account's balances as a founder
--- account deletion does (the recognition points are reversed through sim.reverse, so they go with the account) and
+-- account deletion does and
 -- deletes the accounts; everything above cascades with them (posts, labels, reposts, follows, Clique, interests,
--- feedback, the recognition award and its events, the Champions preference). Kept by design, as for every account
+-- feedback, the Champions preference). Kept by design, as for every account
 -- deletion: the deletion register, the membership audit trail, the launch gate's recorded open and close pair, the
 -- feedback status history (ops.feedback_actions has no foreign key; its rows here carry actor_label
 -- 'staging-acceptance'), the closed ledger rows and the balance closure, and the product events (test data, actor
@@ -224,7 +222,6 @@ do $$
 declare
   s text := pg_catalog.gen_random_uuid()::text;
   pw text := current_setting('sa.hash');
-  v_founder uuid := current_setting('sa.founder')::uuid;
   clique uuid;
   followed uuid[] := '{}';
   reposter uuid;
@@ -237,8 +234,6 @@ declare
   p uuid;
   first_dark uuid;
   fb uuid;
-  v_award bigint;
-  v_recognition text := '';
 begin
   if current_setting('sa.mode') <> 'seed' then
     return;
@@ -299,7 +294,7 @@ begin
     perform pg_temp.ux_post(m, 'Ama: my first post here', 20, '{}');
     perform pg_temp.ux_post(m, 'Ama: Saturday''s match and the dinner after', 4, array['top.football', 'top.home_cooking']);
     perform pg_temp.sa_get(m, $q$select public.app_champions_set_show(true)$q$);
-    -- Feedback: a duplicate of the first dark mode idea (linked), one accepted, one verified and recognised.
+    -- Feedback: a duplicate of the first dark mode idea (linked), one accepted, one verified (never recognised here).
     fb := pg_temp.ux_feedback(m, 'feature', 'Dark mode would make evening reading easier');
     update ops.feedback set created_at = pg_catalog.now() - interval '1 day' where id = fb;
     perform pg_temp.ux_feedback_status(fb, 'linked', first_dark);
@@ -307,17 +302,6 @@ begin
     perform pg_temp.ux_feedback_status(fb, 'accepted', null);
     fb := pg_temp.ux_feedback(m, 'bug', 'The topic list scrolled back to the top after I picked one');
     perform pg_temp.ux_feedback_status(fb, 'verified', null);
-    -- Recognition through the award path (caps, eligibility, the approval record, its audit entry and the
-    -- non-redeemable recognized ledger entry), then the status the founder function sets.
-    begin
-      v_award := sim.feedback_recognition_award(m, fb, '{}', v_founder, 'Staging acceptance: test data, removed after each run');
-      update ops.feedback set status = 'recognised', updated_at = pg_catalog.now() where id = fb;
-      insert into ops.feedback_actions (feedback_id, actor_id, actor_label, action, from_status, to_status, detail)
-      values (fb, null, 'staging-acceptance', 'status_changed', 'verified', 'recognised', 'Recognition award ' || v_award || ' (staging acceptance)');
-      v_recognition := v_recognition || vp || ' awarded; ';
-    exception when others then
-      v_recognition := v_recognition || vp || ' not available: ' || sqlerrm || '; ';
-    end;
 
     -- A new member (cold start): no follows, no Clique, no posts.
     m := pg_temp.sa_account(pg_temp.sa_id(s, 'ux13-new-' || vp), 'acceptance-ux13-new-' || vp || '@staging-acceptance.invalid',
@@ -326,7 +310,6 @@ begin
     perform pg_temp.sa_get(m, $q$select public.app_set_my_interests(array['top.football'], false, true)$q$);
   end loop;
   perform pg_temp.sa_gate(false);
-  perform pg_catalog.set_config('sa.recognition', pg_catalog.rtrim(v_recognition, '; '), true);
 end $$;
 
 -- Before anything is committed: the launch gate is exactly as it began, its recorded switches come in open-then-close
@@ -348,14 +331,12 @@ begin
   end if;
 end $$;
 
-select coalesce(nullif(current_setting('sa.recognition', true), ''), '-') as sa_recognition \gset
 commit;
 
 -- After the transaction (read only).
 select count(*) as sa_after from auth.users u where u.email like 'acceptance-ux13-%@staging-acceptance.invalid' \gset
 select :'mode' = 'seed' as sa_seeded \gset
 \if :sa_seeded
-\echo 'UX13 RECOGNITION:' :sa_recognition
 \echo 'STAGING ACCEPTANCE UX13 ACCOUNTS: SEEDED' :sa_after 'accounts (@staging-acceptance.invalid; the password is not shown)'
 \else
 \echo 'STAGING ACCEPTANCE UX13: READY (every v1.3 switch on, tx-0.3 active, Home measurement healthy)'
