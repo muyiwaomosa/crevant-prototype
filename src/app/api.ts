@@ -926,6 +926,11 @@ export type Features = {
    * Off: every post renders exactly as before.
    */
   ux13PostLayout?: boolean
+  /**
+   * SP-UX-002 v1.3 S7 (switch community_champions; created off, absent means off): Community Champions in My Split
+   * (src/app/champions.tsx). Release 4: off until the policy texts are separately authorized.
+   */
+  communityChampions?: boolean
 }
 
 /**
@@ -933,6 +938,19 @@ export type Features = {
  * creator field; in the creator's display order, at most 3.
  */
 export type PostTopicTag = { id: string; label: string; interest: string; interestLabel: string }
+
+/**
+ * SP-UX-002 v1.3 S7: Community Champions (app_champions). Only display name, position and counted points for each
+ * row; `me` is the caller's own position over the rows they may see, null while they are not shown.
+ */
+export type ChampionsPeriod = 'week' | 'month' | 'all'
+export type ChampionRow = { position: number; displayName: string; points: number }
+export type ChampionsBoard = {
+  period: ChampionsPeriod
+  showInChampions: boolean
+  me: { position: number; points: number } | null
+  rows: ChampionRow[]
+}
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
 export type FollowListKind = 'followers' | 'following'
@@ -1589,6 +1607,14 @@ export interface AppApi {
    * exists. Optional, so an API without it shows no tags.
    */
   postTopics?(postIds: string[]): Promise<Record<string, PostTopicTag[]>>
+  /**
+   * SP-UX-002 v1.3 S7: the Community Champions ranking for a period (app_champions), read fresh on every call (the
+   * server applies opt-outs and blocks on each read and marks the answer Cache-Control: no-store). null while
+   * community_champions is off or before 20270126500000. Optional: an API without it shows no Champions.
+   */
+  champions?(period: ChampionsPeriod): Promise<ChampionsBoard | null>
+  /** SP-UX-002 v1.3 S7: the member's own choice to appear in Community Champions (app_champions_set_show). */
+  setShowInChampions?(show: boolean): Promise<boolean>
   /**
    * SP-MVP-EXT-001 (C2, round 3): the member's own Clique loyalty account (app_loyalty_summary): each Clique
    * creator's Boost status. null while clique_loyalty is off or before 20270110000000 (member Production today).
@@ -2529,6 +2555,24 @@ export const POST_TOPIC_LIMIT = 3
  * app_post_topics' answer ({ [postId]: [{ id, label, interest, interest_label }] }) as tags. Anything malformed is
  * dropped rather than shown; at most POST_TOPIC_LIMIT per post, in the server's order, each topic once.
  */
+/** The Champions answer, keeping only display name, position and points of each row (anything else is dropped). */
+export function toChampionsBoard(data: unknown, period: ChampionsPeriod): ChampionsBoard {
+  const r = data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v))
+  const rows: ChampionRow[] = []
+  for (const x of Array.isArray(r.rows) ? (r.rows as Array<Record<string, unknown> | null>) : []) {
+    if (!x || typeof x !== 'object') continue
+    const position = num(x.position)
+    const points = num(x.points)
+    if (!Number.isInteger(position) || position < 1 || !Number.isFinite(points) || typeof x.display_name !== 'string') continue
+    rows.push({ position, displayName: x.display_name, points })
+  }
+  rows.sort((a, b) => a.position - b.position)
+  const m = r.me && typeof r.me === 'object' ? (r.me as Record<string, unknown>) : null
+  const me = m && Number.isInteger(num(m.position)) && Number.isFinite(num(m.points)) ? { position: num(m.position), points: num(m.points) } : null
+  return { period, showInChampions: r.show_in_champions === true, me, rows }
+}
+
 export function toPostTopics(data: unknown): Record<string, PostTopicTag[]> {
   const out: Record<string, PostTopicTag[]> = {}
   if (!data || typeof data !== 'object' || Array.isArray(data)) return out
@@ -4192,6 +4236,25 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return out
     },
+    async champions(period) {
+      // P1: never from a cache. An rpc is a POST (never stored by a browser); the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_champions', { p_period: period })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toChampionsBoard(data, period)
+    },
+    async setShowInChampions(show) {
+      const { data, error } = await client.rpc('app_champions_set_show', { p_show: show })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_set_show')) throw new AppApiError('not_available')
+        throw toAppError(error)
+      }
+      return (data as { show_in_champions?: unknown } | null)?.show_in_champions === true
+    },
     async postConnectionScores(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
       const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
@@ -4871,7 +4934,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, communityChampions: r.community_champions === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
