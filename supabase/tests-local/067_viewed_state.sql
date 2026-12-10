@@ -424,7 +424,10 @@ begin
                -- (app_creator_insights) and the founder's view of a sample creator, and the founder's activation
                -- measure "first view" (owner only, counts and times, no points or money).
                and not (n.nspname = 'ops' and p.proname = 'creator_insights')
-               and not (n.nspname = 'analytics' and p.proname = 'activation_member_rows')) then
+               and not (n.nspname = 'analytics' and p.proname = 'activation_member_rows')
+               -- SP-UX-002 v1.3 (20270126100000): Home reach, whether each eligible follower viewed a followed post
+               -- within its 7-day window (counts per post, owner only, no points or money; tested in 795).
+               and not (n.nspname = 'analytics' and p.proname = 'home_measure')) then
     raise exception 'FAIL: something outside the social core reads viewed state';
   end if;
   raise notice 'PASS: viewed state carries no points, money or reward data, and nothing outside the social core reads it';
