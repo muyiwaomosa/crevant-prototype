@@ -60,6 +60,15 @@ node main.cjs && node post.cjs && node anat.cjs
 
 All report clean at this baseline. They prove the journeys work. They don't prove the screens look right: visual acceptance is the side-by-side comparison with the screenshots above.
 
+## Founder acceptance amendments, December 10, 2026
+
+The screenshots above stay as captured. Where the founder's acceptance findings ([decision register](../00-DECISION-REGISTER.md#founder-acceptance-findings-december-10-2026)) differ from them, the findings are the baseline:
+
+* **FA-01** (`m04`, `d04`): the owner area is gone; Saved posts is in an owner-only three-dot menu beside Edit profile; no "Add profile picture" button (the camera icons stay).
+* **FA-02** (`m03`, `d03`): every Popular Posts preview has the same size and the same layout, whatever it holds.
+* **FA-03** (`m03`, `d03`): no visible horizontal scrollbars on Discover rows.
+* **FA-04** (`m01`, `d01` and every screen with the header): Insights, Help Shape Splitpost and Settings icons on the right; no Create in the header.
+
 ## How implementation is compared
 
 For each release, the same screens are captured from the built app at the same two widths and placed beside the baseline screenshots in the release's acceptance record. These must match:

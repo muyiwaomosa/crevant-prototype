@@ -343,6 +343,36 @@ describe('Discover (ux13_discover)', () => {
     expect(screen.getByTestId('personalize-feed').getAttribute('href')).toBe('/app/interests')
   })
 
+  it('FA-02 and FA-03: every Popular Posts preview the same size (text, photo, no caption); rows without a visible scrollbar, inside the page', async () => {
+    const { t } = topicsApi()
+    const photo = { ...post('pop2', ''), media: { kind: 'photo', width: 1200, height: 1600 } } as unknown as Post
+    const captioned = { ...post('pop3', 'A long caption that goes on and on well past two lines of the preview, so it has to be cut short somewhere'), media: { kind: 'photo', width: 1600, height: 900 } } as unknown as Post
+    t.popularPosts = async () => [post('pop1', 'A text post'), photo, captioned]
+    renderAt('/app/discover', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    const cards = await screen.findAllByTestId('popular-preview')
+    expect(cards).toHaveLength(3)
+    // The same width for each card, and the same fixed parts in the same order: media 200px, author, two caption lines, topic.
+    for (const c of cards) {
+      expect(c.className).toMatch(/\bw-\[236px\]/)
+      expect(within(c).getByTestId('preview-media').className).toMatch(/\bh-\[200px\]/)
+      const footer = within(c).getByTestId('preview-footer')
+      expect([...footer.children].map((el) => el.getAttribute('data-testid') ?? 'author')).toEqual(['author', 'preview-caption', 'preview-topic'])
+      expect(within(c).getByTestId('preview-caption').className).toMatch(/line-clamp-2.*h-9/)
+      expect(within(c).getByTestId('preview-topic').className).toMatch(/h-\[18px\]/)
+    }
+    // A text post's words are in its panel, so its caption line is empty; a photo without a caption too; a caption is cut at two lines.
+    expect(within(cards[0]).getByTestId('preview-caption').textContent).toBe('')
+    expect(within(cards[1]).getByTestId('preview-caption').textContent).toBe('')
+    expect(within(cards[2]).getByTestId('preview-caption').textContent).toMatch(/^A long caption/)
+    // Rows: no visible scrollbar, focusable for the keyboard, inside the 12px page gutter; the page itself never scrolls sideways.
+    for (const row of screen.getAllByTestId('discover-row')) {
+      expect(row.className).toMatch(/\bno-scrollbar\b/)
+      expect(row.className).toMatch(/-mx-3\b.*px-3\b/)
+      expect(row.getAttribute('tabindex')).toBe('0')
+    }
+    expect(screen.getByTestId('discover13').className).toMatch(/overflow-x-clip/)
+  })
+
   it('a topic page lists its posts, says where it belongs and adds it to My Interests', async () => {
     const { t, saved } = topicsApi()
     renderAt('/app/topics/int.food/top.recipes', makeApi({ ux13Discover: true, ux13MyInterests: true }, { ux13Topics: t }).api)

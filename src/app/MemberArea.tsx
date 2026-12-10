@@ -759,7 +759,7 @@ function MemberLayout() {
                   {BRAND.wordmark}
                 </span>
               </Link>
-              {/* SP-UX-002 v1.3 (ux13_layout, decision 3): Help Shape Splitpost and Create; Insights and Settings are in the owner area. */}
+              {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
               {ux.layout ? (
                 <HeaderActions />
               ) : (

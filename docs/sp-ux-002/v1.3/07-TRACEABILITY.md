@@ -13,8 +13,8 @@ Every criterion must be met, with evidence linked in the [implementation registe
 | 3.1 Unified Home feed and order | 1 | S5 (S3 for header and strip) | 3 | AC-3.1-1 to 6 |
 | 3.2 Distribution protection | 1 | S1, S5 | Groundwork, 3 | AC-3.2-1 to 7 |
 | 3.3 Clique strip | | S3 | 1 | AC-3.3-1 to 2 |
-| 3.4 Home header | 3, 4 | S3 | 1 | AC-3.4-1 to 3 |
-| 3.5 Discover | 3 (duplication review) | S4 | 2 | AC-3.5-1 to 4 |
+| 3.4 Home header | 3, 4, FA-04 | S3 | 1 | AC-3.4-1 to 3 |
+| 3.5 Discover | 3 (duplication review), FA-02, FA-03 | S4 | 2 | AC-3.5-1 to 6 |
 | 4.1 Universal composer | 5 | S4 | 2 | AC-4.1-1 to 4 |
 | 4.2 Post layout | 2 | S2 | 1 | AC-4.2-1 to 2 |
 | 4.3 Share and Save | 2 | S2 (reuse) | 1 | AC-4.3-1 |
@@ -22,7 +22,7 @@ Every criterion must be met, with evidence linked in the [implementation registe
 | 4.5 Reusable post component | | S2 | 1 | AC-4.5-1 to 2 |
 | 4.6 Topic tags | 5, 6 | S1, S2, S4 | 1 (tags), 2 (three topics) | AC-4.6-1 to 4 |
 | 5 Content taxonomy | 7 | S1, S4 | 2 | AC-5-1 to 4 |
-| 6 Profile | 3 | S3 | 1 | AC-6-1 to 4 |
+| 6 Profile | 3, FA-01 | S3 | 1 | AC-6-1 to 5 |
 | 7.1 Quick Feedback | 4 | S1, S6 | 1 | AC-7.1-1 to 4 |
 | 7.2 Feedback recognition | 8 | S1, S6 | 4 | AC-7.2-1 to 7 |
 | 7.3 Community Champions | 9, P1 | S7 | 4 | AC-7.3-1 to 6, AC-7.3-P1 to P7 |
@@ -75,13 +75,15 @@ Every requirement section of SP-UX-002 v1.3 (2.1 to 10) appears above, and every
 
 ### 3.4 Home header
 
-* **AC-3.4-1** (V): the header holds Help Shape Splitpost and Create only, on phones and desktop (`m01`, `d01`).
-* **AC-3.4-2** (V, E2E): Insights and Settings are in the owner area of your own profile (`m04`, `d04`), and the primary navigation is unchanged.
+* **AC-3.4-1** (V, E2E): *Revised by FA-04, Dec 10, 2026.* The header holds the Splitpost logo and wordmark on the left and Insights, Help Shape Splitpost and Settings icons on the right, each a 40 px target with the same icon size, on phones and desktop; no Create in the header (Create is in the bottom navigation). Originally: Help Shape Splitpost and Create only (`m01`, `d01`).
+* **AC-3.4-2** (V, E2E): *Revised by FA-01, Dec 10, 2026.* Your own profile has no owner area; Saved posts is in an owner-only three-dot menu beside Edit profile (never on someone else's profile), My Interests is reached from Settings and Discover, and the primary navigation is unchanged. Originally: Insights and Settings in the owner area (`m04`, `d04`).
 * **AC-3.4-3** (E2E): the test asserting no header feedback link is replaced by one asserting it is present (reversal R1).
 
 ### 3.5 Discover
 
 * **AC-3.5-1** (V): horizontal sections Explore Topics, Popular Posts and Creators to Discover, each with See All, and none clipped (`m03`, `d03`).
+* **AC-3.5-5** (V, E2E): *FA-02, Dec 10, 2026.* Every Popular Posts preview is the same width and height whatever it holds (text, photo, video, no caption); media one fixed size, cropped proportionally; creator row, two-line caption and topic in fixed places. Home post cards unchanged.
+* **AC-3.5-6** (V, E2E): *FA-03, Dec 10, 2026.* Discover carousels show no horizontal scrollbar, still scroll by swipe, wheel, keyboard (focusable row, arrow keys) and desktop arrow buttons, and the page never scrolls sideways.
 * **AC-3.5-2** (E2E): one search across creators, topics and posts.
 * **AC-3.5-3** (V): on desktop Discover and the creators See All page, the right rail doesn't show Creators to Discover; it does on Home (`d03`, `d01`).
 * **AC-3.5-4** (E2E): See All pages keep their filters on Back.
@@ -133,6 +135,7 @@ Every requirement section of SP-UX-002 v1.3 (2.1 to 10) appears above, and every
 * **AC-6-2** (V): a circular picture (108 px) embedded within the cover edge.
 * **AC-6-3** (V): Posts and Reposts are the only public content tabs.
 * **AC-6-4** (V): biography, creator information and Followers, Following and Posts are visible. No Connection Score, earnings or private interests.
+* **AC-6-5** (V, E2E): *FA-01, Dec 10, 2026.* No "Only you can see this" panel and no "Add profile picture" button on your own profile; the camera icons on the picture and cover and Edit profile stay.
 
 ### 7.1 Quick Feedback
 
