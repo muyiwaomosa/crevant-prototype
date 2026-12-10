@@ -520,6 +520,8 @@ async function established(browser, vp) {
       const panel = await page.getByText('Only you can see this', { exact: true }).count()
       const addPicture = await page.getByTestId('profile-add-picture').count()
       const camera = await page.getByTestId('profile-picture-camera').count()
+      // The tabs appear once the reposts list has loaded: wait for them before counting.
+      await visible(page.getByTestId('profile-tabs'), TIMEOUT)
       const tabs = (await page.getByRole('tab', { name: 'Posts' }).count()) > 0 && (await page.getByRole('tab', { name: 'Reposts' }).count()) > 0
       await page.getByRole('button', { name: 'More options for your profile' }).click()
       const saved = page.getByTestId('profile-owner-saved')
