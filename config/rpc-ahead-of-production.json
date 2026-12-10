@@ -5,6 +5,34 @@
       "migration": "20270126100000_ux13_home_measurement.sql",
       "note": "SP-UX-002 v1.3 S1 part 2 (Home coverage measurement). homeFeed falls back to app_home_feed_page, unchanged, when it is missing. Tests: src/app/api.test.ts 'Home, one entry per original post'."
     },
+    "app_discover_creators": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.discoverCreators returns null when missing: Creators to Discover falls back to the People cards (app_discover_people_cards) without the New creator badge or filters. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_topic_catalog": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover / ux13_my_interests (off). ux13Topics.topicCatalog returns null when missing: My Interests says it is not available yet, Discover shows no topic tiles and the topic pages say the topic is not available. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_my_interests": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). ux13Topics.myInterests returns null when missing: My Interests says it is not available yet and topic pages show no Add to My Interests. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_set_my_interests": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). Called only from My Interests and the topic pages, which offer it only after app_my_interests answered; throws not_available when missing. Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_topic_posts": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.topicPosts returns null when missing (the topic page shows its empty state). Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_popular_posts": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.popularPosts returns null when missing (Popular Posts shows nothing). Tests: src/app/api/ux13Topics.test.ts."
+    },
+    "app_search_all": {
+      "migration": "20270126300000_ux13_topics_interests.sql",
+      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.searchAll returns null when missing (the search says No results). Tests: src/app/api/ux13Topics.test.ts."
+    },
     "app_post_topics": {
       "migration": "20270126000000_ux13_groundwork.sql",
       "note": "SP-UX-002 v1.3 S1, behind ux13_post_layout (off). postTopics returns {} when missing, so posts show no tags. Tests: src/app/api.postTopics.test.ts."

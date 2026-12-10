@@ -9,6 +9,7 @@ import { useAppApi, useMaybeMyProfile } from './AppApiContext'
 import { useLoad } from './components'
 import { PickChip } from './memberSetup'
 import { usePreferencesFlow } from './makeYours'
+import { useFeaturesState } from './onboarding'
 import { INTRODUCTION } from './preferencesModel'
 
 /**
@@ -211,12 +212,14 @@ export function TuneDiscoverPrompt() {
   // Outside the members area (no profile) nothing is asked.
   const profile = useMaybeMyProfile()?.profile ?? { id: '' }
   const flow = usePreferencesFlow()
+  // SP-UX-002 v1.3 S4: while ux13_my_interests is on, My Interests takes the place of Tune For you.
+  const myInterests = useFeaturesState()?.ux13MyInterests === true
   const [visits, setVisits] = useState(0)
   const [closed, setClosed] = useState(() => promptPutOff('tune', profile.id))
   useEffect(() => {
     if (profile.id) setVisits(countVisit(profile.id))
   }, [profile.id])
-  const eligible = !!flow && !!profile.id && visits >= TUNE_AFTER_VISITS && !closed
+  const eligible = !myInterests && !!flow && !!profile.id && visits >= TUNE_AFTER_VISITS && !closed
   const state = useLoad(async () => {
     const prefs = api.memberPreferences
     if (!eligible || !prefs) return false
