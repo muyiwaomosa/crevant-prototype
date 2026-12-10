@@ -110,7 +110,8 @@ reset role;
 update public.profiles set username = 'tx03_' || right(id::text, 2), display_name = 'Taxonomy Tester ' || right(id::text, 2)
 where id in (select pg_temp.u(n) from unnest(array['01', '02', '03']) n);
 update ops.member_launch_settings set founder_user_id = pg_temp.u('01') where id;
-select ops.set_external_access('tx03-test', true, 'APPROVE EXTERNAL MEMBER ACCESS');
+-- The member launch gate starts closed; open it the way every local test does (throwaway databases only).
+\i supabase/tests-local/005_launch_gate_open_for_tests.sql
 select ops.grant_member_access(pg_temp.u('01'), 'founder', 'tx03-test');
 select ops.grant_member_access(pg_temp.u(n), 'fan', 'tx03-test') from unnest(array['02', '03']) n;
 insert into ops.age_attestations (user_id, wording_version, source)
