@@ -642,16 +642,19 @@ describe('S4 follow-up', () => {
 
   it('the desktop rail on Discover has the My Interests card with the member\'s interests', async () => {
     const { t } = topicsApi({ available: true, nodes: [{ id: 'top.recipes', consented: false }], suggestionsOn: true })
-    renderAt('/app/discover', makeApi({ ux13Discover: true, ux13MyInterests: true }, { ux13Topics: t }).api)
+    renderAt('/app/discover', makeApi({ ux13Discover: true, ux13MyInterests: true, ux13Layout: true }, { ux13Topics: t }).api)
     const card = await screen.findByTestId('side-my-interests')
     expect(await within(card).findByText('Recipes')).toBeTruthy()
     expect(within(card).getByRole('link', { name: 'Personalize your feed' }).getAttribute('href')).toBe('/app/interests')
   })
 
-  it('Home (baseline m09, d01): the welcome line links to My Interests, and the desktop rail has the My Interests card; off, neither', async () => {
+  it('Home and Profile (baseline m09, d01, d04): the welcome line links to My Interests, and the desktop rail has the My Interests card; off, neither', async () => {
     const { t } = topicsApi({ available: true, nodes: [{ id: 'top.recipes', consented: false }], suggestionsOn: true })
     const picked = { ...post('s1', 'Picked from your interests'), suggestion: { reason: 'interest', label: 'Suggested for you · based on your interests', topic: 'top.recipes', divider: 'Picked for you' } } as Post
-    renderAt('/app', makeApi({ ux13MyInterests: true }, { ux13Topics: t, homeFeed: async () => [picked] }).api)
+    renderAt('/app/profile', makeApi({ ux13MyInterests: true, ux13Layout: true }, { ux13Topics: t }).api)
+    expect(await within(await screen.findByTestId('side-my-interests')).findByText('Recipes')).toBeTruthy()
+    cleanup()
+    renderAt('/app', makeApi({ ux13MyInterests: true, ux13Layout: true }, { ux13Topics: t, homeFeed: async () => [picked] }).api)
     const welcome = await screen.findByTestId('home-suggestions-welcome')
     expect(within(welcome).getByRole('link', { name: 'Personalize your feed' }).getAttribute('href')).toBe('/app/interests')
     const card = await screen.findByTestId('side-my-interests')

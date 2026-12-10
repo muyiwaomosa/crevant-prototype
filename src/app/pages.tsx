@@ -27,7 +27,7 @@ import { ReportButton, useModeration } from './moderation'
 import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
-import { HomeInterestsRailCard, useUx13Discover } from './discover13'
+import { useUx13Discover } from './discover13'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { SupportButton } from './relationships'
@@ -278,13 +278,12 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
     : visible.some((p) => !p.suggestion)
       ? 'Follow a few more creators and Home will fill with their posts first.'
       : 'Welcome to Splitpost. Until you follow people, Home shows labelled posts picked from your interests and what’s popular. Follow anyone you like and their posts come first.'
-  // SP-UX-002 v1.3 (baseline m09, d01): the way into My Interests, in the welcome line and on the desktop rail.
+  // SP-UX-002 v1.3 (baseline m09): the way into My Interests, in the welcome line.
   const { myInterests } = useUx13Discover()
   // Only to choose the right empty state: new member, or following people who haven't posted yet.
   const me = useLoad(async () => (visible && visible.length === 0 ? api.me() : null), [api, visible?.length === 0])
   return (
     <>
-      <HomeInterestsRailCard />
       {withComposer && (
         <Card className="mb-4 p-4 sm:p-5">
           <PostComposer
