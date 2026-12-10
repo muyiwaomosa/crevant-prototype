@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
+import { createPortal } from 'react-dom'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Clock, Eye, Info, Lock, RefreshCw } from 'lucide-react'
-import { Skeleton, buttonClass, cardClass } from '../components/ui'
+import { Sheet, Skeleton, buttonClass, cardClass } from '../components/ui'
 import type { AudienceInsights, Post, PostInsightsDetail, VideoAttention } from './api'
 import { useAppApi } from './AppApiContext'
 import { messageFor } from './api'
 import { actionClass } from './content'
 import { MeterRows, Ring, SplitBar, TimelineBars } from './insightCharts'
 import { NavBack } from './navigation'
+import { usePostLayout } from './postTopics'
 
 /**
  * Post Insights (SP-UX-001 UX-06, extended by UX-24 Phase 1): aggregate
@@ -170,6 +172,8 @@ const pillClass: Record<Exclude<ViewsPlacement, 'bar'>, string> = {
  */
 export function PostViewsButton({ post, placement = 'bar' }: { post: Post; placement?: ViewsPlacement }) {
   const { count, available } = useViewerCount(post.id)
+  const layout = usePostLayout()
+  const [sheetOpen, setSheetOpen] = useState(false)
   const inPreview = placement === 'preview' || placement === 'preview-text'
   const [card] = useCardInsights(post, post.isMine && !inPreview && available === false)
   const pill = placement === 'bar' ? null : pillClass[placement]
@@ -178,6 +182,34 @@ export function PostViewsButton({ post, placement = 'bar' }: { post: Post; place
     const fallback = available === false && card && !card.suppressed && card.uniqueViewers !== null ? card.uniqueViewers : null
     const n = available === false ? fallback : (count ?? null)
     if (available === false && !card) return null
+    if (layout) {
+      // SP-UX-002 v1.3 journey 10 (approved prototype, "Views on your post"):
+      // the eye on your own post first explains what the public number means,
+      // and the sheet's Open Insights goes on to Post insights.
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={n === null ? 'Views on your post: what this number means' : undefined}
+            title="Views on your post"
+            className={pill ? clsx(pill, 'pointer-events-auto hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300') : clsx(actionClass, 'ml-auto tabular-nums')}
+            data-testid="post-views"
+            data-placement={pill ? placement : undefined}
+          >
+            {eye}
+            {n !== null && (
+              <>
+                <span aria-hidden="true">{compactCount(n)}</span>
+                <span className="sr-only">{`${viewersLabel(n)}, what this number means`}</span>
+              </>
+            )}
+          </button>
+          <ViewsSheet open={sheetOpen} onClose={() => setSheetOpen(false)} postId={post.id} viewers={n} />
+        </>
+      )
+    }
     return (
       <Link
         to={postInsightsPath(post.id)}
@@ -209,6 +241,50 @@ export function PostViewsButton({ post, placement = 'bar' }: { post: Post; place
       <span aria-hidden="true">{compactCount(count)}</span>
       <span className="sr-only">{viewersLabel(count)}</span>
     </span>
+  )
+}
+
+export const VIEWS_EXPLAINED_PUBLIC = 'Everyone sees this number. It counts each member once, and never shows who viewed.'
+export const VIEWS_EXPLAINED_QUALIFIED =
+  "Qualified views, the ones that can earn Connection Points, are counted separately under stricter rules. They aren't shown here."
+export const FEWER_THAN_THRESHOLD = 'Fewer than 5 viewers so far'
+
+/**
+ * "Views on your post" (SP-UX-002 v1.3 journey 10, approved prototype): the
+ * public number in large type, or, below the 5-viewer threshold, a line saying
+ * so (never 0 or a smaller number); what the number means; and Open Insights.
+ */
+function ViewsSheet({ open, onClose, postId, viewers }: { open: boolean; onClose: () => void; postId: string; viewers: number | null }) {
+  if (!open) return null
+  // Portalled: the eye sits in the media's overlay (pointer-events-none, inside the card), and the sheet must not inherit that.
+  return createPortal(
+    <Sheet open={open} onClose={onClose} title="Views on your post" testId="views-sheet">
+      <div className="flex flex-col gap-2.5">
+        {viewers !== null ? (
+          <p className="font-display text-display font-extrabold leading-none tabular-nums text-brand-900" data-testid="views-sheet-count">
+            {fmtCount(viewers)}
+            <span className="sr-only">{` ${viewers === 1 ? 'viewer' : 'viewers'}`}</span>
+          </p>
+        ) : (
+          <p className="text-body font-semibold text-ink-900" data-testid="views-sheet-count">
+            {FEWER_THAN_THRESHOLD}
+          </p>
+        )}
+        <div className="flex flex-col gap-2.5 text-sm leading-normal text-ink-700" data-testid="views-explained">
+          <p>{VIEWS_EXPLAINED_PUBLIC}</p>
+          <p>{VIEWS_EXPLAINED_QUALIFIED}</p>
+        </div>
+        <Link
+          to={postInsightsPath(postId)}
+          onClick={onClose}
+          className="mt-1 flex min-h-11 items-center justify-center rounded-full border border-brand-200 bg-card text-sm font-semibold text-brand-600 hover:bg-brand-50"
+          data-testid="views-sheet-insights"
+        >
+          Open Insights
+        </Link>
+      </div>
+    </Sheet>,
+    document.body,
   )
 }
 
