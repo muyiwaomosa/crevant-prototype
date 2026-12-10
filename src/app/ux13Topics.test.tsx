@@ -267,6 +267,60 @@ describe('My Interests (ux13_my_interests)', () => {
     await waitFor(() => expect(saved.at(-1)).toMatchObject({ nodes: ['top.prayer'], consent: true }), { timeout: 2000 })
   })
 
+  describe('a retired topic the member still holds (founder decision, 10 December 2026)', () => {
+    const held = (): MyInterests => ({
+      available: true,
+      nodes: [
+        { id: 'top.african', consented: false },
+        { id: 'top.old', consented: false, retired: { label: 'Old cooking', interest: 'int.food', replacedBy: ['top.recipes', 'top.gone'] } },
+      ],
+      suggestionsOn: true,
+    })
+
+    it('stays selected, marked No longer offered with its replacement, and an unrelated change keeps it', async () => {
+      const { t, saved } = topicsApi(held())
+      renderAt('/app/interests', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)
+      expect(await screen.findByText('Selected · 2')).toBeTruthy()
+      const chip = screen.getByRole('button', { name: 'Remove Old cooking' })
+      expect(chip.textContent).toContain('No longer offered')
+      const note = screen.getByTestId('interest-retired')
+      expect(note.textContent).toContain('Old cooking is no longer offered. It stays in your interests until you remove it, or choose its replacement:')
+      expect(within(note).getByRole('button', { name: 'Replace Old cooking with Recipes' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('switch', { name: 'Suggested posts on Home' }))
+      await waitFor(() => expect(saved.at(-1)).toMatchObject({ nodes: ['top.african', 'top.old'], suggestionsOn: false }), { timeout: 2000 })
+      fireEvent.click(screen.getByRole('button', { name: 'Remove African cuisine' }))
+      await waitFor(() => expect(saved.at(-1)?.nodes).toEqual(['top.old']), { timeout: 2000 })
+    })
+
+    it('the member removes it deliberately with a tap', async () => {
+      const { t, saved } = topicsApi(held())
+      renderAt('/app/interests', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Old cooking' }))
+      expect(screen.getByText('Selected · 1')).toBeTruthy()
+      expect(screen.queryByTestId('interest-retired')).toBeNull()
+      await waitFor(() => expect(saved.at(-1)?.nodes).toEqual(['top.african']), { timeout: 2000 })
+    })
+
+    it('picking its replacement replaces it', async () => {
+      const { t, saved } = topicsApi(held())
+      renderAt('/app/interests', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace Old cooking with Recipes' }))
+      expect(screen.queryByRole('button', { name: 'Remove Old cooking' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Remove Recipes' })).toBeTruthy()
+      await waitFor(() => expect(saved.at(-1)?.nodes).toEqual(['top.african', 'top.recipes']), { timeout: 2000 })
+    })
+
+    it('picking its replacement elsewhere keeps it; choosing All of its category anew replaces it', async () => {
+      const { t, saved } = topicsApi(held())
+      renderAt('/app/interests', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)
+      fireEvent.click(await screen.findByRole('button', { name: /Food & cooking/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Recipes' }))
+      await waitFor(() => expect(saved.at(-1)?.nodes).toEqual(['top.african', 'top.old', 'top.recipes']), { timeout: 2000 })
+      fireEvent.click(screen.getByRole('button', { name: 'All of Food & cooking' }))
+      await waitFor(() => expect(saved.at(-1)?.nodes).toEqual(['int.food']), { timeout: 2000 })
+    })
+  })
+
   it('the Suggested posts on Home switch is saved', async () => {
     const { t, saved } = topicsApi()
     renderAt('/app/interests', makeApi({ ux13MyInterests: true }, { ux13Topics: t }).api)

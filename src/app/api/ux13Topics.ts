@@ -13,8 +13,13 @@ export type CatalogTopic = { id: string; label: string; sensitivity: Sensitivity
 export type CatalogInterest = CatalogTopic & { description: string | null; legacySlug: string | null; topics: CatalogTopic[] }
 export type TopicCatalog = { available: boolean; interests: CatalogInterest[] }
 
+/**
+ * A pick that can no longer be chosen (such as a deprecated topic) but the member still holds: kept until they remove
+ * or replace it. label, its interest's id and the ids that replace it (those that can be chosen), from the server.
+ */
+export type RetiredPick = { label: string; interest: string | null; replacedBy: string[] }
 /** The member's own picks: interest ids ("All of") and topic ids; consented is false for a pick no consent covers. */
-export type MyInterests = { available: boolean; nodes: Array<{ id: string; consented: boolean }>; suggestionsOn: boolean }
+export type MyInterests = { available: boolean; nodes: Array<{ id: string; consented: boolean; retired?: RetiredPick }>; suggestionsOn: boolean }
 
 export type SearchCreator = { id: string; username: string; displayName: string; followedByMe: boolean; inMyClique: boolean }
 export type SearchTopic = { id: string; kind: 'interest' | 'topic'; label: string; interest: string; interestLabel: string }
@@ -78,7 +83,11 @@ export function toMyInterests(data: unknown): MyInterests {
   const nodes = list(d.nodes)
     .map((x) => obj(x))
     .filter((x) => typeof x.id === 'string')
-    .map((x) => ({ id: x.id as string, consented: x.consented === true }))
+    .map((x) => ({
+      id: x.id as string,
+      consented: x.consented === true,
+      ...(x.retired === true ? { retired: { label: str(x.label) ?? (x.id as string), interest: str(x.interest), replacedBy: strings(x.replaced_by) } } : {}),
+    }))
   return { available: d.available === true, nodes, suggestionsOn: d.suggestions_on !== false }
 }
 

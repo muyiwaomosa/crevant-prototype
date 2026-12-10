@@ -8,11 +8,14 @@
 #     active (3 deprecated), every parent, merge and mapping resolving inside the version;
 #   * AC-5-2: every tx-0.2 node id is kept; no post, post label, member interest or legacy member topic row is
 #     rewritten; the 3 deprecated topics keep their labelled posts (their topic pages still list them) and are
-#     refused for a new label or interest, while their replacements are accepted;
+#     refused for a new label, while their replacements are accepted; a member who already holds one keeps it
+#     (founder decision, 10 December 2026): it reads back marked retired with its replacements, a save of an
+#     unrelated change keeps it, a deprecated topic they do not hold is refused, and leaving it out of a save removes it;
 #   * AC-5-3: search finds topics by synonym: "soccer" finds Football (Soccer), "motivation" finds Mindset & resilience;
 #   * AC-5-4: the founder rollback (scripts/db/taxonomy-rollback-to-tx02.sql) re-activates the stored tx-0.2 and
 #     retires tx-0.3 without touching a label, interest or post; members' tx-0.2 interests read back; the stored tx-0.3
-#     is re-activated afterwards (scripts/db/taxonomy-roll-forward-to-tx03.sql), and the tx-0.3-only interests show again.
+#     is re-activated afterwards (scripts/db/taxonomy-roll-forward-to-tx03.sql), and the tx-0.3-only interests show again;
+#     a save while tx-0.2 is active keeps a tx-0.3-only interest, and the held deprecated topic is still held after both.
 # Run by scripts/db/test.sh after the tx-0.2 tests. Skipped before 20270126300000 or when the seeds are absent.
 set -euo pipefail
 : "${DATABASE_URL:?Set DATABASE_URL to the throwaway test database}"
@@ -201,15 +204,28 @@ begin
   perform pg_temp.ok(pg_temp.err(pg_temp.labels('02', 'a5', array['top.spiritual_practices'])) ~ 'invalid_label', 'a deprecated topic is refused for a new label (3)');
   perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['top.photography_crafts'])) ~ 'invalid_interest', 'a deprecated topic is refused as a new interest');
   perform pg_temp.ok(pg_temp.err(pg_temp.labels('02', 'a5', array['top.marketing'])) is null, 'its replacement is accepted for a new label');
-  -- A save is the whole selection, so one that still holds a deprecated topic is refused too (the app sends only catalog ids).
-  perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['top.sales_marketing', 'top.spiritual_practices', 'int.food', 'top.football'])) ~ 'invalid_interest',
-                     'a save that still holds a deprecated topic is refused');
+  -- Founder decision (10 December 2026): a deprecated topic the member already holds is kept until they remove or
+  -- replace it; it reads back marked retired with its replacements; one they do not hold cannot be chosen.
+  perform pg_temp.ok((select x -> 'replaced_by' from jsonb_array_elements(pg_temp.q('03', 'select public.app_my_interests()') -> 'nodes') x
+                      where x ->> 'id' = 'top.sales_marketing' and (x ->> 'retired')::boolean and x ->> 'label' = 'Sales & marketing')
+                     = '["top.marketing", "top.sales"]'::jsonb, 'a held deprecated topic reads back marked retired, with its replacements');
+  perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['top.sales_marketing', 'top.spiritual_practices', 'int.food', 'top.football'])) is null
+                     and pg_temp.my_interests('03') = array['int.food', 'top.football', 'top.sales_marketing', 'top.spiritual_practices'],
+                     'a save of an unrelated change keeps the held deprecated topics');
+  perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['top.sales_marketing', 'top.spiritual_practices', 'int.food', 'top.football', 'top.photography_crafts'])) ~ 'invalid_interest'
+                     and pg_temp.my_interests('03') = array['int.food', 'top.football', 'top.sales_marketing', 'top.spiritual_practices'],
+                     'adding a deprecated topic the member does not hold is refused, nothing changes');
+  perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['top.sales_marketing', 'int.food', 'top.football', 'top.prayer'])) is null
+                     and pg_temp.my_interests('03') = array['int.food', 'top.football', 'top.prayer', 'top.sales_marketing'],
+                     'deliberately replacing a deprecated topic (Prayer for Prayer, study & reflection) removes it');
+  perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['top.sales_marketing', 'int.food', 'top.football', 'top.prayer', 'top.spiritual_practices'])) ~ 'invalid_interest',
+                     'once removed, a deprecated topic cannot be chosen again');
   perform pg_temp.ok(pg_temp.err(pg_temp.interests('02', array['top.football'])) is null, 'a new tx-0.3 topic is accepted as an interest');
   -- AC-5-3: synonyms in search.
   perform pg_temp.ok('top.football' = any (pg_temp.search_ids('03', 'soccer')), '"soccer" finds Football (Soccer)');
   perform pg_temp.ok('top.mindset_resilience' = any (pg_temp.search_ids('03', 'motivation')), '"motivation" finds Mindset & resilience');
   perform pg_temp.ok(not ('top.sales_marketing' = any (pg_temp.search_ids('03', 'selling'))), 'search never offers a deprecated topic');
-  raise notice 'PASS: taxonomy tx-0.3 (AC-5-1 to 5-3): loads through the loader as 22 interests, 257 topic records, 254 selectable, every relation resolved; keeps every tx-0.2 id; rewrites no post, label or interest; deprecated topics keep their posts and are refused for new labels and interests; "soccer" and "motivation" find their topics';
+  raise notice 'PASS: taxonomy tx-0.3 (AC-5-1 to 5-3): loads through the loader as 22 interests, 257 topic records, 254 selectable, every relation resolved; keeps every tx-0.2 id; rewrites no post, label or interest; deprecated topics keep their posts and are refused for new labels and new interests, while a member who already holds one keeps it until they remove or replace it; "soccer" and "motivation" find their topics';
 end $$;
 
 -- AC-5-4: the founder rollback, then roll forward.
@@ -221,6 +237,7 @@ do $$
 declare
   v2 bigint := (select max(id) from taxonomy.versions where release = 'tx-0.2');
   v3 bigint := (select max(id) from taxonomy.versions where release = 'tx-0.3');
+  r jsonb;
 begin
   perform pg_temp.ok(taxonomy.active_version() = v2, 'rollback: tx-0.2 is active again');
   perform pg_temp.ok((select status from taxonomy.versions where id = v3) = 'retired', 'rollback: tx-0.3 is retired, still stored');
@@ -229,10 +246,17 @@ begin
   perform pg_temp.ok(pg_temp.unchanged('before02'), 'rollback rewrites no post, post label, member interest or legacy topic');
   perform pg_temp.ok((select count(*) from intel.post_labels where post_id = pg_temp.u('a5') and node_id = 'top.marketing') = 1,
                      'rollback: a label naming a tx-0.3-only topic keeps its id');
-  perform pg_temp.ok(pg_temp.my_interests('03') = array['int.food', 'top.sales_marketing', 'top.spiritual_practices'],
+  perform pg_temp.ok(pg_temp.my_interests('03') = array['int.food', 'top.sales_marketing'],
                      'rollback: the member''s tx-0.2 interests read back');
   perform pg_temp.ok(pg_temp.my_interests('02') = '{}' and exists (select 1 from social.member_interest_nodes where member_id = pg_temp.u('02') and node_id = 'top.football'),
                      'rollback: an interest in a tx-0.3-only topic is kept, not shown under tx-0.2');
+  -- A save under tx-0.2 keeps the tx-0.3-only interests the member cannot see (they cannot remove them deliberately).
+  r := pg_temp.interests('03', array['int.food', 'top.sales_marketing', 'int.music']);
+  perform pg_temp.ok(pg_temp.err(r) is null
+                     and pg_temp.my_interests('03') = array['int.food', 'int.music', 'top.sales_marketing']
+                     and (select array_agg(node_id order by node_id) from social.member_interest_nodes where member_id = pg_temp.u('03'))
+                         = array['int.food', 'int.music', 'top.football', 'top.prayer', 'top.sales_marketing'],
+                     'rollback: a save under tx-0.2 keeps the tx-0.3-only interests: ' || r::text);
   perform pg_temp.ok(pg_temp.u('a1') = any (pg_temp.page_ids('03', 'top.sales_marketing')), 'rollback: tx-0.2 topic pages list their posts');
   perform pg_temp.ok(pg_temp.err(pg_temp.labels('02', 'a5', array['top.sales_marketing'])) is null, 'rollback: tx-0.2 topics can be chosen again');
   perform pg_temp.ok(pg_temp.err(pg_temp.labels('02', 'a5', array['top.marketing'])) ~ 'invalid_label', 'rollback: tx-0.3-only topics cannot be chosen');
@@ -267,8 +291,15 @@ begin
   perform pg_temp.ok((select count(*) from intel.post_labels where post_id = pg_temp.u('a1') and node_id = 'top.sales_marketing') = 1,
                      'roll forward: earlier labels are still there');
   perform pg_temp.ok(pg_temp.my_interests('02') = array['top.football'], 'roll forward: the tx-0.3-only interest shows again');
-  perform pg_temp.ok(pg_temp.my_interests('03') = array['int.food', 'top.sales_marketing', 'top.spiritual_practices'], 'roll forward: the tx-0.2 interests still read back');
-  raise notice 'PASS: taxonomy tx-0.3 rollback (AC-5-4): the founder rollback re-activates the stored tx-0.2 and retires tx-0.3, recorded, refused when tx-0.3 is not active; no post, label, interest or legacy topic is rewritten; members'' tx-0.2 interests and topic pages read back; the stored tx-0.3 is re-activated afterwards';
+  perform pg_temp.ok(pg_temp.my_interests('03') = array['int.food', 'int.music', 'top.football', 'top.prayer', 'top.sales_marketing'],
+                     'roll forward: every interest reads back, the held deprecated topic included');
+  perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['int.food', 'top.football', 'top.prayer', 'top.sales_marketing'])) is null
+                     and pg_temp.my_interests('03') = array['int.food', 'top.football', 'top.prayer', 'top.sales_marketing'],
+                     'roll forward: a save of an unrelated change still keeps the held deprecated topic');
+  perform pg_temp.ok(pg_temp.err(pg_temp.interests('03', array['int.food', 'top.football', 'top.prayer'])) is null
+                     and pg_temp.my_interests('03') = array['int.food', 'top.football', 'top.prayer'],
+                     'roll forward: leaving it out of a save removes it deliberately');
+  raise notice 'PASS: taxonomy tx-0.3 rollback (AC-5-4): the founder rollback re-activates the stored tx-0.2 and retires tx-0.3, recorded, refused when tx-0.3 is not active; no post, label, interest or legacy topic is rewritten; members'' tx-0.2 interests and topic pages read back, a save under tx-0.2 keeps tx-0.3-only interests; the stored tx-0.3 is re-activated afterwards with the held deprecated topic still held until the member leaves it out';
 end $$;
 rollback;
 SQL
