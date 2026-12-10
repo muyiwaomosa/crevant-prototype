@@ -8,8 +8,9 @@
 --      through public.app_founder_set_video_cap as the founder (recorded).
 --   2. Turns video_posts on through public.app_founder_set_switch as the founder, each recorded with the
 --      reason "SP-UX-002 v1.3 Staging video regression (Dec 10, 2026)". Left alone if already on.
--- Photos are not touched: their own gates (six processing checks, egress thresholds, founder-only audience) stay as
--- they are; the photo composer check is run by the founder as the founder account (README.md, step 5).
+-- Photos are not touched: their Staging gates (six processing checks, egress thresholds, the Staging founder-only
+-- audience, which is not the Production pilot configuration) stay as they are;
+-- the Staging photo composer check is run by the founder (README.md, step 6).
 -- Spends nothing; no new infrastructure: the post-videos bucket and the post-media function are already on Staging.
 -- Undo once the hosted run has finished: 05-staging-video-check-off.sql.
 begin;
