@@ -245,13 +245,13 @@ function RowSkeleton({ label, item }: { label: string; item: string }) {
   )
 }
 
-/** The same card on Home's desktop rail (baseline d01), while ux13_my_interests is on. */
-export function HomeInterestsRailCard() {
+/** The desktop rail's My Interests card on every member page (baseline d01, d03, d04, d06), while ux13_my_interests is on. */
+export function RailInterestsCard() {
   const { myInterests } = useUx13Discover()
   return myInterests ? <MyInterestsRailCard /> : null
 }
 
-/** The desktop rail's My Interests card on Discover (baseline d03): a few of the member's interests and the way in. */
+/** The My Interests card: a few of the member's interests and the way in. */
 function MyInterestsRailCard() {
   const api = useAppApi()
   const data = useLoad(async () => {
@@ -352,7 +352,6 @@ export function Discover13Page() {
   const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 10), [api], { cacheKey: useListCacheKey(`${CACHE}:creators-row`) })
   return (
     <section aria-label="Discover" className="flex flex-col" data-testid="discover13">
-      {myInterests && <MyInterestsRailCard />}
       <div className="flex flex-col gap-3 pt-1">
         <button
           type="button"
