@@ -524,11 +524,17 @@ begin
   if (to_regprocedure('social.is_new_creator(uuid)') is null) <> (to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer, text)') is null) then
     raise exception 'FAIL: social.is_new_creator() must exist exactly when 20270126300000 is applied';
   end if;
+  -- SP-UX-002 v1.3 (20270126000000) adds the additive copy of legacy topics into member interests (caller's
+  -- privileges, like the rest). Released to member Production ahead of the held official account migrations, so it is
+  -- checked here on its own, whichever held migrations are applied.
+  if (to_regprocedure('social.member_interests_copy_legacy(bigint)') is null) <> (to_regclass('sim.recognition_awards') is null) then
+    raise exception 'FAIL: social.member_interests_copy_legacy() must exist exactly when 20270126000000 is applied';
+  end if;
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator')
+             'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
@@ -557,10 +563,7 @@ begin
           when to_regprocedure('social.set_official_bio_and_link(uuid)') is null
           then array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'shares_are_append_only']
           -- The official account's acceptance refinements (20261227000000) add the official bio and link.
-          when to_regprocedure('social.member_interests_copy_legacy(bigint)') is null
-          then array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
-          -- SP-UX-002 v1.3 (20270126000000) adds the additive copy of legacy topics into member interests.
-          else array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'member_interests_copy_legacy', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
+          else array['avatar_lock', 'avatar_rate_check', 'clique_members_guard', 'content_history_is_append_only', 'content_rate_check', 'current_access', 'current_founder', 'current_member', 'current_moderator', 'history_is_append_only', 'impersonates_official', 'is_active_supporter', 'is_member', 'is_official', 'meaningful_comment', 'mute_history_is_append_only', 'official_audience', 'official_audience_valid', 'official_id', 'official_onboarding_follow', 'post_media_json', 'post_views_are_permanent', 'rate_check', 'set_official_bio_and_link', 'shares_are_append_only']
         end) then
     raise exception 'FAIL: the social helper and trigger functions are not the approved set (found %)', n;
   end if;
