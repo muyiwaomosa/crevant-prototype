@@ -512,6 +512,9 @@ async function established(browser, vp) {
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-edit').waitFor()
       const header = page.getByTestId('member-header')
+      // Help Shape Splitpost appears once the feedback access read returns, which can be after the profile has
+      // loaded: wait for it (as for every other read here) before reading the header; still a fail if it never comes.
+      await header.getByTestId('header-feedback').waitFor({ timeout: TIMEOUT }).catch(() => {})
       const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
       const sizes = await header.locator('[data-testid="header-actions"] a').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))
       const headerOk = JSON.stringify(labels) === JSON.stringify(['Splitpost home', 'Insights', 'Help Shape Splitpost', 'Settings']) && sizes.every((w) => w === 40)
