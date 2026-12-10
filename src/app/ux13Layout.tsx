@@ -1,11 +1,11 @@
 import clsx from 'clsx'
-import { Link, useLocation } from 'react-router-dom'
-import { ChevronRight, Lock, MessageSquareHeart, Plus } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { MessageSquareHeart, Plus } from 'lucide-react'
+import { NavIcons } from './shell'
 import type { Relationship } from './api'
 import { MemberAvatar } from './components'
 import { featureFor, useFeedbackAccess } from './feedback'
 import { SAMPLE_LABEL_SUFFIX } from './sampleCreators'
-import { useFeaturesState } from './onboarding'
 
 /**
  * SP-UX-002 v1.3, stream S3 (04-TECHNICAL-IMPACT §7, decision 3; baseline
@@ -15,38 +15,42 @@ import { useFeaturesState } from './onboarding'
  */
 
 /**
- * The header's two actions, on phones and desktop: Help Shape Splitpost (the
- * feedback page; reversal R1: the one feedback entry, nothing in the rail)
- * and Create. Help Shape Splitpost appears only where feedback exists.
+ * The header's icons, on phones and desktop (FA-04, founder acceptance, Dec 10):
+ * Insights, Help Shape Splitpost (the feedback page; reversal R1: the one
+ * feedback entry, and only where feedback exists) and Settings, all the same
+ * size, as the quiet utilities of SP-UX-001 r2. Create is not here: it is in
+ * the navigation.
  */
 export function HeaderActions() {
   const { available } = useFeedbackAccess()
   const { pathname } = useLocation()
   const from = featureFor(pathname)
+  const item = ({ isActive }: { isActive: boolean }) =>
+    clsx(
+      'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
+      isActive && 'bg-white/15',
+    )
   return (
-    <div className="flex gap-2" data-testid="header-actions">
+    <div className="flex gap-0.5" data-testid="header-actions">
+      <NavLink to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" data-tour="insights" className={item}>
+        <NavIcons.insights />
+      </NavLink>
       {available && (
-        <Link
+        <NavLink
           to="/app/feedback"
           // The form records the part of the app it was opened from (a fixed name, never the address).
           state={from ? { feedbackFrom: from } : undefined}
           aria-label="Help Shape Splitpost"
           title="Help Shape Splitpost"
           data-testid="header-feedback"
-          className="grid size-10 place-items-center rounded-xl bg-white/14 text-paper transition-colors duration-150 ease-out hover:bg-white/20 focus-visible:outline-white"
+          className={item}
         >
-          <MessageSquareHeart className="size-[21px]" aria-hidden="true" />
-        </Link>
+          <MessageSquareHeart aria-hidden="true" />
+        </NavLink>
       )}
-      <Link
-        to="/app/new"
-        aria-label="Create a post"
-        title="Create a post"
-        data-testid="header-create"
-        className="grid size-10 place-items-center rounded-xl bg-paper text-brand-600 transition-colors duration-150 ease-out hover:bg-white focus-visible:outline-white"
-      >
-        <Plus className="size-[21px]" strokeWidth={2.2} aria-hidden="true" />
-      </Link>
+      <NavLink to="/app/settings" aria-label="Settings" title="Settings" data-testid="header-settings" data-tour="settings" className={item}>
+        <NavIcons.settings />
+      </NavLink>
     </div>
   )
 }
@@ -122,39 +126,6 @@ export function CliqueStrip({ clique, samples }: { clique: StripMember[]; sample
             Your Clique is the few creators you never want to miss. Add them from any profile.
           </li>
         )}
-      </ul>
-    </section>
-  )
-}
-
-/**
- * "Only you can see this" (AC-3.4-2, m04, d04): on your own profile, the
- * places only you have. Insights and Settings moved here from the header.
- */
-export function OwnerArea() {
-  // SP-UX-002 v1.3 S4: My Interests, between Insights and Settings (baseline m04, d04), while ux13_my_interests is on.
-  const interests = useFeaturesState()?.ux13MyInterests === true
-  const rows: Array<[string, string, string]> = [
-    ['/app/saved', 'Saved posts', 'owner-saved'],
-    ['/app/insights', 'Insights', 'owner-insights'],
-    ...(interests ? ([['/app/interests', 'My Interests', 'owner-interests']] as Array<[string, string, string]>) : []),
-    ['/app/settings', 'Settings', 'owner-settings'],
-  ]
-  return (
-    <section aria-labelledby="owner-area-title" className="overflow-hidden rounded-[18px] border border-ink-100 bg-white" data-testid="owner-area">
-      <h2 id="owner-area-title" className="flex items-center gap-1.5 px-3.5 pb-1 pt-2.5 text-xs font-semibold text-sp-muted">
-        <Lock className="size-[13px]" strokeWidth={2.2} aria-hidden="true" />
-        Only you can see this
-      </h2>
-      <ul>
-        {rows.map(([to, label, testId]) => (
-          <li key={to} className="border-t border-ink-100">
-            <Link to={to} className="flex min-h-[46px] items-center justify-between px-3.5 text-body font-medium text-ink-900 hover:bg-ink-50" data-testid={testId}>
-              {label}
-              <ChevronRight className="size-[18px] text-ink-500" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
       </ul>
     </section>
   )

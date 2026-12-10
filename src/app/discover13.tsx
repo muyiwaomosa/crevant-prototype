@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
 import clsx from 'clsx'
 import { discoverPeopleCardsOf, type DiscoverPersonCard, type Post } from './api'
 import type { CatalogInterest, CreatorCohort, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
@@ -196,9 +196,49 @@ function CreatorRow({ person, topic, source, onChange }: { person: { id: string;
 function Scroller({ children, label }: { children: ReactNode; label: string }) {
   // Back returns each row to where it was scrolled (ux13_navigation).
   const ref = useKeptScrollX<HTMLDivElement>(label)
+  // FA-03 (founder acceptance, Dec 10): no visible scrollbar. Swiping, a trackpad and the keyboard (the row takes focus;
+  // the arrow keys scroll it) still move it, and from 900px quiet arrows step through it for a mouse.
+  const [ends, setEnds] = useState({ start: true, end: true })
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => setEnds({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 })
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null
+    observer?.observe(el)
+    return () => {
+      el.removeEventListener('scroll', update)
+      observer?.disconnect()
+    }
+  }, [ref, children])
+  const step = (dir: 1 | -1) => {
+    const el = ref.current
+    if (el) el.scrollBy({ left: dir * Math.max(200, el.clientWidth - 80), behavior: 'smooth' })
+  }
+  const arrow = 'absolute top-1/2 z-10 hidden size-9 -translate-y-1/2 place-items-center rounded-full border border-hairline bg-card text-ink-700 shadow-card transition-opacity hover:text-ink-900 desk:grid'
   return (
-    <div ref={ref} role="group" aria-label={label} className="-mx-4 flex flex-none snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 scroll-px-4">
-      {children}
+    <div className="relative">
+      <div
+        ref={ref}
+        role="group"
+        aria-label={label}
+        tabIndex={0}
+        className="no-scrollbar -mx-3 flex flex-none snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-1 scroll-px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        data-testid="discover-row"
+      >
+        {children}
+      </div>
+      {!ends.start && (
+        <button type="button" aria-label={`Scroll ${label} back`} onClick={() => step(-1)} className={clsx(arrow, 'left-1')} data-testid="row-back">
+          <ChevronLeft className="size-[18px]" aria-hidden="true" />
+        </button>
+      )}
+      {!ends.end && (
+        <button type="button" aria-label={`Scroll ${label} forward`} onClick={() => step(1)} className={clsx(arrow, 'right-1')} data-testid="row-forward">
+          <ChevronRight className="size-[18px]" aria-hidden="true" />
+        </button>
+      )}
     </div>
   )
 }
@@ -237,7 +277,7 @@ function CreatorsSkeleton() {
 /** The same loading pattern for a Discover row, shaped like the row it stands for. */
 function RowSkeleton({ label, item }: { label: string; item: string }) {
   return (
-    <div className="-mx-4 flex flex-none gap-2.5 overflow-hidden px-4 pb-1" aria-label={label} role="status">
+    <div className="-mx-3 flex flex-none gap-2.5 overflow-hidden px-3 pb-1" aria-label={label} role="status">
       {[0, 1, 2].map((n) => (
         <div key={n} className={clsx('flex-none animate-pulse bg-ink-100', item)} />
       ))}
@@ -351,7 +391,7 @@ export function Discover13Page() {
   const popular = useLoad(async () => (await api.ux13Topics?.popularPosts(null, 10)) ?? [], [api], { cacheKey: useListCacheKey(`${CACHE}:popular-row`) })
   const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 10), [api], { cacheKey: useListCacheKey(`${CACHE}:creators-row`) })
   return (
-    <section aria-label="Discover" className="flex flex-col" data-testid="discover13">
+    <section aria-label="Discover" className="flex flex-col overflow-x-clip" data-testid="discover13">
       <div className="flex flex-col gap-3 pt-1">
         <button
           type="button"
@@ -414,7 +454,7 @@ export function Discover13Page() {
 
 function PageBar({ title, parent, children }: { title?: string; parent: string; children?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-[5] -mx-4 flex h-14 flex-none items-center gap-1 border-b border-hairline bg-paper px-2">
+    <div className="sticky top-0 z-[5] -mx-3 flex h-14 flex-none items-center gap-1 border-b border-hairline bg-paper px-2">
       <BackButton parent={parent} />
       {title && <h1 className="font-display text-wordmark font-extrabold text-brand-900">{title}</h1>}
       {children}
@@ -466,7 +506,7 @@ function AllPopular() {
   const list = useLoad(async () => (await api.ux13Topics?.popularPosts(kind, 30)) ?? [], [api, kind], { cacheKey: useListCacheKey(`${CACHE}:popular:${kind ?? 'all'}`) })
   return (
     <>
-      <div role="group" aria-label="Filter posts" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-3">
+      <div role="group" aria-label="Filter posts" className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 pt-3">
         {POPULAR_FILTERS.map(([k, label]) => (
           <button
             key={label}
@@ -513,7 +553,7 @@ function AllCreators() {
   const list = useLoad(() => loadCreators(api, cohort), [api, cohort], { cacheKey: useListCacheKey(`${CACHE}:creators:${cohort ?? 'all'}`) })
   return (
     <>
-    <div role="group" aria-label="Filter creators" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-3">
+    <div role="group" aria-label="Filter creators" className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 pt-3">
       {CREATOR_FILTERS.map(([k, label]) => (
         <button
           key={label}
@@ -729,7 +769,7 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
         {myInterests && <InterestButton interest={interest} node={node} />}
       </div>
       {!topic && interest.topics.length > 0 && (
-        <div className="-mx-4 flex flex-none gap-2 overflow-x-auto px-4 pb-1.5 pt-2">
+        <div className="no-scrollbar -mx-3 flex flex-none gap-2 overflow-x-auto px-3 pb-1.5 pt-2">
           {interest.topics.map((t) => (
             <Link key={t.id} to={`${interestPath(interest)}/${encodeURIComponent(t.id)}`} className="flex min-h-9 flex-none items-center rounded-full border border-field-edge bg-white px-3.5 text-meta font-semibold text-ink-700">
               {t.label}

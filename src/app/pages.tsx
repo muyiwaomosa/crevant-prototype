@@ -16,7 +16,8 @@ import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
 import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
-import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
+import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, OverflowMenu, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
+
 import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
 import { ProfileForm } from './MemberArea'
@@ -40,7 +41,7 @@ import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
-import { CliqueStrip, OwnerArea } from './ux13Layout'
+import { CliqueStrip } from './ux13Layout'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -997,8 +998,13 @@ function profileCounts(member: Member, ux13Layout = false): Array<[string, numbe
  * bio, the creator topics, Followers and Following, the actions, and "More
  * about me". The content tabs follow straight after. Your own profile adds
  * the camera buttons (picture and cover), "Add profile picture" while you have
- * none, and Edit profile; visitors never see an editing control.
+ * none, and Edit profile; visitors never see an editing control. With
+ * ux13_layout (FA-01): no owner panel and no "Add profile picture" button;
+ * Edit profile and an owner-only menu (Saved posts) beside the picture.
  */
+/** An item of the owner-only profile menu (FA-01), as the post menus' items. */
+const ownerMenuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
+
 function ProfileHeader({
   member,
   onChange,
@@ -1067,13 +1073,21 @@ function ProfileHeader({
           // AC-3.4-2 (m04, d04): Edit profile, an outline button, beside the picture.
           <div className="flex items-end justify-between gap-2.5">
             {picture}
-            <Link
-              to="/app/profile?edit=1"
-              className="mb-1.5 inline-flex min-h-10 items-center rounded-full border border-brand-200 bg-white px-4 text-body font-semibold text-brand-600 transition-colors hover:bg-brand-50"
-              data-testid="profile-edit"
-            >
-              Edit profile
-            </Link>
+            {/* FA-01 (founder acceptance, Dec 10): Edit profile, then a quiet owner-only menu with Saved posts. */}
+            <div className="mb-1.5 flex items-center gap-1">
+              <Link
+                to="/app/profile?edit=1"
+                className="inline-flex min-h-10 items-center rounded-full border border-brand-200 bg-white px-4 text-body font-semibold text-brand-600 transition-colors hover:bg-brand-50"
+                data-testid="profile-edit"
+              >
+                Edit profile
+              </Link>
+              <OverflowMenu label="More options for your profile" placement="below">
+                <Link to="/app/saved" className={ownerMenuItemClass} data-testid="profile-owner-saved">
+                  <Bookmark className="size-4" aria-hidden="true" /> Saved posts
+                </Link>
+              </OverflowMenu>
+            </div>
           </div>
         ) : (
           picture
@@ -1127,12 +1141,12 @@ function ProfileHeader({
             ))}
           </dl>
           {!ux.layout && <MemberConnectionPanel c={connection} name={member.displayName} />}
-          {ownLayout && <OwnerArea />}
           {/* The actions on one row: Edit profile for you; Follow, Join Clique and Share for someone else. */}
-          {/* With ux13_layout your own Edit profile is beside the picture, so only Add profile picture can remain here. */}
-          {(!ownLayout || (!official && hasPicture === false)) && (
+          {/* With ux13_layout your own profile has none here (FA-01): Edit profile and the menu sit beside the picture, and
+              the camera buttons on the picture and cover replace "Add profile picture". */}
+          {!ownLayout && (
             <div className="flex min-w-0 flex-col gap-2" data-testid="profile-actions">
-              {ownLayout ? null : member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
+              {member.isMe ? <OwnProfileActions member={member} /> : <ProfileActions member={member} onChange={onChange} />}
               {/* Founder directive B1: an explicit way in while you have no picture; gone once one is saved (the camera stays). */}
               {member.isMe && !official && hasPicture === false && (
                 <button
