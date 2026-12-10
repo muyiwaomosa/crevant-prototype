@@ -13,16 +13,28 @@ Four separate things, never merged together:
 
 ## 1. Where each stream stands
 
-| Stream | Status | Evidence |
+**Updated December 10, 2026: development complete.** All seven streams are built and integrated in one branch, an acceptance audit of every criterion in [07-TRACEABILITY.md](07-TRACEABILITY.md) was run, and every in-scope gap it found has been closed. Final suite results are recorded in [10-STAGING-READINESS.md](10-STAGING-READINESS.md) §7.
+
+| Stream | Status | Migration and test |
 |---|---|---|
-| S1 Groundwork, part 1 (switches, public topics read, interests table and copy, feedback types and statuses, award record) | **Done**, integrated | Migration 20270126000000 with rollback and rollback test (17/17); full local database suite (1,252 checks), script tests (565/565) |
-| S1 Groundwork, part 2 (coverage and reach measurement; 3-topic label function) | In progress (Claude). The 3-topic function moved into S4 | |
-| S2 Post and views | **Done**, integrated | 1,943 app tests pass on the integrated branch |
-| S3 Navigation, header, profile | **Done**, integrated | Same |
-| S4 Topics, My Interests, Discover, composer | In progress (parallel) | |
-| S5 Home recommendations | Next (Claude), on top of S1 part 2 | |
-| S6 Quick Feedback and recognition | In progress (parallel) | |
-| S7 Community Champions (with P1 privacy) | In progress (parallel) | |
+| S1 Groundwork, part 1 | Done, integrated | 20270126000000, test 790, rollback test |
+| S1 Groundwork, part 2 (Home measurement) | Done, integrated | 20270126100000, test 795, rollback test |
+| S2 Post and views | Done, integrated | App tests |
+| S3 Navigation, header, profile | Done, integrated | App tests |
+| S4 Topics, My Interests, Discover, composer | Done, integrated | 20270126300000, test 800, rollback test |
+| S5 Home recommendations | Done, integrated | 20270126600000, test 820, rollback test |
+| S6 Quick Feedback and recognition | Done, integrated | 20270126400000, test 810, rollback test |
+| S7 Community Champions (P1 privacy) | Done, integrated | 20270126500000, test 830, rollback test |
+| Taxonomy tx-0.3 | Ready to load | Load, id preservation, rollback and roll forward tests |
+
+Found and fixed during integration and audit:
+
+* Recognition points were counted in the Connection Score and qualifying score, against the approved wording that they take no part in simulated rewards. They are now excluded, and a test proves every reward-eligible figure is unchanged by an award.
+* Setting a feedback item to "recognised" by hand would have skipped the award record. That status can now only come from the award itself, and moving away from it requires the reversal.
+* High-sensitivity topics are never offered as popular suggestions on Home.
+* Home measures now leave out sample creators, synthetic fans, tester accounts and the official account, using the existing reporting rule; the founder dashboard shows coverage, suggestion share, tag versus topic taps, follows by source and topics per post.
+* Rolling the taxonomy back to tx-0.2 cannot be done with the existing activate function; two guarded SQL files now do it, tested both ways. The 176 new topics need the activation copy step before activation.
+* Back on the new Discover, profile counts and owner area, the desktop Creators to Discover card, and the loading states now match the baseline.
 
 Every new migration is **held** from member Production in `supabase/members-held-migrations.txt`, so nothing can reach Production without its own reviewed release.
 

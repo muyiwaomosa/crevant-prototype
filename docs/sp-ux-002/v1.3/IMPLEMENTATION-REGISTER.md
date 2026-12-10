@@ -32,3 +32,10 @@ Development authorization is not Production deployment authorization. Gate 4 tak
 ## Implementation
 
 Development in progress in `claude/sp-ux-002-v1.3-dev` from December 9. No Production configuration, feature activation, deployment, policy publication, member re-acceptance, economic rule activation or spending has occurred. Each stream and release is recorded here with its acceptance evidence against [07-TRACEABILITY.md](07-TRACEABILITY.md).
+
+### December 10, 2026: development complete
+
+All seven streams (S1 to S7) built and integrated; six held migrations, each with a guarded Staging rollback and a rollback test run newest first. An acceptance audit against 07-TRACEABILITY.md found gaps in AC-2.2-1, 2.2-2, 3.4-2, 3.5-3, 4.1-2, 5-1 to 5-4, 6-4, 8-2, 10-2 and 10-3; all were closed with tests. Integration corrections: recognition excluded from the Connection Score (S6); hand-set "recognised" status refused (S1); no high-sensitivity popular suggestions (S5). Staging runbook and journey acceptance checklist: [10-STAGING-READINESS.md](10-STAGING-READINESS.md).
+
+Open items for the founder: follower counts in the desktop Creators to Discover card (the prototype shows them; creator cards carry none, so it shows the creator's topic or "New creator"); the creator-facing follow source label "Home suggestions"; a founder screen for held Champions weeks (SQL only for now); the 52 px offset of the video view count; deleting the retired PostTile component.
+
