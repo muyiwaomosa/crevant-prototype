@@ -327,6 +327,161 @@ describe('Discover (ux13_discover)', () => {
   })
 })
 
+// jsdom has no layout: the page's scroll is window.scrollY (moved by scrollTo), a row's is its scrollLeft.
+function modelScrolling() {
+  let y = 0
+  const xs = new WeakMap<Element, number>()
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y })
+  vi.spyOn(window, 'scrollTo').mockImplementation(((a: number | ScrollToOptions, b?: number) => {
+    y = typeof a === 'number' ? (b ?? 0) : (a.top ?? 0)
+  }) as typeof window.scrollTo)
+  const before = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
+  Object.defineProperty(Element.prototype, 'scrollLeft', {
+    configurable: true,
+    get(this: Element) {
+      return xs.get(this) ?? 0
+    },
+    set(this: Element, v: number) {
+      xs.set(this, v)
+    },
+  })
+  return {
+    page(to: number) {
+      y = to
+      window.dispatchEvent(new Event('scroll'))
+    },
+    row(el: Element, to: number) {
+      el.scrollLeft = to
+      el.dispatchEvent(new Event('scroll'))
+    },
+    restore() {
+      if (before) Object.defineProperty(Element.prototype, 'scrollLeft', before)
+    },
+  }
+}
+
+const never = <T,>() => new Promise<T>(() => undefined)
+
+describe('SP-UX-002 v1.3 journeys 1 and 2 on the new Discover (ux13_discover, ux13_navigation)', () => {
+  const ON = { ux13Discover: true, ux13Navigation: true }
+
+  it('AC-2.2-1, journey 1: Discover → category → subcategory → Back → Back returns to Discover where it was, rows included', async () => {
+    const scroll = modelScrolling()
+    try {
+      const { t } = topicsApi()
+      const catalog = vi.spyOn(t, 'topicCatalog')
+      renderAt('/app/discover', makeApi(ON, { ux13Topics: t }).api)
+      await screen.findAllByTestId('topic-tile')
+      await screen.findByTestId('popular-preview')
+      scroll.row(screen.getByRole('group', { name: 'Explore Topics' }), 120)
+      scroll.page(400)
+      fireEvent.click(screen.getByRole('link', { name: /^Food & cooking/ }))
+      await waitFor(() => expect(here).toBe('/app/topics/int.food'))
+      await screen.findByText('No posts in Food & cooking yet')
+      scroll.page(250)
+      fireEvent.click(screen.getByRole('link', { name: 'Recipes' }))
+      await waitFor(() => expect(here).toBe('/app/topics/int.food/top.recipes'))
+      await screen.findByText('My jollof recipe')
+      const loads = catalog.mock.calls.length
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+      // Shown at once from the list cache (no loading state on the way back), where it was.
+      expect(here).toBe('/app/topics/int.food')
+      expect(screen.getByText('No posts in Food & cooking yet')).toBeTruthy()
+      expect(screen.queryByRole('status', { name: 'Loading posts' })).toBeNull()
+      await waitFor(() => expect(window.scrollY).toBe(250))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+      expect(here).toBe('/app/discover')
+      expect(screen.getAllByTestId('topic-tile')).toHaveLength(2)
+      expect(screen.getByTestId('popular-preview')).toBeTruthy()
+      expect(screen.queryByRole('status')).toBeNull()
+      await waitFor(() => expect(window.scrollY).toBe(400))
+      expect(screen.getByRole('group', { name: 'Explore Topics' }).scrollLeft).toBe(120)
+      // The cached answers are refreshed behind the page.
+      await waitFor(() => expect(catalog.mock.calls.length).toBeGreaterThan(loads))
+    } finally {
+      scroll.restore()
+    }
+  })
+
+  it('AC-2.2-2, journey 2: search → open a profile → Back keeps the query and the results', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    const { t } = topicsApi()
+    renderAt('/app/discover/search', makeApi(ON, { ux13Topics: t }).api)
+    fireEvent.change(await screen.findByLabelText('Search Splitpost'), { target: { value: 'grace' } })
+    await waitFor(() => expect(here).toBe('/app/discover/search?q=grace'))
+    fireEvent.click(await screen.findByRole('link', { name: /Grace Mensah/ }))
+    await waitFor(() => expect(here).toBe('/app/u/grace'))
+    await screen.findByRole('heading', { name: 'Grace Mensah' })
+    fireEvent.click(within(screen.getByTestId('profile-cover-band')).getByRole('button', { name: 'Back' }))
+    expect(here).toBe('/app/discover/search?q=grace')
+    expect((screen.getByLabelText('Search Splitpost') as HTMLInputElement).value).toBe('grace')
+    // The results are there at once (no loading state).
+    expect(screen.getByRole('button', { name: `Follow ${CREATOR.displayName}` })).toBeTruthy()
+    expect(screen.queryByRole('status', { name: 'Loading posts' })).toBeNull()
+  })
+
+  it('with ux13_navigation off nothing is cached: Back to Discover loads again, as before', async () => {
+    const { t } = topicsApi()
+    const catalog = vi.spyOn(t, 'topicCatalog')
+    renderAt('/app/discover', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    await screen.findAllByTestId('topic-tile')
+    cleanup()
+    const n = catalog.mock.calls.length
+    renderAt('/app/discover', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(screen.queryAllByTestId('topic-tile')).toHaveLength(0)
+    await screen.findAllByTestId('topic-tile')
+    expect(catalog.mock.calls.length).toBeGreaterThan(n)
+  })
+})
+
+describe('SP-UX-002 v1.3 AC-8-2: loading and no-results states (ux13_discover)', () => {
+  it('Discover shows a loading state in each section while it loads', async () => {
+    const { t } = topicsApi()
+    t.topicCatalog = never
+    t.popularPosts = never
+    t.discoverCreators = never
+    renderAt('/app/discover', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    await screen.findByTestId('discover13')
+    for (const name of ['Loading topics', 'Loading posts', 'Loading creators']) expect(await screen.findByRole('status', { name })).toBeTruthy()
+  })
+
+  it('See All Topics and See All Creators show a loading state, as Popular See All and the topic pages do', async () => {
+    const { t } = topicsApi()
+    t.topicCatalog = never
+    t.discoverCreators = never
+    t.popularPosts = never
+    renderAt('/app/discover/topics', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(await within(await screen.findByTestId('see-all-topics')).findByRole('status', { name: 'Loading topics' })).toBeTruthy()
+    cleanup()
+    renderAt('/app/discover/creators', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(await within(await screen.findByTestId('see-all-creators')).findByRole('status', { name: 'Loading creators' })).toBeTruthy()
+    cleanup()
+    renderAt('/app/discover/popular', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(await within(await screen.findByTestId('see-all-popular')).findByRole('status', { name: 'Loading posts' })).toBeTruthy()
+  })
+
+  it('the topics and creators appear once loaded, without the loading state', async () => {
+    const { t } = topicsApi()
+    renderAt('/app/discover/topics', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(await screen.findAllByTestId('topic-tile')).toHaveLength(2)
+    expect(screen.queryByRole('status', { name: 'Loading topics' })).toBeNull()
+    cleanup()
+    renderAt('/app/discover/creators', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(await screen.findAllByTestId('creator-row')).toHaveLength(2)
+    expect(screen.queryByRole('status', { name: 'Loading creators' })).toBeNull()
+  })
+
+  it('a search for "zzzz" says No results', async () => {
+    const { t } = topicsApi()
+    t.searchAll = async () => ({ creators: [], topics: [], posts: [] })
+    renderAt('/app/discover/search?q=zzzz', makeApi({ ux13Discover: true }, { ux13Topics: t }).api)
+    expect(await screen.findByText('No results for "zzzz"')).toBeTruthy()
+    expect(screen.queryByTestId('creator-row')).toBeNull()
+  })
+})
+
 describe('Composer topics (ux13_three_topics)', () => {
   const OPTIONS: PostLabelOptions = {
     subjects: [

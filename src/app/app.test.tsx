@@ -4516,6 +4516,21 @@ describe('photo posts (Build 5.3)', () => {
     }
   })
 
+  it('SP-UX-002 v1.3 AC-4.1-2: in the universal composer (ux13_three_topics) the photo comes above the caption', async () => {
+    const f = fakeApi('me', { photos: true })
+    f.onb.features = { ...f.onb.features, ux13ThreeTopics: true }
+    renderApp('/app/new', f.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add photo' }))
+    choose()
+    const preview = await screen.findByRole('img', { name: "The photo you're adding" })
+    const caption = screen.getByRole('textbox', { name: 'Caption' })
+    expect(caption.getAttribute('placeholder')).toBe('Write a caption')
+    expect(preview.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const media = screen.getByTestId('photo-attachment')
+    const text = caption.closest('[data-composer-section="text"]')!
+    expect(media.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('changing or removing the photo keeps the caption', async () => {
     const f = fakeApi('me', { photos: true })
     renderApp('/app/new', f.api)

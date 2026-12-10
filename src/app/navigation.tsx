@@ -268,3 +268,38 @@ function restore(y: number): () => void {
   step()
   return stop
 }
+
+/**
+ * A horizontal row's own kept position (SP-UX-002 v1.3 AC-2.2-1, ux13_navigation only): each history entry keeps
+ * where the row (id, unique on the page) was scrolled to, and Back (or a reload) returns to it once the row has its
+ * content (ready). With the switch off, nothing is kept or restored, as before.
+ */
+export function useKeptScrollX<T extends HTMLElement>(id: string, ready = true) {
+  const { navigation } = useUx13()
+  const location = useLocation()
+  const type = useNavigationType()
+  const ref = useRef<T | null>(null)
+  const key = `${location.key}.x.${id}`
+  const restored = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!navigation || !ready || !el || restored.current === key) return
+    restored.current = key
+    const x = type === 'POP' ? readPosition(key) : null
+    if (x !== null) {
+      try {
+        el.scrollLeft = x
+      } catch {
+        /* scrolling is a nicety */
+      }
+    }
+  }, [navigation, ready, key, type])
+  useEffect(() => {
+    const el = ref.current
+    if (!navigation || !ready || !el) return
+    const onScroll = () => writePosition(key, el.scrollLeft)
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [navigation, ready, key])
+  return ref
+}
