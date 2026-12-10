@@ -62,7 +62,7 @@ Steps 1 and 2 can run back to back. There is no separate plan run: apply lists t
 
 ## 5. Switch activation (one file)
 
-`docs/sp-ux-002/v1.3/production/01-production-v13-activate-ab.sql`, one transaction. It refuses, changing nothing, unless:
+`docs/sp-ux-002/v1.3/production/01-production-v13-activate-ab.sql`, one statement (a single do block, so the editor cannot split it). It refuses, changing nothing, unless:
 * it is member Production (identity marker), you are the connection owner, and there is exactly one launch founder;
 * the four migrations are recorded and pg_cron is present;
 * Groups C and D are off, and tx-0.2 (or tx-0.3) is active.

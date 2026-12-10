@@ -32,7 +32,10 @@ export function founderWith(text, stmt, file = FOUNDER) {
   const b = text.indexOf(END)
   if (a < 0 || b < a) throw new Error(`${file}: the BEGIN/END tx-0.3 load markers are missing`)
   if (!stmt.endsWith(');\n')) throw new Error('unexpected load statement ending')
-  return text.slice(0, a + BEGIN.length) + stmt.slice(0, -2) + CONDITION + text.slice(b)
+  // The member Production file is one do block (single statement), where the load runs as perform.
+  const body = file === PRODUCTION ? stmt.replace(/^select taxonomy\.load_version\(/, 'perform taxonomy.load_version(') : stmt
+  if (file === PRODUCTION && body === stmt) throw new Error('unexpected load statement start')
+  return text.slice(0, a + BEGIN.length) + body.slice(0, -2) + CONDITION + text.slice(b)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

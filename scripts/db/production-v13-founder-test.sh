@@ -44,6 +44,11 @@ q() { "${P[@]}" -At -c "$1"; }
 run() { "${P[@]}" -f "$1" >"$OUT" 2>&1; }
 
 node scripts/db/staging-v13-founder-sql.mjs --check >/dev/null || fail "the tx-0.3 load statement is out of date"
+# One statement (the Gate 4 lesson of December 9): no transaction control, exactly one do block, and after it only the
+# read-only summary, so however the SQL editor sends the file, it does everything or nothing.
+grep -qiE '^\s*(begin|commit|rollback)\s*;' "$FILE" && fail "the file has transaction control; it must be one statement"
+[ "$(grep -c '^do \$v13\$$' "$FILE")" = 1 ] && [ "$(grep -c '^end \$v13\$;$' "$FILE")" = 1 ] || fail "the file is not exactly one do block"
+[ "$(grep -ciE '^\s*(do \$|create temp)' "$FILE")" = 1 ] || fail "the file has another do block or a temporary table"
 pass "the tx-0.3 load statement in the file is exactly the loader's output"
 
 # ---------------------------------------------------------------------------
