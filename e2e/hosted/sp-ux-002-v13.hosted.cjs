@@ -607,7 +607,7 @@ async function established(browser, vp) {
       await page.getByLabel('Post text').fill(text)
       let photo = 'not offered (photos are off on staging)'
       let photoAbove = null
-      if (await page.getByRole('button', { name: 'Add photo' }).count()) {
+      if (await visible(page.getByRole('button', { name: 'Add photo' }), 5000)) {
         await page.getByTestId('media-input').setInputFiles(await testPhoto(page))
         const att = page.getByTestId('photo-attachment')
         if (await visible(att, TIMEOUT)) {
@@ -678,7 +678,8 @@ async function established(browser, vp) {
     await journey('VIDEO', vp, page, async (notes) => {
       await page.goto(appUrl('/app/new'))
       await page.getByTestId('composer-format').waitFor()
-      if (!(await page.getByRole('button', { name: 'Add video' }).count())) return ['skip', 'not offered (video posts are off on staging)']
+      // Add video appears once the app has read the video status (a separate request): wait for it before deciding.
+      if (!(await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT))) return ['skip', 'not offered (video posts are off on staging)']
       await page.getByLabel('Post text').fill(`Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`)
       await page.getByTestId('media-input').setInputFiles(path.join(__dirname, '..', 'fixtures', 'video', 'h264-720p-3s.mp4'))
       const ready = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
@@ -692,12 +693,66 @@ async function established(browser, vp) {
       const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
       await post.waitFor()
       const shown = await visible(post.getByTestId('post-video'), TIMEOUT)
+      // FA-05: the video above its caption, the caption above the bar (the post page, then your own profile).
+      const above = async (card) => {
+        const v = await card.getByTestId('post-video').boundingBox().catch(() => null)
+        const c = await card.getByTestId('post-caption').boundingBox().catch(() => null)
+        const b = await card.getByTestId('post-actions').boundingBox().catch(() => null)
+        return !!(v && c && b && v.y + v.height <= c.y + 1 && c.y + c.height <= b.y + 1)
+      }
+      const onPage = shown && (await above(post))
       await step(page, vp, 'VIDEO', 'published')
-      notes.push(`published with the video shown ${shown}`)
-      await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+      await page.goto(appUrl('/app/profile'))
+      const mine = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
+      const onProfile = (await visible(mine.getByTestId('post-video'), TIMEOUT)) && (await above(mine))
+      notes.push(`published with the video shown ${shown}; video above the caption on the post page ${onPage}, on your profile ${onProfile}`)
+      await mine.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true }).click().catch(() => {})
-      return shown
+      return shown && onPage && onProfile
+    })
+
+    // FA-05: every full-sized photo or video post on screen shows its media above the caption, the caption above
+    // the bar; a post without words has no caption. Home, a Discover topic page and a creator's profile.
+    await journey('FA5', vp, page, async (notes) => {
+      const check = () =>
+        page.evaluate(() => {
+          const out = { photo: 0, video: 0, bad: 0, emptyCaption: 0 }
+          for (const a of document.querySelectorAll('article[data-testid="post"]')) {
+            const m = a.querySelector('[data-testid="post-photo"], [data-testid="post-video"]')
+            if (!m) continue
+            const kind = m.getAttribute('data-testid') === 'post-photo' ? 'photo' : 'video'
+            out[kind]++
+            const c = a.querySelector('[data-testid="post-caption"]')
+            const b = a.querySelector('[data-testid="post-actions"]')
+            if (c && !c.textContent.trim()) out.emptyCaption++
+            const mr = m.getBoundingClientRect()
+            if (c && mr.bottom > c.getBoundingClientRect().top + 1) out.bad++
+            if (b && mr.bottom > b.getBoundingClientRect().top + 1) out.bad++
+          }
+          return out
+        })
+      const seen = { photo: 0, video: 0, bad: 0, emptyCaption: 0 }
+      const add = (o) => Object.keys(seen).forEach((k) => (seen[k] += o[k]))
+      for (const [label, url] of [['Home', '/app'], ['Football (Soccer)', null], ['Kofi', `/app/u/${KOFI.username}`]]) {
+        if (url) await page.goto(appUrl(url))
+        else if (label === 'Football (Soccer)') {
+          await page.goto(appUrl('/app/discover'))
+          await page.getByRole('group', { name: 'Explore Topics' }).getByRole('link', { name: /^Sports\b/ }).click().catch(() => {})
+          await page.getByRole('link', { name: /^Football \(Soccer\)/ }).first().click().catch(() => {})
+        }
+        await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+        await sleep(1200)
+        for (let i = 0; i < 4; i++) {
+          add(await check())
+          await page.mouse.wheel(0, 1400)
+          await sleep(600)
+        }
+      }
+      notes.push(`photo cards ${seen.photo}, video cards ${seen.video} (counted per screen); media below its caption or the bar ${seen.bad}; empty caption areas ${seen.emptyCaption}`)
+      if (seen.bad || seen.emptyCaption) return false
+      if (!seen.photo && !seen.video) return ['skip', 'no photo or video post on these screens (the VIDEO row checks a published video)']
+      return true
     })
 
     // Help Shape Splitpost (m08) and J8.
