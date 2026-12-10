@@ -243,7 +243,6 @@ function ChampionsView() {
           </li>
           <li>Counting recognition points here doesn’t make them redeemable. They stay under Recognized.</li>
           <li>Weekly runs Monday to Sunday, Toronto time. Monthly runs by calendar month.</li>
-          <li>Sample, test and team accounts never appear.</li>
           <li>Accounts under review for unusual activity are held back until the review ends.</li>
           <li>Members who switch this off are skipped, and the ranks close up.</li>
         </ul>
