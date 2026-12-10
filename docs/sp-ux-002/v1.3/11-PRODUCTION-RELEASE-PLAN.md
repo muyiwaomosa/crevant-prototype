@@ -61,3 +61,39 @@ These all still apply:
 * Existing points and rewards untouched.
 * No policy publication without authorization.
 * No new spending.
+
+## 6. Readiness assessment for the combined Releases 1 and 2 (December 10, 2026)
+
+The founder asked for Releases 1 and 2 to be combined, with December 14 to 15 as the target if every release condition is met. This section records where each condition stands. Nothing here authorizes deployment or activation.
+
+### 6.1 Conditions for the Production deployment (every switch off)
+
+| Condition | Status on December 10 | Evidence |
+|---|---|---|
+| Staging deployment of the full v1.3 code | Done | PR 278 merged to `staging`; deploy-db-staging apply run 48553166398 and check run 48555044526 |
+| Founder Staging SQL (activation, review seed) | Done, accepted by the founder | 01 and 02 results, Dec 10 |
+| Twelve hosted journeys, mobile and desktop | In progress | staging-acceptance run 48573195017 (suite ux13) |
+| Visual comparison against the approved baseline | Follows the hosted run | `scripts/ux13-visual-compare.mjs` report, kept privately |
+| Community Champions technical acceptance | **Closed** by the founder on Dec 10 | `830_ux13_champions.sql` (P1 to P7: opt-out, block both ways, deletion, no gaps, stale data, no-store) and the isolated evidence run (80 checks); screenshots kept privately |
+| Founder acceptance session on Staging | Pending | 10-STAGING-READINESS.md §4 |
+| Gate 4 closed (opening posts, acceptance, G4-12 registration) | Pending, Dec 10 to 11 | Gate 4 has priority; nothing here touches member Production |
+| One full stable pilot day on Production | Pilot starts Dec 12; first full day Dec 13 | Production monitoring |
+| CI green on the pull request to `main` | At deployment | Required checks unchanged |
+| Founder's explicit Production authorization | Pending | One consolidated request (§4) |
+
+If the hosted journeys and the founder's session pass, every technical condition is met by December 11, and the remaining conditions are time-based (Gate 4 and one stable pilot day). **December 14 is achievable for the deployment, with December 15 as the fallback.**
+
+### 6.2 What can be released when
+
+| Group | What members get | Can be released | What it waits for |
+|---|---|---|---|
+| A. Navigation fixes | Back returns to where you were; kept scroll and search | **Immediately after deployment**, once the founder authorizes activation | Nothing beyond acceptance and deployment |
+| B. Experience improvements | Post layout, header and profile, Discover, three topics, My Interests (retired interests kept until the member changes them), Quick Feedback without recognition points | **With A**, on the date the founder chooses in §3 (Option 1: about Dec 19, after the week-one review; Option 2: deployment day) | The week-one review condition (Option 1), or the founder changing it (Option 2). Production tx-0.3 load and activation copy (founder SQL, same day) |
+| C. Home recommendations | Labelled "Picked for you" suggestions, at most one in five | **After additional monitoring**: one full baseline week of coverage measurement from deployment, about Dec 21 to 22; else Jan 2 | The baseline week and 100% coverage protection |
+| D. Recognition points and Community Champions | 50-point non-redeemable recognition; opt-in rankings | **Only after policy publication and member re-acceptance** | Publication of Rewards Rules 1.5-interim and Privacy Notice 1.4-interim, member re-acceptance, then the founder's activation |
+
+No group changes any genuine member's points or rewards. Each switch can be turned off at once.
+
+### 6.3 No condition is waived here
+
+The only open choice about a release condition is still §3 (Option 1 or Option 2 for group B). It will appear once, in the consolidated Production authorization request.
