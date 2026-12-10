@@ -236,15 +236,36 @@ begin
   v_ver := taxonomy.active_version();
   return pg_catalog.jsonb_build_object(
     'available', v_ver is not null,
+    -- A retired pick (one that can no longer be chosen, such as a deprecated topic) is kept and read back, marked
+    -- retired, with its label, its interest and the topics that replace it (merged_into or split_into, those that
+    -- can be chosen), so My Interests can show it until the member removes or replaces it.
     'nodes', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', m.node_id, 'consented', m.consented_at is not null)
+                                                   || case when r.retired then pg_catalog.jsonb_build_object(
+                                                        'retired', true, 'label', coalesce(n.member_label, n.label),
+                                                        'interest', case when n.kind = 'interest' then n.id else n.parent_id end,
+                                                        'replaced_by', coalesce((
+                                                          select pg_catalog.jsonb_agg(rn.id order by o.ord)
+                                                          from unnest(array[n.merged_into] || coalesce(array(
+                                                                 select pg_catalog.jsonb_array_elements_text(
+                                                                          case when pg_catalog.jsonb_typeof(n.attributes -> 'split_into') = 'array'
+                                                                               then n.attributes -> 'split_into' else '[]'::jsonb end)), '{}'))
+                                                               with ordinality o(rid, ord)
+                                                          join taxonomy.nodes rn on rn.version_id = v_ver and rn.id = o.rid and rn.id <> n.id
+                                                          where (rn.kind = 'interest' and taxonomy.selectable_subject(v_ver, rn.id))
+                                                             or (rn.kind = 'topic' and rn.status = 'active' and taxonomy.selectable_subject(v_ver, rn.parent_id)
+                                                                 and coalesce(rn.attributes ->> 'commercial', 'false') = 'false')), '[]'::jsonb))
+                                                      else '{}'::jsonb end
                                                    order by m.created_at, m.node_id)
                        from social.member_interest_nodes m
                        join taxonomy.nodes n on n.version_id = v_ver and n.id = m.node_id and n.kind in ('interest', 'topic')
+                       cross join lateral (select not ((n.kind = 'interest' and taxonomy.selectable_subject(v_ver, n.id))
+                                                       or (n.kind = 'topic' and n.status = 'active' and taxonomy.selectable_subject(v_ver, n.parent_id)
+                                                           and coalesce(n.attributes ->> 'commercial', 'false') = 'false')) as retired) r
                        where m.member_id = v_uid), '[]'::jsonb),
     'suggestions_on', coalesce((select s.suggestions_on from social.member_interest_settings s where s.member_id = v_uid), true));
 end;
 $$;
-comment on function public.app_my_interests() is 'SP-UX-002 v1.3 (20270126300000): the signed-in member''s own interests (interest or topic ids of the active taxonomy, oldest first, each with whether consent was given) and whether Home may suggest posts from them (default on). Only while ux13_my_interests is on (not_available otherwise). Never anyone else''s.';
+comment on function public.app_my_interests() is 'SP-UX-002 v1.3 (20270126300000): the signed-in member''s own interests (interest or topic ids of the active taxonomy, oldest first, each with whether consent was given; one that can no longer be chosen, such as a deprecated topic, is marked retired with its label, its interest and its replacements that can be chosen) and whether Home may suggest posts from them (default on). Only while ux13_my_interests is on (not_available otherwise). Never anyone else''s.';
 revoke all on function public.app_my_interests() from public, anon;
 grant execute on function public.app_my_interests() to authenticated;
 
@@ -278,22 +299,32 @@ begin
   if pg_catalog.cardinality(v_nodes) > 100 then
     raise exception 'too_many_interests' using errcode = 'P0001', detail = 'Choose up to 100 interests.';
   end if;
-  -- Each one an interest that can be chosen (active or proposed, never commercial), or an active topic beneath one.
+  select coalesce(pg_catalog.array_agg(m.node_id order by m.node_id), '{}') into v_before
+  from social.member_interest_nodes m where m.member_id = v_uid;
+  -- Each one an interest that can be chosen (active or proposed, never commercial), or an active topic beneath one,
+  -- or one the member already holds: a retired (deprecated) pick is kept until the member removes or replaces it,
+  -- but can never be chosen anew (founder decision, 10 December 2026).
   if exists (select 1 from unnest(v_nodes) x
-             where not exists (select 1 from taxonomy.nodes n
+             where x <> all (v_before)
+               and not exists (select 1 from taxonomy.nodes n
                                where n.version_id = v_ver and n.id = x
                                  and ((n.kind = 'interest' and taxonomy.selectable_subject(v_ver, n.id))
                                       or (n.kind = 'topic' and n.status = 'active' and taxonomy.selectable_subject(v_ver, n.parent_id)
                                           and coalesce(n.attributes ->> 'commercial', 'false') = 'false')))) then
     raise exception 'invalid_interest' using errcode = 'P0001', detail = 'Choose interests from the list.';
   end if;
-  -- "All of" an interest already includes its topics: only the interest is kept.
+  -- A held pick the active version does not have (a newer version's topic while an older version is active again)
+  -- cannot be shown, so it cannot be removed deliberately: it is kept.
+  v_nodes := v_nodes || array(select b from unnest(v_before) b
+                              where b <> all (v_nodes)
+                                and not exists (select 1 from taxonomy.nodes n where n.version_id = v_ver and n.id = b and n.kind in ('interest', 'topic')));
+  -- "All of" an interest already includes its topics: only the interest is kept. A retired topic held together with
+  -- its interest, both from before this save, is kept (only choosing "All of" anew replaces it).
   v_nodes := array(select x from unnest(v_nodes) x
                    where not exists (select 1 from taxonomy.nodes n where n.version_id = v_ver and n.id = x and n.kind = 'topic'
-                                     and n.parent_id = any (v_nodes))
+                                     and n.parent_id = any (v_nodes)
+                                     and not (x = any (v_before) and n.parent_id = any (v_before) and n.status <> 'active'))
                    order by x);
-  select coalesce(pg_catalog.array_agg(m.node_id order by m.node_id), '{}') into v_before
-  from social.member_interest_nodes m where m.member_id = v_uid;
 
   -- A sensitive (high) pick needs consent, asked once per area (its interest): a new pick in an area without consent
   -- is refused unless p_consent is given. Without consent nothing in that area is used.
@@ -355,11 +386,14 @@ begin
   end if;
 
   -- Dual write (until every reader has moved): the legacy interests follow, by legacy slug, the interests chosen
-  -- directly or through one of their topics.
+  -- directly or through one of their topics (a kept pick the active version does not have: by the newest stored
+  -- version that has it).
   select coalesce(pg_catalog.array_agg(distinct i.legacy_slug), '{}') into v_slugs
   from unnest(v_nodes) y
-  join taxonomy.nodes n on n.version_id = v_ver and n.id = y
-  join taxonomy.nodes i on i.version_id = v_ver and i.kind = 'interest' and i.id = (case when n.kind = 'interest' then n.id else n.parent_id end)
+  cross join lateral (select n.version_id, n.kind, n.id, n.parent_id from taxonomy.nodes n
+                      where n.id = y and n.kind in ('interest', 'topic')
+                      order by (n.version_id = v_ver) desc, n.version_id desc limit 1) n
+  join taxonomy.nodes i on i.version_id = n.version_id and i.kind = 'interest' and i.id = (case when n.kind = 'interest' then n.id else n.parent_id end)
   join social.topics t on t.slug = i.legacy_slug and t.active;
   delete from social.member_topics m where m.user_id = v_uid and m.topic <> all (v_slugs);
   insert into social.member_topics (user_id, topic)
@@ -369,7 +403,7 @@ begin
   return public.app_my_interests();
 end;
 $$;
-comment on function public.app_set_my_interests(text[], boolean, boolean) is 'SP-UX-002 v1.3 (20270126300000): saves the signed-in member''s whole My Interests selection: interests ("All of") and topics of the active taxonomy, at most 100 (an interest replaces its own topics); a topic adds its interest for discovery without storing it. A new high-sensitivity pick in an area without consent is refused (consent_required, the areas in the detail) unless p_consent: consent is stored as consented_at for that area. p_suggestions_on sets whether Home may suggest posts (null keeps it). Rate limited (60 an hour); a save that changes nothing is not counted. Keeps social.member_topics in step by legacy slug for the legacy readers. Only while ux13_my_interests is on; only the caller''s own rows.';
+comment on function public.app_set_my_interests(text[], boolean, boolean) is 'SP-UX-002 v1.3 (20270126300000): saves the signed-in member''s whole My Interests selection: interests ("All of") and topics of the active taxonomy, at most 100 (an interest replaces its own topics); a retired pick (such as a deprecated topic) is accepted only if the member already holds it, and is removed only when a save leaves it out; a held pick the active version does not have is always kept; a topic adds its interest for discovery without storing it. A new high-sensitivity pick in an area without consent is refused (consent_required, the areas in the detail) unless p_consent: consent is stored as consented_at for that area. p_suggestions_on sets whether Home may suggest posts (null keeps it). Rate limited (60 an hour); a save that changes nothing is not counted. Keeps social.member_topics in step by legacy slug for the legacy readers. Only while ux13_my_interests is on; only the caller''s own rows.';
 revoke all on function public.app_set_my_interests(text[], boolean, boolean) from public, anon;
 grant execute on function public.app_set_my_interests(text[], boolean, boolean) to authenticated;
 

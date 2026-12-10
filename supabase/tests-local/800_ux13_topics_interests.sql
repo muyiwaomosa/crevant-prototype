@@ -10,6 +10,9 @@
 --     only the interest; a topic does not store its interest; a high-sensitivity pick needs consent (asked once per
 --     area, stored as consented_at); the suggestions preference is stored per member (default on); social.member_topics
 --     follows by legacy slug; invalid and too many picks refused; rate limited; visitors and direct table access refused;
+--     a retired (deprecated) topic a member already holds reads back marked retired with its replacements, is kept by
+--     a save of other changes and removed only when a save leaves it out, but is refused when not already held
+--     (founder decision, 10 December 2026); a held id the active version does not have is kept by any save;
 --   * Discover (AC-3.5, AC-5-3): refused while ux13_discover is off; the catalog of interests and topics with
 --     synonyms; topic and interest pages by topic id (visible posts only: no block either way, never hidden, deleted
 --     or muted; an interest page includes its subject, its topics and its legacy topic), paged, unknown ids refused;
@@ -108,7 +111,9 @@ select taxonomy.activate_version(taxonomy.load_version($j${
     {"id": "top.football", "kind": "topic", "parent": "int.sports", "label": "Football (Soccer)", "synonyms": ["soccer"]},
     {"id": "top.prayer", "kind": "topic", "parent": "int.faith", "label": "Prayer", "sensitivity": "high"},
     {"id": "top.leadership", "kind": "topic", "parent": "int.career", "label": "Leadership"},
-    {"id": "top.old", "kind": "topic", "parent": "int.food", "label": "Old topic", "status": "deprecated"},
+    {"id": "top.old", "kind": "topic", "parent": "int.food", "label": "Old topic", "status": "deprecated", "merged_into": "top.recipes"},
+    {"id": "top.old2", "kind": "topic", "parent": "int.money", "label": "Older money topic", "status": "deprecated",
+     "attributes": {"split_into": ["top.budgeting", "top.old"]}},
     {"id": "pur.educate", "kind": "purpose", "label": "Educate"}
   ],
   "mappings": []}$j$, 'test', 'ux13 s4 test taxonomy'), 'test', 'ux13 s4 test taxonomy');
@@ -266,6 +271,38 @@ begin
                      'members cannot read the preference table directly');
   perform pg_temp.ok(pg_temp.err(pg_temp.q('03', 'select count(*)::int::text::jsonb from social.member_interest_nodes')) ~ 'permission denied',
                      'members cannot read the interests table directly');
+
+  -- Retired topics a member already holds (founder decision, 10 December 2026): kept and read back, marked retired with
+  -- the replacements that can be chosen; a save of other changes keeps them; one left out is removed; never chosen anew.
+  insert into social.member_interest_nodes (member_id, node_id, source) values (pg_temp.u('04'), 'top.old', 'member'), (pg_temp.u('04'), 'top.old2', 'member');
+  r := pg_temp.q('04', 'select public.app_my_interests()');
+  perform pg_temp.ok((select x from jsonb_array_elements(r -> 'nodes') x where x ->> 'id' = 'top.old')
+                       = '{"id": "top.old", "consented": false, "retired": true, "label": "Old topic", "interest": "int.food", "replaced_by": ["top.recipes"]}'::jsonb
+                     and (select x -> 'replaced_by' from jsonb_array_elements(r -> 'nodes') x where x ->> 'id' = 'top.old2') = '["top.budgeting"]'::jsonb
+                     and (select x from jsonb_array_elements(r -> 'nodes') x where x ->> 'id' = 'int.money') = '{"id": "int.money", "consented": false}'::jsonb,
+                     'retired: held deprecated topics read back marked retired, with replacements that can be chosen (split_into, merged_into): ' || r::text);
+  r := pg_temp.set_interests('04', array['int.money', 'top.old', 'top.old2', 'top.recipes'], false, null);
+  perform pg_temp.ok(r ? 'error' is false and pg_temp.mine('04') = array['int.money', 'top.old', 'top.old2', 'top.recipes'],
+                     'retired: a save of another change keeps held deprecated topics, one beside its own interest too: ' || r::text);
+  perform pg_temp.ok(pg_temp.legacy('04') = array['food', 'money'], 'retired: the legacy interests follow');
+  r := pg_temp.set_interests('04', array['top.old', 'top.old2', 'top.recipes'], false, null);
+  perform pg_temp.ok(r ? 'error' is false and pg_temp.mine('04') = array['top.old', 'top.old2', 'top.recipes'], 'retired: removing its interest keeps it');
+  r := pg_temp.set_interests('04', array['int.money', 'top.old', 'top.old2', 'top.recipes'], false, null);
+  perform pg_temp.ok(r ? 'error' is false and pg_temp.mine('04') = array['int.money', 'top.old', 'top.recipes'],
+                     'retired: choosing All of its interest anew replaces it: ' || r::text);
+  perform pg_temp.ok(pg_temp.err(pg_temp.set_interests('04', array['int.money', 'top.old', 'top.recipes', 'top.old2'], false, null)) ~ 'invalid_interest'
+                     and pg_temp.mine('04') = array['int.money', 'top.old', 'top.recipes'],
+                     'retired: a deprecated topic the member no longer holds cannot be chosen again');
+  perform pg_temp.ok(pg_temp.err(pg_temp.set_interests('03', array['top.recipes', 'int.faith', 'top.old'], false, null)) ~ 'invalid_interest',
+                     'retired: another member cannot choose a deprecated topic someone else holds');
+  r := pg_temp.set_interests('04', array['int.money', 'top.recipes'], false, null);
+  perform pg_temp.ok(r ? 'error' is false and pg_temp.mine('04') = array['int.money', 'top.recipes'], 'retired: a save that leaves it out removes it deliberately');
+  -- A held id the active version does not have (a newer version's topic while an older one is active again) is kept.
+  insert into social.member_interest_nodes (member_id, node_id, source) values (pg_temp.u('04'), 'top.future', 'member');
+  perform pg_temp.ok(pg_temp.ids(pg_temp.q('04', 'select public.app_my_interests()') -> 'nodes') = array['int.money', 'top.recipes'], 'hidden: not read back');
+  r := pg_temp.set_interests('04', array['int.money'], false, null);
+  perform pg_temp.ok(r ? 'error' is false and pg_temp.mine('04') = array['int.money', 'top.future'], 'hidden: a save keeps an id the active version does not have');
+  delete from social.member_interest_nodes where member_id = pg_temp.u('04') and node_id = 'top.future';
 
   -- Rate limited (60 changes an hour, shared with the other settings); a save that changes nothing is not counted.
   n := (select count(*) from social.content_actions a where a.member_id = pg_temp.u('03') and a.action = 'interests_setting');

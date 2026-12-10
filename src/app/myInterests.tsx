@@ -7,14 +7,15 @@ import { useAppApi } from './AppApiContext'
 import { ErrorNote, useLoad } from './components'
 import { BackButton, useBack } from './navigation'
 import { useFeaturesState } from './onboarding'
-import type { CatalogInterest, CatalogTopic, TopicCatalog } from './api/ux13Topics'
+import type { CatalogInterest, CatalogTopic, MyInterests, RetiredPick, TopicCatalog } from './api/ux13Topics'
 
 /**
  * My Interests (SP-UX-002 v1.3 S4, baseline m03/m04, /app/interests): the one screen where a member chooses what
  * they love to see more of. Interests ("All of" a category) and their topics, found by search or in the category
  * list; a sensitive (high) area is used only after its own "yes"; "Suggested posts on Home" is the member's own
  * switch. Every change is saved (app_set_my_interests), a moment after the last tap. Only while ux13_my_interests is
- * on; otherwise this address goes to Settings as before.
+ * on; otherwise this address goes to Settings as before. A pick that is no longer offered (a retired topic the member
+ * still holds) stays selected, marked "No longer offered" with its replacement, until the member removes or replaces it.
  */
 export function MyInterestsRoute() {
   const features = useFeaturesState()
@@ -32,6 +33,10 @@ function nodesOf(catalog: TopicCatalog): Map<string, Node> {
     for (const t of i.topics) out.set(t.id, { id: t.id, label: t.label, interest: i, topic: t })
   }
   return out
+}
+/** The member's retired picks (no longer offered, not in the catalog), by id. */
+function retiredOf(mine: MyInterests, all: Map<string, Node>): Map<string, RetiredPick> {
+  return new Map(mine.nodes.filter((n) => n.retired && !all.has(n.id)).map((n) => [n.id, n.retired!]))
 }
 const isHigh = (n: Node) => n.interest.sensitivity === 'high' || n.topic?.sensitivity === 'high'
 const searchable = (s: string) => s.toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -57,14 +62,16 @@ export function MyInterestsPage() {
   const [suggestOn, setSuggestOn] = useState(true)
   const [query, setQuery] = useState('')
   const [openCat, setOpenCat] = useState<string | null>(null)
-  const [asking, setAsking] = useState<Node | null>(null)
+  const [asking, setAsking] = useState<{ node: Node; replaces?: string } | null>(null)
   const [error, setError] = useState<unknown>(null)
   const nodes = loaded.data ? nodesOf(loaded.data.catalog) : null
+  const retired = loaded.data && nodes ? retiredOf(loaded.data.mine, nodes) : new Map<string, RetiredPick>()
 
   useEffect(() => {
     if (!loaded.data || sel !== null) return
     const all = nodesOf(loaded.data.catalog)
-    const ids = loaded.data.mine.nodes.map((n) => n.id).filter((id) => all.has(id))
+    const old = retiredOf(loaded.data.mine, all)
+    const ids = loaded.data.mine.nodes.map((n) => n.id).filter((id) => all.has(id) || old.has(id))
     setSel(ids)
     setAreas([...new Set(loaded.data.mine.nodes.filter((n) => n.consented && all.has(n.id)).map((n) => all.get(n.id)!.interest.id))])
     setSuggestOn(loaded.data.mine.suggestionsOn)
@@ -106,15 +113,21 @@ export function MyInterestsPage() {
     setSel(next)
     save(next, suggestOn, consent)
   }
-  const add = (n: Node, consent = false) => {
-    // "All of" a category replaces its own topics.
-    const rest = n.topic ? sel : sel.filter((id) => nodes.get(id)?.interest.id !== n.interest.id)
+  const interestOf = (id: string) => nodes.get(id)?.interest.id ?? retired.get(id)?.interest ?? null
+  const add = (n: Node, consent = false, replaces?: string) => {
+    // "All of" a category replaces its own topics (a retired one included); a replacement replaces its retired pick.
+    const rest = (n.topic ? sel : sel.filter((id) => interestOf(id) !== n.interest.id)).filter((id) => id !== replaces)
     choose([...rest.filter((id) => id !== n.id), n.id], consent)
+  }
+  const replaceWith = (old: string, n: Node) => {
+    if (sel.includes(n.id) || (n.topic && sel.includes(n.interest.id))) return choose(sel.filter((id) => id !== old))
+    if (isHigh(n) && !areas.includes(n.interest.id)) return setAsking({ node: n, replaces: old })
+    add(n, false, old)
   }
   const toggle = (n: Node) => {
     if (sel.includes(n.id)) return choose(sel.filter((id) => id !== n.id))
     if (n.topic && sel.includes(n.interest.id)) return toast({ tone: 'info', title: `Already included with All of ${n.interest.label}` })
-    if (isHigh(n) && !areas.includes(n.interest.id)) return setAsking(n)
+    if (isHigh(n) && !areas.includes(n.interest.id)) return setAsking({ node: n })
     add(n)
   }
   const labelOf = (n: Node) => (n.topic ? n.label : `All of ${n.label}`)
@@ -168,8 +181,8 @@ export function MyInterestsPage() {
         {sel.length === 0 && <span className="text-sm text-muted">Nothing selected yet. Pick a few below and your feed will follow.</span>}
         <div className="flex flex-wrap gap-1.5" data-testid="interests-selected">
           {sel.map((id) => {
-            const n = nodes.get(id)!
-            const label = labelOf(n)
+            const old = retired.get(id)
+            const label = old ? old.label : labelOf(nodes.get(id)!)
             return (
               <button
                 key={id}
@@ -179,11 +192,45 @@ export function MyInterestsPage() {
                 className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-brand-600 pl-3 pr-2 text-meta font-semibold text-paper"
               >
                 {label}
+                {old && <span className="font-normal"> · No longer offered</span>}
                 <X className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
               </button>
             )
           })}
         </div>
+        {sel
+          .filter((id) => retired.has(id))
+          .map((id) => {
+            const old = retired.get(id)!
+            const next = old.replacedBy.map((r) => nodes.get(r)).filter((n): n is Node => !!n)
+            return (
+              <div key={id} className="flex flex-col gap-1.5" data-testid="interest-retired">
+                <span className="text-sm leading-normal text-muted">
+                  {old.label} is no longer offered. It stays in your interests until you remove it
+                  {next.length > 0 ? `, or choose ${next.length > 1 ? 'one of its replacements' : 'its replacement'}:` : '.'}
+                </span>
+                {next.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {next.map((n) => {
+                      const on = sel.includes(n.id) || (!!n.topic && sel.includes(n.interest.id))
+                      return (
+                        <button
+                          key={n.id}
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={`Replace ${old.label} with ${labelOf(n)}`}
+                          onClick={() => replaceWith(id, n)}
+                          className={clsx('min-h-9 rounded-full border px-3 text-meta font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300', on ? CHIP_ON : CHIP_OFF)}
+                        >
+                          {labelOf(n)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })}
       </div>
       {q ? (
         <div className="flex flex-col gap-2" data-testid="interests-results">
@@ -200,7 +247,7 @@ export function MyInterestsPage() {
         <div className="flex flex-col overflow-hidden rounded-[18px] border border-card-edge bg-white" data-testid="interests-categories">
           {loaded.data!.catalog.interests.map((i) => {
             const all = sel.includes(i.id)
-            const n = sel.filter((id) => nodes.get(id)?.interest.id === i.id).length
+            const n = sel.filter((id) => interestOf(id) === i.id).length
             const open = openCat === i.id
             return (
               <div key={i.id} className="border-t border-card-edge first:border-t-0">
@@ -269,12 +316,12 @@ export function MyInterestsPage() {
         </button>
       </div>
       <InterestConsentSheet
-        label={asking?.interest.label ?? null}
+        label={asking?.node.interest.label ?? null}
         onClose={() => setAsking(null)}
         onYes={() => {
           if (!asking) return
-          setAreas([...areas, asking.interest.id])
-          add(asking, true)
+          setAreas([...areas, asking.node.interest.id])
+          add(asking.node, true, asking.replaces)
           setAsking(null)
         }}
       />
