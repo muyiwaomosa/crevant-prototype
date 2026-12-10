@@ -89,4 +89,15 @@ Tracked in IMPLEMENTATION-REGISTER.md. Items still open at the time of writing: 
 
 ## 7. Final run record
 
-Filled in when the integrated branch with the gap fixes passes every suite.
+December 10, 2026, on the integrated branch with every gap fix and the taxonomy tests:
+
+| Suite | Result |
+|---|---|
+| Full database suite on a fresh database (1,284 PASS checks, including the tx-0.3 load, rollback and roll forward test) | exit 0 |
+| Member workflow test (Production release path, pooler checks included) | 130 passed, 0 failed |
+| Script tests | 569 passed, 0 failed |
+| App unit tests | 2,019 passed, 3 skipped |
+| Type check, RPC Production compatibility | clean |
+| Guarded rollbacks of all six migrations, newest first | all pass |
+
+Browser journeys and visual comparison run in CI and on hosted Staging (steps 1 and 8); the local container cannot pull those images.
