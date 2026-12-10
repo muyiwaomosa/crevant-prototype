@@ -22,7 +22,8 @@ const laterHeld = (root) => [
   ...[...new Map(['scripts/fixtures/members-before-sp-ux-003-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sp-act-001-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-referral-auto-confirm-release/members-held-migrations.txt',
-    'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'supabase/members-held-migrations.txt']
+    'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'scripts/fixtures/members-before-ux13-release/members-held-migrations.txt',
+    'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')

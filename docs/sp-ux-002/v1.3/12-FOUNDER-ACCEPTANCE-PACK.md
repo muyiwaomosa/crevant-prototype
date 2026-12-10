@@ -208,3 +208,21 @@ The one failure on Micro (run 48643881005, FA on desktop) was the test reading t
 **The ~35 calls per Home load.** Measured in the app tests (35 with the older feed fallback; about 33 on Staging, where the Home function exists). About 22 are app-wide reads made once per full page load (switches, profile, policy status, tour, points, media and feedback access). About 11 belong to Home: the feed, the Clique block, unseen creators, relationships, the official feed, the ad slot, and four batched lookups (avatars, photos, post details, view counts). Each of those is one call for the whole page, not one per post, so there is no per-post fan-out. Members moving around inside the app don't repeat the 22; the hosted run does, because it reloads the page at almost every step, which makes it a much heavier load than a member's. On Micro a full Home load with all of them completes in about 3.5 seconds of journey time at either size. No change is proposed before December 14. Combining the app-wide reads is a sensible later optimisation, outside the frozen scope.
 
 Private evidence (not in this repository): before and after pairs for m01, d01, m03, d03, m04, d04, the owner menu and Discover steps, and the published video at both sizes.
+
+## 9. Formal founder acceptance (December 10, 2026)
+
+**The founder formally accepted the Staging build of SP-UX-002 v1.3 — Engagement & Experience Update on December 10, 2026.** All eight founder checks are complete, including photo and video publishing and deletion, and the Staging video deactivation through `05-staging-video-check-off.sql`. FA-01 to FA-05 are accepted.
+
+| Item | Record |
+|---|---|
+| Accepted build | `origin/staging` at **189b3d16** (PR 285 merge), on Staging Micro |
+| Technical acceptance evidence | Hosted run **48654284877**: 31 rows passed, 0 failed, 0 Home timeouts, mobile and desktop (§8.4) |
+| Production candidate | Dev branch `claude/sp-ux-002-v1.3-dev`. Its `src` and `supabase` trees are byte identical to 189b3d16 (src 499c2b3e, supabase c6ff2985); it differs only in docs, test harness files and the release records |
+| Evidence | Kept privately, outside this repository (`evidence/` in the founder's working copy is git-ignored) |
+| Scope | **Frozen.** No features, design changes, refactoring or performance optimisations unless a material release-blocking defect is found |
+
+**Infrastructure closure.** The Staging upgrade from Nano to Micro is complete at no extra monthly compute cost. Evidence: three Micro runs with 0 Home timeouts against 7 across three Nano runs; desktop pass durations down from about 240 s to about 85 s; acceptance passed while the media cleanup was running; the five scheduled jobs unchanged; final acceptance on the PR 285 commit. Home stability is classified as **resolved for Staging acceptance purposes, with ongoing Production monitoring during the pilot.** These results are not proof of Production scalability under concurrent real-user traffic. API consolidation and media cleanup optimisation are deferred until pilot data shows a need.
+
+**Staging restoration and cleanup.** Restoring the temporary media settings and removing the review fixture follow the staging README, step 7, verified by the read-only `07-staging-baseline-check.sql` (expected: video off, photos off, ten v1.3 switches as accepted, five scheduled jobs, no review posts or fixture data left). The award, its reversal and the reviewed item stay as audit history. The result is recorded in the implementation register.
+
+The Production path is in [13-PRODUCTION-AUTHORIZATION-REQUEST.md](13-PRODUCTION-AUTHORIZATION-REQUEST.md).

@@ -137,3 +137,14 @@ The founder moved Staging from Nano to Micro, at no extra monthly compute cost. 
 | Production authorization | Pending, one consolidated request |
 
 **Assessment.** No material risk remains open on the engineering side for the combined Groups A and B activation on **December 14**. It is conditional, as approved, on final founder acceptance, Gate 4, one stable pilot day and explicit Production authorization. Groups C and D are unchanged. Production deployment and activation have not been touched.
+
+## 7. Accelerated path after formal acceptance (December 10, night)
+
+The founder accepted the Staging build and asked to bring the release forward where the evidence supports it, without silently overriding any condition. The consolidated request is [13-PRODUCTION-AUTHORIZATION-REQUEST.md](13-PRODUCTION-AUTHORIZATION-REQUEST.md). What changes from §1 to §4:
+
+* **Four migrations, not six.** Group D's two stay held (decision AC-5).
+* **Deployment can be today or tomorrow**, switches off, if the founder approves exception E1. §1's "after Gate 4 and one stable pilot day" is the condition being excepted.
+* **Groups A and B before the pilot**, if the founder approves exception E2. This replaces §3's two options with a third: the pilot measures one consistent experience from day one. The cost is that there is no pilot baseline of the old experience.
+* **Group C's baseline week counts from the pilot start**, so its earliest date is December 19. Its coverage and monitoring conditions are unchanged.
+* **Group D:** unchanged. Policy publication, member re-acceptance and activation stay separately authorized.
+* **§4's founder SQL steps 2 and 3 are one file**, `production/01-production-v13-activate-ab.sql`, tested on a database shaped like member Production.
