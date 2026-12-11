@@ -74,7 +74,7 @@ describe('Clique loyalty calls (20270110000000, ahead of member Production)', ()
     })
     expect(toLoyaltyAward({ post: 'p', status: 'pending_review', pending: true, base: 0, bonus: 0, total: 0, pending_points: 6,
                             reason: 'pending_review', explanation_key: 'points_pending_review' })).toMatchObject({
-      status: 'pending_review', pending: true, total: 0, pendingPoints: 6, explanation: 'These points are pending a check. Pending points are not in your balance yet; we will tell you the outcome.',
+      status: 'pending_review', pending: true, total: 0, pendingPoints: 6, explanation: 'These points are under review and are not in your balance yet. This entry updates when the review ends.',
     })
     expect(toLoyaltyAward({ post: 'p', status: 'not_awarded', reason: 'clique_slot_cooling', explanation_key: 'next_available_clique_slot',
                             next_slot_at: '2027-01-20T00:00:00Z' })).toMatchObject({ nextSlotAt: '2027-01-20T00:00:00Z', total: 0 })
