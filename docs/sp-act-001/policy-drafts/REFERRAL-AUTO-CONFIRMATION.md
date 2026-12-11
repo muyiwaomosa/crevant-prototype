@@ -41,11 +41,19 @@ automatically when nothing is flagged; the added sentence states the conflict-of
 
 **Proposed:**
 
-> Points on hold are shown as pending with a review date, for up to 7 days. A person at Splitpost releases or declines them with a reason; nothing is declined or reversed by an automatic decision. Points that are released count from then on.
+> Points on hold are not in your balance. They are shown in your points activity as under review, for up to 7 days. A person at Splitpost releases or declines them with a reason; nothing is declined or reversed by an automatic decision. Points that are released count from then on.
 
-(The current "no automatic decision is made about you" would no longer be literally true once a referral can be
-confirmed automatically. Only confirmation is automatic; declining stays a person's decision. The hold that ends on its
-own after its review period, without a finding, is a release, which this wording allows.)
+Two changes, each matching what the product now does:
+
+* "nothing is declined or reversed by an automatic decision" replaces "no automatic decision is made about you", which
+  would no longer be literally true once a referral can be confirmed automatically. Only confirmation is automatic;
+  declining stays a person's decision. The hold that ends on its own after its review period, without a finding, is a
+  release, which this wording allows.
+* "not in your balance ... shown in your points activity as under review" replaces "shown as pending with a review
+  date". Since PTS-1 (PR 289, on Staging) the points chip and sheet show confirmed points only, and a held award appears
+  in points activity as "Under review · not in your balance yet" (a held referral: "Referral being verified · not in
+  your balance yet"), without a review date. Publish this sentence when PTS-1 reaches member Production; until then the
+  current wording still describes member Production.
 
 ## 3. Section 5 (Qualified views), a new bullet after the second (only with PTS-2 on member Production)
 
@@ -61,6 +69,7 @@ The next Rewards Rules version gains in its "What changed" list:
 
 > * **Referrals:** a qualified referral is confirmed as soon as it qualifies unless Splitpost's checks find something to look into; then a person reviews it first (section 7). The 10 points and the absence of limits are unchanged.
 > * **Video speed:** watching a video at up to twice its normal speed counts the same as normal speed (section 5).
+> * **Points on hold:** held points are shown in your points activity as under review, not in your balance (section 6).
 
 Numbering: 1.5-interim is the wording already approved for SP-UX-002 v1.3 (Community Champions and feedback recognition,
 decision register item 4), which is not published. If these changes are published in the same sitting as that wording,
