@@ -185,3 +185,7 @@ ADMIN_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres script
 ```
 
 `--start-date` is day 1; seeds fall on the 3 days before it. `--not-before` refuses any post before that instant: give the start of the day after the session (America/Toronto, in UTC). The rehearsal builds a throwaway local copy of the member Production schema, runs every step above, checks each result and drops the database. Step 7b's text and the expected `first_at` name the dates: update them with the start date.
+
+## Outcome (December 11, 2026)
+
+Step 11 as written (December 12, 00:00) was replaced by `owner-session/11b-pilot-start-now.sql`, which sets the start to the moment it runs and refuses once a start is reached or registration is open; the founder ran it and then step 10. **Pilot start December 11, 2026, 11:32 Toronto; end February 9, 2027, 11:32.** The simulation's content dates (day 1 December 12) are unchanged. Record: [PILOT-LAUNCH-RECORD.md](PILOT-LAUNCH-RECORD.md).

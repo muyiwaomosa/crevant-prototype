@@ -49,11 +49,14 @@ const AFTER_WAVE2 = Object.fromEntries(Object.entries(BEFORE_SP_UX_003_ALLOWLIST
 // allowlist without them, which is what the release history below arrives at.
 const BEFORE_SP_ACT_001_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp-act-001-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
 const AFTER_SP_UX_003 = Object.fromEntries(Object.entries(BEFORE_SP_ACT_001_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270118100000'))
-// Entries for migrations still held, newer than member Production's appliedThrough (SP-UX-002 v1.3, 20270126000000
-// onwards, until their own release): written after every release below, so ahead of member Production in every scenario
-// too, and not part of the release history the scenarios replay.
-const APPLIED_THROUGH = JSON.parse(readFileSync(join(ROOT, 'config/member-production-schema.json'), 'utf8')).appliedThrough
-const STILL_HELD = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > APPLIED_THROUGH))
+// Entries for SP-UX-002 v1.3 (20270126000000 onwards): written after every release below, so ahead of member Production
+// in every scenario too, and not part of the release history the scenarios replay. Read from the allowlist as it stood
+// before the v1.3 Groups A and B apply was recorded (scripts/fixtures/members-before-ux13-release): the four released
+// migrations' entries and the two held Group D migrations' entries (20270126400000, 20270126500000), which stay in the
+// repository's allowlist although they are older than appliedThrough (held, released out of order like 20261225000000).
+const BEFORE_UX13_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-ux13-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const STILL_HELD = Object.fromEntries(Object.entries(BEFORE_UX13_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270125000000'))
+const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
 const BASE = Object.fromEntries(Object.entries(RELEASED).filter(([k]) => !(k in AFTER_SP_UX_003)))
 const preApplyAllowlist = {
@@ -132,7 +135,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270125000000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270126600000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -347,6 +350,25 @@ test('recording the SP-ACT-001 apply makes exactly its entries stale', () => {
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...AFTER_SP_UX_003 } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(AFTER_SP_UX_003).sort())
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  assert.deepEqual([...new Set(Object.values(RELEASED).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
+})
+
+// The SP-UX-002 v1.3 Groups A and B member Production apply (20270126000000, 20270126100000, 20270126300000 and
+// 20270126600000, Dec 11, 2026; apply run 48776429275 at aae3a0a7): recording it makes exactly the released entries
+// stale. The held Group D entries (20270126400000, 20270126500000) stay ahead with the held waitlist calls.
+test('recording the v1.3 Groups A and B apply makes exactly its entries stale; Group D stays ahead', () => {
+  const released = Object.keys(STILL_HELD).filter((k) => !UX13_HELD.includes(STILL_HELD[k].migration.slice(0, 14))).sort()
+  const held = Object.keys(STILL_HELD).filter((k) => UX13_HELD.includes(STILL_HELD[k].migration.slice(0, 14))).sort()
+  assert.equal(released.length, 14)
+  assert.deepEqual(held, ['app_champions', 'app_champions_set_show', 'app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse', 'app_my_feedback_recognition'])
+  assert.deepEqual(Object.keys(BEFORE_UX13_ALLOWLIST).sort(), [...Object.keys(RELEASED), ...Object.keys(STILL_HELD)].sort())
+  for (const k of held) assert.ok(k in realAllowlist, `${k} stays ahead of member Production`)
+  for (const k of released) assert.ok(!(k in realAllowlist), `${k} is no longer listed`)
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...STILL_HELD } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, released)
   assert.equal(r.problems.length, stale.length)
   assert.deepEqual(run(ROOT).problems, [])
   assert.deepEqual([...new Set(Object.values(RELEASED).map((e) => e.migration))], ['20261224000000_waitlist_invitations.sql'])
