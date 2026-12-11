@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { CAPTCHA_NEEDED, CaptchaBox, useCaptcha } from '../../auth/captcha'
 import { preloadMemberArea } from '../memberAreaChunk'
 import { AuthCard, Field, Message, PasswordField, Unavailable } from './AuthUi'
+import { NAME_LOOKS_LIKE_PASSWORD, nameAndPasswordProblem } from '../../auth/credentialSafety'
 import { passwordProblem } from './SetPasswordPage'
 import { REGISTRATION_CODE, forgetRegistrationCode, rememberRegistrationCode, storedRegistrationCode } from '../../app/registration'
 import { MEMBER_APP_HOSTS } from '../../entry'
@@ -146,6 +147,8 @@ export function registrationProblem(message: string | undefined): string | null 
   if (m.includes('permanent email')) return 'Please use a permanent email address.'
   if (m.includes('18 or older')) return 'Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.'
   if (m.includes('terms and policies')) return 'Please accept the current Splitpost terms and policies. Reload this page to see the latest versions.'
+  // IR-1: the account creation hook refuses a name that looks like a password (ops.name_looks_like_password).
+  if (m.includes('looks like a password')) return NAME_LOOKS_LIKE_PASSWORD
   return null
 }
 
@@ -200,7 +203,8 @@ export function RegisterPage({
   const [code, setCode] = useState<string | null>(() => storedRegistrationCode())
   const [email, setEmail] = useState(() => pendingSignUp()?.email ?? '')
   const [password, setPassword] = useState('')
-  const [displayName, setDisplayName] = useState(() => pendingSignUp()?.displayName ?? '')
+  // IR-1: the name is never kept on this device, so it is never filled from storage either.
+  const [displayName, setDisplayName] = useState('')
   const [adult, setAdult] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -352,11 +356,23 @@ export function RegisterPage({
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!client || busy || !code) return
+    // In the order of the fields (IR-1: name, email, password).
+    const nameProblem = registrationNameProblem(displayName)
+    if (nameProblem) return setError(nameProblem)
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError('Enter your email address.')
     const problem = passwordProblem(password, password)
     if (problem) return setError(problem)
-    const nameProblem = registrationNameProblem(displayName)
-    if (nameProblem) return setError(nameProblem)
+    // IR-1: checked here, on what the form holds when it is sent, so a value put in by autofill, a password
+    // manager or a script is checked exactly like a typed one. A name holding the password is cleared from the
+    // screen at once (it would otherwise sit there in plain text), and nothing is sent.
+    const credential = nameAndPasswordProblem(displayName, password)
+    if (credential) {
+      if (credential.field === 'name') {
+        setDisplayName('')
+        document.getElementById('display-name')?.focus()
+      } else document.getElementById('password')?.focus()
+      return setError(credential.message)
+    }
     if (!adult) return setError('Splitpost is for people who are at least 18 years old and have reached the age of majority where they live.')
     if (policies && !shown) return setError(POLICY_RELOAD_MESSAGE)
     if (policies && !accepted) return setError('Please read and accept the Splitpost terms and policies to continue.')
@@ -414,7 +430,7 @@ export function RegisterPage({
     setBusy(false)
     captcha.reset()
     const done = async () => {
-      rememberPendingSignUp({ email: email.trim(), displayName: displayName.trim() })
+      rememberPendingSignUp({ email: email.trim() })
       noteConfirmationSent()
       // An existing account: the reset email is what helps its owner. Same screen either way.
       if (alreadyRegistered(data, err as { code?: string } | null) && !captcha.enabled) {
@@ -494,18 +510,22 @@ export function RegisterPage({
     >
       <form onSubmit={onSubmit} className="grid gap-[18px]" noValidate data-testid="register-form">
         {error && <Message tone="error">{error}</Message>}
-        <Field id="email" label="Email address" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        {/* IR-1: the name comes first, so the field after the password is never a text field that autofill or a
+            password manager could take for "confirm password". Each field says what it is (name and autocomplete). */}
         <Field
           id="display-name"
+          name="name"
           label="Your name"
           hint="Shown on your profile. We'll suggest a username, and you can change both later."
           autoComplete="name"
+          autoCapitalize="words"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           maxLength={50}
           required
         />
+        <Field id="email" name="email" label="Email address" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <PasswordField id="password" label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <label className="flex items-start gap-3 text-sm text-ink-800">
           <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-1 h-4 w-4" />
           <span>I confirm that I am at least 18 years old and have reached the age of majority where I live.</span>

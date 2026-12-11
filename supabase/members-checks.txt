@@ -99,3 +99,4 @@
 094_rehearsal_acceptance_order.sql 20270124200000
 095_referral_auto_confirm.sql 20270124300000
 096_sample_media.sql 20270125000000
+101_ir1_registration_name_guard.sql 20270126700000
