@@ -1619,7 +1619,7 @@ export interface AppApi {
   markTourStep(version: string, step: string): Promise<TourProgress | null>
   /** SP-GAM-003: null wherever the function is not deployed yet. */
   videoSessionStart(postId: string): Promise<VideoSession | null>
-  videoSessionReport(session: string, intervals: Array<[number, number]>, final: boolean): Promise<VideoReport | null>
+  videoSessionReport(session: string, intervals: Array<[number, number] | [number, number, number]>, final: boolean): Promise<VideoReport | null>
   /** The member's share token for a post (records the share; the click itself earns nothing). Null before the function exists. */
   shareLink(postId: string, channel: 'copy_link' | 'share_sheet'): Promise<string | null>
   /** A signed-in member opened someone's shared link. Null before the function exists. */
@@ -3367,6 +3367,8 @@ export const DELETION_REGISTER_RPCS: ReadonlySet<string> = new Set([
 ])
 
 export function createSupabaseApi(client: SupabaseClient, userId: string): AppApi {
+  // PTS-2: whether this database accepts a playback speed with each video part (false after its first refusal).
+  let videoRatesAccepted = true
   async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
     const { data, error } = await client.rpc(fn, args)
     if (error) throw toAppError(error)
@@ -4312,7 +4314,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return { eligible: false, reason: String(r?.reason ?? 'unavailable') }
     },
     async videoSessionReport(session, intervals, final) {
-      const { data, error } = await client.rpc('app_video_session_report', { p_session: session, p_intervals: intervals, p_final: final })
+      // PTS-2 (20270126800000): each part may carry its playback speed. A database without that migration (member
+      // Production until it is released) refuses the third number as invalid_request, before recording anything:
+      // the parts are then sent as [start, end], as before, for the rest of this visit.
+      const send = (parts: typeof intervals) =>
+        client.rpc('app_video_session_report', { p_session: session, p_intervals: parts, p_final: final })
+      const withRates = videoRatesAccepted && intervals.some((i) => i.length === 3)
+      let { data, error } = await send(withRates ? intervals : intervals.map((i) => [i[0], i[1]] as [number, number]))
+      if (error && withRates && error.message === 'invalid_request') {
+        videoRatesAccepted = false
+        ;({ data, error } = await send(intervals.map((i) => [i[0], i[1]] as [number, number])))
+      }
       if (error) {
         if (isMissingFunction(error, 'app_video_session_report')) return null
         throw toAppError(error)

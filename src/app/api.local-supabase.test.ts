@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270126800000', name: 'pts2_video_attention', file: 'supabase/migrations/20270126800000_pts2_video_attention.sql', rollback: 'scripts/db/staging-rollback-pts2-video-attention.sql', phrase: 'REMOVE STAGING PTS-2 VIDEO ATTENTION' },
   { version: '20270126600000', name: 'ux13_home_recommendations', file: 'supabase/migrations/20270126600000_ux13_home_recommendations.sql', rollback: 'scripts/db/staging-rollback-ux13-home-recommendations.sql', phrase: 'REMOVE STAGING UX13 HOME RECOMMENDATIONS' },
   { version: '20270126500000', name: 'ux13_champions', file: 'supabase/migrations/20270126500000_ux13_champions.sql', rollback: 'scripts/db/staging-rollback-ux13-champions.sql', phrase: 'REMOVE STAGING UX13 CHAMPIONS' },
   { version: '20270126400000', name: 'ux13_feedback_recognition', file: 'supabase/migrations/20270126400000_ux13_feedback_recognition.sql', rollback: 'scripts/db/staging-rollback-ux13-feedback-recognition.sql', phrase: 'REMOVE STAGING UX13 FEEDBACK RECOGNITION' },

@@ -308,7 +308,7 @@ function fakeApi(
     videoStarts: [] as string[],
     /** Answers to app_video_session_report, in order (the last one repeats). */
     videoAnswers: null as VideoReport[] | null,
-    videoReports: [] as Array<{ session: string; intervals: Array<[number, number]>; final: boolean }>,
+    videoReports: [] as Array<{ session: string; intervals: Array<[number, number] | [number, number, number]>; final: boolean }>,
     shareToken: null as string | null,
     shareLinkCalls: [] as Array<{ postId: string; channel: string }>,
     openShared: null as { post: string | null } | null,
@@ -10676,7 +10676,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     at(16)
     at(17)
     await settle()
-    expect(f.gam.videoReports[0]).toEqual({ session: 'sess-1', intervals: [[0, 4000]], final: false })
+    expect(f.gam.videoReports[0]).toEqual({ session: 'sess-1', intervals: [[0, 4000, 1]], final: false })
     expect(screen.queryByTestId('recognition')).toBeNull()
     // The end: a final report; the server recognizes the completion, and only then is it said.
     f.gam.videoAnswers = [{ status: 'recognized', coveragePct: 92, points: 15, clique: true }]
@@ -10688,7 +10688,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect((await screen.findByTestId('cp-float')).textContent).toBe('+15 CP')
     await waitFor(() => expect(screen.getByTestId('points-live').textContent).toBe('+15 Connection Points, Clique.'))
     const last = f.gam.videoReports[f.gam.videoReports.length - 1]
-    expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000]], final: true })
+    expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000, 1]], final: true })
     // Done for this video: playing again opens no new session.
     state.paused = false
     state.ended = false
@@ -10696,6 +10696,51 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     await settle()
     expect(f.gam.videoStarts).toEqual([id])
     expect(document.body.textContent).not.toMatch(/attention|proves? you watched/i)
+  })
+
+  it('PTS-2: playback before the server opens the session is never counted, and each part carries its speed', async () => {
+    visible()
+    const f = fakeApi('me', { video: true })
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    f.follows.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Morning routine')
+    f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+    f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 40, points: 0, clique: false }]
+    // A slow connection: the session start answers only when the test says so.
+    let open: (s: typeof f.gam.videoStart) => void = () => undefined
+    const slow = new Promise<typeof f.gam.videoStart>((r) => (open = r))
+    const base = f.api.videoSessionStart!.bind(f.api)
+    f.api.videoSessionStart = async (postId: string) => {
+      await base(postId)
+      return slow
+    }
+    renderApp('/app', f.api)
+    const post = within(await screen.findByTestId('post'))
+    const player = (await post.findByTestId('post-video-player')) as HTMLVideoElement
+    const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+    for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+    const at = (s: number) => {
+      state.currentTime = s
+      fireEvent.timeUpdate(player)
+    }
+    state.paused = false
+    fireEvent.play(player)
+    await settle()
+    // Three seconds play while the start is still on its way: not counted.
+    for (let s = 0; s <= 3; s += 0.5) at(s)
+    open({ eligible: true, session: 'sess-1', durationMs: 20000, requiredMs: 18000, minSeconds: 10 })
+    await settle()
+    // Counting starts from where the video is when the session opens; 1.5x is ordinary viewing.
+    state.playbackRate = 1.5
+    for (let s = 3; s <= 9; s += 0.375) at(s)
+    // Faster than 2x: not counted (never a finding either).
+    state.playbackRate = 3
+    for (let s = 9; s <= 12; s += 0.75) at(s)
+    state.paused = true
+    fireEvent.pause(player)
+    await settle()
+    expect(f.gam.videoReports.map((r) => r.intervals).flat()).toEqual([[3000, 9000, 1.5]])
   })
 
   it('your own video, an ineligible one, or a database without sessions: nothing is tracked or said', async () => {

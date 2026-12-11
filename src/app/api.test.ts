@@ -817,6 +817,28 @@ describe('the Connection Economy (SP-GAM-003)', () => {
     ])
   })
 
+  it('PTS-2: sends each video part with its speed, and falls back to [start, end] where the database refuses speeds', async () => {
+    const { api, calls } = fakeClient([
+      { data: { status: 'recorded', coverage_pct: 20 } },
+      { error: { code: 'P0001', message: 'invalid_request', details: '', hint: '' } },
+      { data: { status: 'recorded', coverage_pct: 40 } },
+      { data: { status: 'recorded', coverage_pct: 60 } },
+      { error: { code: 'P0001', message: 'invalid_request', details: '', hint: '' } },
+    ])
+    expect(await api.videoSessionReport('s', [[0, 3000, 1.5]], false)).toMatchObject({ status: 'recorded', coveragePct: 20 })
+    expect(calls[0].args).toEqual({ p_session: 's', p_intervals: [[0, 3000, 1.5]], p_final: false })
+    // A database without 20270126800000: refused before anything is recorded, sent again without the speed.
+    expect(await api.videoSessionReport('s', [[3000, 6000, 1.5]], false)).toMatchObject({ status: 'recorded', coveragePct: 40 })
+    expect(calls[1].args).toEqual({ p_session: 's', p_intervals: [[3000, 6000, 1.5]], p_final: false })
+    expect(calls[2].args).toEqual({ p_session: 's', p_intervals: [[3000, 6000]], p_final: false })
+    // And from then on without the speed, in one call.
+    expect(await api.videoSessionReport('s', [[6000, 9000, 1]], false)).toMatchObject({ status: 'recorded', coveragePct: 60 })
+    expect(calls[3].args).toEqual({ p_session: 's', p_intervals: [[6000, 9000]], p_final: false })
+    // Any other refusal is not retried.
+    await expect(api.videoSessionReport('s', [[9000, 9500]], false)).rejects.toBeInstanceOf(AppApiError)
+    expect(calls).toHaveLength(5)
+  })
+
   it('returns null for each function that is not deployed yet', async () => {
     const { api } = fakeClient([
       { error: missing('app_video_session_start', 'p_post') },
