@@ -145,6 +145,6 @@ The founder accepted the Staging build and asked to bring the release forward wh
 * **Four migrations, not six.** Group D's two stay held (decision AC-5).
 * **Deployment can be today or tomorrow**, switches off, if the founder approves exception E1. §1's "after Gate 4 and one stable pilot day" is the condition being excepted.
 * **Groups A and B before the pilot**, if the founder approves exception E2. This replaces §3's two options with a third: the pilot measures one consistent experience from day one. The cost is that there is no pilot baseline of the old experience.
-* **Group C's baseline week counts from the pilot start**, so its earliest date is December 19. Its coverage and monitoring conditions are unchanged.
+* **Group C's baseline week counts from the pilot start**, so its earliest date is December 19. Its coverage and monitoring conditions are unchanged. **Updated December 11:** the pilot started December 11, 11:32 Toronto, so Group C's earliest date is **December 18, 2026, 11:32**, with the same conditions (`docs/sp-act-001/PILOT-LAUNCH-RECORD.md`).
 * **Group D:** unchanged. Policy publication, member re-acceptance and activation stay separately authorized.
 * **§4's founder SQL steps 2 and 3 are one file**, `production/01-production-v13-activate-ab.sql`, tested on a database shaped like member Production.

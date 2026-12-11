@@ -93,3 +93,11 @@ Release target unchanged: December 14 for the combined activation of Groups A an
 | **Requested** | Exceptions E1 (deploy before Gate 4 closes), E2 (A and B before the pilot, waiving the week-one review) and E3 (fit the steps between Gate 4 activities), and the clarification that Group C's baseline week counts from the pilot start. Pending the founder's answer, in [13-PRODUCTION-AUTHORIZATION-REQUEST.md](13-PRODUCTION-AUTHORIZATION-REQUEST.md) §9. |
 
 Not authorized by the acceptance: Production deployment or migrations, feature activation, registration or publishing schedule changes outside Gate 4, policy publication or member re-acceptance, expenditure or upgrades, and changes to economic rules or governance safeguards.
+
+## Production release and pilot launch, December 11, 2026
+
+| # | Record |
+|---|---|
+| **PL-1** | Groups A and B released to member Production: PR #286 merged at aae3a0a7; apply run 48776429275 applied the four approved migrations (member checks 0 skipped, 4 held); the founder activated Groups A and B and reported the seven smoke tests passed. |
+| **PL-2** | Pilot start **December 11, 2026, 11:32 Toronto** (the December 10 target was not reached; the actual timestamp governs). Group C's baseline week counts from it: earliest Group C activation **December 18, 2026, 11:32**, criteria and founder authorization unchanged. Group D held, unchanged. |
+| **PL-3** | Gate 4 exceptions GX-1 to GX-3 and all dependent dates: `docs/sp-act-001/PILOT-LAUNCH-RECORD.md`. No further Production change is authorized. |
