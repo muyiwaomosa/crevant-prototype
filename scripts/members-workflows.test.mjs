@@ -1190,5 +1190,8 @@ test('the SP-UX-002 v1.3 Groups A and B member Production release: four migratio
   for (const v of ['20270126400000', '20270126500000']) assert.ok(!unheld.includes(v), `${v} stays held for Group D`)
   const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
   assert.ok(checks.includes('097_ux13_groups_ab.sql 20270126600000'), 'the release has its member check')
+  for (const [c, v] of [['098_ux13_groundwork.sql', '20270126000000'], ['099_ux13_home_measurement.sql', '20270126100000'], ['100_ux13_topics_interests.sql', '20270126300000']]) {
+    assert.ok(checks.includes(`${c} ${v}`), `${v} has its own member check`)
+  }
   assert.ok(existsSync('supabase/tests/097_ux13_groups_ab.sql'))
 })
