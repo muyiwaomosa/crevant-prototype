@@ -1129,8 +1129,10 @@ test('the sample media member Production release: one migration released on its 
   assert.deepEqual(newer.filter((v) => v <= last), SAMPLE_MEDIA_RELEASE)
   assert.deepEqual(newer.filter((v) => v > last && !UX13_RELEASE.includes(v)), laterHeld.map((l) => l.slice(0, 14)))
   // Until the SP-UX-002 v1.3 release, everything after the sample media release was held: the hold kept in its fixture.
+  // (Migrations written after that fixture was recorded, such as IR-1's 20270126700000, are not part of this history.)
   const heldAfter = lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > last)
-  assert.deepEqual(heldAfter.map((l) => l.slice(0, 14)), newer.filter((v) => v > last))
+  const fixtureNewest = heldAfter.map((l) => l.slice(0, 14)).sort().at(-1)
+  assert.deepEqual(heldAfter.map((l) => l.slice(0, 14)), newer.filter((v) => v > last && v <= fixtureNewest))
   const dir = mkdtempSync(join(tmpdir(), 'sample-media-release-'))
   try {
     cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
@@ -1139,7 +1141,9 @@ test('the sample media member Production release: one migration released on its 
       cpSync(f, join(dir, f))
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_SAMPLE_MEDIA_RELEASE, f), join(dir, 'supabase', f))
-    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldAfter.map((l) => `${l}\n`).join(''))
+    // Held then, plus what has been held since (written after the v1.3 fixture), as the hold stood at the time.
+    const heldSince = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > fixtureNewest)
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), [...heldAfter, ...heldSince].map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
     for (const v of SAMPLE_MEDIA_RELEASE) assert.deepEqual(deps[v].filter((w) => !SAMPLE_MEDIA_RELEASE.includes(w)), [], `${v} needs no other held migration`)
@@ -1160,7 +1164,12 @@ test('the sample media member Production release: one migration released on its 
 test('the SP-UX-002 v1.3 Groups A and B member Production release: four migrations released, Group D stays held, and the fixture is the hold before it', () => {
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const before = lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`)
-  const heldNow = lines('supabase/members-held-migrations.txt')
+  // The hold as this release left it: migrations written after its fixture (held on their own, such as IR-1's
+  // 20270126700000) are not part of it, and none of them is released by it.
+  const fixtureNewest = before.map((l) => l.slice(0, 14)).sort().at(-1)
+  const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > fixtureNewest)
+  const heldNow = lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l))
+  for (const l of heldLater) assert.ok(!UX13_RELEASE.includes(l.slice(0, 14)), `${l.slice(0, 14)} is not part of the v1.3 release`)
   assert.deepEqual(before.filter((l) => !UX13_RELEASE.includes(l.slice(0, 14))), heldNow)
   for (const v of UX13_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
   assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000'])
@@ -1178,6 +1187,8 @@ test('the SP-UX-002 v1.3 Groups A and B member Production release: four migratio
       cpSync(f, join(dir, f))
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_UX13_RELEASE, f), join(dir, 'supabase', f))
+    // Migrations written after the fixture stay held in the copy, as they are now.
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldLater.map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
     for (const v of UX13_RELEASE) assert.deepEqual(deps[v].filter((w) => !UX13_RELEASE.includes(w)), [], `${v} needs no other held migration`)
