@@ -558,12 +558,9 @@ function Frame({ children }: { children: ReactNode }) {
 export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const { session, client } = useAuth()
   const navigate = useNavigate()
-  // IR-1: the registration name stays in the account's metadata (and so in its session) only while this step needs
-  // it. One that looks like a password is removed as soon as this step opens; any other once the profile is saved.
-  const metaName = session?.user.user_metadata?.display_name
-  useEffect(() => {
-    if (typeof metaName === 'string' && looksLikePassword(metaName)) void forgetRegistrationName(client)
-  }, [client, metaName])
+  // IR-1: the registration name stays in the account's metadata (and so in its session) only until the member saves
+  // their profile here. Nothing is changed on an account before the member acts (founder, Dec 11: no automatic change
+  // to existing accounts); a password-like registration name is simply never offered as a suggestion.
   const { pathname } = useLocation()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
   return (

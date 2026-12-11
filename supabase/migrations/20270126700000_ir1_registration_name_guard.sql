@@ -27,7 +27,7 @@ set search_path = ''
 as $$
   select case
     when pg_catalog.char_length(x.s) < 8 or x.s ~ '[[:space:]]' then false
-    else x.s ~ '[0-9]' or x.s ~ '[][!@#$%^&*_=+?/\\|<>~`;:"{}()]'
+    else x.s ~ '[0-9]'
   end
   from (select pg_catalog.btrim(normalize(coalesce(p_name, ''), NFKC), E' \t\n\r\f\v') as s) x
 $$;
