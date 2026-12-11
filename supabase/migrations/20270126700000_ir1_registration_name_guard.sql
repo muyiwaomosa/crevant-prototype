@@ -6,7 +6,7 @@
 -- can't: it never sees the password next to the name). This migration adds the server half, so a direct API call
 -- gets the same answer as the form:
 --   1. ops.name_looks_like_password(text): the rule of src/auth/credentialSafety.ts looksLikePassword, exactly
---      (8 or more characters after NFKC and trimming, no whitespace, and a digit or a password symbol). Names with spaces, apostrophes, hyphens, accents or any script pass.
+--      (8 or more characters after NFKC and trimming, no whitespace, and a digit). Names with spaces, symbols, apostrophes, hyphens, accents or any script pass.
 --   2. public.hook_before_user_created: its 20261229000000 body, with one refusal first: a display_name in the
 --      sign-up metadata that looks like a password. Nothing is stored for a refused sign-up.
 --   3. public.app_set_profile: its 20261122000000 body, refusing a NEW display name that looks like a password
