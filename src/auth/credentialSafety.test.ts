@@ -19,8 +19,8 @@ describe('IR-1 credential safety', () => {
     expect(looksLikePassword(name)).toBe(want)
   })
 
-  it('also catches backslashes and NFKC forms', () => {
-    expect(looksLikePassword('a\\b\\c\\d\\e')).toBe(true)
+  it('reads NFKC forms; symbols alone are not a password signal', () => {
+    expect(looksLikePassword('a\\b\\c\\d\\e')).toBe(false)
     expect(looksLikePassword('ｐａｓｓｗｏｒｄ１')).toBe(true)
     expect(looksLikePassword('Ada Lovelace')).toBe(false)
     expect(looksLikePassword(null)).toBe(false)
@@ -33,15 +33,15 @@ describe('IR-1 credential safety', () => {
     expect(nameContainsPassword('Ada', '')).toBe(false)
   })
 
-  it('a password holding a name of 8 or more letters is caught; a short name inside a password is not', () => {
+  it('a password holding the name is never refused for that alone; only a long name cut from the password is', () => {
     expect(passwordContainsName('Jonathan Okafor', 'xx-jonathanokafor-2026')).toBe(true)
     expect(passwordContainsName('Ada', 'ada-long-password-1')).toBe(false)
+    expect(nameAndPasswordProblem('Jonathan Okafor', 'jonathanokafor-2026')).toBeNull()
   })
 
   it('names the field to fix, name first', () => {
     expect(nameAndPasswordProblem('Synth3tic!Pass-IR1', 'Synth3tic!Pass-IR1')?.field).toBe('name')
     expect(nameAndPasswordProblem('aB3dE5fG7hJ9kL', 'another-password-1')?.field).toBe('name')
-    expect(nameAndPasswordProblem('Jonathan Okafor', 'jonathanokafor!!2026')?.field).toBe('password')
     expect(nameAndPasswordProblem('Ada Lovelace', 'Synth3tic!Pass-IR1')).toBeNull()
   })
 })

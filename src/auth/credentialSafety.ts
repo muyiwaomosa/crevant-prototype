@@ -12,21 +12,20 @@
  * and supabase/tests/101_ir1_registration_name_guard.sql share their cases).
  */
 
-/** Characters that real names don't use but passwords do (apostrophes, hyphens and full stops stay allowed). */
-const PASSWORD_SYMBOLS = /[!@#$%^&*_=+?/\\|<>~`;:"{}()[\]]/
-
 /**
  * True for a single run of 8 or more characters, with no space, that has a
- * digit or a password symbol: Chrome, Safari and most
- * password managers generate exactly these, and names almost never look like
- * them. Names with spaces, apostrophes, hyphens, accents or any script pass,
- * and so do short handles ("Kate88"). After NFKC, so full-width digits and odd
- * spaces count as their plain forms.
+ * digit. Chrome, Safari and the common password managers put digits in every
+ * password they generate, and real names don't contain them. Kept deliberately
+ * narrow (founder, Dec 11: proportionate to the confirmed risk): names with
+ * spaces, apostrophes, hyphens, underscores, ampersands, accents or any script
+ * pass, and so do short handles ("Kate88"). A password without a digit is not
+ * detected here; the name-holds-password check still catches the confirmed
+ * case. After NFKC, so full-width digits and odd spaces count as plain ones.
  */
 export function looksLikePassword(raw: string | null | undefined): boolean {
   const s = (raw ?? '').normalize('NFKC').trim()
   if ([...s].length < 8 || /\s/u.test(s)) return false
-  return /[0-9]/.test(s) || PASSWORD_SYMBOLS.test(s)
+  return /[0-9]/.test(s)
 }
 
 /** Lowercase letters and digits only, accents removed: "Ab-c!1" and "abc1" compare equal. */
@@ -48,9 +47,9 @@ export function nameContainsPassword(name: string, password: string): boolean {
 }
 
 /**
- * The password holds the name. Also catches a password cut short by the name
- * field's 50 character limit. Only for names of 8 or more letters and digits,
- * so a short name inside a long password is not refused.
+ * The password holds the name. Used only to recognise a password cut short by
+ * the name field's 50 character limit (a long "name" found inside the
+ * password); passwords themselves are never restricted by it.
  */
 export function passwordContainsName(name: string, password: string): boolean {
   const cn = compact(name)
@@ -59,16 +58,12 @@ export function passwordContainsName(name: string, password: string): boolean {
 
 export const NAME_LOOKS_LIKE_PASSWORD = 'That looks like a password, not a name. Enter your name as you’d like people to see it.'
 export const NAME_HOLDS_PASSWORD = 'Your name can’t include your password. Enter your name as you’d like people to see it.'
-export const PASSWORD_HOLDS_NAME = 'Choose a password that doesn’t include your name.'
 
 /** What's wrong with this name and password together, or null. Checked when the form is sent, whatever filled it. */
 export function nameAndPasswordProblem(name: string, password: string): { field: 'name' | 'password'; message: string } | null {
   if (nameContainsPassword(name, password)) return { field: 'name', message: NAME_HOLDS_PASSWORD }
   if (looksLikePassword(name)) return { field: 'name', message: NAME_LOOKS_LIKE_PASSWORD }
-  if (passwordContainsName(name, password)) {
-    // A long name found inside the password is the password cut short by the field's limit, not a name.
-    if ([...name.trim()].length >= 40) return { field: 'name', message: NAME_HOLDS_PASSWORD }
-    return { field: 'password', message: PASSWORD_HOLDS_NAME }
-  }
+  // A long name found inside the password is the password cut short by the field's limit, not a name.
+  if ([...name.trim()].length >= 40 && passwordContainsName(name, password)) return { field: 'name', message: NAME_HOLDS_PASSWORD }
   return null
 }

@@ -755,15 +755,17 @@ describe('SP-ACT-001 Release 1: registration that can be recovered (R1.1 to R1.5
       expect(signUp(client)).not.toHaveBeenCalled()
     })
 
-    it('a password that holds the name is refused, and the name is kept', async () => {
+    it('a password that holds the name is accepted (no extra password rules), and only the password parameter carries it', async () => {
       const client = makeClient()
+      signUp(client).mockResolvedValue({ data: { user: { identities: [{ id: 'i' }] } }, error: null })
       await fill(client, { name: 'Jonathan Okafor', password: 'jonathanokafor-2026' })
-      expect(await screen.findByText('Choose a password that doesn’t include your name.')).toBeTruthy()
-      expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Jonathan Okafor')
-      expect(signUp(client)).not.toHaveBeenCalled()
+      await waitFor(() => expect(signUp(client)).toHaveBeenCalledTimes(1))
+      const arg = signUp(client).mock.calls[0][0]
+      expect(arg.password).toBe('jonathanokafor-2026')
+      expect(JSON.stringify(arg.options)).not.toContain('jonathanokafor-2026')
     })
 
-    it.each(['Ada Lovelace', "Siobhán O'Connor", 'Jean-Luc Picard', '李小龙', 'Nguyễn Văn An', 'محمد عبدالله', 'Ольга Петрова', 'Kate88', 'McDonald'])(
+    it.each(['Mary_Jane', 'Anne&Robert', 'Ada Lovelace', "Siobhán O'Connor", 'Jean-Luc Picard', '李小龙', 'Nguyễn Văn An', 'محمد عبدالله', 'Ольга Петрова', 'Kate88', 'McDonald'])(
       'an ordinary name (%s) goes through, with the password only where it belongs',
       async (name) => {
         const client = makeClient()
