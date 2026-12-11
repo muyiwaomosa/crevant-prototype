@@ -1963,6 +1963,8 @@ const MESSAGES: Record<string, string> = {
   official_limit: 'That is the most official posts for today.',
   username_invalid: 'Use 3 to 30 lowercase letters, numbers or underscores, and not a reserved name.',
   display_name_invalid: 'Display names are 1 to 50 characters, with no special control characters.',
+  // IR-1 (20270126700000): app_set_profile refuses a new display name that looks like a password.
+  display_name_password_like: 'That looks like a password, not a name. Choose the name people will see.',
   invalid_identity: 'Choose creator, fan or both.',
   bio_too_long: 'Keep your bio to 160 characters.',
   website_invalid: 'Use a web address such as https://example.com (http or https, up to 200 characters).',

@@ -103,3 +103,4 @@
 098_ux13_groundwork.sql 20270126000000
 099_ux13_home_measurement.sql 20270126100000
 100_ux13_topics_interests.sql 20270126300000
+101_ir1_registration_name_guard.sql 20270126700000
