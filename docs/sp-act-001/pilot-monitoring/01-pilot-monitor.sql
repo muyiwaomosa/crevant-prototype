@@ -60,7 +60,17 @@ select pg_catalog.jsonb_pretty(pg_catalog.jsonb_build_object(
     'pilot_members_earning', (select count(distinct l.member_id) from sim.loyalty_ledger l join pilot p on p.user_id = l.member_id where l.reverses is null),
     'pilot_member_points', (select coalesce(sum(l.points), 0) from sim.loyalty_ledger l join pilot p on p.user_id = l.member_id),
     'points_to_sample_accounts', (select count(*) from sim.loyalty_ledger l join samples m on m.user_id = l.member_id)
-                               + (select count(*) from sim.points_ledger l join samples m on m.user_id = l.member_id)),
+                               + (select count(*) from sim.points_ledger l join samples m on m.user_id = l.member_id),
+    -- GX-2 evidence: a genuine pilot member (registered through a link since the start, not the founder, not a sample
+    -- account) holds an issued Clique loyalty award with points in the ledger.
+    'gx2_genuine_member_awards', (select count(*) from sim.loyalty_awards a join pilot p on p.user_id = a.member_id
+                                  where a.outcome = 'issued' and a.member_id not in (select user_id from samples)),
+    'gx2_first_award_toronto', (select pg_catalog.to_char(min(a.qualified_at) at time zone 'America/Toronto', 'YYYY-MM-DD HH24:MI')
+                                from sim.loyalty_awards a join pilot p on p.user_id = a.member_id
+                                where a.outcome = 'issued' and a.member_id not in (select user_id from samples)),
+    'gx2_refusals_for_pilot_members', coalesce((select pg_catalog.jsonb_object_agg(x.k, x.n) from (
+        select coalesce(a.reason, a.outcome) k, count(*) n from sim.loyalty_awards a join pilot p on p.user_id = a.member_id
+        where a.outcome <> 'issued' group by 1) x), '{}'::jsonb)),
 
   'feedback', pg_catalog.jsonb_build_object(
     'since_start', coalesce((select pg_catalog.jsonb_object_agg(x.category, x.n) from (
@@ -73,6 +83,16 @@ select pg_catalog.jsonb_pretty(pg_catalog.jsonb_build_object(
     'latest_daily_check', (select pg_catalog.jsonb_build_object('day', d.day, 'measure_healthy', d.measure_healthy,
                              'failsafe_acted', d.failsafe_acted, 'reach_state', d.reach_state)
                            from ops.home_daily_checks d order by d.checked_at desc limit 1)),
+
+  -- Groups A and B: the seven switches, the active taxonomy and the two Home jobs the activation file sets
+  -- (docs/sp-ux-002/v1.3/production/01-production-v13-activate-ab.sql). All seven on means activated.
+  'groups_a_b', pg_catalog.jsonb_build_object(
+    'switches_on', (select count(*) from unnest(array['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics',
+                      'ux13_my_interests', 'ux13_discover', 'ux13_feedback']) f where ops.feature_on(f)),
+    'switches_off', coalesce((select pg_catalog.jsonb_agg(f) from unnest(array['ux13_navigation', 'ux13_post_layout', 'ux13_layout',
+                      'ux13_three_topics', 'ux13_my_interests', 'ux13_discover', 'ux13_feedback']) f where not ops.feature_on(f)), '[]'::jsonb),
+    'active_taxonomy', (select v.release from taxonomy.versions v where v.id = taxonomy.active_version()),
+    'home_jobs', (select count(*) from cron.job c where c.jobname in ('ux13-home-measure', 'ux13-home-daily-check') and c.active)),
 
   'held_groups', pg_catalog.jsonb_build_object(
     'group_c_ux13_home_suggestions_on', ops.feature_on('ux13_home_suggestions'),
