@@ -122,7 +122,12 @@ begin
                -- awards by reporting class (never written); the owner-only settlement rehearsal writes controlled rewards
                -- for synthetic fans inside a subtransaction that is always rolled back.
                or (n.nspname = 'analytics' and p.proname in ('engagement_fact_rows', 'boost_rows'))
-               or (n.nspname = 'ops' and p.proname = 'synthetic_settlement_rehearsal'))
+               or (n.nspname = 'ops' and p.proname = 'synthetic_settlement_rehearsal')
+               -- SP-UX-002 v1.3 Community Champions (20270126500000, pack §3): the one owner-only reader of the counted
+               -- categories reads confirmed loyalty entries and open review signals (never written; pinned below).
+               or (n.nspname = 'sim' and p.proname = 'champions_counted_entries'
+                   and p.prosrc !~* '(insert\s+into|update|delete\s+from)\s+sim\.'
+                   and not has_function_privilege('authenticated', p.oid, 'EXECUTE') and not has_function_privilege('anon', p.oid, 'EXECUTE')))
   loop
     bad := bad || (r.name || ' reads the loyalty records');
   end loop;

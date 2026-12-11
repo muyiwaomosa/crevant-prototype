@@ -6,12 +6,14 @@ import { Message } from '../public/auth/AuthUi'
 import { AppApiError, messageFor, type Audience, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
 import { Link, useLocation } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
+import { MyFeedbackEntry, RecognitionNote, useFeedbackSwitches, useMyFeedbackRecognition } from './quickFeedback'
 import { useAppApi } from './AppApiContext'
 import { MySplitIntro } from './onboarding'
 import { ENTITLEMENT, EarningsRow, EntitlementTag, INDEPENDENCE, NEXT_ACTION, REVIEW_RULE, StatusPill, goalText, journeyAchievements, journeyNotices, statusLine } from './progression'
 import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConnection } from './connection'
 import { SUPPORTER_RETIRED_LINE, ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
+import { ChampionsEntry } from './champions'
 import { ReferralVisibilityCard } from './education'
 import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
@@ -196,6 +198,10 @@ export function MySplitPage() {
               </More>
             </div>
           </section>
+          {/* SP-UX-002 v1.3 (ux13_feedback): the member's own feedback; nothing while the switch is off. */}
+          <MyFeedbackEntry />
+          {/* SP-UX-002 v1.3 S7 (m06): the Community Champions entry, below the rest of My Split, while community_champions is on. */}
+          <ChampionsEntry />
           <Disclosure />
           <FounderReviewLink />
         </div>
@@ -785,6 +791,8 @@ function CreatorShare({ months }: { months: CreatorMonths | null | undefined }) 
 
 /** Connection Points: recognition (never redeemable) kept apart from redeemable points and their simulated estimate. */
 function PointsSummary({ points }: { points: MyPoints | null | undefined }) {
+  // SP-UX-002 v1.3 (feedback_recognition): the recognized feedback points, already inside Recognized; nothing while off.
+  const recognition = useMyFeedbackRecognition(useFeedbackSwitches()?.recognition === true)
   return (
     <Card className="p-5">
       <div className="flex items-baseline justify-between gap-3">
@@ -826,6 +834,7 @@ function PointsSummary({ points }: { points: MyPoints | null | undefined }) {
           </div>
         </dl>
       )}
+      {points && <RecognitionNote recognition={recognition} />}
     </Card>
   )
 }

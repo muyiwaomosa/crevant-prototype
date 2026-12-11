@@ -163,6 +163,7 @@ do $$
 declare
   sid uuid := pg_temp.sa_p('s');
   topic text;
+  holder uuid;
   tag text := left(replace(current_setting('sa.salt'), '-', ''), 8);
   banned text;
 begin
@@ -174,7 +175,17 @@ begin
      order by n.id limit 1),
     case when taxonomy.active_version() is null then 'int.acceptance_' || tag end);
   if topic is null then
-    raise exception 'every subject of the active taxonomy already has an active sample creator';
+    -- Every subject already has one (Staging with tx-0.3 active), and a subject holds one active sample creator: retire
+    -- the first selectable subject's creator for this transaction only (rolled back with everything here) and use it.
+    select n.id, m.user_id into topic, holder from taxonomy.nodes n
+    join ops.managed_accounts m on m.kind = 'sample_creator' and m.retired_at is null and m.topic = n.id
+    where taxonomy.active_version() is not null and n.version_id = taxonomy.active_version() and n.kind = 'interest'
+      and taxonomy.selectable_subject(n.version_id, n.id)
+    order by n.id limit 1;
+    if topic is null then
+      raise exception 'the active taxonomy has no selectable subject';
+    end if;
+    perform ops.retire_sample_creator('staging-acceptance', holder, 'Staging acceptance row 15 (rolled back)');
   end if;
   perform set_config('sa.topic', topic, true);
   perform ops.provision_sample_creator('staging-acceptance', sid, topic, 'sa_' || tag || '_sample', 'Acceptance sample (test)',

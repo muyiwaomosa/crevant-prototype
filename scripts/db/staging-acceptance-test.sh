@@ -129,8 +129,20 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
-# The later sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
+# The later SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
 # rollbacks, as on staging), and applied again below.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 HOME RECOMMENDATIONS' \
+  -f scripts/db/staging-rollback-ux13-home-recommendations.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 Home recommendations rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 CHAMPIONS' \
+  -f scripts/db/staging-rollback-ux13-champions.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 Community Champions rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 FEEDBACK RECOGNITION' \
+  -f scripts/db/staging-rollback-ux13-feedback-recognition.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 feedback recognition rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 TOPICS INTERESTS' \
+  -f scripts/db/staging-rollback-ux13-topics-interests.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 topics and interests rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 HOME MEASUREMENT' \
+  -f scripts/db/staging-rollback-ux13-home-measurement.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 Home measurement rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING UX13 GROUNDWORK' \
+  -f scripts/db/staging-rollback-ux13-groundwork.sql >/dev/null 2>&1 || fail "the SP-UX-002 v1.3 groundwork rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SAMPLE MEDIA' \
   -f scripts/db/staging-rollback-sample-media.sql >/dev/null 2>&1 || fail "the sample media rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING REFERRAL AUTO CONFIRM' \
@@ -149,6 +161,18 @@ q "insert into supabase_migrations.schema_migrations values ('20270124200000') o
 q "insert into supabase_migrations.schema_migrations values ('20270124300000') on conflict do nothing" >/dev/null
 "${P[@]}" -f supabase/migrations/20270125000000_sample_media.sql >/dev/null || fail "20270125000000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270125000000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126000000_ux13_groundwork.sql >/dev/null || fail "20270126000000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126000000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126100000_ux13_home_measurement.sql >/dev/null || fail "20270126100000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126100000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126300000_ux13_topics_interests.sql >/dev/null || fail "20270126300000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126300000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126400000_ux13_feedback_recognition.sql >/dev/null || fail "20270126400000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126400000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126500000_ux13_champions.sql >/dev/null || fail "20270126500000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126500000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270126600000_ux13_home_recommendations.sql >/dev/null || fail "20270126600000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270126600000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.
@@ -280,6 +304,35 @@ after=$(state)
 [ "$(q "select count(*) from ops.managed_accounts m where m.user_id = '$SC' and m.retired_at is null")" = 1 ] \
   || fail "remove touched the other sample creator"
 echo "PASS: the accounts seed signs in with the run's password (never printed), seeds a sample creator with a published post, and remove leaves every count as it was"
+
+# 5b. Every subject already has an active sample creator (Staging once tx-0.3 is active and the review creators are
+# seeded): row 15 makes room inside its rolled back transaction; the accounts seed (which commits) refuses instead.
+"${P[@]}" >/dev/null <<'SQL'
+do $$
+declare r record; u uuid; i int := 0;
+begin
+  for r in select n.id from taxonomy.nodes n where n.version_id = taxonomy.active_version() and taxonomy.selectable_subject(n.version_id, n.id)
+             and not exists (select 1 from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null and m.topic = n.id)
+           order by n.id loop
+    i := i + 1;
+    u := gen_random_uuid();
+    insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values (u, 'sample-all-' || i || '@sample.invalid', now(), '{}');
+    perform ops.provision_sample_creator('founder', u, r.id, 'sample_all_' || i, 'Sample All ' || i, 'A sample creator.', 'staging acceptance test');
+  end loop;
+end $$;
+SQL
+[ "$(q "select count(*) from taxonomy.nodes n where n.version_id = taxonomy.active_version() and taxonomy.selectable_subject(n.version_id, n.id)
+        and not exists (select 1 from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null and m.topic = n.id)")" = 0 ] \
+  || fail "the setup did not give every subject a sample creator"
+before=$(state)
+out=$(run) || { echo "$out" | grep -E "FAIL|ERROR" | head -20 >&2; fail "the runner failed when every subject already has a sample creator"; }
+grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPTANCE: PASS" <<<"$out" || fail "no PASS line when every subject already has a sample creator"
+[ "$(state)" = "$before" ] || fail "the runner kept a change when every subject already has a sample creator"
+out=$(acc seed "$PW" || true)
+grep -q "refused: every content subject already has an active sample creator; nothing was changed" <<<"$out" \
+  || fail "the accounts seed did not refuse when every subject already has a sample creator"
+[ "$(state)" = "$before" ] || fail "a refused seed changed something"
+echo "PASS: when every subject already has a sample creator, row 15 retires one for its rolled back transaction only (nothing kept), and the accounts seed refuses, changing nothing"
 
 # 6. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null

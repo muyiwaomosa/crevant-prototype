@@ -193,13 +193,38 @@ export function FirstPostGuide() {
 
 // One request per page load: the switches the screens depend on (20261212000000).
 const featureCache = new WeakMap<AppApi, Promise<Features | null>>()
-function loadFeatures(api: AppApi): Promise<Features | null> {
+/** The answer once it is in (SP-UX-002 v1.3 S3: read synchronously so a page coming back renders its kept state at once). */
+const featureAnswers = new WeakMap<AppApi, Features | null>()
+export function loadFeatures(api: AppApi): Promise<Features | null> {
   let p = featureCache.get(api)
   if (!p) {
-    p = api.features().catch(() => null)
+    // SP-UX-002 v1.3 FA-05: a failed read (a slow or dropped request) is retried twice, briefly, and is never kept
+    // for the session: the next screen that asks reads again. Until an answer is in, every switch counts as off, as
+    // before; one bad request no longer pins the earlier layouts (caption above the media) until a reload.
+    const read = (left: number): Promise<Features | null> =>
+      api.features().catch(() =>
+        left > 0
+          ? new Promise<Features | null>((ok) => setTimeout(() => ok(read(left - 1)), left === 2 ? 400 : 1200))
+          : Promise.reject(new Error('features unavailable')),
+      )
+    const mine: Promise<Features | null> = read(2).then(
+      (x) => {
+        featureAnswers.set(api, x)
+        return x
+      },
+      () => {
+        if (featureCache.get(api) === mine) featureCache.delete(api)
+        return null
+      },
+    )
+    p = mine
     featureCache.set(api, p)
   }
   return p
+}
+/** The switches if they have already loaded for this account, else undefined. Never starts a request. */
+export function peekFeatures(api: AppApi): Features | null | undefined {
+  return featureAnswers.has(api) ? featureAnswers.get(api) : undefined
 }
 /** The switches as the server reports them: undefined while loading, null before the migration or when unreachable. */
 export function useFeaturesState(): Features | null | undefined {
@@ -207,9 +232,19 @@ export function useFeaturesState(): Features | null | undefined {
   const [f, setF] = useState<Features | null | undefined>(undefined)
   useEffect(() => {
     let live = true
-    loadFeatures(api).then((x) => live && setF(x))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // FA-05: when the read failed (not answered null by a server without the switches), a screen that stays open
+    // asks again a little later, up to three times, instead of keeping the earlier layouts until a reload.
+    const ask = (tries: number) =>
+      loadFeatures(api).then((x) => {
+        if (!live) return
+        setF(x)
+        if (x === null && !featureAnswers.has(api) && tries > 0) timer = setTimeout(() => ask(tries - 1), 3000)
+      })
+    void ask(3)
     return () => {
       live = false
+      if (timer) clearTimeout(timer)
     }
   }, [api])
   return f

@@ -5,6 +5,7 @@ import { isMissingFunction } from './missingFunction'
 export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
 import { createMemberPreferencesApi, type MemberPreferencesApi } from './api/memberPreferences'
+import { createUx13TopicsApi, type Ux13TopicsApi } from './api/ux13Topics'
 import { createReadingApi, type ReadingInterval, type ReadingStart, type ReadingState } from './api/reading'
 import {
   clearDiscoverRankingSettings,
@@ -75,6 +76,58 @@ export interface Post {
   reason?: string
   /** Discovery and search (20261203000000): the post's topic slug, where the server gives it. */
   topic?: string
+  /**
+   * SP-UX-002 v1.3 S5 (20270126600000, ux13_home_suggestions): set only on a labelled Home suggestion (tier 4), never
+   * on a post from someone the member follows. Its label says why; topic is what "Show fewer posts like this" snoozes
+   * (null: no menu item); divider is the line above the first cold-start suggestion.
+   */
+  suggestion?: HomeSuggestion
+}
+
+/** Why Home suggested a post (SP-UX-002 v1.3 S5). */
+export interface HomeSuggestion {
+  reason: 'interest' | 'popular'
+  label: string
+  topic: string | null
+  divider: string | null
+}
+
+/** SP-UX-002 v1.3 S5: the founder's Home recommendations status (app_founder_home_recommendations), numbers only. */
+export interface HomeRecommendationsStatus {
+  switchOn: boolean
+  suspended: boolean
+  suspension: { kind: string | null; reason: string; at: string } | null
+  coverage: { status: 'ok' | 'displacement_detected'; displacements: number; measureHealthy: boolean; lastMeasured: string | null }
+  lastCheck: { at: string; measureHealthy: boolean; failsafeActed: boolean; reachState: string } | null
+  reach: Array<{ day: string; state: 'insufficient_data' | 'normal' | 'warning' | 'confirmed_deterioration'; activeMembers: number; decline: number | null; short: Array<{ name: string; have: number | null; need: number | null }> }>
+  alerts: Array<{ kind: string; reason: string; at: string; suspended: boolean }>
+  beforeAfter: { activatedAt: string | null; members: number; lower: number; higher: number }
+  /** The SP-UX-002 v1.3 measures (AC-10-2), counts only; absent before they were added. */
+  measures?: HomeMeasures | null
+}
+
+/**
+ * SP-UX-002 v1.3 measures on the founder dashboard (AC-10-2), counts over the last `days` days, sample, synthetic,
+ * test and official activity left out (AC-10-3): suggestion share of the all view of Home, topic pages opened from a
+ * topic or from a post's tag, follows by source and topics per post (0 to 3).
+ */
+export interface HomeMeasures {
+  days: number
+  suggestionShare: { pages: number; relationship: number; interest: number; popular: number; share: number | null }
+  topicTaps: { topic: number; tag: number }
+  followsBySource: Record<string, number>
+  topicsPerPost: Record<string, number>
+}
+
+/** SP-UX-002 v1.3 coverage (app_founder_home_measurement): per day and creator cohort, numbers only. */
+export interface HomeMeasurementRow {
+  postedOn: string
+  cohort: 'new' | 'established'
+  posts: number
+  creators: number
+  eligible: number
+  served: number
+  viewed: number
 }
 
 /** Connection Points (20261205000000). All values are SIMULATED during the pilot: never money. */
@@ -320,7 +373,8 @@ export interface Member extends MemberSummary {
 }
 
 /** Where a follow started: a journey source, never a relationship stage. */
-export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other'
+/** Where a follow started. 'suggestion': the Follow on a Home suggestion (SP-UX-002 v1.3 S5, 20270126600000). */
+export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other' | 'suggestion'
 /** A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment. */
 export type SupportChoice = 'usd_3' | 'usd_5' | 'usd_10' | 'not_sure'
 /** The wording a member agrees to when allowing public previews (recorded with their choice). */
@@ -744,7 +798,12 @@ export type PostLabelOptions = {
   suggested: { subjects: string[]; topics: string[]; purposes: string[] }
 }
 export const NO_LABELS: PostLabels = { subject: null, topics: [], purpose: null }
-export const MAX_POST_TOPICS = 2
+/** The most topics a post can carry: 3 while ux13_three_topics is on (SP-UX-002 v1.3 S4), else 2 as before. */
+export const MAX_POST_TOPICS = 3
+export const LEGACY_MAX_POST_TOPICS = 2
+export function postTopicLimit(threeTopics: boolean | undefined): number {
+  return threeTopics === true ? MAX_POST_TOPICS : LEGACY_MAX_POST_TOPICS
+}
 export type Inviter = { id: string; username: string; displayName: string; following: boolean; postingTopics: string[] }
 export type InvitationLink = {
   code: string
@@ -912,6 +971,61 @@ export type Features = {
   labelProposals?: boolean
   classificationOutcomes?: boolean
   goalDiscover?: boolean
+  /**
+   * SP-UX-002 v1.3 (S3; created off, absent means off): ux13_navigation turns on Back that goes back in the app,
+   * Discover and profile state in the address, kept scroll positions and the short-lived list cache; ux13_layout the
+   * header (Help Shape Splitpost and Create), the owner area on your own profile, the compact Clique strip and the
+   * larger cover and picture (src/app/navigation.tsx, src/app/ux13Layout.tsx).
+   */
+  ux13Navigation?: boolean
+  ux13Layout?: boolean
+  /**
+   * SP-UX-002 v1.3 S2 (switch ux13_post_layout; created off, absent means off): the post layout of the approved
+   * baseline: media, then caption, then public topic tags, with the eye on the media's bottom-left corner.
+   * Off: every post renders exactly as before.
+   */
+  ux13PostLayout?: boolean
+  /**
+   * SP-UX-002 v1.3 S4 (created off, absent means off): ux13_three_topics lets a post carry up to 3 topics from any
+   * categories (the composer); ux13_my_interests turns on the one My Interests screen (/app/interests) in place of
+   * Tune For you; ux13_discover the Discover sections, See All, the one search and the topic pages
+   * (src/app/myInterests.tsx, src/app/discover13.tsx).
+   */
+  ux13ThreeTopics?: boolean
+  ux13MyInterests?: boolean
+  ux13Discover?: boolean
+  /**
+   * SP-UX-002 v1.3 S6 (switches created off, absent means off). ux13_feedback: Help Shape Splitpost becomes Quick
+   * Feedback (four types), My feedback lists the member's own items and statuses, and the founder's inbox gains the
+   * new statuses and the duplicate link. feedback_recognition (economic, Rewards Rules 1.5-interim): the founder can
+   * recognise a verified submission with non-redeemable points, shown under Recognized; the recognition notes show.
+   */
+  ux13Feedback?: boolean
+  feedbackRecognition?: boolean
+  /**
+   * SP-UX-002 v1.3 S7 (switch community_champions; created off, absent means off): Community Champions in My Split
+   * (src/app/champions.tsx). Release 4: off until the policy texts are separately authorized.
+   */
+  communityChampions?: boolean
+}
+
+/**
+ * SP-UX-002 v1.3 S2: one public topic tag on a post (app_post_topics). Topics only, never the purpose or any private
+ * creator field; in the creator's display order, at most 3.
+ */
+export type PostTopicTag = { id: string; label: string; interest: string; interestLabel: string }
+
+/**
+ * SP-UX-002 v1.3 S7: Community Champions (app_champions). Only display name, position and counted points for each
+ * row; `me` is the caller's own position over the rows they may see, null while they are not shown.
+ */
+export type ChampionsPeriod = 'week' | 'month' | 'all'
+export type ChampionRow = { position: number; displayName: string; points: number }
+export type ChampionsBoard = {
+  period: ChampionsPeriod
+  showInChampions: boolean
+  me: { position: number; points: number } | null
+  rows: ChampionRow[]
 }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
@@ -1058,11 +1172,26 @@ export type AvatarLink = { url: string; updatedAt: string | null }
 /** A storage cleanup dry run (moderators only), valid for 15 minutes. */
 export type StoragePlan = { planId: string; fileCount: number; totalBytes: number; confirmPhrase: string; expiresAt: string }
 
-/** Feedback (20261126000000). */
-export type FeedbackCategory = 'problem' | 'improvement' | 'praise'
+/** Feedback (20261126000000); feature, experience, bug and general are SP-UX-002 v1.3 Quick Feedback (ux13_feedback). */
+export type FeedbackCategory = 'problem' | 'improvement' | 'praise' | QuickFeedbackType
+export type QuickFeedbackType = 'feature' | 'experience' | 'bug' | 'general'
 /** Where the member was when they opened the form: a fixed list, never a URL or an id. */
 export type FeedbackFeature = 'home' | 'discover' | 'profile' | 'clique' | 'post' | 'create' | 'catch_up' | 'other'
-export type FeedbackStatus = 'new' | 'reviewing' | 'planned' | 'resolved' | 'closed'
+export type FeedbackStatus = 'new' | 'reviewing' | 'planned' | 'resolved' | 'closed' | Ux13FeedbackStatus
+/** SP-UX-002 v1.3 statuses (20270126000000, only while ux13_feedback is on); linked is set by the duplicate link. */
+export type Ux13FeedbackStatus = 'accepted' | 'building' | 'verified' | 'recognised' | 'linked'
+/** One of the member's own submissions (app_my_feedback): old types and statuses come back under their new names. */
+export interface MyFeedbackItem {
+  id: string
+  type: QuickFeedbackType
+  feature: FeedbackFeature
+  body: string
+  status: 'new' | 'closed' | Ux13FeedbackStatus
+  createdAt: string
+  updatedAt: string
+}
+/** The member's own feedback recognition that stands (app_my_feedback_recognition): part of Recognized, never reward-eligible. */
+export type MyFeedbackRecognition = { points: number; awards: number }
 export type Cohort = 'founder' | 'creator' | 'fan' | 'tester'
 /** Whether feedback exists on this database, and whether the member is the founder (sees the inbox). */
 export type FeedbackAccess = { available: boolean; founder: boolean }
@@ -1290,6 +1419,18 @@ export interface AppApi {
   setFeedbackStatus(id: string, status: FeedbackStatus): Promise<void>
   addFeedbackNote(id: string, note: string): Promise<void>
   /**
+   * SP-UX-002 v1.3 S6 (20270126000000 and 20270126400000, held from member Production). null while the switch is
+   * off or before the function exists. The member's own submissions and statuses (ux13_feedback), and their own
+   * feedback recognition (feedback_recognition).
+   */
+  myFeedback?(): Promise<MyFeedbackItem[] | null>
+  myFeedbackRecognition?(): Promise<MyFeedbackRecognition | null>
+  /** Founder: links a later submission to the earlier one it duplicates (status linked). */
+  founderLinkFeedback?(id: string, earlierId: string): Promise<void>
+  /** Founder: recognises a verified, first submission (feedback_recognition), with a reason; or reverses it. */
+  founderRecogniseFeedback?(id: string, reason: string): Promise<void>
+  founderReverseFeedbackRecognition?(id: string, reason: string): Promise<void>
+  /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
    * copies and stores them. Off (false) until the founder turns photos on,
@@ -1363,9 +1504,10 @@ export interface AppApi {
   /** The subjects, topics and purposes a creator can label a post with; null before 20270117000000 or while unavailable. */
   postLabelOptions(): Promise<PostLabelOptions | null>
   /** The creator labels of the member's own post; null for anyone else's, or before 20270117000000. */
-  postCreatorLabels(postId: string): Promise<PostLabels | null>
+  /** maxTopics: 3 while ux13_three_topics is on (postTopicLimit), else 2 as before. */
+  postCreatorLabels(postId: string, maxTopics?: number): Promise<PostLabels | null>
   /** Sets the creator labels of the member's own post (all of them: an empty choice clears them). Throws not_available before 20270117000000. */
-  setPostLabels(postId: string, labels: PostLabels): Promise<PostLabels>
+  setPostLabels(postId: string, labels: PostLabels, maxTopics?: number): Promise<PostLabels>
   editPost(postId: string, body: string, topic: string | null): Promise<void>
   postEdits(postId: string): Promise<PostEdit[]>
   save(postId: string): Promise<void>
@@ -1564,6 +1706,33 @@ export interface AppApi {
   /** Privacy requests and switches (20261212000000). */
   features(): Promise<Features | null>
   /**
+   * SP-UX-002 v1.3 S2: the public topic tags of the posts on screen (app_post_topics), read in one call per page of
+   * cards, keyed by post id. A post without tags is absent. {} while ux13_post_layout is off or before the function
+   * exists. Optional, so an API without it shows no tags.
+   */
+  postTopics?(postIds: string[]): Promise<Record<string, PostTopicTag[]>>
+  /**
+   * SP-UX-002 v1.3 S7: the Community Champions ranking for a period (app_champions), read fresh on every call (the
+   * server applies opt-outs and blocks on each read and marks the answer Cache-Control: no-store). null while
+   * community_champions is off or before 20270126500000. Optional: an API without it shows no Champions.
+   */
+  champions?(period: ChampionsPeriod): Promise<ChampionsBoard | null>
+  /** SP-UX-002 v1.3 S7: the member's own choice to appear in Community Champions (app_champions_set_show). */
+  setShowInChampions?(show: boolean): Promise<boolean>
+  /**
+   * SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" on a Home suggestion: that topic is not suggested
+   * to the member for 30 days. false where the function is missing (member Production before that release; Home then
+   * has no suggestions to act on). Optional.
+   */
+  homeShowFewer?(topic: string): Promise<boolean>
+  /** SP-UX-002 v1.3 S5: the founder's Home recommendations status; null where the function is missing. Optional. */
+  founderHomeRecommendations?(): Promise<HomeRecommendationsStatus | null>
+  /**
+   * SP-UX-002 v1.3 coverage (20270126100000): the founder's Home delivery and reach per day and creator cohort over
+   * the last `days` days; null where the function is missing. Optional.
+   */
+  founderHomeMeasurement?(days?: number): Promise<HomeMeasurementRow[] | null>
+  /**
    * SP-MVP-EXT-001 (C2, round 3): the member's own Clique loyalty account (app_loyalty_summary): each Clique
    * creator's Boost status. null while clique_loyalty is off or before 20270110000000 (member Production today).
    * Optional: a data layer without it shows the levels as before.
@@ -1591,6 +1760,12 @@ export interface AppApi {
    * keeps the BL-005 setup.
    */
   memberPreferences?: MemberPreferencesApi
+  /**
+   * SP-UX-002 v1.3 S4 (20270126300000): My Interests, the topic catalog, topic pages, Popular Posts and the one search,
+   * called only while ux13_my_interests or ux13_discover is on. Reads answer null before the migration. Optional: a
+   * data layer without it keeps today's screens.
+   */
+  ux13Topics?: Ux13TopicsApi
   /**
    * SP-MVP-EXT-001 FR-01 (20270111000000, switch goal_discover): For you as the intentional ranking, with the server's
    * explanation for each post, and the member's own ranking choices. Called only while goal_discover is on. The reads
@@ -1742,6 +1917,8 @@ export function shortTextProblem(raw: string, max: number, what: string): string
 
 /** An error the database (or the app) explains with a known code. */
 export class AppApiError extends Error {
+  /** The database's SQLSTATE for an otherwise unknown error (diagnostics only; never shown as text). */
+  sqlstate?: string
   constructor(public code: string) {
     super(code)
     this.name = 'AppApiError'
@@ -1807,6 +1984,10 @@ const MESSAGES: Record<string, string> = {
   post_labels_unavailable: "Topics and tags aren't available right now. Nothing else was changed.",
   post_labels_not_allowed: "Topics can't be added to this post right now.",
   too_many_post_topics: 'Choose up to 2 tags.',
+  // SP-UX-002 v1.3 S4 (AC-4.1-3): the same refusal while ux13_three_topics is on.
+  too_many_post_topics_3: 'Choose up to 3 topics.',
+  invalid_interest: 'One of those interests isn’t available any more. Please choose again.',
+  too_many_interests: 'Choose up to 100 interests.',
   invalid_label: "One of those choices isn't available any more. Please choose again.",
   topic_not_in_subject: 'Choose tags under the topic you picked.',
   label_rejected: "That topic was taken off this post during review, so it can't be added again.",
@@ -1839,6 +2020,14 @@ const MESSAGES: Record<string, string> = {
   photo_original_too_large: 'That photo is too large. Please choose one under 25 MB.',
   photo_upload_failed: "We couldn't upload your photo right now. Please try again.",
   feedback_too_short: 'Please write at least 10 characters.',
+  not_verified: 'Only a verified submission can be recognised. Set its status to Verified first.',
+  duplicate: 'This submission is linked to an earlier one. Recognition goes to the first verified submission.',
+  already_recognised: 'This idea has already been recognised.',
+  already_reversed: 'This recognition was already reversed.',
+  monthly_limit: 'This member was already recognised this month.',
+  pilot_limit: 'This member has reached the recognition limit for the pilot.',
+  not_eligible: "This account can't receive recognition.",
+  rewards_paused: 'Rewards are paused, so nothing can be awarded right now.',
   invalid_category: 'Choose what kind of feedback this is.',
   invalid_status: 'Choose a status from the list.',
   note_required: 'Write a note first.',
@@ -1942,7 +2131,9 @@ export function toAppError(err: PgError): AppApiError {
   if (/profiles_username_(format|not_reserved)/.test(text)) return new AppApiError('username_invalid')
   if (/profiles_display_name_valid/.test(text)) return new AppApiError('display_name_invalid')
   if (/fetch|network/i.test(msg)) return new AppApiError('network')
-  return new AppApiError('unknown')
+  const unknown = new AppApiError('unknown')
+  if (err.code && /^[0-9A-Z]{5}$/.test(err.code)) unknown.sqlstate = err.code
+  return unknown
 }
 
 type PostRow = {
@@ -1966,6 +2157,12 @@ type PostRow = {
   reposted_by_display_name?: string | null
   reposters?: unknown
   reposter_count?: number | string | null
+  // SP-UX-002 v1.3 S5 (20270126600000): Home suggestions (null with ux13_home_suggestions off).
+  is_suggestion?: boolean | null
+  suggestion_reason?: string | null
+  suggestion_topic?: string | null
+  suggestion_label?: string | null
+  divider?: string | null
 }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
@@ -1990,7 +2187,104 @@ export function toPost(r: PostRow): Post {
       ? { repostedBy: { id: r.reposted_by_id, username: r.reposted_by_username, displayName: r.reposted_by_display_name } }
       : {}),
     ...(r.reposters !== undefined ? toReposters(r.reposters, r.reposter_count) : {}),
+    ...(r.is_suggestion === true && typeof r.suggestion_label === 'string' && r.suggestion_label !== ''
+      ? {
+          suggestion: {
+            reason: r.suggestion_reason === 'popular' ? ('popular' as const) : ('interest' as const),
+            label: r.suggestion_label,
+            topic: r.suggestion_topic ?? null,
+            divider: r.divider ?? null,
+          },
+        }
+      : {}),
   }
+}
+
+/** The founder's Home recommendations status (app_founder_home_recommendations), numbers only. */
+export function toHomeRecommendationsStatus(x: unknown): HomeRecommendationsStatus {
+  const r = objOf(x)
+  const cov = objOf(r.coverage)
+  const last = r.last_check ? objOf(r.last_check) : null
+  const susp = r.suspension ? objOf(r.suspension) : null
+  const ba = objOf(r.before_after)
+  const members = (Array.isArray(ba.members) ? ba.members : []).map((m) => objOf(m))
+  const STATES = ['insufficient_data', 'normal', 'warning', 'confirmed_deterioration'] as const
+  return {
+    switchOn: r.switch_on === true,
+    suspended: r.suspended === true,
+    suspension: susp ? { kind: typeof susp.kind === 'string' ? susp.kind : null, reason: String(susp.reason ?? ''), at: String(susp.at ?? '') } : null,
+    coverage: {
+      status: cov.status === 'displacement_detected' ? 'displacement_detected' : 'ok',
+      displacements: Number(cov.displacements ?? 0) || 0,
+      measureHealthy: cov.measure_healthy === true,
+      lastMeasured: typeof cov.last_measured === 'string' ? cov.last_measured : null,
+    },
+    lastCheck: last
+      ? { at: String(last.at ?? ''), measureHealthy: last.measure_healthy === true, failsafeActed: last.failsafe_acted === true, reachState: String(last.reach_state ?? '') }
+      : null,
+    reach: (Array.isArray(r.reach) ? r.reach : [])
+      .map((e) => objOf(e))
+      .filter((e) => STATES.includes(e.state as (typeof STATES)[number]))
+      .map((e) => ({
+        day: String(e.day ?? ''),
+        state: e.state as (typeof STATES)[number],
+        activeMembers: Number(e.active_members ?? 0) || 0,
+        decline: e.decline === null || e.decline === undefined ? null : Number(e.decline),
+        short: Object.entries(objOf(e.short)).map(([name, v]) => {
+          const o = objOf(v)
+          const num = (x: unknown) => (x === null || x === undefined || x === '' || Number.isNaN(Number(x)) ? null : Number(x))
+          return { name, have: num(o.have), need: num(o.need) }
+        }),
+      })),
+    alerts: (Array.isArray(r.alerts) ? r.alerts : [])
+      .map((e) => objOf(e))
+      .map((e) => ({ kind: String(e.kind ?? ''), reason: String(e.reason ?? ''), at: String(e.at ?? ''), suspended: e.suspended === true })),
+    beforeAfter: {
+      activatedAt: typeof ba.activated_at === 'string' ? ba.activated_at : null,
+      members: members.length,
+      lower: members.filter((m) => m.baseline_reach != null && m.since_reach != null && Number(m.since_reach) < Number(m.baseline_reach)).length,
+      higher: members.filter((m) => m.baseline_reach != null && m.since_reach != null && Number(m.since_reach) > Number(m.baseline_reach)).length,
+    },
+    measures: r.measures && typeof r.measures === 'object' ? toHomeMeasures(r.measures) : null,
+  }
+}
+
+const measureCount = (v: unknown): number => {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+}
+const measureCounts = (v: unknown): Record<string, number> =>
+  Object.fromEntries(Object.entries(objOf(v)).filter(([k]) => /^[a-z0-9_]{1,40}$/.test(k)).map(([k, n]) => [k, measureCount(n)]))
+
+/** The founder's measures (ops.home_measures_report), counts only. */
+export function toHomeMeasures(x: unknown): HomeMeasures {
+  const r = objOf(x)
+  const share = objOf(r.suggestion_share)
+  const taps = objOf(r.topic_taps)
+  const s = share.share === null || share.share === undefined || Number.isNaN(Number(share.share)) ? null : Number(share.share)
+  return {
+    days: measureCount(r.days) || 28,
+    suggestionShare: { pages: measureCount(share.pages), relationship: measureCount(share.relationship), interest: measureCount(share.interest), popular: measureCount(share.popular), share: s },
+    topicTaps: { topic: measureCount(taps.topic), tag: measureCount(taps.tag) },
+    followsBySource: measureCounts(r.follows_by_source),
+    topicsPerPost: measureCounts(r.topics_per_post),
+  }
+}
+
+/** Coverage rows (app_founder_home_measurement), numbers only. */
+export function toHomeMeasurementRows(x: unknown): HomeMeasurementRow[] {
+  return (Array.isArray(x) ? x : [])
+    .map((e) => objOf(e))
+    .filter((e) => e.cohort === 'new' || e.cohort === 'established')
+    .map((e) => ({
+      postedOn: String(e.posted_on ?? ''),
+      cohort: e.cohort as 'new' | 'established',
+      posts: measureCount(e.posts),
+      creators: measureCount(e.creators),
+      eligible: measureCount(e.eligible),
+      served: measureCount(e.served),
+      viewed: measureCount(e.viewed),
+    }))
 }
 
 /** The reposters a Home row names (20261231700000): only complete names, never more than the count says. */
@@ -2495,6 +2789,50 @@ export function toTourProgress(x: unknown): TourProgress {
  * with the same threshold; this stays for a server without that migration.
  */
 export const VIEWER_THRESHOLD = 5
+
+/** Most tags a post shows (SP-UX-002 v1.3: up to three topics). */
+export const POST_TOPIC_LIMIT = 3
+
+/**
+ * app_post_topics' answer ({ [postId]: [{ id, label, interest, interest_label }] }) as tags. Anything malformed is
+ * dropped rather than shown; at most POST_TOPIC_LIMIT per post, in the server's order, each topic once.
+ */
+/** The Champions answer, keeping only display name, position and points of each row (anything else is dropped). */
+export function toChampionsBoard(data: unknown, period: ChampionsPeriod): ChampionsBoard {
+  const r = data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v))
+  const rows: ChampionRow[] = []
+  for (const x of Array.isArray(r.rows) ? (r.rows as Array<Record<string, unknown> | null>) : []) {
+    if (!x || typeof x !== 'object') continue
+    const position = num(x.position)
+    const points = num(x.points)
+    if (!Number.isInteger(position) || position < 1 || !Number.isFinite(points) || typeof x.display_name !== 'string') continue
+    rows.push({ position, displayName: x.display_name, points })
+  }
+  rows.sort((a, b) => a.position - b.position)
+  const m = r.me && typeof r.me === 'object' ? (r.me as Record<string, unknown>) : null
+  const me = m && Number.isInteger(num(m.position)) && Number.isFinite(num(m.points)) ? { position: num(m.position), points: num(m.points) } : null
+  return { period, showInChampions: r.show_in_champions === true, me, rows }
+}
+
+export function toPostTopics(data: unknown): Record<string, PostTopicTag[]> {
+  const out: Record<string, PostTopicTag[]> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  for (const [postId, list] of Object.entries(data as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue
+    const tags: PostTopicTag[] = []
+    for (const t of list as Array<Record<string, unknown> | null>) {
+      if (!t || typeof t !== 'object') continue
+      const { id, label, interest, interest_label } = t
+      if (typeof id !== 'string' || typeof label !== 'string' || id === '' || label.trim() === '') continue
+      if (tags.some((x) => x.id === id)) continue
+      tags.push({ id, label, interest: typeof interest === 'string' ? interest : '', interestLabel: typeof interest_label === 'string' ? interest_label : '' })
+      if (tags.length === POST_TOPIC_LIMIT) break
+    }
+    if (tags.length > 0) out[postId] = tags
+  }
+  return out
+}
 export function withThresholdedTopPosts(i: CreatorInsights): CreatorInsights {
   const top = i?.attention?.top_posts
   if (!Array.isArray(top)) return i
@@ -2636,9 +2974,9 @@ const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim()
 const asTopics = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : [])
 
 /** A creator label answer (20270117000000), read defensively. */
-export function toPostLabels(v: unknown): PostLabels {
+export function toPostLabels(v: unknown, maxTopics: number = LEGACY_MAX_POST_TOPICS): PostLabels {
   const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
-  return { subject: asText(r.subject), topics: asTopics(r.topics).slice(0, MAX_POST_TOPICS), purpose: asText(r.purpose) }
+  return { subject: asText(r.subject), topics: asTopics(r.topics).slice(0, Math.min(maxTopics, MAX_POST_TOPICS)), purpose: asText(r.purpose) }
 }
 
 /** The label choices (20270117000000); null while the server says they are not available. */
@@ -2743,7 +3081,7 @@ export async function discoverPeopleCardsOf(api: AppApi, query?: string, topic?:
 }
 
 const PEOPLE_REASONS: PeopleReason[] = ['matches_interests', 'shares_interests', 'new_to_explore']
-function toPersonCard(r: Record<string, unknown>): DiscoverPersonCard {
+export function toPersonCard(r: Record<string, unknown>): DiscoverPersonCard {
   const source = r.statement_source === 'follow_reason' || r.statement_source === 'bio' ? r.statement_source : null
   const topics = Array.isArray(r.posting_topics) ? (r.posting_topics as Array<Record<string, unknown>>) : []
   return {
@@ -3182,12 +3520,19 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return filter === 'clique' ? posts.filter((p) => p.authorInMyClique) : posts
     },
     async homeFeed(before, filter = 'all') {
-      const { data, error } = await client.rpc('app_home_feed_page', {
+      const args = {
         p_filter: filter,
         p_before_at: before?.createdAt ?? null,
         p_before_id: before?.id ?? null,
         p_limit: 20,
-      })
+      }
+      // SP-UX-002 v1.3 (20270126100000): app_home_page returns exactly app_home_feed_page's rows and records what Home
+      // served, for the coverage measurement. Where it is missing (member Production before that release), the
+      // earlier function, unchanged.
+      const next = await client.rpc('app_home_page', args)
+      if (!next.error) return ((next.data ?? []) as PostRow[]).map(toPost)
+      if (!isMissingFunction(next.error, 'app_home_page')) throw toAppError(next.error)
+      const { data, error } = await client.rpc('app_home_feed_page', args)
       if (error) {
         if (isMissingFunction(error, 'app_home_feed_page')) return null
         throw toAppError(error)
@@ -3394,6 +3739,44 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     },
     async setFeedbackStatus(id, status) {
       await rpc('app_founder_feedback_set_status', { p_id: id, p_status: status })
+    },
+    async myFeedback() {
+      const { data, error } = await client.rpc('app_my_feedback', { p_limit: 100 })
+      if (error) {
+        // Before the function exists, or while ux13_feedback is off: no list.
+        if (isMissingFunction(error, 'app_my_feedback') || toAppError(error).code === 'not_available') return null
+        throw toAppError(error)
+      }
+      return ((data as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
+        id: String(r.id),
+        type: r.type as QuickFeedbackType,
+        feature: r.feature as FeedbackFeature,
+        body: String(r.body ?? ''),
+        status: r.status as MyFeedbackItem['status'],
+        createdAt: String(r.created_at),
+        updatedAt: String(r.updated_at),
+      }))
+    },
+    async myFeedbackRecognition() {
+      const { data, error } = await client.rpc('app_my_feedback_recognition')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_feedback_recognition') || toAppError(error).code === 'not_available') return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      return { points: num(r.points as number), awards: num(r.awards as number) }
+    },
+    async founderLinkFeedback(id, earlierId) {
+      const { error } = await client.rpc('app_founder_feedback_link', { p_id: id, p_duplicate_of: earlierId })
+      if (error) throw isMissingFunction(error, 'app_founder_feedback_link') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async founderRecogniseFeedback(id, reason) {
+      const { error } = await client.rpc('app_founder_feedback_recognise', { p_id: id, p_reason: reason })
+      if (error) throw isMissingFunction(error, 'app_founder_feedback_recognise') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async founderReverseFeedbackRecognition(id, reason) {
+      const { error } = await client.rpc('app_founder_feedback_recognition_reverse', { p_id: id, p_reason: reason })
+      if (error) throw isMissingFunction(error, 'app_founder_feedback_recognition_reverse') ? new AppApiError('not_available') : toAppError(error)
     },
     async addFeedbackNote(id, note) {
       await rpc('app_founder_feedback_add_note', { p_id: id, p_note: note })
@@ -3809,26 +4192,27 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toLabelOptions(data)
     },
-    async postCreatorLabels(postId) {
+    async postCreatorLabels(postId, maxTopics) {
       const { data, error } = await client.rpc('app_post_creator_labels', { p_post: postId })
       if (error) {
         if (isMissingFunction(error, 'app_post_creator_labels')) return null
         throw toAppError(error)
       }
-      return data == null ? null : toPostLabels(data)
+      return data == null ? null : toPostLabels(data, maxTopics)
     },
-    async setPostLabels(postId, labels) {
+    async setPostLabels(postId, labels, maxTopics = LEGACY_MAX_POST_TOPICS) {
       const { data, error } = await client.rpc('app_set_post_labels', {
         p_post: postId,
         p_subject: labels.subject,
-        p_topics: labels.topics.slice(0, MAX_POST_TOPICS),
+        p_topics: labels.topics.slice(0, Math.min(maxTopics, MAX_POST_TOPICS)),
         p_purpose: labels.purpose,
       })
       if (error) {
         if (isMissingFunction(error, 'app_set_post_labels')) throw new AppApiError('not_available')
+        if (error.message === 'too_many_post_topics' && maxTopics > LEGACY_MAX_POST_TOPICS) throw new AppApiError('too_many_post_topics_3')
         throw toAppError(error)
       }
-      return toPostLabels(data)
+      return toPostLabels(data, maxTopics)
     },
     editPost: (postId, body, topic) => rpc<void>('app_edit_post', { p_post: postId, p_body: body, p_topic: topic }),
     async postEdits(postId) {
@@ -4123,6 +4507,59 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         }
       }
       return out
+    },
+    async homeShowFewer(topic) {
+      const { error } = await client.rpc('app_home_show_fewer', { p_topic: topic })
+      if (!error) return true
+      if (isMissingFunction(error, 'app_home_show_fewer')) return false
+      throw toAppError(error)
+    },
+    async founderHomeRecommendations() {
+      const { data, error } = await client.rpc('app_founder_home_recommendations')
+      if (!error) return toHomeRecommendationsStatus(data)
+      if (isMissingFunction(error, 'app_founder_home_recommendations')) return null
+      throw toAppError(error)
+    },
+    async founderHomeMeasurement(days = 28) {
+      const { data, error } = await client.rpc('app_founder_home_measurement', { p_days: days })
+      if (!error) return toHomeMeasurementRows(data)
+      if (isMissingFunction(error, 'app_founder_home_measurement')) return null
+      throw toAppError(error)
+    },
+    async postTopics(postIds) {
+      // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
+      const ids = [...new Set(postIds)].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      if (ids.length === 0) return {}
+      const out: Record<string, PostTopicTag[]> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_topics', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, posts simply carry no tags.
+          if (isMissingFunction(error, 'app_post_topics')) return {}
+          throw toAppError(error)
+        }
+        Object.assign(out, toPostTopics(data))
+      }
+      return out
+    },
+    async champions(period) {
+      // P1: never from a cache. An rpc is a POST (never stored by a browser); the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_champions', { p_period: period })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toChampionsBoard(data, period)
+    },
+    async setShowInChampions(show) {
+      const { data, error } = await client.rpc('app_champions_set_show', { p_show: show })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_set_show')) throw new AppApiError('not_available')
+        throw toAppError(error)
+      }
+      return (data as { show_in_champions?: unknown } | null)?.show_in_champions === true
     },
     async postConnectionScores(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
@@ -4803,7 +5240,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true  }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
@@ -4815,6 +5252,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     readingSessionReport: (session, requestId, intervals) => createReadingApi(client).report(session, requestId, intervals),
     readingSessionEnd: (session, requestId, intervals) => createReadingApi(client).end(session, requestId, intervals),
     memberPreferences: createMemberPreferencesApi(client),
+    ux13Topics: createUx13TopicsApi(client),
     discoverForYou: (limit) => fetchDiscoverForYou(client, limit ?? 30),
     discoverRankingSettings: () => fetchDiscoverRankingSettings(client),
     setDiscoverRankingSettings: (choice) => setDiscoverRankingSettings(client, choice),

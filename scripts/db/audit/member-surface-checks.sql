@@ -510,6 +510,39 @@ begin
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := expected || array['public.app_my_referral_visibility()'];
   end if;
+  -- SP-UX-002 v1.3 (20270126000000): public post topics (visible posts only, switch on), the member's own feedback
+  -- (switch on) and the founder's duplicate link (founder only, switch on); tested in 790.
+  if to_regprocedure('public.app_post_topics(uuid[])') is not null then
+    expected := expected || array['public.app_post_topics(uuid[])', 'public.app_my_feedback(integer)', 'public.app_founder_feedback_link(uuid,uuid)'];
+  end if;
+  if to_regprocedure('public.app_home_page(text,timestamptz,uuid,integer)') is not null then
+    expected := expected || array['public.app_home_page(text,timestamp with time zone,uuid,integer)', 'public.app_founder_home_measurement(integer)'];
+  end if;
+  -- SP-UX-002 v1.3 S4 (20270126300000): My Interests (the caller's own rows only), the topic catalog, topic pages,
+  -- Popular Posts, the one search and Creators to Discover (visible posts and people only); each refused while its
+  -- switch is off; tested in 800.
+  if to_regprocedure('public.app_topic_posts(text,timestamptz,uuid,integer,text)') is not null then
+    expected := expected || array['public.app_my_interests()', 'public.app_set_my_interests(text[],boolean,boolean)',
+                                  'public.app_topic_catalog()', 'public.app_topic_posts(text,timestamp with time zone,uuid,integer,text)',
+                                  'public.app_popular_posts(text,integer)', 'public.app_search_all(text)',
+                                  'public.app_discover_creators(text,integer)'];
+  end if;
+  -- SP-UX-002 v1.3 S6 (20270126400000): the founder's feedback recognition award and reversal (founder only, switch on)
+  -- and the member's own recognition total (switch on); tested in 810.
+  if to_regprocedure('public.app_my_feedback_recognition()') is not null then
+    expected := expected || array['public.app_founder_feedback_recognise(uuid,text)', 'public.app_founder_feedback_recognition_reverse(uuid,text)',
+                                  'public.app_my_feedback_recognition()'];
+  end if;
+  -- SP-UX-002 v1.3 Community Champions (20270126500000): the ranking (the only read path to the totals, P1) and the
+  -- member's own opt-in, both refused while community_champions is off; tested in 830.
+  if to_regprocedure('public.app_champions(text)') is not null then
+    expected := expected || array['public.app_champions(text)', 'public.app_champions_set_show(boolean)'];
+  end if;
+  -- SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" (the caller's own snoozes, switch on) and the
+  -- founder's Home recommendations status (founder only); tested in 820.
+  if to_regprocedure('public.app_home_show_fewer(text)') is not null then
+    expected := expected || array['public.app_home_show_fewer(text)', 'public.app_founder_home_recommendations()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

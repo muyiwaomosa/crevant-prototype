@@ -26,6 +26,12 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270126600000', name: 'ux13_home_recommendations', file: 'supabase/migrations/20270126600000_ux13_home_recommendations.sql', rollback: 'scripts/db/staging-rollback-ux13-home-recommendations.sql', phrase: 'REMOVE STAGING UX13 HOME RECOMMENDATIONS' },
+  { version: '20270126500000', name: 'ux13_champions', file: 'supabase/migrations/20270126500000_ux13_champions.sql', rollback: 'scripts/db/staging-rollback-ux13-champions.sql', phrase: 'REMOVE STAGING UX13 CHAMPIONS' },
+  { version: '20270126400000', name: 'ux13_feedback_recognition', file: 'supabase/migrations/20270126400000_ux13_feedback_recognition.sql', rollback: 'scripts/db/staging-rollback-ux13-feedback-recognition.sql', phrase: 'REMOVE STAGING UX13 FEEDBACK RECOGNITION' },
+  { version: '20270126300000', name: 'ux13_topics_interests', file: 'supabase/migrations/20270126300000_ux13_topics_interests.sql', rollback: 'scripts/db/staging-rollback-ux13-topics-interests.sql', phrase: 'REMOVE STAGING UX13 TOPICS INTERESTS' },
+  { version: '20270126100000', name: 'ux13_home_measurement', file: 'supabase/migrations/20270126100000_ux13_home_measurement.sql', rollback: 'scripts/db/staging-rollback-ux13-home-measurement.sql', phrase: 'REMOVE STAGING UX13 HOME MEASUREMENT' },
+  { version: '20270126000000', name: 'ux13_groundwork', file: 'supabase/migrations/20270126000000_ux13_groundwork.sql', rollback: 'scripts/db/staging-rollback-ux13-groundwork.sql', phrase: 'REMOVE STAGING UX13 GROUNDWORK' },
   { version: '20270125000000', name: 'sample_media', file: 'supabase/migrations/20270125000000_sample_media.sql', rollback: 'scripts/db/staging-rollback-sample-media.sql', phrase: 'REMOVE STAGING SAMPLE MEDIA' },
   { version: '20270124300000', name: 'referral_auto_confirm', file: 'supabase/migrations/20270124300000_referral_auto_confirm.sql', rollback: 'scripts/db/staging-rollback-referral-auto-confirm.sql', phrase: 'REMOVE STAGING REFERRAL AUTO CONFIRM' },
   { version: '20270124200000', name: 'rehearsal_acceptance_order', file: 'supabase/migrations/20270124200000_rehearsal_acceptance_order.sql', rollback: 'scripts/db/staging-rollback-rehearsal-acceptance-order.sql', phrase: 'REMOVE STAGING REHEARSAL ACCEPTANCE ORDER' },

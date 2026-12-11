@@ -73,6 +73,10 @@ scripts/db/taxonomy-v02-load-test.sh
 # none can be decided under delegated authority, Ask is active with its member wording, nothing pending is served.
 scripts/db/taxonomy-review-test.sh
 
+# SP-UX-002 v1.3 tx-0.3 (AC-5-1 to 5-4): loaded and activated over tx-0.2 with labels and interests set, ids kept,
+# nothing rewritten, deprecated topics refused, synonyms found; the founder rollback to tx-0.2 and roll forward.
+scripts/db/taxonomy-v03-load-test.sh
+
 # Two real sessions at once: a request id is stored once (issue #48).
 scripts/db/request-ids-concurrency-test.sh
 
@@ -162,8 +166,16 @@ scripts/db/staging-review-fixture-test.sh
 # The SP-MVP-EXT-001 staging configuration (scripts/db/staging-config.sql), platform neutral, with its payload
 # file from scripts/taxonomy/write-payload-sql.mjs: refusals change nothing, tx-0.2 loads whole, switches stay off.
 scripts/db/staging-config-test.sh
+# The SP-UX-002 v1.3 Staging founder files (docs/sp-ux-002/v1.3/staging): activation, review seed and its removal on a
+# staging-shaped database of their own, test accounts only, genuine members unchanged.
+scripts/db/staging-v13-founder-test.sh
+# The SP-UX-002 v1.3 member Production founder file for Groups A and B (docs/sp-ux-002/v1.3/production) on a
+# database of the member subset only (Group D migrations held): refusals, tx-0.3, two Home jobs, seven switches, nothing else.
+scripts/db/production-v13-founder-test.sh
 # The staging loyalty scripts (activate, verify, trace, acceptance) on a staging-shaped database of their own:
 # the acceptance passes with and without policy requirements, leaves nothing behind, and refuses member Production.
 scripts/db/staging-loyalty-acceptance-test.sh
 scripts/db/staging-acceptance-test.sh
+# The SP-UX-002 v1.3 hosted acceptance accounts (suite ux13): readiness refusals, the seed, and the existing removal.
+scripts/db/staging-acceptance-ux13-test.sh
 echo "Database checks passed"

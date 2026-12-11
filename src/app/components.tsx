@@ -1,24 +1,26 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
-import { Card, Chip, buttonClass, type AvatarRing } from '../components/ui'
+import { Card, Chip, buttonClass, useToast, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
-import { LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
-import { useAppApi } from './AppApiContext'
+import { AppApiError, LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
+import { useAppApi, useMaybeAppApi } from './AppApiContext'
+import { cacheKeyOf, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
 import { useTrackView } from './ViewTracker'
 import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
 import { PictureAvatar } from './avatars'
-import { PostPhoto } from './media'
-import { PostVideo } from './video'
+import { PhotoThumb, PostPhoto } from './media'
+import { PostVideo, VideoThumb } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
 import { PostViewsButton } from './postInsights'
+import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
@@ -98,6 +100,85 @@ export function MemberUsername({ member, className }: { member: MemberSummary; c
   )
 }
 
+/**
+ * SP-UX-002 v1.3 S5: the label above a Home suggestion (a post from someone the member does not follow), saying why
+ * it is there, with Follow for its creator. Shown only on rows the server marked as suggestions.
+ */
+function SuggestionLine({ post, onFollowed }: { post: Post; onFollowed?: () => void }) {
+  const api = useAppApi()
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [error, setError] = useState<unknown>(null)
+  if (!post.suggestion) return null
+  async function follow() {
+    if (state !== 'idle') return
+    setState('busy')
+    setError(null)
+    try {
+      // Its own source, so the founder sees follows from suggestions apart (AC-10-2); no point or reward reads it.
+      await api.follow(post.author.id, 'suggestion')
+      setState('done')
+      onFollowed?.()
+    } catch (e) {
+      setError(e)
+      setState('idle')
+    }
+  }
+  return (
+    <div className="mb-2" data-testid="suggestion-label">
+      <div className="flex items-center gap-2">
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 text-meta font-semibold text-sp-secondary-text">
+          <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">{post.suggestion.label}</span>
+        </p>
+        <button
+          type="button"
+          onClick={follow}
+          disabled={state !== 'idle'}
+          aria-label={state === 'done' ? `Following ${post.author.displayName}` : `Follow ${post.author.displayName}`}
+          className={clsx(buttonClass(state === 'done' ? 'secondary' : 'primary'), 'h-8 shrink-0 px-3 text-meta')}
+        >
+          {state === 'done' ? (
+            <>
+              <Check className="size-4" aria-hidden="true" /> Following
+            </>
+          ) : state === 'busy' ? (
+            'Following…'
+          ) : (
+            'Follow'
+          )}
+        </button>
+      </div>
+      {error !== null && <ErrorNote error={error} />}
+    </div>
+  )
+}
+
+/** SP-UX-002 v1.3 S5: "Show fewer posts like this" on a Home suggestion: that topic is not suggested for 30 days. */
+function ShowFewerItem({ topic, onDone }: { topic: string; onDone: (topic: string) => void }) {
+  const api = useAppApi()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  async function choose() {
+    if (busy || !api.homeShowFewer) return
+    setBusy(true)
+    try {
+      if (await api.homeShowFewer(topic)) {
+        onDone(topic)
+        toast({ tone: 'success', title: 'Got it. You’ll see fewer posts like this.' })
+      }
+    } catch (e) {
+      toast({ tone: 'danger', title: messageFor(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button type="button" onClick={choose} disabled={busy} className={menuItemClass}>
+      <EyeOff className="size-4" aria-hidden="true" /> Show fewer posts like this
+    </button>
+  )
+}
+
 /** Shows a time like "3h ago", with the full date on hover. */
 export function When({ iso }: { iso: string }) {
   const ts = Date.parse(iso)
@@ -109,7 +190,13 @@ export function When({ iso }: { iso: string }) {
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
-  return <Message tone="error">{messageFor(error)}</Message>
+  // An unknown error keeps the database's SQLSTATE as an attribute only (for diagnosis; the text stays the same).
+  const sqlstate = error instanceof AppApiError ? error.sqlstate : undefined
+  return (
+    <div className="contents" data-testid="error-note" data-error-code={sqlstate}>
+      <Message tone="error">{messageFor(error)}</Message>
+    </div>
+  )
 }
 
 /**
@@ -125,19 +212,43 @@ export function ErrorNote({ error }: { error: unknown }) {
  * photo, video, resurfaced shares) and on the post's own page. Likes update
  * straight away and roll back on failure.
  */
-export function PostItem({
-  post,
-  onDeleted,
-  linkToPost = true,
-  linkState,
-}: {
+type PostItemProps = {
   post: Post
   onDeleted?: (id: string) => void
   linkToPost?: boolean
   /** Carried to the post's own page (Discover: why it was shown). */
   linkState?: unknown
-}) {
+  /**
+   * SP-UX-002 v1.3 S2 (AC-4.5-1): the one post renderer, at two sizes. full:
+   * the card above. preview: the smaller card for horizontal rows (approved
+   * baseline, Post.dc.html "preview"), the whole card opening the post.
+   */
+  size?: 'full' | 'preview'
+  /**
+   * SP-UX-002 v1.3 S5: Home only, on a labelled suggestion with a topic: "Show fewer posts like this" in the "···"
+   * menu. Called after the server has recorded it; the list then drops that topic's suggestions.
+   */
+  onShowFewer?: (topic: string) => void
+  /** SP-UX-002 v1.3 S5: Home only, after the member follows a suggested post's creator (Home then refreshes). */
+  onFollowed?: () => void
+}
+
+export function PostItem({ size = 'full', ...props }: PostItemProps) {
+  if (size === 'preview') return <PostPreview post={props.post} linkState={props.linkState} />
+  return <FullPost {...props} />
+}
+
+/**
+ * SP-UX-002 v1.3 S2, with ux13_post_layout on (approved baseline, PostAnatomy):
+ * byline, then the picture or video with the eye in its bottom-left corner,
+ * then the caption, then up to three public topic tags, then the action row
+ * without the eye. A text post sits in a panel with the eye at its bottom
+ * left. Off, the card is exactly as described above.
+ */
+function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, onFollowed }: Omit<PostItemProps, 'size'>) {
   const api = useAppApi()
+  const layout = usePostLayout()
+  const tags = usePostTopics(post.id, layout)
   // Counts as viewed once at least half of it has been on screen for 2 seconds (views.ts).
   const trackView = useTrackView(post.id, !post.isMine)
   // L1: the reading tracker (inert unless reading_sessions is on); the post's own page counts as the page.
@@ -221,6 +332,7 @@ export function PostItem({
           ) : (
             <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
           ))}
+        {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
         <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
           <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : 'none'} />
@@ -247,11 +359,12 @@ export function PostItem({
               ) : (
                 <When iso={post.createdAt} />
               )}
-              <PostMetaLine postId={post.id} />
+              <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
             </p>
           </div>
           {!post.isMine && (
             <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
+              {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
               <ReportButton target="post" targetId={post.id} name={post.author.displayName} className="h-10 w-full justify-start rounded-input" />
             </OverflowMenu>
           )}
@@ -264,21 +377,64 @@ export function PostItem({
             </OverflowMenu>
           )}
         </header>
-        {officialWelcome ? (
-          <div className="-mx-4 mt-3">
-            <OfficialWelcomeBody body={post.body} postId={linkToPost ? post.id : undefined} />
-          </div>
+        {layout ? (
+          <>
+            {officialWelcome ? (
+              <>
+                <div className="-mx-4 mt-3">
+                  <OfficialWelcomeBody body={post.body} postId={linkToPost ? post.id : undefined} />
+                </div>
+                <div className="mt-2.5 flex">
+                  <PostViewsButton post={post} placement="panel" />
+                </div>
+              </>
+            ) : post.media?.kind === 'photo' || post.media?.kind === 'video' ? (
+              <>
+                {post.media.kind === 'photo' ? (
+                  <PostPhoto post={post} overlay={<PostViewsButton post={post} placement="media" />} />
+                ) : (
+                  <PostVideo post={post} overlay={<PostViewsButton post={post} placement="media" />} />
+                )}
+                {body !== '' && !editing && (
+                  <p className="mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink" data-testid="post-caption">
+                    <LinkedText text={body} />
+                  </p>
+                )}
+              </>
+            ) : (
+              !editing && (
+                <div className="mt-3 flex flex-col gap-3 rounded-media border border-card-edge bg-paper px-3.5 pb-3 pt-3.5" data-testid="post-text-panel">
+                  {body !== '' && (
+                    <p className="whitespace-pre-wrap break-words text-subhead leading-normal text-pretty text-sp-ink" data-testid="post-caption">
+                      <LinkedText text={body} />
+                    </p>
+                  )}
+                  <PostViewsButton post={post} placement="panel" />
+                </div>
+              )
+            )}
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+            <PostTags tags={tags} className="mt-2.5" />
+          </>
         ) : (
-          body !== '' &&
-          !editing && (
-            <p className="mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink">
-              <LinkedText text={body} />
-            </p>
-          )
+          <>
+            {officialWelcome ? (
+              <div className="-mx-4 mt-3">
+                <OfficialWelcomeBody body={post.body} postId={linkToPost ? post.id : undefined} />
+              </div>
+            ) : (
+              body !== '' &&
+              !editing && (
+                <p className="mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink">
+                  <LinkedText text={body} />
+                </p>
+              )
+            )}
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+            {post.media?.kind === 'photo' && <PostPhoto post={post} />}
+            {post.media?.kind === 'video' && <PostVideo post={post} />}
+          </>
         )}
-        {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
-        {post.media?.kind === 'photo' && <PostPhoto post={post} />}
-        {post.media?.kind === 'video' && <PostVideo post={post} />}
         {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
         <LoyaltyCardLine post={post} />
         {confirming && (
@@ -346,7 +502,8 @@ export function PostItem({
           <RepostButton post={post} />
           <ShareAction post={post} />
           <SaveButton post={post} />
-          <PostViewsButton post={post} />
+          {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
+          {!layout && <PostViewsButton post={post} />}
         </footer>
         {error !== null && (
           <div className="mt-2">
@@ -356,6 +513,65 @@ export function PostItem({
         {linkToPost && commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
       </article>
     </Card>
+  )
+}
+
+/**
+ * The preview size (SP-UX-002 v1.3 S2; approved baseline Post.dc.html,
+ * variant "preview"): for Discover's horizontal rows. A 200px picture, video
+ * poster or text panel with the eye at its bottom left, then the author's
+ * picture and name, two lines of caption and the first topic. One link, the
+ * whole card, opens the post; nothing on it is a separate control, so it is
+ * never counted as a view and never likes, saves or shares anything.
+ */
+function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
+  const tags = usePostTopics(post.id, true)
+  const kind = post.media?.kind
+  const first = tags[0]?.label
+  return (
+    <article
+      aria-label={`Post by ${post.author.displayName}`}
+      className="relative w-full overflow-hidden rounded-card border border-card-edge bg-card shadow-card"
+      data-testid="post-preview"
+    >
+      {kind === 'photo' || kind === 'video' ? (
+        <div className="relative h-[200px] overflow-hidden bg-ink-100" data-testid="preview-media">
+          {kind === 'photo' ? <PhotoThumb post={post} /> : <VideoThumb post={post} />}
+          <div className="absolute bottom-2 left-2">
+            <PostViewsButton post={post} placement="preview" />
+          </div>
+        </div>
+      ) : (
+        <div className="relative h-[200px] overflow-hidden bg-paper px-3.5 pb-11 pt-3.5" data-testid="preview-media">
+          <span className="line-clamp-6 whitespace-pre-line break-words text-body leading-[1.45] text-sp-ink">{post.body}</span>
+          <div className="absolute bottom-2 left-2">
+            <PostViewsButton post={post} placement="preview-text" />
+          </div>
+        </div>
+      )}
+      {/* FA-02 (founder acceptance, Dec 10): every preview the same size, text, photo or video, with or without a caption
+          or a topic. Each line keeps its place: the author, two lines of caption (empty for a text post, whose words are
+          above) and the first topic. */}
+      <div className="flex flex-col gap-1.5 px-3 pb-3 pt-2.5" data-testid="preview-footer">
+        <div className="flex h-7 min-w-0 items-center gap-2">
+          <MemberAvatar member={post.author} size={28} />
+          <span className="min-w-0 truncate text-meta font-[650] text-sp-ink">{post.author.displayName}</span>
+        </div>
+        <span className="line-clamp-2 h-9 break-words text-meta leading-[1.4] text-ink-700" data-testid="preview-caption">
+          {kind ? post.body : ''}
+        </span>
+        <span className="h-[18px] truncate text-caption font-semibold leading-[18px] text-sp-secondary-text" data-testid="preview-topic">
+          {first ?? ''}
+        </span>
+      </div>
+      <Link
+        to={`/app/post/${post.id}`}
+        state={linkState}
+        aria-label={`Open post by ${post.author.displayName}`}
+        className="absolute inset-0 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        data-testid="post-preview-link"
+      />
+    </article>
   )
 }
 
@@ -789,27 +1005,53 @@ export function RelationshipButtons({
 
 export { LIMITS }
 
-/** Loads data for a page, with loading and error states and a reload function. */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T | undefined>(undefined)
+/**
+ * Loads data for a page, with loading and error states and a reload function.
+ * SP-UX-002 v1.3 S3: with `options.cacheKey` (src/app/loadCache.ts) the last
+ * answer for that key is shown at once and refreshed; `cache: false` bypasses
+ * the cache. Without options it behaves exactly as before.
+ */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: LoadCacheOptions) {
+  const scope = useMaybeAppApi()
+  const key = cacheKeyOf(options)
+  const keyRef = useRef(key)
+  keyRef.current = key
+  const [data, setState] = useState<T | undefined>(() => readLoadCache<T>(scope, key)?.value)
   const [error, setError] = useState<unknown>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => readLoadCache(scope, key) === undefined)
+  // Changes made by the page (a post removed, say) are kept with the cached answer too.
+  const setData = useCallback(
+    (next: SetStateAction<T | undefined>) =>
+      setState((prev) => {
+        const v = typeof next === 'function' ? (next as (p: T | undefined) => T | undefined)(prev) : next
+        if (keyRef.current && v !== undefined) writeLoadCache(scope, keyRef.current, v)
+        return v
+      }),
+    [scope],
+  )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps)
   const reload = useCallback(async () => {
+    const k = keyRef.current
     try {
       const d = await run()
-      setData(d)
+      setState(d)
       setError(null)
+      if (k) writeLoadCache(scope, k, d)
     } catch (e) {
       setError(e)
     } finally {
       setLoading(false)
     }
-  }, [run])
+  }, [run, scope])
   useEffect(() => {
-    setLoading(true)
+    const hit = readLoadCache<T>(scope, keyRef.current)
+    if (hit) {
+      setState(hit.value)
+      setLoading(false)
+    } else setLoading(true)
     void reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload])
   return { data, setData, error, loading, reload }
 }

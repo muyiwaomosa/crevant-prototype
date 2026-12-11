@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Compass, Hash, Search, Users } from 'lucide-react'
 import { EmptyState, SkeletonCard, buttonClass } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
@@ -28,6 +28,9 @@ import { TuneDiscoverPrompt } from './progressive'
 import { SampleCreatorBadge } from './sampleCreators'
 import { SESSION_STORAGE_PREFIX, registerSessionCache } from './sessionCaches'
 import { topicIcon } from './topicIcons'
+import { openedFromInApp, useListCacheKey, useUx13 } from './navigation'
+import { readLoadCache, writeLoadCache } from './loadCache'
+import { Discover13Page, useUx13Discover } from './discover13'
 import { OUTSIDE_INTERESTS_LABEL, forYouTiers, isActivityReason, matchingTopics, normalizeSearch, searchPostsWithTopics } from './discoverSearch'
 
 /**
@@ -70,13 +73,28 @@ const TABS = [
 ] as const
 type TabKey = (typeof TABS)[number]['key']
 
+/** Discover: the SP-UX-002 v1.3 sections while ux13_discover is on (discover13.tsx), otherwise exactly as before. */
 export function DiscoverPage() {
+  const { discover } = useUx13Discover()
+  return discover ? <Discover13Page /> : <TabbedDiscoverPage />
+}
+
+function TabbedDiscoverPage() {
   const api = useAppApi()
   const memberId = useMaybeMyProfile()?.profile.id
   const topics = useTopicList()
   const [params, setParams] = useSearchParams()
-  const [query, setQuery] = useState('')
-  const [submitted, setSubmitted] = useState('')
+  // SP-UX-002 v1.3 (ux13_navigation): the tab, the filters and the search (?q=) live in the address, each change a
+  // new entry (push), so Back steps through them and a reload restores them. Off: as before (replace, search in state).
+  const { navigation } = useUx13()
+  const urlQuery = navigation ? (params.get('q') ?? '') : ''
+  const [query, setQuery] = useState(urlQuery)
+  const [localSubmitted, setSubmitted] = useState('')
+  const submitted = navigation ? urlQuery : localSubmitted
+  // Back or Forward to another search: the box shows it.
+  useEffect(() => {
+    if (navigation) setQuery(urlQuery)
+  }, [navigation, urlQuery])
   const requested = params.get('face')
   const tab: TabKey = TABS.some((t) => t.key === requested) ? (requested as TabKey) : 'for-you'
   const current = TABS.find((t) => t.key === tab) ?? TABS[0]
@@ -89,10 +107,12 @@ export function DiscoverPage() {
     }
     const p = new URLSearchParams(params)
     for (const k of ['browse', 'topic', 'interest']) p.delete(k)
+    if (navigation && !keepSearch) p.delete('q')
     if (key === 'for-you') p.delete('face')
     else p.set('face', key)
     for (const [k, v] of Object.entries(extra ?? {})) p.set(k, v)
-    setParams(p, { replace: true })
+    if (navigation && p.toString() === params.toString()) return
+    setParams(p, { replace: !navigation })
     if (focus) tabRefs.current[TABS.findIndex((t) => t.key === key)]?.focus()
   }
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -102,13 +122,21 @@ export function DiscoverPage() {
     e.preventDefault()
     choose(TABS[(to + TABS.length) % TABS.length].key, true, undefined, true)
   }
+  function setUrlQuery(q: string) {
+    const p = new URLSearchParams(params)
+    if (q) p.set('q', q)
+    else p.delete('q')
+    if (p.toString() !== params.toString()) setParams(p)
+  }
   function search(e: FormEvent) {
     e.preventDefault()
-    setSubmitted(query.trim())
+    if (navigation) setUrlQuery(query.trim())
+    else setSubmitted(query.trim())
   }
   function clear() {
     setQuery('')
-    setSubmitted('')
+    if (navigation) setUrlQuery('')
+    else setSubmitted('')
   }
   const openTopic = (id: string) => choose('content', false, { topic: id })
   return (
@@ -192,8 +220,15 @@ export function DiscoverPage() {
   )
 }
 
-function useAsync<T>(load: () => Promise<T>, deps: unknown[], initial?: T) {
-  const [data, setData] = useState<T | undefined>(initial)
+/**
+ * cacheKey (SP-UX-002 v1.3, ux13_navigation only; src/app/loadCache.ts): the last answer is shown at once on the way
+ * back and refreshed behind it. Without one, exactly as before.
+ */
+function useAsync<T>(load: () => Promise<T>, deps: unknown[], initial?: T, cacheKey?: string) {
+  const scope = useAppApi()
+  const keyRef = useRef(cacheKey)
+  keyRef.current = cacheKey
+  const [data, setData] = useState<T | undefined>(() => (initial !== undefined ? initial : readLoadCache<T>(scope, cacheKey)?.value))
   const [error, setError] = useState<unknown>(null)
   const [attempt, setAttempt] = useState(0)
   // A starting value (For you on Back) is shown as it is: nothing is fetched until a retry.
@@ -204,10 +239,15 @@ function useAsync<T>(load: () => Promise<T>, deps: unknown[], initial?: T) {
       return
     }
     let live = true
-    setData(undefined)
+    const key = keyRef.current
+    setData(readLoadCache<T>(scope, key)?.value)
     setError(null)
     load().then(
-      (d) => live && setData(d),
+      (d) => {
+        if (!live) return
+        setData(d)
+        writeLoadCache(scope, key, d)
+      },
       (e) => live && setError(e),
     )
     return () => {
@@ -657,13 +697,14 @@ function Creators({ topics }: { topics: Topic[] | null }) {
   const api = useAppApi()
   const [params, setParams] = useSearchParams()
   const topic = params.get('interest') ?? ''
-  const list = useAsync(() => discoverPeopleCardsOf(api, '', topic || undefined), [api, topic])
+  const { navigation } = useUx13()
+  const list = useAsync(() => discoverPeopleCardsOf(api, '', topic || undefined), [api, topic], undefined, useListCacheKey(`discover:people:${topic}`))
   const people = useNotFollowedFirst(list.data, topic)
   const topicLabel = topics?.find((t) => t.slug === topic)?.label
   function everyone() {
     const p = new URLSearchParams(params)
     p.delete('interest')
-    setParams(p, { replace: true })
+    setParams(p, { replace: !navigation })
   }
   return (
     <div data-testid="people">
@@ -850,11 +891,20 @@ function findTopic(topics: DiscoverTopic[] | null | undefined, wanted: string): 
 function ByTopic({ filter, onTopic, onAll }: { filter: string; onTopic: (id: string) => void; onAll: () => void }) {
   const api = useAppApi()
   const [params] = useSearchParams()
-  const list = useAsync(() => discoverTopicsOf(api), [api])
+  const list = useAsync(() => discoverTopicsOf(api), [api], undefined, useListCacheKey('discover:topics'))
   const topics = list.data
   const current = findTopic(topics, params.get('topic') ?? '')
-  const posts = useAsync(async () => (current ? discoverTopicPostsOf(api, current) : undefined), [api, current?.id])
+  const posts = useAsync(async () => (current ? discoverTopicPostsOf(api, current) : undefined), [api, current?.id], undefined, useListCacheKey(current ? `discover:topic:${current.id}` : null))
   const words = normalizeSearch(filter)
+  // SP-UX-002 v1.3 (ux13_navigation): opened from the topics grid, All topics goes back to it (where it was).
+  const { navigation } = useUx13()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const allTopics = () => {
+    const from = navigation ? openedFromInApp(location) : null
+    if (from && /^\/app\/discover\?(.*&)?face=content(&|$)/.test(from) && !/[?&]topic=/.test(from)) navigate(-1)
+    else onAll()
+  }
   // Measurement (20261204000000): one count per topic chosen, with whether it found anything (legacy topics only).
   useEffect(() => {
     if (current && posts.data) void api.noteSearch('focus', posts.data.length > 0, current.legacySlug ?? undefined).catch(() => undefined)
@@ -865,7 +915,7 @@ function ByTopic({ filter, onTopic, onAll }: { filter: string; onTopic: (id: str
   if (current && !words)
     return (
       <section aria-labelledby="topic-posts-title" data-testid="topic-posts">
-        <button type="button" onClick={onAll} className={`${buttonClass('ghost', 'sm')} mb-2 -ml-2`}>
+        <button type="button" onClick={allTopics} className={`${buttonClass('ghost', 'sm')} mb-2 -ml-2`}>
           <ArrowLeft className="size-4" aria-hidden="true" /> All topics
         </button>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -957,8 +1007,8 @@ function SearchResults({
   const matched = matchingTopics(topics, query)
   const topicKey = matched.map((t) => t.slug).join(',')
   const wantsPeople = tab === 'creators'
-  const people = useAsync(async () => (wantsPeople ? discoverPeopleCardsOf(api, query) : []), [api, query, wantsPeople])
-  const posts = useAsync(async () => (wantsPeople ? [] : searchPostsWithTopics(api, query, matched)), [api, query, tab, topicKey])
+  const people = useAsync(async () => (wantsPeople ? discoverPeopleCardsOf(api, query) : []), [api, query, wantsPeople], undefined, useListCacheKey(`discover:search:people:${wantsPeople}:${query}`))
+  const posts = useAsync(async () => (wantsPeople ? [] : searchPostsWithTopics(api, query, matched)), [api, query, tab, topicKey], undefined, useListCacheKey(`discover:search:posts:${tab}:${topicKey}:${query}`))
   const done = people.data !== undefined && posts.data !== undefined
   // Measurement (20261204000000): the approved topic it matched, when exactly one.
   const topicSlug = matched.length === 1 ? matched[0].slug : undefined

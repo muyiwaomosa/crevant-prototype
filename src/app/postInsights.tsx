@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
+import { createPortal } from 'react-dom'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Clock, Eye, Info, Lock, RefreshCw } from 'lucide-react'
-import { Skeleton, buttonClass, cardClass } from '../components/ui'
+import { Sheet, Skeleton, buttonClass, cardClass } from '../components/ui'
 import type { AudienceInsights, Post, PostInsightsDetail, VideoAttention } from './api'
 import { useAppApi } from './AppApiContext'
 import { messageFor } from './api'
 import { actionClass } from './content'
 import { MeterRows, Ring, SplitBar, TimelineBars } from './insightCharts'
+import { NavBack } from './navigation'
+import { usePostLayout } from './postTopics'
 
 /**
  * Post Insights (SP-UX-001 UX-06, extended by UX-24 Phase 1): aggregate
@@ -141,6 +144,23 @@ export const viewersLabel = (n: number) => `${fmtCount(n)} ${n === 1 ? 'viewer' 
 export const postInsightsPath = (postId: string) => `/app/post/${postId}/insights`
 
 /**
+ * Where the eye sits. bar: the action row, as before (ux13_post_layout off).
+ * SP-UX-002 v1.3 S2 (decision 2), with the switch on: media, a pill in the
+ * bottom-left corner of the picture or video (the caller places it); panel,
+ * the same pill at the bottom-left of a text post's panel; preview, the pill
+ * on a preview card, a plain label there because the whole card opens the
+ * post (preview-text: on a text preview's panel). Same data, threshold and
+ * words in every placement.
+ */
+export type ViewsPlacement = 'bar' | 'media' | 'panel' | 'preview' | 'preview-text'
+const pillClass: Record<Exclude<ViewsPlacement, 'bar'>, string> = {
+  media: 'inline-flex h-7 items-center gap-[5px] rounded-full bg-brand-900/65 pl-2 pr-2.5 text-caption font-[650] text-paper tabular-nums',
+  panel: 'inline-flex h-[26px] items-center gap-[5px] self-start rounded-full bg-ink-100 pl-[7px] pr-[9px] text-caption font-[650] text-ink-600 tabular-nums',
+  preview: 'inline-flex h-[26px] items-center gap-[5px] rounded-full bg-brand-900/65 pl-[7px] pr-[9px] text-caption font-[650] text-paper tabular-nums',
+  'preview-text': 'inline-flex h-[26px] items-center gap-[5px] rounded-full bg-ink-100 pl-[7px] pr-[9px] text-caption font-[650] text-ink-600 tabular-nums',
+}
+
+/**
  * The eye at the right of the action row (UX-23, decision F3, approved Dec
  * 1). Every member who may see the post sees its unique viewers once there
  * are 5 or more (app_post_viewer_counts): "48 viewers", never "views", never
@@ -150,22 +170,56 @@ export const postInsightsPath = (postId: string) => `/app/post/${postId}/insight
  * the migration, your own posts fall back to app_post_insights and other
  * posts show no eye.
  */
-export function PostViewsButton({ post }: { post: Post }) {
+export function PostViewsButton({ post, placement = 'bar' }: { post: Post; placement?: ViewsPlacement }) {
   const { count, available } = useViewerCount(post.id)
-  const [card] = useCardInsights(post, post.isMine && available === false)
-  if (post.isMine) {
+  const layout = usePostLayout()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const inPreview = placement === 'preview' || placement === 'preview-text'
+  const [card] = useCardInsights(post, post.isMine && !inPreview && available === false)
+  const pill = placement === 'bar' ? null : pillClass[placement]
+  const eye = <Eye className={pill ? 'size-[15px]' : 'size-5'} strokeWidth={pill ? 2.2 : undefined} aria-hidden="true" />
+  if (post.isMine && !inPreview) {
     const fallback = available === false && card && !card.suppressed && card.uniqueViewers !== null ? card.uniqueViewers : null
     const n = available === false ? fallback : (count ?? null)
     if (available === false && !card) return null
+    if (layout) {
+      // SP-UX-002 v1.3 journey 10 (approved prototype, "Views on your post"):
+      // the eye on your own post first explains what the public number means,
+      // and the sheet's Open Insights goes on to Post insights.
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={n === null ? 'Views on your post: what this number means' : undefined}
+            title="Views on your post"
+            className={pill ? clsx(pill, 'pointer-events-auto hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300') : clsx(actionClass, 'ml-auto tabular-nums')}
+            data-testid="post-views"
+            data-placement={pill ? placement : undefined}
+          >
+            {eye}
+            {n !== null && (
+              <>
+                <span aria-hidden="true">{compactCount(n)}</span>
+                <span className="sr-only">{`${viewersLabel(n)}, what this number means`}</span>
+              </>
+            )}
+          </button>
+          <ViewsSheet open={sheetOpen} onClose={() => setSheetOpen(false)} postId={post.id} viewers={n} />
+        </>
+      )
+    }
     return (
       <Link
         to={postInsightsPath(post.id)}
         aria-label={n === null ? 'Post insights: how this post is doing' : undefined}
         title="Post insights"
-        className={clsx(actionClass, 'ml-auto tabular-nums')}
+        className={pill ? clsx(pill, 'pointer-events-auto hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300') : clsx(actionClass, 'ml-auto tabular-nums')}
         data-testid="post-views"
+        data-placement={pill ? placement : undefined}
       >
-        <Eye className="size-5" aria-hidden="true" />
+        {eye}
         {n !== null && (
           <>
             <span>{compactCount(n)}</span>
@@ -178,14 +232,59 @@ export function PostViewsButton({ post }: { post: Post }) {
   if (typeof count !== 'number') return null
   return (
     <span
-      className={clsx(actionClass, 'ml-auto cursor-default tabular-nums hover:bg-transparent')}
+      className={pill ?? clsx(actionClass, 'ml-auto cursor-default tabular-nums hover:bg-transparent')}
       title={viewersLabel(count)}
       data-testid="post-views"
+      data-placement={pill ? placement : undefined}
     >
-      <Eye className="size-5" aria-hidden="true" />
+      {eye}
       <span aria-hidden="true">{compactCount(count)}</span>
       <span className="sr-only">{viewersLabel(count)}</span>
     </span>
+  )
+}
+
+export const VIEWS_EXPLAINED_PUBLIC = 'Everyone sees this number. It counts each member once, and never shows who viewed.'
+export const VIEWS_EXPLAINED_QUALIFIED =
+  "Qualified views, the ones that can earn Connection Points, are counted separately under stricter rules. They aren't shown here."
+export const FEWER_THAN_THRESHOLD = 'Fewer than 5 viewers so far'
+
+/**
+ * "Views on your post" (SP-UX-002 v1.3 journey 10, approved prototype): the
+ * public number in large type, or, below the 5-viewer threshold, a line saying
+ * so (never 0 or a smaller number); what the number means; and Open Insights.
+ */
+function ViewsSheet({ open, onClose, postId, viewers }: { open: boolean; onClose: () => void; postId: string; viewers: number | null }) {
+  if (!open) return null
+  // Portalled: the eye sits in the media's overlay (pointer-events-none, inside the card), and the sheet must not inherit that.
+  return createPortal(
+    <Sheet open={open} onClose={onClose} title="Views on your post" testId="views-sheet">
+      <div className="flex flex-col gap-2.5">
+        {viewers !== null ? (
+          <p className="font-display text-display font-extrabold leading-none tabular-nums text-brand-900" data-testid="views-sheet-count">
+            {fmtCount(viewers)}
+            <span className="sr-only">{` ${viewers === 1 ? 'viewer' : 'viewers'}`}</span>
+          </p>
+        ) : (
+          <p className="text-body font-semibold text-ink-900" data-testid="views-sheet-count">
+            {FEWER_THAN_THRESHOLD}
+          </p>
+        )}
+        <div className="flex flex-col gap-2.5 text-sm leading-normal text-ink-700" data-testid="views-explained">
+          <p>{VIEWS_EXPLAINED_PUBLIC}</p>
+          <p>{VIEWS_EXPLAINED_QUALIFIED}</p>
+        </div>
+        <Link
+          to={postInsightsPath(postId)}
+          onClick={onClose}
+          className="mt-1 flex min-h-11 items-center justify-center rounded-full border border-brand-200 bg-card text-sm font-semibold text-brand-600 hover:bg-brand-50"
+          data-testid="views-sheet-insights"
+        >
+          Open Insights
+        </Link>
+      </div>
+    </Sheet>,
+    document.body,
   )
 }
 
@@ -340,9 +439,11 @@ export function PostInsightsPage() {
   const excerpt = post.data ? post.data.body.trim().split(/\n/)[0] : ''
   return (
     <>
-      <Link to={`/app/post/${id}`} className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="post-insights-back">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the post
-      </Link>
+      <NavBack parent={`/app/post/${id}`}>
+        <Link to={`/app/post/${id}`} className="mb-1 inline-flex min-h-10 items-center gap-1 text-body font-semibold text-brand-700" data-testid="post-insights-back">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the post
+        </Link>
+      </NavBack>
       <div className="grid gap-1 pb-3">
         <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">Post insights</h1>
         <p className="text-sm text-ink-500">Only you see this.</p>

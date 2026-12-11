@@ -11,6 +11,7 @@ import { HowPointsWork, useConnection } from './connection'
 import { HomeTourEntry, useLaunchTour } from './tour'
 import { SendFeedbackLink } from './feedback'
 import { SampleCreatorsHelpLink } from './sampleCreators'
+import { NavBack } from './navigation'
 
 /**
  * Getting started and your goals (unified guidance, Nov 28).
@@ -275,9 +276,12 @@ export function HelpPage() {
   const done = steps ? steps.filter((s) => s.done).length : 0
   return (
     <>
-      <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700">
-        <ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" /> Your profile
-      </Link>
+      {/* SP-UX-002 v1.3 (ux13_navigation): Help is opened from Settings, so Back goes there (not "Your profile"). */}
+      <NavBack parent="/app/settings">
+        <Link to="/app/profile" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700">
+          <ChevronRight className="h-4 w-4 rotate-180" aria-hidden="true" /> Your profile
+        </Link>
+      </NavBack>
       <PageHeader title="Help & getting started" subtitle="Your first steps, a quick tour of the app, and how Splitpost works." />
       <section aria-labelledby="help-steps" data-testid="help-getting-started">
         <Card className="p-5">
