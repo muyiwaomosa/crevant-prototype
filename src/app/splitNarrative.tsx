@@ -6,7 +6,7 @@ import { Skeleton, buttonClass } from '../components/ui'
 import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
 import { HowPointsWork, OnHoldNote, fmt, qualifyingScore, useConnection, type LoyaltyAccount } from './connection'
-import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, pendingLine, MONTH_CUTOFF_LINE } from './loyaltyCopy'
+import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PausedNote, useCountUp } from './points'
 import { ENTITLEMENT, StatusPill } from './progression'
 import type { Enabled } from './journey'
@@ -229,16 +229,11 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
           {MONTH_CUTOFF_LINE}
         </p>
       )}
-      {(account.pending > 0 || status) && (
+      {status && (
         <p className="relative m-0 flex flex-wrap gap-1.5 text-caption" data-testid="split-loyalty-meta">
           {status && (
             <span className="rounded-full bg-paper/15 px-2 py-px font-semibold" data-testid="split-loyalty-status" data-status={account.earningStatus}>
               {status}
-            </span>
-          )}
-          {account.pending > 0 && (
-            <span className="rounded-full border border-dashed border-paper/60 px-2 py-px font-semibold" data-testid="split-loyalty-pending">
-              {pendingLine(account.pending)} · not in your balance yet
             </span>
           )}
         </p>

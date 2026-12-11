@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoyaltyAward, PointsActivityEntry } from './api/loyalty'
-import { BUDGET_USED_LINE, HOW_POINTS_WORK, PENDING_DETAIL, POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, activityTitle, cardFeedback, dayMonth, earningStatusLabel, howPointsSteps, nextSlotLine, slotNotEarningLine, toastFeedback, todayFrom } from './loyaltyCopy'
+import { BUDGET_USED_LINE, HOW_POINTS_WORK, POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, activityState, activityTitle, cardFeedback, dayMonth, earningStatusLabel, howPointsSteps, nextSlotLine, slotNotEarningLine, toastFeedback, todayFrom } from './loyaltyCopy'
 import { TOUR_STEPS, type TourFigures } from './tour'
 
 const award = (over: Partial<LoyaltyAward> = {}): LoyaltyAward => ({
@@ -17,7 +17,7 @@ describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 0
     expect(POINTS_SIMULATED_LINE).toBe('During early access, earnings are simulated and points have no monetary value.')
     expect(REWARDS_RULES_LINK).toBe('View full Rewards Rules')
     expect(REWARDS_RULES_HREF).toBe('/rewards-rules')
-    const prominent = [POINTS_LEAD, BUDGET_USED_LINE, PENDING_DETAIL, POINTS_NO_ENGAGEMENT_LINE, POINTS_SIMULATED_LINE, ...HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`)]
+    const prominent = [POINTS_LEAD, BUDGET_USED_LINE, POINTS_NO_ENGAGEMENT_LINE, POINTS_SIMULATED_LINE, ...HOW_POINTS_WORK.map((s) => `${s.title} ${s.body}`)]
     for (const line of prominent) expect(line).not.toMatch(/eligib|canonical|config|emergency|cooldown|\bseconds?\b|\d+ ?s\b/i)
   })
 
@@ -58,10 +58,18 @@ describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 0
     expect(toastFeedback(a)).toEqual({ title: '+4 Connection Points', detail: 'Still earning on every new post' })
   })
 
-  it('09d: pending a check, never in the balance', () => {
+  it('PTS-1: an award under review says nothing on the card or in a toast, and is never in the balance', () => {
     const a = award({ status: 'pending_review', awarded: false, pending: true, total: 0, pendingPoints: 4, explanationKey: 'points_pending_review' })
-    expect(cardFeedback(a, { inClique: true })).toEqual({ tone: 'pending', text: '4 points pending a check', extra: PENDING_DETAIL })
-    expect(toastFeedback(a)).toEqual({ title: 'Points pending a check', detail: "Not in your balance yet. We'll tell you the outcome." })
+    expect(cardFeedback(a, { inClique: true })).toBeNull()
+    expect(toastFeedback(a)).toBeNull()
+  })
+
+  it('PTS-1: Points activity says what is under review, a referral apart from a held award', () => {
+    const entry = (component: string, state: string) => ({ component, state }) as unknown as PointsActivityEntry
+    expect(activityState(entry('qualified_referral', 'pending_review'))).toBe('Referral being verified · not in your balance yet')
+    expect(activityState(entry('base', 'pending_review'))).toBe('Under review · not in your balance yet')
+    expect(activityState(entry('base', 'issued'))).toBeNull()
+    for (const c of ['qualified_referral', 'base', 'bonus']) expect(activityState(entry(c, 'pending_review'))).not.toMatch(/pending a check/i)
   })
 
   it('why no points: the R11 card reasons on a Clique post, nothing on a post outside the Clique, never a toast', () => {

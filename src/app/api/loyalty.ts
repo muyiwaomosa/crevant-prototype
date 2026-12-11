@@ -161,7 +161,7 @@ export const LOYALTY_EXPLANATIONS: Readonly<Record<string, string>> = {
   earned_base_points: 'You earned Connection Points for this post.',
   earned_with_points_boost: 'You earned Connection Points with a Points boost.',
   bonus_used_up_still_earning_base: 'Your Points boost for this creator is used up for now. You are still earning base points.',
-  points_pending_review: 'These points are pending a check. Pending points are not in your balance yet; we will tell you the outcome.',
+  points_pending_review: 'These points are under review and are not in your balance yet. This entry updates when the review ends.',
   points_confirmed: 'These points are confirmed.',
   points_not_confirmed: 'These points were not confirmed after review.',
   points_reversed: 'These points were reversed.',
