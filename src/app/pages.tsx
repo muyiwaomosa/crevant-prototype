@@ -16,7 +16,7 @@ import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
 import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
-import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, OverflowMenu, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
+import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 
 import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
@@ -767,19 +767,26 @@ function MemberProfile({ username }: { username: string }) {
   })
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params, setParams] = useSearchParams()
-  const [localTab, setLocalTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
+  // ?tab=saved opens Saved, only on your own profile (a visitor's address with it shows Posts).
+  const tabFrom = (v: string | null): ProfileTab => (v === 'saved' ? 'saved' : ['reposts', 'shared'].includes(v ?? '') ? 'shared' : 'posts')
+  const [localTab, setLocalTab] = useState<ProfileTab>(tabFrom(params.get('tab')))
   // SP-UX-002 v1.3 (ux13_navigation): the tab lives in the address (a new entry), so Back and a reload keep it.
-  const urlTab: 'posts' | 'shared' = ['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts'
-  const tab = navigation ? urlTab : localTab
-  const setTab = (t: 'posts' | 'shared') => {
+  const urlTab = tabFrom(params.get('tab'))
+  const setTab = (t: ProfileTab) => {
     if (!navigation) return setLocalTab(t)
     if (t === urlTab) return
     const next = new URLSearchParams(params)
     if (t === 'shared') next.set('tab', 'reposts')
+    else if (t === 'saved') next.set('tab', 'saved')
     else next.delete('tab')
     setParams(next)
   }
   const sharedTab = !!m && (m.isMe || visitorReposts) && Array.isArray(shares.data)
+  // Saved (founder, Dec 11): the owner's saved posts as a tab beside Reposts, never on anyone else's profile.
+  const savedTab = !!m && m.isMe
+  const profileTabs: ProfileTab[] = ['posts', ...(sharedTab ? (['shared'] as ProfileTab[]) : []), ...(savedTab ? (['saved'] as ProfileTab[]) : [])]
+  const wanted = navigation ? urlTab : localTab
+  const tab: ProfileTab = profileTabs.includes(wanted) ? wanted : 'posts'
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
   useEffect(() => {
@@ -819,9 +826,9 @@ function MemberProfile({ username }: { username: string }) {
   return (
     <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
       <ProfileHeader member={m} onChange={member.reload} details={details.data} website={website.data} />
-      {sharedTab ? (
+      {profileTabs.length > 1 ? (
         <div className="mt-2">
-          <ProfileTabs value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
+          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
           <section
             id="posts"
             role="tabpanel"
@@ -842,6 +849,18 @@ function MemberProfile({ username }: { username: string }) {
           >
             {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} />}
           </section>
+          {savedTab && (
+            <section
+              id="saved"
+              role="tabpanel"
+              aria-labelledby="profile-tab-saved"
+              hidden={tab !== 'saved'}
+              className="mt-3 scroll-mt-20"
+              data-testid="profile-saved"
+            >
+              {tab === 'saved' && <SavedList />}
+            </section>
+          )}
         </div>
       ) : (
         <section aria-labelledby="posts" data-testid="profile-posts">
@@ -862,12 +881,15 @@ const TAB =
   'relative -mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-4 font-display text-body font-bold transition-colors duration-150 ease-out'
 const TAB_ACTIVE = 'border-brand-600! text-sp-identity-ink'
 
-/** Posts and Reposts (your own profile; others' while profile_reposts is on): a real tab list (arrow keys move between the two). */
-function ProfileTabs({ value, onChange, label }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void; label: string }) {
-  const tabs: Array<['posts' | 'shared', string]> = [
-    ['posts', 'Posts'],
-    ['shared', 'Reposts'],
-  ]
+type ProfileTab = 'posts' | 'shared' | 'saved'
+const PROFILE_TAB_LABELS: Record<ProfileTab, string> = { posts: 'Posts', shared: 'Reposts', saved: 'Saved' }
+
+/**
+ * Posts | Reposts | Saved: Reposts on your own profile (others' while profile_reposts is on), Saved on your own
+ * profile only. A real tab list (arrow keys move between the tabs).
+ */
+function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]; value: ProfileTab; onChange: (t: ProfileTab) => void; label: string }) {
+  const tabs = ids.map((id) => [id, PROFILE_TAB_LABELS[id]] as const)
   return (
     <div role="tablist" aria-label={label} className="flex border-b border-hairline" data-testid="profile-tabs">
       {tabs.map(([id, label], i) => (
@@ -949,6 +971,39 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
   )
 }
 
+/**
+ * Your saved posts in the Saved tab of your own profile (founder, Dec 11: moved from the profile's menu). The same
+ * list as /app/saved: app_saved_posts answers only for the signed-in member, newest saved first; unsaving works as
+ * everywhere else.
+ */
+function SavedList() {
+  const api = useAppApi()
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  return (
+    <div className="space-y-3">
+      <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
+        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+        Only you can see this
+      </p>
+      {saved.loading && saved.data === undefined && <TilesSkeleton />}
+      {saved.error !== null && <ErrorNote error={saved.error} />}
+      {saved.data === null && <Message tone="info">Saving posts isn't available yet.</Message>}
+      {saved.data && saved.data.length === 0 && (
+        <div className={clsx(cardClass, 'px-6 py-9 text-center')} data-testid="profile-saved-empty">
+          <p className="text-meta leading-relaxed text-ink-600">You haven't saved any posts yet.</p>
+        </div>
+      )}
+      {saved.data && saved.data.length > 0 && (
+        <PostList
+          posts={saved.data}
+          loadOlder={async (before) => (await api.savedPosts(before)) ?? []}
+          onDeleted={(id) => saved.setData((d) => d?.filter((p) => p.id !== id))}
+        />
+      )}
+    </div>
+  )
+}
+
 /** The profile while it loads: the same identity block, so nothing moves when it arrives. */
 function ProfileSkeleton() {
   const { layout } = useUx13()
@@ -1002,8 +1057,6 @@ function profileCounts(member: Member, ux13Layout = false): Array<[string, numbe
  * ux13_layout (FA-01): no owner panel and no "Add profile picture" button;
  * Edit profile and an owner-only menu (Saved posts) beside the picture.
  */
-/** An item of the owner-only profile menu (FA-01), as the post menus' items. */
-const ownerMenuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
 
 function ProfileHeader({
   member,
@@ -1073,7 +1126,7 @@ function ProfileHeader({
           // AC-3.4-2 (m04, d04): Edit profile, an outline button, beside the picture.
           <div className="flex items-end justify-between gap-2.5">
             {picture}
-            {/* FA-01 (founder acceptance, Dec 10): Edit profile, then a quiet owner-only menu with Saved posts. */}
+            {/* FA-01 (founder acceptance, Dec 10): Edit profile. Saved posts moved to the Saved tab (founder, Dec 11). */}
             <div className="mb-1.5 flex items-center gap-1">
               <Link
                 to="/app/profile?edit=1"
@@ -1082,11 +1135,6 @@ function ProfileHeader({
               >
                 Edit profile
               </Link>
-              <OverflowMenu label="More options for your profile" placement="below">
-                <Link to="/app/saved" className={ownerMenuItemClass} data-testid="profile-owner-saved">
-                  <Bookmark className="size-4" aria-hidden="true" /> Saved posts
-                </Link>
-              </OverflowMenu>
             </div>
           </div>
         ) : (

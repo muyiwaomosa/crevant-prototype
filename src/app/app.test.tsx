@@ -9235,8 +9235,9 @@ describe('one consolidated member profile (UX-004-04)', () => {
       const page = screen.getByTestId('profile')
       expect(page.textContent).not.toMatch(/See as others|as others see|Preview|View as|public view/i)
       expect(page.textContent).not.toMatch(/\b(creator|supporter|fan) (profile|mode|view|account)\b|\bas a (creator|supporter|fan)\b/i)
-      // No presentation switch; the only tabs are Posts and Reposts on your own profile, where shares exist (UX-04).
-      expect(within(page).queryByRole('tab')).toBeNull()
+      // No presentation switch: the only tabs are Posts, Reposts (where shares exist, UX-04) and Saved, on your own profile.
+      const tabs = within(page).queryAllByRole('tab').map((t) => t.textContent)
+      expect(tabs).toEqual(path !== '/app/u/creator_1' ? tabs.filter((t) => ['Posts', 'Reposts', 'Saved'].includes(t ?? '')) : [])
       // Your own profile never links to itself as a second presentation.
       // (Your posts' own bylines link to you, as on every post card.)
       expect(within(page).queryAllByRole('link').filter((a) => a.getAttribute('href') === '/app/u/mia' && !a.closest('[data-testid="post"]'))).toHaveLength(0)
@@ -9337,8 +9338,39 @@ describe('one consolidated member profile (UX-004-04)', () => {
     cleanup()
     f.api.memberShares = async () => null
     await ready('/app/profile', f.api)
-    expect(screen.queryByRole('tab')).toBeNull()
-    expect(screen.getByRole('heading', { level: 2, name: 'Posts' })).toBeTruthy()
+    // Before the reposts migration: no Reposts tab; Posts and your own Saved remain.
+    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual(['Posts', 'Saved'])
+  })
+
+  it('Saved tab (founder, Dec 11): Posts | Reposts | Saved on your own profile, your saved posts with the same list, a plain empty state, never on anyone else’s profile', async () => {
+    const f = profiled()
+    f.api.memberShares = async () => []
+    const theirs = (await f.api.memberPosts('c1')).slice(0, 1)
+    const savedPosts = vi.fn(async (before?: PostCursor) => (before ? [] : theirs))
+    f.api.savedPosts = savedPosts
+    await ready('/app/profile', f.api)
+    const tabs = within(await screen.findByTestId('profile-tabs'))
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Posts', 'Reposts', 'Saved'])
+    // Saved posts are only asked for when the tab opens.
+    expect(savedPosts).not.toHaveBeenCalled()
+    fireEvent.click(tabs.getByRole('tab', { name: 'Saved' }))
+    const panel = screen.getByTestId('profile-saved')
+    expect(within(panel).getByTestId('profile-saved-private').textContent).toBe('Only you can see this')
+    await waitFor(() => expect(within(panel).getAllByTestId('post')).toHaveLength(1))
+    expect(savedPosts).toHaveBeenCalled()
+    cleanup()
+    f.api.savedPosts = async () => []
+    await ready('/app/profile?tab=saved', fakeApiWith(f.api))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Saved' }))
+    expect((await screen.findByTestId('profile-saved-empty')).textContent).toBe("You haven't saved any posts yet.")
+    cleanup()
+    // Someone else's profile: no Saved tab, and your saved posts are never asked for, even with ?tab=saved.
+    const asked = vi.fn(async () => [])
+    f.api.savedPosts = asked
+    await ready('/app/u/creator_1?tab=saved', fakeApiWith(f.api))
+    expect(screen.queryByRole('tab', { name: 'Saved' })).toBeNull()
+    expect(screen.queryByTestId('profile-saved')).toBeNull()
+    expect(asked).not.toHaveBeenCalled()
   })
   /** A fresh api object (the switches are read once per api object), the same fake behind it. */
   const fakeApiWith = (api: AppApi): AppApi => ({ ...api })
@@ -12487,7 +12519,9 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expect(within(chip).getByTestId('loyalty-balance').textContent).toBe('1,256'))
     // Today: the server's entries of today that count in the balance (4 base + 10 Points boost; the pending one is apart).
     expect(within(chip).getByTestId('loyalty-today').textContent).toContain('+14')
-    expect(within(chip).getByTestId('loyalty-pending').textContent).toBe('4 points pending a check')
+    // PTS-1: confirmed points only; nothing pending is said on the chip.
+    expect(within(chip).queryByTestId('loyalty-pending')).toBeNull()
+    expect(chip.textContent).not.toMatch(/pending/i)
     expect(within(chip).queryByTestId('loyalty-earning-status')).toBeNull()
     // No level, no score label, no seam to a level.
     expect(within(chip).queryByTestId('connection-level')).toBeNull()
@@ -12498,7 +12532,8 @@ describe('the loyalty member experience (L1 to L7)', () => {
     // D3: the compact four steps with their own heading and the Rewards Rules link; no rule terms in the sheet.
     expectHowPointsWork(sheet, 'compact', { base: 4, referral: REFERRAL_IN_FAKE })
     expect(sheet.textContent).not.toMatch(/eligib|canonical|config|emergency|cooldown/i)
-    expect(within(sheet).getByTestId('loyalty-sheet-pending').textContent).toContain("Pending points aren't in your balance yet")
+    expect(within(sheet).queryByTestId('loyalty-sheet-pending')).toBeNull()
+    expect(sheet.textContent).not.toMatch(/pending a check/i)
     expect(within(sheet).queryByTestId('connection-clique-tip')).toBeNull()
     expect(within(sheet).queryByTestId('connection-daily-limit')).toBeNull()
   })
@@ -12539,7 +12574,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expect(hero.getAttribute('data-loyalty')).toBe('true'))
     expect(within(hero).getByTestId('split-loyalty-status').textContent).toBe('Earning paused')
     expect(within(hero).getByTestId('split-loyalty-status-line').textContent).toContain('Points you already have are safe')
-    expect(within(hero).getByTestId('split-loyalty-pending').textContent).toBe('4 points pending a check · not in your balance yet')
+    expect(within(hero).queryByTestId('split-loyalty-pending')).toBeNull()
   })
 
   it('on: My Split shows the 10a hero, R11 How it works and Recent activity with Points boosts apart (L3, L4)', async () => {
@@ -12561,7 +12596,9 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expectHowPointsWork(how, 'full', { base: 4, referral: REFERRAL_IN_FAKE }))
     const entries = within(screen.getByTestId('split-activity-section')).getAllByTestId('loyalty-activity-entry')
     expect(entries.map((e) => e.getAttribute('data-kind'))).toEqual(['base', 'boost', 'base'])
-    expect(entries[0].textContent).toContain('Pending a check · not in your balance yet')
+    // PTS-1: the review is shown in the activity history, plainly, never as "pending a check".
+    expect(entries[0].textContent).toContain('Under review · not in your balance yet')
+    expect(entries[0].textContent).not.toMatch(/pending a check/i)
     expect(entries[1].textContent).toContain('Points boost: you kept up with creator_1 last week')
     expect(entries[1].textContent).toContain('+10')
     expect(screen.queryByTestId('points-history')).toBeNull()
@@ -12618,18 +12655,17 @@ describe('the loyalty member experience (L1 to L7)', () => {
     expect(screen.queryByTestId('recognition')).toBeNull()
   }, 15000)
 
-  it('L2: pending a check (09d) is said and shown as pending, never added; why no points (already earned) is on the card only', async () => {
+  it('L2 (PTS-1): an award under review is never added and says nothing on the card or in a toast; why no points (already earned) is on the card only', async () => {
     const f = fakeApi()
-    loyal(f, ON, (post) => AWARD({ post, status: 'pending_review', awarded: false, pending: true, total: 0, pendingPoints: 4, explanationKey: 'points_pending_review' }))
+    const held = loyal(f, ON, (post) => AWARD({ post, status: 'pending_review', awarded: false, pending: true, total: 0, pendingPoints: 4, explanationKey: 'points_pending_review' }))
     f.clique.add(f.key('me', 'c1'))
     const id = f.seedPost('c1', 'Notes from a rainy reading week')
     renderApp(`/app/post/${id}`, f.api)
-    const toast = await screen.findByTestId('recognition', {}, { timeout: 8000 })
-    expect(toast.textContent).toContain('Points pending a check')
-    expect(toast.textContent).toContain("Not in your balance yet. We'll tell you the outcome.")
-    const line = await screen.findByTestId('loyalty-card-line')
-    expect(line.getAttribute('data-tone')).toBe('pending')
-    expect(line.textContent).toContain('4 points pending a check')
+    await waitFor(() => expect(held).toContain(`award:${id}`), { timeout: 8000 })
+    await new Promise((r) => setTimeout(r, 300))
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    expect(screen.queryByTestId('loyalty-card-line')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/pending a check/i)
     expect(screen.queryByTestId('points-session')).toBeNull()
     cleanup()
     const g = fakeApi()

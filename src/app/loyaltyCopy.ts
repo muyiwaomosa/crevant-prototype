@@ -68,7 +68,6 @@ export const MONTH_CUTOFF_LINE =
 export const BUDGET_USED_LINE = "You've collected this week's Points boost. You're still earning points on every new post from your Clique."
 
 /** 09d. */
-export const PENDING_DETAIL = "Not in your balance yet. We'll tell you the outcome."
 
 /** "18 December": the day and month, as R11 writes the next available Clique slot. Null for a date it can't read. */
 export function dayMonth(iso: string): string | null {
@@ -122,8 +121,9 @@ function whyNoPoints(a: LoyaltyAward, creator: string | null): string {
 export function cardFeedback(a: LoyaltyAward, opts: { inClique: boolean; creator?: string | null }): CardFeedback | null {
   if (a.awarded && a.total > 0 && a.status === 'issued')
     return { tone: 'confirmed', text: `+${fmt(a.total)} points · confirmed`, extra: a.explanationKey === 'bonus_used_up_still_earning_base' ? BUDGET_USED_LINE : undefined }
-  if (a.pending || a.status === 'pending_review')
-    return { tone: 'pending', text: `${fmt(a.pendingPoints > 0 ? a.pendingPoints : a.total)} points pending a check`, extra: PENDING_DETAIL }
+  // PTS-1 (founder, Dec 11): an award under review says nothing on the card; it reaches the balance once confirmed,
+  // and the member's Points activity shows the review.
+  if (a.pending || a.status === 'pending_review') return null
   if (!opts.inClique) return null
   return { tone: 'none', text: whyNoPoints(a, first(opts.creator)) }
 }
@@ -136,7 +136,6 @@ export function toastFeedback(a: LoyaltyAward, creator?: string | null): ToastFe
     const name = first(creator)
     return { title: `+${fmt(a.total)} Connection Points`, detail: name ? `For keeping up with ${name} · confirmed` : 'For keeping up with your Clique · confirmed' }
   }
-  if (a.pending || a.status === 'pending_review') return { title: 'Points pending a check', detail: PENDING_DETAIL }
   return null
 }
 
@@ -147,8 +146,6 @@ export function earningStatusLabel(s: EarningStatus): string | null {
   return null
 }
 
-/** L7: pending points, apart from the balance. */
-export const pendingLine = (n: number) => `${fmt(n)} ${n === 1 ? 'point' : 'points'} pending a check`
 
 /**
  * Points confirmed today, from the activity the server returned (its entries that count in the balance). The
@@ -168,9 +165,12 @@ export function activityTitle(e: PointsActivityEntry): string {
   return e.explanation
 }
 
-/** Its state, in plain words: pending, not counted, or nothing to add. */
+const REFERRAL_COMPONENTS = new Set(['qualified_referral', 'qualified_referral_recognition', 'own_audience_referral'])
+
+/** Its state, in plain words: under review (a referral being verified, or a held award), not counted, or nothing to add. */
 export function activityState(e: PointsActivityEntry): string | null {
-  if (e.state === 'pending_review' || e.state === 'pending') return 'Pending a check · not in your balance yet'
+  if (e.state === 'pending_review' || e.state === 'pending')
+    return REFERRAL_COMPONENTS.has(e.component) ? 'Referral being verified · not in your balance yet' : 'Under review · not in your balance yet'
   if (e.state === 'reversed') return 'Reversed'
   if (e.state === 'rejected' || e.state === 'declined') return 'Not confirmed'
   return null

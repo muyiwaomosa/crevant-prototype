@@ -12,7 +12,7 @@ import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
 import { BoostStatusPill, BoostStatusSection, toBoostView, type BoostView } from './boostStatus'
 import type { EarningStatus, LoyaltyAward, PointsActivityEntry } from './api/loyalty'
-import { POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_PILOT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, earningStatusLabel, howPointsSteps, pendingLine, todayFrom, type HowPointsStep } from './loyaltyCopy'
+import { POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_PILOT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, earningStatusLabel, howPointsSteps, todayFrom, type HowPointsStep } from './loyaltyCopy'
 
 /**
  * Unified Connection and Rewards Progression (SP-GAM-002), member-facing.
@@ -528,7 +528,7 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
           <span className="mt-0.5 block font-display text-title font-extrabold leading-none tabular-nums" data-testid="loyalty-balance" data-value={figure}>
             {fmt(shown)}
           </span>
-          {(status || account.pending > 0 || (ctx?.session ?? 0) > 0) && (
+          {(status || (ctx?.session ?? 0) > 0) && (
             <span className="mt-1.5 flex flex-wrap gap-1.5" data-testid="connection-chip-meta">
               {status && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-earning-status" data-status={account.earningStatus}>
@@ -537,11 +537,6 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
                 </span>
               )}
               {!paused && <SessionPill n={ctx?.session ?? 0} />}
-              {account.pending > 0 && (
-                <span className="inline-flex items-center rounded-full border border-dashed border-paper/60 px-2 py-px text-caption font-semibold text-paper/90" data-testid="loyalty-pending">
-                  {pendingLine(account.pending)}
-                </span>
-              )}
             </span>
           )}
         </span>
@@ -578,11 +573,6 @@ function LoyaltySheet({ account, open, onClose }: { account: LoyaltyAccount; ope
         {account.simulatedEarningsCents !== null && (
           <p className="m-0 text-caption text-sp-muted" data-testid="loyalty-sheet-simulated-note">
             Simulated earnings are a calculation, not money. Nothing is paid or owed, and they can't be redeemed.
-          </p>
-        )}
-        {account.pending > 0 && (
-          <p className="m-0 text-caption text-sp-ink" data-testid="loyalty-sheet-pending">
-            {pendingLine(account.pending)}. Pending points aren't in your balance yet; we'll tell you the outcome.
           </p>
         )}
         {status && (
