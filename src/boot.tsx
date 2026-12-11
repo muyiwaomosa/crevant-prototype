@@ -8,6 +8,7 @@ import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import './index.css'
 import { resolveEntry } from './entry'
+import { scrubStoredSignUpName } from './auth/storedSignUp'
 import { setRobotsMeta } from './public/robots'
 
 // The sample-data prototype is served only on the frozen demo address, so only it downloads that code.
@@ -22,6 +23,8 @@ const App = lazy(() => import('./App'))
  * homepage first.
  */
 export function boot(Public: ComponentType, { demoFallback = true }: { demoFallback?: boolean } = {}) {
+  // IR-1: a name kept with a pending sign-up by an earlier version is removed before anything renders.
+  scrubStoredSignUpName()
   const entry = resolveEntry(window.location, { demoFallback })
   // The demo and the member app address are never indexed. (Public pages set
   // their own robots tag as the visitor moves around.)

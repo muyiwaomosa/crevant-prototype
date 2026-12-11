@@ -11,6 +11,7 @@ import { AccountPage } from '../public/auth/AccountPage'
 import { AppApiProvider, ProfileProvider, useAppApi, useProfileGate } from './AppApiContext'
 import { ViewTrackerProvider } from './ViewTracker'
 import { usePageFocus } from './pageFocus'
+import { looksLikePassword } from '../auth/credentialSafety'
 import { AppApiError, displayNameProblem, messageFor, usernameProblem, type AppApi, type FinishJoiningOutcome, type JoiningStatus, type MyDetails, type RegistrationOutcome } from './api'
 import { SETUP_STEPS, SetupProgress } from './profileDetails'
 import { preferencesFlowFor } from './preferencesModel'
@@ -557,6 +558,9 @@ function Frame({ children }: { children: ReactNode }) {
 export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
   const { session, client } = useAuth()
   const navigate = useNavigate()
+  // IR-1: the registration name stays in the account's metadata (and so in its session) only until the member saves
+  // their profile here. Nothing is changed on an account before the member acts (founder, Dec 11: no automatic change
+  // to existing accounts); a password-like registration name is simply never offered as a suggestion.
   const { pathname } = useLocation()
   const passwordSet = (useLocation().state as { passwordSet?: boolean } | null)?.passwordSet
   return (
@@ -585,6 +589,7 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
               // SP-ACT-001 R1.8: the last registration step (kept only while the founder's switch is on), then this tab's id is forgotten.
               await recordFunnelEvent(client, 'setup_completed')
               clearFunnelSession()
+              await forgetRegistrationName(client)
               // SP-ACT-001 R1.10: first run ends on Discover, so the optional interests step (if any) is shown there.
               if (onHome(pathname)) navigate('/app/discover', { replace: true })
               await onSaved()
@@ -604,13 +609,29 @@ export function SetupProfile({ onSaved }: { onSaved: () => Promise<void> }) {
 }
 
 /**
+ * IR-1: removes the registration name from the signed-in account's own metadata (display_name set to null; the
+ * other keys are kept). Best effort: the next visit tries again while it is still there.
+ */
+export async function forgetRegistrationName(client: { auth: { updateUser: (a: { data: Record<string, unknown> }) => Promise<unknown> } } | null | undefined): Promise<void> {
+  try {
+    await client?.auth.updateUser({ data: { display_name: null } })
+  } catch {
+    // Not now: tried again on the next visit.
+  }
+}
+
+/**
  * SP-ACT-001 R1.6: the name given at registration (user metadata) fills the
  * first profile step, with a username suggested from it. Both stay editable;
  * a taken username is reported on save as before.
+ *
+ * IR-1 (Dec 11, 2026): a registration name that looks like a password fills
+ * nothing and suggests nothing, whoever wrote the metadata (an account made
+ * before the form's checks, or a direct API call): the member chooses both.
  */
 export function suggestedProfile(meta: Record<string, unknown> | undefined | null): { username: string; displayName: string } | undefined {
   const raw = typeof meta?.display_name === 'string' ? meta.display_name.trim() : ''
-  if (!raw || displayNameProblem(raw)) return undefined
+  if (!raw || displayNameProblem(raw) || looksLikePassword(raw)) return undefined
   return { displayName: raw, username: suggestUsername(raw) }
 }
 
@@ -626,6 +647,8 @@ export function suggestUsername(name: string): string {
   if (base.length >= 3 && !usernameProblem(base)) return base
   return ''
 }
+
+const DISPLAY_NAME_PASSWORD_LIKE = 'That looks like a password, not a name. Choose the name people will see.'
 
 /** Username and display name. Used for setup and for editing later. */
 export function ProfileForm({
@@ -650,7 +673,10 @@ export function ProfileForm({
   async function submit(e: FormEvent) {
     e.preventDefault()
     const u = username.trim().toLowerCase()
-    const p = usernameProblem(u) ?? displayNameProblem(displayName)
+    // IR-1: a new display name that looks like a password is refused here and by app_set_profile; an unchanged
+    // one is left alone, so saving a username never fails over a name the member already had.
+    const newPasswordLikeName = displayName.trim() !== (initial?.displayName ?? '').trim() && looksLikePassword(displayName)
+    const p = usernameProblem(u) ?? displayNameProblem(displayName) ?? (newPasswordLikeName ? DISPLAY_NAME_PASSWORD_LIKE : null)
     setSaved(false)
     if (p) {
       setProblem(p)
