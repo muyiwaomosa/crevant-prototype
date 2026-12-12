@@ -383,7 +383,8 @@ export function Tabs<T extends string>({
 // post's More menu) would otherwise sit inside that menu's layer, under the
 // floating member bar on phones, which then takes taps meant for the sheet's
 // bottom buttons. Menus that close on outside taps treat a tap inside a sheet
-// as inside (isInSheet).
+// as inside (isInSheet). The layer carries the members area's base text (body
+// size, 1.5 line height), which a sheet used to inherit from the shell.
 
 export function Sheet({
   open,
@@ -452,7 +453,7 @@ export function Sheet({
 
   if (!open) return null
   return createPortal(
-    <div data-sheet-layer="" className="fixed inset-0 z-50 flex items-end justify-center desk:items-center desk:p-6">
+    <div data-sheet-layer="" className="fixed inset-0 z-50 flex items-end justify-center text-body leading-[1.5] desk:items-center desk:p-6">
       <div ref={scrimRef} className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={close} aria-hidden="true" />
       <div
         ref={ref}
