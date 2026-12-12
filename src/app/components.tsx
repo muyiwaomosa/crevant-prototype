@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
-import { Card, Chip, buttonClass, useToast, type AvatarRing } from '../components/ui'
+import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { AppApiError, LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
@@ -645,6 +645,8 @@ export function OverflowMenu({
   useEffect(() => {
     if (!open) return
     const close = (e: MouseEvent | KeyboardEvent) => {
+      // A sheet opened from the menu is drawn in its own layer: a tap or Escape there is the sheet's, not an outside one.
+      if (isInSheet(e.target)) return
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('mousedown', close)

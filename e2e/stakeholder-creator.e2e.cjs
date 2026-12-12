@@ -29,7 +29,8 @@ const { journey } = require('./lib/stakeholder.cjs')
 async function pickTopic(page, name) {
   const picker = page.getByTestId('subject-picker')
   await picker.getByRole('button', { name: /^Choose a topic/ }).click()
-  await picker.getByRole('dialog', { name: 'Choose a topic' }).getByRole('region', { name: 'All topics' }).getByRole('button', { name }).first().click()
+  // The sheet is drawn at the top of the page (a portal), not inside the picker.
+  await page.getByRole('dialog', { name: 'Choose a topic' }).getByRole('region', { name: 'All topics' }).getByRole('button', { name }).first().click()
 }
 
 const J = journey('Creator journey', 'Creator-Journey-42-pass')
