@@ -661,6 +661,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Activity Centre',
     body: "A bell in the header opens the Activity Centre: Notifications (likes, comments, replies, takes, follows, reposts and mentions, with today's points), Conversations (the discussions you follow, unread replies first) and My Activity (your own comments, takes, reposts, likes and saves). It reads what is already recorded, every 60 seconds at most; nothing is sent by email or push, and nothing is earned or paid.",
   },
+  pilot_split: {
+    title: 'My Split pilot view',
+    body: "A Pilot page in My Split shows each member what the proposed pilot economy (the shadow engine) holds for them, in points only: lifetime, available, pending and simulated redeemed points, progress to 2,500, the qualification checklist, their level with each creator, points per post and recognition milestones. No money value is shown, nothing can be redeemed, and nothing is earned or paid. It reads what the shadow engine has recorded, so it is empty until the founder runs it.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

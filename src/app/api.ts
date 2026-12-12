@@ -1133,6 +1133,10 @@ export type Features = {
   activityCentre?: boolean
   /** The server has Package E (app_features names activity_centre). */
   activityCentreAvailable?: boolean
+  /** SP-PRODUCT-003 v3.1 Package F (20270127400000; created off, absent means off): the pilot view of My Split. */
+  pilotSplit?: boolean
+  /** The server has Package F (app_features names pilot_split). */
+  pilotSplitAvailable?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1273,6 +1277,8 @@ export type SwitchFeature =
   /** SP-PRODUCT-003 v3.1 Package D (20270127200000): threaded conversations (created off). */
   | 'conversations'
   | 'activity_centre'
+  /** SP-PRODUCT-003 v3.1 Package F (20270127400000): the member's pilot view of My Split, points only (created off). */
+  | 'pilot_split'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1706,6 +1712,8 @@ export interface AppApi {
   activitySummary?(): Promise<ActivitySummary | null>
   markActivitySeen?(): Promise<void>
   myActivity?(before?: string | null, limit?: number): Promise<MyActivityItem[] | null>
+  /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
+  myPilotSplit?(): Promise<PilotSplit | null>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -2561,6 +2569,112 @@ export function toMyActivity(data: unknown): MyActivityItem[] {
     })
   }
   return out
+}
+
+/** The qualification checks of the pilot (Package B's sim.shadow_eligibility), in the order the app lists them. */
+export const PILOT_CHECKS = ['points', 'account_age', 'active_days', 'verified', 'policies', 'good_standing'] as const
+export type PilotCheck = (typeof PILOT_CHECKS)[number]
+/**
+ * SP-PRODUCT-003 v3.1 Package F: the member's view of the pilot (shadow) economy, in points only. There is no money
+ * value anywhere in it: the research valuation stays in the founder's report.
+ */
+export type PilotSplit = {
+  configVersion: string
+  points: { lifetime: number; available: number; pending: number; simulatedRedeemed: number }
+  progress: { target: number; available: number; remaining: number }
+  qualification: {
+    checks: Array<{ key: PilotCheck; met: boolean }>
+    eligible: boolean
+    qualified: boolean
+    activeDays: number
+    requiredActiveDays: number
+    windowDays: number
+    accountAgeDays: number
+    minPoints: number
+  }
+  levels: Array<{ level: number; name: string; fromWeek: number; points: number }>
+  relationships: Array<{
+    creator: MemberSummary
+    level: number
+    levelName: string
+    pointsPerRead: number
+    weeks: number
+    nextLevelName: string | null
+    nextPointsPerRead: number | null
+    weeksToNext: number | null
+  }>
+  readersByLevel: Array<{ level: number; name: string; readers: number }>
+  posts: Array<{ postId: string; excerpt: string; createdAt: string; points: number; reads: number; reactionPoints: number }>
+  /** Recognition only: worked out from lifetime points when read, never recorded, never worth a point. */
+  milestones: Array<{ points: number; name: string; reached: boolean }>
+}
+
+/** app_my_pilot_split (20270127400000) as the app reads it; null when the answer has no shape the app can use. */
+export function toPilotSplit(data: unknown): PilotSplit | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(obj) : [])
+  const n = (v: unknown) => {
+    const x = Number(v ?? 0)
+    return Number.isFinite(x) ? x : 0
+  }
+  const nOrNull = (v: unknown) => (v === null || v === undefined ? null : n(v))
+  const pts = obj(r.points)
+  const prog = obj(r.progress)
+  const q = obj(r.qualification)
+  const checks = obj(q.checks)
+  if (typeof r.config_version !== 'string' || !('lifetime' in pts) || !('target' in prog)) return null
+  const relationships: PilotSplit['relationships'] = []
+  for (const x of list(r.relationships)) {
+    const creator = toMemberSummary(x.creator)
+    if (!creator || typeof x.level_name !== 'string') continue
+    relationships.push({
+      creator,
+      level: n(x.level),
+      levelName: x.level_name,
+      pointsPerRead: n(x.points_per_read),
+      weeks: n(x.weeks),
+      nextLevelName: typeof x.next_level_name === 'string' ? x.next_level_name : null,
+      nextPointsPerRead: nOrNull(x.next_points_per_read),
+      weeksToNext: nOrNull(x.weeks_to_next),
+    })
+  }
+  return {
+    configVersion: r.config_version,
+    points: { lifetime: n(pts.lifetime), available: n(pts.available), pending: n(pts.pending), simulatedRedeemed: n(pts.simulated_redeemed) },
+    progress: { target: n(prog.target), available: n(prog.available), remaining: n(prog.remaining) },
+    qualification: {
+      checks: PILOT_CHECKS.filter((k) => k in checks).map((k) => ({ key: k, met: checks[k] === true })),
+      eligible: q.eligible === true,
+      qualified: q.qualified === true,
+      activeDays: n(q.active_days),
+      requiredActiveDays: n(q.required_active_days),
+      windowDays: n(q.window_days),
+      accountAgeDays: n(q.account_age_days),
+      minPoints: n(q.min_points),
+    },
+    levels: list(r.levels)
+      .filter((x) => typeof x.name === 'string')
+      .map((x) => ({ level: n(x.level), name: x.name as string, fromWeek: n(x.from_week), points: n(x.points) })),
+    relationships,
+    readersByLevel: list(r.readers_by_level)
+      .filter((x) => typeof x.name === 'string')
+      .map((x) => ({ level: n(x.level), name: x.name as string, readers: n(x.readers) })),
+    posts: list(r.posts)
+      .filter((x) => typeof x.post_id === 'string' && UUID_RE.test(x.post_id))
+      .map((x) => ({
+        postId: x.post_id as string,
+        excerpt: typeof x.excerpt === 'string' ? x.excerpt : '',
+        createdAt: typeof x.created_at === 'string' ? x.created_at : '',
+        points: n(x.points),
+        reads: n(x.reads),
+        reactionPoints: n(x.reaction_points),
+      })),
+    milestones: list(r.milestones)
+      .filter((x) => typeof x.name === 'string')
+      .map((x) => ({ points: n(x.points), name: x.name as string, reached: x.reached === true })),
+  }
 }
 
 /** app_take_comments (20270127200000) as the app reads it. */
@@ -4817,6 +4931,14 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const { error } = await client.rpc('app_mark_activity_seen')
       if (error && !isMissingFunction(error, 'app_mark_activity_seen')) throw toAppError(error)
     },
+    async myPilotSplit() {
+      const { data, error } = await client.rpc('app_my_pilot_split')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_pilot_split')) return null
+        throw toAppError(error)
+      }
+      return toPilotSplit(data)
+    },
     async myActivity(before = null, limit = 30) {
       const { data, error } = await client.rpc('app_my_activity', { p_before: before, p_limit: limit })
       if (error) {
@@ -5959,7 +6081,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
