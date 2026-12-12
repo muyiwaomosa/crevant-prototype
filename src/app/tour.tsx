@@ -209,7 +209,7 @@ export const TOUR_SANDBOXED: ReadonlySet<string> = new Set([
   'like', 'unlike', 'save', 'unsave', 'repost', 'unrepost', 'recordShare', 'shareLink', 'openShared', 'videoSessionStart', 'videoSessionReport',
   'readingSessionStart', 'readingSessionReport', 'readingSessionEnd', 'loyaltyAward',
   // relationships
-  'follow', 'unfollow', 'cliqueAdd', 'cliqueRemove', 'cliqueReplace', 'mute', 'unmute', 'block', 'unblock', 'recordSupportIntent',
+  'follow', 'unfollow', 'cliqueAdd', 'cliqueRemove', 'cliqueReplace', 'mute', 'unmute', 'block', 'unblock', 'recordSupportIntent', 'recordSupportInterestStep', 'muteReposts', 'unmuteReposts',
   // measurement and background writes
   'markViewed', 'noteOpen', 'noteSearch', 'noteSearchSelection', 'adFor', 'adEvent', 'markNoticesRead', 'dismissOfficial',
   // profile, settings and requests

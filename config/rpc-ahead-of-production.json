@@ -88,6 +88,30 @@
     "app_my_feedback_recognition": {
       "migration": "20270126400000_ux13_feedback_recognition.sql",
       "note": "Held migration (economic, feedback_recognition off). myFeedbackRecognition returns null when missing or switched off, so My Split shows no recognition note. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_earning_rules": {
+      "migration": "20270126900000_pkga_my_split_interest.sql",
+      "note": "SP-PRODUCT-003 Package A, behind my_split_tabs (off). earningRules returns null when missing, and the How to Earn tab shows its unavailable note; the tabs render only while the switch is on. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
+    },
+    "app_record_support_interest_step": {
+      "migration": "20270126900000_pkga_my_split_interest.sql",
+      "note": "SP-PRODUCT-003 Package A, behind membership_interest (off). recordSupportInterestStep swallows every error (measurement only), and the membership interest sheet renders only while the switch is on. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
+    },
+    "app_founder_membership_interest": {
+      "migration": "20270126900000_pkga_my_split_interest.sql",
+      "note": "SP-PRODUCT-003 Package A; founder only. founderMembershipInterest returns null when missing, and the Control Center membership interest panel renders nothing. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
+    },
+    "app_mute_reposts": {
+      "migration": "20270126900000_pkga_my_split_interest.sql",
+      "note": "SP-PRODUCT-003 Package A, behind repost_mutes (off). Called only from the repost mute button, which renders only while the switch is on or the member already mutes reposts (repostsMuted true). Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
+    },
+    "app_unmute_reposts": {
+      "migration": "20270126900000_pkga_my_split_interest.sql",
+      "note": "SP-PRODUCT-003 Package A. Called only from the repost mute button while the member mutes reposts, which needs the migration. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
+    },
+    "app_reposts_muted": {
+      "migration": "20270126900000_pkga_my_split_interest.sql",
+      "note": "SP-PRODUCT-003 Package A. repostsMuted returns null when missing, and the repost mute button renders nothing. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
     }
   }
 }

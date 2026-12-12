@@ -543,6 +543,14 @@ begin
   if to_regprocedure('public.app_home_show_fewer(text)') is not null then
     expected := expected || array['public.app_home_show_fewer(text)', 'public.app_founder_home_recommendations()'];
   end if;
+  -- SP-PRODUCT-003 Package A (20270126900000): the earning rules read (members only), the membership interest funnel
+  -- step (switch on), the founder's membership interest report (founder only inside) and repost muting (the
+  -- caller's own mutes; muting needs the switch, unmuting never does); tested in 850.
+  if to_regprocedure('public.app_earning_rules()') is not null then
+    expected := expected || array['public.app_earning_rules()', 'public.app_record_support_interest_step(uuid,text)',
+                                  'public.app_founder_membership_interest()', 'public.app_mute_reposts(uuid)',
+                                  'public.app_unmute_reposts(uuid)', 'public.app_reposts_muted(uuid)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

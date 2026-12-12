@@ -13265,3 +13265,66 @@ describe('SP-UX-002 v1.3 S2: post and views (ux13_post_layout)', () => {
     expect(links[0].getAttribute('href')).toBe(`/app/post/${photo}`)
   })
 })
+
+// SP-PRODUCT-003 v3.1 Package A: My Split as three tabs while my_split_tabs is on; exactly as before while off.
+describe('Package A: My Split tabs', () => {
+  const earningRules = async () => ({
+    rewardsPaused: false,
+    cliqueLoyalty: true,
+    loyalty: null,
+    reading: null,
+    referralPoints: 10,
+    contentAdSplit: { creatorPct: 40, poolPct: 20, splitpostPct: 40 },
+  })
+
+  it('with the switch off, My Split has no tabs and never reads the earning rules', async () => {
+    const fake = fakeApi()
+    const read = vi.fn(earningRules)
+    fake.api.earningRules = read
+    renderApp('/app/split', fake.api)
+    expect(await screen.findByRole('heading', { name: 'How My Split works' })).toBeTruthy()
+    expect(screen.queryByTestId('split-tabs')).toBeNull()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('with the switch on: Overview, How to Earn and History, moved between with a click or the arrow keys', async () => {
+    const fake = fakeApi()
+    // A schedule that still says +20 for a referral, and someone referred, so the referral card shows its rule.
+    fake.gam.schedule = [{ action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 }]
+    fake.gam.referrals = { registered: 1, emailVerified: 1, pendingQualification: 0, qualifiedPendingReview: 0, pointsAwarded: 1, rejected: 0 }
+    fake.onb.features = { ...fake.onb.features, mySplitTabs: true }
+    fake.api.earningRules = vi.fn(earningRules)
+    renderApp('/app/split', fake.api)
+    const tabs = await screen.findByTestId('split-tabs')
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'How to Earn', 'History'])
+    expect(tabs.getAttribute('data-tab')).toBe('overview')
+    expect(screen.getByTestId('split-tab-overview')).toBeTruthy()
+    expect(screen.queryByTestId('split-tab-earn')).toBeNull()
+    fireEvent.click(screen.getByTestId('split-tab-button-earn'))
+    expect(screen.getByTestId('split-tab-button-earn').getAttribute('aria-selected')).toBe('true')
+    const earn = screen.getByTestId('split-tab-earn')
+    expect(await within(earn).findByTestId('split-earn')).toBeTruthy()
+    expect(within(earn).getAllByTestId('split-earn-rule').map((r) => r.getAttribute('data-rule'))).toEqual(['referrals', 'creators'])
+    // The referral card on this tab uses the value the award writes (10), never a different scheduled figure.
+    const rule = await within(earn).findByTestId('referral-rule')
+    expect(rule.textContent).toContain('10')
+    expect(rule.textContent).not.toMatch(/\+20 /)
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
+    expect(tabs.getAttribute('data-tab')).toBe('history')
+    expect(screen.getByTestId('split-tab-history')).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
+    expect(tabs.getAttribute('data-tab')).toBe('overview')
+  })
+
+  it('an old section link opens the tab that holds it', async () => {
+    const fake = fakeApi()
+    fake.onb.features = { ...fake.onb.features, mySplitTabs: true }
+    fake.api.earningRules = vi.fn(earningRules)
+    renderApp('/app/split#referrals', fake.api)
+    expect((await screen.findByTestId('split-tabs')).getAttribute('data-tab')).toBe('earn')
+    cleanup()
+    renderApp('/app/split#activity', fake.api)
+    expect((await screen.findByTestId('split-tabs')).getAttribute('data-tab')).toBe('history')
+  })
+})

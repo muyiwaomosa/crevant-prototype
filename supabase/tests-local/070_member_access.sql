@@ -70,7 +70,10 @@ create function pg_temp.member_function_count() returns integer language sql sta
              -- SP-UX-002 v1.3 Community Champions (20270126500000): the ranking and the member's own opt-in.
              + case when to_regprocedure('public.app_champions(text)') is not null then 2 else 0 end
              -- SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" and the founder's Home recommendations.
-             + case when to_regprocedure('public.app_home_show_fewer(text)') is not null then 2 else 0 end $$;
+             + case when to_regprocedure('public.app_home_show_fewer(text)') is not null then 2 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package A (20270126900000): the earning rules, the interest dialog step, the founder's
+             -- interest counts, and muting, unmuting and reading a repost mute.
+             + case when to_regprocedure('public.app_earning_rules()') is not null then 6 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it
