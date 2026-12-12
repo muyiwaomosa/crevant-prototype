@@ -657,6 +657,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Reactions (Add your take)',
     body: "Members can share another member's post with their own take added (text, photo or video), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
   },
+  conversations: {
+    title: 'Conversations (threaded comments)',
+    body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",
+  },
   repost_mutes: {
     title: 'Mute reposts',
     body: "Members can mute another member's reposts on Home from that member's profile menu. Their own posts, follows and Cliques are unaffected. Unmuting always stays possible.",

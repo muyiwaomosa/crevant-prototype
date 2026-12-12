@@ -1122,6 +1122,49 @@ export type Features = {
   reactions?: boolean
   /** The server has Package C (app_features names reactions): cards may read takes. */
   reactionsAvailable?: boolean
+  /**
+   * SP-PRODUCT-003 v3.1 Package D (20270127200000; created off, absent means off): threaded conversations on the post
+   * page (replies, follow and mute, unread replies, pins, creator moderation, sharing a comment as a take).
+   */
+  conversations?: boolean
+  /** The server has Package D (app_features names conversations): take cards may read the comment they quote. */
+  conversationsAvailable?: boolean
+}
+
+/** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
+export type ConversationState = 'following' | 'muted' | 'none'
+/** One comment in a conversation (app_conversation). A reply names its parent, its thread's first comment and who it answers. */
+export type ConversationComment = {
+  id: string
+  parentId: string | null
+  rootId: string | null
+  author: MemberSummary
+  replyTo: MemberSummary | null
+  body: string
+  createdAt: string
+  isMine: boolean
+  /** Hidden by the post's creator (seen only by the creator, and by the author of the comment that was hidden). */
+  hidden: boolean
+}
+export type Conversation = {
+  postId: string
+  /** The switch: writing (replies, follow, pins, hiding) works only while it is on. */
+  enabled: boolean
+  isCreator: boolean
+  state: ConversationState
+  /** When the member last read it (null: never). */
+  readAt: string | null
+  unread: number
+  pinnedId: string | null
+  comments: ConversationComment[]
+}
+/** A conversation the member follows (app_my_conversations), for the Activity Centre. */
+export type MyConversation = { postId: string; author: MemberSummary; excerpt: string; lastActivity: string | null; unread: number }
+/** The comment a take quotes (app_take_comments): available, removed (deleted) or unavailable (hidden or blocked; nothing shown). */
+export type TakeComment = {
+  state: 'available' | 'removed' | 'unavailable'
+  author: MemberSummary | null
+  comment: { id: string; postId: string; body: string; createdAt: string } | null
 }
 
 /**
@@ -1196,6 +1239,8 @@ export type SwitchFeature =
   | 'shadow_engine'
   /** SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions ("Add your take"; created off). */
   | 'reactions'
+  /** SP-PRODUCT-003 v3.1 Package D (20270127200000): threaded conversations (created off). */
+  | 'conversations'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1608,6 +1653,19 @@ export interface AppApi {
   postTakes?(postId: string, before?: { at: string; id: string } | null): Promise<Post[] | null>
   reactionSetting?(): Promise<ReactionSetting | null>
   setReactionSetting?(allow: ReactionSetting): Promise<void>
+  /**
+   * SP-PRODUCT-003 v3.1 Package D (conversations). conversation: null when missing or the post can't be seen.
+   * myConversations: null when missing. takeComments: by take id ({} when missing). The writes need the switch.
+   */
+  conversation?(postId: string): Promise<Conversation | null>
+  addConversationComment?(postId: string, body: string, requestId: string, parentId?: string | null): Promise<string>
+  setConversationState?(postId: string, state: ConversationState): Promise<void>
+  markConversationRead?(postId: string): Promise<void>
+  pinComment?(commentId: string, pinned: boolean): Promise<void>
+  hideComment?(commentId: string, hidden: boolean): Promise<void>
+  myConversations?(limit?: number): Promise<MyConversation[] | null>
+  createCommentReaction?(commentId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
+  takeComments?(postIds: string[]): Promise<Record<string, TakeComment>>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -2375,6 +2433,64 @@ export function toPostReactions(data: unknown): Record<string, PostReactionInfo>
       reaction = { state: original ? 'available' : state === 'available' ? 'unavailable' : state, originalCreator: member(rx.original_creator), original }
     }
     out[id] = { takes: num(x.takes as number), takeAllowed: x.take_allowed === true, reaction }
+  }
+  return out
+}
+
+function toMemberSummary(v: unknown): MemberSummary | null {
+  const m = (v ?? null) as Record<string, unknown> | null
+  return m && typeof m === 'object' && typeof m.id === 'string' && typeof m.username === 'string' && typeof m.display_name === 'string'
+    ? { id: m.id, username: m.username, displayName: m.display_name }
+    : null
+}
+
+/** app_conversation (20270127200000) as the app reads it. A comment without its author is left out, never guessed. */
+export function toConversation(data: unknown): Conversation | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  if (typeof r.post_id !== 'string') return null
+  const comments: ConversationComment[] = []
+  for (const raw of Array.isArray(r.comments) ? r.comments : []) {
+    const c = (raw ?? {}) as Record<string, unknown>
+    const author = toMemberSummary(c.author)
+    if (typeof c.id !== 'string' || !author) continue
+    comments.push({
+      id: c.id,
+      parentId: typeof c.parent_id === 'string' ? c.parent_id : null,
+      rootId: typeof c.root_id === 'string' ? c.root_id : null,
+      author,
+      replyTo: toMemberSummary(c.reply_to),
+      body: typeof c.body === 'string' ? c.body : '',
+      createdAt: String(c.created_at ?? ''),
+      isMine: c.is_mine === true,
+      hidden: c.hidden === true,
+    })
+  }
+  return {
+    postId: r.post_id,
+    enabled: r.enabled === true,
+    isCreator: r.is_creator === true,
+    state: r.state === 'following' || r.state === 'muted' ? r.state : 'none',
+    readAt: typeof r.read_at === 'string' ? r.read_at : null,
+    unread: num(r.unread as number),
+    pinnedId: typeof r.pinned_id === 'string' ? r.pinned_id : null,
+    comments,
+  }
+}
+
+/** app_take_comments (20270127200000) as the app reads it. */
+export function toTakeComments(data: unknown): Record<string, TakeComment> {
+  const out: Record<string, TakeComment> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  for (const [id, raw] of Object.entries(data as Record<string, unknown>)) {
+    if (!UUID_RE.test(id) || !raw || typeof raw !== 'object') continue
+    const x = raw as Record<string, unknown>
+    const c = (x.comment ?? null) as Record<string, unknown> | null
+    const comment =
+      x.state === 'available' && c && typeof c.id === 'string' && typeof c.post_id === 'string'
+        ? { id: c.id, postId: c.post_id, body: typeof c.body === 'string' ? c.body : '', createdAt: String(c.created_at ?? '') }
+        : null
+    out[id] = { state: comment ? 'available' : x.state === 'removed' ? 'removed' : 'unavailable', author: toMemberSummary(x.author), comment }
   }
   return out
 }
@@ -4581,6 +4697,56 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return data === 'followers' || data === 'nobody' ? data : 'everyone'
     },
     setReactionSetting: (allow) => rpc<void>('app_set_reaction_setting', { p_allow: allow }),
+    async conversation(postId) {
+      const { data, error } = await client.rpc('app_conversation', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_conversation')) return null
+        throw toAppError(error)
+      }
+      return toConversation(data)
+    },
+    addConversationComment: (postId, body, requestId, parentId) =>
+      rpc<string>('app_add_conversation_comment', { p_post: postId, p_body: body, p_request_id: requestId, p_parent: parentId ?? null }),
+    setConversationState: (postId, state) => rpc<void>('app_set_conversation_state', { p_post: postId, p_state: state }),
+    markConversationRead: (postId) => rpc<void>('app_mark_conversation_read', { p_post: postId }),
+    pinComment: (commentId, pinned) => rpc<void>('app_pin_comment', { p_comment: commentId, p_pinned: pinned }),
+    hideComment: (commentId, hidden) => rpc<void>('app_hide_comment', { p_comment: commentId, p_hidden: hidden }),
+    async myConversations(limit = 20) {
+      const { data, error } = await client.rpc('app_my_conversations', { p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_conversations')) return null
+        throw toAppError(error)
+      }
+      const out: MyConversation[] = []
+      for (const raw of Array.isArray(data) ? data : []) {
+        const x = (raw ?? {}) as Record<string, unknown>
+        const author = toMemberSummary(x.author)
+        if (typeof x.post_id !== 'string' || !author) continue
+        out.push({ postId: x.post_id, author, excerpt: typeof x.excerpt === 'string' ? x.excerpt : '', lastActivity: typeof x.last_activity === 'string' ? x.last_activity : null, unread: num(x.unread as number) })
+      }
+      return out
+    },
+    createCommentReaction: (commentId, body, requestId, media) =>
+      rpc<string>('app_create_comment_reaction', {
+        p_comment: commentId,
+        p_body: body,
+        p_request_id: requestId,
+        p_media: media?.uploadId ?? null,
+        p_media_description: media?.description ? media.description : null,
+      }),
+    async takeComments(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, TakeComment> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_take_comments', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          if (isMissingFunction(error, 'app_take_comments')) return {}
+          throw toAppError(error)
+        }
+        Object.assign(out, toTakeComments(data))
+      }
+      return out
+    },
     muteReposts: (memberId) => rpc<void>('app_mute_reposts', { p_member: memberId }),
     unmuteReposts: (memberId) => rpc<void>('app_unmute_reposts', { p_member: memberId }),
     async repostsMuted(memberId) {
@@ -5679,7 +5845,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
