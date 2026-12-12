@@ -570,6 +570,11 @@ begin
   if to_regprocedure('public.app_conversation(uuid)') is not null then
     expected := expected || array['public.app_conversation(uuid)', 'public.app_add_conversation_comment(uuid,text,uuid,uuid)', 'public.app_set_conversation_state(uuid,text)', 'public.app_mark_conversation_read(uuid)', 'public.app_pin_comment(uuid,boolean)', 'public.app_hide_comment(uuid,boolean)', 'public.app_my_conversations(integer)', 'public.app_create_comment_reaction(uuid,text,uuid,uuid,text)', 'public.app_take_comments(uuid[])'];
   end if;
+  -- SP-PRODUCT-003 Package E (20270127300000): the Activity Centre (every function needs the switch; reads are what
+  -- concerns the member and their own history only); tested in 890.
+  if to_regprocedure('public.app_activity(timestamptz,integer)') is not null then
+    expected := expected || array['public.app_activity(timestamp with time zone,integer)', 'public.app_activity_summary()', 'public.app_mark_activity_seen()', 'public.app_my_activity(timestamp with time zone,integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

@@ -1,0 +1,417 @@
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import clsx from 'clsx'
+import { Link, NavLink } from 'react-router-dom'
+import { Bell, Bookmark, Heart, MessageCircle, MessageSquareQuote, Repeat2, Reply, AtSign, UserPlus, Sparkles } from 'lucide-react'
+import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
+import { Message, Spinner } from '../public/auth/AuthUi'
+import { messageFor, type ActivityItem, type ActivitySummary, type MyActivityItem, type MyConversation } from './api'
+import { useAppApi } from './AppApiContext'
+import { useConnection, useBackgroundRefresh } from './connection'
+import { MemberLink, When, profilePath } from './components'
+import { commentPath } from './conversations'
+import { useFeaturesState } from './onboarding'
+
+/**
+ * SP-PRODUCT-003 v3.1 Package E: the Activity Centre. While activity_centre is on (and the server has Package E), a
+ * bell in the header opens three tabs: Notifications (what others did that concerns you, and a reward summary),
+ * Conversations (the discussions you follow, unread replies first, and your recent comments) and My Activity (your own
+ * comments, takes, reposts, likes and saves). Read from what is already recorded; the bell's count is read with the
+ * members area's existing 60 second background refresh. No notification is sent anywhere.
+ */
+
+/** The Activity Centre is on and the server has it. */
+export function useActivityCentreOn(): boolean {
+  const f = useFeaturesState()
+  return f?.activityCentre === true && f?.activityCentreAvailable === true
+}
+
+const postPath = (postId: string) => `/app/post/${encodeURIComponent(postId)}`
+/** At most 99 shown; the server counts up to 100. */
+const countLabel = (n: number) => (n > 99 ? '99+' : String(n))
+
+// The bell's counts, shared by the bell and the page (marking Notifications seen clears the count at once).
+let shared: ActivitySummary | null = null
+const listeners = new Set<(s: ActivitySummary | null) => void>()
+function publish(s: ActivitySummary | null) {
+  shared = s
+  for (const l of listeners) l(s)
+}
+
+/** The bell in the header: a link to the Activity Centre with what is new since Notifications was last opened. */
+export function ActivityBell({ className }: { className?: (a: { isActive: boolean }) => string }) {
+  const api = useAppApi()
+  const on = useActivityCentreOn()
+  const [summary, setSummary] = useState<ActivitySummary | null>(shared)
+  useEffect(() => {
+    listeners.add(setSummary)
+    return () => void listeners.delete(setSummary)
+  }, [])
+  const read = useCallback(async () => {
+    if (!on || !api.activitySummary) return
+    try {
+      publish(await api.activitySummary())
+    } catch {
+      // A failed read keeps what was known.
+    }
+  }, [api, on])
+  useEffect(() => {
+    void read()
+  }, [read])
+  useBackgroundRefresh(read)
+  if (!on) return null
+  const total = (summary?.fresh ?? 0) + (summary?.unreadReplies ?? 0)
+  const label = total > 0 ? `Activity, ${countLabel(total)} new` : 'Activity'
+  return (
+    <NavLink to="/app/activity" aria-label={label} title="Activity" data-testid="header-activity" className={className}>
+      <span className="relative">
+        <Bell aria-hidden="true" />
+        {total > 0 && (
+          <span
+            aria-hidden="true"
+            data-testid="activity-badge"
+            className="absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-brand-600 bg-paper px-1 text-center text-micro font-bold leading-[14px] text-brand-700"
+          >
+            {countLabel(total)}
+          </span>
+        )}
+      </span>
+    </NavLink>
+  )
+}
+
+type Tab = 'notifications' | 'conversations' | 'mine'
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: 'notifications', label: 'Notifications' },
+  { key: 'conversations', label: 'Conversations' },
+  { key: 'mine', label: 'My Activity' },
+]
+
+/** /app/activity: the three tabs. Not found while the Activity Centre is off. */
+export function ActivityPage({ fallback }: { fallback: ReactNode }) {
+  const on = useActivityCentreOn()
+  const known = useFeaturesState() !== undefined
+  const [tab, setTab] = useState<Tab>('notifications')
+  const id = useId()
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
+  if (!known) return <Spinner label="Loading…" />
+  if (!on) return <>{fallback}</>
+  const move = (e: KeyboardEvent) => {
+    const i = TABS.findIndex((t) => t.key === tab)
+    const next = e.key === 'ArrowRight' ? (i + 1) % TABS.length : e.key === 'ArrowLeft' ? (i + TABS.length - 1) % TABS.length : -1
+    if (next < 0) return
+    e.preventDefault()
+    setTab(TABS[next].key)
+    buttons.current[TABS[next].key]?.focus()
+  }
+  return (
+    <>
+      <PageHeader title="Activity" subtitle="What's happening around your posts and conversations, and what you've done." />
+      <div role="tablist" aria-label="Activity" className="mb-4 flex gap-1 rounded-full bg-ink-100 p-1" data-testid="activity-tabs" data-tab={tab} onKeyDown={move}>
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            ref={(el) => void (buttons.current[t.key] = el)}
+            type="button"
+            role="tab"
+            id={`${id}-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`${id}-${t.key}-panel`}
+            tabIndex={tab === t.key ? 0 : -1}
+            onClick={() => setTab(t.key)}
+            data-testid={`activity-tab-${t.key}`}
+            className={clsx(
+              'flex h-10 flex-1 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm font-semibold transition',
+              tab === t.key ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800',
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${id}-${tab}-panel`} aria-labelledby={`${id}-${tab}`} data-testid={`activity-panel-${tab}`}>
+        {tab === 'notifications' && <Notifications />}
+        {tab === 'conversations' && <Conversations />}
+        {tab === 'mine' && <MyActivity />}
+      </div>
+    </>
+  )
+}
+
+const KIND: Record<ActivityItem['kind'], { icon: typeof Heart; text: string }> = {
+  like: { icon: Heart, text: 'liked your post' },
+  comment: { icon: MessageCircle, text: 'commented on your post' },
+  reply: { icon: Reply, text: 'replied to your comment' },
+  mention: { icon: AtSign, text: 'mentioned you' },
+  take: { icon: MessageSquareQuote, text: 'added their take on your post' },
+  follow: { icon: UserPlus, text: 'started following you' },
+  repost: { icon: Repeat2, text: 'reposted your post' },
+}
+
+function itemPath(i: ActivityItem): string | null {
+  if (i.kind === 'follow') return profilePath(i.actor)
+  if (!i.postId) return null
+  return i.commentId ? commentPath(i.postId, i.commentId) : postPath(i.postId)
+}
+
+/** Pages of 30, loaded on request; the first read marks Notifications seen (the bell's count starts again). */
+function Notifications() {
+  const api = useAppApi()
+  const [items, setItems] = useState<ActivityItem[] | null | undefined>(undefined)
+  const [more, setMore] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const load = useCallback(
+    async (before: string | null) => {
+      if (!api.activity) return setItems(null)
+      setBusy(true)
+      try {
+        const page = await api.activity(before, 30)
+        if (!page) return setItems(null)
+        setItems((prev) => (before && prev ? [...prev, ...page.items] : page.items))
+        setMore(page.items.length === 30)
+        setError(null)
+        if (!before && api.markActivitySeen) {
+          await api.markActivitySeen().catch(() => undefined)
+          publish(shared ? { ...shared, fresh: 0 } : shared)
+        }
+      } catch (e) {
+        setError(e)
+        setItems((prev) => prev ?? [])
+      } finally {
+        setBusy(false)
+      }
+    },
+    [api],
+  )
+  useEffect(() => {
+    void load(null)
+  }, [load])
+  return (
+    <div className="space-y-3">
+      <RewardSummary />
+      {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+      {items === undefined && <Spinner label="Loading notifications…" />}
+      {items === null && <EmptyState icon={<Bell className="h-7 w-7" />} title="No notifications" body="Notifications aren't available yet." />}
+      {items && items.length === 0 && error === null && (
+        <EmptyState icon={<Bell className="h-7 w-7" />} title="Nothing new yet" body="When someone likes, comments on, reposts or takes on your posts, follows you or mentions you, you'll see it here." />
+      )}
+      {items && items.length > 0 && (
+        <Card className="divide-y divide-hairline">
+          <ul aria-label="Notifications">
+            {items.map((i) => {
+              const k = KIND[i.kind]
+              const to = itemPath(i)
+              return (
+                <li key={`${i.kind}-${i.actor.id}-${i.at}-${i.commentId ?? i.postId ?? ''}`} data-testid="activity-item" data-kind={i.kind} className="flex gap-3 px-4 py-3">
+                  <k.icon className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-body text-ink-900">
+                      <MemberLink member={i.actor} className="font-semibold" /> {to ? <Link to={to} className="hover:underline">{k.text}</Link> : k.text}
+                      {i.isNew && <span className="ml-2 rounded-full bg-brand-100 px-2 py-0.5 text-caption font-bold text-brand-800">New</span>}
+                    </p>
+                    {i.excerpt && <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{i.excerpt}</p>}
+                    <p className="mt-0.5 text-caption text-sp-muted">
+                      <When iso={i.at} />
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+      {items && more && (
+        <button type="button" disabled={busy} onClick={() => void load(items[items.length - 1].at)} className={buttonClass('secondary', 'sm')}>
+          {busy ? 'Loading…' : 'Show earlier'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Today's Connection Points from the existing points activity (the same 60 second refresh); nothing while it is not shown. No money figure. */
+function RewardSummary() {
+  const loyalty = useConnection()?.loyalty
+  if (!loyalty || loyalty.today === null) return null
+  return (
+    <Link to="/app/split" data-testid="activity-reward-summary" className="block">
+      <Card className="flex items-center gap-3 px-4 py-3">
+        <Sparkles className="size-5 shrink-0 text-brand-700" aria-hidden="true" />
+        <p className="text-body text-ink-900">
+          {loyalty.today > 0 ? (
+            <>
+              You earned <b>{loyalty.today}</b> Connection {loyalty.today === 1 ? 'Point' : 'Points'} today.
+            </>
+          ) : (
+            <>No Connection Points earned yet today.</>
+          )}{' '}
+          <span className="text-meta text-sp-muted">See My Split</span>
+        </p>
+      </Card>
+    </Link>
+  )
+}
+
+/** The discussions the member follows, unread first, and their recent comments. */
+function Conversations() {
+  const api = useAppApi()
+  const [list, setList] = useState<MyConversation[] | null | undefined>(undefined)
+  const [recent, setRecent] = useState<MyActivityItem[] | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    let live = true
+    Promise.all([
+      api.myConversations ? api.myConversations(20) : Promise.resolve(null),
+      api.myActivity ? api.myActivity(null, 30).then((a) => (a ? a.filter((x) => x.kind === 'comment').slice(0, 5) : null)) : Promise.resolve(null),
+    ]).then(
+      ([c, r]) => {
+        if (!live) return
+        setList(c ? [...c].sort((a, b) => Number(b.unread > 0) - Number(a.unread > 0)) : null)
+        setRecent(r)
+      },
+      (e) => live && (setError(e), setList(null)),
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
+  return (
+    <div className="space-y-4">
+      {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+      {list === undefined && <Spinner label="Loading conversations…" />}
+      {list !== undefined && (!list || list.length === 0) && error === null && (
+        <EmptyState
+          icon={<MessageCircle className="h-7 w-7" />}
+          title="No conversations yet"
+          body="Conversations you start or join, on your posts and others', appear here with their unread replies."
+        />
+      )}
+      {list && list.length > 0 && (
+        <section aria-label="Your conversations">
+          <h2 className="mb-2 text-meta font-bold uppercase tracking-wide text-sp-muted">Discussions you follow</h2>
+          <Card className="divide-y divide-hairline">
+            <ul>
+              {list.map((c) => (
+                <li key={c.postId} data-testid="activity-conversation" className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-meta text-sp-muted">
+                      <MemberLink member={c.author} className="font-semibold" />
+                      {c.lastActivity && (
+                        <>
+                          {' · '}
+                          <When iso={c.lastActivity} />
+                        </>
+                      )}
+                    </p>
+                    <p className="line-clamp-2 text-body text-ink-900">{c.excerpt}</p>
+                  </div>
+                  <Link to={postPath(c.postId)} className={buttonClass(c.unread > 0 ? 'primary' : 'secondary', 'sm')} data-testid="activity-continue">
+                    {c.unread > 0 ? `${countLabel(c.unread)} unread` : 'Continue'}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      )}
+      {recent && recent.length > 0 && (
+        <section aria-label="Your recent comments">
+          <h2 className="mb-2 text-meta font-bold uppercase tracking-wide text-sp-muted">Your recent comments</h2>
+          <Card className="divide-y divide-hairline">
+            <ul>
+              {recent.map((r) => (
+                <li key={`${r.commentId}`} className="px-4 py-3">
+                  <Link to={r.commentId ? commentPath(r.postId, r.commentId) : postPath(r.postId)} className="block hover:underline">
+                    <p className="line-clamp-2 text-body text-ink-900">{r.excerpt}</p>
+                  </Link>
+                  <p className="mt-0.5 text-caption text-sp-muted">
+                    On {r.author.displayName}'s post · <When iso={r.at} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      )}
+    </div>
+  )
+}
+
+const MINE: Record<MyActivityItem['kind'], { icon: typeof Heart; text: string }> = {
+  comment: { icon: MessageCircle, text: 'You commented on' },
+  take: { icon: MessageSquareQuote, text: 'You added your take on' },
+  repost: { icon: Repeat2, text: 'You reposted' },
+  like: { icon: Heart, text: 'You liked' },
+  save: { icon: Bookmark, text: 'You saved' },
+}
+
+/** The member's own history, pages of 30. */
+function MyActivity() {
+  const api = useAppApi()
+  const [items, setItems] = useState<MyActivityItem[] | null | undefined>(undefined)
+  const [more, setMore] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const load = useCallback(
+    async (before: string | null) => {
+      if (!api.myActivity) return setItems(null)
+      setBusy(true)
+      try {
+        const page = await api.myActivity(before, 30)
+        if (!page) return setItems(null)
+        setItems((prev) => (before && prev ? [...prev, ...page] : page))
+        setMore(page.length === 30)
+        setError(null)
+      } catch (e) {
+        setError(e)
+        setItems((prev) => prev ?? [])
+      } finally {
+        setBusy(false)
+      }
+    },
+    [api],
+  )
+  useEffect(() => {
+    void load(null)
+  }, [load])
+  return (
+    <div className="space-y-3">
+      {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+      {items === undefined && <Spinner label="Loading your activity…" />}
+      {items !== undefined && (!items || items.length === 0) && error === null && (
+        <EmptyState icon={<Heart className="h-7 w-7" />} title="Nothing here yet" body="Your comments, takes, reposts, likes and saves will appear here." />
+      )}
+      {items && items.length > 0 && (
+        <Card className="divide-y divide-hairline">
+          <ul aria-label="Your activity">
+            {items.map((i) => {
+              const k = MINE[i.kind]
+              return (
+                <li key={`${i.kind}-${i.postId}-${i.commentId ?? ''}-${i.at}`} data-testid="my-activity-item" data-kind={i.kind} className="flex gap-3 px-4 py-3">
+                  <k.icon className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-body text-ink-900">
+                      {k.text}{' '}
+                      <Link to={i.commentId ? commentPath(i.postId, i.commentId) : postPath(i.postId)} className="font-semibold hover:underline">
+                        {i.author.displayName}'s post
+                      </Link>
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{i.excerpt ?? i.postExcerpt}</p>
+                    <p className="mt-0.5 text-caption text-sp-muted">
+                      <When iso={i.at} />
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+      {items && more && (
+        <button type="button" disabled={busy} onClick={() => void load(items[items.length - 1].at)} className={buttonClass('secondary', 'sm')}>
+          {busy ? 'Loading…' : 'Show earlier'}
+        </button>
+      )}
+    </div>
+  )
+}

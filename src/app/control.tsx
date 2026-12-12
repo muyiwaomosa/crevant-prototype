@@ -657,6 +657,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Reactions (Add your take)',
     body: "Members can share another member's post with their own take added (text, photo or video), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
   },
+  activity_centre: {
+    title: 'Activity Centre',
+    body: "A bell in the header opens the Activity Centre: Notifications (likes, comments, replies, takes, follows, reposts and mentions, with today's points), Conversations (the discussions you follow, unread replies first) and My Activity (your own comments, takes, reposts, likes and saves). It reads what is already recorded, every 60 seconds at most; nothing is sent by email or push, and nothing is earned or paid.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",
