@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { BadgeCheck, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react'
 import type { Creator } from '../types'
@@ -377,6 +378,12 @@ export function Tabs<T extends string>({
 // back where it was; Escape, the close button and the scrim close it. Modal is the same sheet.
 // On phones the handle area (the grabber and the title row) drags: swipe down
 // to dismiss, as in familiar apps (swipeDismiss.ts).
+// The sheet is drawn at the top of the page (a portal into document.body), not
+// where it is declared: a sheet opened from a menu (Support on a profile, a
+// post's More menu) would otherwise sit inside that menu's layer, under the
+// floating member bar on phones, which then takes taps meant for the sheet's
+// bottom buttons. Menus that close on outside taps treat a tap inside a sheet
+// as inside (isInSheet).
 
 export function Sheet({
   open,
@@ -444,8 +451,8 @@ export function Sheet({
   }, [open])
 
   if (!open) return null
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center desk:items-center desk:p-6">
+  return createPortal(
+    <div data-sheet-layer="" className="fixed inset-0 z-50 flex items-end justify-center desk:items-center desk:p-6">
       <div ref={scrimRef} className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={close} aria-hidden="true" />
       <div
         ref={ref}
@@ -479,8 +486,14 @@ export function Sheet({
         <div className={clsx('min-h-0 overflow-y-auto px-[18px]', footer ? 'pb-4' : 'pb-[max(22px,env(safe-area-inset-bottom))]')}>{children}</div>
         {footer && <div className="shrink-0 border-t border-hairline px-[18px] pb-[max(22px,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
+}
+
+/** Whether an event's target is inside an open sheet (drawn in its own top layer, outside any menu that opened it). */
+export function isInSheet(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-sheet-layer]') !== null
 }
 
 /** The dialog every screen already uses: now the signature Sheet. */
