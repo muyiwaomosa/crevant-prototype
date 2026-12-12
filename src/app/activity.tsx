@@ -29,8 +29,9 @@ const postPath = (postId: string) => `/app/post/${encodeURIComponent(postId)}`
 /** At most 99 shown; the server counts up to 100. */
 const countLabel = (n: number) => (n > 99 ? '99+' : String(n))
 
-// Opening Notifications clears the bell's count at once (each bell keeps its own count: nothing is kept between
-// accounts in a tab).
+// Opening Notifications clears the bell's count at once, both parts: since 20270127500000 the server counts unread
+// replies only since Notifications was last opened, so the next read agrees (each bell keeps its own count: nothing is
+// kept between accounts in a tab).
 type Update = (s: ActivitySummary | null) => ActivitySummary | null
 const listeners = new Set<(u: Update) => void>()
 function publish(u: Update) {
@@ -173,7 +174,7 @@ function Notifications() {
         setError(null)
         if (!before && api.markActivitySeen) {
           await api.markActivitySeen().catch(() => undefined)
-          publish((s) => (s ? { ...s, fresh: 0 } : s))
+          publish((s) => (s ? { ...s, fresh: 0, unreadReplies: 0 } : s))
         }
       } catch (e) {
         setError(e)

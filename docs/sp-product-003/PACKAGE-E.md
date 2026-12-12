@@ -7,7 +7,11 @@ found; nothing below can be read or written.
 ## What it changes
 
 * **A bell in the header**, beside Settings, on phones and desktop. Its count is what others did since the member last
-  opened Notifications, plus unread replies in the conversations they follow (Package D). It shows 99+ beyond 99.
+  opened Notifications, plus comments since then in conversations they follow on other members' posts that
+  Notifications does not already list (Package D). Each thing counts once, and opening Notifications clears the whole
+  count; a conversation's own unread count still clears only when it is read. It shows 99+ beyond 99. (Corrected by
+  20270127500000 after Staging acceptance run #28, E1: before it, a comment on the member's own post counted twice and
+  opening Notifications left 1 on the bell.)
 * **The count reuses the members area's 60 second background refresh** (`useBackgroundRefresh` in
   `src/app/connection.tsx`, the same timing the Connection Score has always used: every 60 seconds while the page is
   visible, and when the member comes back, at most every 20 seconds). No email, push or paid notification service.
@@ -44,6 +48,18 @@ shows only in the mentioned member's Notifications.
 * `scripts/db/rollback-pkge-activity-test.sh`: the Staging rollback (`REMOVE STAGING PACKAGE E`), 15 checks.
 * `src/app/api.pkge.test.ts`, `src/app/packageE.test.tsx`: the calls and their fallbacks, the bell (counts, 99+,
   the 60 second refresh), each tab, paging and keyboard tabs.
+
+## The bell correction (20270127500000)
+
+`social.bell_unread_after` counts unread comments in one followed conversation after a time, as
+`social.conversation_unread` does, less replies to the member's own comments and comments that @mention them.
+`app_activity_summary` sums it over followed conversations on other members' posts, from when Notifications was last
+opened. The app clears both parts of the count when Notifications opens. Nothing is written. Tested by
+`supabase/tests-local/910_pkge_bell_count.sql` (fails on the earlier function with `{"new": 1, "unread_replies": 1}`),
+the Staging check `supabase/tests/109_pkge_bell_count.sql`, the bell test in `src/app/packageE.test.tsx` and the B to F
+acceptance's E rows. Staging rollback: `scripts/db/staging-rollback-pkge-bell-count.sql` (phrase
+`REMOVE STAGING PACKAGE E BELL FIX`), tested by `scripts/db/rollback-pkge-bell-count-test.sh`. Held from member
+Production with Package E.
 
 ## Founder acceptance on Staging
 

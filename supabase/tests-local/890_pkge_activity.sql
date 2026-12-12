@@ -123,7 +123,8 @@ begin
                      and exists (select 1 from jsonb_array_elements(r -> 'items') e where e ->> 'kind' = 'reply' and e ->> 'post_id' = b1::text),
                      'each item names its post, comment and actor');
   n := pg_temp.q('02', 'select public.app_activity_summary()');
-  perform pg_temp.ok((n ->> 'new')::int = 7 and (n ->> 'unread_replies')::int >= 1, 'the bell counts 7 new and unread replies: ' || n::text);
+  -- Every reply here is already a notification (on A's post, or to A's comment), so none is counted twice (20270127500000).
+  perform pg_temp.ok((n ->> 'new')::int = 7 and (n ->> 'unread_replies')::int = 0, 'the bell counts 7 new, each once: ' || n::text);
   perform pg_temp.ok(array(select e ->> 'kind' from jsonb_array_elements(pg_temp.q('03', 'select public.app_activity()') -> 'items') e) = array['comment', 'comment'],
                      'B sees the two comments on B''s post (C answered A there, not B)');
   perform pg_temp.ok(pg_temp.err(pg_temp.q('02', 'select to_jsonb(public.app_mark_activity_seen())')) is null, 'A opens Notifications');
