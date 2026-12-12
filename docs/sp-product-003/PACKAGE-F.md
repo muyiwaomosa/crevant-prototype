@@ -72,3 +72,21 @@ current points and rewards are unchanged.
    no dollar figure anywhere.
 5. Compare the member's lifetime and available points with the founder report's figures for that member.
 6. Turn `pilot_split` off again at any time from the Control Center; the card and page go away.
+
+## Automated acceptance of Packages B to F together
+
+Two runs of the workflow **Staging acceptance**, both started by hand from `staging` with the project reference typed
+to confirm:
+
+* suite `sql`: `scripts/db/staging-acceptance/sp-product-003-bf.sql`, one transaction that is always rolled back. Three
+  test members (Ana, Ben, Cy) and the staging founder go through Packages B to F on the real Staging database: everything
+  off first, then reactions, conversations, the Activity Centre, the shadow engine (run as the founder, twice) and the
+  pilot view, then all five together and all off again. It proves the off state, takes and their 50/50 attribution,
+  threaded replies and unread counts, notifications and the bell, progressive points, reconciliation, the pilot view's
+  figures and milestones, that no money value appears, and that no real member's live points, ledger or awards change.
+  The switches change only inside the transaction; nothing is kept.
+* suite `pkgbf`: `e2e/hosted/sp-product-003-bf.hosted.cjs`, the hosted app at mobile and desktop as the v1.3 test
+  accounts (seeded with `-v purpose=pkgbf`, which adds a comment by Grace on each member's post, and always removed):
+  Add your take, the bell and Notifications, a threaded reply to Grace, Conversations and My Activity, and the pilot
+  view, with a screenshot of every step. It needs `reactions`, `conversations`, `activity_centre` and `pilot_split` on,
+  and checks that first. The shadow engine is founder only, so it is a SKIP row there (the `sql` suite runs it).

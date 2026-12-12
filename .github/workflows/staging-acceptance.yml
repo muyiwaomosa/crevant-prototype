@@ -20,6 +20,12 @@ name: Staging acceptance
 #            screenshot of every step, as the v1.3 test accounts and content (the same seed, run with -v purpose=pkga,
 #            after it has checked that Package A is applied and my_split_tabs, membership_interest, repost_mutes and
 #            creator_profiles are on) and always removed at its end with the others.
+#   pkgbf    SP-PRODUCT-003 v3.1 Packages B to F together (docs/sp-product-003/PACKAGE-F.md): e2e/hosted/sp-product-003-bf.hosted.cjs,
+#            Add your take, threaded replies, the Activity Centre behind the bell and the pilot view of My Split at mobile and
+#            desktop, with a screenshot of every step, as the v1.3 test accounts and content (the same seed, run with
+#            -v purpose=pkgbf, which adds a comment by Grace on each member's post, after it has checked that the five
+#            migrations are applied and reactions, conversations, activity_centre and pilot_split are on) and always removed
+#            at its end with the others. The shadow engine (Package B) is founder only: the sql suite runs it.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
@@ -41,7 +47,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both; ux13 = the SP-UX-002 v1.3 journeys and baseline screenshots; pkga = the SP-PRODUCT-003 Package A checks and screenshots"
+        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both; ux13 = the SP-UX-002 v1.3 journeys and baseline screenshots; pkga = the SP-PRODUCT-003 Package A checks and screenshots; pkgbf = the SP-PRODUCT-003 Packages B to F checks and screenshots"
         type: choice
         options:
           - all
@@ -49,6 +55,7 @@ on:
           - browser
           - ux13
           - pkga
+          - pkgbf
         default: all
         required: true
       confirm_project_ref:
@@ -186,8 +193,8 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
 
-      - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy) or the Package A acceptance (Package A applied, its switches on)
-        if: inputs.suite == 'ux13' || inputs.suite == 'pkga'
+      - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy) or the Package A acceptance (Package A applied, its switches on) or the Packages B to F acceptance (the five migrations applied, the member switches on)
+        if: inputs.suite == 'ux13' || inputs.suite == 'pkga' || inputs.suite == 'pkgbf'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
@@ -205,7 +212,7 @@ jobs:
 
       - name: Seed the v1.3 test accounts and content (any acceptance accounts left from an earlier run removed first)
         id: seed_ux13
-        if: inputs.suite == 'ux13' || inputs.suite == 'pkga'
+        if: inputs.suite == 'ux13' || inputs.suite == 'pkga' || inputs.suite == 'pkgbf'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
@@ -255,6 +262,8 @@ jobs:
             node e2e/hosted/sp-ux-002-v13.hosted.cjs
           elif [ "$SUITE" = pkga ]; then
             node e2e/hosted/sp-product-003-pkga.hosted.cjs
+          elif [ "$SUITE" = pkgbf ]; then
+            node e2e/hosted/sp-product-003-bf.hosted.cjs
           else
             export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
             [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
@@ -289,6 +298,7 @@ jobs:
           {
             if [ "$SUITE" = ux13 ]; then echo "### SP-UX-002 v1.3 hosted acceptance (journeys and baseline screenshots)"
             elif [ "$SUITE" = pkga ]; then echo "### SP-PRODUCT-003 Package A hosted acceptance (checks and step screenshots)"
+            elif [ "$SUITE" = pkgbf ]; then echo "### SP-PRODUCT-003 Packages B to F hosted acceptance (checks and step screenshots)"
             else echo "### Hosted browser acceptance"; fi
             echo
             if [ -f "$RESULTS_DIR/results.md" ]; then cat "$RESULTS_DIR/results.md"; else echo "No results (the browser acceptance did not run)."; fi
