@@ -11,3 +11,4 @@
 #                                            run): it is a founder-run check, not an unattended one.
 scripts/db/staging-acceptance/sp-act-001.sql
 scripts/db/staging-acceptance/referral-auto-confirm.sql
+scripts/db/staging-acceptance/sp-product-003-bf.sql
