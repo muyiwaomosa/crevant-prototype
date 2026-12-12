@@ -119,6 +119,25 @@ out=$(ux check "") || fail "check refused a ready database: $out"
 grep -q "STAGING ACCEPTANCE UX13: READY" <<<"$out" || fail "check did not report ready: $out"
 echo "PASS: check refuses, naming every switch off, another taxonomy and unhealthy Home measurement, and another founder; changes nothing"
 
+# 1b. Package A (-v purpose=pkga): its own readiness. Refuses while its switches are off, naming them; ready once they
+# are on, whatever the v1.3-only switches and Home measurement; an unknown purpose is refused. Changes nothing.
+uxp() { STAGING_FOUNDER_ACCOUNT_ID="$F" STAGING_ACCEPTANCE_PASSWORD="" psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v purpose="$1" \
+        -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1; }
+before=$(state)
+out=$(uxp pkga || true)
+grep -q "refused: not ready for the SP-PRODUCT-003 Package A hosted checks: switches off: my_split_tabs, membership_interest, repost_mutes" <<<"$out" \
+  || fail "pkga check did not name the Package A switches off: $out"
+out=$(uxp other || true)
+grep -q "refused: -v purpose must be ux13 (the default) or pkga" <<<"$out" || fail "an unknown purpose was not refused: $out"
+[ "$(state)" = "$before" ] || fail "a pkga refusal changed something"
+q "update ops.feature_switches set enabled = true where feature in ('my_split_tabs', 'membership_interest', 'repost_mutes')" >/dev/null
+q "update ops.feature_switches set enabled = false where feature = 'community_champions'" >/dev/null
+out=$(uxp pkga) || fail "pkga check refused while Package A is ready: $out"
+grep -q "STAGING ACCEPTANCE PACKAGE A: READY" <<<"$out" || fail "pkga check did not report ready: $out"
+q "update ops.feature_switches set enabled = true where feature = 'community_champions'" >/dev/null
+q "update ops.feature_switches set enabled = false where feature in ('my_split_tabs', 'membership_interest', 'repost_mutes')" >/dev/null
+echo "PASS: purpose pkga checks Package A's own readiness (its switches named while off; ready without the v1.3-only switches); an unknown purpose is refused; changes nothing"
+
 # 2. Seed.
 before=$(state)
 out=$(ux seed short) && fail "seed accepted a short password"

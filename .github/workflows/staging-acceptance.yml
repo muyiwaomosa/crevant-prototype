@@ -15,6 +15,11 @@ name: Staging acceptance
 #            that every v1.3 switch is on and tx-0.3 is active) and always removed at its end with the others
 #            (scripts/db/staging-acceptance-accounts.sql -v mode=remove). Compare the screenshots with the baseline
 #            locally: node scripts/ux13-visual-compare.mjs --hosted <artifact folder> --out <folder>.
+#   pkga     SP-PRODUCT-003 v3.1 Package A (docs/sp-product-003/PACKAGE-A.md): e2e/hosted/sp-product-003-pkga.hosted.cjs,
+#            My Split's three tabs and How to Earn, membership interest and repost muting at mobile and desktop, with a
+#            screenshot of every step, as the v1.3 test accounts and content (the same seed, run with -v purpose=pkga,
+#            after it has checked that Package A is applied and my_split_tabs, membership_interest, repost_mutes and
+#            creator_profiles are on) and always removed at its end with the others.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
@@ -36,13 +41,14 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both; ux13 = the SP-UX-002 v1.3 journeys and baseline screenshots"
+        description: "sql = the rolled back SQL acceptance; browser = the hosted browser acceptance; all = both; ux13 = the SP-UX-002 v1.3 journeys and baseline screenshots; pkga = the SP-PRODUCT-003 Package A checks and screenshots"
         type: choice
         options:
           - all
           - sql
           - browser
           - ux13
+          - pkga
         default: all
         required: true
       confirm_project_ref:
@@ -180,33 +186,35 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
 
-      - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy)
-        if: inputs.suite == 'ux13'
+      - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy) or the Package A acceptance (Package A applied, its switches on)
+        if: inputs.suite == 'ux13' || inputs.suite == 'pkga'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
           PGCONNECT_TIMEOUT: '15'
+          SUITE: ${{ inputs.suite }}
         run: |
           set -euo pipefail
           [ -n "$STAGING_FOUNDER_ACCOUNT_ID" ] || { echo "::error::The staging environment secret STAGING_FOUNDER_ACCOUNT_ID is not set. Nothing was done."; exit 1; }
-          if ! out="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1)"; then
+          if ! out="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v purpose="$SUITE" -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1)"; then
             echo "$out"
-            echo "::error::Staging is not ready for the SP-UX-002 v1.3 acceptance: $(grep -o 'refused: .*' <<<"$out" | head -1). Nothing was seeded or run."
+            echo "::error::Staging is not ready for the $SUITE acceptance: $(grep -o 'refused: .*' <<<"$out" | head -1). Nothing was seeded or run."
             exit 1
           fi
           echo "$out"
 
       - name: Seed the v1.3 test accounts and content (any acceptance accounts left from an earlier run removed first)
         id: seed_ux13
-        if: inputs.suite == 'ux13'
+        if: inputs.suite == 'ux13' || inputs.suite == 'pkga'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
           PGCONNECT_TIMEOUT: '15'
+          SUITE: ${{ inputs.suite }}
         run: |
           set -euo pipefail
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
-          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-ux13-accounts.sql
+          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -v purpose="$SUITE" -f scripts/db/staging-acceptance-ux13-accounts.sql
 
       - name: Read the run's inputs (the creator's referral link, required documents, a sample creator, the seeded one first)
         id: inputs
@@ -245,6 +253,8 @@ jobs:
           echo "::add-mask::$STAGING_VERCEL_BYPASS_SECRET"
           if [ "$SUITE" = ux13 ]; then
             node e2e/hosted/sp-ux-002-v13.hosted.cjs
+          elif [ "$SUITE" = pkga ]; then
+            node e2e/hosted/sp-product-003-pkga.hosted.cjs
           else
             export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
             [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
@@ -277,7 +287,9 @@ jobs:
           SUITE: ${{ inputs.suite }}
         run: |
           {
-            if [ "$SUITE" = ux13 ]; then echo "### SP-UX-002 v1.3 hosted acceptance (journeys and baseline screenshots)"; else echo "### Hosted browser acceptance"; fi
+            if [ "$SUITE" = ux13 ]; then echo "### SP-UX-002 v1.3 hosted acceptance (journeys and baseline screenshots)"
+            elif [ "$SUITE" = pkga ]; then echo "### SP-PRODUCT-003 Package A hosted acceptance (checks and step screenshots)"
+            else echo "### Hosted browser acceptance"; fi
             echo
             if [ -f "$RESULTS_DIR/results.md" ]; then cat "$RESULTS_DIR/results.md"; else echo "No results (the browser acceptance did not run)."; fi
           } >> "$GITHUB_STEP_SUMMARY"
