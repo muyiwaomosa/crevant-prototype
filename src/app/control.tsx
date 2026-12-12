@@ -8,7 +8,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BadgeCheck, Check, Copy } from 'lucide-react'
 import { Avatar, Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type FounderMemberRequest, type MembershipInterestReport, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeMeasurementRow, type HomeMeasures, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
+import { messageFor, type FounderMemberRequest, type MembershipInterestReport, type ShadowReport, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeMeasurementRow, type HomeMeasures, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
 import { useAppApi } from './AppApiContext'
 import { PostComposer } from './media'
 import { OFFICIAL_AVATAR } from './officialContext'
@@ -313,6 +313,147 @@ export function MembershipInterestPanel() {
   )
 }
 
+const cad = (cents: number) => (cents / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' })
+const pts = (n: number) => n.toLocaleString('en-CA', { maximumFractionDigits: 1 })
+const RECONCILE_TEXT: Record<string, string> = {
+  untraceable_views: 'entries not traceable to a valid live award',
+  mispriced_views: 'entries priced differently from their configuration',
+  overpaid_creators: 'creator entries above their viewer entry',
+  negative_balances: 'negative balances',
+  referrals_over_cap: 'referrals above the cap',
+}
+
+/**
+ * SP-PRODUCT-003 v3.1 Package B (20270127000000): the shadow economy, founder only. What the proposed v3.1 economy
+ * would have issued for the same validated activity, beside the live figures. Simulation only: never a member balance,
+ * never paid; money values are research figures at the configured valuation. Renders nothing where the function is
+ * missing.
+ */
+export function ShadowEconomyPanel() {
+  const api = useAppApi()
+  const [r, setR] = useState<ShadowReport | null | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const load = () => {
+    if (!api.founderShadowReport) return setR(null)
+    api.founderShadowReport().then(
+      (x) => (setError(null), setR(x)),
+      (e) => (setError(e), setR(null)),
+    )
+  }
+  useEffect(load, [api])
+  if (r === undefined) return <Spinner label="Loading the pilot economy simulation…" />
+  if (!r) return error ? <Message tone="error">{messageFor(error)}</Message> : null
+  const run = async () => {
+    if (!api.founderShadowRun) return
+    setBusy(true)
+    setNote(null)
+    try {
+      const x = await api.founderShadowRun()
+      setNote(`Added ${x.views.toLocaleString('en-CA')} interactions, ${x.referralMilestones.toLocaleString('en-CA')} referral milestones and ${x.qualified.toLocaleString('en-CA')} qualifications.${x.more ? ' More remain: run again.' : ''}`)
+      load()
+    } catch (e) {
+      setNote(messageFor(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const tiles: Array<[string, string, string]> = [
+    ['Shadow points issued', pts(r.issued.total), 'shadow-issued'],
+    [`In the last 28 days`, pts(r.issued.period), 'shadow-period'],
+    ['Members earning', r.issued.members.toLocaleString('en-CA'), 'shadow-members'],
+    ['Creators earning', r.issued.creators.toLocaleString('en-CA'), 'shadow-creators'],
+    ['Per member', pts(r.issued.perMember), 'shadow-per-member'],
+    ['Per creator', pts(r.issued.perCreator), 'shadow-per-creator'],
+    ['Per interaction', pts(r.issued.perInteraction), 'shadow-per-interaction'],
+    ['Live loyalty points', pts(r.live.loyaltyPoints), 'shadow-live'],
+  ]
+  return (
+    <Panel title="Pilot economy simulation" testId="shadow-economy-panel">
+      <p className="text-meta text-ink-600" data-testid="shadow-label">
+        {r.label} Switch {r.switchOn ? 'on' : 'off'}. Configuration {r.config.version}.
+      </p>
+      <dl className="grid grid-cols-2 gap-2 text-body sm:grid-cols-4">
+        {tiles.map(([label, value, id]) => (
+          <div key={id} className="rounded-xl bg-paper px-3 py-2">
+            <dt className="text-meta text-ink-600">{label}</dt>
+            <dd className="font-semibold tabular-nums text-ink-900" data-testid={id}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-body text-ink-800" data-testid="shadow-reconciliation">
+        {r.reconciliation.ok ? 'Reconciled: every entry traces to a valid live award or milestone and is priced by its configuration.' : `Reconciliation needs attention: ${r.reconciliation.problems.map(([k, n]) => `${n.toLocaleString('en-CA')} ${RECONCILE_TEXT[k] ?? k}`).join('; ') || 'see the report'}.`}
+        {r.reconciliation.backlog > 0 && ` ${r.reconciliation.backlog.toLocaleString('en-CA')} valid live awards are not yet included: run the engine.`}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={buttonClass('secondary', 'sm')} onClick={run} disabled={busy || !r.switchOn || !api.founderShadowRun} data-testid="shadow-run">
+          {busy ? 'Running…' : 'Run the simulation'}
+        </button>
+        {!r.switchOn && <span className="text-meta text-ink-600">Turn on the pilot economy simulation switch to run it.</span>}
+        {r.lastRun && (
+          <span className="text-meta text-ink-600" data-testid="shadow-last-run">
+            Last run {new Date(r.lastRun.at).toLocaleString('en-CA')}
+          </span>
+        )}
+      </div>
+      {note && (
+        <p className="text-meta text-ink-700" role="status" data-testid="shadow-run-note">
+          {note}
+        </p>
+      )}
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-brand-700">Relationship levels</summary>
+        <ul className="mt-2 grid gap-1 text-meta text-ink-700" data-testid="shadow-levels">
+          {r.levels.map((l) => (
+            <li key={l.level} className="flex justify-between gap-2">
+              <span>
+                {l.name}: {pts(l.points)} CP a view
+              </span>
+              <span className="tabular-nums">{l.pairs.toLocaleString('en-CA')} pairs</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-brand-700">Qualification and simulated redemption</summary>
+        <ul className="mt-2 grid gap-1 text-meta text-ink-700" data-testid="shadow-qualification">
+          <li>
+            {r.qualification.qualified.toLocaleString('en-CA')} of {r.qualification.membersWithPoints.toLocaleString('en-CA')} members with points qualified (minimum {r.config.minRedemption.toLocaleString('en-CA')} CP)
+          </li>
+          <li>Median days to the threshold: {r.qualification.medianDaysToThreshold === null ? 'not yet reached' : pts(r.qualification.medianDaysToThreshold)}</li>
+          <li>
+            Simulated redemptions: {r.redemption.count.toLocaleString('en-CA')} ({pts(r.redemption.points)} CP, {r.redemption.members.toLocaleString('en-CA')} members)
+          </li>
+        </ul>
+      </details>
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-brand-700">Research money figures (founder only)</summary>
+        <ul className="mt-2 grid gap-1 text-meta text-ink-700" data-testid="shadow-money">
+          <li>Valuation assumption: {cad(r.config.centsPer1000)} per 1,000 CP</li>
+          <li>Issued: {cad(r.money.issuedCents)}</li>
+          <li>Outstanding: {cad(r.money.outstandingCents)}</li>
+          <li>Outstanding and redeemable: {cad(r.money.redeemableOutstandingCents)}</li>
+          <li>Advertising revenue needed at a 50/50 share: {cad(r.money.revenueRequiredCents)}</li>
+          <li>Advertising revenue recorded: {cad(r.money.revenueRecordedCents)}</li>
+        </ul>
+      </details>
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-brand-700">Integrity, last {r.integrity.days} days</summary>
+        <ul className="mt-2 grid gap-1 text-meta text-ink-700" data-testid="shadow-integrity">
+          <li>Reciprocal pairs: {r.integrity.reciprocalPairs.toLocaleString('en-CA')}</li>
+          <li>Coordinated activity signals: {r.integrity.coordinatedSignals.toLocaleString('en-CA')}</li>
+          <li>Referrals that earned nothing: {r.integrity.invalidReferrals.toLocaleString('en-CA')}</li>
+          <li>Top 5 members' share: {Math.round(r.integrity.top5Share * 100)}%</li>
+          <li>Points involving sample or synthetic accounts: {pts(r.integrity.sampleAssistedPoints)}</li>
+        </ul>
+      </details>
+    </Panel>
+  )
+}
+
 /**
  * SP-UX-002 v1.3 S5 (20270126600000): Home recommendations. Suggestions switch themselves off when a page would have
  * displaced a followed post, when Home measurement is unhealthy (daily fail-safe) or when lower reach is confirmed;
@@ -507,6 +648,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   membership_interest: {
     title: 'Membership interest',
     body: 'The Support dialog offers $5, $10, $15, $25 or a custom amount a month, with a confirmation step. Non-binding interest only: nothing is charged and no payment is taken. Counts appear under Membership interest.',
+  },
+  shadow_engine: {
+    title: 'Pilot economy simulation',
+    body: 'Lets you run the shadow engine: it records, in a separate founder-only ledger, what the proposed v3.1 economy would have issued for the same validated activity. Members never see it, no live rule, balance or ledger changes, and nothing is paid. Its money figures are research assumptions.',
   },
   repost_mutes: {
     title: 'Mute reposts',

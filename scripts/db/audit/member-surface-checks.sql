@@ -551,6 +551,13 @@ begin
                                   'public.app_founder_membership_interest()', 'public.app_mute_reposts(uuid)',
                                   'public.app_unmute_reposts(uuid)', 'public.app_reposts_muted(uuid)'];
   end if;
+  -- SP-PRODUCT-003 Package B (20270127000000): the founder's shadow engine (run, report, simulated redemption,
+  -- configuration proposal and activation; founder only inside, run and redemption need the switch); tested in 860.
+  if to_regprocedure('public.app_founder_shadow_run()') is not null then
+    expected := expected || array['public.app_founder_shadow_run()', 'public.app_founder_shadow_report(integer)',
+                                  'public.app_founder_shadow_redeem(uuid,integer,text)', 'public.app_founder_shadow_config_propose(jsonb)',
+                                  'public.app_founder_shadow_config_activate(text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
