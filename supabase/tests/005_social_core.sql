@@ -277,6 +277,8 @@ declare
   pkgd text[] := array['app_conversation', 'app_add_conversation_comment', 'app_set_conversation_state', 'app_mark_conversation_read', 'app_pin_comment', 'app_hide_comment', 'app_my_conversations', 'app_create_comment_reaction', 'app_take_comments'];
   -- SP-PRODUCT-003 v3.1 Package E (20270127300000, held from member Production): the Activity Centre (checked in 107 and 890).
   pkge text[] := array['app_activity', 'app_activity_summary', 'app_mark_activity_seen', 'app_my_activity'];
+  -- SP-PRODUCT-003 v3.1 Package F (20270127400000, held from member Production): the member's pilot view of My Split (checked in 108 and 900).
+  pkgf text[] := array['app_my_pilot_split'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -458,6 +460,9 @@ begin
   end if;
   if to_regprocedure('public.app_activity(timestamptz, integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || pkge) x);
+  end if;
+  if to_regprocedure('public.app_my_pilot_split()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgf) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import { MemberArea } from './MemberArea'
 import { AppNotFound, CatchUpPage, CliquePage, ComposePage, DiscoverPage, FeedPage, MemberPage, PostPage, ProfilePage, SavedPage } from './pages'
 import { MySplitPage, RewardsReviewPage } from './split'
+import { PilotSplitPage } from './pilotSplit'
 import { ChampionsPage } from './champions'
 import { NoticesPage } from './governance'
 import { ActivityPage } from './activity'
@@ -57,6 +58,7 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="saved" element={<SavedPage />} />
           <Route path="split" element={<MySplitPage />} />
           <Route path="split/review" element={<RewardsReviewPage />} />
+          <Route path="split/pilot" element={<PilotSplitPage fallback={<AppNotFound />} />} />
           {/* SP-UX-002 v1.3 S7: Community Champions, only while community_champions is on (not found otherwise). */}
           <Route path="split/champions" element={<ChampionsPage />} />
           <Route path="catch-up/:username" element={<CatchUpPage />} />
