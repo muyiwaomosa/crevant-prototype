@@ -8,7 +8,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BadgeCheck, Check, Copy } from 'lucide-react'
 import { Avatar, Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type FounderMemberRequest, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeMeasurementRow, type HomeMeasures, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
+import { messageFor, type FounderMemberRequest, type MembershipInterestReport, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeMeasurementRow, type HomeMeasures, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
 import { useAppApi } from './AppApiContext'
 import { PostComposer } from './media'
 import { OFFICIAL_AVATAR } from './officialContext'
@@ -237,6 +237,83 @@ const minimumName = (name: string) => {
 }
 
 /**
+ * SP-PRODUCT-003 v3.1 Package A: non-binding membership interest (app_founder_membership_interest). Genuine activity
+ * only; interest, never revenue: the hypothetical monthly total is what members said, not money. Renders nothing where
+ * the function is missing.
+ */
+export function MembershipInterestPanel() {
+  const api = useAppApi()
+  const [r, setR] = useState<MembershipInterestReport | null | undefined>(undefined)
+  const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    if (!api.founderMembershipInterest) return setR(null)
+    api.founderMembershipInterest().then(
+      (x) => setR(x),
+      (e) => (setError(e), setR(null)),
+    )
+  }, [api])
+  if (r === undefined) return <Spinner label="Loading membership interest…" />
+  if (!r) return error ? <Message tone="error">{messageFor(error)}</Message> : null
+  const steps: Array<[string, string]> = [
+    ['opened', 'Opened the dialog'],
+    ['amount_selected', 'Chose an amount'],
+    ['confirmed', 'Confirmed'],
+    ['cancelled', 'Closed without confirming'],
+  ]
+  return (
+    <Panel title="Membership interest" testId="membership-interest-panel">
+      <p className="text-meta text-ink-600" data-testid="membership-interest-label">
+        {r.label} Switch {r.switchOn ? 'on' : 'off'}.
+      </p>
+      <dl className="grid grid-cols-2 gap-2 text-body sm:grid-cols-4">
+        {(
+          [
+            ['Confirmed interest', r.confirmedInterest, 'membership-interest-confirmed'],
+            ['Members', r.uniqueMembers, 'membership-interest-members'],
+            ['Creators', r.uniqueCreators, 'membership-interest-creators'],
+            ['Not sure yet', r.notSure, 'membership-interest-not-sure'],
+          ] as Array<[string, number, string]>
+        ).map(([label, value, id]) => (
+          <div key={id} className="rounded-xl bg-paper px-3 py-2">
+            <dt className="text-meta text-ink-600">{label}</dt>
+            <dd className="font-semibold tabular-nums text-ink-900" data-testid={id}>
+              {value.toLocaleString('en-CA')}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-body text-ink-800" data-testid="membership-interest-hypothetical">
+        Hypothetical monthly total if every confirmed interest became a membership: <b>${r.hypotheticalMonthlyDollars.toLocaleString('en-CA')}</b>{' '}
+        <span className="text-meta text-ink-600">(interest, not revenue)</span>
+      </p>
+      {r.byAmount.length > 0 && (
+        <ul className="grid gap-1 text-meta text-ink-700" data-testid="membership-interest-by-amount">
+          {r.byAmount.map((a) => (
+            <li key={a.amount} className="flex justify-between gap-2">
+              <span>${a.amount} a month</span>
+              <span className="tabular-nums">{a.count.toLocaleString('en-CA')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-brand-700">Dialog funnel, last 28 days</summary>
+        <ul className="mt-2 grid gap-1 text-meta text-ink-700" data-testid="membership-interest-funnel">
+          {steps.map(([k, label]) => (
+            <li key={k} className="flex justify-between gap-2">
+              <span>{label}</span>
+              <span className="tabular-nums">
+                {(r.funnel28d[k]?.events ?? 0).toLocaleString('en-CA')} ({(r.funnel28d[k]?.members ?? 0).toLocaleString('en-CA')} members)
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Panel>
+  )
+}
+
+/**
  * SP-UX-002 v1.3 S5 (20270126600000): Home recommendations. Suggestions switch themselves off when a page would have
  * displaced a followed post, when Home measurement is unhealthy (daily fail-safe) or when lower reach is confirmed;
  * this says so and why. Turning them back on stays the founder's own switch (ux13_home_suggestions, Operational
@@ -422,6 +499,18 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   registration_funnel: {
     title: 'Registration funnel',
     body: 'Keeps the registration steps people reach (link opened, sign-up sent, confirmed, setup finished, refused and why) with a random id per browser tab, never an email, address or account; kept 90 days, then daily counts only. Keep it off until a Member Privacy Notice that discloses it is published and required.',
+  },
+  my_split_tabs: {
+    title: 'My Split tabs',
+    body: 'My Split as Overview, How to Earn and History. How to Earn explains the rules in force, with every number read from the rewards engine. No earning rule, balance or reward changes.',
+  },
+  membership_interest: {
+    title: 'Membership interest',
+    body: 'The Support dialog offers $5, $10, $15, $25 or a custom amount a month, with a confirmation step. Non-binding interest only: nothing is charged and no payment is taken. Counts appear under Membership interest.',
+  },
+  repost_mutes: {
+    title: 'Mute reposts',
+    body: "Members can mute another member's reposts on Home from that member's profile menu. Their own posts, follows and Cliques are unaffected. Unmuting always stays possible.",
   },
   referral_auto_confirm: {
     title: 'Automatic referral confirmation',

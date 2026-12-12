@@ -31,7 +31,7 @@ import { PostComposer, usePhotosEnabled } from './media'
 import { useUx13Discover } from './discover13'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
-import { SupportButton } from './relationships'
+import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
@@ -1320,6 +1320,8 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
         <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-white p-2 text-left shadow-lg ring-1 ring-ink-100" data-testid="profile-more">
           {/* Support Intent (non-binding) moved here from the action row, which holds Follow, Join Clique and Share only (directive D). */}
           <SupportButton creator={member} size="sm" />
+          {/* SP-PRODUCT-003 v3.1 Package A: Mute reposts, while repost_mutes is on. */}
+          <RepostMuteButton member={member} />
           <ReportButton target="profile" targetId={member.id} name={member.displayName} />
           <BlockButton memberId={member.id} name={member.displayName} onBlocked={() => void onChange()} />
         </div>

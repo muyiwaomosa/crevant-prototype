@@ -1083,10 +1083,15 @@ export function ConnectionJourneySection() {
 }
 
 /** My Split (6): the referral stages, counts only. Never names the people referred. */
-export function ReferralStages() {
+/**
+ * `points`: the referral value the award actually writes (app_earning_rules), used on My Split's How to Earn tab
+ * (Package A) so the card never contradicts the rule above it. Without it, the schedule's value as before.
+ */
+export function ReferralStages({ points }: { points?: number | null } = {}) {
   const api = useAppApi()
   const j = useRead<ReferralJourney>(() => api.myReferralJourney(), [api])
-  const referral = useReferralPoints()
+  const scheduled = useReferralPoints()
+  const referral = points ?? scheduled
   const ownAudience = useReferralPoints('own_audience_referral')
   const consolidated = useConnection()?.rewardsConsolidated === true
   if (!j) return null

@@ -264,7 +264,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-fdfdfd0
 set local role authenticated;
 do $$
 begin
-  perform pg_temp.expect_error('select public.app_record_support_intent(pg_temp.r(''2102''), ''usd_50'')', 'invalid_request', 'an unknown option');
+  -- Package A (20270126900000) allows whole-dollar amounts of 1 to 500 where the migration is applied; above that, and
+  -- any other form, stays unknown either way.
+  perform pg_temp.expect_error('select public.app_record_support_intent(pg_temp.r(''2102''), ''usd_501'')', 'invalid_request', 'an unknown option');
+  perform pg_temp.expect_error('select public.app_record_support_intent(pg_temp.r(''2102''), ''usd_5.5'')', 'invalid_request', 'an unknown option');
   perform pg_temp.expect_error('select public.app_record_support_intent(pg_temp.r(''2101''), ''usd_5'')', 'invalid_request', 'supporting yourself');
   perform pg_temp.expect_error('select public.app_record_support_intent(''00000000-0000-4000-8000-0000000fffff'', ''usd_5'')', 'not_found', 'supporting nobody');
   perform pg_temp.expect_error('select count(*) from intent.support_intents', 'permission denied', 'reading Support Intent directly');

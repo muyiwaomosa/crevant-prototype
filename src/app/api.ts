@@ -375,8 +375,12 @@ export interface Member extends MemberSummary {
 /** Where a follow started: a journey source, never a relationship stage. */
 /** Where a follow started. 'suggestion': the Follow on a Home suggestion (SP-UX-002 v1.3 S5, 20270126600000). */
 export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other' | 'suggestion'
-/** A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment. */
-export type SupportChoice = 'usd_3' | 'usd_5' | 'usd_10' | 'not_sure'
+/**
+ * A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment.
+ * usd_<n>: n whole dollars a month. Before Package A (20270126900000) only $3, $5 and $10; with it, any whole-dollar
+ * amount from 1 to MEMBERSHIP_MAX_DOLLARS (the database's own check), offered while membership_interest is on.
+ */
+export type SupportChoice = 'not_sure' | `usd_${number}`
 /** The wording a member agrees to when allowing public previews (recorded with their choice). */
 /** The wording members see in Settings (v2: on by default, BL-006, 20261222000000). */
 export const PREVIEW_WORDING_VERSION = 'previews-v2'
@@ -386,6 +390,22 @@ export const SUPPORT_CHOICES: Array<{ value: SupportChoice; label: string }> = [
   { value: 'usd_10', label: '$10 a month' },
   { value: 'not_sure', label: 'Not sure yet' },
 ]
+/** Package A (membership_interest on): the preset monthly amounts in the Support dialog, besides a custom amount. */
+export const MEMBERSHIP_PRESETS = [5, 10, 15, 25] as const
+/** The highest custom whole-dollar amount (intent.support_amount, 20270126900000). */
+export const MEMBERSHIP_MAX_DOLLARS = 500
+/** The whole-dollar monthly amount of a choice (usd_<n>, 1 to 500), else null. */
+export function supportAmount(choice: unknown): number | null {
+  if (typeof choice !== 'string') return null
+  const m = /^usd_([1-9][0-9]{0,2})$/.exec(choice)
+  const n = m ? Number(m[1]) : NaN
+  return Number.isInteger(n) && n >= 1 && n <= MEMBERSHIP_MAX_DOLLARS ? n : null
+}
+/** The member-facing label of a choice: "$15 a month" or "Not sure yet". */
+export function supportLabel(choice: SupportChoice): string {
+  const n = supportAmount(choice)
+  return n === null ? 'Not sure yet' : `$${n} a month`
+}
 
 /** Someone the member follows, with the relationship stage (Following, Clique Connection, Active Supporter). */
 export interface Relationship extends FollowedCreator {
@@ -917,6 +937,56 @@ export type ProgressionReport = {
   integrity: Record<string, number>
   money: { heldCreatorCents: number; openPoolCents: number }
 }
+/** The earning rules in force (app_earning_rules, 20270126900000). Every value is the engine's own; no money figure. */
+export interface EarningRules {
+  rewardsPaused: boolean
+  cliqueLoyalty: boolean
+  loyalty: {
+    version: string
+    basePoints: number
+    periodicBonusIntro: number | null
+    periodicBonusBoosted: number | null
+    memberBonusBudget: number | null
+    bonusPeriodDays: number
+    consistencyPeriodDays: number
+    consistencyShare: number
+    consistencyMinLatestPosts: number
+    newContentWindowHours: number | null
+    requirePostAfterCliqueJoin: boolean
+    maxEarningCreators: number | null
+    replacementCooldownHours: number | null
+    reviewHoldDays: number | null
+  } | null
+  reading: {
+    version: string
+    textWordsPerSecond: number
+    textFloorMs: number
+    textCapMs: number
+    photoMs: number
+    photoCaptionTime: boolean
+    videoRequiredShare: number
+    videoMinMs: number
+    videoCapMs: number
+    visibleShare: number
+    videoMaxRate: number | null
+  } | null
+  referralPoints: number
+  contentAdSplit: { creatorPct: number; poolPct: number; splitpostPct: number }
+}
+export type SupportInterestStep = 'opened' | 'amount_selected' | 'confirmed' | 'cancelled'
+/** The founder's membership interest counts (app_founder_membership_interest). Interest only, never revenue. */
+export interface MembershipInterestReport {
+  label: string
+  switchOn: boolean
+  confirmedInterest: number
+  notSure: number
+  uniqueMembers: number
+  uniqueCreators: number
+  hypotheticalMonthlyDollars: number
+  byAmount: Array<{ amount: number; count: number }>
+  customAmounts: number
+  funnel28d: Record<string, { events: number; members: number }>
+}
 export type Features = {
   ads: boolean
   sharing: boolean
@@ -1007,6 +1077,15 @@ export type Features = {
    * (src/app/champions.tsx). Release 4: off until the policy texts are separately authorized.
    */
   communityChampions?: boolean
+  /**
+   * SP-PRODUCT-003 v3.1 Package A (20270126900000; switches created off, absent means off, each independent):
+   * my_split_tabs shows My Split as Overview, How to Earn and History, explained from app_earning_rules;
+   * membership_interest offers $5, $10, $15, $25 or a custom amount in the Support dialog, with a confirmation step;
+   * repost_mutes adds "Mute reposts" to a member's profile menu. Off: everything as before.
+   */
+  mySplitTabs?: boolean
+  membershipInterest?: boolean
+  repostMutes?: boolean
 }
 
 /**
@@ -1045,6 +1124,10 @@ export type SwitchFeature =
   | 'registration_funnel'
   /** 20270124300000: legitimate qualified referrals are confirmed automatically (created off; the founder's economic activation). */
   | 'referral_auto_confirm'
+  /** SP-PRODUCT-003 v3.1 Package A (20270126900000; each created off, independent). */
+  | 'my_split_tabs'
+  | 'membership_interest'
+  | 'repost_mutes'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1430,6 +1513,19 @@ export interface AppApi {
   /** Founder: recognises a verified, first submission (feedback_recognition), with a reason; or reverses it. */
   founderRecogniseFeedback?(id: string, reason: string): Promise<void>
   founderReverseFeedbackRecognition?(id: string, reason: string): Promise<void>
+  /**
+   * SP-PRODUCT-003 v3.1 Package A (20270126900000). The earning rules in force, from the engine's own rows; null when
+   * the function is missing (member Production) or unavailable. Read-only.
+   */
+  earningRules?(): Promise<EarningRules | null>
+  /** One step of the membership interest dialog (opened, amount_selected, confirmed, cancelled); never throws. */
+  recordSupportInterestStep?(creatorId: string, step: SupportInterestStep): Promise<void>
+  /** Founder: non-binding membership interest counts; null when missing. Interest, never revenue. */
+  founderMembershipInterest?(): Promise<MembershipInterestReport | null>
+  /** Mutes or unmutes another member's reposts on Home (repost_mutes); whether they are muted (null when missing). */
+  muteReposts?(memberId: string): Promise<void>
+  unmuteReposts?(memberId: string): Promise<void>
+  repostsMuted?(memberId: string): Promise<boolean | null>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -2892,6 +2988,52 @@ function oneRow(data: unknown): Record<string, unknown> | null {
   return r && typeof r === 'object' ? (r as Record<string, unknown>) : null
 }
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+
+/** app_earning_rules (20270126900000) as the app reads it. */
+export function toEarningRules(r: Record<string, unknown>): EarningRules {
+  const l = r.loyalty as Record<string, unknown> | null | undefined
+  const g = r.reading as Record<string, unknown> | null | undefined
+  const split = (r.content_ad_split ?? {}) as Record<string, unknown>
+  return {
+    rewardsPaused: r.rewards_paused === true,
+    cliqueLoyalty: r.clique_loyalty === true,
+    loyalty: l
+      ? {
+          version: String(l.version ?? ''),
+          basePoints: num(l.base_points as number),
+          periodicBonusIntro: numOrNull(l.periodic_bonus_intro),
+          periodicBonusBoosted: numOrNull(l.periodic_bonus_boosted),
+          memberBonusBudget: numOrNull(l.member_bonus_budget),
+          bonusPeriodDays: num(l.bonus_period_days as number),
+          consistencyPeriodDays: num(l.consistency_period_days as number),
+          consistencyShare: num(l.consistency_share as number),
+          consistencyMinLatestPosts: num(l.consistency_min_latest_posts as number),
+          newContentWindowHours: numOrNull(l.new_content_window_hours),
+          requirePostAfterCliqueJoin: l.require_post_after_clique_join === true,
+          maxEarningCreators: numOrNull(l.max_earning_creators),
+          replacementCooldownHours: numOrNull(l.replacement_cooldown_hours),
+          reviewHoldDays: numOrNull(l.review_hold_days),
+        }
+      : null,
+    reading: g
+      ? {
+          version: String(g.version ?? ''),
+          textWordsPerSecond: num(g.text_words_per_second as number),
+          textFloorMs: num(g.text_floor_ms as number),
+          textCapMs: num(g.text_cap_ms as number),
+          photoMs: num(g.photo_ms as number),
+          photoCaptionTime: g.photo_caption_time === true,
+          videoRequiredShare: num(g.video_required_share as number),
+          videoMinMs: num(g.video_min_ms as number),
+          videoCapMs: num(g.video_cap_ms as number),
+          visibleShare: num(g.visible_share as number),
+          videoMaxRate: numOrNull(g.video_max_rate),
+        }
+      : null,
+    referralPoints: num(((r.referral ?? {}) as Record<string, unknown>).points as number),
+    contentAdSplit: { creatorPct: num(split.creator_pct as number), poolPct: num(split.pool_pct as number), splitpostPct: num(split.splitpost_pct as number) },
+  }
+}
 const pct = (v: unknown) => Math.max(0, Math.min(100, Number(v ?? 0) || 0))
 
 export function toConnectionProgress(data: unknown): ConnectionProgress | null {
@@ -2970,7 +3112,7 @@ export function toMemberConnection(data: unknown): MemberConnection | null {
   }
 }
 
-const asSupportChoice = (v: unknown): SupportChoice | null => (SUPPORT_CHOICES.some((c) => c.value === v) ? (v as SupportChoice) : null)
+const asSupportChoice = (v: unknown): SupportChoice | null => (v === 'not_sure' || supportAmount(v) !== null ? (v as SupportChoice) : null)
 const asIdentity = (v: unknown): Identity | null => ((IDENTITIES as unknown[]).includes(v) ? (v as Identity) : null)
 const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
 const asTopics = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : [])
@@ -4166,6 +4308,54 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return asSupportChoice(r?.choice)
     },
     recordSupportIntent: (creatorId, choice) => rpc<void>('app_record_support_intent', { p_creator: creatorId, p_choice: choice }),
+    // SP-PRODUCT-003 v3.1 Package A (20270126900000). Each answers null (or nothing) on a database without it.
+    async earningRules() {
+      const { data, error } = await client.rpc('app_earning_rules')
+      if (error) {
+        if (isMissingFunction(error, 'app_earning_rules')) return null
+        throw toAppError(error)
+      }
+      return toEarningRules((data ?? {}) as Record<string, unknown>)
+    },
+    async recordSupportInterestStep(creatorId, step) {
+      // Measurement only: never in the member's way.
+      try {
+        await client.rpc('app_record_support_interest_step', { p_creator: creatorId, p_step: step })
+      } catch {
+        // ignored
+      }
+    },
+    async founderMembershipInterest() {
+      const { data, error } = await client.rpc('app_founder_membership_interest')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_membership_interest')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      const funnel = (r.funnel_28d ?? {}) as Record<string, Record<string, unknown>>
+      return {
+        label: String(r.label ?? ''),
+        switchOn: r.switch_on === true,
+        confirmedInterest: num(r.confirmed_interest as number),
+        notSure: num(r.not_sure as number),
+        uniqueMembers: num(r.unique_members as number),
+        uniqueCreators: num(r.unique_creators as number),
+        hypotheticalMonthlyDollars: num(r.hypothetical_monthly_dollars as number),
+        byAmount: ((r.by_amount as Array<Record<string, unknown>>) ?? []).map((x) => ({ amount: num(x.amount as number), count: num(x.count as number) })),
+        customAmounts: num(r.custom_amounts as number),
+        funnel28d: Object.fromEntries(Object.entries(funnel).map(([k, v]) => [k, { events: num(v.events as number), members: num(v.members as number) }])),
+      }
+    },
+    muteReposts: (memberId) => rpc<void>('app_mute_reposts', { p_member: memberId }),
+    unmuteReposts: (memberId) => rpc<void>('app_unmute_reposts', { p_member: memberId }),
+    async repostsMuted(memberId) {
+      const { data, error } = await client.rpc('app_reposts_muted', { p_member: memberId })
+      if (error) {
+        if (isMissingFunction(error, 'app_reposts_muted')) return null
+        throw toAppError(error)
+      }
+      return data === true
+    },
     async postMeta(postIds) {
       const out: Record<string, PostMeta> = {}
       for (let i = 0; i < postIds.length; i += 100) {
@@ -5254,7 +5444,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true  }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

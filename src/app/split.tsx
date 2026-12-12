@@ -18,6 +18,8 @@ import { ReferralVisibilityCard } from './education'
 import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
+import { HowToEarn, useEarningRules } from './earningRules'
+import { useFeatures } from './onboarding'
 
 /**
  * My Split (SP-UX-001 UX-12, simplified in r2). The page answers four
@@ -68,6 +70,108 @@ export function MySplitPage() {
   }, [ready, target])
   const enabled = progress?.enabled ? progress : null
   const creatorCents = creator && creator.length > 0 ? creator.reduce((n, m) => n + m.creatorCents, 0) : null
+  // SP-PRODUCT-003 v3.1 Package A: the three tabs while my_split_tabs is on; otherwise exactly as before.
+  const tabsOn = useFeatures().mySplitTabs === true
+  const rules = useEarningRules(tabsOn)
+  if (tabsOn) {
+    const hero = loyalty ? (
+      <LoyaltyHero account={loyalty} paused={connection?.paused === true} />
+    ) : p ? (
+      <PointsHero p={p} paused={connection?.paused === true} consolidated={consolidated} />
+    ) : points ? (
+      <PointsHeroBasic points={points} />
+    ) : null
+    return (
+      <>
+        <div className="grid gap-1 pb-1.5">
+          <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">My Split</h1>
+          <p className="text-sm text-ink-500" data-testid="split-subtitle">
+            Your Connection Points, how to earn them, and where they came from.
+          </p>
+        </div>
+        {!ready ? (
+          <HeroSkeleton />
+        ) : (
+          <SplitTabs
+            target={target}
+            overview={
+              <div className="grid gap-3" data-testid="split-tab-overview">
+                <div className="mt-1">{hero}</div>
+                {!loyalty && <PendingNote />}
+                <div id="split" className="scroll-mt-20" data-testid="split-qualify">
+                  {qualifyByScore ? (
+                    <EligibilityPanel p={qualifyByScore} line={qualificationLine(qualifyByScore)} />
+                  ) : (
+                    <GoalsEligibilityPanel p={p} progress={enabled} consolidated={consolidated} />
+                  )}
+                </div>
+                <div id="earned" className="scroll-mt-20" data-testid="split-earned">
+                  {qualifyByScore ? (
+                    <UnifiedRewardsPanel p={qualifyByScore} creatorCents={creatorCents} />
+                  ) : (
+                    <GoalsRewardsPanel
+                      progress={enabled}
+                      points={points}
+                      creatorCents={creatorCents}
+                      consolidated={consolidated}
+                      supporterCents={loyalty?.simulatedEarningsCents ?? null}
+                    />
+                  )}
+                  <div className="mt-2">
+                    <PotentialSupportPanel audience={audience} />
+                  </div>
+                </div>
+                <section aria-labelledby="boost-title" className="grid gap-2 rounded-[18px] bg-sp-secondary-tint p-3.5" data-testid="split-boost" data-tour="boost">
+                  <h2 id="boost-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
+                    Earn more Connection Points
+                  </h2>
+                  <BoostButton className="w-full" />
+                </section>
+                <MyFeedbackEntry />
+                <ChampionsEntry />
+              </div>
+            }
+            earn={
+              <div className="grid gap-3" data-testid="split-tab-earn">
+                <HowToEarn rules={rules} />
+                <section id="referrals" aria-labelledby="referrals-title" className="scroll-mt-20 space-y-3" data-testid="split-referrals-section">
+                  <SectionTitle id="referrals-title">Your referrals</SectionTitle>
+                  <ReferralStages points={rules?.referralPoints ?? null} />
+                  <ReferralVisibilityCard />
+                  <div id="invite" className="scroll-mt-20">
+                    <Opportunities />
+                  </div>
+                </section>
+                {(!qualifyByScore || (creator && creator.length > 0)) && (
+                  <section id="earnings" aria-labelledby="earnings-title" className="scroll-mt-20 space-y-4" data-testid="split-earnings-detail">
+                    <SectionTitle id="earnings-title">Your simulated earnings</SectionTitle>
+                    {!qualifyByScore && enabled && <EligibilityStatus progress={enabled} estimatedCents={points?.simulatedValueCents} consolidated={consolidated} />}
+                    <CreatorShare months={creator} />
+                  </section>
+                )}
+              </div>
+            }
+            history={
+              <div className="grid gap-3" data-testid="split-tab-history">
+                <section id="activity" aria-labelledby="activity-history" className="scroll-mt-20" data-testid="split-activity-section">
+                  <SectionTitle id="activity-history">Recent activity</SectionTitle>
+                  <div className="pb-2 pt-1">{loyalty ? <LoyaltyActivity entries={loyalty.activity} /> : <ActivityHistory history={history} />}</div>
+                </section>
+                <section id="sources" aria-labelledby="sources-title" className="scroll-mt-20" data-testid="split-sources-section">
+                  <SectionTitle id="sources-title">Where your points came from</SectionTitle>
+                  <SourcesPanel rows={history.rows} />
+                </section>
+              </div>
+            }
+          />
+        )}
+        <div className="mt-3 grid gap-3">
+          <Disclosure />
+          <FounderReviewLink />
+        </div>
+      </>
+    )
+  }
   return (
     <>
       {/* The preview's .view-head: the 26px title and a 14px line. */}
@@ -207,6 +311,73 @@ export function MySplitPage() {
         </div>
       )}
     </>
+  )
+}
+
+type SplitTab = 'overview' | 'earn' | 'history'
+const SPLIT_TABS: Array<{ key: SplitTab; label: string }> = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'earn', label: 'How to Earn' },
+  { key: 'history', label: 'History' },
+]
+/** Which tab an old section link (#activity, #referrals, ...) belongs to. */
+export function tabForSection(section: string): SplitTab {
+  if (['activity', 'activity-history', 'sources', 'history'].includes(section)) return 'history'
+  if (['earn', 'referrals', 'invite', 'how-more', 'how-points-work', 'earnings', 'earnings-more', 'referrals-more'].includes(section)) return 'earn'
+  return 'overview'
+}
+
+/**
+ * SP-PRODUCT-003 v3.1 Package A: My Split as three tabs (WAI-ARIA tabs: arrow keys move between them). The tab
+ * follows the address (#earn, #history or an older section link), so links keep landing in the right place.
+ */
+function SplitTabs({ target, overview, earn, history }: { target: string; overview: ReactNode; earn: ReactNode; history: ReactNode }) {
+  const [tab, setTab] = useState<SplitTab>(() => tabForSection(target))
+  useEffect(() => {
+    if (target) setTab(tabForSection(target))
+  }, [target])
+  const select = useCallback((t: SplitTab) => {
+    setTab(t)
+    try {
+      window.history.replaceState(window.history.state, '', `#${t === 'overview' ? 'overview' : t}`)
+    } catch {
+      // ignored
+    }
+  }, [])
+  function onKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    const i = SPLIT_TABS.findIndex((t) => t.key === tab)
+    const next = e.key === 'ArrowRight' ? (i + 1) % SPLIT_TABS.length : e.key === 'ArrowLeft' ? (i + SPLIT_TABS.length - 1) % SPLIT_TABS.length : -1
+    if (next < 0) return
+    e.preventDefault()
+    select(SPLIT_TABS[next].key)
+    document.getElementById(`split-tab-${SPLIT_TABS[next].key}`)?.focus()
+  }
+  return (
+    <div className="grid gap-3" data-testid="split-tabs" data-tab={tab}>
+      <div role="tablist" aria-label="My Split" onKeyDown={onKey} className="grid grid-cols-3 gap-1 rounded-full bg-ink-50 p-1">
+        {SPLIT_TABS.map((t) => (
+          <button
+            key={t.key}
+            id={`split-tab-${t.key}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            aria-controls={`split-panel-${t.key}`}
+            tabIndex={tab === t.key ? 0 : -1}
+            onClick={() => select(t.key)}
+            className={`min-h-10 rounded-full px-2 text-meta font-bold ${tab === t.key ? 'bg-card text-ink-900 shadow-sm' : 'text-ink-600 hover:text-ink-900'}`}
+            data-testid={`split-tab-button-${t.key}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {SPLIT_TABS.map((t) => (
+        <div key={t.key} id={`split-panel-${t.key}`} role="tabpanel" aria-labelledby={`split-tab-${t.key}`} hidden={tab !== t.key}>
+          {tab === t.key ? (t.key === 'overview' ? overview : t.key === 'earn' ? earn : history) : null}
+        </div>
+      ))}
+    </div>
   )
 }
 

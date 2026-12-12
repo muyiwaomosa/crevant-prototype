@@ -491,9 +491,13 @@ test('an independent migration redefines nothing and uses nothing that only a he
     'replace function public.app_features', 'function public.app_home_feed_page', 'replace function public.app_member_shares_page',
     'function public.app_member_follow_list',
   ])
-  // Held migrations older than M4 only: the held 20270106000000 replaces app_features after it (see heldNamesBefore).
+  // Held migrations older than M4 only: the held 20270106000000 replaces app_features after it, and the held SP-PRODUCT-003
+  // Package A (20270126900000) replaces app_home_feed_page after it (see heldNamesBefore). A newer held replacement
+  // can't make M4 depend on it; hold rule R1 refuses any pushed migration that redefines either while they are held.
   const heldBeforeM4 = heldNamesBefore('20261231700000')
-  assert.ok(!heldBeforeM4.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldNames.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
+  assert.ok(!heldBeforeM4.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldBeforeM4.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
+  // Only Package A replaces app_home_feed_page among the held migrations.
+  assert.deepEqual(held.filter((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).some((o) => o.name === 'public.app_home_feed_page')), ['20270126900000'])
   const m4code = m4sql.replace(/--.*$/gm, '')
   assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
   assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])

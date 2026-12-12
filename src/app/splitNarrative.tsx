@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { Bookmark, ChevronDown, Heart, Info, MessageCircle, PenLine, PlayCircle, Repeat2, Share2, Sparkles, UserPlus } from 'lucide-react'
 import { Skeleton, buttonClass } from '../components/ui'
-import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
+import { messageFor, supportAmount, supportLabel, type SupportChoice, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
 import { HowPointsWork, OnHoldNote, fmt, qualifyingScore, useConnection, type LoyaltyAccount } from './connection'
 import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, MONTH_CUTOFF_LINE } from './loyaltyCopy'
@@ -642,7 +642,11 @@ function EarnPart({ title, children, testId }: { title: string; children: ReactN
  */
 export function PotentialSupportPanel({ audience }: { audience: Audience | null | undefined }) {
   if (!audience) return null
-  const rows = SUPPORT_CHOICES.map((c) => ({ ...c, n: audience.supportByChoice[c.value] ?? 0 })).filter((r) => r.n > 0)
+  // Every option members chose, custom amounts included (Package A), in amount order with "not sure" last.
+  const rows = (Object.entries(audience.supportByChoice) as Array<[SupportChoice, number | undefined]>)
+    .map(([value, n]) => ({ value, label: supportLabel(value), n: n ?? 0, amount: supportAmount(value) ?? Number.MAX_SAFE_INTEGER }))
+    .filter((r) => r.n > 0 && (r.value === 'not_sure' || r.amount !== Number.MAX_SAFE_INTEGER))
+    .sort((a, b) => a.amount - b.amount)
   const total = audience.supportIntentCount
   return (
     <details className="group rounded-[14px] border border-dashed border-sp-secondary bg-card px-3 py-1" data-testid="split-potential-support">
