@@ -987,6 +987,34 @@ export interface MembershipInterestReport {
   customAmounts: number
   funnel28d: Record<string, { events: number; members: number }>
 }
+/**
+ * SP-PRODUCT-003 v3.1 Package B: the founder's shadow economy report (app_founder_shadow_report). Simulation only:
+ * never a member balance, never paid. Money values are research figures in cents at the configured valuation.
+ */
+export interface ShadowReport {
+  label: string
+  switchOn: boolean
+  config: {
+    version: string
+    centsPer1000: number
+    minRedemption: number
+    levels: Array<{ name: string; startWeek: number; points: number }>
+    creatorShare: number
+    reactionOriginalShare: number
+    referralCap: number
+    graceWeeks: number
+  }
+  lastRun: { at: string; views: number; referralMilestones: number; qualified: number; more: boolean } | null
+  issued: { total: number; period: number; members: number; creators: number; perMember: number; perCreator: number; perInteraction: number; genuine: number; byKind: Record<string, number> }
+  levels: Array<{ level: number; name: string; points: number; pairs: number }>
+  qualification: { qualified: number; membersWithPoints: number; medianDaysToThreshold: number | null }
+  redemption: { count: number; points: number; members: number }
+  money: { issuedCents: number; outstandingCents: number; redeemableOutstandingCents: number; revenueRequiredCents: number; revenueRecordedCents: number }
+  live: { loyaltyPoints: number; validAwards: number }
+  reconciliation: { ok: boolean; backlog: number; problems: Array<[string, number]> }
+  integrity: { days: number; reciprocalPairs: number; coordinatedSignals: number; invalidReferrals: number; top5Share: number; sampleAssistedPoints: number }
+}
+export type ShadowRunResult = { views: number; referralMilestones: number; qualified: number; more: boolean }
 export type Features = {
   ads: boolean
   sharing: boolean
@@ -1128,6 +1156,8 @@ export type SwitchFeature =
   | 'my_split_tabs'
   | 'membership_interest'
   | 'repost_mutes'
+  /** SP-PRODUCT-003 v3.1 Package B (20270127000000): the founder's shadow engine (founder only; never member-facing). */
+  | 'shadow_engine'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1522,6 +1552,10 @@ export interface AppApi {
   recordSupportInterestStep?(creatorId: string, step: SupportInterestStep): Promise<void>
   /** Founder: non-binding membership interest counts; null when missing. Interest, never revenue. */
   founderMembershipInterest?(): Promise<MembershipInterestReport | null>
+  /** Founder: the shadow (proposed v3.1) economy beside the live one; null when missing. Simulation only. */
+  founderShadowReport?(): Promise<ShadowReport | null>
+  /** Founder: runs the shadow engine once (shadow_engine on); idempotent. */
+  founderShadowRun?(): Promise<ShadowRunResult>
   /** Mutes or unmutes another member's reposts on Home (repost_mutes); whether they are muted (null when missing). */
   muteReposts?(memberId: string): Promise<void>
   unmuteReposts?(memberId: string): Promise<void>
@@ -2988,6 +3022,76 @@ function oneRow(data: unknown): Record<string, unknown> | null {
   return r && typeof r === 'object' ? (r as Record<string, unknown>) : null
 }
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+const RECONCILE_PROBLEMS = ['untraceable_views', 'mispriced_views', 'overpaid_creators', 'negative_balances', 'referrals_over_cap'] as const
+/** Maps app_founder_shadow_report (Package B). Exported for its tests. */
+export function toShadowReport(r: Record<string, unknown>): ShadowReport {
+  const o = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
+  const c = o(r.config)
+  const names = (c.level_names as string[]) ?? []
+  const starts = (c.level_start_weeks as number[]) ?? []
+  const pts = (c.level_points as Array<number | string>) ?? []
+  const run = r.last_run ? o(r.last_run) : null
+  const runDetail = o(run?.detail)
+  const issued = o(r.issued)
+  const q = o(r.qualification)
+  const red = o(r.redemption)
+  const m = o(r.money)
+  const live = o(r.live)
+  const rec = o(r.reconciliation)
+  const integ = o(r.integrity)
+  return {
+    label: String(r.label ?? ''),
+    switchOn: r.switch_on === true,
+    config: {
+      version: String(c.version ?? ''),
+      centsPer1000: num(c.cents_per_1000 as number),
+      minRedemption: num(c.min_redemption as number),
+      levels: names.map((name, i) => ({ name, startWeek: num(starts[i]), points: num(pts[i]) })),
+      creatorShare: num(c.creator_share as number),
+      reactionOriginalShare: num(c.reaction_original_share as number),
+      referralCap: num(c.referral_cap as number),
+      graceWeeks: num(c.grace_weeks as number),
+    },
+    lastRun: run
+      ? { at: String(run.finished_at ?? run.started_at ?? ''), views: num(runDetail.views as number), referralMilestones: num(runDetail.referral_milestones as number), qualified: num(runDetail.qualified as number), more: runDetail.more === true }
+      : null,
+    issued: {
+      total: num(issued.total as number),
+      period: num(issued.period as number),
+      members: num(issued.members as number),
+      creators: num(issued.creators as number),
+      perMember: num(issued.per_member as number),
+      perCreator: num(issued.per_creator as number),
+      perInteraction: num(issued.per_interaction as number),
+      genuine: num(issued.genuine as number),
+      byKind: Object.fromEntries(Object.entries(o(issued.by_kind)).map(([k, v]) => [k, num(v as number)])),
+    },
+    levels: ((r.levels as Array<Record<string, unknown>>) ?? []).map((x) => ({ level: num(x.level as number), name: String(x.name ?? ''), points: num(x.points as number), pairs: num(x.pairs as number) })),
+    qualification: { qualified: num(q.qualified as number), membersWithPoints: num(q.members_with_points as number), medianDaysToThreshold: numOrNull(q.median_days_to_threshold) },
+    redemption: { count: num(red.count as number), points: num(red.points as number), members: num(red.members as number) },
+    money: {
+      issuedCents: num(m.issued_cents as number),
+      outstandingCents: num(m.outstanding_cents as number),
+      redeemableOutstandingCents: num(m.redeemable_outstanding_cents as number),
+      revenueRequiredCents: num(m.revenue_required_cents as number),
+      revenueRecordedCents: num(m.revenue_recorded_cents as number),
+    },
+    live: { loyaltyPoints: num(live.loyalty_points as number), validAwards: num(live.loyalty_awards_valid as number) },
+    reconciliation: {
+      ok: rec.ok === true,
+      backlog: num(rec.backlog as number),
+      problems: RECONCILE_PROBLEMS.map((k) => [k, num(rec[k] as number)] as [string, number]).filter(([, n]) => n > 0),
+    },
+    integrity: {
+      days: num(integ.days as number),
+      reciprocalPairs: num(integ.reciprocal_pairs as number),
+      coordinatedSignals: num(integ.coordinated_signals as number),
+      invalidReferrals: num(integ.invalid_referrals as number),
+      top5Share: num(integ.top5_share as number),
+      sampleAssistedPoints: num(integ.sample_assisted_points as number),
+    },
+  }
+}
 
 /** app_earning_rules (20270126900000) as the app reads it. */
 export function toEarningRules(r: Record<string, unknown>): EarningRules {
@@ -4345,6 +4449,18 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         customAmounts: num(r.custom_amounts as number),
         funnel28d: Object.fromEntries(Object.entries(funnel).map(([k, v]) => [k, { events: num(v.events as number), members: num(v.members as number) }])),
       }
+    },
+    async founderShadowReport() {
+      const { data, error } = await client.rpc('app_founder_shadow_report')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_shadow_report')) return null
+        throw toAppError(error)
+      }
+      return toShadowReport((data ?? {}) as Record<string, unknown>)
+    },
+    async founderShadowRun() {
+      const r = ((await rpc<Record<string, unknown>>('app_founder_shadow_run')) ?? {}) as Record<string, unknown>
+      return { views: num(r.views as number), referralMilestones: num(r.referral_milestones as number), qualified: num(r.qualified as number), more: r.more === true }
     },
     muteReposts: (memberId) => rpc<void>('app_mute_reposts', { p_member: memberId }),
     unmuteReposts: (memberId) => rpc<void>('app_unmute_reposts', { p_member: memberId }),

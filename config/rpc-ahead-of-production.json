@@ -112,6 +112,14 @@
     "app_reposts_muted": {
       "migration": "20270126900000_pkga_my_split_interest.sql",
       "note": "SP-PRODUCT-003 Package A. repostsMuted returns null when missing, and the repost mute button renders nothing. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
+    },
+    "app_founder_shadow_report": {
+      "migration": "20270127000000_pkgb_shadow_engine.sql",
+      "note": "SP-PRODUCT-003 Package B; founder only. founderShadowReport returns null when missing, and the Control Center pilot economy simulation panel renders nothing. Tests: src/app/api.pkgb.test.ts; src/app/packageB.test.tsx."
+    },
+    "app_founder_shadow_run": {
+      "migration": "20270127000000_pkgb_shadow_engine.sql",
+      "note": "SP-PRODUCT-003 Package B; founder only, behind shadow_engine (off). Called only from the panel's run button, which renders only where app_founder_shadow_report exists and is disabled while the switch is off. Tests: src/app/api.pkgb.test.ts; src/app/packageB.test.tsx."
     }
   }
 }
