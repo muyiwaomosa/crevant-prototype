@@ -140,6 +140,42 @@
     "app_set_reaction_setting": {
       "migration": "20270127100000_pkgc_reactions.sql",
       "note": "SP-PRODUCT-003 Package C. Called only from the setting panel, which renders only while reactions is on and app_reaction_setting exists. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
+    },
+    "app_conversation": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). conversation returns null when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_add_conversation_comment": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_set_conversation_state": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_mark_conversation_read": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_pin_comment": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Shown to the post's creator only. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_hide_comment": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Shown to the post's creator only. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_my_conversations": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, for the Activity Centre (Package E); not called by any screen yet. myConversations returns null when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_create_comment_reaction": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D, behind conversations and reactions (both off). Called only from Create with ?take=&comment=, reached only from Share as your take in the threaded conversation. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_take_comments": {
+      "migration": "20270127200000_pkgd_conversations.sql",
+      "note": "SP-PRODUCT-003 Package D. Take cards read it only when app_features names conversations; takeComments returns {} when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
     }
   }
 }

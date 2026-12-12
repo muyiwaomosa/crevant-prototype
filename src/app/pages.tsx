@@ -34,6 +34,7 @@ import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, 
 import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { OriginalCard, ReactionSettingPanel, useForgetReaction, useTakeOriginal } from './reactions'
+import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
@@ -691,15 +692,17 @@ export function ComposePage() {
   // SP-PRODUCT-003 Package C: Create with ?take=<post id> (while reactions is on) publishes a take on that post.
   const take = useTakeOriginal()
   const forget = useForgetReaction()
-  if (take.id && (take.loading || take.refusal || !take.original)) {
+  // SP-PRODUCT-003 Package D: ?comment=<id> as well shares that comment of the post as the take.
+  const shared = useSharedComment(take.id)
+  if (take.id && (take.loading || take.refusal || !take.original || shared.loading || (shared.id && !shared.comment))) {
     return (
       <Card className="p-4 sm:p-5" data-testid="take-unavailable">
-        {take.loading ? (
+        {take.loading || shared.loading ? (
           <p className="text-meta text-sp-muted">Loading the post…</p>
         ) : (
           <>
             {take.original && <OriginalCard original={take.original} />}
-            <p className="mt-3 text-body text-ink-700">{take.refusal ?? "This post isn't available."}</p>
+            <p className="mt-3 text-body text-ink-700">{take.refusal ?? (take.original ? "This comment isn't available." : "This post isn't available.")}</p>
             <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('secondary', 'sm'), 'mt-3 h-11')}>
               Go back
             </button>
@@ -709,13 +712,22 @@ export function ComposePage() {
     )
   }
   const reactionTo = take.id && take.original ? take.original.id : undefined
+  const reactionComment = reactionTo && shared.comment ? shared.comment.id : undefined
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
       <Card className="p-4 sm:p-5">
         {take.original && (
           <div className="mb-3 grid gap-1.5" data-testid="take-original">
-            <p className="text-meta font-semibold text-ink-700">Your take on {take.original.author.displayName}'s post</p>
+            {shared.comment ? (
+              <>
+                <p className="text-meta font-semibold text-ink-700">Your take on {shared.comment.author.displayName}'s comment</p>
+                <CommentQuote author={shared.comment.author} body={shared.comment.body} createdAt={shared.comment.createdAt} />
+                <p className="text-caption text-sp-muted">On {take.original.author.displayName}'s post:</p>
+              </>
+            ) : (
+              <p className="text-meta font-semibold text-ink-700">Your take on {take.original.author.displayName}'s post</p>
+            )}
             <OriginalCard original={take.original} linked={false} />
             <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
           </div>
@@ -726,6 +738,7 @@ export function ComposePage() {
           placeholder={reactionTo ? 'What do you want to add?' : "What's on your mind?"}
           rows={6}
           reactionTo={reactionTo}
+          reactionComment={reactionComment}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server
           // confirms the post, Create closes as before (UX-46).
@@ -1399,7 +1412,9 @@ export function PostPage() {
   const back = useBack(fromDiscover ? '/app/discover' : '/app')
   const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
   const post = useLoad(() => api.post(id), [api, id])
-  const comments = useLoad(() => api.comments(id), [api, id])
+  // SP-PRODUCT-003 Package D: while conversations are on, the threaded conversation replaces the flat list.
+  const threaded = useConversationsOn()
+  const comments = useLoad(() => (threaded ? Promise.resolve([]) : api.comments(id)), [api, id, threaded])
   // Opening a post is qualifying consumption for intelligence (best effort, never a reward).
   useEffect(() => {
     if (id) void api.noteOpen(id).catch(() => undefined)
@@ -1445,6 +1460,8 @@ export function PostPage() {
       )}
       <PostItem post={p} linkToPost={false} onDeleted={() => navigate('/app', { replace: true })} />
       {!p.isMine && <AdSlot surface="content" postId={p.id} />}
+      {threaded && <ConversationSection post={p} onChanged={post.reload} />}
+      {!threaded && (
       <section aria-labelledby="comments-title" className="mt-6">
         <h2 id="comments-title" className="mb-3 font-display text-lg font-bold text-ink-900">
           Comments
@@ -1481,6 +1498,7 @@ export function PostPage() {
           </ul>
         )}
       </section>
+      )}
     </>
   )
 }

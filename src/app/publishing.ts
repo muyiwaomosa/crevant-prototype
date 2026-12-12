@@ -32,6 +32,8 @@ export type NewPost = {
   labels?: PostLabels
   /** SP-PRODUCT-003 Package C: the post this is a take on (published through app_create_reaction). */
   reactionTo?: string
+  /** SP-PRODUCT-003 Package D: the comment on that post the take quotes (published through app_create_comment_reaction). */
+  reactionComment?: string
 }
 
 export type PublishKind = 'text' | 'photo' | 'video'
@@ -238,6 +240,8 @@ export type PublishInput = {
   video?: VideoTask
   /** SP-PRODUCT-003 Package C: the post this is a take on. */
   reactionTo?: string
+  /** SP-PRODUCT-003 Package D: the comment the take quotes. */
+  reactionComment?: string
 }
 export type PublishDeps = {
   uploadPhoto(jpeg: Blob): Promise<{ uploadId: string }>
@@ -348,7 +352,7 @@ export class PublishJob extends Emitter {
         if (!mine()) return
       }
       this.set({ phase: 'posting', progress: null })
-      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}) })
+      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}), ...(input.reactionTo && input.reactionComment ? { reactionComment: input.reactionComment } : {}) })
       if (!mine()) return
       this.settle()
       this.set({ phase: 'live', progress: 1, postId: typeof id === 'string' ? id : null, slow: false, offline: false })

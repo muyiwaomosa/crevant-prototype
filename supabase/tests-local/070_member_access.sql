@@ -79,7 +79,11 @@ create function pg_temp.member_function_count() returns integer language sql sta
              + case when to_regprocedure('public.app_founder_shadow_run()') is not null then 5 else 0 end
              -- SP-PRODUCT-003 v3.1 Package C (20270127100000): adding a take, the cards' reads, the Takes list and the
              -- creator's setting (read and set).
-             + case when to_regprocedure('public.app_create_reaction(uuid, text, uuid, uuid, text)') is not null then 5 else 0 end $$;
+             + case when to_regprocedure('public.app_create_reaction(uuid, text, uuid, uuid, text)') is not null then 5 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package D (20270127200000): reading a conversation and the member's conversations,
+             -- commenting and replying, follow and mute, read marks, pins, creator hiding, sharing a comment and the
+             -- shared comment cards.
+             + case when to_regprocedure('public.app_conversation(uuid)') is not null then 9 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

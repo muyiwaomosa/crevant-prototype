@@ -8,6 +8,7 @@ import { useFeaturesState } from './onboarding'
 import { MemberLink, When } from './components'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
+import { TakeCommentLine } from './conversations'
 
 /**
  * SP-PRODUCT-003 v3.1 Package C: reactions ("Add your take"). A take is the member's own post with the post it reacts
@@ -139,6 +140,8 @@ export function PostReactionLines({ post }: { post: Post }) {
     <>
       {r && (
         <div className="mt-2.5 grid gap-1.5" data-testid="reaction-embed" data-state={r.state}>
+          {/* SP-PRODUCT-003 Package D: a shared comment, quoted above the post it was written on. */}
+          <TakeCommentLine postId={post.id} />
           {r.originalCreator && (
             <p className="flex flex-wrap items-center gap-1 text-meta text-sp-muted" data-testid="reaction-attribution">
               <MessageSquareQuote className="size-4" aria-hidden="true" /> A take on a post by <MemberLink member={r.originalCreator} />

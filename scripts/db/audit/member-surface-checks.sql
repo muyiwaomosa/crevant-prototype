@@ -565,6 +565,11 @@ begin
                                   'public.app_post_takes(uuid,timestamp with time zone,uuid)', 'public.app_reaction_setting()',
                                   'public.app_set_reaction_setting(text)'];
   end if;
+  -- SP-PRODUCT-003 Package D (20270127200000): conversations (every write needs the switch; reads are the member's own
+  -- or visible posts and comments only); tested in 880.
+  if to_regprocedure('public.app_conversation(uuid)') is not null then
+    expected := expected || array['public.app_conversation(uuid)', 'public.app_add_conversation_comment(uuid,text,uuid,uuid)', 'public.app_set_conversation_state(uuid,text)', 'public.app_mark_conversation_read(uuid)', 'public.app_pin_comment(uuid,boolean)', 'public.app_hide_comment(uuid,boolean)', 'public.app_my_conversations(integer)', 'public.app_create_comment_reaction(uuid,text,uuid,uuid,text)', 'public.app_take_comments(uuid[])'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
