@@ -73,5 +73,6 @@ legacy handover recorded, as on Staging and member Production since December 6),
 gives then. How to Earn reads the same schedule value, so it can't disagree with the referral card in either
 state. `src/app/referralPoints.test.ts` fails if the app's value, `sim.referral_award` and `sim.referral_points`
 ever differ. The legacy `gam2-v1` rows stay in place because pre-handover awards and existing ledger entries
-still use them; the server-side follow-up is for `app_points_schedule` to report the in-force referral value
-itself, folded into the next earning-rules migration.
+still use them. `app_points_schedule` is not redefined to report the consolidated value itself: it was released
+to member Production through an independent migration (20261231800000), so a held migration replacing it would
+entangle the member Production hold rules for no gain over the app's guarded value.
