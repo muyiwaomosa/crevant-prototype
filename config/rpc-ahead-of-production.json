@@ -167,7 +167,7 @@
     },
     "app_my_conversations": {
       "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, for the Activity Centre (Package E); not called by any screen yet. myConversations returns null when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+      "note": "SP-PRODUCT-003 Package D, read by the Activity Centre's Conversations tab (Package E), which renders only when app_features names activity_centre and it is on. myConversations returns null when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageE.test.tsx."
     },
     "app_create_comment_reaction": {
       "migration": "20270127200000_pkgd_conversations.sql",
@@ -176,6 +176,22 @@
     "app_take_comments": {
       "migration": "20270127200000_pkgd_conversations.sql",
       "note": "SP-PRODUCT-003 Package D. Take cards read it only when app_features names conversations; takeComments returns {} when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
+    },
+    "app_activity": {
+      "migration": "20270127300000_pkge_activity.sql",
+      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
+    },
+    "app_activity_summary": {
+      "migration": "20270127300000_pkge_activity.sql",
+      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
+    },
+    "app_mark_activity_seen": {
+      "migration": "20270127300000_pkge_activity.sql",
+      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
+    },
+    "app_my_activity": {
+      "migration": "20270127300000_pkge_activity.sql",
+      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
     }
   }
 }

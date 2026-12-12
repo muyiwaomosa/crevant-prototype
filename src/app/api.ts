@@ -1129,6 +1129,10 @@ export type Features = {
   conversations?: boolean
   /** The server has Package D (app_features names conversations): take cards may read the comment they quote. */
   conversationsAvailable?: boolean
+  /** SP-PRODUCT-003 v3.1 Package E (20270127300000; created off, absent means off): the Activity Centre and its bell. */
+  activityCentre?: boolean
+  /** The server has Package E (app_features names activity_centre). */
+  activityCentreAvailable?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1160,6 +1164,33 @@ export type Conversation = {
 }
 /** A conversation the member follows (app_my_conversations), for the Activity Centre. */
 export type MyConversation = { postId: string; author: MemberSummary; excerpt: string; lastActivity: string | null; unread: number }
+/** SP-PRODUCT-003 v3.1 Package E: what someone else did that concerns the member (app_activity). */
+export type ActivityKind = 'like' | 'comment' | 'reply' | 'mention' | 'take' | 'follow' | 'repost'
+export type ActivityItem = {
+  kind: ActivityKind
+  at: string
+  actor: MemberSummary
+  /** The post it is about (null for a follow). For a take, the take itself. */
+  postId: string | null
+  commentId: string | null
+  excerpt: string | null
+  /** After the member last opened Notifications. */
+  isNew: boolean
+}
+export type ActivityPage = { seenAt: string | null; items: ActivityItem[] }
+/** The bell's counts (app_activity_summary). */
+export type ActivitySummary = { fresh: number; unreadReplies: number }
+/** One thing the member did (app_my_activity), on the post it was on. */
+export type MyActivityKind = 'comment' | 'take' | 'repost' | 'like' | 'save'
+export type MyActivityItem = {
+  kind: MyActivityKind
+  at: string
+  postId: string
+  commentId: string | null
+  excerpt: string | null
+  author: MemberSummary
+  postExcerpt: string
+}
 /** The comment a take quotes (app_take_comments): available, removed (deleted) or unavailable (hidden or blocked; nothing shown). */
 export type TakeComment = {
   state: 'available' | 'removed' | 'unavailable'
@@ -1241,6 +1272,7 @@ export type SwitchFeature =
   | 'reactions'
   /** SP-PRODUCT-003 v3.1 Package D (20270127200000): threaded conversations (created off). */
   | 'conversations'
+  | 'activity_centre'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1666,6 +1698,14 @@ export interface AppApi {
   myConversations?(limit?: number): Promise<MyConversation[] | null>
   createCommentReaction?(commentId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
   takeComments?(postIds: string[]): Promise<Record<string, TakeComment>>
+  /**
+   * SP-PRODUCT-003 v3.1 Package E (activity_centre): Notifications (pages before a time), the bell's counts, marking
+   * Notifications seen, and the member's own history. Each answers null (markActivitySeen: nothing) when missing.
+   */
+  activity?(before?: string | null, limit?: number): Promise<ActivityPage | null>
+  activitySummary?(): Promise<ActivitySummary | null>
+  markActivitySeen?(): Promise<void>
+  myActivity?(before?: string | null, limit?: number): Promise<MyActivityItem[] | null>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -2476,6 +2516,51 @@ export function toConversation(data: unknown): Conversation | null {
     pinnedId: typeof r.pinned_id === 'string' ? r.pinned_id : null,
     comments,
   }
+}
+
+const ACTIVITY_KINDS = new Set<ActivityKind>(['like', 'comment', 'reply', 'mention', 'take', 'follow', 'repost'])
+const MY_ACTIVITY_KINDS = new Set<MyActivityKind>(['comment', 'take', 'repost', 'like', 'save'])
+
+/** app_activity (20270127300000) as the app reads it. An item without its actor or of an unknown kind is left out. */
+export function toActivityPage(data: unknown): ActivityPage | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const items: ActivityItem[] = []
+  for (const raw of Array.isArray(r.items) ? r.items : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const actor = toMemberSummary(x.actor)
+    if (!actor || !ACTIVITY_KINDS.has(x.kind as ActivityKind) || typeof x.at !== 'string') continue
+    items.push({
+      kind: x.kind as ActivityKind,
+      at: x.at,
+      actor,
+      postId: typeof x.post_id === 'string' ? x.post_id : null,
+      commentId: typeof x.comment_id === 'string' ? x.comment_id : null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      isNew: x.new === true,
+    })
+  }
+  return { seenAt: typeof r.seen_at === 'string' ? r.seen_at : null, items }
+}
+
+/** app_my_activity (20270127300000) as the app reads it. */
+export function toMyActivity(data: unknown): MyActivityItem[] {
+  const out: MyActivityItem[] = []
+  for (const raw of Array.isArray(data) ? data : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const author = toMemberSummary(x.author)
+    if (!author || !MY_ACTIVITY_KINDS.has(x.kind as MyActivityKind) || typeof x.at !== 'string' || typeof x.post_id !== 'string') continue
+    out.push({
+      kind: x.kind as MyActivityKind,
+      at: x.at,
+      postId: x.post_id,
+      commentId: typeof x.comment_id === 'string' ? x.comment_id : null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      author,
+      postExcerpt: typeof x.post_excerpt === 'string' ? x.post_excerpt : '',
+    })
+  }
+  return out
 }
 
 /** app_take_comments (20270127200000) as the app reads it. */
@@ -4711,6 +4796,35 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     markConversationRead: (postId) => rpc<void>('app_mark_conversation_read', { p_post: postId }),
     pinComment: (commentId, pinned) => rpc<void>('app_pin_comment', { p_comment: commentId, p_pinned: pinned }),
     hideComment: (commentId, hidden) => rpc<void>('app_hide_comment', { p_comment: commentId, p_hidden: hidden }),
+    async activity(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_activity', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_activity')) return null
+        throw toAppError(error)
+      }
+      return toActivityPage(data)
+    },
+    async activitySummary() {
+      const { data, error } = await client.rpc('app_activity_summary')
+      if (error) {
+        if (isMissingFunction(error, 'app_activity_summary')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      return { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+    },
+    async markActivitySeen() {
+      const { error } = await client.rpc('app_mark_activity_seen')
+      if (error && !isMissingFunction(error, 'app_mark_activity_seen')) throw toAppError(error)
+    },
+    async myActivity(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_my_activity', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_activity')) return null
+        throw toAppError(error)
+      }
+      return toMyActivity(data)
+    },
     async myConversations(limit = 20) {
       const { data, error } = await client.rpc('app_my_conversations', { p_limit: limit })
       if (error) {
@@ -5845,7 +5959,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

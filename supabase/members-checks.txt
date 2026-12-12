@@ -105,3 +105,4 @@
 104_pkgb_shadow_engine.sql 20270127000000
 105_pkgc_reactions.sql 20270127100000
 106_pkgd_conversations.sql 20270127200000
+107_pkge_activity.sql 20270127300000

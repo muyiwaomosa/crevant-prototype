@@ -53,6 +53,8 @@ begin
                             -- SP-PRODUCT-003 v3.1 Package D (20270127200000): threads, follows, reads, pins, creator
                             -- moderation and shared comments
                             'comment_replies', 'conversation_prefs', 'conversation_reads', 'comment_pins', 'comment_moderation', 'comment_shares',
+                            -- SP-PRODUCT-003 v3.1 Package E (20270127300000): when Notifications was last opened
+                            'activity_seen',
                             -- profile pictures (20261125000000), once applied
                             'avatars', 'avatar_uploads', 'avatar_events',
                             -- photo posts (20261127000000), once applied
@@ -273,6 +275,8 @@ declare
   pkgc text[] := array['app_create_reaction', 'app_post_reactions', 'app_post_takes', 'app_reaction_setting', 'app_set_reaction_setting'];
   -- SP-PRODUCT-003 v3.1 Package D (20270127200000, held from member Production): conversations (checked in 106 and 880).
   pkgd text[] := array['app_conversation', 'app_add_conversation_comment', 'app_set_conversation_state', 'app_mark_conversation_read', 'app_pin_comment', 'app_hide_comment', 'app_my_conversations', 'app_create_comment_reaction', 'app_take_comments'];
+  -- SP-PRODUCT-003 v3.1 Package E (20270127300000, held from member Production): the Activity Centre (checked in 107 and 890).
+  pkge text[] := array['app_activity', 'app_activity_summary', 'app_mark_activity_seen', 'app_my_activity'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -452,6 +456,9 @@ begin
   if to_regprocedure('public.app_conversation(uuid)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgd) x);
   end if;
+  if to_regprocedure('public.app_activity(timestamptz, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkge) x);
+  end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
@@ -569,11 +576,16 @@ begin
      <> (case when to_regclass('social.comment_replies') is null then 0 else 3 end) then
     raise exception 'FAIL: the 20270127200000 social helpers must exist exactly when that migration is applied';
   end if;
+  -- SP-PRODUCT-003 v3.1 Package E (20270127300000) adds the activity helper (caller's privileges, like the rest).
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social' and p.proname = 'activity_items')
+     <> (case when to_regclass('social.activity_seen') is null then 0 else 1 end) then
+    raise exception 'FAIL: the 20270127300000 social helper must exist exactly when that migration is applied';
+  end if;
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread')
+             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

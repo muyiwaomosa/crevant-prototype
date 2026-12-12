@@ -44,6 +44,7 @@ import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, ra
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
+import { ActivityBell } from './activity'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -791,6 +792,15 @@ function MemberLayout() {
               ) : (
               /* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */
               <div className="flex gap-0.5">
+                {/* SP-PRODUCT-003 v3.1 Package E: the Activity Centre's bell (nothing while activity_centre is off). */}
+                <ActivityBell
+                  className={({ isActive }) =>
+                    clsx(
+                      'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
+                      isActive && 'bg-white/15',
+                    )
+                  }
+                />
                 {HEADER_TOOLS.map((t) => (
                   <NavLink
                     key={t.to}

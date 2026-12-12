@@ -4,6 +4,7 @@ import { AppNotFound, CatchUpPage, CliquePage, ComposePage, DiscoverPage, FeedPa
 import { MySplitPage, RewardsReviewPage } from './split'
 import { ChampionsPage } from './champions'
 import { NoticesPage } from './governance'
+import { ActivityPage } from './activity'
 import { AdsManagePage } from './ads'
 import { ControlCenterPage, InsightsPage } from './insights'
 import { GuideReplays, HelpPage } from './guide'
@@ -68,6 +69,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="moderation/appeals" element={<ModerationAppealsPage />} />
           <Route path="moderation/:id" element={<ModerationReportPage />} />
           <Route path="notices" element={<NoticesPage />} />
+          {/* SP-PRODUCT-003 v3.1 Package E: the Activity Centre (not found while activity_centre is off). */}
+          <Route path="activity" element={<ActivityPage fallback={<AppNotFound />} />} />
           <Route path="ads" element={<AdsManagePage />} />
           <Route path="control" element={<ControlCenterPage />} />
           <Route path="advertise" element={<AdvertisePage />} />
