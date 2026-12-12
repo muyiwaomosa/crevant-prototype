@@ -13306,15 +13306,28 @@ describe('Package A: My Split tabs', () => {
     const earn = screen.getByTestId('split-tab-earn')
     expect(await within(earn).findByTestId('split-earn')).toBeTruthy()
     expect(within(earn).getAllByTestId('split-earn-rule').map((r) => r.getAttribute('data-rule'))).toEqual(['referrals', 'creators'])
-    // The referral card on this tab uses the value the award writes (10), never a different scheduled figure.
-    const rule = await within(earn).findByTestId('referral-rule')
-    expect(rule.textContent).toContain('10')
-    expect(rule.textContent).not.toMatch(/\+20 /)
+    // Before the handover the referral rule and the card both show the schedule's value (what the award gives then).
+    expect(within(earn).getAllByTestId('split-earn-rule').find((r) => r.getAttribute('data-rule') === 'referrals')!.textContent).toContain('earns 20 points')
+    expect((await within(earn).findByTestId('referral-rule')).textContent).toContain('(+20 Connection Points)')
     fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
     expect(tabs.getAttribute('data-tab')).toBe('history')
     expect(screen.getByTestId('split-tab-history')).toBeTruthy()
     fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
     expect(tabs.getAttribute('data-tab')).toBe('overview')
+  })
+
+  it('once rewards are consolidated, How to Earn and the referral card both show the 10 the award writes', async () => {
+    const fake = fakeApi()
+    fake.onb.features = { ...fake.onb.features, mySplitTabs: true, legacyContentRetired: true, rewardsConsolidated: true }
+    fake.gam.schedule = [{ action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 }]
+    fake.gam.referrals = { registered: 1, emailVerified: 1, pendingQualification: 0, qualifiedPendingReview: 0, pointsAwarded: 1, rejected: 0 }
+    fake.api.earningRules = vi.fn(async () => ({ ...(await earningRules()), referralPoints: 10 }))
+    renderApp('/app/split#earn', fake.api)
+    const earn = await screen.findByTestId('split-tab-earn')
+    const ruleItem = (await within(earn).findAllByTestId('split-earn-rule')).find((r) => r.getAttribute('data-rule') === 'referrals')!
+    expect(ruleItem.textContent).toContain('earns 10 points')
+    expect((await within(earn).findByTestId('referral-rule')).textContent).toMatch(/each qualified referral earns 10 Connection Points/)
+    expect(earn.textContent).not.toMatch(/\b20 (Connection )?points/i)
   })
 
   it('an old section link opens the tab that holds it', async () => {
