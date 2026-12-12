@@ -378,10 +378,13 @@ export function PostComposer({
   onPost,
   background,
   variant = "inline",
+  reactionTo,
 }: {
   label: string;
   placeholder: string;
   rows?: number;
+  /** SP-PRODUCT-003 Package C: publish as a take on this post (Create only). */
+  reactionTo?: string;
   /** In place: returns once the post is stored. requestId stays the same for a retry of the same post. */
   onPost?: (post: NewPost) => Promise<void>;
   /**
@@ -408,6 +411,7 @@ export function PostComposer({
       photosEnabled={enabled}
       videoEnabled={videoEnabled}
       variant={variant}
+      reactionTo={reactionTo}
     />
   );
 }
@@ -436,10 +440,12 @@ function PhotoComposer({
   photosEnabled,
   videoEnabled,
   variant,
+  reactionTo,
 }: {
   label: string;
   placeholder: string;
   rows: number;
+  reactionTo?: string;
   onPost?: (post: NewPost) => Promise<void>;
   background?: { onLive: (postId: string) => void };
   photosEnabled: boolean;
@@ -623,7 +629,7 @@ function PhotoComposer({
     if (sending.current || cannotPost) return;
     sending.current = true;
     setError(null);
-    const key = `${text}\u0000${photo?.seq ?? ""}\u0000${video?.id ?? ""}`;
+    const key = `${text}\u0000${photo?.seq ?? ""}\u0000${video?.id ?? ""}\u0000${reactionTo ?? ""}`;
     if (!request.current || request.current.key !== key) request.current = { key, id: newRequestId() };
     const input: PublishInput = {
       text,
@@ -632,6 +638,7 @@ function PhotoComposer({
       requestId: request.current.id,
       photo: photo ? { blob: photo.blob, uploadId: uploaded.current } : undefined,
       video: video ?? undefined,
+      ...(reactionTo ? { reactionTo } : {}),
     };
     if (job && store) store.dismiss(job);
     if (held) {

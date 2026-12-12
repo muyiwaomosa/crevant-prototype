@@ -33,6 +33,7 @@ import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
+import { OriginalCard, ReactionSettingPanel, useForgetReaction, useTakeOriginal } from './reactions'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
@@ -687,20 +688,50 @@ export function ComposePage() {
   const toast = useToast()
   // SP-UX-002 v1.3 S4: the universal composer carries its own note on limits (baseline m05).
   const universal = useFeaturesState()?.ux13ThreeTopics === true
+  // SP-PRODUCT-003 Package C: Create with ?take=<post id> (while reactions is on) publishes a take on that post.
+  const take = useTakeOriginal()
+  const forget = useForgetReaction()
+  if (take.id && (take.loading || take.refusal || !take.original)) {
+    return (
+      <Card className="p-4 sm:p-5" data-testid="take-unavailable">
+        {take.loading ? (
+          <p className="text-meta text-sp-muted">Loading the post…</p>
+        ) : (
+          <>
+            {take.original && <OriginalCard original={take.original} />}
+            <p className="mt-3 text-body text-ink-700">{take.refusal ?? "This post isn't available."}</p>
+            <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('secondary', 'sm'), 'mt-3 h-11')}>
+              Go back
+            </button>
+          </>
+        )}
+      </Card>
+    )
+  }
+  const reactionTo = take.id && take.original ? take.original.id : undefined
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
       <Card className="p-4 sm:p-5">
+        {take.original && (
+          <div className="mb-3 grid gap-1.5" data-testid="take-original">
+            <p className="text-meta font-semibold text-ink-700">Your take on {take.original.author.displayName}'s post</p>
+            <OriginalCard original={take.original} linked={false} />
+            <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
+          </div>
+        )}
         <PostComposer
           variant="full"
-          label="Write a post"
-          placeholder="What's on your mind?"
+          label={reactionTo ? 'Write your take' : 'Write a post'}
+          placeholder={reactionTo ? 'What do you want to add?' : "What's on your mind?"}
           rows={6}
+          reactionTo={reactionTo}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server
           // confirms the post, Create closes as before (UX-46).
           background={{
             onLive: (id) => {
+              if (reactionTo) forget(reactionTo)
               // Home replaces the composer in history, so Back never reopens it; the new post is one tap away in the toast.
               navigate('/app', { replace: true })
               toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View post', onClick: () => navigate(`/app/post/${id}`) } })
@@ -1789,6 +1820,8 @@ export function PrivacySettingsPage() {
     <>
       <PageHeader title="Privacy, sharing and ads" subtitle="Who can see your posts outside Splitpost, what you'd like to see offers for, and who you've blocked." />
       <PublicPreviewsSetting />
+      {/* SP-PRODUCT-003 Package C: who may add their take on your posts (while reactions is on). */}
+      <ReactionSettingPanel />
       <AdPreferences />
       <BlockedMembers />
     </>

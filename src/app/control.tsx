@@ -653,6 +653,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Pilot economy simulation',
     body: 'Lets you run the shadow engine: it records, in a separate founder-only ledger, what the proposed v3.1 economy would have issued for the same validated activity. Members never see it, no live rule, balance or ledger changes, and nothing is paid. Its money figures are research assumptions.',
   },
+  reactions: {
+    title: 'Reactions (Add your take)',
+    body: "Members can share another member's post with their own take added (text, photo or video), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
+  },
   repost_mutes: {
     title: 'Mute reposts',
     body: "Members can mute another member's reposts on Home from that member's profile menu. Their own posts, follows and Cliques are unaffected. Unmuting always stays possible.",

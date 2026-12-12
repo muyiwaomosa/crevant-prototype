@@ -558,6 +558,13 @@ begin
                                   'public.app_founder_shadow_redeem(uuid,integer,text)', 'public.app_founder_shadow_config_propose(jsonb)',
                                   'public.app_founder_shadow_config_activate(text)'];
   end if;
+  -- SP-PRODUCT-003 Package C (20270127100000): reactions (adding a take needs the switch; the cards, the Takes list and
+  -- the creator's setting are the member's own or visible posts only); tested in 870.
+  if to_regprocedure('public.app_create_reaction(uuid,text,uuid,uuid,text)') is not null then
+    expected := expected || array['public.app_create_reaction(uuid,text,uuid,uuid,text)', 'public.app_post_reactions(uuid[])',
+                                  'public.app_post_takes(uuid,timestamp with time zone,uuid)', 'public.app_reaction_setting()',
+                                  'public.app_set_reaction_setting(text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
