@@ -575,6 +575,11 @@ begin
   if to_regprocedure('public.app_activity(timestamptz,integer)') is not null then
     expected := expected || array['public.app_activity(timestamp with time zone,integer)', 'public.app_activity_summary()', 'public.app_mark_activity_seen()', 'public.app_my_activity(timestamp with time zone,integer)'];
   end if;
+  -- SP-PRODUCT-003 Package F (20270127400000): the member's own pilot view of My Split, points only (needs the switch);
+  -- tested in 900.
+  if to_regprocedure('public.app_my_pilot_split()') is not null then
+    expected := expected || array['public.app_my_pilot_split()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

@@ -192,6 +192,10 @@
     "app_my_activity": {
       "migration": "20270127300000_pkge_activity.sql",
       "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
+    },
+    "app_my_pilot_split": {
+      "migration": "20270127400000_pkgf_pilot_split.sql",
+      "note": "SP-PRODUCT-003 Package F, behind pilot_split (off). Called only from the Pilot tab of My Split, which renders only when app_features names pilot_split and it is on (member Production shows no Pilot tab). myPilotSplit returns null when missing. Tests: src/app/api.pkgf.test.ts; src/app/packageF.test.tsx."
     }
   }
 }

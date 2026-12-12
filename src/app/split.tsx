@@ -14,6 +14,7 @@ import { ConnectionJourneySection, ReferralStages, fmt, qualifyingScore, useConn
 import { SUPPORTER_RETIRED_LINE, ActivityHistory, EligibilityPanel, LoyaltyActivity, LoyaltyHero, LoyaltyHowItWorks, GoalsEligibilityPanel, GoalsRewardsPanel, HeroSkeleton, PointsHero, PointsHeroBasic, PotentialSupportPanel, SourcesPanel, UnifiedRewardsPanel, usePointsHistory } from './splitNarrative'
 import { BoostButton } from './boost'
 import { ChampionsEntry } from './champions'
+import { PilotSplitEntry } from './pilotSplit'
 import { ReferralVisibilityCard } from './education'
 import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
@@ -134,6 +135,7 @@ export function MySplitPage() {
                 </section>
                 <MyFeedbackEntry />
                 <ChampionsEntry />
+                <PilotSplitEntry />
               </div>
             }
             earn={
@@ -311,6 +313,8 @@ export function MySplitPage() {
           <MyFeedbackEntry />
           {/* SP-UX-002 v1.3 S7 (m06): the Community Champions entry, below the rest of My Split, while community_champions is on. */}
           <ChampionsEntry />
+          {/* SP-PRODUCT-003 v3.1 Package F: the Pilot preview, while pilot_split is on. */}
+          <PilotSplitEntry />
           <Disclosure />
           <FounderReviewLink />
         </div>
