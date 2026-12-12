@@ -55,6 +55,10 @@ begin
                -- for the award engine; qualifications only, never sessions, reports or refusals, and nothing members read.
                or (((n.nspname = 'analytics' and p.proname = 'engagement_fact_rows')
                     or (n.nspname = 'ops' and p.proname in ('sample_overview_figures', 'synthetic_settlement_rehearsal')))
+                   and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') !~ '\msim\.reading_(sessions|reports|rejections)\M')
+               -- SP-PRODUCT-003 v3.1 Package B (20270127000000, check 104): the founder-only shadow engine counts the days a
+               -- member qualified a view as active days; qualifications only, never sessions, reports or refusals.
+               or (n.nspname = 'sim' and p.proname = 'shadow_active_days'
                    and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') !~ '\msim\.reading_(sessions|reports|rejections)\M'))
   loop
     bad := bad || (r.name || ' reads the reading records');
