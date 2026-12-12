@@ -250,7 +250,8 @@ async function body(browser) {
   // SP-UX-003 UX-03: the topic is chosen in the "Choose a topic" sheet; a tile chooses it and closes the sheet.
   const openTopics = async (picker) => {
     await picker.getByRole('button', { name: /^Choose a topic/ }).click()
-    return picker.getByRole('dialog', { name: 'Choose a topic' })
+    // The sheet is drawn at the top of the page (a portal), not inside the picker.
+    return picker.page().getByRole('dialog', { name: 'Choose a topic' })
   }
   const chooseTopic = async (picker, name) =>
     (await openTopics(picker)).getByRole('region', { name: 'All topics' }).getByRole('button', { name, exact: true }).click()
