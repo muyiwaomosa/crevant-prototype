@@ -30,6 +30,8 @@ export type NewPost = {
   topic?: string
   /** Creator post labels (20270117000000): an optional subject, up to two topics and a purpose. */
   labels?: PostLabels
+  /** SP-PRODUCT-003 Package C: the post this is a take on (published through app_create_reaction). */
+  reactionTo?: string
 }
 
 export type PublishKind = 'text' | 'photo' | 'video'
@@ -234,6 +236,8 @@ export type PublishInput = {
   /** A prepared photo and, once sent, its stored upload (reused on a retry). */
   photo?: { blob: Blob; uploadId: string | null }
   video?: VideoTask
+  /** SP-PRODUCT-003 Package C: the post this is a take on. */
+  reactionTo?: string
 }
 export type PublishDeps = {
   uploadPhoto(jpeg: Blob): Promise<{ uploadId: string }>
@@ -344,7 +348,7 @@ export class PublishJob extends Emitter {
         if (!mine()) return
       }
       this.set({ phase: 'posting', progress: null })
-      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels })
+      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}) })
       if (!mine()) return
       this.settle()
       this.set({ phase: 'live', progress: 1, postId: typeof id === 'string' ? id : null, slow: false, offline: false })

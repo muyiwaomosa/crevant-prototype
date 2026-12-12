@@ -120,6 +120,26 @@
     "app_founder_shadow_run": {
       "migration": "20270127000000_pkgb_shadow_engine.sql",
       "note": "SP-PRODUCT-003 Package B; founder only, behind shadow_engine (off). Called only from the panel's run button, which renders only where app_founder_shadow_report exists and is disabled while the switch is off. Tests: src/app/api.pkgb.test.ts; src/app/packageB.test.tsx."
+    },
+    "app_post_reactions": {
+      "migration": "20270127100000_pkgc_reactions.sql",
+      "note": "SP-PRODUCT-003 Package C. Read only when app_features names reactions (reactionsAvailable); postReactions returns {} when missing, so no card shows a take, a take count or Add your take. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
+    },
+    "app_create_reaction": {
+      "migration": "20270127100000_pkgc_reactions.sql",
+      "note": "SP-PRODUCT-003 Package C, behind reactions (off). Called only from Create with ?take=, which is reached only from Add your take, shown only when app_post_reactions says a take is allowed. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
+    },
+    "app_post_takes": {
+      "migration": "20270127100000_pkgc_reactions.sql",
+      "note": "SP-PRODUCT-003 Package C. The Takes page is linked only from a take count (app_post_reactions); postTakes returns null when missing and the page shows No takes yet. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
+    },
+    "app_reaction_setting": {
+      "migration": "20270127100000_pkgc_reactions.sql",
+      "note": "SP-PRODUCT-003 Package C. The setting panel renders only while reactions is on; reactionSetting returns null when missing and the panel renders nothing. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
+    },
+    "app_set_reaction_setting": {
+      "migration": "20270127100000_pkgc_reactions.sql",
+      "note": "SP-PRODUCT-003 Package C. Called only from the setting panel, which renders only while reactions is on and app_reaction_setting exists. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
     }
   }
 }
