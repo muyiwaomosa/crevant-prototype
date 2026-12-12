@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, PenLine, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
-import { Card, Sheet, buttonClass, useToast } from '../components/ui'
+import { Card, Sheet, buttonClass, isInSheet, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -904,6 +904,8 @@ export function RepostButton({ post }: { post: Post }) {
   useEffect(() => {
     if (!menu) return
     const close = (e: MouseEvent | KeyboardEvent) => {
+      // A sheet opened from the menu is drawn in its own layer: a tap or Escape there is the sheet's, not an outside one.
+      if (isInSheet(e.target)) return
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false)
     }
     document.addEventListener('mousedown', close)

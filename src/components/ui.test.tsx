@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Card, Chip, Sheet, Skeleton, SkeletonCard, ToastProvider, buttonClass, useToast } from './ui'
+import { Card, Chip, Sheet, Skeleton, SkeletonCard, ToastProvider, buttonClass, isInSheet, useToast } from './ui'
 import { dismissDistance, shouldDismiss } from './swipeDismiss'
 
 afterEach(cleanup)
@@ -43,6 +43,29 @@ describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(opener)
     opener.remove()
+  })
+
+  it('Sheet: drawn at the top of the page, not inside the menu that opened it (run #25: the phone member bar took the taps)', () => {
+    // A sheet declared inside a layered menu (z-20) used to be drawn there too,
+    // so on phones the floating member bar (z-40) covered its bottom buttons.
+    const { container } = render(
+      <div className="absolute z-20" data-testid="menu">
+        <Sheet open onClose={() => {}} title="Would you join Priya's membership?">
+          <button type="button">Done</button>
+        </Sheet>
+      </div>,
+    )
+    const dialog = screen.getByRole('dialog', { name: "Would you join Priya's membership?" })
+    expect(container.querySelector('[data-testid="menu"]')!.contains(dialog)).toBe(false)
+    const layer = dialog.closest('[data-sheet-layer]')!
+    expect(layer.parentElement).toBe(document.body)
+    expect(layer.className).toContain('z-50')
+    // The members area's base text, which it used to inherit from the shell.
+    expect(layer.className).toContain('text-body')
+    expect(layer.className).toContain('leading-[1.5]')
+    expect(isInSheet(screen.getByRole('button', { name: 'Done' }))).toBe(true)
+    expect(isInSheet(container.querySelector('[data-testid="menu"]'))).toBe(false)
+    expect(isInSheet(null)).toBe(false)
   })
 
   it('Sheet: focuses itself only when it opens, not when its parent re-renders with a new onClose (arrow-key cropping regression)', () => {
