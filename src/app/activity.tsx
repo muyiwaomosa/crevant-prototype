@@ -29,19 +29,19 @@ const postPath = (postId: string) => `/app/post/${encodeURIComponent(postId)}`
 /** At most 99 shown; the server counts up to 100. */
 const countLabel = (n: number) => (n > 99 ? '99+' : String(n))
 
-// The bell's counts, shared by the bell and the page (marking Notifications seen clears the count at once).
-let shared: ActivitySummary | null = null
-const listeners = new Set<(s: ActivitySummary | null) => void>()
-function publish(s: ActivitySummary | null) {
-  shared = s
-  for (const l of listeners) l(s)
+// Opening Notifications clears the bell's count at once (each bell keeps its own count: nothing is kept between
+// accounts in a tab).
+type Update = (s: ActivitySummary | null) => ActivitySummary | null
+const listeners = new Set<(u: Update) => void>()
+function publish(u: Update) {
+  for (const l of listeners) l(u)
 }
 
 /** The bell in the header: a link to the Activity Centre with what is new since Notifications was last opened. */
 export function ActivityBell({ className }: { className?: (a: { isActive: boolean }) => string }) {
   const api = useAppApi()
   const on = useActivityCentreOn()
-  const [summary, setSummary] = useState<ActivitySummary | null>(shared)
+  const [summary, setSummary] = useState<ActivitySummary | null>(null)
   useEffect(() => {
     listeners.add(setSummary)
     return () => void listeners.delete(setSummary)
@@ -49,7 +49,8 @@ export function ActivityBell({ className }: { className?: (a: { isActive: boolea
   const read = useCallback(async () => {
     if (!on || !api.activitySummary) return
     try {
-      publish(await api.activitySummary())
+      const next = await api.activitySummary()
+      setSummary(next)
     } catch {
       // A failed read keeps what was known.
     }
@@ -172,7 +173,7 @@ function Notifications() {
         setError(null)
         if (!before && api.markActivitySeen) {
           await api.markActivitySeen().catch(() => undefined)
-          publish(shared ? { ...shared, fresh: 0 } : shared)
+          publish((s) => (s ? { ...s, fresh: 0 } : s))
         }
       } catch (e) {
         setError(e)

@@ -173,3 +173,21 @@ describe('Package E: the Activity Centre', () => {
     expect(screen.getByTestId('activity-tabs').getAttribute('data-tab')).toBe('notifications')
   })
 })
+
+describe('Package E: opening Notifications', () => {
+  it('clears the bell\'s new count at once, keeping unread replies', async () => {
+    show(
+      {
+        features: on(),
+        activitySummary: vi.fn(async () => ({ fresh: 3, unreadReplies: 1 })),
+        activity: vi.fn(async () => ({ seenAt: null, items: [] })),
+        markActivitySeen: vi.fn(async () => undefined),
+      },
+      <>
+        <ActivityBell />
+        <ActivityPage fallback={null} />
+      </>,
+    )
+    expect(await screen.findByRole('link', { name: 'Activity, 1 new' })).toBeTruthy()
+  })
+})
