@@ -64,6 +64,17 @@ last 28 days. Only real members count (reporting class 1); sample and official a
    Unmute brings it back.
 6. Any switch can be turned off again at once from the Control Center.
 
+### Hosted checks (suite `pkga`)
+
+Steps 3 to 5 also run as a hosted browser check, at mobile (390x844) and desktop (1440x900), with a screenshot of
+every step: the workflow `Staging acceptance`, branch `staging`, suite `pkga`. It needs `my_split_tabs`,
+`membership_interest`, `repost_mutes` and `creator_profiles` on; before anything is seeded it refuses, naming what is
+off. It reuses the v1.3 test accounts and content (`scripts/db/staging-acceptance-ux13-accounts.sql -v purpose=pkga`),
+records and then withdraws one membership interest, sets and lifts one repost mute, and removes the accounts at the
+end as every acceptance run does. The screenshots and results are the run's 7 day artifact
+(`staging-acceptance-browser`), never the repository. The Control Center membership interest panel is founder only, so
+the run reports it as not covered and it stays on the founder's own checklist.
+
 ## Referral value: one source on screen
 
 Every referral figure a member sees comes from the connection schedule. Once rewards are consolidated (the
