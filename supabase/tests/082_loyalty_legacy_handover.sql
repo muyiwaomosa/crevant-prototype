@@ -16,7 +16,9 @@
 --   * the state is consistent: the switch on means the handover is recorded,
 --     and the latest audit record agrees with it;
 --   * in the data: since the handover, no legacy award or refusal for a
---     content or engagement action, and no member with both a legacy and a
+--     content or engagement action (a feedback recognition entry, written only
+--     by sim.feedback_recognition_award in its exact shape, is not one;
+--     tests-local 810 section 8), and no member with both a legacy and a
 --     loyalty award for the same post;
 --   * the restore is owner only (no member, visitor, service or founder app
 --     path) and app_features names the retired state;
@@ -114,8 +116,14 @@ begin
 
   -- In the data, since the handover: nothing issued or refused for content, no post in both engines.
   if h.retired_at is not null then
+    -- A feedback recognition entry (SP-UX-002 v1.3, 20270126400000) is not a legacy content award: only
+    -- sim.feedback_recognition_award writes it, through the founder's approval, and sim.award refuses the action once
+    -- legacy content is stopped. It is left out only in exactly the shape that function writes (its key, no post, not
+    -- redeemable, outside the economy); anything else under that action still counts.
     if exists (select 1 from sim.points_ledger l
-               where l.created_at >= h.retired_at and l.reverses is null and l.source_key not like 'restored:%' and l.action <> all (referral))
+               where l.created_at >= h.retired_at and l.reverses is null and l.source_key not like 'restored:%' and l.action <> all (referral)
+                 and not (l.action = 'feedback_recognition' and l.source_key ~ '^feedback-recognition:[0-9]+$'
+                          and l.post_id is null and not l.redeemable and not l.economy))
        or exists (select 1 from sim.unrewarded u where u.created_at >= h.retired_at and u.action <> all (referral)) then
       bad := bad || 'a legacy content award or refusal was recorded after the handover'::text;
     end if;
