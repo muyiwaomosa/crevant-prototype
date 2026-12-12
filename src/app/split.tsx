@@ -72,7 +72,12 @@ export function MySplitPage() {
   const creatorCents = creator && creator.length > 0 ? creator.reduce((n, m) => n + m.creatorCents, 0) : null
   // SP-PRODUCT-003 v3.1 Package A: the three tabs while my_split_tabs is on; otherwise exactly as before.
   const tabsOn = useFeatures().mySplitTabs === true
-  const rules = useEarningRules(tabsOn)
+  const earningRules = useEarningRules(tabsOn)
+  // One source for the referral value on screen: the connection schedule, which every referral display already
+  // reads (the award's 10 once rewards are consolidated, the legacy rule's value before the handover). How to Earn
+  // takes it from there too, so it can never disagree with the referral card or the award in either state.
+  const scheduledReferral = connection?.schedule?.find((x) => x.action === 'qualified_referral')?.general ?? null
+  const rules = earningRules && scheduledReferral !== null ? { ...earningRules, referralPoints: scheduledReferral } : earningRules
   if (tabsOn) {
     const hero = loyalty ? (
       <LoyaltyHero account={loyalty} paused={connection?.paused === true} />
@@ -136,7 +141,7 @@ export function MySplitPage() {
                 <HowToEarn rules={rules} />
                 <section id="referrals" aria-labelledby="referrals-title" className="scroll-mt-20 space-y-3" data-testid="split-referrals-section">
                   <SectionTitle id="referrals-title">Your referrals</SectionTitle>
-                  <ReferralStages points={rules?.referralPoints ?? null} />
+                  <ReferralStages />
                   <ReferralVisibilityCard />
                   <div id="invite" className="scroll-mt-20">
                     <Opportunities />

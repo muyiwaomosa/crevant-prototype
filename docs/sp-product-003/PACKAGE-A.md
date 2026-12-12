@@ -63,3 +63,16 @@ last 28 days. Only real members count (reporting class 1); sample and official a
 5. Turn on `repost_mutes`: mute a member whose repost shows on Home; the repost disappears, their own posts remain.
    Unmute brings it back.
 6. Any switch can be turned off again at once from the Control Center.
+
+## Referral value: one source on screen
+
+Every referral figure a member sees comes from the connection schedule. Once rewards are consolidated (the
+legacy handover recorded, as on Staging and member Production since December 6), the app shows
+`CONSOLIDATED_REFERRAL_POINTS` (10) in place of the legacy `gam2-v1` rule, and that is exactly what
+`sim.referral_award` writes. Before the handover, the schedule's legacy value is shown, which is what the award
+gives then. How to Earn reads the same schedule value, so it can't disagree with the referral card in either
+state. `src/app/referralPoints.test.ts` fails if the app's value, `sim.referral_award` and `sim.referral_points`
+ever differ. The legacy `gam2-v1` rows stay in place because pre-handover awards and existing ledger entries
+still use them. `app_points_schedule` is not redefined to report the consolidated value itself: it was released
+to member Production through an independent migration (20261231800000), so a held migration replacing it would
+entangle the member Production hold rules for no gain over the app's guarded value.
