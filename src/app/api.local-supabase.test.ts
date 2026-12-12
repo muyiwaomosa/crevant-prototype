@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270127100000', name: 'pkgc_reactions', file: 'supabase/migrations/20270127100000_pkgc_reactions.sql', rollback: 'scripts/db/staging-rollback-pkgc-reactions.sql', phrase: 'REMOVE STAGING PACKAGE C' },
   { version: '20270127000000', name: 'pkgb_shadow_engine', file: 'supabase/migrations/20270127000000_pkgb_shadow_engine.sql', rollback: 'scripts/db/staging-rollback-pkgb-shadow-engine.sql', phrase: 'REMOVE STAGING PACKAGE B' },
   { version: '20270126900000', name: 'pkga_my_split_interest', file: 'supabase/migrations/20270126900000_pkga_my_split_interest.sql', rollback: 'scripts/db/staging-rollback-pkga-my-split.sql', phrase: 'REMOVE STAGING PACKAGE A' },
   { version: '20270126800000', name: 'pts2_video_attention', file: 'supabase/migrations/20270126800000_pts2_video_attention.sql', rollback: 'scripts/db/staging-rollback-pts2-video-attention.sql', phrase: 'REMOVE STAGING PTS-2 VIDEO ATTENTION' },

@@ -48,6 +48,8 @@ begin
                             'member_topic_snoozes',
                             -- SP-PRODUCT-003 v3.1 Package A (20270126900000): repost mutes and their history
                             'repost_mutes', 'repost_mute_events',
+                            -- SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions and the creator's setting
+                            'reactions', 'reaction_settings',
                             -- profile pictures (20261125000000), once applied
                             'avatars', 'avatar_uploads', 'avatar_events',
                             -- photo posts (20261127000000), once applied
@@ -263,6 +265,9 @@ declare
   -- only; checked in 104).
   pkgb text[] := array['app_founder_shadow_run', 'app_founder_shadow_report', 'app_founder_shadow_redeem',
                        'app_founder_shadow_config_propose', 'app_founder_shadow_config_activate'];
+  -- SP-PRODUCT-003 v3.1 Package C (20270127100000, held from member Production): reactions (adding a take, the cards'
+  -- reads, the Takes list, the creator's setting; checked in 105 and 870).
+  pkgc text[] := array['app_create_reaction', 'app_post_reactions', 'app_post_takes', 'app_reaction_setting', 'app_set_reaction_setting'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -436,6 +441,9 @@ begin
   if to_regprocedure('public.app_founder_shadow_run()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgb) x);
   end if;
+  if to_regprocedure('public.app_create_reaction(uuid, text, uuid, uuid, text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgc) x);
+  end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
@@ -540,11 +548,18 @@ begin
   if (to_regprocedure('social.is_new_creator(uuid)') is null) <> (to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer, text)') is null) then
     raise exception 'FAIL: social.is_new_creator() must exist exactly when 20270126300000 is applied';
   end if;
+  -- SP-PRODUCT-003 v3.1 Package C (20270127100000) adds the reaction helpers and the persistent attribution guard
+  -- (caller's privileges, like the rest), whichever held migrations are applied.
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('reaction_allowed', 'reaction_refusal', 'reactions_persistent'))
+     <> (case when to_regclass('social.reactions') is null then 0 else 3 end) then
+    raise exception 'FAIL: the 20270127100000 social helpers must exist exactly when that migration is applied';
+  end if;
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator')
+             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

@@ -14,6 +14,7 @@ import { MyFeedbackPage } from './quickFeedback'
 import { VideoTestPage } from './video'
 import { PrivacySettingsPage, SettingsPage, WelcomePage } from './pages'
 import { PostInsightsPage } from './postInsights'
+import { TakesPage } from './takes'
 import { DiscoverSettingsPage } from './discoverSettings'
 import { MyInterestsRoute } from './myInterests'
 import { DiscoverSearchPage, DiscoverSeeAllPage, TopicPage, Ux13DiscoverRoute } from './discover13'
@@ -46,6 +47,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="new" element={<ComposePage />} />
           <Route path="post/:id" element={<PostPage />} />
           <Route path="post/:id/insights" element={<PostInsightsPage />} />
+          {/* SP-PRODUCT-003 Package C: the takes on a post (an empty list before the migration). */}
+          <Route path="post/:id/takes" element={<TakesPage />} />
           <Route path="u/:username" element={<MemberPage />} />
           {/* UX-44: Followers / Following (your own always; others' only while follow_lists_public is on). */}
           <Route path="u/:username/:list" element={<FollowListPage />} />

@@ -1114,7 +1114,43 @@ export type Features = {
   mySplitTabs?: boolean
   membershipInterest?: boolean
   repostMutes?: boolean
+  /**
+   * SP-PRODUCT-003 v3.1 Package C (20270127100000; created off, absent means off): "Add your take" in the repost menu,
+   * Create with the original embedded, and the Takes list. Takes already made always show their original (or say it is
+   * gone), whatever the switch says.
+   */
+  reactions?: boolean
+  /** The server has Package C (app_features names reactions): cards may read takes. */
+  reactionsAvailable?: boolean
 }
+
+/**
+ * SP-PRODUCT-003 v3.1 Package C (app_post_reactions): what a card needs. For a take, its original, embedded by
+ * reference: available (live and visible), removed (deleted or hidden) or unavailable (its creator is blocked or
+ * suspended; nothing of it is shown). The original creator stays attributed while they are a visible member.
+ */
+export type ReactionOriginal = {
+  id: string
+  author: MemberSummary
+  body: string
+  createdAt: string
+  media: PostMedia | null
+}
+export type PostReaction = {
+  state: 'available' | 'removed' | 'unavailable'
+  originalCreator: MemberSummary | null
+  original: ReactionOriginal | null
+}
+export type PostReactionInfo = {
+  /** Live takes on this post by visible members. */
+  takes: number
+  /** Whether the member may add a take on it now (switch on, allowed by its creator, not their own, not a take, none yet). */
+  takeAllowed: boolean
+  /** Set when this post is itself a take. */
+  reaction: PostReaction | null
+}
+/** Who may add their take on a member's posts (app_reaction_setting). */
+export type ReactionSetting = 'everyone' | 'followers' | 'nobody'
 
 /**
  * SP-UX-002 v1.3 S2: one public topic tag on a post (app_post_topics). Topics only, never the purpose or any private
@@ -1158,6 +1194,8 @@ export type SwitchFeature =
   | 'repost_mutes'
   /** SP-PRODUCT-003 v3.1 Package B (20270127000000): the founder's shadow engine (founder only; never member-facing). */
   | 'shadow_engine'
+  /** SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions ("Add your take"; created off). */
+  | 'reactions'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1560,6 +1598,16 @@ export interface AppApi {
   muteReposts?(memberId: string): Promise<void>
   unmuteReposts?(memberId: string): Promise<void>
   repostsMuted?(memberId: string): Promise<boolean | null>
+  /**
+   * SP-PRODUCT-003 v3.1 Package C (reactions). postReactions: by post id, for real post ids only ({} when missing).
+   * createReaction: the member's take (text, or a photo or video as Create publishes them) on another member's post.
+   * postTakes: the takes on a post, newest first, 20 a page (null when missing). The creator's setting: null when missing.
+   */
+  postReactions?(postIds: string[]): Promise<Record<string, PostReactionInfo>>
+  createReaction?(originalId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
+  postTakes?(postId: string, before?: { at: string; id: string } | null): Promise<Post[] | null>
+  reactionSetting?(): Promise<ReactionSetting | null>
+  setReactionSetting?(allow: ReactionSetting): Promise<void>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -2298,6 +2346,38 @@ type PostRow = {
 }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** app_post_reactions (20270127100000) as the app reads it. Anything unexpected is left out, never guessed. */
+export function toPostReactions(data: unknown): Record<string, PostReactionInfo> {
+  const out: Record<string, PostReactionInfo> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  const member = (v: unknown): MemberSummary | null => {
+    const m = (v ?? null) as Record<string, unknown> | null
+    return m && typeof m.id === 'string' && typeof m.username === 'string' && typeof m.display_name === 'string'
+      ? { id: m.id, username: m.username, displayName: m.display_name }
+      : null
+  }
+  for (const [id, raw] of Object.entries(data as Record<string, unknown>)) {
+    if (!UUID_RE.test(id) || !raw || typeof raw !== 'object') continue
+    const x = raw as Record<string, unknown>
+    let reaction: PostReaction | null = null
+    const rx = (x.reaction ?? null) as Record<string, unknown> | null
+    if (rx && typeof rx === 'object') {
+      const state = rx.state === 'available' || rx.state === 'removed' ? rx.state : 'unavailable'
+      const o = (rx.original ?? null) as Record<string, unknown> | null
+      const author = o ? member({ id: o.author_id, username: o.author_username, display_name: o.author_display_name }) : null
+      const original: ReactionOriginal | null =
+        state === 'available' && o && typeof o.id === 'string' && author
+          ? { id: o.id, author, body: typeof o.body === 'string' ? o.body : '', createdAt: String(o.created_at ?? ''), media: toMedia(o.media) }
+          : null
+      reaction = { state: original ? 'available' : state === 'available' ? 'unavailable' : state, originalCreator: member(rx.original_creator), original }
+    }
+    out[id] = { takes: num(x.takes as number), takeAllowed: x.take_allowed === true, reaction }
+  }
+  return out
+}
 
 export function toPost(r: PostRow): Post {
   return {
@@ -4462,6 +4542,45 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const r = ((await rpc<Record<string, unknown>>('app_founder_shadow_run')) ?? {}) as Record<string, unknown>
       return { views: num(r.views as number), referralMilestones: num(r.referral_milestones as number), qualified: num(r.qualified as number), more: r.more === true }
     },
+    async postReactions(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, PostReactionInfo> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_reactions', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, no post is a take and none can be added.
+          if (isMissingFunction(error, 'app_post_reactions')) return {}
+          throw toAppError(error)
+        }
+        Object.assign(out, toPostReactions(data))
+      }
+      return out
+    },
+    createReaction: (originalId, body, requestId, media) =>
+      rpc<string>('app_create_reaction', {
+        p_original: originalId,
+        p_body: body,
+        p_request_id: requestId,
+        p_media: media?.uploadId ?? null,
+        p_media_description: media?.description ? media.description : null,
+      }),
+    async postTakes(postId, before) {
+      const { data, error } = await client.rpc('app_post_takes', { p_post: postId, p_before_at: before?.at ?? null, p_before_id: before?.id ?? null })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_takes')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as PostRow[]).map(toPost)
+    },
+    async reactionSetting() {
+      const { data, error } = await client.rpc('app_reaction_setting')
+      if (error) {
+        if (isMissingFunction(error, 'app_reaction_setting')) return null
+        throw toAppError(error)
+      }
+      return data === 'followers' || data === 'nobody' ? data : 'everyone'
+    },
+    setReactionSetting: (allow) => rpc<void>('app_set_reaction_setting', { p_allow: allow }),
     muteReposts: (memberId) => rpc<void>('app_mute_reposts', { p_member: memberId }),
     unmuteReposts: (memberId) => rpc<void>('app_unmute_reposts', { p_member: memberId }),
     async repostsMuted(memberId) {
@@ -5560,7 +5679,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

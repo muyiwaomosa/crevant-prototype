@@ -24,6 +24,7 @@ import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
+import { PostReactionLines } from './reactions'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -437,6 +438,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         )}
         {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
         <LoyaltyCardLine post={post} />
+        {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
+        <PostReactionLines post={post} />
         {confirming && (
           <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">
             <span className="text-meta font-semibold text-ink-900">Delete this post? This can't be undone.</span>

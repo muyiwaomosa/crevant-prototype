@@ -129,8 +129,10 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
-# The later Package B (20270127000000), Package A (20270126900000), PTS-2 video attention (20270126800000) and IR-1 registration name guard (20270126700000) first, then the SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
+# The later Package C (20270127100000), Package B (20270127000000), Package A (20270126900000), PTS-2 video attention (20270126800000) and IR-1 registration name guard (20270126700000) first, then the SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
 # rollbacks, as on staging), and applied again below.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING PACKAGE C' \
+  -f scripts/db/staging-rollback-pkgc-reactions.sql >/dev/null 2>&1 || fail "the Package C rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING PACKAGE B' \
   -f scripts/db/staging-rollback-pkgb-shadow-engine.sql >/dev/null 2>&1 || fail "the Package B rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING PACKAGE A' \
@@ -189,6 +191,8 @@ q "insert into supabase_migrations.schema_migrations values ('20270126800000') o
 q "insert into supabase_migrations.schema_migrations values ('20270126900000') on conflict do nothing" >/dev/null
 "${P[@]}" -f supabase/migrations/20270127000000_pkgb_shadow_engine.sql >/dev/null || fail "20270127000000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270127000000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270127100000_pkgc_reactions.sql >/dev/null || fail "20270127100000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270127100000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.

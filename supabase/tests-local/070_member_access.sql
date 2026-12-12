@@ -76,7 +76,10 @@ create function pg_temp.member_function_count() returns integer language sql sta
              + case when to_regprocedure('public.app_earning_rules()') is not null then 6 else 0 end
              -- SP-PRODUCT-003 v3.1 Package B (20270127000000): the founder's shadow engine run, report, simulated
              -- redemption and configuration proposal and activation (founder-checked inside).
-             + case when to_regprocedure('public.app_founder_shadow_run()') is not null then 5 else 0 end $$;
+             + case when to_regprocedure('public.app_founder_shadow_run()') is not null then 5 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package C (20270127100000): adding a take, the cards' reads, the Takes list and the
+             -- creator's setting (read and set).
+             + case when to_regprocedure('public.app_create_reaction(uuid, text, uuid, uuid, text)') is not null then 5 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it
