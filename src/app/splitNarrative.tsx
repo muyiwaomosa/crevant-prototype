@@ -3,10 +3,10 @@ import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { Bookmark, ChevronDown, Heart, Info, MessageCircle, PenLine, PlayCircle, Repeat2, Share2, Sparkles, UserPlus } from 'lucide-react'
 import { Skeleton, buttonClass } from '../components/ui'
-import { SUPPORT_CHOICES, messageFor, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
+import { messageFor, supportAmount, supportLabel, type SupportChoice, type Audience, type ConnectionProgress, type EarningsByState, type MyPoints, type PointsEntry } from './api'
 import { useAppApi } from './AppApiContext'
 import { HowPointsWork, OnHoldNote, fmt, qualifyingScore, useConnection, type LoyaltyAccount } from './connection'
-import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, pendingLine, MONTH_CUTOFF_LINE } from './loyaltyCopy'
+import { POINTS_PILOT_LINE, activityState, activityTitle, earningStatusLabel, MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PausedNote, useCountUp } from './points'
 import { ENTITLEMENT, StatusPill } from './progression'
 import type { Enabled } from './journey'
@@ -229,16 +229,11 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
           {MONTH_CUTOFF_LINE}
         </p>
       )}
-      {(account.pending > 0 || status) && (
+      {status && (
         <p className="relative m-0 flex flex-wrap gap-1.5 text-caption" data-testid="split-loyalty-meta">
           {status && (
             <span className="rounded-full bg-paper/15 px-2 py-px font-semibold" data-testid="split-loyalty-status" data-status={account.earningStatus}>
               {status}
-            </span>
-          )}
-          {account.pending > 0 && (
-            <span className="rounded-full border border-dashed border-paper/60 px-2 py-px font-semibold" data-testid="split-loyalty-pending">
-              {pendingLine(account.pending)} · not in your balance yet
             </span>
           )}
         </p>
@@ -647,7 +642,11 @@ function EarnPart({ title, children, testId }: { title: string; children: ReactN
  */
 export function PotentialSupportPanel({ audience }: { audience: Audience | null | undefined }) {
   if (!audience) return null
-  const rows = SUPPORT_CHOICES.map((c) => ({ ...c, n: audience.supportByChoice[c.value] ?? 0 })).filter((r) => r.n > 0)
+  // Every option members chose, custom amounts included (Package A), in amount order with "not sure" last.
+  const rows = (Object.entries(audience.supportByChoice) as Array<[SupportChoice, number | undefined]>)
+    .map(([value, n]) => ({ value, label: supportLabel(value), n: n ?? 0, amount: supportAmount(value) ?? Number.MAX_SAFE_INTEGER }))
+    .filter((r) => r.n > 0 && (r.value === 'not_sure' || r.amount !== Number.MAX_SAFE_INTEGER))
+    .sort((a, b) => a.amount - b.amount)
   const total = audience.supportIntentCount
   return (
     <details className="group rounded-[14px] border border-dashed border-sp-secondary bg-card px-3 py-1" data-testid="split-potential-support">

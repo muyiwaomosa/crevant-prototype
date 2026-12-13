@@ -1,7 +1,7 @@
-// Guard tests for the staging acceptance (SP-ACT-001, and the SP-UX-002 v1.3 suite ux13):
+// Guard tests for the staging acceptance (SP-ACT-001, the SP-UX-002 v1.3 suite ux13 and the SP-PRODUCT-003 Package A suite pkga):
 // .github/workflows/staging-acceptance.yml, the SQL runner scripts/db/staging-acceptance.sh and its manifest, the test
 // accounts scripts/db/staging-acceptance-accounts.sql and scripts/db/staging-acceptance-ux13-accounts.sql, the hosted
-// browser scripts e2e/hosted/sp-act-001.hosted.cjs and e2e/hosted/sp-ux-002-v13.hosted.cjs, and the local comparison
+// browser scripts e2e/hosted/sp-act-001.hosted.cjs, e2e/hosted/sp-ux-002-v13.hosted.cjs and e2e/hosted/sp-product-003-pkga.hosted.cjs, and the local comparison
 // scripts/ux13-visual-compare.mjs. The workflow keeps its safeguards, the accounts are always removed, the password
 // and the Vercel bypass secret are never shown or sent anywhere else, and nothing of it reaches member Production. The
 // database behaviour is proved by scripts/db/staging-acceptance-test.sh and scripts/db/staging-acceptance-ux13-test.sh.
@@ -24,6 +24,8 @@ const HOSTED = 'e2e/hosted/sp-act-001.hosted.cjs'
 const UX13_ACCOUNTS = 'scripts/db/staging-acceptance-ux13-accounts.sql'
 const UX13_HOSTED = 'e2e/hosted/sp-ux-002-v13.hosted.cjs'
 const UX13_COMPARE = 'scripts/ux13-visual-compare.mjs'
+const PKGA_HOSTED = 'e2e/hosted/sp-product-003-pkga.hosted.cjs'
+const PKGBF_HOSTED = 'e2e/hosted/sp-product-003-bf.hosted.cjs'
 const BASELINE = 'docs/sp-ux-002/v1.3/baseline/screenshots'
 const OWNER_IF = "    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"
 const STAGING_REF = 'kpudeppgokpjhvaqrprn'
@@ -49,7 +51,7 @@ test('the acceptance workflow is started by hand only, from the protected stagin
   assert.equal(ifs.length, jobs.length, 'every job carries the owner condition')
   for (const l of ifs) assert.equal(l, OWNER_IF)
   // Suite selection is per step, never a widened job condition.
-  assert.match(t, /^ {6}suite:\n[\s\S]*?options:\n {10}- all\n {10}- sql\n {10}- browser\n {10}- ux13\n {8}default: all$/m)
+  assert.match(t, /^ {6}suite:\n[\s\S]*?options:\n {10}- all\n {10}- sql\n {10}- browser\n {10}- ux13\n {10}- pkga\n {10}- pkgbf\n {8}default: all$/m)
   assert.match(t, /^ {6}confirm_project_ref:$/m)
 })
 
@@ -135,10 +137,10 @@ test('the Vercel bypass secret is read by one step only, masked, and sent to the
   assert.match(t, /retention-days: 7/)
 
   assert.match(t, new RegExp(`^ {2}STAGING_URL: https://${STAGING_HOST.replace(/\./g, '\\.')}$`, 'm'))
-  for (const f of [HOSTED, UX13_HOSTED]) hostedKeepsTheBypassToStaging(read(f))
+  for (const f of [HOSTED, UX13_HOSTED, PKGA_HOSTED]) hostedKeepsTheBypassToStaging(read(f))
 })
 
-// Both hosted scripts: the bypass goes to the approved staging host only, and only screenshots are kept.
+// Every hosted script: the bypass goes to the approved staging host only, and only screenshots are kept.
 function hostedKeepsTheBypassToStaging(h) {
   // The host is the exact constant, https; a configured URL elsewhere is refused.
   assert.match(h, new RegExp(`^const STAGING_HOST = '${STAGING_HOST.replace(/\./g, '\\.')}'$`, 'm'))
@@ -177,12 +179,16 @@ test('the ux13 suite runs in the browser job: readiness checked, its accounts se
   const t = noComments(read(WORKFLOW))
   const s = stepsOf(jobText(t, 'browser'))
   const target = s.findIndex((x) => /run: scripts\/db\/verify-staging-target\.sh/.test(x.text))
-  const check = s.findIndex((x) => /-v mode=check -f scripts\/db\/staging-acceptance-ux13-accounts\.sql/.test(x.text))
-  const seed = s.findIndex((x) => /-v mode=seed -f scripts\/db\/staging-acceptance-ux13-accounts\.sql/.test(x.text))
+  const check = s.findIndex((x) => /-v mode=check -v purpose="\$SUITE" -f scripts\/db\/staging-acceptance-ux13-accounts\.sql/.test(x.text))
+  const seed = s.findIndex((x) => /-v mode=seed -v purpose="\$SUITE" -f scripts\/db\/staging-acceptance-ux13-accounts\.sql/.test(x.text))
   const run = s.findIndex((x) => /node e2e\/hosted\/sp-ux-002-v13\.hosted\.cjs/.test(x.text))
   const remove = s.findIndex((x, i) => i > run && /-v mode=remove -f scripts\/db\/staging-acceptance-accounts\.sql/.test(x.text))
   assert.ok(target >= 0 && check > target && seed > check && run > seed && remove > run, 'target, readiness, seed, run, then remove')
-  for (const i of [check, seed]) assert.match(s[i].text, /^ {8}if: inputs\.suite == 'ux13'$/m)
+  // The same readiness check and seed serve ux13 and pkga, each with its own readiness (-v purpose, the suite's name).
+  for (const i of [check, seed]) {
+    assert.match(s[i].text, /^ {8}if: inputs\.suite == 'ux13' \|\| inputs\.suite == 'pkga' \|\| inputs\.suite == 'pkgbf'$/m)
+    assert.match(s[i].text, /^ {10}SUITE: \$\{\{ inputs\.suite \}\}$/m)
+  }
   // The SP-ACT-001 seed and inputs never run for ux13 (its own seed refuses while other acceptance accounts exist).
   for (const x of s.filter((y) => /-v mode=seed -f scripts\/db\/staging-acceptance-accounts\.sql|id: inputs$/m.test(y.text))) {
     assert.match(x.text, /^ {8}if: inputs\.suite == 'browser' \|\| inputs\.suite == 'all'$/m)
@@ -192,10 +198,12 @@ test('the ux13 suite runs in the browser job: readiness checked, its accounts se
   assert.ok(s[seed].text.indexOf('-v mode=remove') < s[seed].text.indexOf('-v mode=seed'))
   // A refused readiness check fails the run, saying why, before anything is seeded.
   assert.match(s[check].text, /exit 1/)
-  assert.match(s[check].text, /Staging is not ready for the SP-UX-002 v1.3 acceptance/)
+  assert.match(s[check].text, /Staging is not ready for the \$SUITE acceptance/)
   // The one run step picks the script by suite, after the secret is masked.
   const r = s[run].text
-  assert.match(r, /if \[ "\$SUITE" = ux13 \]; then\n\s*node e2e\/hosted\/sp-ux-002-v13\.hosted\.cjs\n\s*else\n[\s\S]*node e2e\/hosted\/sp-act-001\.hosted\.cjs\n\s*fi/)
+  assert.match(r, /if \[ "\$SUITE" = ux13 \]; then\n\s*node e2e\/hosted\/sp-ux-002-v13\.hosted\.cjs\n\s*elif \[ "\$SUITE" = pkga \]; then\n\s*node e2e\/hosted\/sp-product-003-pkga\.hosted\.cjs\n\s*elif \[ "\$SUITE" = pkgbf \]; then\n\s*node e2e\/hosted\/sp-product-003-bf\.hosted\.cjs\n\s*else\n[\s\S]*node e2e\/hosted\/sp-act-001\.hosted\.cjs\n\s*fi/)
+  assert.ok(r.indexOf('::add-mask::') < r.indexOf('node e2e/hosted/sp-product-003-pkga'))
+  assert.ok(r.indexOf('::add-mask::') < r.indexOf('node e2e/hosted/sp-product-003-bf'))
   assert.ok(r.indexOf('::add-mask::') < r.indexOf('node e2e/hosted/sp-ux-002-v13'))
   assert.match(r, /SUITE: \$\{\{ inputs\.suite \}\}/)
   // The removal (always, unchanged) also fails the run if a v1.3 test post or feedback item is left.
@@ -204,6 +212,8 @@ test('the ux13 suite runs in the browser job: readiness checked, its accounts se
   assert.match(s[remove].text, /from ops\.feedback where body like '%\(Staging acceptance test data\.\)'/)
   // Only the browser job runs it; no other job and no new job.
   assert.equal((t.match(/sp-ux-002-v13\.hosted\.cjs/g) ?? []).length, 1)
+  assert.equal((t.match(/sp-product-003-pkga\.hosted\.cjs/g) ?? []).length, 1)
+  assert.equal((t.match(/sp-product-003-bf\.hosted\.cjs/g) ?? []).length, 1)
   // The ux13 SQL marks everything it makes as test data the removal finds.
   const sql = read(UX13_ACCOUNTS)
   assert.match(sql, /'acceptance-ux13-' \|\| p_what \|\| '@staging-acceptance\.invalid'/)
@@ -267,6 +277,87 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.doesNotMatch(noComments(read(WORKFLOW)), /UX13_RECOGNITION|RECOGNITION:/)
 })
 
+test('the ux13 accounts SQL has a pkga readiness: Package A applied and its switches on, the v1.3 readiness unchanged without it', () => {
+  const sql = read(UX13_ACCOUNTS)
+  assert.match(sql, /\\if :\{\?purpose\}\n\\else\n\s*\\set purpose 'ux13'\n\\endif/)
+  assert.match(sql, /raise exception 'refused: -v purpose must be ux13 \(the default\), pkga or pkgbf'/)
+  for (const sw of ['my_split_tabs', 'membership_interest', 'repost_mutes', 'creator_profiles']) assert.match(sql, new RegExp(`'${sw}'`))
+  assert.match(sql, /refused: not ready for the SP-PRODUCT-003 Package A hosted checks: /)
+  // The v1.3 readiness runs for ux13 only; both come before anything is made.
+  assert.match(sql, /if current_setting\('sa\.purpose'\) = 'ux13' then/)
+  assert.ok(sql.indexOf('refused: not ready for the SP-PRODUCT-003') < sql.indexOf('\\ir staging-acceptance/accounts-lib.sql'))
+})
+
+test('the pkga hosted script checks Package A at both viewports, reads the switches first, and screenshots every step', () => {
+  const h = read(PKGA_HOSTED)
+  const plan = JSON.parse(execFileSync(process.execPath, [join(root, PKGA_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
+  assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
+  assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
+  assert.deepEqual(Object.keys(plan.checks), ['A1', 'A2', 'A3', 'A4'])
+  assert.deepEqual(Object.keys(plan.steps), ['A1', 'A2', 'A3', 'A4'])
+  for (const n of Object.keys(plan.checks)) assert.match(h, new RegExp(`check\\('${n}', vp, page,`), `${n} is run`)
+  for (const name of Object.values(plan.steps).flat()) assert.match(h, new RegExp(`step\\(page, vp, (?:'${name}'|shot)\\)`), `${name} is captured`)
+  // Ready first: the three Package A switches as the app reads them; nothing else runs if any is off.
+  assert.match(h, /const PKGA_SWITCHES = \['my_split_tabs', 'membership_interest', 'repost_mutes'\]/)
+  assert.match(h, /const problems = await ready\(page\)\n\s*record\('ready', vp, problems\.length \? 'fail' : 'pass'/)
+  assert.match(h, /if \(problems\.length\) return false/)
+  // How to Earn shows the referral value the app reads as in force, and no money figure.
+  assert.match(h, /r\.url\(\)\.endsWith\('\/rest\/v1\/rpc\/app_earning_rules'\)/)
+  assert.match(h, /return rows\.length > 0 && referralOk && notEarn && noCash && !money/)
+  // The run leaves nothing of its own behind: the interest is withdrawn and the mute lifted, as the run's accounts.
+  assert.match(h, /name: 'Withdraw my interest'/)
+  assert.match(h, /reposts\(restored\) > 0/)
+  assert.match(h, /acceptance-ux13-established-\$\{vp\}@staging-acceptance\.invalid/)
+  // The founder-only panel is a SKIP with its reason, never a failure.
+  assert.match(h, /record\('founder-panel', 'both', 'skip', 'not covered by this run: /)
+  assert.match(h, /process\.exit\(failed \? 1 : 0\)/)
+  assert.ok(h.indexOf("process.argv.includes('--list')") < h.indexOf("need('STAGING_VERCEL_BYPASS_SECRET')"))
+  assert.ok(h.indexOf("process.argv.includes('--list')") < h.indexOf('fetch('))
+  assert.match(h, /const OUT = path\.resolve\(process\.env\.RESULTS_DIR \|\| 'e2e-hosted-results'\)/)
+  const writes = [...h.matchAll(/writeFileSync\((path\.join\([^)]*\))/g)].map((m) => m[1])
+  assert.deepEqual(writes, ["path.join(OUT, 'results.json')", "path.join(OUT, 'results.md')"])
+  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2, 'steps/ only (a step, or the error of a check)')
+  assert.match(h, /app_record_funnel_event'\)\) \{\n\s*return route\.fulfill/)
+})
+
+test('the ux13 accounts SQL has a pkgbf readiness: the five migrations applied and the member switches on; Grace comments only for it', () => {
+  const sql = read(UX13_ACCOUNTS)
+  for (const sw of ['reactions', 'conversations', 'activity_centre', 'pilot_split']) assert.match(sql, new RegExp(`'${sw}'`))
+  assert.match(sql, /refused: not ready for the SP-PRODUCT-003 Package B to F hosted checks: /)
+  assert.ok(sql.indexOf('refused: not ready for the SP-PRODUCT-003 Package B to F') < sql.indexOf('\\ir staging-acceptance/accounts-lib.sql'))
+  // The extra comment is made only for pkgbf, through the member's own comment function, and marked as test data.
+  assert.match(sql, /if current_setting\('sa\.purpose'\) = 'pkgbf' then\n\s*-- Grace comments on it[^\n]*\n\s*perform pg_temp\.sa_get\(clique, pg_catalog\.format\('select public\.app_add_comment\(/)
+  assert.match(sql, /\(Staging acceptance test data\.\)'\)\);\n\s*end if;/)
+})
+
+test('the pkgbf hosted script checks C to F at both viewports, reads the switches first, and screenshots every step', () => {
+  const h = read(PKGBF_HOSTED)
+  const plan = JSON.parse(execFileSync(process.execPath, [join(root, PKGBF_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
+  assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
+  assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
+  assert.deepEqual(Object.keys(plan.checks), ['C1', 'E1', 'D1', 'E2', 'F1'])
+  assert.deepEqual(Object.keys(plan.steps), Object.keys(plan.checks))
+  for (const n of Object.keys(plan.checks)) assert.match(h, new RegExp(`check\\('${n}', vp, page,`), `${n} is run`)
+  for (const name of Object.values(plan.steps).flat()) assert.match(h, new RegExp(`step\\(page, vp, '${name}'\\)`), `${name} is captured`)
+  assert.match(h, /const BF_SWITCHES = \['reactions', 'conversations', 'activity_centre', 'pilot_split'\]/)
+  assert.match(h, /const problems = await ready\(page\)\n\s*record\('ready', vp, problems\.length \? 'fail' : 'pass'/)
+  assert.match(h, /if \(problems\.length\) return false/)
+  assert.match(h, /acceptance-ux13-established-\$\{vp\}@staging-acceptance\.invalid/)
+  // The founder-only shadow engine is a SKIP with its reason, never a failure.
+  assert.match(h, /record\('shadow-engine', 'both', 'skip', 'not covered by this run: /)
+  assert.match(h, /process\.exit\(failed \? 1 : 0\)/)
+  assert.ok(h.indexOf("process.argv.includes('--list')") < h.indexOf("need('STAGING_VERCEL_BYPASS_SECRET')"))
+  assert.ok(h.indexOf("process.argv.includes('--list')") < h.indexOf('fetch('))
+  assert.match(h, /const OUT = path\.resolve\(process\.env\.RESULTS_DIR \|\| 'e2e-hosted-results'\)/)
+  const writes = [...h.matchAll(/writeFileSync\((path\.join\([^)]*\))/g)].map((m) => m[1])
+  assert.deepEqual(writes, ["path.join(OUT, 'results.json')", "path.join(OUT, 'results.md')"])
+  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2, 'steps/ only (a step, or the error of a check)')
+  assert.match(h, /app_record_funnel_event'\)\) \{\n\s*return route\.fulfill/)
+  // The bypass header goes to the approved host only, as in the other hosted scripts.
+  assert.match(h, /if \(url\.protocol === 'https:' && url\.host === STAGING_HOST\) \{/)
+  assert.match(h, /maxRedirects: 0/)
+})
+
 test('the visual comparison puts baseline and Staging side by side, locally, with no new dependency', () => {
   const c = read(UX13_COMPARE)
   for (const m of c.matchAll(/^import .* from '([^']+)'$/gm)) assert.match(m[1], /^node:/, `${m[1]} is not a built-in`)
@@ -314,7 +405,7 @@ test('the runner refuses a persisting script before anything connects, and the m
     }
     assert.ok(refused, 'a script that commits is refused')
     const listed = read('scripts/db/staging-acceptance/MANIFEST').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
-    assert.deepEqual(listed, ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql'])
+    assert.deepEqual(listed, ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', 'scripts/db/staging-acceptance/sp-product-003-bf.sql'])
     execFileSync(join(root, RUNNER), ['--check', ...listed], { cwd: root, stdio: 'pipe' })
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -332,14 +423,14 @@ test('nothing of the staging acceptance reaches member Production', () => {
     ...walk('supabase'),
   ]
   assert.ok(production.some((p) => p.endsWith('deploy-db-members-production.yml')))
-  for (const p of production) assert.doesNotMatch(read(p), /staging[-_]acceptance|STAGING_VERCEL_BYPASS_SECRET|sp-act-001\.hosted|sp-ux-002-v13\.hosted|ux13-visual-compare/i, `${p} mentions the staging acceptance`)
+  for (const p of production) assert.doesNotMatch(read(p), /staging[-_]acceptance|STAGING_VERCEL_BYPASS_SECRET|sp-act-001\.hosted|sp-ux-002-v13\.hosted|sp-product-003-pkga\.hosted|sp-product-003-bf\.hosted|ux13-visual-compare/i, `${p} mentions the staging acceptance`)
   // No other workflow runs it or reads its secret.
   for (const p of walk('.github/workflows')) {
     if (p.endsWith('staging-acceptance.yml')) continue
     assert.doesNotMatch(read(p), /staging-acceptance|STAGING_VERCEL_BYPASS_SECRET|e2e\/hosted/, `${p} runs the staging acceptance`)
   }
   // The SQL refuses member Production and any database whose founder is not the staging founder.
-  for (const f of ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', ACCOUNTS, UX13_ACCOUNTS]) {
+  for (const f of ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', 'scripts/db/staging-acceptance/sp-product-003-bf.sql', ACCOUNTS, UX13_ACCOUNTS]) {
     const s = read(f)
     assert.match(s, /to_regclass\('env_identity\.marker'\)/, f)
     assert.match(s, /\\getenv sa_founder STAGING_FOUNDER_ACCOUNT_ID/, f)

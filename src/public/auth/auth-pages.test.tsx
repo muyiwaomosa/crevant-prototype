@@ -694,9 +694,99 @@ describe('SP-ACT-001 Release 1: registration that can be recovered (R1.1 to R1.5
     window.localStorage.setItem('splitpost.confirmation-sent-at', String(Date.now() - 61_000))
     cleanup()
     renderAt(`/register/${CODE}`, client)
-    // A reload shows the form again with the address kept (this device only).
+    // A reload shows the form again with the address kept (this device only). IR-1: the name is never kept.
     expect(((await screen.findByLabelText('Email address')) as HTMLInputElement).value).toBe('new@example.test')
-    expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Ada N.')
+    expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('')
+    expect(JSON.parse(window.localStorage.getItem('splitpost.pending-signup')!)).toEqual({ email: 'new@example.test', at: expect.any(Number) })
+  })
+
+  describe('IR-1: a password never becomes a name', () => {
+    const PW = 'Synth3tic!Pass-IR1'
+    async function fill(client: Fake, { name, password }: { name: string; password: string }) {
+      renderAt(`/register/${CODE}`, client)
+      await screen.findByTestId('register-form')
+      fireEvent.change(screen.getByLabelText('Your name'), { target: { value: name } })
+      fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
+      fireEvent.click(screen.getByLabelText('I confirm that I am at least 18 years old and have reached the age of majority where I live.'))
+      fireEvent.click(screen.getByLabelText(/I have read and agree to the Terms of Service/))
+      fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    }
+
+    it('the name comes first, and every field says what it is', async () => {
+      renderAt(`/register/${CODE}`, makeClient())
+      const form = await screen.findByTestId('register-form')
+      const inputs = [...form.querySelectorAll('input:not([type=checkbox])')] as HTMLInputElement[]
+      expect(inputs.map((i) => [i.name, i.autocomplete])).toEqual([
+        ['name', 'name'],
+        ['email', 'email'],
+        ['password', 'new-password'],
+      ])
+      // The field after the password is never a text field a password manager could take for "confirm password".
+      const after = inputs[inputs.findIndex((i) => i.name === 'password') + 1]
+      expect(after).toBeUndefined()
+    })
+
+    it.each([
+      ['the password itself', PW],
+      ['the password in another case', PW.toUpperCase()],
+      ['the password with spaces and symbols moved', 'synth3tic pass ir1'],
+      ['the password inside a longer name', `Ada ${PW}`],
+      ['the password cut short by the 50 character limit', 'Xq7#mP2$vL9!nR4@kT8%wB3^zH6&cJ1*fD5(gS0)yU2-eA7+o'.slice(0, 50)],
+      ['a long passphrase cut short by the 50 character limit', 'correct horse battery staple and other long words t'.slice(0, 50)],
+    ])('a name holding %s is refused when the form is sent, cleared from the screen, and nothing is sent', async (_label, name) => {
+      const client = makeClient()
+      const password = _label.includes('passphrase')
+        ? 'correct horse battery staple and other long words that go on'
+        : _label.includes('cut short')
+          ? 'Xq7#mP2$vL9!nR4@kT8%wB3^zH6&cJ1*fD5(gS0)yU2-eA7+oQ9'
+          : PW
+      await fill(client, { name, password })
+      expect(await screen.findByText(/can’t include your password|looks like a password|doesn’t include your name/)).toBeTruthy()
+      expect(signUp(client)).not.toHaveBeenCalled()
+      expect((screen.getByLabelText('Your name') as HTMLInputElement).value === name).toBe(false)
+      expect(window.localStorage.getItem('splitpost.pending-signup')).toBeNull()
+    })
+
+    it('a name that looks like a generated password is refused even when it is not this password', async () => {
+      const client = makeClient()
+      await fill(client, { name: 'aB3dE5fG7hJ9kL', password: 'a-long-password-1' })
+      expect(await screen.findByText('That looks like a password, not a name. Enter your name as you’d like people to see it.')).toBeTruthy()
+      expect(signUp(client)).not.toHaveBeenCalled()
+    })
+
+    it('a password that holds the name is accepted (no extra password rules), and only the password parameter carries it', async () => {
+      const client = makeClient()
+      signUp(client).mockResolvedValue({ data: { user: { identities: [{ id: 'i' }] } }, error: null })
+      await fill(client, { name: 'Jonathan Okafor', password: 'jonathanokafor-2026' })
+      await waitFor(() => expect(signUp(client)).toHaveBeenCalledTimes(1))
+      const arg = signUp(client).mock.calls[0][0]
+      expect(arg.password).toBe('jonathanokafor-2026')
+      expect(JSON.stringify(arg.options)).not.toContain('jonathanokafor-2026')
+    })
+
+    it.each(['Mary_Jane', 'Anne&Robert', 'Ada Lovelace', "Siobhán O'Connor", 'Jean-Luc Picard', '李小龙', 'Nguyễn Văn An', 'محمد عبدالله', 'Ольга Петрова', 'Kate88', 'McDonald'])(
+      'an ordinary name (%s) goes through, with the password only where it belongs',
+      async (name) => {
+        const client = makeClient()
+        signUp(client).mockResolvedValue({ data: { user: { identities: [{ id: 'i' }] } }, error: null })
+        await fill(client, { name, password: PW })
+        await screen.findByTestId('register-sent')
+        const sent = signUp(client).mock.calls[0][0]
+        expect(sent.password).toBe(PW)
+        expect(sent.options.data.display_name).toBe(name)
+        expect(JSON.stringify(sent.options)).not.toContain(PW)
+        expect(window.localStorage.getItem('splitpost.pending-signup')).not.toContain(name)
+        expect(Object.values({ ...window.localStorage }).join(' ')).not.toContain(PW)
+      },
+    )
+
+    it('the server refusal for a password-like name is shown in the same words', async () => {
+      const client = makeClient()
+      signUp(client).mockResolvedValue({ data: {}, error: { status: 403, message: 'That looks like a password, not a name. Please enter your name as you would like people to see it.' } })
+      await fill(client, { name: 'Ada Lovelace', password: PW })
+      expect(await screen.findByText('That looks like a password, not a name. Enter your name as you’d like people to see it.')).toBeTruthy()
+    })
   })
 
   it('resend sends a sign-up link to the same address and gives the same reply whatever happens', async () => {

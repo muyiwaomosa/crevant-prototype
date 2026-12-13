@@ -12,7 +12,7 @@ import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
 import { BoostStatusPill, BoostStatusSection, toBoostView, type BoostView } from './boostStatus'
 import type { EarningStatus, LoyaltyAward, PointsActivityEntry } from './api/loyalty'
-import { POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_PILOT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, earningStatusLabel, howPointsSteps, pendingLine, todayFrom, type HowPointsStep } from './loyaltyCopy'
+import { POINTS_LEAD, POINTS_NO_ENGAGEMENT_LINE, POINTS_PILOT_LINE, POINTS_SIMULATED_LINE, POINTS_TITLE, REWARDS_RULES_HREF, REWARDS_RULES_LINK, earningStatusLabel, howPointsSteps, todayFrom, type HowPointsStep } from './loyaltyCopy'
 
 /**
  * Unified Connection and Rewards Progression (SP-GAM-002), member-facing.
@@ -121,6 +121,35 @@ export function prefersReducedMotion(): boolean {
 /** Background reconciliation only (delayed awards, other devices): never the primary path, which is the action's own confirmed award. */
 export const RECONCILE_MS = 60_000
 const FOCUS_THROTTLE_MS = 20_000
+
+/**
+ * The members area's one background refresh: `refresh` runs every 60 seconds while the page is visible, and when the
+ * member comes back to it (at most every 20 seconds). `last` holds when it last ran (refresh may set it itself; it is
+ * set here otherwise). Used by the Connection Score and the Activity Centre's bell (SP-PRODUCT-003 Package E).
+ */
+export function useBackgroundRefresh(refresh: () => unknown, last?: { current: number }) {
+  const own = useRef(0)
+  const at = last ?? own
+  useEffect(() => {
+    const run = () => {
+      if (!last) at.current = Date.now()
+      void refresh()
+    }
+    const again = () => {
+      if (document.visibilityState === 'visible' && Date.now() - at.current > FOCUS_THROTTLE_MS) run()
+    }
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - at.current >= RECONCILE_MS - 1000) run()
+    }, RECONCILE_MS)
+    document.addEventListener('visibilitychange', again)
+    window.addEventListener('focus', again)
+    return () => {
+      window.clearInterval(tick)
+      document.removeEventListener('visibilitychange', again)
+      window.removeEventListener('focus', again)
+    }
+  }, [refresh, last, at])
+}
 
 function savedSession(id: string | undefined): Partial<PointsState> | null {
   if (!id) return null
@@ -235,21 +264,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   }, [api, refresh])
   // Background reconciliation: points also move on other pages and devices, and some arrive later (a verified share,
   // an approved referral). Read again when the member comes back (at most every 20 seconds) and every 60 seconds while visible.
-  useEffect(() => {
-    const again = () => {
-      if (document.visibilityState === 'visible' && Date.now() - last.current > FOCUS_THROTTLE_MS) void refresh()
-    }
-    const tick = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && Date.now() - last.current >= RECONCILE_MS - 1000) void refresh()
-    }, RECONCILE_MS)
-    document.addEventListener('visibilitychange', again)
-    window.addEventListener('focus', again)
-    return () => {
-      window.clearInterval(tick)
-      document.removeEventListener('visibilitychange', again)
-      window.removeEventListener('focus', again)
-    }
-  }, [refresh])
+  useBackgroundRefresh(refresh, last)
   // "This session" survives a reload of the same tab (the balance itself is always the server's).
   useEffect(() => {
     if (!memberId) return
@@ -528,7 +543,7 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
           <span className="mt-0.5 block font-display text-title font-extrabold leading-none tabular-nums" data-testid="loyalty-balance" data-value={figure}>
             {fmt(shown)}
           </span>
-          {(status || account.pending > 0 || (ctx?.session ?? 0) > 0) && (
+          {(status || (ctx?.session ?? 0) > 0) && (
             <span className="mt-1.5 flex flex-wrap gap-1.5" data-testid="connection-chip-meta">
               {status && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-earning-status" data-status={account.earningStatus}>
@@ -537,11 +552,6 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
                 </span>
               )}
               {!paused && <SessionPill n={ctx?.session ?? 0} />}
-              {account.pending > 0 && (
-                <span className="inline-flex items-center rounded-full border border-dashed border-paper/60 px-2 py-px text-caption font-semibold text-paper/90" data-testid="loyalty-pending">
-                  {pendingLine(account.pending)}
-                </span>
-              )}
             </span>
           )}
         </span>
@@ -578,11 +588,6 @@ function LoyaltySheet({ account, open, onClose }: { account: LoyaltyAccount; ope
         {account.simulatedEarningsCents !== null && (
           <p className="m-0 text-caption text-sp-muted" data-testid="loyalty-sheet-simulated-note">
             Simulated earnings are a calculation, not money. Nothing is paid or owed, and they can't be redeemed.
-          </p>
-        )}
-        {account.pending > 0 && (
-          <p className="m-0 text-caption text-sp-ink" data-testid="loyalty-sheet-pending">
-            {pendingLine(account.pending)}. Pending points aren't in your balance yet; we'll tell you the outcome.
           </p>
         )}
         {status && (

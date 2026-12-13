@@ -464,4 +464,41 @@ begin
   raise notice 'PASS: ux13 s6: the records are closed to members and visitors, the audit is append-only, the server functions are server only; switched off again, nothing awards or reverses and issued points stay under Recognized';
 end $$;
 
+-- ===========================================================================
+-- 8. Check 082 (the legacy handover) with recognition awarded after the handover, as on Staging (run #98, Dec 12,
+--    2026): recognition entries are not legacy content awards, and a legacy content award or a recognition entry in
+--    any other shape still fails the check. Everything here is rolled back with the rest of this file.
+do $$
+begin
+  perform sim.retire_legacy_content('test', 'ux13 s6: the handover recorded with recognition already awarded');
+  perform pg_temp.ok((select count(*) from sim.points_ledger l, sim.legacy_handover h
+                      where l.action = 'feedback_recognition' and l.reverses is null and l.created_at >= h.retired_at) > 0,
+                     'recognition entries exist after the handover');
+end $$;
+\o
+\i supabase/tests/082_loyalty_legacy_handover.sql
+\o /dev/null
+savepoint legacy_after_handover;
+insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key)
+select pg_temp.u('02'), 'save', 1, false, 'recognized', r.rule_version, 'save:810-legacy-after-handover' from sim.reward_settings r where r.id;
+\set ON_ERROR_STOP off
+\i supabase/tests/082_loyalty_legacy_handover.sql
+\set ON_ERROR_STOP on
+rollback to savepoint legacy_after_handover;
+select pg_temp.ok(:'LAST_ERROR_MESSAGE' like '%a legacy content award or refusal was recorded after the handover%',
+                  'check 082 still fails on a legacy content award after the handover: ' || :'LAST_ERROR_MESSAGE');
+\set LAST_ERROR_MESSAGE ''
+savepoint forged_recognition;
+insert into sim.points_ledger (member_id, action, points, redeemable, status, rule_version, source_key)
+select pg_temp.u('02'), 'feedback_recognition', 50, true, 'recognized', r.rule_version, 'feedback-recognition:999999' from sim.reward_settings r where r.id;
+\set ON_ERROR_STOP off
+\i supabase/tests/082_loyalty_legacy_handover.sql
+\set ON_ERROR_STOP on
+rollback to savepoint forged_recognition;
+select pg_temp.ok(:'LAST_ERROR_MESSAGE' like '%a legacy content award or refusal was recorded after the handover%',
+                  'check 082 still fails on a recognition entry in any other shape (here redeemable): ' || :'LAST_ERROR_MESSAGE');
+\o
+do $$ begin raise notice 'PASS: ux13 s6: check 082 passes with recognition awarded after the legacy handover, and still fails on a legacy content award or a recognition entry in any other shape'; end $$;
+\o /dev/null
+
 rollback;

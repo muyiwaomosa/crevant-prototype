@@ -21,4 +21,9 @@ describe('profile suggestion from the registration name', () => {
     expect(suggestedProfile({})).toBeUndefined()
     expect(suggestedProfile(undefined)).toBeUndefined()
   })
+
+  it('IR-1: a registration name that looks like a password fills nothing and suggests no username', () => {
+    for (const name of ['Synth3tic!Pass-IR1', 'aB3dE5fG7hJ9kL', 'abcdef-ghijk1-lmnopq', 'Summer2024!']) expect(suggestedProfile({ display_name: name })).toBeUndefined()
+    for (const name of ['Ada Nwosu', "Siobhán O'Connor", 'Kate88']) expect(suggestedProfile({ display_name: name })?.displayName).toBe(name)
+  })
 })

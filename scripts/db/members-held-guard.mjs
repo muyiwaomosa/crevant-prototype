@@ -111,7 +111,28 @@ export const REVIEWED_REDEFINITION_USES = [
 // [value, released version, held version, reason]. Adding an entry is a reviewed change, like the list above.
 export const REVIEWED_VALUE_USES = [
   ['feedback_recognition', '20270126000000', '20270126400000', 'in 20270126000000 the word is the name of the feature switch it adds itself to ops.feature_switches (created off); 20270126400000 adds the same word as a point action to sim.point_rules. No released migration reads or writes a point rule or ledger entry with that action'],
+  ['feedback_recognition', '20270126900000', '20270126400000', 'in 20270126900000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270126900000 never reads or writes'],
+  ['feedback_recognition', '20270127100000', '20270126400000', 'in 20270127100000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127100000 never reads or writes'],
+  ['feedback_recognition', '20270127200000', '20270126400000', 'in 20270127200000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127200000 never reads or writes'],
+  ['feedback_recognition', '20270127300000', '20270126400000', 'in 20270127300000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127300000 never reads or writes'],
+  ['feedback_recognition', '20270127400000', '20270126400000', 'in 20270127400000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270127400000 never reads or writes'],
 ]
+
+// Uses of an object only a held migration creates (R2) inside one function's body that a later released migration
+// replaces, each reviewed and checked: the superseding migration is released in the same set, is the newest migration
+// that defines the function, and uses the object only behind an existence guard; outside that function's body the
+// released migration does not use the object at all. Applying the set in order, member Production never keeps the
+// unguarded body, and the features that read it stay off until the set is applied. Each entry:
+// [object, released version, held version, function, superseding version, reason]. Adding an entry is a reviewed
+// change, like the lists above.
+export const REVIEWED_SUPERSEDED_USES = [
+  ['sim.video_attention_policy', '20270126900000', '20270126800000', 'public.app_earning_rules', '20270127600000', 'Package A reads the PTS-2 video playback limit in app_earning_rules; 20270127600000, released with it, replaces the function to read the limit only when PTS-2 exists (null without it) and leaves every other value the same'],
+]
+
+// The code without the body of one function (every "create [or replace] function <fn>(" and the dollar-quoted body after it).
+export function withoutFunctionBody(code, fn) {
+  return code.replace(new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+${esc(fn)}\\s*\\([\\s\\S]*?\\$([a-z_]*)\\$[\\s\\S]*?\\$\\1\\$`, 'g'), ' ')
+}
 
 // The code that can use an object: lower case, without comments of either kind (-- and COMMENT ON ... IS '...').
 const usesCode = (sql) => stripComments(sql).toLowerCase().replace(/\bcomment\s+on\s+[^;']*?\s+is\s+'(?:[^']|'')*'\s*;/g, '')
@@ -163,11 +184,23 @@ function lists(root) {
   return { held, independent }
 }
 
+// Why a reviewed superseded use does not hold (a string), or null when it does.
+function supersededProblem({ code, n, v, fn, sv, independent, sqlOf, fp, files }) {
+  if (!independent.includes(sv)) return `${sv} is not released in the same set`
+  if (!(sv > v)) return `${sv} is not newer than ${v}`
+  if (unguardedUse(withoutFunctionBody(code, fn), n)) return `${v} uses ${n} outside ${fn}`
+  const newest = files.map((f) => f.slice(0, 14)).filter((x) => fp.get(x).creates.has(fn) || fp.get(x).replaces.has(fn)).pop()
+  if (newest !== sv) return `the newest migration defining ${fn} is ${newest}, not ${sv}`
+  const scode = usesCode(sqlOf.get(sv))
+  if (unguardedUse(scode, n)) return `${sv} uses ${n} with no existence guard`
+  return null
+}
+
 /**
  * Every hold rule problem in the repository (or copy) at root, as strings; [] when none.
  * Uses root/scripts/db/members-subset.sh for the validated held and independent lists.
  */
-export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES, reviewedValues = REVIEWED_VALUE_USES } = {}) {
+export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES, reviewedValues = REVIEWED_VALUE_USES, reviewedSuperseded = REVIEWED_SUPERSEDED_USES } = {}) {
   const { held, independent } = lists(root)
   const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()
   const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
@@ -192,7 +225,16 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES,
       for (const n of hf.creates) {
         if (!n.includes('.') || baseNames.has(n) || mine.creates.has(n)) continue
         const u = unguardedUse(code, n)
-        if (u) problems.push(`R2 ${v} uses ${n}${u === 'pieces' ? ' (assembled from pieces)' : ''} with no existence guard, which only the held ${h} creates`)
+        if (!u) continue
+        const sup = reviewedSuperseded.find(([obj, uv, hv]) => obj === n && uv === v && hv === h)
+        if (sup) {
+          const [, , , fn, sv] = sup
+          const why = supersededProblem({ code, n, v, fn, sv, independent, sqlOf, fp, files })
+          if (!why) continue
+          problems.push(`R2 ${v} uses ${n} with no existence guard, which only the held ${h} creates, and the reviewed superseding entry does not hold: ${why}`)
+          continue
+        }
+        problems.push(`R2 ${v} uses ${n}${u === 'pieces' ? ' (assembled from pieces)' : ''} with no existence guard, which only the held ${h} creates`)
       }
       for (const s of hf.schemas) {
         if (baseNames.has(s) || mine.schemas.has(s)) continue

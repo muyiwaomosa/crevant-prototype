@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BellOff, HandHeart, ShieldCheck, Sparkles, Users } from 'lucide-react'
 import { Card, EmptyState, Modal, PageHeader, buttonClass } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
-import { SUPPORT_CHOICES, type Audience, type FollowedCreator, type Relationship, type SupportChoice } from './api'
+import { MEMBERSHIP_MAX_DOLLARS, MEMBERSHIP_PRESETS, SUPPORT_CHOICES, supportAmount, supportLabel, type Audience, type FollowedCreator, type Relationship, type SupportChoice, type SupportInterestStep } from './api'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
 import { useIsOfficial } from './officialContext'
+import { useFeatures } from './onboarding'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 
 /**
@@ -19,7 +20,6 @@ import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 /** A followed creator, with the relationship details when the database has them. */
 type Row = FollowedCreator & Partial<Pick<Relationship, 'activeSupporter' | 'muted' | 'supportChoice'>>
 
-export const SUPPORT_LABEL: Record<SupportChoice, string> = Object.fromEntries(SUPPORT_CHOICES.map((c) => [c.value, c.label])) as Record<SupportChoice, string>
 
 /** Relationship management: your Clique and everyone you follow, with mute. */
 export function CliquePage() {
@@ -273,10 +273,73 @@ function RelationshipRow({
 // ---------------------------------------------------------------------------
 // Support Intent: the labelled button and the non-binding sheet.
 
+/**
+ * SP-PRODUCT-003 v3.1 Package A (repost_mutes on): "Mute reposts" on a member's profile menu. Their reposts then
+ * introduce nothing on the member's Home; their own posts, the follow and the Clique are unaffected. Unmuting is always
+ * offered once muted, even if the switch is later turned off. Nothing shows before the database has it.
+ */
+export function RepostMuteButton({ member }: { member: { id: string; displayName: string } }) {
+  const api = useAppApi()
+  const on = useFeatures().repostMutes === true
+  const [muted, setMuted] = useState<boolean | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    let live = true
+    if (!api.repostsMuted) {
+      setMuted(null)
+      return
+    }
+    api.repostsMuted(member.id).then(
+      (m) => live && setMuted(m),
+      () => live && setMuted(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, member.id])
+  if (muted === undefined || muted === null || (!on && !muted)) return null
+  const first = member.displayName.split(/\s+/)[0] || member.displayName
+  async function toggle() {
+    setBusy(true)
+    setError(null)
+    try {
+      if (muted) {
+        await api.unmuteReposts?.(member.id)
+        setMuted(false)
+        setNote(`${first}'s reposts can show on your Home again.`)
+      } else {
+        await api.muteReposts?.(member.id)
+        setMuted(true)
+        setNote(`You won't see ${first}'s reposts on Home. Their own posts still show.`)
+      }
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="grid gap-1">
+      <button type="button" disabled={busy} onClick={() => void toggle()} className={buttonClass('ghost', 'sm')} data-testid="repost-mute-button">
+        {muted ? 'Unmute reposts' : 'Mute reposts'}
+        <span className="sr-only">{` from ${member.displayName}`}</span>
+      </button>
+      <div aria-live="polite" className="text-caption text-ink-600" data-testid="repost-mute-note">
+        {note}
+      </div>
+      {error !== null && <ErrorNote error={error} />}
+    </div>
+  )
+}
+
 export function SupportButton({ creator, size = 'md' }: { creator: { id: string; displayName: string }; size?: 'sm' | 'md' }) {
   const api = useAppApi()
   // Never for the official Splitpost account: no Support Intent (refused by the server too).
   const official = useIsOfficial(creator.id)
+  // SP-PRODUCT-003 v3.1 Package A: the membership interest options while membership_interest is on.
+  const membership = useFeatures().membershipInterest === true
   const [open, setOpen] = useState(false)
   // undefined: not available on this database (the button is hidden).
   const [current, setCurrent] = useState<SupportChoice | null | undefined>(undefined)
@@ -296,9 +359,13 @@ export function SupportButton({ creator, size = 'md' }: { creator: { id: string;
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={buttonClass('secondary', size)} data-testid="support-button">
         <HandHeart className="h-4 w-4 text-brand-700" aria-hidden="true" /> Support
-        <span className="sr-only">{` ${creator.displayName}${current ? ` (you said ${SUPPORT_LABEL[current]})` : ''}`}</span>
+        <span className="sr-only">{` ${creator.displayName}${current ? ` (you said ${supportLabel(current)})` : ''}`}</span>
       </button>
-      <SupportSheet open={open} creator={creator} current={current} onClose={() => setOpen(false)} onSaved={setCurrent} />
+      {membership ? (
+        <MembershipInterestSheet open={open} creator={creator} current={current} onClose={() => setOpen(false)} onSaved={setCurrent} />
+      ) : (
+        <SupportSheet open={open} creator={creator} current={current} onClose={() => setOpen(false)} onSaved={setCurrent} />
+      )}
     </>
   )
 }
@@ -339,7 +406,7 @@ function SupportSheet({
     try {
       await api.recordSupportIntent(creator.id, next)
       onSaved(next === 'withdrawn' ? null : next)
-      setSaved(next === 'withdrawn' ? 'Your support intent was withdrawn.' : `Recorded: ${SUPPORT_LABEL[next]}. Thank you for telling ${first}.`)
+      setSaved(next === 'withdrawn' ? 'Your support intent was withdrawn.' : `Recorded: ${supportLabel(next)}. Thank you for telling ${first}.`)
     } catch (e) {
       setError(e)
     } finally {
@@ -390,6 +457,215 @@ function SupportSheet({
             </button>
           )}
           <button type="button" onClick={onClose} className={buttonClass('ghost', 'sm')}>
+            {saved ? 'Done' : 'Not now'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/**
+ * SP-PRODUCT-003 v3.1 Package A (membership_interest on): $5, $10, $15, $25 or a custom whole-dollar amount a month, or
+ * not sure yet, then a confirmation step. Still a non-binding Support Intent: nothing is charged, no payment is taken
+ * and nothing here is a subscription. Each step is counted (opened, amount_selected, confirmed, cancelled), never
+ * the amount itself.
+ */
+function MembershipInterestSheet({
+  open,
+  creator,
+  current,
+  onClose,
+  onSaved,
+}: {
+  open: boolean
+  creator: { id: string; displayName: string }
+  current: SupportChoice | null
+  onClose: () => void
+  onSaved: (c: SupportChoice | null) => void
+}) {
+  const api = useAppApi()
+  const presetOf = (c: SupportChoice | null) => {
+    const n = supportAmount(c)
+    return n !== null && (MEMBERSHIP_PRESETS as readonly number[]).includes(n) ? c : c === 'not_sure' ? 'not_sure' : c ? 'custom' : null
+  }
+  const [pick, setPick] = useState<string | null>(presetOf(current))
+  const [custom, setCustom] = useState<string>(() => {
+    const n = supportAmount(current)
+    return n !== null && !(MEMBERSHIP_PRESETS as readonly number[]).includes(n) ? String(n) : ''
+  })
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const selectedOnce = useRef(false)
+  const done = useRef(false)
+  const groupId = useId()
+  const customId = useId()
+  const step = (s: SupportInterestStep) => void api.recordSupportInterestStep?.(creator.id, s)
+  useEffect(() => {
+    if (open) {
+      setPick(presetOf(current))
+      setConfirming(false)
+      setError(null)
+      setSaved(null)
+      selectedOnce.current = false
+      done.current = false
+      step('opened')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  const first = creator.displayName.split(/\s+/)[0] || creator.displayName
+  const customDollars = /^[1-9][0-9]{0,2}$/.test(custom.trim()) ? Number(custom.trim()) : null
+  const customValid = customDollars !== null && customDollars <= MEMBERSHIP_MAX_DOLLARS
+  const choice: SupportChoice | null =
+    pick === 'custom' ? (customValid ? (`usd_${customDollars}` as SupportChoice) : null) : (pick as SupportChoice | null)
+  function choose(v: string) {
+    setPick(v)
+    setSaved(null)
+    if (!selectedOnce.current) {
+      selectedOnce.current = true
+      step('amount_selected')
+    }
+  }
+  function close() {
+    if (!done.current) step('cancelled')
+    onClose()
+  }
+  async function save(next: SupportChoice | 'withdrawn') {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.recordSupportIntent(creator.id, next)
+      if (next !== 'withdrawn') step('confirmed')
+      done.current = true
+      onSaved(next === 'withdrawn' ? null : next)
+      setConfirming(false)
+      setSaved(
+        next === 'withdrawn'
+          ? 'Your membership interest was withdrawn.'
+          : next === 'not_sure'
+            ? `Recorded: not sure yet. Thank you for telling ${first}.`
+            : `Recorded: interested in ${supportLabel(next)}. Thank you for telling ${first}.`,
+      )
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const options: Array<{ value: string; label: string }> = [
+    ...MEMBERSHIP_PRESETS.map((n) => ({ value: `usd_${n}`, label: `$${n} a month` })),
+    { value: 'custom', label: 'Another amount' },
+    { value: 'not_sure', label: 'Not sure yet' },
+  ]
+  return (
+    <Modal open={open} onClose={close} title={`Would you join ${first}'s membership?`}>
+      <div className="space-y-4" data-testid="membership-interest-sheet">
+        {!confirming ? (
+          <>
+            <p className="text-body text-ink-700" id={groupId}>
+              If {first} offered a monthly membership, how much would you be willing to pay?
+            </p>
+            <div role="radiogroup" aria-labelledby={groupId} className="grid grid-cols-2 gap-2">
+              {options.map((c) => (
+                <label
+                  key={c.value}
+                  className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-body font-semibold ${
+                    pick === c.value ? 'border-brand-600 text-brand-700 ring-1 ring-brand-600' : 'border-ink-200 text-ink-900'
+                  }`}
+                  data-testid={`membership-option-${c.value}`}
+                >
+                  <input
+                    type="radio"
+                    name={`membership-${creator.id}`}
+                    value={c.value}
+                    checked={pick === c.value}
+                    onChange={() => choose(c.value)}
+                    className="h-4 w-4 accent-brand-600"
+                  />
+                  {c.label}
+                </label>
+              ))}
+            </div>
+            {pick === 'custom' && (
+              <div className="grid gap-1">
+                <label htmlFor={customId} className="text-meta font-semibold text-ink-900">
+                  Monthly amount in whole dollars
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-body font-bold text-ink-700" aria-hidden="true">
+                    $
+                  </span>
+                  <input
+                    id={customId}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={custom}
+                    onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                    className="w-28 rounded-xl border border-ink-200 px-3 py-2 text-body tabular-nums"
+                    data-testid="membership-custom-amount"
+                    aria-describedby={`${customId}-hint`}
+                  />
+                </div>
+                <p id={`${customId}-hint`} className={`text-caption ${custom && !customValid ? 'text-red-700' : 'text-ink-500'}`}>
+                  {custom && !customValid ? `Enter a whole-dollar amount from $1 to $${MEMBERSHIP_MAX_DOLLARS}.` : `From $1 to $${MEMBERSHIP_MAX_DOLLARS}.`}
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="grid gap-2 rounded-2xl border border-ink-200 px-4 py-3" data-testid="membership-confirm">
+            <p className="text-body font-semibold text-ink-900">
+              {choice === 'not_sure'
+                ? `You're telling ${first} you might join, but you're not sure how much yet.`
+                : `You're telling ${first} you'd be interested in a ${supportLabel(choice as SupportChoice)} membership.`}
+            </p>
+            <p className="text-sm text-ink-700">You can change or withdraw this at any time.</p>
+          </div>
+        )}
+        <p className="flex items-start gap-2 rounded-2xl bg-sp-secondary-tint px-4 py-3 text-body text-sp-secondary-text" data-testid="membership-disclosure">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            <strong>Interest only.</strong> Memberships aren't available yet. Nothing is charged, now or later, and this isn't a subscription. It
+            helps {first} and Splitpost understand what members would value.
+          </span>
+        </p>
+        <div aria-live="polite">{saved && <Message tone="success">{saved}</Message>}</div>
+        {error !== null && <ErrorNote error={error} />}
+        <div className="flex flex-col gap-2">
+          {!confirming ? (
+            <button
+              type="button"
+              disabled={busy || !choice}
+              onClick={() => setConfirming(true)}
+              className={buttonClass('primary', 'lg')}
+              data-testid="membership-continue"
+            >
+              Continue
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={busy || !choice}
+                onClick={() => choice && save(choice)}
+                className={buttonClass('primary', 'lg')}
+                data-testid="membership-confirm-button"
+              >
+                {busy ? 'Saving…' : 'Confirm my interest'}
+              </button>
+              <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={buttonClass('ghost', 'sm')}>
+                Back
+              </button>
+            </>
+          )}
+          {current && !confirming && (
+            <button type="button" disabled={busy} onClick={() => save('withdrawn')} className={buttonClass('ghost', 'sm')}>
+              Withdraw my interest
+            </button>
+          )}
+          <button type="button" onClick={close} className={buttonClass('ghost', 'sm')}>
             {saved ? 'Done' : 'Not now'}
           </button>
         </div>

@@ -13,6 +13,12 @@ import { createCompletionTracker, pageVisible, type CompletionTracker } from './
  * ever said is its own result (`onAward`). Playback reports are not proof
  * that anyone watched, and nothing here claims they are.
  *
+ * Counting starts only once the server has opened the session (PTS-2): the
+ * server measures real time from the session's start, so playback before its
+ * answer (a slow connection) is never counted against it. Each part carries the
+ * playback speed, and the server checks attention time (the part divided by
+ * its speed) against real time, so 1.25x to 2x is ordinary viewing.
+ *
  * Before the functions exist (null), nothing is tracked or sent.
  *
  * After the legacy handover (20270116000000, legacyRetired) the playback is
@@ -55,7 +61,14 @@ export function useVideoCompletion(
   const feed = useCallback(() => {
     const v = ref.current
     if (!v) return
-    tracker.current.onTime(v.currentTime * 1000, { playing: !v.paused && !v.ended, visible: pageVisible(), seeking: v.seeking })
+    // Nothing counts until the session is open (the server's clock starts there).
+    const open = typeof session.current === 'string' && session.current !== 'starting'
+    tracker.current.onTime(v.currentTime * 1000, {
+      playing: open && !v.paused && !v.ended,
+      visible: pageVisible(),
+      seeking: v.seeking,
+      rate: v.playbackRate,
+    })
   }, [ref])
 
   const report = useCallback(
@@ -101,6 +114,8 @@ export function useVideoCompletion(
       (s) => {
         session.current = s && s.eligible ? s.session : null
         lastReport.current = Date.now()
+        // Counting starts here, from where the video is now.
+        feed()
       },
       () => {
         // Rate limited or unavailable: try again on a later play.

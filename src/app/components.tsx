@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
-import { Card, Chip, buttonClass, useToast, type AvatarRing } from '../components/ui'
+import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { AppApiError, LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
@@ -24,6 +24,7 @@ import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
+import { PostReactionLines } from './reactions'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -437,6 +438,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         )}
         {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
         <LoyaltyCardLine post={post} />
+        {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
+        <PostReactionLines post={post} />
         {confirming && (
           <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">
             <span className="text-meta font-semibold text-ink-900">Delete this post? This can't be undone.</span>
@@ -642,6 +645,8 @@ export function OverflowMenu({
   useEffect(() => {
     if (!open) return
     const close = (e: MouseEvent | KeyboardEvent) => {
+      // A sheet opened from the menu is drawn in its own layer: a tap or Escape there is the sheet's, not an outside one.
+      if (isInSheet(e.target)) return
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('mousedown', close)

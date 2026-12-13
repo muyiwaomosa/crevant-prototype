@@ -16,7 +16,7 @@ import { WelcomeBackLine } from './education'
 import { TourReplayRow } from './tour'
 import { CoverAppearanceField, MemberCover, OwnCoverButton } from './covers'
 import { WelcomeScreens } from './welcomeScreens'
-import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, OverflowMenu, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
+import { ErrorNote, MemberAvatar, MemberAvatarLink, MemberLink, MemberUsername, PostItem, profilePath, RelationshipButtons, TextComposer, When, useLoad } from './components'
 
 import { isActivityReason } from './discoverSearch'
 import { useViewsSent } from './ViewTracker'
@@ -31,8 +31,10 @@ import { PostComposer, usePhotosEnabled } from './media'
 import { useUx13Discover } from './discover13'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
-import { SupportButton } from './relationships'
+import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
+import { OriginalCard, ReactionSettingPanel, useForgetReaction, useTakeOriginal } from './reactions'
+import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
 import { useFeedbackAccess } from './feedback'
@@ -687,20 +689,62 @@ export function ComposePage() {
   const toast = useToast()
   // SP-UX-002 v1.3 S4: the universal composer carries its own note on limits (baseline m05).
   const universal = useFeaturesState()?.ux13ThreeTopics === true
+  // SP-PRODUCT-003 Package C: Create with ?take=<post id> (while reactions is on) publishes a take on that post.
+  const take = useTakeOriginal()
+  const forget = useForgetReaction()
+  // SP-PRODUCT-003 Package D: ?comment=<id> as well shares that comment of the post as the take.
+  const shared = useSharedComment(take.id)
+  if (take.id && (take.loading || take.refusal || !take.original || shared.loading || (shared.id && !shared.comment))) {
+    return (
+      <Card className="p-4 sm:p-5" data-testid="take-unavailable">
+        {take.loading || shared.loading ? (
+          <p className="text-meta text-sp-muted">Loading the post…</p>
+        ) : (
+          <>
+            {take.original && <OriginalCard original={take.original} />}
+            <p className="mt-3 text-body text-ink-700">{take.refusal ?? (take.original ? "This comment isn't available." : "This post isn't available.")}</p>
+            <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('secondary', 'sm'), 'mt-3 h-11')}>
+              Go back
+            </button>
+          </>
+        )}
+      </Card>
+    )
+  }
+  const reactionTo = take.id && take.original ? take.original.id : undefined
+  const reactionComment = reactionTo && shared.comment ? shared.comment.id : undefined
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
       <Card className="p-4 sm:p-5">
+        {take.original && (
+          <div className="mb-3 grid gap-1.5" data-testid="take-original">
+            {shared.comment ? (
+              <>
+                <p className="text-meta font-semibold text-ink-700">Your take on {shared.comment.author.displayName}'s comment</p>
+                <CommentQuote author={shared.comment.author} body={shared.comment.body} createdAt={shared.comment.createdAt} />
+                <p className="text-caption text-sp-muted">On {take.original.author.displayName}'s post:</p>
+              </>
+            ) : (
+              <p className="text-meta font-semibold text-ink-700">Your take on {take.original.author.displayName}'s post</p>
+            )}
+            <OriginalCard original={take.original} linked={false} />
+            <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
+          </div>
+        )}
         <PostComposer
           variant="full"
-          label="Write a post"
-          placeholder="What's on your mind?"
+          label={reactionTo ? 'Write your take' : 'Write a post'}
+          placeholder={reactionTo ? 'What do you want to add?' : "What's on your mind?"}
           rows={6}
+          reactionTo={reactionTo}
+          reactionComment={reactionComment}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server
           // confirms the post, Create closes as before (UX-46).
           background={{
             onLive: (id) => {
+              if (reactionTo) forget(reactionTo)
               // Home replaces the composer in history, so Back never reopens it; the new post is one tap away in the toast.
               navigate('/app', { replace: true })
               toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View post', onClick: () => navigate(`/app/post/${id}`) } })
@@ -767,19 +811,26 @@ function MemberProfile({ username }: { username: string }) {
   })
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params, setParams] = useSearchParams()
-  const [localTab, setLocalTab] = useState<'posts' | 'shared'>(['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts')
+  // ?tab=saved opens Saved, only on your own profile (a visitor's address with it shows Posts).
+  const tabFrom = (v: string | null): ProfileTab => (v === 'saved' ? 'saved' : ['reposts', 'shared'].includes(v ?? '') ? 'shared' : 'posts')
+  const [localTab, setLocalTab] = useState<ProfileTab>(tabFrom(params.get('tab')))
   // SP-UX-002 v1.3 (ux13_navigation): the tab lives in the address (a new entry), so Back and a reload keep it.
-  const urlTab: 'posts' | 'shared' = ['reposts', 'shared'].includes(params.get('tab') ?? '') ? 'shared' : 'posts'
-  const tab = navigation ? urlTab : localTab
-  const setTab = (t: 'posts' | 'shared') => {
+  const urlTab = tabFrom(params.get('tab'))
+  const setTab = (t: ProfileTab) => {
     if (!navigation) return setLocalTab(t)
     if (t === urlTab) return
     const next = new URLSearchParams(params)
     if (t === 'shared') next.set('tab', 'reposts')
+    else if (t === 'saved') next.set('tab', 'saved')
     else next.delete('tab')
     setParams(next)
   }
   const sharedTab = !!m && (m.isMe || visitorReposts) && Array.isArray(shares.data)
+  // Saved (founder, Dec 11): the owner's saved posts as a tab beside Reposts, never on anyone else's profile.
+  const savedTab = !!m && m.isMe
+  const profileTabs: ProfileTab[] = ['posts', ...(sharedTab ? (['shared'] as ProfileTab[]) : []), ...(savedTab ? (['saved'] as ProfileTab[]) : [])]
+  const wanted = navigation ? urlTab : localTab
+  const tab: ProfileTab = profileTabs.includes(wanted) ? wanted : 'posts'
   // Arriving from "See posts" (…#posts): bring the posts into view once they load.
   const postsReady = posts.data !== undefined && m !== undefined && m !== null
   useEffect(() => {
@@ -819,9 +870,9 @@ function MemberProfile({ username }: { username: string }) {
   return (
     <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
       <ProfileHeader member={m} onChange={member.reload} details={details.data} website={website.data} />
-      {sharedTab ? (
+      {profileTabs.length > 1 ? (
         <div className="mt-2">
-          <ProfileTabs value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
+          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
           <section
             id="posts"
             role="tabpanel"
@@ -842,6 +893,18 @@ function MemberProfile({ username }: { username: string }) {
           >
             {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} />}
           </section>
+          {savedTab && (
+            <section
+              id="saved"
+              role="tabpanel"
+              aria-labelledby="profile-tab-saved"
+              hidden={tab !== 'saved'}
+              className="mt-3 scroll-mt-20"
+              data-testid="profile-saved"
+            >
+              {tab === 'saved' && <SavedList />}
+            </section>
+          )}
         </div>
       ) : (
         <section aria-labelledby="posts" data-testid="profile-posts">
@@ -862,12 +925,15 @@ const TAB =
   'relative -mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-4 font-display text-body font-bold transition-colors duration-150 ease-out'
 const TAB_ACTIVE = 'border-brand-600! text-sp-identity-ink'
 
-/** Posts and Reposts (your own profile; others' while profile_reposts is on): a real tab list (arrow keys move between the two). */
-function ProfileTabs({ value, onChange, label }: { value: 'posts' | 'shared'; onChange: (t: 'posts' | 'shared') => void; label: string }) {
-  const tabs: Array<['posts' | 'shared', string]> = [
-    ['posts', 'Posts'],
-    ['shared', 'Reposts'],
-  ]
+type ProfileTab = 'posts' | 'shared' | 'saved'
+const PROFILE_TAB_LABELS: Record<ProfileTab, string> = { posts: 'Posts', shared: 'Reposts', saved: 'Saved' }
+
+/**
+ * Posts | Reposts | Saved: Reposts on your own profile (others' while profile_reposts is on), Saved on your own
+ * profile only. A real tab list (arrow keys move between the tabs).
+ */
+function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]; value: ProfileTab; onChange: (t: ProfileTab) => void; label: string }) {
+  const tabs = ids.map((id) => [id, PROFILE_TAB_LABELS[id]] as const)
   return (
     <div role="tablist" aria-label={label} className="flex border-b border-hairline" data-testid="profile-tabs">
       {tabs.map(([id, label], i) => (
@@ -949,6 +1015,39 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
   )
 }
 
+/**
+ * Your saved posts in the Saved tab of your own profile (founder, Dec 11: moved from the profile's menu). The same
+ * list as /app/saved: app_saved_posts answers only for the signed-in member, newest saved first; unsaving works as
+ * everywhere else.
+ */
+function SavedList() {
+  const api = useAppApi()
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  return (
+    <div className="space-y-3">
+      <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
+        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+        Only you can see this
+      </p>
+      {saved.loading && saved.data === undefined && <TilesSkeleton />}
+      {saved.error !== null && <ErrorNote error={saved.error} />}
+      {saved.data === null && <Message tone="info">Saving posts isn't available yet.</Message>}
+      {saved.data && saved.data.length === 0 && (
+        <div className={clsx(cardClass, 'px-6 py-9 text-center')} data-testid="profile-saved-empty">
+          <p className="text-meta leading-relaxed text-ink-600">You haven't saved any posts yet.</p>
+        </div>
+      )}
+      {saved.data && saved.data.length > 0 && (
+        <PostList
+          posts={saved.data}
+          loadOlder={async (before) => (await api.savedPosts(before)) ?? []}
+          onDeleted={(id) => saved.setData((d) => d?.filter((p) => p.id !== id))}
+        />
+      )}
+    </div>
+  )
+}
+
 /** The profile while it loads: the same identity block, so nothing moves when it arrives. */
 function ProfileSkeleton() {
   const { layout } = useUx13()
@@ -1002,8 +1101,6 @@ function profileCounts(member: Member, ux13Layout = false): Array<[string, numbe
  * ux13_layout (FA-01): no owner panel and no "Add profile picture" button;
  * Edit profile and an owner-only menu (Saved posts) beside the picture.
  */
-/** An item of the owner-only profile menu (FA-01), as the post menus' items. */
-const ownerMenuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
 
 function ProfileHeader({
   member,
@@ -1073,7 +1170,7 @@ function ProfileHeader({
           // AC-3.4-2 (m04, d04): Edit profile, an outline button, beside the picture.
           <div className="flex items-end justify-between gap-2.5">
             {picture}
-            {/* FA-01 (founder acceptance, Dec 10): Edit profile, then a quiet owner-only menu with Saved posts. */}
+            {/* FA-01 (founder acceptance, Dec 10): Edit profile. Saved posts moved to the Saved tab (founder, Dec 11). */}
             <div className="mb-1.5 flex items-center gap-1">
               <Link
                 to="/app/profile?edit=1"
@@ -1082,11 +1179,6 @@ function ProfileHeader({
               >
                 Edit profile
               </Link>
-              <OverflowMenu label="More options for your profile" placement="below">
-                <Link to="/app/saved" className={ownerMenuItemClass} data-testid="profile-owner-saved">
-                  <Bookmark className="size-4" aria-hidden="true" /> Saved posts
-                </Link>
-              </OverflowMenu>
             </div>
           </div>
         ) : (
@@ -1272,6 +1364,8 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
         <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-white p-2 text-left shadow-lg ring-1 ring-ink-100" data-testid="profile-more">
           {/* Support Intent (non-binding) moved here from the action row, which holds Follow, Join Clique and Share only (directive D). */}
           <SupportButton creator={member} size="sm" />
+          {/* SP-PRODUCT-003 v3.1 Package A: Mute reposts, while repost_mutes is on. */}
+          <RepostMuteButton member={member} />
           <ReportButton target="profile" targetId={member.id} name={member.displayName} />
           <BlockButton memberId={member.id} name={member.displayName} onBlocked={() => void onChange()} />
         </div>
@@ -1318,7 +1412,9 @@ export function PostPage() {
   const back = useBack(fromDiscover ? '/app/discover' : '/app')
   const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
   const post = useLoad(() => api.post(id), [api, id])
-  const comments = useLoad(() => api.comments(id), [api, id])
+  // SP-PRODUCT-003 Package D: while conversations are on, the threaded conversation replaces the flat list.
+  const threaded = useConversationsOn()
+  const comments = useLoad(() => (threaded ? Promise.resolve([]) : api.comments(id)), [api, id, threaded])
   // Opening a post is qualifying consumption for intelligence (best effort, never a reward).
   useEffect(() => {
     if (id) void api.noteOpen(id).catch(() => undefined)
@@ -1364,6 +1460,8 @@ export function PostPage() {
       )}
       <PostItem post={p} linkToPost={false} onDeleted={() => navigate('/app', { replace: true })} />
       {!p.isMine && <AdSlot surface="content" postId={p.id} />}
+      {threaded && <ConversationSection post={p} onChanged={post.reload} />}
+      {!threaded && (
       <section aria-labelledby="comments-title" className="mt-6">
         <h2 id="comments-title" className="mb-3 font-display text-lg font-bold text-ink-900">
           Comments
@@ -1400,6 +1498,7 @@ export function PostPage() {
           </ul>
         )}
       </section>
+      )}
     </>
   )
 }
@@ -1739,6 +1838,8 @@ export function PrivacySettingsPage() {
     <>
       <PageHeader title="Privacy, sharing and ads" subtitle="Who can see your posts outside Splitpost, what you'd like to see offers for, and who you've blocked." />
       <PublicPreviewsSetting />
+      {/* SP-PRODUCT-003 Package C: who may add their take on your posts (while reactions is on). */}
+      <ReactionSettingPanel />
       <AdPreferences />
       <BlockedMembers />
     </>

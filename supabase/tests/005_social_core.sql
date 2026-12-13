@@ -46,6 +46,15 @@ begin
                             'topics', 'profile_details', 'member_topics', 'member_interest_nodes', 'member_interest_settings',
                             -- SP-UX-002 v1.3 S5 (20270126600000): the member's own "Show fewer posts like this" snoozes
                             'member_topic_snoozes',
+                            -- SP-PRODUCT-003 v3.1 Package A (20270126900000): repost mutes and their history
+                            'repost_mutes', 'repost_mute_events',
+                            -- SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions and the creator's setting
+                            'reactions', 'reaction_settings',
+                            -- SP-PRODUCT-003 v3.1 Package D (20270127200000): threads, follows, reads, pins, creator
+                            -- moderation and shared comments
+                            'comment_replies', 'conversation_prefs', 'conversation_reads', 'comment_pins', 'comment_moderation', 'comment_shares',
+                            -- SP-PRODUCT-003 v3.1 Package E (20270127300000): when Notifications was last opened
+                            'activity_seen',
                             -- profile pictures (20261125000000), once applied
                             'avatars', 'avatar_uploads', 'avatar_events',
                             -- photo posts (20261127000000), once applied
@@ -253,6 +262,23 @@ declare
   -- SP-UX-002 v1.3 S5 (20270126600000, held from member Production): "Show fewer posts like this" (refused while
   -- ux13_home_suggestions is off) and the founder's Home recommendations status (founder only; checked in 820).
   ux13_home_recommendations text[] := array['app_founder_home_recommendations', 'app_home_show_fewer'];
+  -- SP-PRODUCT-003 v3.1 Package A (20270126900000, held from member Production): the earning rules in force (read-only),
+  -- the membership interest dialog's funnel step and the founder's interest counts, and repost muting (checked in 103).
+  pkga text[] := array['app_earning_rules', 'app_record_support_interest_step', 'app_founder_membership_interest',
+                       'app_mute_reposts', 'app_unmute_reposts', 'app_reposts_muted'];
+  -- SP-PRODUCT-003 v3.1 Package B (20270127000000, held from member Production): the founder's shadow engine (founder
+  -- only; checked in 104).
+  pkgb text[] := array['app_founder_shadow_run', 'app_founder_shadow_report', 'app_founder_shadow_redeem',
+                       'app_founder_shadow_config_propose', 'app_founder_shadow_config_activate'];
+  -- SP-PRODUCT-003 v3.1 Package C (20270127100000, held from member Production): reactions (adding a take, the cards'
+  -- reads, the Takes list, the creator's setting; checked in 105 and 870).
+  pkgc text[] := array['app_create_reaction', 'app_post_reactions', 'app_post_takes', 'app_reaction_setting', 'app_set_reaction_setting'];
+  -- SP-PRODUCT-003 v3.1 Package D (20270127200000, held from member Production): conversations (checked in 106 and 880).
+  pkgd text[] := array['app_conversation', 'app_add_conversation_comment', 'app_set_conversation_state', 'app_mark_conversation_read', 'app_pin_comment', 'app_hide_comment', 'app_my_conversations', 'app_create_comment_reaction', 'app_take_comments'];
+  -- SP-PRODUCT-003 v3.1 Package E (20270127300000, held from member Production): the Activity Centre (checked in 107 and 890).
+  pkge text[] := array['app_activity', 'app_activity_summary', 'app_mark_activity_seen', 'app_my_activity'];
+  -- SP-PRODUCT-003 v3.1 Package F (20270127400000, held from member Production): the member's pilot view of My Split (checked in 108 and 900).
+  pkgf text[] := array['app_my_pilot_split'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -420,6 +446,24 @@ begin
   if to_regprocedure('public.app_home_show_fewer(text)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || ux13_home_recommendations) x);
   end if;
+  if to_regprocedure('public.app_earning_rules()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkga) x);
+  end if;
+  if to_regprocedure('public.app_founder_shadow_run()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgb) x);
+  end if;
+  if to_regprocedure('public.app_create_reaction(uuid, text, uuid, uuid, text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgc) x);
+  end if;
+  if to_regprocedure('public.app_conversation(uuid)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgd) x);
+  end if;
+  if to_regprocedure('public.app_activity(timestamptz, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkge) x);
+  end if;
+  if to_regprocedure('public.app_my_pilot_split()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgf) x);
+  end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
@@ -524,6 +568,30 @@ begin
   if (to_regprocedure('social.is_new_creator(uuid)') is null) <> (to_regprocedure('public.app_topic_posts(text, timestamptz, uuid, integer, text)') is null) then
     raise exception 'FAIL: social.is_new_creator() must exist exactly when 20270126300000 is applied';
   end if;
+  -- SP-PRODUCT-003 v3.1 Package C (20270127100000) adds the reaction helpers and the persistent attribution guard
+  -- (caller's privileges, like the rest), whichever held migrations are applied.
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('reaction_allowed', 'reaction_refusal', 'reactions_persistent'))
+     <> (case when to_regclass('social.reactions') is null then 0 else 3 end) then
+    raise exception 'FAIL: the 20270127100000 social helpers must exist exactly when that migration is applied';
+  end if;
+  -- SP-PRODUCT-003 v3.1 Package D (20270127200000) adds the conversation helpers (caller's privileges, like the rest).
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('comment_hidden', 'conversation_state', 'conversation_unread'))
+     <> (case when to_regclass('social.comment_replies') is null then 0 else 3 end) then
+    raise exception 'FAIL: the 20270127200000 social helpers must exist exactly when that migration is applied';
+  end if;
+  -- SP-PRODUCT-003 v3.1 Package E (20270127300000) adds the activity helper (caller's privileges, like the rest).
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social' and p.proname = 'activity_items')
+     <> (case when to_regclass('social.activity_seen') is null then 0 else 1 end) then
+    raise exception 'FAIL: the 20270127300000 social helper must exist exactly when that migration is applied';
+  end if;
+  -- The Package E bell correction (20270127500000) adds the bell's unread count (caller's privileges, like the rest).
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social' and p.proname = 'bell_unread_after')
+     <> (case when exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+                           where s.nspname = 'public' and p.proname = 'app_activity_summary' and p.prosrc ~ 'bell_unread_after') then 1 else 0 end) then
+    raise exception 'FAIL: the 20270127500000 social helper must exist exactly when that migration is applied';
+  end if;
   -- SP-UX-002 v1.3 (20270126000000) adds the additive copy of legacy topics into member interests (caller's
   -- privileges, like the rest). Released to member Production ahead of the held official account migrations, so it is
   -- checked here on its own, whichever held migrations are applied.
@@ -531,10 +599,10 @@ begin
     raise exception 'FAIL: social.member_interests_copy_legacy() must exist exactly when 20270126000000 is applied';
   end if;
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy')
+             'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
@@ -700,10 +768,18 @@ begin
                -- page through ops.home_coverage_check (which alone may suspend suggestions), the founder's status through
                -- ops.home_recommendations_report, and the suggestion share counts through ops.home_mix_record (counts only,
                -- genuine members only) (check 820).
+               -- And (20270126700000, IR-1) ops.name_looks_like_password, a pure check of the name passed in (it reads
+               -- no table), called by app_set_profile to refuse a new password-like display name (check 101).
+               -- And (20270126900000, SP-PRODUCT-003 v3.1 Package A) the membership interest dialog steps, written only
+               -- through ops.support_interest_record (one allow-listed step, no amount), the founder's interest counts
+               -- through ops.membership_interest_report (counts only, genuine activity only), and repost mute events
+               -- through ops.repost_mute_record (check 103).
+               -- And (20270127000000, SP-PRODUCT-003 v3.1 Package B) the founder's shadow engine integrity and genuine
+               -- points figures, through ops.shadow_integrity_report (aggregates, founder only; checks 092 and 104).
                and regexp_replace(case when n.nspname = 'public' and p.proname = 'app_champions'
                                        then regexp_replace(p.prosrc, '\m(ops\.champions_excluded|sim\.champions_(totals|settings|week_of|month_of))\M', '', 'g')
                                        else p.prosrc end,
-                                  'ops\.(is_managed|sample_overview_figures|synthetic_isolation_figures|sample_activation_figures|reporting_classes_report|sample_creators_report|activation_measures_report|creator_insights(_thresholded)?|registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding|home_record|home_measurement_report|topic_page_record|home_suggest|home_coverage_check|home_recommendations_report|home_mix_record)\M', '', 'g')
+                                  'ops\.(is_managed|sample_overview_figures|synthetic_isolation_figures|sample_activation_figures|reporting_classes_report|sample_creators_report|activation_measures_report|creator_insights(_thresholded)?|registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding|home_record|home_measurement_report|topic_page_record|home_suggest|home_coverage_check|home_recommendations_report|home_mix_record|name_looks_like_password|support_interest_record|membership_interest_report|repost_mute_record|shadow_integrity_report)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
                   -- Progression (20261217000000): the sim goal, qualification and earnings-state objects.
                   -- Connection progression (20261230000000): the rules, levels, score and day (check 046).
@@ -717,7 +793,12 @@ begin
                   -- Referral auto confirm (20270124300000): the founder's review through the one decision,
                   -- sim.review_referral, and the queue's reasons from sim.referral_escalations; whether a referral involves the
                   -- founder (sim.referral_founder_related) and its concerns (sim.referral_auto_confirm_concerns) (check 095).
-                  ~* ('\m(ops|waitlist_api|analytics)\.|\mintent\.(?!support_intents\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+|legacy_content_stopped|legacy_content_retired|consolidated_points|founder_points_mix|close_month_consolidated|settlement_candidates|settlement_cutoff|settlement_entries|settlement_periods|settlement_reversals|review_referral|referral_escalations|referral_founder_related|referral_auto_confirm_concerns'
+                  -- PTS-2 (20270126800000): the video attention rule's constants, sim.video_attention_policy (check 102).
+                  -- Package A (20270126900000): the referral points constant, sim.referral_points, and the whole-dollar amount of a
+                  -- Support Intent choice, intent.support_amount (pure functions; check 103).
+                  -- Package B (20270127000000): the founder's shadow engine through its own objects, sim.shadow_* (founder
+                  -- only; no live table written; checks 104 and 860).
+                  ~* ('\m(ops|waitlist_api|analytics)\.|\mintent\.(?!(support_intents|support_amount)\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|video_attention_policy|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+|legacy_content_stopped|legacy_content_retired|consolidated_points|founder_points_mix|close_month_consolidated|settlement_candidates|settlement_cutoff|settlement_entries|settlement_periods|settlement_reversals|review_referral|referral_escalations|referral_founder_related|referral_auto_confirm_concerns|referral_points|shadow_[a-z_]+'
                      -- SP-UX-002 v1.3 S6 (20270126400000): feedback recognition through its own sim functions only (check 810).
                      || case when to_regprocedure('sim.feedback_recognition_points(uuid)') is not null then '|feedback_recognition_(award|reverse|points)' else '' end
                      || ')\M)')) then

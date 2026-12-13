@@ -378,10 +378,16 @@ export function PostComposer({
   onPost,
   background,
   variant = "inline",
+  reactionTo,
+  reactionComment,
 }: {
   label: string;
   placeholder: string;
   rows?: number;
+  /** SP-PRODUCT-003 Package C: publish as a take on this post (Create only). */
+  reactionTo?: string;
+  /** SP-PRODUCT-003 Package D: the comment the take quotes (published through app_create_comment_reaction). */
+  reactionComment?: string;
   /** In place: returns once the post is stored. requestId stays the same for a retry of the same post. */
   onPost?: (post: NewPost) => Promise<void>;
   /**
@@ -408,6 +414,8 @@ export function PostComposer({
       photosEnabled={enabled}
       videoEnabled={videoEnabled}
       variant={variant}
+      reactionTo={reactionTo}
+      reactionComment={reactionComment}
     />
   );
 }
@@ -436,10 +444,14 @@ function PhotoComposer({
   photosEnabled,
   videoEnabled,
   variant,
+  reactionTo,
+  reactionComment,
 }: {
   label: string;
   placeholder: string;
   rows: number;
+  reactionTo?: string;
+  reactionComment?: string;
   onPost?: (post: NewPost) => Promise<void>;
   background?: { onLive: (postId: string) => void };
   photosEnabled: boolean;
@@ -623,7 +635,7 @@ function PhotoComposer({
     if (sending.current || cannotPost) return;
     sending.current = true;
     setError(null);
-    const key = `${text}\u0000${photo?.seq ?? ""}\u0000${video?.id ?? ""}`;
+    const key = `${text}\u0000${photo?.seq ?? ""}\u0000${video?.id ?? ""}\u0000${reactionTo ?? ""}\u0000${reactionComment ?? ""}`;
     if (!request.current || request.current.key !== key) request.current = { key, id: newRequestId() };
     const input: PublishInput = {
       text,
@@ -632,6 +644,8 @@ function PhotoComposer({
       requestId: request.current.id,
       photo: photo ? { blob: photo.blob, uploadId: uploaded.current } : undefined,
       video: video ?? undefined,
+      ...(reactionTo ? { reactionTo } : {}),
+      ...(reactionTo && reactionComment ? { reactionComment } : {}),
     };
     if (job && store) store.dismiss(job);
     if (held) {

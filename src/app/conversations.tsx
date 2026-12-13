@@ -1,0 +1,464 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import clsx from 'clsx'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { BellOff, BellRing, Link2, MessageSquareQuote, Pin, PinOff, Reply, Trash2, EyeOff, Eye } from 'lucide-react'
+import { Card, useToast } from '../components/ui'
+import { Message } from '../public/auth/AuthUi'
+import { LIMITS, type Conversation, type ConversationComment, type ConversationState, type Post, type TakeComment } from './api'
+import { useAppApi } from './AppApiContext'
+import { useFeaturesState } from './onboarding'
+import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, TextComposer, When, profilePath, useLoad } from './components'
+import { ReportButton } from './moderation'
+import { useRecognize } from './recognition'
+import { takePath, usePostReaction, useReactionsOn } from './reactions'
+
+/**
+ * SP-PRODUCT-003 v3.1 Package D: enhanced conversations. While the conversations switch is on (and the server has
+ * Package D), a post's comments become threads: direct replies, follow and mute, unread replies, a pinned comment, the
+ * creator hiding comments on their own post, comment links, and sharing a comment as a take (with Reactions on).
+ * Comments are written through the same function as before. Off, the post page shows comments exactly as before.
+ */
+
+/** Threaded conversations are on and the server has them. */
+export function useConversationsOn(): boolean {
+  const f = useFeaturesState()
+  return f?.conversations === true && f?.conversationsAvailable === true
+}
+function useConversationsKnown(): boolean {
+  return useFeaturesState()?.conversationsAvailable === true
+}
+
+export const commentPath = (postId: string, commentId: string) => `/app/post/${encodeURIComponent(postId)}?comment=${encodeURIComponent(commentId)}`
+export const commentTakePath = (postId: string, commentId: string) => `${takePath(postId)}&comment=${encodeURIComponent(commentId)}`
+
+const BUTTON = 'inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-meta font-semibold text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-60'
+
+/** A quoted comment: in a take's card, and above the composer when sharing one. */
+export function CommentQuote({ author, body, createdAt, to }: { author: { displayName: string } | null; body: string; createdAt: string; to?: string }) {
+  const inner = (
+    <>
+      <p className="truncate text-meta text-sp-muted">
+        <span className="font-semibold text-ink-900">{author?.displayName ?? 'A member'}</span> commented · <When iso={createdAt} />
+      </p>
+      <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-body text-sp-ink">{body}</p>
+    </>
+  )
+  return to ? (
+    <Link to={to} className="block rounded-media border-l-4 border-brand-300 bg-paper px-3.5 py-2.5 hover:bg-ink-50" data-testid="take-comment" aria-label={`Comment by ${author?.displayName ?? 'a member'}`}>
+      {inner}
+    </Link>
+  ) : (
+    <div className="rounded-media border-l-4 border-brand-300 bg-paper px-3.5 py-2.5" data-testid="take-comment">
+      {inner}
+    </div>
+  )
+}
+
+// The comments takes quote, read in batches like the take cards (reactions.tsx), kept a minute.
+type Store = {
+  info: Map<string, { value: TakeComment | null; at: number }>
+  request(id: string): void
+  subscribe(fn: () => void): () => void
+}
+const stores = new WeakMap<object, Store>()
+function takeCommentStore(api: ReturnType<typeof useAppApi>): Store {
+  const known = stores.get(api)
+  if (known) return known
+  const queue = new Set<string>()
+  const listeners = new Set<() => void>()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const store: Store = {
+    info: new Map(),
+    request(id) {
+      const have = store.info.get(id)
+      if (!api.takeComments || queue.has(id) || (have && Date.now() - have.at < 60_000)) return
+      queue.add(id)
+      timer ??= setTimeout(flush, 25)
+    },
+    subscribe(fn) {
+      listeners.add(fn)
+      return () => void listeners.delete(fn)
+    },
+  }
+  async function flush() {
+    timer = null
+    const ids = [...queue]
+    queue.clear()
+    try {
+      const got = (await api.takeComments?.(ids)) ?? {}
+      const at = Date.now()
+      for (const id of ids) store.info.set(id, { value: got[id] ?? null, at })
+    } catch {
+      // An extra: the take still shows its original without it.
+    }
+    for (const fn of listeners) fn()
+  }
+  stores.set(api, store)
+  return store
+}
+
+/** In a take's card: the comment it shares, when it shares one (read only where the server has Package D). */
+export function TakeCommentLine({ postId }: { postId: string }) {
+  const api = useAppApi()
+  const enabled = useConversationsKnown()
+  const store = takeCommentStore(api)
+  const [, bump] = useState(0)
+  useEffect(() => (enabled ? store.subscribe(() => bump((v) => v + 1)) : undefined), [store, enabled])
+  useEffect(() => {
+    if (enabled) store.request(postId)
+  }, [store, postId, enabled])
+  const info = enabled ? (store.info.get(postId)?.value ?? null) : null
+  if (!info) return null
+  if (!info.comment) {
+    return (
+      <p className="rounded-media border border-dashed border-card-edge px-3.5 py-2.5 text-meta text-sp-muted" data-testid="take-comment-gone">
+        {info.state === 'removed' ? 'The shared comment is no longer available.' : "The shared comment isn't available."}
+        {info.author && (
+          <>
+            {' '}
+            It was written by <MemberLink member={info.author} />.
+          </>
+        )}
+      </p>
+    )
+  }
+  return <CommentQuote author={info.author} body={info.comment.body} createdAt={info.comment.createdAt} to={commentPath(info.comment.postId, info.comment.id)} />
+}
+
+/** Create with ?take=<post>&comment=<comment>: the comment being shared, while conversations are on. */
+export function useSharedComment(postId: string | null): { id: string | null; comment: ConversationComment | null; loading: boolean } {
+  const api = useAppApi()
+  const on = useConversationsOn()
+  const [params] = useSearchParams()
+  const id = on && postId ? params.get('comment') : null
+  const [state, setState] = useState<{ comment: ConversationComment | null; loading: boolean }>({ comment: null, loading: false })
+  useEffect(() => {
+    if (!id || !postId || !api.conversation) return setState({ comment: null, loading: false })
+    let live = true
+    setState({ comment: null, loading: true })
+    api.conversation(postId).then(
+      (c) => live && setState({ comment: c?.comments.find((x) => x.id === id && !x.hidden) ?? null, loading: false }),
+      () => live && setState({ comment: null, loading: false }),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, id, postId])
+  return { id, ...state }
+}
+
+type Thread = { root: ConversationComment; replies: ConversationComment[] }
+
+function threadsOf(c: Conversation): Thread[] {
+  const roots = c.comments.filter((x) => !x.rootId)
+  const byRoot = new Map<string, ConversationComment[]>()
+  for (const x of c.comments) {
+    if (!x.rootId) continue
+    const list = byRoot.get(x.rootId) ?? []
+    list.push(x)
+    byRoot.set(x.rootId, list)
+  }
+  const threads = roots.map((root) => ({ root, replies: byRoot.get(root.id) ?? [] }))
+  // The pinned comment first; then in order, as the server gave them.
+  const pinned = threads.findIndex((t) => t.root.id === c.pinnedId)
+  if (pinned > 0) threads.unshift(...threads.splice(pinned, 1))
+  return threads
+}
+
+const STATE_LABEL: Record<ConversationState, string> = { following: 'Following', muted: 'Muted', none: 'Follow' }
+
+/** The post page's conversation while conversations are on (PostPage keeps the old list otherwise). */
+export function ConversationSection({ post, onChanged }: { post: Post; onChanged: () => Promise<unknown> }) {
+  const api = useAppApi()
+  const recognize = useRecognize()
+  const toast = useToast()
+  const [params] = useSearchParams()
+  const target = params.get('comment')
+  const conv = useLoad(() => api.conversation?.(post.id) ?? Promise.resolve(null), [api, post.id])
+  const [replyTo, setReplyTo] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  // What was unread when the page opened stays marked as new while the member reads it.
+  const seen = useRef<{ readAt: string | null; unread: number } | null>(null)
+  const c = conv.data ?? null
+  if (c && seen.current === null) seen.current = { readAt: c.readAt, unread: c.unread }
+  const marked = useRef(false)
+  useEffect(() => {
+    if (!c || !c.enabled || marked.current || !api.markConversationRead) return
+    marked.current = true
+    void api.markConversationRead(post.id).catch(() => undefined)
+  }, [api, c, post.id])
+  // A comment link: once the conversation is on screen, bring that comment into view.
+  useEffect(() => {
+    if (!c || !target) return
+    const el = document.getElementById(`comment-${target}`)
+    el?.scrollIntoView?.({ block: 'center' })
+    el?.focus?.({ preventScroll: true })
+  }, [c, target])
+  const threads = useMemo(() => (c ? threadsOf(c) : []), [c])
+
+  async function act(fn: () => Promise<unknown>, done?: string) {
+    setError(null)
+    try {
+      await fn()
+      await Promise.all([conv.reload(), onChanged()])
+      if (done) toast({ tone: 'success', title: done })
+    } catch (e) {
+      setError(e)
+    }
+  }
+  async function setState(next: ConversationState) {
+    if (!api.setConversationState) return
+    await act(() => api.setConversationState!(post.id, next), next === 'following' ? 'Following this conversation' : next === 'muted' ? 'Conversation muted' : undefined)
+  }
+
+  return (
+    <section aria-labelledby="comments-title" className="mt-6" data-testid="conversation">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="comments-title" className="font-display text-lg font-bold text-ink-900">
+          Comments
+        </h2>
+        {c && (
+          <div className="flex items-center gap-1" data-testid="conversation-state" data-state={c.state}>
+            <button
+              type="button"
+              className={clsx(BUTTON, c.state === 'following' && 'bg-brand-50 text-brand-700')}
+              aria-pressed={c.state === 'following'}
+              onClick={() => void setState(c.state === 'following' ? 'none' : 'following')}
+              data-testid="conversation-follow"
+            >
+              <BellRing className="size-4" aria-hidden="true" /> {c.state === 'following' ? STATE_LABEL.following : STATE_LABEL.none}
+            </button>
+            <button
+              type="button"
+              className={clsx(BUTTON, c.state === 'muted' && 'bg-ink-100 text-ink-900')}
+              aria-pressed={c.state === 'muted'}
+              onClick={() => void setState(c.state === 'muted' ? 'none' : 'muted')}
+              data-testid="conversation-mute"
+            >
+              <BellOff className="size-4" aria-hidden="true" /> {c.state === 'muted' ? 'Muted' : 'Mute'}
+            </button>
+          </div>
+        )}
+      </div>
+      {seen.current && seen.current.unread > 0 && (
+        <p className="mb-3 rounded-2xl bg-brand-50 px-4 py-2.5 text-meta font-semibold text-brand-800" data-testid="conversation-unread">
+          {seen.current.unread === 1 ? '1 new reply since you last read this' : `${seen.current.unread} new replies since you last read this`}
+        </p>
+      )}
+      <Card className="mb-3 p-4">
+        <TextComposer
+          label="Write a comment"
+          placeholder={post.isMine ? 'Add a comment…' : `Reply to ${post.author.displayName.split(/\s+/)[0] || post.author.displayName}…`}
+          max={LIMITS.comment}
+          submitLabel="Comment"
+          rows={2}
+          counter={false}
+          onSubmit={async (text, requestId) => {
+            await api.addConversationComment!(post.id, text, requestId)
+            void recognize({ postId: post.id, action: 'meaningful_comment' })
+            await Promise.all([conv.reload(), onChanged()])
+          }}
+        />
+      </Card>
+      {error !== null && (
+        <div className="mb-3">
+          <ErrorNote error={error} />
+        </div>
+      )}
+      {conv.error !== null && <ErrorNote error={conv.error} />}
+      {c && threads.length === 0 && <Message tone="info">No comments yet.</Message>}
+      {c && threads.length > 0 && (
+        <ul className="space-y-2" data-testid="conversation-threads">
+          {threads.map((t) => (
+            <li key={t.root.id}>
+              <Card className="p-4">
+                <CommentRow
+                  post={post}
+                  conv={c}
+                  comment={t.root}
+                  isNew={isNew(t.root, seen.current?.readAt ?? null)}
+                  highlighted={target === t.root.id}
+                  onReply={() => setReplyTo(replyTo === t.root.id ? null : t.root.id)}
+                  act={act}
+                />
+                {t.replies.length > 0 && (
+                  <ul className="mt-3 space-y-3 border-l-2 border-ink-100 pl-3 sm:ml-10" data-testid="conversation-replies">
+                    {t.replies.map((r) => (
+                      <li key={r.id}>
+                        <CommentRow
+                          post={post}
+                          conv={c}
+                          comment={r}
+                          isNew={isNew(r, seen.current?.readAt ?? null)}
+                          highlighted={target === r.id}
+                          onReply={() => setReplyTo(replyTo === r.id ? null : r.id)}
+                          act={act}
+                        />
+                        {replyTo === r.id && <ReplyBox post={post} parent={r} onDone={async () => { setReplyTo(null); await Promise.all([conv.reload(), onChanged()]) }} />}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {replyTo === t.root.id && <ReplyBox post={post} parent={t.root} onDone={async () => { setReplyTo(null); await Promise.all([conv.reload(), onChanged()]) }} />}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function isNew(x: ConversationComment, readAt: string | null): boolean {
+  return !x.isMine && readAt !== null && x.createdAt > readAt
+}
+
+function ReplyBox({ post, parent, onDone }: { post: Post; parent: ConversationComment; onDone: () => Promise<void> }) {
+  const api = useAppApi()
+  const recognize = useRecognize()
+  return (
+    <div className="mt-3 sm:ml-10" data-testid="reply-box">
+      <TextComposer
+        label={`Reply to ${parent.author.displayName}`}
+        placeholder={`Reply to ${parent.author.displayName.split(/\s+/)[0] || parent.author.displayName}…`}
+        max={LIMITS.comment}
+        submitLabel="Reply"
+        rows={2}
+        counter={false}
+        autoFocus
+        variant="inline"
+        onSubmit={async (text, requestId) => {
+          await api.addConversationComment!(post.id, text, requestId, parent.id)
+          void recognize({ postId: post.id, action: 'meaningful_comment' })
+          await onDone()
+        }}
+      />
+    </div>
+  )
+}
+
+function CommentRow({
+  post,
+  conv,
+  comment,
+  isNew: fresh,
+  highlighted,
+  onReply,
+  act,
+}: {
+  post: Post
+  conv: Conversation
+  comment: ConversationComment
+  isNew: boolean
+  highlighted: boolean
+  onReply: () => void
+  act: (fn: () => Promise<unknown>, done?: string) => Promise<void>
+}) {
+  const api = useAppApi()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const reactionsOn = useReactionsOn()
+  const takeInfo = usePostReaction(post.id)
+  const pinned = conv.pinnedId === comment.id
+  const isRoot = !comment.rootId
+  const canShare = reactionsOn && !comment.hidden && !post.isMine && takeInfo?.takeAllowed === true && !!api.createCommentReaction
+  async function copyLink() {
+    const url = `${window.location.origin}${commentPath(post.id, comment.id)}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast({ tone: 'success', title: 'Link copied' })
+    } catch {
+      toast({ tone: 'info', title: 'Copy this link', body: url })
+    }
+  }
+  return (
+    <div
+      id={`comment-${comment.id}`}
+      tabIndex={-1}
+      className={clsx('flex items-start gap-3 rounded-xl outline-none', highlighted && 'ring-2 ring-brand-300 ring-offset-4')}
+      data-testid="comment"
+      data-comment-id={comment.id}
+      data-highlighted={highlighted || undefined}
+    >
+      <MemberAvatarLink member={comment.author} size={isRoot ? 32 : 28} />
+      <div className="min-w-0 flex-1">
+        {pinned && (
+          <p className="mb-0.5 inline-flex items-center gap-1 text-caption font-semibold text-brand-700" data-testid="comment-pinned">
+            <Pin className="size-3.5" aria-hidden="true" /> Pinned by the creator
+          </p>
+        )}
+        <p className="text-meta leading-tight text-ink-500">
+          <MemberLink member={comment.author} className="text-body" />{' '}
+          {profilePath(comment.author) && (
+            <>
+              <MemberUsername member={comment.author} /> ·{' '}
+            </>
+          )}
+          {!profilePath(comment.author) && '· '}
+          <When iso={comment.createdAt} />
+          {fresh && (
+            <span className="ml-1.5 rounded-full bg-brand-100 px-1.5 py-0.5 text-caption font-semibold text-brand-800" data-testid="comment-new">
+              New
+            </span>
+          )}
+        </p>
+        {comment.replyTo && !isRoot && (
+          <p className="mt-0.5 text-caption text-sp-muted" data-testid="comment-reply-to">
+            Replying to <MemberLink member={comment.replyTo} />
+          </p>
+        )}
+        {comment.hidden && (
+          <p className="mt-1 inline-flex items-center gap-1 text-caption font-semibold text-ink-600" data-testid="comment-hidden">
+            <EyeOff className="size-3.5" aria-hidden="true" />
+            {conv.isCreator ? 'Hidden from others' : 'Hidden by the creator: only you and they can see it'}
+          </p>
+        )}
+        <p className={clsx('mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800', comment.hidden && 'opacity-70')}>{comment.body}</p>
+        <div className="-ml-2.5 mt-1 flex flex-wrap items-center gap-0.5">
+          {conv.enabled && !comment.hidden && (
+            <button type="button" className={BUTTON} onClick={onReply} aria-label={`Reply to ${comment.author.displayName}`} data-testid="comment-reply">
+              <Reply className="size-4" aria-hidden="true" /> Reply
+            </button>
+          )}
+          {!comment.hidden && (
+            <button type="button" className={BUTTON} onClick={() => void copyLink()} aria-label="Copy a link to this comment" data-testid="comment-link">
+              <Link2 className="size-4" aria-hidden="true" /> Link
+            </button>
+          )}
+          {canShare && (
+            <button type="button" className={BUTTON} onClick={() => navigate(commentTakePath(post.id, comment.id))} data-testid="comment-share-take">
+              <MessageSquareQuote className="size-4" aria-hidden="true" /> Share as your take
+            </button>
+          )}
+          {conv.enabled && conv.isCreator && isRoot && !comment.hidden && api.pinComment && (
+            <button
+              type="button"
+              className={BUTTON}
+              onClick={() => void act(() => api.pinComment!(comment.id, !pinned), pinned ? 'Unpinned' : 'Pinned to the top')}
+              data-testid={pinned ? 'comment-unpin' : 'comment-pin'}
+            >
+              {pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />} {pinned ? 'Unpin' : 'Pin'}
+            </button>
+          )}
+          {conv.enabled && conv.isCreator && !comment.isMine && api.hideComment && (
+            <button
+              type="button"
+              className={BUTTON}
+              onClick={() => void act(() => api.hideComment!(comment.id, !comment.hidden), comment.hidden ? 'Shown again' : 'Hidden from others')}
+              data-testid={comment.hidden ? 'comment-show' : 'comment-hide'}
+            >
+              {comment.hidden ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />} {comment.hidden ? 'Show' : 'Hide'}
+            </button>
+          )}
+          {comment.isMine && (
+            <button type="button" className={BUTTON} onClick={() => void act(() => api.deleteComment(comment.id))} aria-label="Delete comment" data-testid="comment-delete">
+              <Trash2 className="size-4" aria-hidden="true" /> Delete
+            </button>
+          )}
+          {!comment.isMine && <ReportButton target="comment" targetId={comment.id} name={comment.author.displayName} />}
+        </div>
+      </div>
+    </div>
+  )
+}
+

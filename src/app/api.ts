@@ -375,8 +375,12 @@ export interface Member extends MemberSummary {
 /** Where a follow started: a journey source, never a relationship stage. */
 /** Where a follow started. 'suggestion': the Follow on a Home suggestion (SP-UX-002 v1.3 S5, 20270126600000). */
 export type FollowSource = 'profile' | 'discover' | 'post' | 'catch_up' | 'comment' | 'search' | 'other' | 'suggestion'
-/** A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment. */
-export type SupportChoice = 'usd_3' | 'usd_5' | 'usd_10' | 'not_sure'
+/**
+ * A non-binding Support Intent: what a member says they would be willing to support each month. Never a payment.
+ * usd_<n>: n whole dollars a month. Before Package A (20270126900000) only $3, $5 and $10; with it, any whole-dollar
+ * amount from 1 to MEMBERSHIP_MAX_DOLLARS (the database's own check), offered while membership_interest is on.
+ */
+export type SupportChoice = 'not_sure' | `usd_${number}`
 /** The wording a member agrees to when allowing public previews (recorded with their choice). */
 /** The wording members see in Settings (v2: on by default, BL-006, 20261222000000). */
 export const PREVIEW_WORDING_VERSION = 'previews-v2'
@@ -386,6 +390,22 @@ export const SUPPORT_CHOICES: Array<{ value: SupportChoice; label: string }> = [
   { value: 'usd_10', label: '$10 a month' },
   { value: 'not_sure', label: 'Not sure yet' },
 ]
+/** Package A (membership_interest on): the preset monthly amounts in the Support dialog, besides a custom amount. */
+export const MEMBERSHIP_PRESETS = [5, 10, 15, 25] as const
+/** The highest custom whole-dollar amount (intent.support_amount, 20270126900000). */
+export const MEMBERSHIP_MAX_DOLLARS = 500
+/** The whole-dollar monthly amount of a choice (usd_<n>, 1 to 500), else null. */
+export function supportAmount(choice: unknown): number | null {
+  if (typeof choice !== 'string') return null
+  const m = /^usd_([1-9][0-9]{0,2})$/.exec(choice)
+  const n = m ? Number(m[1]) : NaN
+  return Number.isInteger(n) && n >= 1 && n <= MEMBERSHIP_MAX_DOLLARS ? n : null
+}
+/** The member-facing label of a choice: "$15 a month" or "Not sure yet". */
+export function supportLabel(choice: SupportChoice): string {
+  const n = supportAmount(choice)
+  return n === null ? 'Not sure yet' : `$${n} a month`
+}
 
 /** Someone the member follows, with the relationship stage (Following, Clique Connection, Active Supporter). */
 export interface Relationship extends FollowedCreator {
@@ -917,6 +937,84 @@ export type ProgressionReport = {
   integrity: Record<string, number>
   money: { heldCreatorCents: number; openPoolCents: number }
 }
+/** The earning rules in force (app_earning_rules, 20270126900000). Every value is the engine's own; no money figure. */
+export interface EarningRules {
+  rewardsPaused: boolean
+  cliqueLoyalty: boolean
+  loyalty: {
+    version: string
+    basePoints: number
+    periodicBonusIntro: number | null
+    periodicBonusBoosted: number | null
+    memberBonusBudget: number | null
+    bonusPeriodDays: number
+    consistencyPeriodDays: number
+    consistencyShare: number
+    consistencyMinLatestPosts: number
+    newContentWindowHours: number | null
+    requirePostAfterCliqueJoin: boolean
+    maxEarningCreators: number | null
+    replacementCooldownHours: number | null
+    reviewHoldDays: number | null
+  } | null
+  reading: {
+    version: string
+    textWordsPerSecond: number
+    textFloorMs: number
+    textCapMs: number
+    photoMs: number
+    photoCaptionTime: boolean
+    videoRequiredShare: number
+    videoMinMs: number
+    videoCapMs: number
+    visibleShare: number
+    videoMaxRate: number | null
+  } | null
+  referralPoints: number
+  contentAdSplit: { creatorPct: number; poolPct: number; splitpostPct: number }
+}
+export type SupportInterestStep = 'opened' | 'amount_selected' | 'confirmed' | 'cancelled'
+/** The founder's membership interest counts (app_founder_membership_interest). Interest only, never revenue. */
+export interface MembershipInterestReport {
+  label: string
+  switchOn: boolean
+  confirmedInterest: number
+  notSure: number
+  uniqueMembers: number
+  uniqueCreators: number
+  hypotheticalMonthlyDollars: number
+  byAmount: Array<{ amount: number; count: number }>
+  customAmounts: number
+  funnel28d: Record<string, { events: number; members: number }>
+}
+/**
+ * SP-PRODUCT-003 v3.1 Package B: the founder's shadow economy report (app_founder_shadow_report). Simulation only:
+ * never a member balance, never paid. Money values are research figures in cents at the configured valuation.
+ */
+export interface ShadowReport {
+  label: string
+  switchOn: boolean
+  config: {
+    version: string
+    centsPer1000: number
+    minRedemption: number
+    levels: Array<{ name: string; startWeek: number; points: number }>
+    creatorShare: number
+    reactionOriginalShare: number
+    referralCap: number
+    graceWeeks: number
+  }
+  lastRun: { at: string; views: number; referralMilestones: number; qualified: number; more: boolean } | null
+  issued: { total: number; period: number; members: number; creators: number; perMember: number; perCreator: number; perInteraction: number; genuine: number; byKind: Record<string, number> }
+  levels: Array<{ level: number; name: string; points: number; pairs: number }>
+  qualification: { qualified: number; membersWithPoints: number; medianDaysToThreshold: number | null }
+  redemption: { count: number; points: number; members: number }
+  money: { issuedCents: number; outstandingCents: number; redeemableOutstandingCents: number; revenueRequiredCents: number; revenueRecordedCents: number }
+  live: { loyaltyPoints: number; validAwards: number }
+  reconciliation: { ok: boolean; backlog: number; problems: Array<[string, number]> }
+  integrity: { days: number; reciprocalPairs: number; coordinatedSignals: number; invalidReferrals: number; top5Share: number; sampleAssistedPoints: number }
+}
+export type ShadowRunResult = { views: number; referralMilestones: number; qualified: number; more: boolean }
 export type Features = {
   ads: boolean
   sharing: boolean
@@ -1007,7 +1105,130 @@ export type Features = {
    * (src/app/champions.tsx). Release 4: off until the policy texts are separately authorized.
    */
   communityChampions?: boolean
+  /**
+   * SP-PRODUCT-003 v3.1 Package A (20270126900000; switches created off, absent means off, each independent):
+   * my_split_tabs shows My Split as Overview, How to Earn and History, explained from app_earning_rules;
+   * membership_interest offers $5, $10, $15, $25 or a custom amount in the Support dialog, with a confirmation step;
+   * repost_mutes adds "Mute reposts" to a member's profile menu. Off: everything as before.
+   */
+  mySplitTabs?: boolean
+  membershipInterest?: boolean
+  repostMutes?: boolean
+  /**
+   * SP-PRODUCT-003 v3.1 Package C (20270127100000; created off, absent means off): "Add your take" in the repost menu,
+   * Create with the original embedded, and the Takes list. Takes already made always show their original (or say it is
+   * gone), whatever the switch says.
+   */
+  reactions?: boolean
+  /** The server has Package C (app_features names reactions): cards may read takes. */
+  reactionsAvailable?: boolean
+  /**
+   * SP-PRODUCT-003 v3.1 Package D (20270127200000; created off, absent means off): threaded conversations on the post
+   * page (replies, follow and mute, unread replies, pins, creator moderation, sharing a comment as a take).
+   */
+  conversations?: boolean
+  /** The server has Package D (app_features names conversations): take cards may read the comment they quote. */
+  conversationsAvailable?: boolean
+  /** SP-PRODUCT-003 v3.1 Package E (20270127300000; created off, absent means off): the Activity Centre and its bell. */
+  activityCentre?: boolean
+  /** The server has Package E (app_features names activity_centre). */
+  activityCentreAvailable?: boolean
+  /** SP-PRODUCT-003 v3.1 Package F (20270127400000; created off, absent means off): the pilot view of My Split. */
+  pilotSplit?: boolean
+  /** The server has Package F (app_features names pilot_split). */
+  pilotSplitAvailable?: boolean
 }
+
+/** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
+export type ConversationState = 'following' | 'muted' | 'none'
+/** One comment in a conversation (app_conversation). A reply names its parent, its thread's first comment and who it answers. */
+export type ConversationComment = {
+  id: string
+  parentId: string | null
+  rootId: string | null
+  author: MemberSummary
+  replyTo: MemberSummary | null
+  body: string
+  createdAt: string
+  isMine: boolean
+  /** Hidden by the post's creator (seen only by the creator, and by the author of the comment that was hidden). */
+  hidden: boolean
+}
+export type Conversation = {
+  postId: string
+  /** The switch: writing (replies, follow, pins, hiding) works only while it is on. */
+  enabled: boolean
+  isCreator: boolean
+  state: ConversationState
+  /** When the member last read it (null: never). */
+  readAt: string | null
+  unread: number
+  pinnedId: string | null
+  comments: ConversationComment[]
+}
+/** A conversation the member follows (app_my_conversations), for the Activity Centre. */
+export type MyConversation = { postId: string; author: MemberSummary; excerpt: string; lastActivity: string | null; unread: number }
+/** SP-PRODUCT-003 v3.1 Package E: what someone else did that concerns the member (app_activity). */
+export type ActivityKind = 'like' | 'comment' | 'reply' | 'mention' | 'take' | 'follow' | 'repost'
+export type ActivityItem = {
+  kind: ActivityKind
+  at: string
+  actor: MemberSummary
+  /** The post it is about (null for a follow). For a take, the take itself. */
+  postId: string | null
+  commentId: string | null
+  excerpt: string | null
+  /** After the member last opened Notifications. */
+  isNew: boolean
+}
+export type ActivityPage = { seenAt: string | null; items: ActivityItem[] }
+/** The bell's counts (app_activity_summary). */
+export type ActivitySummary = { fresh: number; unreadReplies: number }
+/** One thing the member did (app_my_activity), on the post it was on. */
+export type MyActivityKind = 'comment' | 'take' | 'repost' | 'like' | 'save'
+export type MyActivityItem = {
+  kind: MyActivityKind
+  at: string
+  postId: string
+  commentId: string | null
+  excerpt: string | null
+  author: MemberSummary
+  postExcerpt: string
+}
+/** The comment a take quotes (app_take_comments): available, removed (deleted) or unavailable (hidden or blocked; nothing shown). */
+export type TakeComment = {
+  state: 'available' | 'removed' | 'unavailable'
+  author: MemberSummary | null
+  comment: { id: string; postId: string; body: string; createdAt: string } | null
+}
+
+/**
+ * SP-PRODUCT-003 v3.1 Package C (app_post_reactions): what a card needs. For a take, its original, embedded by
+ * reference: available (live and visible), removed (deleted or hidden) or unavailable (its creator is blocked or
+ * suspended; nothing of it is shown). The original creator stays attributed while they are a visible member.
+ */
+export type ReactionOriginal = {
+  id: string
+  author: MemberSummary
+  body: string
+  createdAt: string
+  media: PostMedia | null
+}
+export type PostReaction = {
+  state: 'available' | 'removed' | 'unavailable'
+  originalCreator: MemberSummary | null
+  original: ReactionOriginal | null
+}
+export type PostReactionInfo = {
+  /** Live takes on this post by visible members. */
+  takes: number
+  /** Whether the member may add a take on it now (switch on, allowed by its creator, not their own, not a take, none yet). */
+  takeAllowed: boolean
+  /** Set when this post is itself a take. */
+  reaction: PostReaction | null
+}
+/** Who may add their take on a member's posts (app_reaction_setting). */
+export type ReactionSetting = 'everyone' | 'followers' | 'nobody'
 
 /**
  * SP-UX-002 v1.3 S2: one public topic tag on a post (app_post_topics). Topics only, never the purpose or any private
@@ -1045,6 +1266,19 @@ export type SwitchFeature =
   | 'registration_funnel'
   /** 20270124300000: legitimate qualified referrals are confirmed automatically (created off; the founder's economic activation). */
   | 'referral_auto_confirm'
+  /** SP-PRODUCT-003 v3.1 Package A (20270126900000; each created off, independent). */
+  | 'my_split_tabs'
+  | 'membership_interest'
+  | 'repost_mutes'
+  /** SP-PRODUCT-003 v3.1 Package B (20270127000000): the founder's shadow engine (founder only; never member-facing). */
+  | 'shadow_engine'
+  /** SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions ("Add your take"; created off). */
+  | 'reactions'
+  /** SP-PRODUCT-003 v3.1 Package D (20270127200000): threaded conversations (created off). */
+  | 'conversations'
+  | 'activity_centre'
+  /** SP-PRODUCT-003 v3.1 Package F (20270127400000): the member's pilot view of My Split, points only (created off). */
+  | 'pilot_split'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1431,6 +1665,56 @@ export interface AppApi {
   founderRecogniseFeedback?(id: string, reason: string): Promise<void>
   founderReverseFeedbackRecognition?(id: string, reason: string): Promise<void>
   /**
+   * SP-PRODUCT-003 v3.1 Package A (20270126900000). The earning rules in force, from the engine's own rows; null when
+   * the function is missing (member Production) or unavailable. Read-only.
+   */
+  earningRules?(): Promise<EarningRules | null>
+  /** One step of the membership interest dialog (opened, amount_selected, confirmed, cancelled); never throws. */
+  recordSupportInterestStep?(creatorId: string, step: SupportInterestStep): Promise<void>
+  /** Founder: non-binding membership interest counts; null when missing. Interest, never revenue. */
+  founderMembershipInterest?(): Promise<MembershipInterestReport | null>
+  /** Founder: the shadow (proposed v3.1) economy beside the live one; null when missing. Simulation only. */
+  founderShadowReport?(): Promise<ShadowReport | null>
+  /** Founder: runs the shadow engine once (shadow_engine on); idempotent. */
+  founderShadowRun?(): Promise<ShadowRunResult>
+  /** Mutes or unmutes another member's reposts on Home (repost_mutes); whether they are muted (null when missing). */
+  muteReposts?(memberId: string): Promise<void>
+  unmuteReposts?(memberId: string): Promise<void>
+  repostsMuted?(memberId: string): Promise<boolean | null>
+  /**
+   * SP-PRODUCT-003 v3.1 Package C (reactions). postReactions: by post id, for real post ids only ({} when missing).
+   * createReaction: the member's take (text, or a photo or video as Create publishes them) on another member's post.
+   * postTakes: the takes on a post, newest first, 20 a page (null when missing). The creator's setting: null when missing.
+   */
+  postReactions?(postIds: string[]): Promise<Record<string, PostReactionInfo>>
+  createReaction?(originalId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
+  postTakes?(postId: string, before?: { at: string; id: string } | null): Promise<Post[] | null>
+  reactionSetting?(): Promise<ReactionSetting | null>
+  setReactionSetting?(allow: ReactionSetting): Promise<void>
+  /**
+   * SP-PRODUCT-003 v3.1 Package D (conversations). conversation: null when missing or the post can't be seen.
+   * myConversations: null when missing. takeComments: by take id ({} when missing). The writes need the switch.
+   */
+  conversation?(postId: string): Promise<Conversation | null>
+  addConversationComment?(postId: string, body: string, requestId: string, parentId?: string | null): Promise<string>
+  setConversationState?(postId: string, state: ConversationState): Promise<void>
+  markConversationRead?(postId: string): Promise<void>
+  pinComment?(commentId: string, pinned: boolean): Promise<void>
+  hideComment?(commentId: string, hidden: boolean): Promise<void>
+  myConversations?(limit?: number): Promise<MyConversation[] | null>
+  createCommentReaction?(commentId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
+  takeComments?(postIds: string[]): Promise<Record<string, TakeComment>>
+  /**
+   * SP-PRODUCT-003 v3.1 Package E (activity_centre): Notifications (pages before a time), the bell's counts, marking
+   * Notifications seen, and the member's own history. Each answers null (markActivitySeen: nothing) when missing.
+   */
+  activity?(before?: string | null, limit?: number): Promise<ActivityPage | null>
+  activitySummary?(): Promise<ActivitySummary | null>
+  markActivitySeen?(): Promise<void>
+  myActivity?(before?: string | null, limit?: number): Promise<MyActivityItem[] | null>
+  /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
+  myPilotSplit?(): Promise<PilotSplit | null>
+  /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
    * copies and stores them. Off (false) until the founder turns photos on,
@@ -1619,7 +1903,7 @@ export interface AppApi {
   markTourStep(version: string, step: string): Promise<TourProgress | null>
   /** SP-GAM-003: null wherever the function is not deployed yet. */
   videoSessionStart(postId: string): Promise<VideoSession | null>
-  videoSessionReport(session: string, intervals: Array<[number, number]>, final: boolean): Promise<VideoReport | null>
+  videoSessionReport(session: string, intervals: Array<[number, number] | [number, number, number]>, final: boolean): Promise<VideoReport | null>
   /** The member's share token for a post (records the share; the click itself earns nothing). Null before the function exists. */
   shareLink(postId: string, channel: 'copy_link' | 'share_sheet'): Promise<string | null>
   /** A signed-in member opened someone's shared link. Null before the function exists. */
@@ -1963,6 +2247,8 @@ const MESSAGES: Record<string, string> = {
   official_limit: 'That is the most official posts for today.',
   username_invalid: 'Use 3 to 30 lowercase letters, numbers or underscores, and not a reserved name.',
   display_name_invalid: 'Display names are 1 to 50 characters, with no special control characters.',
+  // IR-1 (20270126700000): app_set_profile refuses a new display name that looks like a password.
+  display_name_password_like: 'That looks like a password, not a name. Choose the name people will see.',
   invalid_identity: 'Choose creator, fan or both.',
   bio_too_long: 'Keep your bio to 160 characters.',
   website_invalid: 'Use a web address such as https://example.com (http or https, up to 200 characters).',
@@ -2166,6 +2452,247 @@ type PostRow = {
 }
 
 const num = (v: number | string | null | undefined) => Number(v ?? 0)
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** app_post_reactions (20270127100000) as the app reads it. Anything unexpected is left out, never guessed. */
+export function toPostReactions(data: unknown): Record<string, PostReactionInfo> {
+  const out: Record<string, PostReactionInfo> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  const member = (v: unknown): MemberSummary | null => {
+    const m = (v ?? null) as Record<string, unknown> | null
+    return m && typeof m.id === 'string' && typeof m.username === 'string' && typeof m.display_name === 'string'
+      ? { id: m.id, username: m.username, displayName: m.display_name }
+      : null
+  }
+  for (const [id, raw] of Object.entries(data as Record<string, unknown>)) {
+    if (!UUID_RE.test(id) || !raw || typeof raw !== 'object') continue
+    const x = raw as Record<string, unknown>
+    let reaction: PostReaction | null = null
+    const rx = (x.reaction ?? null) as Record<string, unknown> | null
+    if (rx && typeof rx === 'object') {
+      const state = rx.state === 'available' || rx.state === 'removed' ? rx.state : 'unavailable'
+      const o = (rx.original ?? null) as Record<string, unknown> | null
+      const author = o ? member({ id: o.author_id, username: o.author_username, display_name: o.author_display_name }) : null
+      const original: ReactionOriginal | null =
+        state === 'available' && o && typeof o.id === 'string' && author
+          ? { id: o.id, author, body: typeof o.body === 'string' ? o.body : '', createdAt: String(o.created_at ?? ''), media: toMedia(o.media) }
+          : null
+      reaction = { state: original ? 'available' : state === 'available' ? 'unavailable' : state, originalCreator: member(rx.original_creator), original }
+    }
+    out[id] = { takes: num(x.takes as number), takeAllowed: x.take_allowed === true, reaction }
+  }
+  return out
+}
+
+function toMemberSummary(v: unknown): MemberSummary | null {
+  const m = (v ?? null) as Record<string, unknown> | null
+  return m && typeof m === 'object' && typeof m.id === 'string' && typeof m.username === 'string' && typeof m.display_name === 'string'
+    ? { id: m.id, username: m.username, displayName: m.display_name }
+    : null
+}
+
+/** app_conversation (20270127200000) as the app reads it. A comment without its author is left out, never guessed. */
+export function toConversation(data: unknown): Conversation | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  if (typeof r.post_id !== 'string') return null
+  const comments: ConversationComment[] = []
+  for (const raw of Array.isArray(r.comments) ? r.comments : []) {
+    const c = (raw ?? {}) as Record<string, unknown>
+    const author = toMemberSummary(c.author)
+    if (typeof c.id !== 'string' || !author) continue
+    comments.push({
+      id: c.id,
+      parentId: typeof c.parent_id === 'string' ? c.parent_id : null,
+      rootId: typeof c.root_id === 'string' ? c.root_id : null,
+      author,
+      replyTo: toMemberSummary(c.reply_to),
+      body: typeof c.body === 'string' ? c.body : '',
+      createdAt: String(c.created_at ?? ''),
+      isMine: c.is_mine === true,
+      hidden: c.hidden === true,
+    })
+  }
+  return {
+    postId: r.post_id,
+    enabled: r.enabled === true,
+    isCreator: r.is_creator === true,
+    state: r.state === 'following' || r.state === 'muted' ? r.state : 'none',
+    readAt: typeof r.read_at === 'string' ? r.read_at : null,
+    unread: num(r.unread as number),
+    pinnedId: typeof r.pinned_id === 'string' ? r.pinned_id : null,
+    comments,
+  }
+}
+
+const ACTIVITY_KINDS = new Set<ActivityKind>(['like', 'comment', 'reply', 'mention', 'take', 'follow', 'repost'])
+const MY_ACTIVITY_KINDS = new Set<MyActivityKind>(['comment', 'take', 'repost', 'like', 'save'])
+
+/** app_activity (20270127300000) as the app reads it. An item without its actor or of an unknown kind is left out. */
+export function toActivityPage(data: unknown): ActivityPage | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const items: ActivityItem[] = []
+  for (const raw of Array.isArray(r.items) ? r.items : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const actor = toMemberSummary(x.actor)
+    if (!actor || !ACTIVITY_KINDS.has(x.kind as ActivityKind) || typeof x.at !== 'string') continue
+    items.push({
+      kind: x.kind as ActivityKind,
+      at: x.at,
+      actor,
+      postId: typeof x.post_id === 'string' ? x.post_id : null,
+      commentId: typeof x.comment_id === 'string' ? x.comment_id : null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      isNew: x.new === true,
+    })
+  }
+  return { seenAt: typeof r.seen_at === 'string' ? r.seen_at : null, items }
+}
+
+/** app_my_activity (20270127300000) as the app reads it. */
+export function toMyActivity(data: unknown): MyActivityItem[] {
+  const out: MyActivityItem[] = []
+  for (const raw of Array.isArray(data) ? data : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const author = toMemberSummary(x.author)
+    if (!author || !MY_ACTIVITY_KINDS.has(x.kind as MyActivityKind) || typeof x.at !== 'string' || typeof x.post_id !== 'string') continue
+    out.push({
+      kind: x.kind as MyActivityKind,
+      at: x.at,
+      postId: x.post_id,
+      commentId: typeof x.comment_id === 'string' ? x.comment_id : null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      author,
+      postExcerpt: typeof x.post_excerpt === 'string' ? x.post_excerpt : '',
+    })
+  }
+  return out
+}
+
+/** The qualification checks of the pilot (Package B's sim.shadow_eligibility), in the order the app lists them. */
+export const PILOT_CHECKS = ['points', 'account_age', 'active_days', 'verified', 'policies', 'good_standing'] as const
+export type PilotCheck = (typeof PILOT_CHECKS)[number]
+/**
+ * SP-PRODUCT-003 v3.1 Package F: the member's view of the pilot (shadow) economy, in points only. There is no money
+ * value anywhere in it: the research valuation stays in the founder's report.
+ */
+export type PilotSplit = {
+  configVersion: string
+  points: { lifetime: number; available: number; pending: number; simulatedRedeemed: number }
+  progress: { target: number; available: number; remaining: number }
+  qualification: {
+    checks: Array<{ key: PilotCheck; met: boolean }>
+    eligible: boolean
+    qualified: boolean
+    activeDays: number
+    requiredActiveDays: number
+    windowDays: number
+    accountAgeDays: number
+    minPoints: number
+  }
+  levels: Array<{ level: number; name: string; fromWeek: number; points: number }>
+  relationships: Array<{
+    creator: MemberSummary
+    level: number
+    levelName: string
+    pointsPerRead: number
+    weeks: number
+    nextLevelName: string | null
+    nextPointsPerRead: number | null
+    weeksToNext: number | null
+  }>
+  readersByLevel: Array<{ level: number; name: string; readers: number }>
+  posts: Array<{ postId: string; excerpt: string; createdAt: string; points: number; reads: number; reactionPoints: number }>
+  /** Recognition only: worked out from lifetime points when read, never recorded, never worth a point. */
+  milestones: Array<{ points: number; name: string; reached: boolean }>
+}
+
+/** app_my_pilot_split (20270127400000) as the app reads it; null when the answer has no shape the app can use. */
+export function toPilotSplit(data: unknown): PilotSplit | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(obj) : [])
+  const n = (v: unknown) => {
+    const x = Number(v ?? 0)
+    return Number.isFinite(x) ? x : 0
+  }
+  const nOrNull = (v: unknown) => (v === null || v === undefined ? null : n(v))
+  const pts = obj(r.points)
+  const prog = obj(r.progress)
+  const q = obj(r.qualification)
+  const checks = obj(q.checks)
+  if (typeof r.config_version !== 'string' || !('lifetime' in pts) || !('target' in prog)) return null
+  const relationships: PilotSplit['relationships'] = []
+  for (const x of list(r.relationships)) {
+    const creator = toMemberSummary(x.creator)
+    if (!creator || typeof x.level_name !== 'string') continue
+    relationships.push({
+      creator,
+      level: n(x.level),
+      levelName: x.level_name,
+      pointsPerRead: n(x.points_per_read),
+      weeks: n(x.weeks),
+      nextLevelName: typeof x.next_level_name === 'string' ? x.next_level_name : null,
+      nextPointsPerRead: nOrNull(x.next_points_per_read),
+      weeksToNext: nOrNull(x.weeks_to_next),
+    })
+  }
+  return {
+    configVersion: r.config_version,
+    points: { lifetime: n(pts.lifetime), available: n(pts.available), pending: n(pts.pending), simulatedRedeemed: n(pts.simulated_redeemed) },
+    progress: { target: n(prog.target), available: n(prog.available), remaining: n(prog.remaining) },
+    qualification: {
+      checks: PILOT_CHECKS.filter((k) => k in checks).map((k) => ({ key: k, met: checks[k] === true })),
+      eligible: q.eligible === true,
+      qualified: q.qualified === true,
+      activeDays: n(q.active_days),
+      requiredActiveDays: n(q.required_active_days),
+      windowDays: n(q.window_days),
+      accountAgeDays: n(q.account_age_days),
+      minPoints: n(q.min_points),
+    },
+    levels: list(r.levels)
+      .filter((x) => typeof x.name === 'string')
+      .map((x) => ({ level: n(x.level), name: x.name as string, fromWeek: n(x.from_week), points: n(x.points) })),
+    relationships,
+    readersByLevel: list(r.readers_by_level)
+      .filter((x) => typeof x.name === 'string')
+      .map((x) => ({ level: n(x.level), name: x.name as string, readers: n(x.readers) })),
+    posts: list(r.posts)
+      .filter((x) => typeof x.post_id === 'string' && UUID_RE.test(x.post_id))
+      .map((x) => ({
+        postId: x.post_id as string,
+        excerpt: typeof x.excerpt === 'string' ? x.excerpt : '',
+        createdAt: typeof x.created_at === 'string' ? x.created_at : '',
+        points: n(x.points),
+        reads: n(x.reads),
+        reactionPoints: n(x.reaction_points),
+      })),
+    milestones: list(r.milestones)
+      .filter((x) => typeof x.name === 'string')
+      .map((x) => ({ points: n(x.points), name: x.name as string, reached: x.reached === true })),
+  }
+}
+
+/** app_take_comments (20270127200000) as the app reads it. */
+export function toTakeComments(data: unknown): Record<string, TakeComment> {
+  const out: Record<string, TakeComment> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  for (const [id, raw] of Object.entries(data as Record<string, unknown>)) {
+    if (!UUID_RE.test(id) || !raw || typeof raw !== 'object') continue
+    const x = raw as Record<string, unknown>
+    const c = (x.comment ?? null) as Record<string, unknown> | null
+    const comment =
+      x.state === 'available' && c && typeof c.id === 'string' && typeof c.post_id === 'string'
+        ? { id: c.id, postId: c.post_id, body: typeof c.body === 'string' ? c.body : '', createdAt: String(c.created_at ?? '') }
+        : null
+    out[id] = { state: comment ? 'available' : x.state === 'removed' ? 'removed' : 'unavailable', author: toMemberSummary(x.author), comment }
+  }
+  return out
+}
 
 export function toPost(r: PostRow): Post {
   return {
@@ -2890,6 +3417,122 @@ function oneRow(data: unknown): Record<string, unknown> | null {
   return r && typeof r === 'object' ? (r as Record<string, unknown>) : null
 }
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+const RECONCILE_PROBLEMS = ['untraceable_views', 'mispriced_views', 'overpaid_creators', 'negative_balances', 'referrals_over_cap'] as const
+/** Maps app_founder_shadow_report (Package B). Exported for its tests. */
+export function toShadowReport(r: Record<string, unknown>): ShadowReport {
+  const o = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
+  const c = o(r.config)
+  const names = (c.level_names as string[]) ?? []
+  const starts = (c.level_start_weeks as number[]) ?? []
+  const pts = (c.level_points as Array<number | string>) ?? []
+  const run = r.last_run ? o(r.last_run) : null
+  const runDetail = o(run?.detail)
+  const issued = o(r.issued)
+  const q = o(r.qualification)
+  const red = o(r.redemption)
+  const m = o(r.money)
+  const live = o(r.live)
+  const rec = o(r.reconciliation)
+  const integ = o(r.integrity)
+  return {
+    label: String(r.label ?? ''),
+    switchOn: r.switch_on === true,
+    config: {
+      version: String(c.version ?? ''),
+      centsPer1000: num(c.cents_per_1000 as number),
+      minRedemption: num(c.min_redemption as number),
+      levels: names.map((name, i) => ({ name, startWeek: num(starts[i]), points: num(pts[i]) })),
+      creatorShare: num(c.creator_share as number),
+      reactionOriginalShare: num(c.reaction_original_share as number),
+      referralCap: num(c.referral_cap as number),
+      graceWeeks: num(c.grace_weeks as number),
+    },
+    lastRun: run
+      ? { at: String(run.finished_at ?? run.started_at ?? ''), views: num(runDetail.views as number), referralMilestones: num(runDetail.referral_milestones as number), qualified: num(runDetail.qualified as number), more: runDetail.more === true }
+      : null,
+    issued: {
+      total: num(issued.total as number),
+      period: num(issued.period as number),
+      members: num(issued.members as number),
+      creators: num(issued.creators as number),
+      perMember: num(issued.per_member as number),
+      perCreator: num(issued.per_creator as number),
+      perInteraction: num(issued.per_interaction as number),
+      genuine: num(issued.genuine as number),
+      byKind: Object.fromEntries(Object.entries(o(issued.by_kind)).map(([k, v]) => [k, num(v as number)])),
+    },
+    levels: ((r.levels as Array<Record<string, unknown>>) ?? []).map((x) => ({ level: num(x.level as number), name: String(x.name ?? ''), points: num(x.points as number), pairs: num(x.pairs as number) })),
+    qualification: { qualified: num(q.qualified as number), membersWithPoints: num(q.members_with_points as number), medianDaysToThreshold: numOrNull(q.median_days_to_threshold) },
+    redemption: { count: num(red.count as number), points: num(red.points as number), members: num(red.members as number) },
+    money: {
+      issuedCents: num(m.issued_cents as number),
+      outstandingCents: num(m.outstanding_cents as number),
+      redeemableOutstandingCents: num(m.redeemable_outstanding_cents as number),
+      revenueRequiredCents: num(m.revenue_required_cents as number),
+      revenueRecordedCents: num(m.revenue_recorded_cents as number),
+    },
+    live: { loyaltyPoints: num(live.loyalty_points as number), validAwards: num(live.loyalty_awards_valid as number) },
+    reconciliation: {
+      ok: rec.ok === true,
+      backlog: num(rec.backlog as number),
+      problems: RECONCILE_PROBLEMS.map((k) => [k, num(rec[k] as number)] as [string, number]).filter(([, n]) => n > 0),
+    },
+    integrity: {
+      days: num(integ.days as number),
+      reciprocalPairs: num(integ.reciprocal_pairs as number),
+      coordinatedSignals: num(integ.coordinated_signals as number),
+      invalidReferrals: num(integ.invalid_referrals as number),
+      top5Share: num(integ.top5_share as number),
+      sampleAssistedPoints: num(integ.sample_assisted_points as number),
+    },
+  }
+}
+
+/** app_earning_rules (20270126900000) as the app reads it. */
+export function toEarningRules(r: Record<string, unknown>): EarningRules {
+  const l = r.loyalty as Record<string, unknown> | null | undefined
+  const g = r.reading as Record<string, unknown> | null | undefined
+  const split = (r.content_ad_split ?? {}) as Record<string, unknown>
+  return {
+    rewardsPaused: r.rewards_paused === true,
+    cliqueLoyalty: r.clique_loyalty === true,
+    loyalty: l
+      ? {
+          version: String(l.version ?? ''),
+          basePoints: num(l.base_points as number),
+          periodicBonusIntro: numOrNull(l.periodic_bonus_intro),
+          periodicBonusBoosted: numOrNull(l.periodic_bonus_boosted),
+          memberBonusBudget: numOrNull(l.member_bonus_budget),
+          bonusPeriodDays: num(l.bonus_period_days as number),
+          consistencyPeriodDays: num(l.consistency_period_days as number),
+          consistencyShare: num(l.consistency_share as number),
+          consistencyMinLatestPosts: num(l.consistency_min_latest_posts as number),
+          newContentWindowHours: numOrNull(l.new_content_window_hours),
+          requirePostAfterCliqueJoin: l.require_post_after_clique_join === true,
+          maxEarningCreators: numOrNull(l.max_earning_creators),
+          replacementCooldownHours: numOrNull(l.replacement_cooldown_hours),
+          reviewHoldDays: numOrNull(l.review_hold_days),
+        }
+      : null,
+    reading: g
+      ? {
+          version: String(g.version ?? ''),
+          textWordsPerSecond: num(g.text_words_per_second as number),
+          textFloorMs: num(g.text_floor_ms as number),
+          textCapMs: num(g.text_cap_ms as number),
+          photoMs: num(g.photo_ms as number),
+          photoCaptionTime: g.photo_caption_time === true,
+          videoRequiredShare: num(g.video_required_share as number),
+          videoMinMs: num(g.video_min_ms as number),
+          videoCapMs: num(g.video_cap_ms as number),
+          visibleShare: num(g.visible_share as number),
+          videoMaxRate: numOrNull(g.video_max_rate),
+        }
+      : null,
+    referralPoints: num(((r.referral ?? {}) as Record<string, unknown>).points as number),
+    contentAdSplit: { creatorPct: num(split.creator_pct as number), poolPct: num(split.pool_pct as number), splitpostPct: num(split.splitpost_pct as number) },
+  }
+}
 const pct = (v: unknown) => Math.max(0, Math.min(100, Number(v ?? 0) || 0))
 
 export function toConnectionProgress(data: unknown): ConnectionProgress | null {
@@ -2968,7 +3611,7 @@ export function toMemberConnection(data: unknown): MemberConnection | null {
   }
 }
 
-const asSupportChoice = (v: unknown): SupportChoice | null => (SUPPORT_CHOICES.some((c) => c.value === v) ? (v as SupportChoice) : null)
+const asSupportChoice = (v: unknown): SupportChoice | null => (v === 'not_sure' || supportAmount(v) !== null ? (v as SupportChoice) : null)
 const asIdentity = (v: unknown): Identity | null => ((IDENTITIES as unknown[]).includes(v) ? (v as Identity) : null)
 const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
 const asTopics = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : [])
@@ -3367,6 +4010,8 @@ export const DELETION_REGISTER_RPCS: ReadonlySet<string> = new Set([
 ])
 
 export function createSupabaseApi(client: SupabaseClient, userId: string): AppApi {
+  // PTS-2: whether this database accepts a playback speed with each video part (false after its first refusal).
+  let videoRatesAccepted = true
   async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
     const { data, error } = await client.rpc(fn, args)
     if (error) throw toAppError(error)
@@ -4162,6 +4807,192 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return asSupportChoice(r?.choice)
     },
     recordSupportIntent: (creatorId, choice) => rpc<void>('app_record_support_intent', { p_creator: creatorId, p_choice: choice }),
+    // SP-PRODUCT-003 v3.1 Package A (20270126900000). Each answers null (or nothing) on a database without it.
+    async earningRules() {
+      const { data, error } = await client.rpc('app_earning_rules')
+      if (error) {
+        if (isMissingFunction(error, 'app_earning_rules')) return null
+        throw toAppError(error)
+      }
+      return toEarningRules((data ?? {}) as Record<string, unknown>)
+    },
+    async recordSupportInterestStep(creatorId, step) {
+      // Measurement only: never in the member's way.
+      try {
+        await client.rpc('app_record_support_interest_step', { p_creator: creatorId, p_step: step })
+      } catch {
+        // ignored
+      }
+    },
+    async founderMembershipInterest() {
+      const { data, error } = await client.rpc('app_founder_membership_interest')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_membership_interest')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      const funnel = (r.funnel_28d ?? {}) as Record<string, Record<string, unknown>>
+      return {
+        label: String(r.label ?? ''),
+        switchOn: r.switch_on === true,
+        confirmedInterest: num(r.confirmed_interest as number),
+        notSure: num(r.not_sure as number),
+        uniqueMembers: num(r.unique_members as number),
+        uniqueCreators: num(r.unique_creators as number),
+        hypotheticalMonthlyDollars: num(r.hypothetical_monthly_dollars as number),
+        byAmount: ((r.by_amount as Array<Record<string, unknown>>) ?? []).map((x) => ({ amount: num(x.amount as number), count: num(x.count as number) })),
+        customAmounts: num(r.custom_amounts as number),
+        funnel28d: Object.fromEntries(Object.entries(funnel).map(([k, v]) => [k, { events: num(v.events as number), members: num(v.members as number) }])),
+      }
+    },
+    async founderShadowReport() {
+      const { data, error } = await client.rpc('app_founder_shadow_report')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_shadow_report')) return null
+        throw toAppError(error)
+      }
+      return toShadowReport((data ?? {}) as Record<string, unknown>)
+    },
+    async founderShadowRun() {
+      const r = ((await rpc<Record<string, unknown>>('app_founder_shadow_run')) ?? {}) as Record<string, unknown>
+      return { views: num(r.views as number), referralMilestones: num(r.referral_milestones as number), qualified: num(r.qualified as number), more: r.more === true }
+    },
+    async postReactions(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, PostReactionInfo> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_reactions', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, no post is a take and none can be added.
+          if (isMissingFunction(error, 'app_post_reactions')) return {}
+          throw toAppError(error)
+        }
+        Object.assign(out, toPostReactions(data))
+      }
+      return out
+    },
+    createReaction: (originalId, body, requestId, media) =>
+      rpc<string>('app_create_reaction', {
+        p_original: originalId,
+        p_body: body,
+        p_request_id: requestId,
+        p_media: media?.uploadId ?? null,
+        p_media_description: media?.description ? media.description : null,
+      }),
+    async postTakes(postId, before) {
+      const { data, error } = await client.rpc('app_post_takes', { p_post: postId, p_before_at: before?.at ?? null, p_before_id: before?.id ?? null })
+      if (error) {
+        if (isMissingFunction(error, 'app_post_takes')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as PostRow[]).map(toPost)
+    },
+    async reactionSetting() {
+      const { data, error } = await client.rpc('app_reaction_setting')
+      if (error) {
+        if (isMissingFunction(error, 'app_reaction_setting')) return null
+        throw toAppError(error)
+      }
+      return data === 'followers' || data === 'nobody' ? data : 'everyone'
+    },
+    setReactionSetting: (allow) => rpc<void>('app_set_reaction_setting', { p_allow: allow }),
+    async conversation(postId) {
+      const { data, error } = await client.rpc('app_conversation', { p_post: postId })
+      if (error) {
+        if (isMissingFunction(error, 'app_conversation')) return null
+        throw toAppError(error)
+      }
+      return toConversation(data)
+    },
+    addConversationComment: (postId, body, requestId, parentId) =>
+      rpc<string>('app_add_conversation_comment', { p_post: postId, p_body: body, p_request_id: requestId, p_parent: parentId ?? null }),
+    setConversationState: (postId, state) => rpc<void>('app_set_conversation_state', { p_post: postId, p_state: state }),
+    markConversationRead: (postId) => rpc<void>('app_mark_conversation_read', { p_post: postId }),
+    pinComment: (commentId, pinned) => rpc<void>('app_pin_comment', { p_comment: commentId, p_pinned: pinned }),
+    hideComment: (commentId, hidden) => rpc<void>('app_hide_comment', { p_comment: commentId, p_hidden: hidden }),
+    async activity(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_activity', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_activity')) return null
+        throw toAppError(error)
+      }
+      return toActivityPage(data)
+    },
+    async activitySummary() {
+      const { data, error } = await client.rpc('app_activity_summary')
+      if (error) {
+        if (isMissingFunction(error, 'app_activity_summary')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      return { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+    },
+    async markActivitySeen() {
+      const { error } = await client.rpc('app_mark_activity_seen')
+      if (error && !isMissingFunction(error, 'app_mark_activity_seen')) throw toAppError(error)
+    },
+    async myPilotSplit() {
+      const { data, error } = await client.rpc('app_my_pilot_split')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_pilot_split')) return null
+        throw toAppError(error)
+      }
+      return toPilotSplit(data)
+    },
+    async myActivity(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_my_activity', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_activity')) return null
+        throw toAppError(error)
+      }
+      return toMyActivity(data)
+    },
+    async myConversations(limit = 20) {
+      const { data, error } = await client.rpc('app_my_conversations', { p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_conversations')) return null
+        throw toAppError(error)
+      }
+      const out: MyConversation[] = []
+      for (const raw of Array.isArray(data) ? data : []) {
+        const x = (raw ?? {}) as Record<string, unknown>
+        const author = toMemberSummary(x.author)
+        if (typeof x.post_id !== 'string' || !author) continue
+        out.push({ postId: x.post_id, author, excerpt: typeof x.excerpt === 'string' ? x.excerpt : '', lastActivity: typeof x.last_activity === 'string' ? x.last_activity : null, unread: num(x.unread as number) })
+      }
+      return out
+    },
+    createCommentReaction: (commentId, body, requestId, media) =>
+      rpc<string>('app_create_comment_reaction', {
+        p_comment: commentId,
+        p_body: body,
+        p_request_id: requestId,
+        p_media: media?.uploadId ?? null,
+        p_media_description: media?.description ? media.description : null,
+      }),
+    async takeComments(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, TakeComment> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_take_comments', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          if (isMissingFunction(error, 'app_take_comments')) return {}
+          throw toAppError(error)
+        }
+        Object.assign(out, toTakeComments(data))
+      }
+      return out
+    },
+    muteReposts: (memberId) => rpc<void>('app_mute_reposts', { p_member: memberId }),
+    unmuteReposts: (memberId) => rpc<void>('app_unmute_reposts', { p_member: memberId }),
+    async repostsMuted(memberId) {
+      const { data, error } = await client.rpc('app_reposts_muted', { p_member: memberId })
+      if (error) {
+        if (isMissingFunction(error, 'app_reposts_muted')) return null
+        throw toAppError(error)
+      }
+      return data === true
+    },
     async postMeta(postIds) {
       const out: Record<string, PostMeta> = {}
       for (let i = 0; i < postIds.length; i += 100) {
@@ -4312,7 +5143,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return { eligible: false, reason: String(r?.reason ?? 'unavailable') }
     },
     async videoSessionReport(session, intervals, final) {
-      const { data, error } = await client.rpc('app_video_session_report', { p_session: session, p_intervals: intervals, p_final: final })
+      // PTS-2 (20270126800000): each part may carry its playback speed. A database without that migration (member
+      // Production until it is released) refuses the third number as invalid_request, before recording anything:
+      // the parts are then sent as [start, end], as before, for the rest of this visit.
+      const send = (parts: typeof intervals) =>
+        client.rpc('app_video_session_report', { p_session: session, p_intervals: parts, p_final: final })
+      const withRates = videoRatesAccepted && intervals.some((i) => i.length === 3)
+      let { data, error } = await send(withRates ? intervals : intervals.map((i) => [i[0], i[1]] as [number, number]))
+      if (error && withRates && error.message === 'invalid_request') {
+        videoRatesAccepted = false
+        ;({ data, error } = await send(intervals.map((i) => [i[0], i[1]] as [number, number])))
+      }
       if (error) {
         if (isMissingFunction(error, 'app_video_session_report')) return null
         throw toAppError(error)
@@ -5240,7 +6081,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true  }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

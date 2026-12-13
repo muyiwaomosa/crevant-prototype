@@ -70,7 +70,25 @@ create function pg_temp.member_function_count() returns integer language sql sta
              -- SP-UX-002 v1.3 Community Champions (20270126500000): the ranking and the member's own opt-in.
              + case when to_regprocedure('public.app_champions(text)') is not null then 2 else 0 end
              -- SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" and the founder's Home recommendations.
-             + case when to_regprocedure('public.app_home_show_fewer(text)') is not null then 2 else 0 end $$;
+             + case when to_regprocedure('public.app_home_show_fewer(text)') is not null then 2 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package A (20270126900000): the earning rules, the interest dialog step, the founder's
+             -- interest counts, and muting, unmuting and reading a repost mute.
+             + case when to_regprocedure('public.app_earning_rules()') is not null then 6 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package B (20270127000000): the founder's shadow engine run, report, simulated
+             -- redemption and configuration proposal and activation (founder-checked inside).
+             + case when to_regprocedure('public.app_founder_shadow_run()') is not null then 5 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package C (20270127100000): adding a take, the cards' reads, the Takes list and the
+             -- creator's setting (read and set).
+             + case when to_regprocedure('public.app_create_reaction(uuid, text, uuid, uuid, text)') is not null then 5 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package D (20270127200000): reading a conversation and the member's conversations,
+             -- commenting and replying, follow and mute, read marks, pins, creator hiding, sharing a comment and the
+             -- shared comment cards.
+             + case when to_regprocedure('public.app_conversation(uuid)') is not null then 9 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package E (20270127300000): Notifications, the bell's counts, marking Notifications
+             -- seen and My Activity.
+             + case when to_regprocedure('public.app_activity(timestamptz, integer)') is not null then 4 else 0 end
+             -- SP-PRODUCT-003 v3.1 Package F (20270127400000): the member's own pilot view of My Split.
+             + case when to_regprocedure('public.app_my_pilot_split()') is not null then 1 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

@@ -122,7 +122,14 @@ begin
                               'app_founder_feedback_link',
                               -- 20270126400000 (SP-UX-002 v1.3 S6, held from member Production) adds the founder's feedback
                               -- recognition award and its reversal, behind feedback_recognition; checked in 810.
-                              'app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse'))
+                              'app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse',
+                              -- 20270126900000 (SP-PRODUCT-003 v3.1 Package A, held from member Production) adds the founder's
+                              -- membership interest counts; checked in 103.
+                              'app_founder_membership_interest',
+                              -- 20270127000000 (SP-PRODUCT-003 v3.1 Package B, held from member Production) adds the founder's
+                              -- shadow engine; checked in 104.
+                              'app_founder_shadow_run', 'app_founder_shadow_report', 'app_founder_shadow_redeem',
+                              'app_founder_shadow_config_propose', 'app_founder_shadow_config_activate'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

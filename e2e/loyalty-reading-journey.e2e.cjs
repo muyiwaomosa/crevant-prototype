@@ -317,11 +317,11 @@ const trace = (m, post) => ({
     const b4 = await bal()
     check('held: the balance stays 8 and 4 are pending, apart', Number(b4?.balance) === 8 && Number(b4?.pending) === 4, JSON.stringify(b4).slice(0, 120))
     await page.goto(`${APP}/app`)
-    const pend = page.locator('[data-testid="score-chip"][data-loyalty="true"] [data-testid="loyalty-pending"]')
-    check('held: the chip shows the pending points on their own line', await pend.waitFor({ timeout: 15000 }).then(() => true, () => false))
-    check('held: the pending line names the 4 points', /\b4\b/.test(await pend.innerText().catch(() => '')), await pend.innerText().catch(() => ''))
-    const shownHeld = await until(async () => ((await page.locator('[data-testid="loyalty-balance"]').getAttribute('data-value').catch(() => null)) === '8' ? '8' : null), 8000)
-    check('held: the chip balance stays 8 (pending not included)', shownHeld === '8', String(shownHeld))
+    // PTS-1: the chip shows confirmed points only. A held award is not shown
+    // on the chip at all (no pending line); it appears in points activity.
+    const shownHeld = await until(async () => ((await page.locator('[data-testid="loyalty-balance"]').getAttribute('data-value').catch(() => null)) === '8' ? '8' : null), 15000)
+    check('held: the chip balance stays 8 (held points not included)', shownHeld === '8', String(shownHeld))
+    check('held: the chip shows no pending line', (await page.locator('[data-testid="loyalty-pending"]').count()) === 0)
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'loyalty-pending-390.png') })
     const awardId = Number(sql(`select id from sim.loyalty_awards where member_id = '${m}' and post_id = '${p4}'`))
     const rel = await rpc(fToken, 'app_founder_loyalty_resolve_hold', { p_award: awardId, p_decision: 'release', p_reason: 'loyalty reading journey: reviewed, release' })

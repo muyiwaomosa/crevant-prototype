@@ -119,6 +119,40 @@ out=$(ux check "") || fail "check refused a ready database: $out"
 grep -q "STAGING ACCEPTANCE UX13: READY" <<<"$out" || fail "check did not report ready: $out"
 echo "PASS: check refuses, naming every switch off, another taxonomy and unhealthy Home measurement, and another founder; changes nothing"
 
+# 1b. Package A (-v purpose=pkga): its own readiness. Refuses while its switches are off, naming them; ready once they
+# are on, whatever the v1.3-only switches and Home measurement; an unknown purpose is refused. Changes nothing.
+uxp() { STAGING_FOUNDER_ACCOUNT_ID="$F" STAGING_ACCEPTANCE_PASSWORD="" psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -v purpose="$1" \
+        -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1; }
+before=$(state)
+out=$(uxp pkga || true)
+grep -q "refused: not ready for the SP-PRODUCT-003 Package A hosted checks: switches off: my_split_tabs, membership_interest, repost_mutes" <<<"$out" \
+  || fail "pkga check did not name the Package A switches off: $out"
+out=$(uxp other || true)
+grep -q "refused: -v purpose must be ux13 (the default), pkga or pkgbf" <<<"$out" || fail "an unknown purpose was not refused: $out"
+[ "$(state)" = "$before" ] || fail "a pkga refusal changed something"
+q "update ops.feature_switches set enabled = true where feature in ('my_split_tabs', 'membership_interest', 'repost_mutes')" >/dev/null
+q "update ops.feature_switches set enabled = false where feature = 'community_champions'" >/dev/null
+out=$(uxp pkga) || fail "pkga check refused while Package A is ready: $out"
+grep -q "STAGING ACCEPTANCE PACKAGE A: READY" <<<"$out" || fail "pkga check did not report ready: $out"
+q "update ops.feature_switches set enabled = true where feature = 'community_champions'" >/dev/null
+q "update ops.feature_switches set enabled = false where feature in ('my_split_tabs', 'membership_interest', 'repost_mutes')" >/dev/null
+echo "PASS: purpose pkga checks Package A's own readiness (its switches named while off; ready without the v1.3-only switches); an unknown purpose is refused; changes nothing"
+
+# 1c. Packages B to F (-v purpose=pkgbf): refuses while the four member switches are off, naming them; ready once they
+# are on, whatever the v1.3-only switches and the shadow engine; changes nothing.
+before=$(state)
+out=$(uxp pkgbf || true)
+grep -q "refused: not ready for the SP-PRODUCT-003 Package B to F hosted checks: switches off: reactions, conversations, activity_centre, pilot_split" <<<"$out" \
+  || fail "pkgbf check did not name the switches off: $out"
+[ "$(state)" = "$before" ] || fail "a pkgbf refusal changed something"
+q "update ops.feature_switches set enabled = true where feature in ('reactions', 'conversations', 'activity_centre', 'pilot_split')" >/dev/null
+q "update ops.feature_switches set enabled = false where feature in ('community_champions', 'shadow_engine')" >/dev/null
+out=$(uxp pkgbf) || fail "pkgbf check refused while ready: $out"
+grep -q "STAGING ACCEPTANCE PACKAGES B TO F: READY" <<<"$out" || fail "pkgbf check did not report ready: $out"
+q "update ops.feature_switches set enabled = true where feature = 'community_champions'" >/dev/null
+q "update ops.feature_switches set enabled = false where feature in ('reactions', 'conversations', 'activity_centre', 'pilot_split')" >/dev/null
+echo "PASS: purpose pkgbf checks the B to F readiness (the member switches named while off; ready without the v1.3-only switches or the shadow engine); changes nothing"
+
 # 2. Seed.
 before=$(state)
 out=$(ux seed short) && fail "seed accepted a short password"
@@ -195,6 +229,27 @@ expected=$(sed '$d' <<<"$before" | awk -F= -v OFS== -v ev="$events" '
 [ "$(q "select count(*) from ops.feedback_actions where actor_label = 'staging-acceptance' and actor_id is null")" = 6 ] \
   || fail "the kept feedback history is not the run's 6 status changes under its own label"
 echo "PASS: the existing removal removes the ux13 accounts and their content; only the records an account deletion keeps remain"
+
+# 3b. The pkgbf seed: the same accounts, and one comment by Grace on each established member's latest post (none
+# otherwise, as section 2 showed); the existing removal takes them with the accounts.
+[ "$(q "select count(*) from social.comments c join auth.users u on u.id = c.author_id where u.email like 'acceptance-ux13-%'")" = 0 ] || fail "comments are left before the pkgbf seed"
+q "update ops.feature_switches set enabled = true where feature in ('reactions', 'conversations', 'activity_centre', 'pilot_split')" >/dev/null
+out=$(STAGING_FOUNDER_ACCOUNT_ID="$F" STAGING_ACCEPTANCE_PASSWORD="$PW" psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -v purpose=pkgbf \
+        -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1) || fail "pkgbf seed: $(tail -5 <<<"$out")"
+! grep -qF "$PW" <<<"$out" || fail "the pkgbf seed printed the password"
+[ "$(q "select count(*) from social.comments c join public.profiles g on g.id = c.author_id and g.username = 'acceptance_ux13_grace'
+        join social.posts p on p.id = c.post_id join public.profiles a on a.id = p.author_id and a.username like 'acceptance_ux13_ama_%'
+        where p.body like 'Ama: Saturday''s match%' and c.body like '%(Staging acceptance test data.)'")" = 2 ] || fail "Grace did not comment once on each member's post"
+for vp in mobile desktop; do
+  M=$(q "select id from public.profiles where username = 'acceptance_ux13_ama_$vp'")
+  [ "$(as "$M" "(public.app_activity_summary() ->> 'new')::int >= 1")" = t ] || fail "$vp the member's bell counts nothing"
+  [ "$(as "$M" "public.app_my_pilot_split() ->> 'config_version' is not null")" = t ] || fail "$vp the member cannot open the pilot view"
+done
+out=$(acc) || fail "remove after the pkgbf seed: $(tail -3 <<<"$out")"
+grep -q "STAGING ACCEPTANCE ACCOUNTS: REMOVED; acceptance accounts left: 0" <<<"$out" || fail "remove after the pkgbf seed did not report: $out"
+[ "$(q "select count(*) from social.comments where body like '%(Staging acceptance test data.)'")" = 0 ] || fail "Grace's comments are left after remove"
+q "update ops.feature_switches set enabled = false where feature in ('reactions', 'conversations', 'activity_centre', 'pilot_split')" >/dev/null
+echo "PASS: the pkgbf seed adds one comment by Grace on each member's post (a new notification; the pilot view opens); the existing removal takes them with the accounts"
 
 # 4. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null

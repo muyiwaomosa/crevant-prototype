@@ -308,7 +308,7 @@ function fakeApi(
     videoStarts: [] as string[],
     /** Answers to app_video_session_report, in order (the last one repeats). */
     videoAnswers: null as VideoReport[] | null,
-    videoReports: [] as Array<{ session: string; intervals: Array<[number, number]>; final: boolean }>,
+    videoReports: [] as Array<{ session: string; intervals: Array<[number, number] | [number, number, number]>; final: boolean }>,
     shareToken: null as string | null,
     shareLinkCalls: [] as Array<{ postId: string; channel: string }>,
     openShared: null as { post: string | null } | null,
@@ -9235,8 +9235,9 @@ describe('one consolidated member profile (UX-004-04)', () => {
       const page = screen.getByTestId('profile')
       expect(page.textContent).not.toMatch(/See as others|as others see|Preview|View as|public view/i)
       expect(page.textContent).not.toMatch(/\b(creator|supporter|fan) (profile|mode|view|account)\b|\bas a (creator|supporter|fan)\b/i)
-      // No presentation switch; the only tabs are Posts and Reposts on your own profile, where shares exist (UX-04).
-      expect(within(page).queryByRole('tab')).toBeNull()
+      // No presentation switch: the only tabs are Posts, Reposts (where shares exist, UX-04) and Saved, on your own profile.
+      const tabs = within(page).queryAllByRole('tab').map((t) => t.textContent)
+      expect(tabs).toEqual(path !== '/app/u/creator_1' ? tabs.filter((t) => ['Posts', 'Reposts', 'Saved'].includes(t ?? '')) : [])
       // Your own profile never links to itself as a second presentation.
       // (Your posts' own bylines link to you, as on every post card.)
       expect(within(page).queryAllByRole('link').filter((a) => a.getAttribute('href') === '/app/u/mia' && !a.closest('[data-testid="post"]'))).toHaveLength(0)
@@ -9337,8 +9338,39 @@ describe('one consolidated member profile (UX-004-04)', () => {
     cleanup()
     f.api.memberShares = async () => null
     await ready('/app/profile', f.api)
-    expect(screen.queryByRole('tab')).toBeNull()
-    expect(screen.getByRole('heading', { level: 2, name: 'Posts' })).toBeTruthy()
+    // Before the reposts migration: no Reposts tab; Posts and your own Saved remain.
+    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual(['Posts', 'Saved'])
+  })
+
+  it('Saved tab (founder, Dec 11): Posts | Reposts | Saved on your own profile, your saved posts with the same list, a plain empty state, never on anyone else’s profile', async () => {
+    const f = profiled()
+    f.api.memberShares = async () => []
+    const theirs = (await f.api.memberPosts('c1')).slice(0, 1)
+    const savedPosts = vi.fn(async (before?: PostCursor) => (before ? [] : theirs))
+    f.api.savedPosts = savedPosts
+    await ready('/app/profile', f.api)
+    const tabs = within(await screen.findByTestId('profile-tabs'))
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Posts', 'Reposts', 'Saved'])
+    // Saved posts are only asked for when the tab opens.
+    expect(savedPosts).not.toHaveBeenCalled()
+    fireEvent.click(tabs.getByRole('tab', { name: 'Saved' }))
+    const panel = screen.getByTestId('profile-saved')
+    expect(within(panel).getByTestId('profile-saved-private').textContent).toBe('Only you can see this')
+    await waitFor(() => expect(within(panel).getAllByTestId('post')).toHaveLength(1))
+    expect(savedPosts).toHaveBeenCalled()
+    cleanup()
+    f.api.savedPosts = async () => []
+    await ready('/app/profile?tab=saved', fakeApiWith(f.api))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Saved' }))
+    expect((await screen.findByTestId('profile-saved-empty')).textContent).toBe("You haven't saved any posts yet.")
+    cleanup()
+    // Someone else's profile: no Saved tab, and your saved posts are never asked for, even with ?tab=saved.
+    const asked = vi.fn(async () => [])
+    f.api.savedPosts = asked
+    await ready('/app/u/creator_1?tab=saved', fakeApiWith(f.api))
+    expect(screen.queryByRole('tab', { name: 'Saved' })).toBeNull()
+    expect(screen.queryByTestId('profile-saved')).toBeNull()
+    expect(asked).not.toHaveBeenCalled()
   })
   /** A fresh api object (the switches are read once per api object), the same fake behind it. */
   const fakeApiWith = (api: AppApi): AppApi => ({ ...api })
@@ -10676,7 +10708,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     at(16)
     at(17)
     await settle()
-    expect(f.gam.videoReports[0]).toEqual({ session: 'sess-1', intervals: [[0, 4000]], final: false })
+    expect(f.gam.videoReports[0]).toEqual({ session: 'sess-1', intervals: [[0, 4000, 1]], final: false })
     expect(screen.queryByTestId('recognition')).toBeNull()
     // The end: a final report; the server recognizes the completion, and only then is it said.
     f.gam.videoAnswers = [{ status: 'recognized', coveragePct: 92, points: 15, clique: true }]
@@ -10688,7 +10720,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect((await screen.findByTestId('cp-float')).textContent).toBe('+15 CP')
     await waitFor(() => expect(screen.getByTestId('points-live').textContent).toBe('+15 Connection Points, Clique.'))
     const last = f.gam.videoReports[f.gam.videoReports.length - 1]
-    expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000]], final: true })
+    expect(last).toEqual({ session: 'sess-1', intervals: [[16000, 18000, 1]], final: true })
     // Done for this video: playing again opens no new session.
     state.paused = false
     state.ended = false
@@ -10696,6 +10728,51 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     await settle()
     expect(f.gam.videoStarts).toEqual([id])
     expect(document.body.textContent).not.toMatch(/attention|proves? you watched/i)
+  })
+
+  it('PTS-2: playback before the server opens the session is never counted, and each part carries its speed', async () => {
+    visible()
+    const f = fakeApi('me', { video: true })
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    f.follows.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Morning routine')
+    f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+    f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 40, points: 0, clique: false }]
+    // A slow connection: the session start answers only when the test says so.
+    let open: (s: typeof f.gam.videoStart) => void = () => undefined
+    const slow = new Promise<typeof f.gam.videoStart>((r) => (open = r))
+    const base = f.api.videoSessionStart!.bind(f.api)
+    f.api.videoSessionStart = async (postId: string) => {
+      await base(postId)
+      return slow
+    }
+    renderApp('/app', f.api)
+    const post = within(await screen.findByTestId('post'))
+    const player = (await post.findByTestId('post-video-player')) as HTMLVideoElement
+    const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+    for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+    const at = (s: number) => {
+      state.currentTime = s
+      fireEvent.timeUpdate(player)
+    }
+    state.paused = false
+    fireEvent.play(player)
+    await settle()
+    // Three seconds play while the start is still on its way: not counted.
+    for (let s = 0; s <= 3; s += 0.5) at(s)
+    open({ eligible: true, session: 'sess-1', durationMs: 20000, requiredMs: 18000, minSeconds: 10 })
+    await settle()
+    // Counting starts from where the video is when the session opens; 1.5x is ordinary viewing.
+    state.playbackRate = 1.5
+    for (let s = 3; s <= 9; s += 0.375) at(s)
+    // Faster than 2x: not counted (never a finding either).
+    state.playbackRate = 3
+    for (let s = 9; s <= 12; s += 0.75) at(s)
+    state.paused = true
+    fireEvent.pause(player)
+    await settle()
+    expect(f.gam.videoReports.map((r) => r.intervals).flat()).toEqual([[3000, 9000, 1.5]])
   })
 
   it('your own video, an ineligible one, or a database without sessions: nothing is tracked or said', async () => {
@@ -12487,7 +12564,9 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expect(within(chip).getByTestId('loyalty-balance').textContent).toBe('1,256'))
     // Today: the server's entries of today that count in the balance (4 base + 10 Points boost; the pending one is apart).
     expect(within(chip).getByTestId('loyalty-today').textContent).toContain('+14')
-    expect(within(chip).getByTestId('loyalty-pending').textContent).toBe('4 points pending a check')
+    // PTS-1: confirmed points only; nothing pending is said on the chip.
+    expect(within(chip).queryByTestId('loyalty-pending')).toBeNull()
+    expect(chip.textContent).not.toMatch(/pending/i)
     expect(within(chip).queryByTestId('loyalty-earning-status')).toBeNull()
     // No level, no score label, no seam to a level.
     expect(within(chip).queryByTestId('connection-level')).toBeNull()
@@ -12498,7 +12577,8 @@ describe('the loyalty member experience (L1 to L7)', () => {
     // D3: the compact four steps with their own heading and the Rewards Rules link; no rule terms in the sheet.
     expectHowPointsWork(sheet, 'compact', { base: 4, referral: REFERRAL_IN_FAKE })
     expect(sheet.textContent).not.toMatch(/eligib|canonical|config|emergency|cooldown/i)
-    expect(within(sheet).getByTestId('loyalty-sheet-pending').textContent).toContain("Pending points aren't in your balance yet")
+    expect(within(sheet).queryByTestId('loyalty-sheet-pending')).toBeNull()
+    expect(sheet.textContent).not.toMatch(/pending a check/i)
     expect(within(sheet).queryByTestId('connection-clique-tip')).toBeNull()
     expect(within(sheet).queryByTestId('connection-daily-limit')).toBeNull()
   })
@@ -12539,7 +12619,7 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expect(hero.getAttribute('data-loyalty')).toBe('true'))
     expect(within(hero).getByTestId('split-loyalty-status').textContent).toBe('Earning paused')
     expect(within(hero).getByTestId('split-loyalty-status-line').textContent).toContain('Points you already have are safe')
-    expect(within(hero).getByTestId('split-loyalty-pending').textContent).toBe('4 points pending a check · not in your balance yet')
+    expect(within(hero).queryByTestId('split-loyalty-pending')).toBeNull()
   })
 
   it('on: My Split shows the 10a hero, R11 How it works and Recent activity with Points boosts apart (L3, L4)', async () => {
@@ -12561,7 +12641,9 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expectHowPointsWork(how, 'full', { base: 4, referral: REFERRAL_IN_FAKE }))
     const entries = within(screen.getByTestId('split-activity-section')).getAllByTestId('loyalty-activity-entry')
     expect(entries.map((e) => e.getAttribute('data-kind'))).toEqual(['base', 'boost', 'base'])
-    expect(entries[0].textContent).toContain('Pending a check · not in your balance yet')
+    // PTS-1: the review is shown in the activity history, plainly, never as "pending a check".
+    expect(entries[0].textContent).toContain('Under review · not in your balance yet')
+    expect(entries[0].textContent).not.toMatch(/pending a check/i)
     expect(entries[1].textContent).toContain('Points boost: you kept up with creator_1 last week')
     expect(entries[1].textContent).toContain('+10')
     expect(screen.queryByTestId('points-history')).toBeNull()
@@ -12618,18 +12700,17 @@ describe('the loyalty member experience (L1 to L7)', () => {
     expect(screen.queryByTestId('recognition')).toBeNull()
   }, 15000)
 
-  it('L2: pending a check (09d) is said and shown as pending, never added; why no points (already earned) is on the card only', async () => {
+  it('L2 (PTS-1): an award under review is never added and says nothing on the card or in a toast; why no points (already earned) is on the card only', async () => {
     const f = fakeApi()
-    loyal(f, ON, (post) => AWARD({ post, status: 'pending_review', awarded: false, pending: true, total: 0, pendingPoints: 4, explanationKey: 'points_pending_review' }))
+    const held = loyal(f, ON, (post) => AWARD({ post, status: 'pending_review', awarded: false, pending: true, total: 0, pendingPoints: 4, explanationKey: 'points_pending_review' }))
     f.clique.add(f.key('me', 'c1'))
     const id = f.seedPost('c1', 'Notes from a rainy reading week')
     renderApp(`/app/post/${id}`, f.api)
-    const toast = await screen.findByTestId('recognition', {}, { timeout: 8000 })
-    expect(toast.textContent).toContain('Points pending a check')
-    expect(toast.textContent).toContain("Not in your balance yet. We'll tell you the outcome.")
-    const line = await screen.findByTestId('loyalty-card-line')
-    expect(line.getAttribute('data-tone')).toBe('pending')
-    expect(line.textContent).toContain('4 points pending a check')
+    await waitFor(() => expect(held).toContain(`award:${id}`), { timeout: 8000 })
+    await new Promise((r) => setTimeout(r, 300))
+    expect(screen.queryByTestId('recognition')).toBeNull()
+    expect(screen.queryByTestId('loyalty-card-line')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/pending a check/i)
     expect(screen.queryByTestId('points-session')).toBeNull()
     cleanup()
     const g = fakeApi()
@@ -13182,5 +13263,81 @@ describe('SP-UX-002 v1.3 S2: post and views (ux13_post_layout)', () => {
     const links = within(preview).getAllByRole('link')
     expect(links).toHaveLength(1)
     expect(links[0].getAttribute('href')).toBe(`/app/post/${photo}`)
+  })
+})
+
+// SP-PRODUCT-003 v3.1 Package A: My Split as three tabs while my_split_tabs is on; exactly as before while off.
+describe('Package A: My Split tabs', () => {
+  const earningRules = async () => ({
+    rewardsPaused: false,
+    cliqueLoyalty: true,
+    loyalty: null,
+    reading: null,
+    referralPoints: 10,
+    contentAdSplit: { creatorPct: 40, poolPct: 20, splitpostPct: 40 },
+  })
+
+  it('with the switch off, My Split has no tabs and never reads the earning rules', async () => {
+    const fake = fakeApi()
+    const read = vi.fn(earningRules)
+    fake.api.earningRules = read
+    renderApp('/app/split', fake.api)
+    expect(await screen.findByRole('heading', { name: 'How My Split works' })).toBeTruthy()
+    expect(screen.queryByTestId('split-tabs')).toBeNull()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('with the switch on: Overview, How to Earn and History, moved between with a click or the arrow keys', async () => {
+    const fake = fakeApi()
+    // A schedule that still says +20 for a referral, and someone referred, so the referral card shows its rule.
+    fake.gam.schedule = [{ action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 }]
+    fake.gam.referrals = { registered: 1, emailVerified: 1, pendingQualification: 0, qualifiedPendingReview: 0, pointsAwarded: 1, rejected: 0 }
+    fake.onb.features = { ...fake.onb.features, mySplitTabs: true }
+    fake.api.earningRules = vi.fn(earningRules)
+    renderApp('/app/split', fake.api)
+    const tabs = await screen.findByTestId('split-tabs')
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'How to Earn', 'History'])
+    expect(tabs.getAttribute('data-tab')).toBe('overview')
+    expect(screen.getByTestId('split-tab-overview')).toBeTruthy()
+    expect(screen.queryByTestId('split-tab-earn')).toBeNull()
+    fireEvent.click(screen.getByTestId('split-tab-button-earn'))
+    expect(screen.getByTestId('split-tab-button-earn').getAttribute('aria-selected')).toBe('true')
+    const earn = screen.getByTestId('split-tab-earn')
+    expect(await within(earn).findByTestId('split-earn')).toBeTruthy()
+    expect(within(earn).getAllByTestId('split-earn-rule').map((r) => r.getAttribute('data-rule'))).toEqual(['referrals', 'creators'])
+    // Before the handover the referral rule and the card both show the schedule's value (what the award gives then).
+    expect(within(earn).getAllByTestId('split-earn-rule').find((r) => r.getAttribute('data-rule') === 'referrals')!.textContent).toContain('earns 20 points')
+    expect((await within(earn).findByTestId('referral-rule')).textContent).toContain('(+20 Connection Points)')
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
+    expect(tabs.getAttribute('data-tab')).toBe('history')
+    expect(screen.getByTestId('split-tab-history')).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
+    expect(tabs.getAttribute('data-tab')).toBe('overview')
+  })
+
+  it('once rewards are consolidated, How to Earn and the referral card both show the 10 the award writes', async () => {
+    const fake = fakeApi()
+    fake.onb.features = { ...fake.onb.features, mySplitTabs: true, legacyContentRetired: true, rewardsConsolidated: true }
+    fake.gam.schedule = [{ action: 'qualified_referral', label: 'Qualified referral', general: 20, clique: null, dailyLimit: 2 }]
+    fake.gam.referrals = { registered: 1, emailVerified: 1, pendingQualification: 0, qualifiedPendingReview: 0, pointsAwarded: 1, rejected: 0 }
+    fake.api.earningRules = vi.fn(async () => ({ ...(await earningRules()), referralPoints: 10 }))
+    renderApp('/app/split#earn', fake.api)
+    const earn = await screen.findByTestId('split-tab-earn')
+    const ruleItem = (await within(earn).findAllByTestId('split-earn-rule')).find((r) => r.getAttribute('data-rule') === 'referrals')!
+    expect(ruleItem.textContent).toContain('earns 10 points')
+    expect((await within(earn).findByTestId('referral-rule')).textContent).toMatch(/each qualified referral earns 10 Connection Points/)
+    expect(earn.textContent).not.toMatch(/\b20 (Connection )?points/i)
+  })
+
+  it('an old section link opens the tab that holds it', async () => {
+    const fake = fakeApi()
+    fake.onb.features = { ...fake.onb.features, mySplitTabs: true }
+    fake.api.earningRules = vi.fn(earningRules)
+    renderApp('/app/split#referrals', fake.api)
+    expect((await screen.findByTestId('split-tabs')).getAttribute('data-tab')).toBe('earn')
+    cleanup()
+    renderApp('/app/split#activity', fake.api)
+    expect((await screen.findByTestId('split-tabs')).getAttribute('data-tab')).toBe('history')
   })
 })

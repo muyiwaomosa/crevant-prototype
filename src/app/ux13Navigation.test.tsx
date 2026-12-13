@@ -459,27 +459,29 @@ describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
 })
 
 describe('Owner area and profile (AC-3.4-2, AC-6)', () => {
-  it('on (FA-01): no "Only you can see this" panel; Saved posts in an owner-only menu beside Edit profile; the larger cover and picture', async () => {
+  it('on (FA-01; Saved tab, Dec 11): no "Only you can see this" panel; no profile menu; Posts | Reposts | Saved on your own profile only; the larger cover and picture', async () => {
     const { api } = makeApi(LAYOUT)
     renderAt('/app/profile', api)
     await screen.findByTestId('profile-edit')
     expect(screen.queryByText('Only you can see this')).toBeNull()
     expect(screen.queryByTestId('owner-area')).toBeNull()
     expect(within(screen.getByTestId('profile-header')).queryByRole('link', { name: 'Insights' })).toBeNull()
-    const menu = screen.getByRole('button', { name: 'More options for your profile' })
-    expect(menu.closest('div')?.parentElement).toBe(screen.getByTestId('profile-edit').parentElement)
-    fireEvent.click(menu)
-    const saved = screen.getByTestId('profile-owner-saved')
-    expect(saved.textContent?.trim()).toBe('Saved posts')
-    expect(saved.getAttribute('href')).toBe('/app/saved')
+    // Saved posts moved out of the three-dot menu, which is gone from your own profile.
+    expect(screen.queryByRole('button', { name: 'More options for your profile' })).toBeNull()
+    expect(screen.queryByTestId('profile-owner-saved')).toBeNull()
+    // Posts | Reposts | Saved, in that order (Reposts where the reposts migration answers).
+    const labels = (await screen.findAllByRole('tab')).map((t) => t.textContent)
+    expect(labels).toContain('Saved')
+    expect(labels).toEqual(['Posts', 'Reposts', 'Saved'].filter((t) => labels.includes(t)))
     expect(screen.getByTestId('profile-cover-band').className).toMatch(/aspect-\[2\/1\].*desk:aspect-\[5\/2\]/)
     expect(screen.getByTestId('profile-picture').className).toMatch(/-mt-\[54px\]/)
     cleanup()
-    // Another member's profile: no owner menu.
-    renderAt('/app/u/grace', api)
+    // Another member's profile: no Saved tab and no owner menu, even when the address asks for it.
+    renderAt('/app/u/grace?tab=saved', api)
     await screen.findByRole('heading', { name: 'Grace Mensah' })
+    expect(screen.queryByRole('tab', { name: 'Saved' })).toBeNull()
+    expect(screen.queryByTestId('profile-saved')).toBeNull()
     expect(screen.queryByRole('button', { name: 'More options for your profile' })).toBeNull()
-    expect(screen.queryByTestId('profile-owner-saved')).toBeNull()
   })
 
   it('on (m04, d04; FA-01): Edit profile is an outline button beside the picture; nothing between the counts and the tabs', async () => {

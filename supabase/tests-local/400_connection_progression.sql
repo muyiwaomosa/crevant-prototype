@@ -276,13 +276,15 @@ begin
      or pg_temp.call('e002', format('select public.app_video_session_start(%L)', pg_temp.x(953))) ->> 'reason' <> 'too_short' then
     raise exception 'FAIL: video: own or too-short videos started a session';
   end if;
-  -- Reporting more playback than real time passed: artificial, flagged, nothing awarded.
+  -- Reporting more playback than real time passed: artificial, nothing awarded. PTS-2 (20270126800000): one such
+  -- session is recorded on the session only; the member is not flagged for a single session.
   r := pg_temp.call('e002', format('select public.app_video_session_start(%L)', pg_temp.x(951)));
   if (r ->> 'duration_ms')::int <> 20000 or (r ->> 'required_ms')::int <> 18000 then
     raise exception 'FAIL: video: session %', r;
   end if;
   r := pg_temp.call('e002', format('select public.app_video_session_report(%L, %L)', r ->> 'session', '[[0, 19000]]'));
-  if r ->> 'status' <> 'artificial' or not exists (select 1 from sim.integrity_flags where kind = 'artificial_playback' and member_id = pg_temp.g('e002')) then
+  if r ->> 'status' <> 'artificial' or exists (select 1 from sim.integrity_flags where kind = 'artificial_playback' and member_id = pg_temp.g('e002'))
+     or not exists (select 1 from sim.video_sessions where member_id = pg_temp.g('e002') and outcome = 'artificial' and anomaly is not null) then
     raise exception 'FAIL: video: faster than real time accepted: %', r;
   end if;
   -- Real playback (the session started 30 seconds ago): 50%, then 92.5% of the video.
@@ -312,7 +314,7 @@ begin
   end if;
   r := pg_temp.call('e003', format('select public.app_video_session_report(%L, %L, true)', s, '[[0, 5000], [0, 5000], [0, 5000], [0, 5000]]'));
   if r ->> 'status' <> 'not_qualified' or (r ->> 'coverage_pct')::int <> 25 then raise exception 'FAIL: video: replays qualified: %', r; end if;
-  raise notice 'PASS: video: server sessions; 90%% coverage of the server-known duration; no more playback than real time (flagged); seeking or replaying never qualifies; once per member and video; never your own or a video under 10 seconds';
+  raise notice 'PASS: video: server sessions; 90%% coverage of the server-known duration; no more playback than real time (the session closed, not the member flagged); seeking or replaying never qualifies; once per member and video; never your own or a video under 10 seconds';
 end $$;
 
 -- ---------------------------------------------------------------------------

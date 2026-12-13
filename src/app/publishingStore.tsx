@@ -21,6 +21,17 @@ import { PublishJob, isActive, publishingCopy, type NewPost, type PublishDeps, t
 
 /** A member's post, exactly as Create has always published it. */
 export async function createMemberPost(api: AppApi, post: NewPost): Promise<string> {
+  // SP-PRODUCT-003 Package C: a take is published in one step, with the same media the post would carry.
+  if (post.reactionTo && api.createReaction) {
+    const media = post.video ? { uploadId: post.video.uploadId } : post.photo ? { uploadId: post.photo.uploadId, description: post.photo.description } : null
+    // SP-PRODUCT-003 Package D: a shared comment is a take on its post that quotes the comment.
+    const id =
+      post.reactionComment && api.createCommentReaction
+        ? await api.createCommentReaction(post.reactionComment, post.text, post.requestId, media)
+        : await api.createReaction(post.reactionTo, post.text, post.requestId, media)
+    await categorize(api, id, post.topic, post.labels)
+    return id
+  }
   const id = await (post.video
     ? api.createVideoPost(post.text, post.requestId, post.video.uploadId)
     : post.photo

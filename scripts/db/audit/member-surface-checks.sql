@@ -543,6 +543,43 @@ begin
   if to_regprocedure('public.app_home_show_fewer(text)') is not null then
     expected := expected || array['public.app_home_show_fewer(text)', 'public.app_founder_home_recommendations()'];
   end if;
+  -- SP-PRODUCT-003 Package A (20270126900000): the earning rules read (members only), the membership interest funnel
+  -- step (switch on), the founder's membership interest report (founder only inside) and repost muting (the
+  -- caller's own mutes; muting needs the switch, unmuting never does); tested in 850.
+  if to_regprocedure('public.app_earning_rules()') is not null then
+    expected := expected || array['public.app_earning_rules()', 'public.app_record_support_interest_step(uuid,text)',
+                                  'public.app_founder_membership_interest()', 'public.app_mute_reposts(uuid)',
+                                  'public.app_unmute_reposts(uuid)', 'public.app_reposts_muted(uuid)'];
+  end if;
+  -- SP-PRODUCT-003 Package B (20270127000000): the founder's shadow engine (run, report, simulated redemption,
+  -- configuration proposal and activation; founder only inside, run and redemption need the switch); tested in 860.
+  if to_regprocedure('public.app_founder_shadow_run()') is not null then
+    expected := expected || array['public.app_founder_shadow_run()', 'public.app_founder_shadow_report(integer)',
+                                  'public.app_founder_shadow_redeem(uuid,integer,text)', 'public.app_founder_shadow_config_propose(jsonb)',
+                                  'public.app_founder_shadow_config_activate(text)'];
+  end if;
+  -- SP-PRODUCT-003 Package C (20270127100000): reactions (adding a take needs the switch; the cards, the Takes list and
+  -- the creator's setting are the member's own or visible posts only); tested in 870.
+  if to_regprocedure('public.app_create_reaction(uuid,text,uuid,uuid,text)') is not null then
+    expected := expected || array['public.app_create_reaction(uuid,text,uuid,uuid,text)', 'public.app_post_reactions(uuid[])',
+                                  'public.app_post_takes(uuid,timestamp with time zone,uuid)', 'public.app_reaction_setting()',
+                                  'public.app_set_reaction_setting(text)'];
+  end if;
+  -- SP-PRODUCT-003 Package D (20270127200000): conversations (every write needs the switch; reads are the member's own
+  -- or visible posts and comments only); tested in 880.
+  if to_regprocedure('public.app_conversation(uuid)') is not null then
+    expected := expected || array['public.app_conversation(uuid)', 'public.app_add_conversation_comment(uuid,text,uuid,uuid)', 'public.app_set_conversation_state(uuid,text)', 'public.app_mark_conversation_read(uuid)', 'public.app_pin_comment(uuid,boolean)', 'public.app_hide_comment(uuid,boolean)', 'public.app_my_conversations(integer)', 'public.app_create_comment_reaction(uuid,text,uuid,uuid,text)', 'public.app_take_comments(uuid[])'];
+  end if;
+  -- SP-PRODUCT-003 Package E (20270127300000): the Activity Centre (every function needs the switch; reads are what
+  -- concerns the member and their own history only); tested in 890.
+  if to_regprocedure('public.app_activity(timestamptz,integer)') is not null then
+    expected := expected || array['public.app_activity(timestamp with time zone,integer)', 'public.app_activity_summary()', 'public.app_mark_activity_seen()', 'public.app_my_activity(timestamp with time zone,integer)'];
+  end if;
+  -- SP-PRODUCT-003 Package F (20270127400000): the member's own pilot view of My Split, points only (needs the switch);
+  -- tested in 900.
+  if to_regprocedure('public.app_my_pilot_split()') is not null then
+    expected := expected || array['public.app_my_pilot_split()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

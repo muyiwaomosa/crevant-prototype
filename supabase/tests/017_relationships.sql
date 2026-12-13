@@ -43,7 +43,14 @@ begin
     bad := bad || 'the Clique first group is not bounded to unseen posts'::text;
   end if;
   -- 4. Support Intent: known options only, rate limited, never money.
-  if position('''usd_3'', ''usd_5'', ''usd_10'', ''not_sure'', ''withdrawn''' in coalesce(record_src, '')) = 0
+  -- Known options only: the fixed list, or (Package A, 20270126900000) not_sure, withdrawn or a whole-dollar amount
+  -- of 1 to 500 through intent.support_amount, which the table's check also uses.
+  if (position('''usd_3'', ''usd_5'', ''usd_10'', ''not_sure'', ''withdrawn''' in coalesce(record_src, '')) = 0
+      and not (position('intent.support_amount(p_choice) is not null' in coalesce(record_src, '')) > 0
+               and (select prosrc from pg_proc where oid = to_regprocedure('intent.support_amount(text)')) ~ '<= 500'
+               and exists (select 1 from pg_constraint where conrelid = 'intent.support_intents'::regclass
+                           and conname = 'support_intents_choice_check'
+                           and pg_get_constraintdef(oid) ~ 'support_amount')))
      or position('rate_limited' in coalesce(record_src, '')) = 0 then
     bad := bad || 'Support Intent options or limit changed'::text;
   end if;

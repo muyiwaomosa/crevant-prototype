@@ -4,29 +4,32 @@ import { buttonClass } from '../../components/ui'
 import { CaptchaBox, useCaptcha } from '../../auth/captcha'
 import { Field, Message } from './AuthUi'
 import { recordFunnelEvent } from '../../app/registrationFunnel'
+import { PENDING_SIGNUP_KEY } from '../../auth/storedSignUp'
 
 /**
  * SP-ACT-001 Release 1 (R1.2 to R1.4): getting a new confirmation link.
  *
- * A sign-up waiting for confirmation is remembered on this device (email and
- * display name only, seven days), so an expired link or an unconfirmed
- * sign-in can ask for a new link without typing again, and "Use a different
- * email" can bring the details back. Nothing here reveals whether an address
+ * A sign-up waiting for confirmation is remembered on this device (the email
+ * address only, seven days), so an expired link or an unconfirmed sign-in can
+ * ask for a new link without typing again. IR-1 (Dec 11, 2026): the display
+ * name is no longer kept, because a name field can hold a password by mistake;
+ * an entry kept by an earlier version loses its name the next time this
+ * browser opens any Splitpost page (src/auth/storedSignUp.ts, run at boot). Nothing here reveals whether an address
  * has an account: a resend always gets the same reply, and Supabase only
  * sends to an address that is actually waiting for confirmation.
  */
-const PENDING_KEY = 'splitpost.pending-signup'
+const PENDING_KEY = PENDING_SIGNUP_KEY
 const RESENT_KEY = 'splitpost.confirmation-sent-at'
 const PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 /** The confirmation resend cooldown (founder decision D6), in seconds. */
 export const RESEND_COOLDOWN_S = 60
 
-export type PendingSignUp = { email: string; displayName: string }
+export type PendingSignUp = { email: string }
 
 export function rememberPendingSignUp(p: PendingSignUp): void {
   try {
-    window.localStorage.setItem(PENDING_KEY, JSON.stringify({ email: p.email, displayName: p.displayName, at: Date.now() }))
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify({ email: p.email, at: Date.now() }))
   } catch {
     // Not stored: recovery then asks for the email again.
   }
@@ -36,9 +39,9 @@ export function pendingSignUp(): PendingSignUp | null {
   try {
     const raw = window.localStorage.getItem(PENDING_KEY)
     if (!raw) return null
-    const v = JSON.parse(raw) as { email?: unknown; displayName?: unknown; at?: unknown }
+    const v = JSON.parse(raw) as { email?: unknown; at?: unknown }
     if (typeof v.email !== 'string' || !v.email || typeof v.at !== 'number' || Date.now() - v.at > PENDING_TTL_MS) return null
-    return { email: v.email, displayName: typeof v.displayName === 'string' ? v.displayName : '' }
+    return { email: v.email }
   } catch {
     return null
   }

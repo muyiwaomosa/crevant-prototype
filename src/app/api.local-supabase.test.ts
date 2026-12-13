@@ -26,6 +26,16 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270127600000', name: 'pkga_earning_rules_compat', file: 'supabase/migrations/20270127600000_pkga_earning_rules_compat.sql', rollback: 'scripts/db/staging-rollback-pkga-earning-rules-compat.sql', phrase: 'REMOVE STAGING EARNING RULES COMPAT' },
+  { version: '20270127500000', name: 'pkge_bell_count', file: 'supabase/migrations/20270127500000_pkge_bell_count.sql', rollback: 'scripts/db/staging-rollback-pkge-bell-count.sql', phrase: 'REMOVE STAGING PACKAGE E BELL FIX' },
+  { version: '20270127400000', name: 'pkgf_pilot_split', file: 'supabase/migrations/20270127400000_pkgf_pilot_split.sql', rollback: 'scripts/db/staging-rollback-pkgf-pilot-split.sql', phrase: 'REMOVE STAGING PACKAGE F' },
+  { version: '20270127300000', name: 'pkge_activity', file: 'supabase/migrations/20270127300000_pkge_activity.sql', rollback: 'scripts/db/staging-rollback-pkge-activity.sql', phrase: 'REMOVE STAGING PACKAGE E' },
+  { version: '20270127200000', name: 'pkgd_conversations', file: 'supabase/migrations/20270127200000_pkgd_conversations.sql', rollback: 'scripts/db/staging-rollback-pkgd-conversations.sql', phrase: 'REMOVE STAGING PACKAGE D' },
+  { version: '20270127100000', name: 'pkgc_reactions', file: 'supabase/migrations/20270127100000_pkgc_reactions.sql', rollback: 'scripts/db/staging-rollback-pkgc-reactions.sql', phrase: 'REMOVE STAGING PACKAGE C' },
+  { version: '20270127000000', name: 'pkgb_shadow_engine', file: 'supabase/migrations/20270127000000_pkgb_shadow_engine.sql', rollback: 'scripts/db/staging-rollback-pkgb-shadow-engine.sql', phrase: 'REMOVE STAGING PACKAGE B' },
+  { version: '20270126900000', name: 'pkga_my_split_interest', file: 'supabase/migrations/20270126900000_pkga_my_split_interest.sql', rollback: 'scripts/db/staging-rollback-pkga-my-split.sql', phrase: 'REMOVE STAGING PACKAGE A' },
+  { version: '20270126800000', name: 'pts2_video_attention', file: 'supabase/migrations/20270126800000_pts2_video_attention.sql', rollback: 'scripts/db/staging-rollback-pts2-video-attention.sql', phrase: 'REMOVE STAGING PTS-2 VIDEO ATTENTION' },
+  { version: '20270126700000', name: 'ir1_registration_name_guard', file: 'supabase/migrations/20270126700000_ir1_registration_name_guard.sql', rollback: 'scripts/db/staging-rollback-ir1-registration-name-guard.sql', phrase: 'REMOVE STAGING IR-1 NAME GUARD' },
   { version: '20270126600000', name: 'ux13_home_recommendations', file: 'supabase/migrations/20270126600000_ux13_home_recommendations.sql', rollback: 'scripts/db/staging-rollback-ux13-home-recommendations.sql', phrase: 'REMOVE STAGING UX13 HOME RECOMMENDATIONS' },
   { version: '20270126500000', name: 'ux13_champions', file: 'supabase/migrations/20270126500000_ux13_champions.sql', rollback: 'scripts/db/staging-rollback-ux13-champions.sql', phrase: 'REMOVE STAGING UX13 CHAMPIONS' },
   { version: '20270126400000', name: 'ux13_feedback_recognition', file: 'supabase/migrations/20270126400000_ux13_feedback_recognition.sql', rollback: 'scripts/db/staging-rollback-ux13-feedback-recognition.sql', phrase: 'REMOVE STAGING UX13 FEEDBACK RECOGNITION' },

@@ -49,6 +49,19 @@
 --
 -- Refuses, changing nothing: member Production (env_identity.marker), and a database whose launch founder is not
 -- STAGING_FOUNDER_ACCOUNT_ID (the staging founder, a staging environment secret).
+--
+-- -v purpose=pkga (suite pkga, SP-PRODUCT-003 v3.1 Package A, e2e/hosted/sp-product-003-pkga.hosted.cjs) seeds the
+-- same accounts and content for the Package A hosted checks. Its readiness is Package A's own: 20270126900000
+-- applied and my_split_tabs, membership_interest, repost_mutes and creator_profiles on, with tx-0.3 active (the
+-- seeded posts carry its topics). It does not require the v1.3 switches or Home measurement, which Package A does not
+-- use. Without -v purpose, the readiness is the v1.3 one above, unchanged.
+--
+-- -v purpose=pkgbf (suite pkgbf, SP-PRODUCT-003 v3.1 Packages B to F, e2e/hosted/sp-product-003-bf.hosted.cjs) seeds the
+-- same accounts and content, and one comment by Grace on each established member's latest post (through the member's
+-- own comment function), so the member has a notification and a conversation to answer. Its readiness: the five
+-- migrations 20270127000000 to 20270127400000 applied and reactions, conversations, activity_centre and pilot_split on
+-- (shadow_engine is the founder's own; it is reported, not required), with tx-0.3 active (the seeded posts carry its
+-- topics).
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
 \set SHOW_CONTEXT never
@@ -63,6 +76,10 @@
 \if :{?sa_founder}
 \else
   \set sa_founder ''
+\endif
+\if :{?purpose}
+\else
+  \set purpose 'ux13'
 \endif
 \if :{?password}
   \set sa_password :password
@@ -80,6 +97,7 @@ set local lock_timeout = '10s';
 set local statement_timeout = '180s';
 select set_config('sa.mode', :'mode', true) is not null as mode_set,
        set_config('sa.founder', lower(btrim(:'sa_founder')), true) is not null as founder_set,
+       set_config('sa.purpose', :'purpose', true) is not null as purpose_set,
        set_config('sa.password_given', (char_length(:'sa_password') >= 16)::text, true) is not null as password_checked \gset
 
 do $$
@@ -101,35 +119,89 @@ begin
     raise exception 'refused: this database''s launch founder is not the staging founder account (STAGING_FOUNDER_ACCOUNT_ID); acceptance accounts are for staging only';
   end if;
 
-  -- Ready for the v1.3 acceptance: every switch on, tx-0.3 active, Home measurement healthy.
-  if pg_catalog.to_regprocedure('public.app_home_show_fewer(text)') is null or pg_catalog.to_regprocedure('public.app_champions(text)') is null
-     or pg_catalog.to_regprocedure('public.app_founder_feedback_recognise(uuid,text)') is null then
-    raise exception 'refused: not ready for the SP-UX-002 v1.3 hosted acceptance: the v1.3 migrations (20270126000000 to 20270126600000) are not all applied here';
+  if current_setting('sa.purpose') not in ('ux13', 'pkga', 'pkgbf') then
+    raise exception 'refused: -v purpose must be ux13 (the default), pkga or pkgbf';
   end if;
-  select pg_catalog.string_agg(x.f, ', ' order by x.o) into v_off
-  from unnest(array['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
-                    'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions', 'creator_profiles'])
-       with ordinality as x(f, o)
-  where not ops.feature_on(x.f);
-  if v_off is not null then
-    v_problems := v_problems || ('switches off: ' || v_off);
-  end if;
-  select v.release into v_release from taxonomy.versions v where v.id = taxonomy.active_version();
-  if v_release is distinct from 'tx-0.3' then
-    v_problems := v_problems || ('the active taxonomy is ' || coalesce(v_release, 'none') || ', not tx-0.3');
-  else
-    select pg_catalog.string_agg(x.id, ', ') into v_missing
-    from unnest(array['int.sports', 'top.football', 'int.food', 'top.home_cooking', 'int.wellness']) x(id)
-    where not exists (select 1 from taxonomy.nodes n where n.version_id = taxonomy.active_version() and n.id = x.id and n.status = 'active');
-    if v_missing is not null then
-      v_problems := v_problems || ('tx-0.3 is active but these are not active in it (activation copy not run?): ' || v_missing);
+  if current_setting('sa.purpose') = 'pkgbf' then
+    -- Ready for the Package B to F hosted checks: the five migrations, the four member switches on, tx-0.3 active.
+    if pg_catalog.to_regprocedure('public.app_my_pilot_split()') is null or pg_catalog.to_regprocedure('public.app_activity_summary()') is null
+       or pg_catalog.to_regprocedure('public.app_conversation(uuid)') is null or pg_catalog.to_regprocedure('public.app_post_reactions(uuid[])') is null
+       or pg_catalog.to_regprocedure('public.app_founder_shadow_run()') is null then
+      raise exception 'refused: not ready for the SP-PRODUCT-003 Package B to F hosted checks: the five migrations (20270127000000 to 20270127400000) are not all applied here';
+    end if;
+    select pg_catalog.string_agg(x.f, ', ' order by x.o) into v_off
+    from unnest(array['reactions', 'conversations', 'activity_centre', 'pilot_split']) with ordinality as x(f, o)
+    where not ops.feature_on(x.f);
+    if v_off is not null then
+      v_problems := v_problems || ('switches off: ' || v_off);
+    end if;
+    select v.release into v_release from taxonomy.versions v where v.id = taxonomy.active_version();
+    if v_release is distinct from 'tx-0.3' then
+      v_problems := v_problems || ('the active taxonomy is ' || coalesce(v_release, 'none') || ', not tx-0.3');
+    end if;
+    if pg_catalog.cardinality(v_problems) > 0 then
+      raise exception 'refused: not ready for the SP-PRODUCT-003 Package B to F hosted checks: %', pg_catalog.array_to_string(v_problems, '; ');
     end if;
   end if;
-  if not analytics.home_measure_healthy() then
-    v_problems := v_problems || text 'Home measurement is not healthy (measure_home off, or no successful analytics.home_measure() run within the fail-safe hours), so Home suggests nothing: schedule ux13-home-measure (10-STAGING-READINESS.md step 5) and let it run, or run select analytics.home_measure() once as the founder';
+  if current_setting('sa.purpose') = 'pkga' then
+    -- Ready for the Package A hosted checks: its migration, its three switches and creator profiles on, tx-0.3 active.
+    if pg_catalog.to_regprocedure('public.app_earning_rules()') is null or pg_catalog.to_regprocedure('public.app_champions(text)') is null then
+      raise exception 'refused: not ready for the SP-PRODUCT-003 Package A hosted checks: 20270126900000 (Package A) is not applied here';
+    end if;
+    select pg_catalog.string_agg(x.f, ', ' order by x.o) into v_off
+    from unnest(array['my_split_tabs', 'membership_interest', 'repost_mutes', 'creator_profiles']) with ordinality as x(f, o)
+    where not ops.feature_on(x.f);
+    if v_off is not null then
+      v_problems := v_problems || ('switches off: ' || v_off);
+    end if;
+    select v.release into v_release from taxonomy.versions v where v.id = taxonomy.active_version();
+    if v_release is distinct from 'tx-0.3' then
+      v_problems := v_problems || ('the active taxonomy is ' || coalesce(v_release, 'none') || ', not tx-0.3');
+    else
+      select pg_catalog.string_agg(x.id, ', ') into v_missing
+      from unnest(array['int.sports', 'top.football', 'int.food', 'top.home_cooking', 'int.wellness']) x(id)
+      where not exists (select 1 from taxonomy.nodes n where n.version_id = taxonomy.active_version() and n.id = x.id and n.status = 'active');
+      if v_missing is not null then
+        v_problems := v_problems || ('tx-0.3 is active but these are not active in it (activation copy not run?): ' || v_missing);
+      end if;
+    end if;
+    if pg_catalog.cardinality(v_problems) > 0 then
+      raise exception 'refused: not ready for the SP-PRODUCT-003 Package A hosted checks: %', pg_catalog.array_to_string(v_problems, '; ');
+    end if;
   end if;
-  if pg_catalog.cardinality(v_problems) > 0 then
-    raise exception 'refused: not ready for the SP-UX-002 v1.3 hosted acceptance: %', pg_catalog.array_to_string(v_problems, '; ');
+
+  -- Ready for the v1.3 acceptance: every switch on, tx-0.3 active, Home measurement healthy.
+  if current_setting('sa.purpose') = 'ux13'
+     and (pg_catalog.to_regprocedure('public.app_home_show_fewer(text)') is null or pg_catalog.to_regprocedure('public.app_champions(text)') is null
+          or pg_catalog.to_regprocedure('public.app_founder_feedback_recognise(uuid,text)') is null) then
+    raise exception 'refused: not ready for the SP-UX-002 v1.3 hosted acceptance: the v1.3 migrations (20270126000000 to 20270126600000) are not all applied here';
+  end if;
+  if current_setting('sa.purpose') = 'ux13' then
+    select pg_catalog.string_agg(x.f, ', ' order by x.o) into v_off
+    from unnest(array['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
+                      'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions', 'creator_profiles'])
+         with ordinality as x(f, o)
+    where not ops.feature_on(x.f);
+    if v_off is not null then
+      v_problems := v_problems || ('switches off: ' || v_off);
+    end if;
+    select v.release into v_release from taxonomy.versions v where v.id = taxonomy.active_version();
+    if v_release is distinct from 'tx-0.3' then
+      v_problems := v_problems || ('the active taxonomy is ' || coalesce(v_release, 'none') || ', not tx-0.3');
+    else
+      select pg_catalog.string_agg(x.id, ', ') into v_missing
+      from unnest(array['int.sports', 'top.football', 'int.food', 'top.home_cooking', 'int.wellness']) x(id)
+      where not exists (select 1 from taxonomy.nodes n where n.version_id = taxonomy.active_version() and n.id = x.id and n.status = 'active');
+      if v_missing is not null then
+        v_problems := v_problems || ('tx-0.3 is active but these are not active in it (activation copy not run?): ' || v_missing);
+      end if;
+    end if;
+    if not analytics.home_measure_healthy() then
+      v_problems := v_problems || text 'Home measurement is not healthy (measure_home off, or no successful analytics.home_measure() run within the fail-safe hours), so Home suggests nothing: schedule ux13-home-measure (10-STAGING-READINESS.md step 5) and let it run, or run select analytics.home_measure() once as the founder';
+    end if;
+    if pg_catalog.cardinality(v_problems) > 0 then
+      raise exception 'refused: not ready for the SP-UX-002 v1.3 hosted acceptance: %', pg_catalog.array_to_string(v_problems, '; ');
+    end if;
   end if;
 
   -- A marked account that is not ours to remove.
@@ -292,7 +364,12 @@ begin
     update social.follows set followed_at = pg_catalog.now() - interval '3 days' where follower_id = m;
     perform pg_temp.sa_get(m, $q$select public.app_set_my_interests(array['top.football', 'top.home_cooking'], false, true)$q$);
     perform pg_temp.ux_post(m, 'Ama: my first post here', 20, '{}');
-    perform pg_temp.ux_post(m, 'Ama: Saturday''s match and the dinner after', 4, array['top.football', 'top.home_cooking']);
+    p := pg_temp.ux_post(m, 'Ama: Saturday''s match and the dinner after', 4, array['top.football', 'top.home_cooking']);
+    if current_setting('sa.purpose') = 'pkgbf' then
+      -- Grace comments on it (Packages D and E): a notification and a conversation for the member to answer.
+      perform pg_temp.sa_get(clique, pg_catalog.format('select public.app_add_comment(%L, %L, gen_random_uuid())', p,
+                                                       'Grace: what a match! Which dish did you cook after? (Staging acceptance test data.)'));
+    end if;
     perform pg_temp.sa_get(m, $q$select public.app_champions_set_show(true)$q$);
     -- Feedback: a duplicate of the first dark mode idea (linked), one accepted, one verified (never recognised here).
     fb := pg_temp.ux_feedback(m, 'feature', 'Dark mode would make evening reading easier');
@@ -339,5 +416,12 @@ select :'mode' = 'seed' as sa_seeded \gset
 \if :sa_seeded
 \echo 'STAGING ACCEPTANCE UX13 ACCOUNTS: SEEDED' :sa_after 'accounts (@staging-acceptance.invalid; the password is not shown)'
 \else
+select :'purpose' = 'pkga' as sa_pkga, :'purpose' = 'pkgbf' as sa_pkgbf \gset
+\if :sa_pkga
+\echo 'STAGING ACCEPTANCE PACKAGE A: READY (Package A applied, my_split_tabs, membership_interest, repost_mutes and creator_profiles on, tx-0.3 active)'
+\elif :sa_pkgbf
+\echo 'STAGING ACCEPTANCE PACKAGES B TO F: READY (the five migrations applied, reactions, conversations, activity_centre and pilot_split on, tx-0.3 active)'
+\else
 \echo 'STAGING ACCEPTANCE UX13: READY (every v1.3 switch on, tx-0.3 active, Home measurement healthy)'
+\endif
 \endif
