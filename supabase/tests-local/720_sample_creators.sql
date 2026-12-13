@@ -399,7 +399,16 @@ end $$;
 do $$
 declare
   f text;
+  v_day_start timestamptz := ((pg_catalog.now() at time zone 'America/Toronto')::date)::timestamp at time zone 'America/Toronto';
 begin
+  -- The view counts published rows by their scheduled Toronto day. The posts above were scheduled relative to now
+  -- (5 hours and 30 minutes ago), so between midnight and 5 am Toronto time some fall on the previous day. Keep the
+  -- scenario the same at any time of day: a published row scheduled before today's Toronto midnight moves to that
+  -- midnight (never in the future; a real Toronto midnight across daylight saving changes). Rows already today are
+  -- unchanged, so outside that window nothing moves.
+  update ops.sample_post_queue set scheduled_at = v_day_start
+  where user_id = pg_temp.u('0011') and status = 'published' and scheduled_at < v_day_start;
+  perform pg_temp.ok((select count(*) >= 2 from ops.sample_post_queue where user_id = pg_temp.u('0011') and status = 'published'), 'the creator published at least two rows');
   perform pg_temp.ok((select today_published >= 2 and approved_remaining = 0 and buffer_days = 0 and buffer_low and not queue_paused
                       from ops.sample_queue_status where user_id = pg_temp.u('0011')), 'the status view');
   perform pg_temp.ok(not exists (select 1 from ops.sample_queue_status where user_id = pg_temp.u('0012')), 'retired creators leave the status view');
