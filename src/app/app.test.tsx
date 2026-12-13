@@ -3453,6 +3453,26 @@ describe('feed and posting', () => {
     expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy()
   })
 
+  it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record photo and Record video; never on a plain post, nor with the switch off', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true })
+    renderApp(`/app/new?take=${id}`, api)
+    expect(await screen.findByTestId('capture-open-photo')).toBeTruthy()
+    expect(screen.getByTestId('capture-open-video')).toBeTruthy()
+    cleanup()
+    renderApp('/app/new', api)
+    await screen.findByLabelText('Write a post')
+    expect(screen.queryByTestId('take-capture')).toBeNull()
+    cleanup()
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: false })
+    renderApp(`/app/new?take=${id}`, api)
+    await screen.findByTestId('reaction-original')
+    expect(screen.queryByTestId('take-capture')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 (composer_v2 on): the topic chip opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
     const { api } = fakeApi()
     const features = api.features.bind(api)

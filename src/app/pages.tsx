@@ -795,6 +795,7 @@ export function ComposePage() {
           reactionTo={reactionTo}
           reactionComment={reactionComment}
           publishLabel={takeV2 ? 'Publish take' : undefined}
+          captureFor={reactionTo && createFeatures?.takeCapture === true ? (take.original ?? undefined) : undefined}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server
           // confirms the post, Create closes as before (UX-46).

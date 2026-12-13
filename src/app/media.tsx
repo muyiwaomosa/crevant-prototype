@@ -24,6 +24,7 @@ import {
   type MentionSuggestion,
   type PhotoLinks,
   type Post,
+  type ReactionOriginal,
 } from "./api";
 import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
@@ -33,6 +34,7 @@ import { preparePhoto } from "./photoPrep";
 import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { useFeaturesState } from "./onboarding";
+import { TakeCapture } from "./takeCapture";
 import {
   PublishJob,
   VideoTask,
@@ -384,10 +386,13 @@ export function PostComposer({
   reactionTo,
   reactionComment,
   publishLabel = "Publish",
+  captureFor,
 }: {
   label: string;
   placeholder: string;
   rows?: number;
+  /** SP-PRODUCT-004 3.2 (take_capture): record the take's photo or video with the camera, this original playing alongside. */
+  captureFor?: ReactionOriginal;
   /** SP-PRODUCT-004 3.1 (take_v2): "Publish take" on the take screen. */
   publishLabel?: string;
   /** SP-PRODUCT-003 Package C: publish as a take on this post (Create only). */
@@ -423,6 +428,7 @@ export function PostComposer({
       reactionTo={reactionTo}
       reactionComment={reactionComment}
       publishLabel={publishLabel}
+      captureFor={captureFor}
     />
   );
 }
@@ -454,11 +460,13 @@ function PhotoComposer({
   reactionTo,
   reactionComment,
   publishLabel,
+  captureFor,
 }: {
   label: string;
   placeholder: string;
   rows: number;
   publishLabel: string;
+  captureFor?: ReactionOriginal;
   reactionTo?: string;
   reactionComment?: string;
   onPost?: (post: NewPost) => Promise<void>;
@@ -688,6 +696,11 @@ function PhotoComposer({
   // The photo or video being added: above the caption in the universal composer, below it otherwise.
   const mediaFirst = (
     <>
+      {captureFor && !photo && !withVideo && !publishing && (
+        <div data-composer-section="capture">
+          <TakeCapture original={captureFor} photos={photosEnabled} videos={videoEnabled} onFile={pick} disabled={busy} />
+        </div>
+      )}
       {video && videoState && (
         <div data-composer-section="media">
           <VideoDraft

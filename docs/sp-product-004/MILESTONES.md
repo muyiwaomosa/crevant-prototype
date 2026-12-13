@@ -41,7 +41,7 @@ My Split keeps the approved corrections: points only, "Simulation only • No ca
 | # | Milestone | Switch / rollback | Backend |
 |---|---|---|---|
 | 3.1 | Stronger reaction screen: credited original playable above "Your take", distinct Publish take. **Built** on branch `claude/sp004-takes` (switch 20270128100000, check 115); the original's video plays there without counting towards a qualified completion | `take_v2` | None |
-| 3.2 | Direct camera and microphone, photo and video recording, live picture in picture preview | `take_capture` | B3 below |
+| 3.2 | Direct camera and microphone, photo and video recording, live picture in picture preview. **Built** on branch `claude/sp004-takes`: recordings go through the existing upload checks; the original plays in a corner and is never copied in; camera released on stop or cancel. Real device checks on Staging still needed (insufficient evidence until then) | `take_capture` | No table (see TAKES.md) |
 | 3.3 | Before, after, both, alongside and interactive commentary; independent recording and original playback; repeated pause, comment, resume | `take_sequencing` | B3 below |
 
 Phase 3 schema changes get a separate written review before they are built, as the scope requires. That review is [TAKES.md](TAKES.md): 3.1 and 3.2 need only switches; 3.3 waits for founder decisions D1 to D4.
