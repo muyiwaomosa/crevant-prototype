@@ -8,7 +8,7 @@
 -- Catalog reads only. Skipped until 20270127700000 is applied.
 
 \set ON_ERROR_STOP on
-select exists (select 1 from ops.feature_switches where feature = 'home_own_posts') as sp004_home_applied \gset
+select coalesce(position('home_own_posts' in pg_get_functiondef(to_regprocedure('public.app_features()'))) > 0, false) as sp004_home_applied \gset
 \if :sp004_home_applied
 
 do $$

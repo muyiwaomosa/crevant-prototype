@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270127700000', name: 'sp004_home_own_posts', file: 'supabase/migrations/20270127700000_sp004_home_own_posts.sql', rollback: 'scripts/db/staging-rollback-sp004-home-own-posts.sql', phrase: 'REMOVE STAGING HOME OWN POSTS' },
   { version: '20270127600000', name: 'pkga_earning_rules_compat', file: 'supabase/migrations/20270127600000_pkga_earning_rules_compat.sql', rollback: 'scripts/db/staging-rollback-pkga-earning-rules-compat.sql', phrase: 'REMOVE STAGING EARNING RULES COMPAT' },
   { version: '20270127500000', name: 'pkge_bell_count', file: 'supabase/migrations/20270127500000_pkge_bell_count.sql', rollback: 'scripts/db/staging-rollback-pkge-bell-count.sql', phrase: 'REMOVE STAGING PACKAGE E BELL FIX' },
   { version: '20270127400000', name: 'pkgf_pilot_split', file: 'supabase/migrations/20270127400000_pkgf_pilot_split.sql', rollback: 'scripts/db/staging-rollback-pkgf-pilot-split.sql', phrase: 'REMOVE STAGING PACKAGE F' },
