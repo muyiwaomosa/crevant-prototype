@@ -26,7 +26,7 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
   it('apply only under data-design="v2", so the app is unchanged with the switch off', () => {
     const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
     expect(selectors.length).toBeGreaterThan(0)
-    for (const s of selectors) expect(s.startsWith(":root[data-design='v2']")).toBe(true)
+    for (const s of selectors.filter((x) => !x.startsWith('@media'))) for (const part of s.split(',')) expect(part.trim().startsWith(":root[data-design='v2']"), part).toBe(true)
   })
 
   it('use the approved roles: cobalt identity, seafoam relationships, a cool white reading ground', () => {

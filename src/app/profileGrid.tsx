@@ -110,7 +110,7 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
       {kind === 'photo' && <PhotoThumb post={post} />}
       {kind === 'video' && <VideoThumb post={post} />}
       {!kind && (
-        <span className="absolute inset-0 bg-paper p-2" aria-hidden="true">
+        <span className="absolute inset-0 rounded-media bg-card p-2 ring-1 ring-inset ring-hairline" aria-hidden="true">
           <span className="line-clamp-5 whitespace-pre-line break-words text-caption leading-snug text-sp-ink" data-testid="grid-tile-text">
             {post.body}
           </span>

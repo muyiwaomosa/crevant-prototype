@@ -64,13 +64,106 @@
   --color-sp-muted-on-dark: #dce3fb;
   --color-sp-pagination: #8da3ef;
 
-  /* Elevation and shape for the new cards (used by the screens as they move over, from 2.2). */
-  --sp2-radius-card: 14px;
-  --sp2-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --sp2-shadow-raised: 0 8px 24px rgba(15, 23, 42, 0.12);
+  /* Shape and elevation: softer, borderless cards that lift slightly off the reading ground. */
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 20px -8px rgb(15 23 42 / 0.12);
+  --shadow-nav: 0 12px 32px -14px rgb(15 23 42 / 0.35);
+  --sp2-shadow-raised: 0 8px 24px rgb(15 23 42 / 0.12);
 }
 
 :root[data-design='v2'] body {
   background: var(--color-paper);
   color: var(--color-ink-900);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2.2 Screens: the shell, Home, Profile, My Split and My Clique. Selectors use the screens' own test ids and roles,
+ * so no component changes shape for members with the switch off.
+ */
+
+/* Cards: borderless; the soft shadow does the separating. */
+:root[data-design='v2'] .border-card-edge {
+  border-color: transparent;
+}
+
+/* Bold, tight headings. */
+:root[data-design='v2'] main h1 {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+:root[data-design='v2'] [data-testid='member-brand'] span {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Home: Your Clique continues the cobalt band, edge to edge, with every member ringed in seafoam. */
+:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) {
+  --avatar-gap: var(--color-brand-600);
+  margin: -0.75rem -0.75rem 0;
+  padding: 0.5rem 1rem 1.125rem;
+  border-radius: 0 0 24px 24px;
+  background: var(--color-brand-600);
+  box-shadow: none;
+}
+:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) h2 {
+  color: var(--color-sp-muted-on-dark);
+}
+:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) [data-ring] {
+  box-shadow: 0 0 0 2px var(--color-brand-600), 0 0 0 4px var(--color-sp-secondary) !important;
+}
+:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) [data-testid='unseen-badge'] {
+  --tw-ring-color: var(--color-brand-600);
+}
+:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) a[href='/app/clique'] {
+  border-color: rgb(255 255 255 / 0.6);
+  color: #ffffff;
+}
+:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) + * {
+  margin-top: 1rem;
+}
+@media (min-width: 900px) {
+  :root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) {
+    margin: 0;
+    border-radius: 24px;
+  }
+}
+
+/* Posts: the member's own Clique marks and media sit on rounder, softer cards. */
+:root[data-design='v2'] [data-testid='post-photo'],
+:root[data-design='v2'] [data-testid='post-video'] {
+  border-radius: 14px;
+}
+
+/* The navigation bar: Create becomes the one round cobalt action in the middle. */
+:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) svg {
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  margin-top: -20px;
+  padding: 12px;
+  border-radius: 9999px;
+  background: var(--color-brand-600);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -4px rgb(26 63 217 / 0.55), 0 0 0 4px var(--color-card);
+}
+:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) {
+  background: transparent;
+}
+
+/* Profile: the generated cover in the new cobalts, with a seafoam split line. */
+:root[data-design='v2'] [data-testid='profile-cover'] {
+  background: var(--color-brand-600) !important;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(1) {
+  stop-color: #3a63ea;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(2) {
+  stop-color: #1a3fd9;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(3) {
+  stop-color: #0f2685;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] line:nth-of-type(2) {
+  stroke: var(--color-sp-secondary);
+  stroke-opacity: 0.75;
 }
