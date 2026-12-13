@@ -510,8 +510,8 @@ export function ConnectionScoreChip({ variant = 'card' }: { variant?: ChipVarian
 /** card: the cobalt card above Home's feed. pill: SP-PRODUCT-004 Phase 2 (design_v2), the compact pill in the header. */
 type ChipVariant = 'card' | 'pill'
 
-/** The split mark in the pill: half seafoam, half white, as in the approved Home concept. */
-function SplitMark() {
+/** The points disc in the pill (half seafoam, half white, as in the approved Home concept); not a logo. */
+function PointsDisc() {
   return (
     <svg viewBox="0 0 28 28" className="size-7 shrink-0" aria-hidden="true">
       <path d="M14 1a13 13 0 0 0 0 26z" fill="var(--color-sp-secondary)" />
@@ -556,7 +556,7 @@ function PointsPill({
       data-loyalty={loyalty ? 'true' : undefined}
       data-paused={paused ? 'true' : undefined}
     >
-      <SplitMark />
+      <PointsDisc />
       <span className="grid min-w-0 leading-tight">
         <span className="truncate text-micro font-semibold opacity-90" data-testid="connection-figure-name">
           {name}
