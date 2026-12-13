@@ -40,7 +40,7 @@ My Split keeps the approved corrections: points only, "Simulation only • No ca
 
 | # | Milestone | Switch / rollback | Backend |
 |---|---|---|---|
-| 3.1 | Stronger reaction screen: credited original playable above "Your take", distinct Publish take | `take_v2` | None |
+| 3.1 | Stronger reaction screen: credited original playable above "Your take", distinct Publish take. **Built** on branch `claude/sp004-takes` (switch 20270128100000, check 115); the original's video plays there without counting towards a qualified completion | `take_v2` | None |
 | 3.2 | Direct camera and microphone, photo and video recording, live picture in picture preview | `take_capture` | B3 below |
 | 3.3 | Before, after, both, alongside and interactive commentary; independent recording and original playback; repeated pause, comment, resume | `take_sequencing` | B3 below |
 

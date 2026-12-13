@@ -383,10 +383,13 @@ export function PostComposer({
   variant = "inline",
   reactionTo,
   reactionComment,
+  publishLabel = "Publish",
 }: {
   label: string;
   placeholder: string;
   rows?: number;
+  /** SP-PRODUCT-004 3.1 (take_v2): "Publish take" on the take screen. */
+  publishLabel?: string;
   /** SP-PRODUCT-003 Package C: publish as a take on this post (Create only). */
   reactionTo?: string;
   /** SP-PRODUCT-003 Package D: the comment the take quotes (published through app_create_comment_reaction). */
@@ -419,6 +422,7 @@ export function PostComposer({
       variant={variant}
       reactionTo={reactionTo}
       reactionComment={reactionComment}
+      publishLabel={publishLabel}
     />
   );
 }
@@ -449,10 +453,12 @@ function PhotoComposer({
   variant,
   reactionTo,
   reactionComment,
+  publishLabel,
 }: {
   label: string;
   placeholder: string;
   rows: number;
+  publishLabel: string;
   reactionTo?: string;
   reactionComment?: string;
   onPost?: (post: NewPost) => Promise<void>;
@@ -731,6 +737,7 @@ function PhotoComposer({
     return (
       <SimpleComposer
         submit={submit}
+        publishLabel={publishLabel}
         mentionsOn={features?.mentions === true}
         title={reactionTo ? "Your take" : "New post"}
         placeholder={reactionTo ? "What do you want to add?" : "What's on your mind?"}
@@ -792,7 +799,7 @@ function PhotoComposer({
               aria-disabled={cannotPost || undefined}
               className={clsx("min-h-[38px] rounded-full px-[18px] text-sm font-semibold", cannotPost ? "bg-brand-100 text-brand-400" : "bg-brand-600 text-paper")}
             >
-              {publishing ? "Publishing…" : "Publish"}
+              {publishing ? "Publishing…" : publishLabel}
             </button>
           </div>
           <div className="flex items-center gap-2.5" data-composer-section="identity">
@@ -938,7 +945,7 @@ function PhotoComposer({
           disabled={cannotPost}
           className={full ? clsx(buttonClass("primary"), "h-12 w-full justify-center text-body") : buttonClass("primary", "sm")}
         >
-          {publishing ? "Publishing…" : "Publish"}
+          {publishing ? "Publishing…" : publishLabel}
         </button>
       </div>}
     </form>
@@ -954,6 +961,7 @@ function PhotoComposer({
  */
 function SimpleComposer(p: {
   submit: (e: FormEvent) => void;
+  publishLabel: string;
   mentionsOn: boolean;
   title: string;
   placeholder: string;
@@ -1152,7 +1160,7 @@ function SimpleComposer(p: {
           className={clsx(buttonClass("primary", "sm"), "ml-auto h-11 px-5")}
           data-testid="composer-publish"
         >
-          {p.publishing ? "Publishing…" : "Publish"}
+          {p.publishing ? "Publishing…" : p.publishLabel}
         </button>
       </div>
     </form>

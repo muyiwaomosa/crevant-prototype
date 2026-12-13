@@ -6,8 +6,8 @@ import { messageFor, type Post, type PostReactionInfo, type ReactionOriginal, ty
 import { useAppApi } from './AppApiContext'
 import { useFeaturesState } from './onboarding'
 import { MemberLink, When } from './components'
-import { PhotoThumb } from './media'
-import { VideoThumb } from './video'
+import { PhotoThumb, PostPhoto } from './media'
+import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
 
 /**
@@ -128,6 +128,33 @@ export function OriginalCard({ original, linked = true }: { original: ReactionOr
     <div className="rounded-media border border-card-edge bg-paper px-3.5 py-3" data-testid="reaction-original">
       {inner}
     </div>
+  )
+}
+
+/**
+ * SP-PRODUCT-004 3.1 (take_v2): the original at the top of the take screen, full width and playable, credited to its
+ * creator. Shown by reference, never copied; its video plays without counting towards a qualified completion.
+ */
+export function TakeOriginalHero({ original }: { original: ReactionOriginal }) {
+  const post = { id: original.id, media: original.media, author: original.author, body: original.body } as Post
+  const kind = original.media?.kind
+  return (
+    <section
+      className="overflow-hidden rounded-media border border-card-edge bg-paper"
+      aria-label={`Original post by ${original.author.displayName}`}
+      data-testid="take-original-hero"
+    >
+      {kind === 'photo' && <PostPhoto post={post} bleed />}
+      {kind === 'video' && <PostVideo post={post} bleed counted={false} />}
+      <div className="px-3.5 py-3">
+        <p className="truncate text-meta text-sp-muted">
+          Original by <span className="font-semibold text-ink-900">{original.author.displayName}</span> · <When iso={original.createdAt} />
+        </p>
+        {original.body !== '' && (
+          <p className={`mt-1 whitespace-pre-wrap break-words text-sp-ink ${kind ? 'line-clamp-3 text-body' : 'line-clamp-6 text-subhead'}`}>{original.body}</p>
+        )}
+      </div>
+    </section>
   )
 }
 
