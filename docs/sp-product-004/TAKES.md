@@ -87,6 +87,11 @@ social.take_segments (
   there be a separate setting for interactive ones?
 - **D4** Text pieces allowed alongside recorded clips (recommended), or recorded clips only?
 
+### Prepared ahead of approval
+
+The rules above and the playback order live in `src/app/takeSequence.ts`, with tests. Nothing uses it yet and it
+touches no data. The D2 and D4 answers only change its constants.
+
 ### Rollback
 
 Switch off: takes show as ordinary takes and the pieces are ignored. Full removal drops the table and the two
