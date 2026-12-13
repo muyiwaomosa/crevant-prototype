@@ -350,20 +350,26 @@ async function member(browser, vp) {
       await page.waitForURL(/\/app\/split\/pilot$/)
       const pilot = page.getByTestId('pilot-split')
       await pilot.waitFor()
-      const disclosure = flat(await pilot.getByTestId('pilot-disclosure').innerText().catch(() => ''))
+      // The page as the member sees it: the header and the simulation disclosure sit above the pilot body
+      // (pilot-split), inside the same parent; the money scan covers all of it.
+      const view = pilot.locator('xpath=..')
+      const disclosureEl = view.getByTestId('pilot-disclosure')
+      const disclosure = (await visible(disclosureEl)) ? flat(await disclosureEl.innerText()) : ''
       const points = await visible(pilot.getByTestId('pilot-points'))
       const progress = await visible(pilot.getByRole('progressbar'))
       const checklist = await visible(pilot.getByTestId('pilot-checklist'))
       await step(page, vp, 'pilot-top')
+      // The milestones list (pilot-milestones) sits in its card under the explanation; the card is its parent.
       const milestones = pilot.getByTestId('pilot-milestones')
       const hasMilestones = await visible(milestones)
       if (hasMilestones) await milestones.scrollIntoViewIfNeeded()
-      const notWorth = hasMilestones && /Milestones are not worth points/.test(flat(await milestones.innerText()))
-      const text = flat(await pilot.innerText())
+      const milestoneCount = hasMilestones ? await milestones.locator('[data-testid^="pilot-milestone-"]').count() : 0
+      const notWorth = hasMilestones && /Milestones are not worth points/.test(flat(await milestones.locator('xpath=..').innerText()))
+      const text = flat(await view.innerText())
       const money = text.match(MONEY)
       await step(page, vp, 'pilot-milestones')
-      notes.push(`linked from My Split ${linked}; disclosure "${disclosure.slice(0, 90)}"; points ${points}, progress bar ${progress}, checklist ${checklist}; milestones ${hasMilestones}, "not worth points" ${notWorth}; money figures ${money ? money.join(', ') : 'none'}`)
-      return linked && /simulat/i.test(disclosure) && points && progress && checklist && notWorth && !money
+      notes.push(`linked from My Split ${linked}; disclosure "${disclosure.slice(0, 90)}"; points ${points}, progress bar ${progress}, checklist ${checklist}; milestones ${hasMilestones} (${milestoneCount}), "not worth points" ${notWorth}; money figures ${money ? money.join(', ') : 'none'}`)
+      return linked && /simulat/i.test(disclosure) && points && progress && checklist && milestoneCount >= 1 && notWorth && !money
     })
     return true
   } finally {

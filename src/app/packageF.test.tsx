@@ -71,6 +71,22 @@ describe('Package F: on', () => {
     expect(document.body.textContent).not.toMatch(/\$|dollar|cents|CA\$|USD|CAD/)
   })
 
+  // The hosted B to F acceptance (e2e/hosted/sp-product-003-bf.hosted.cjs, F1) reads the page this way: the disclosure
+  // beside the pilot body in the same parent, and the milestone explanation in the card that holds the list
+  // (staging acceptance run #28 looked for both inside the wrong element).
+  it('keeps the disclosure beside the pilot body and the milestone explanation in the milestones card', async () => {
+    show({ features: on(), myPilotSplit: pilot() }, <PilotSplitPage fallback={<p>Not found</p>} />)
+    const body = await screen.findByTestId('pilot-split')
+    const disclosure = screen.getByTestId('pilot-disclosure')
+    expect(body.contains(disclosure)).toBe(false)
+    expect(disclosure.parentElement).toBe(body.parentElement)
+    expect(disclosure.textContent).toMatch(/simulation/)
+    const list = within(body).getByTestId('pilot-milestones')
+    expect(list.textContent).not.toMatch(/Milestones are not worth points/)
+    expect(list.parentElement?.textContent).toMatch(/Milestones are not worth points/)
+    expect(list.querySelectorAll('[data-testid^="pilot-milestone-"]').length).toBeGreaterThan(0)
+  })
+
   it('lists the qualification checklist with its thresholds, met and not yet', async () => {
     show({ features: on(), myPilotSplit: pilot() }, <PilotSplitPage fallback={<p>Not found</p>} />)
     const list = await screen.findByTestId('pilot-checklist')

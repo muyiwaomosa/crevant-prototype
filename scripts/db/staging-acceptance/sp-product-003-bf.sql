@@ -265,16 +265,19 @@ begin
   perform pg_temp.sa_row('E', 'Ana''s Notifications list the like, the comments, the take and the follows, all new; the bell counts them',
     pg_temp.sa_err(r) is null and kinds @> array['comment', 'follow', 'like', 'take']
       and (n ->> 'new')::integer = jsonb_array_length(r -> 'items') and (n ->> 'new')::integer > 0
+      -- 20270127500000: each thing once (a comment on her own post is not also an unread reply).
+      and (n ->> 'unread_replies')::integer = 0
       and not exists (select 1 from jsonb_array_elements(r -> 'items') e where e -> 'actor' ->> 'id' = ana::text),
     pg_catalog.format('kinds %s; bell %s', kinds, n));
   perform pg_temp.sa_row('E', 'Cy, whose thread Ben answered, is told of the reply',
     exists (select 1 from jsonb_array_elements(pg_temp.sa_try(pg_temp.sa_p('cy'), 'select public.app_activity()') -> 'items') e
             where e ->> 'kind' = 'reply' and e -> 'actor' ->> 'username' = pg_temp.sa_u('ben')),
     '-');
-  perform pg_temp.sa_row('E', 'opening Notifications clears the bell''s new count',
+  perform pg_temp.sa_row('E', 'opening Notifications clears the whole bell (new and unread replies)',
     pg_temp.sa_err(pg_temp.sa_try(ana, 'select public.app_mark_activity_seen()')) is null
-      and (pg_temp.sa_try(ana, 'select public.app_activity_summary()') ->> 'new')::integer = 0,
-    '-');
+      and (pg_temp.sa_try(ana, 'select public.app_activity_summary()') ->> 'new')::integer = 0
+      and (pg_temp.sa_try(ana, 'select public.app_activity_summary()') ->> 'unread_replies')::integer = 0,
+    pg_temp.sa_try(ana, 'select public.app_activity_summary()')::text);
   mine := array(select distinct e ->> 'kind' from jsonb_array_elements(pg_temp.sa_try(ben, 'select public.app_my_activity()')) e order by 1);
   perform pg_temp.sa_row('E', 'Ben''s own history (My Activity) lists his comment, like and take', mine @> array['comment', 'like', 'take'], 'kinds ' || mine::text);
 end $$;

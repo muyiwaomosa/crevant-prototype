@@ -175,7 +175,7 @@ describe('Package E: the Activity Centre', () => {
 })
 
 describe('Package E: opening Notifications', () => {
-  it('clears the bell\'s new count at once, keeping unread replies', async () => {
+  it('clears the bell\'s whole count at once (staging acceptance run #28, E1)', async () => {
     show(
       {
         features: on(),
@@ -188,6 +188,7 @@ describe('Package E: opening Notifications', () => {
         <ActivityPage fallback={null} />
       </>,
     )
-    expect(await screen.findByRole('link', { name: 'Activity, 1 new' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Activity' })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByTestId('activity-badge')).toBeNull())
   })
 })
