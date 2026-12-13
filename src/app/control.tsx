@@ -665,6 +665,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'My Split pilot view',
     body: "A Pilot page in My Split shows each member what the proposed pilot economy (the shadow engine) holds for them, in points only: lifetime, available, pending and simulated redeemed points, progress to 2,500, the qualification checklist, their level with each creator, points per post and recognition milestones. No money value is shown, nothing can be redeemed, and nothing is earned or paid. It reads what the shadow engine has recorded, so it is empty until the founder runs it.",
   },
+  home_own_posts: {
+    title: 'Your posts on Home',
+    body: "Each member's own posts and takes appear in their Home feed among the posts they follow, by publishing time, on every device and whatever their age. Never their reposts, and not in Following or My Clique. Viewing your own posts earns nothing, and Home's measurement leaves them out. Off: Home never shows the member's own posts.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

@@ -16,7 +16,8 @@ Ground rules for every milestone:
 | # | Milestone | Switch / rollback | Backend | State |
 |---|---|---|---|---|
 | 1.1 | In-view confirmations: delete post, comment and reply, remove from Clique, remove repost, discard draft. Sheet on phones, centred dialog on desktop, focus and position kept on Cancel, retry on failure | Frontend revert | None | PR 310 |
-| 1.2 | New posts on Home and Profile straight after publishing, once, by publication time, surviving a refresh; "View your take in Home" after a take | Frontend revert | None (same tab and account; see B2 for other devices) | PR 310 |
+| 1.2 | New posts on Home and Profile straight after publishing, once, by publication time, surviving a refresh; "View your take in Home" after a take | Frontend revert | None | PR 310 |
+| 1.2b | Founder correction: own posts and takes in Home on every device and session, whatever their age; no 24 hour or 10 post limit | `home_own_posts`, off by default | B2, built ([HOME-OWN-POSTS.md](HOME-OWN-POSTS.md)) | Next PR |
 | 1.3 | Simplified composer: opens on "What's on your mind?", identity, Camera, Library, @, Publish kept above the keyboard, compact topic chip that expands inline when a topic is needed, same media limits, takes in the same composer with the credited original | New frontend switch `composer_v2`, off by default | None | Next |
 | 1.4 | @mentions in posts, comments and replies: suggestions near the cursor, keyboard and touch, connections first, email addresses left alone, one alert per person per item in the Activity Centre, no self alerts | New switch `mentions`, off by default | B1 below, before any code | Design note first |
 | 1.5 | Profile Posts and Reposts as a grid: 3 columns on phones, 2 with large text, more on wide screens; photo, video poster with duration, text excerpt, take and repost marks; Back keeps the grid position; Saved stays private | New switch `profile_grid`, off by default | None expected (existing lists already carry what a tile needs); confirmed before build | Next |
@@ -46,7 +47,7 @@ Phase 3 schema changes get a separate written review before they are built, as t
 ## Backend additions to document before building
 
 - **B1 Mentions.** Today there is no mention storage; the Activity Centre derives mentions from post text. Proposed: a mentions table keyed by stable member ids (never handles), written by the existing publish and comment calls, checked for visibility and blocks at publish and again at read, deduplicated to one alert per recipient per item, never to the author, and with no points. Renamed handles keep pointing at the same id and old handles never redirect.
-- **B2 Own posts on Home across devices.** Home deliberately leaves out the member's own posts (UX-43). Milestone 1.2 covers the tab where the post was made. Showing a just-published post on the member's other devices would need the Home list to include their own posts from a short recent window. Optional; only if Staging review asks for it.
+- **B2 Own posts on Home across devices.** Approved and built (founder correction, Dec 13): Home's list holds the member's own original posts and takes behind `home_own_posts`. See [HOME-OWN-POSTS.md](HOME-OWN-POSTS.md).
 - **B3 Take capture and sequencing.** Recorded commentary segments and their timing against the original. Needs its own migration, storage rules within existing media limits, and the reaction attribution left as it is.
 
 ## Genuine blockers

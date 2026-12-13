@@ -2,18 +2,19 @@ import type { Post } from './api'
 import { SESSION_STORAGE_PREFIX } from './sessionCaches'
 
 /**
- * SP-PRODUCT-004 v1.1, "Publish once, see it in both places": the member's own posts that the server has confirmed
- * in this tab, so Home can show them straight away. Home's server list leaves the member's own posts out (UX-43),
- * and this keeps that backend contract unchanged: only ids the server confirmed (phase live) are kept, each post is
- * read back from the server before it is shown (a deleted or hidden one simply doesn't come back), and Home places
- * it by publication time, once, reconciled by id.
+ * SP-PRODUCT-004 v1.1, "Publish once, see it in both places": immediate feedback for the member's own posts that the
+ * server has confirmed in this tab. Home itself is server-backed: with home_own_posts on (20270127700000), Home's list
+ * holds the member's own posts on every device and session, whatever their age. This only bridges the moment between
+ * publishing and the next server page, and covers a server where the switch is off or the migration is missing:
+ * only ids the server confirmed (phase live) are kept, each post is read back from the server before it is shown (a
+ * deleted or hidden one simply doesn't come back), and Home places it by publication time, once, reconciled by id.
+ * Once Home's own list holds a post, it is forgotten here (settlePublished). No age or count limit decides what may
+ * appear.
  *
  * Kept in session storage under the members area's prefix: it survives a refresh, and goes on sign-out with the
- * rest of the session (clearSessionCaches). Ids and times only; never content. A post leaves after RECENT_MS.
+ * rest of the session (clearSessionCaches). Ids and times only; never content.
  */
 const KEY = `${SESSION_STORAGE_PREFIX}recent-posts`
-export const RECENT_MS = 24 * 60 * 60_000
-const MAX = 10
 
 type Entry = { id: string; member: string; at: number }
 
@@ -37,8 +38,7 @@ function write(entries: Entry[]): void {
 
 /** The server confirmed this post (live). */
 export function rememberPublished(member: string, id: string, now = Date.now()): void {
-  const kept = read().filter((e) => e.id !== id && now - e.at < RECENT_MS)
-  write([{ id, member, at: now }, ...kept].slice(0, MAX))
+  write([{ id, member, at: now }, ...read().filter((e) => e.id !== id)])
 }
 
 /** The post was deleted (or must otherwise not come back). */
@@ -47,11 +47,21 @@ export function forgetPublished(id: string): void {
   if (all.some((e) => e.id === id)) write(all.filter((e) => e.id !== id))
 }
 
-/** This member's recently confirmed post ids, newest first. */
-export function recentPublished(member: string, now = Date.now()): string[] {
+/**
+ * This member's confirmed post ids still waiting for Home's own list, newest first. With `since`, only those
+ * confirmed at or after it (a full page can't place anything older; its own page further down will hold it).
+ */
+export function recentPublished(member: string, since = -Infinity): string[] {
   return read()
-    .filter((e) => e.member === member && now - e.at < RECENT_MS)
+    .filter((e) => e.member === member && e.at >= since)
     .map((e) => e.id)
+}
+
+/** Home's own list now holds these posts: they no longer need bridging. */
+export function settlePublished(ids: Iterable<string>): void {
+  const done = new Set(ids)
+  const all = read()
+  if (all.some((e) => done.has(e.id))) write(all.filter((e) => !done.has(e.id)))
 }
 
 /**

@@ -26,7 +26,7 @@ import { BackgroundPrompt, usePreferencesFlow } from './makeYours'
 import { CreatorTopicChips, MoreAboutMe, usePublicCreatorInfo } from './profileIdentity'
 import { ReportButton, useModeration } from './moderation'
 import { ConfirmSheet } from './confirm'
-import { recentPublished, withOwnRecent } from './recentPosts'
+import { recentPublished, settlePublished, withOwnRecent } from './recentPosts'
 import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
@@ -57,7 +57,6 @@ function Loading({ label }: { label: string }) {
 
 const activity = (p: Post) => Date.parse(p.activityAt ?? p.createdAt)
 /** UX-43: Home never lists the member's own posts (they are on Profile, in Insights and at their own links). */
-const notMine = (posts: Post[]) => posts.filter((p) => !p.isMine)
 /**
  * UX-43 before 20261231700000 (no app_home_feed_page): the older feed and the resurfaced shares can still hold the
  * member's own posts, so they are dropped here by author (the signed-in member's id).
@@ -255,23 +254,34 @@ const broughtIntoView = new Set<string>()
 function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boolean; withAd?: boolean }) {
   const api = useAppApi()
   const memberId = useMaybeMyProfile()?.profile.id
-  // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere, and it never
-  // holds the member's own posts (UX-43; dropped here too, defensively). Before it (null): the feed, plus
-  // (UX-04) shares by people the member follows, resurfaced once.
+  // home: the server's one-entry-per-post list exists, so nothing is merged in from elsewhere. Whether it holds the
+  // member's own posts is the server's decision (home_own_posts on; off, never, UX-43). Before it (null): the feed,
+  // plus (UX-04) shares by people the member follows, resurfaced once.
   // SP-UX-002 v1.3 (ux13_navigation): coming back to Home shows the last feed at once, then refreshes it.
   const homeKey = useListCacheKey('home:feed')
+  // UX-43's safeguard stays: unless home_own_posts is on, a server row of the member's own is dropped here too.
+  const ownOn = useFeaturesState()?.homeOwnPosts === true
+  const fromServer = (rows: Post[]) => (ownOn ? rows : rows.filter((p) => !p.isMine))
   const page = useLoad(async () => {
-    const posts = await api.homeFeed(undefined, 'all')
-    // SP-PRODUCT-004 "Publish once, see it in both places": the member's own posts confirmed in this tab, read back
-    // from the server (a deleted one doesn't come back) and placed by publication time, once (recentPosts.ts).
-    const own = memberId ? (await Promise.all(recentPublished(memberId).map((id) => api.post(id).catch(() => null)))).filter((p): p is Post => !!p && p.isMine) : []
+    const answer = await api.homeFeed(undefined, 'all')
+    const posts = answer && fromServer(answer)
+    // SP-PRODUCT-004 "Publish once, see it in both places": Home's own list holds the member's own posts (server-backed,
+    // home_own_posts, 20270127700000; any device, any age). Posts just confirmed in this tab are bridged until that
+    // list holds them: read back from the server (a deleted one doesn't come back), placed by publication time, once
+    // (recentPosts.ts). A full page only takes ones at least as new as its last row.
+    const rows = posts ?? []
+    const relationship = rows.filter((p) => !p.suggestion)
+    const since = relationship.length >= 20 ? Math.min(...relationship.map((p) => Date.parse(p.activityAt ?? p.createdAt))) : -Infinity
+    if (memberId && posts && ownOn) settlePublished(posts.filter((p) => p.isMine).map((p) => p.id))
+    const pending = memberId ? recentPublished(memberId, since) : []
+    const own = (await Promise.all(pending.map((id) => api.post(id).catch(() => null)))).filter((p): p is Post => !!p && p.isMine)
     const ownIds = own.map((p) => p.id)
-    if (posts) return { posts: withOwnRecent(notMine(posts), own), home: true, resurfaced: null, ownIds }
+    if (posts) return { posts: withOwnRecent(posts, own), home: true, resurfaced: null, ownIds }
     const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
     // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below),
     // except the member's own posts just confirmed in this tab, the same as above.
     return { posts: withOwnRecent(older, own), home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId), ownIds }
-  }, [api, memberId], { cacheKey: homeKey })
+  }, [api, memberId, ownOn], { cacheKey: homeKey })
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -401,7 +411,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           hide={groupIds}
           resurfaced={resurfaced ?? undefined}
           skip={skip}
-          loadOlder={async (before) => (home ? notMine((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
+          loadOlder={async (before) => (home ? fromServer((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
             page.setData((d) => d && { ...d, resurfaced: d.resurfaced?.filter((p) => p.id !== id) ?? null })

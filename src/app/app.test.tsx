@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { clearLoadCache } from './loadCache'
+import { recentPublished, rememberPublished } from './recentPosts'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9603,6 +9604,26 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     await screen.findByText('A followed post')
     expect(screen.queryByText('My own post, reposted by Creator 1')).toBeNull()
     expect(screen.getAllByTestId('post')).toHaveLength(1)
+  })
+
+  it('SP-PRODUCT-004 (home_own_posts on): Home shows the member’s own posts the server sends, once, in its order, and stops bridging them', async () => {
+    window.sessionStorage.clear()
+    const f = setup()
+    const mine = f.seedPost('me', 'My own post from another device')
+    const theirs = f.seedPost('c2', 'A followed post')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, homeOwnPosts: true })
+    f.api.homeFeed = async () => [asPost(f, mine), asPost(f, theirs)]
+    // This tab also remembered it as just published: the server's list holds it now, so it is shown once and settled.
+    rememberPublished('me', mine)
+    renderApp('/app', f.api)
+    await screen.findByText('My own post from another device')
+    const cards = screen.getAllByTestId('post').map((p) => p.textContent ?? '')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toContain('My own post from another device')
+    expect(cards[1]).toContain('A followed post')
+    await waitFor(() => expect(recentPublished('me')).toEqual([]))
+    window.sessionStorage.clear()
   })
 
   it('UX-43 without app_home_feed_page: the older feed and resurfaced shares drop the member’s own posts by author, and paging still continues', async () => {

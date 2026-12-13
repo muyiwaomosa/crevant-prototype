@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Post } from './api'
 import { clearSessionCaches } from './sessionCaches'
-import { RECENT_MS, forgetPublished, recentPublished, rememberPublished, withOwnRecent } from './recentPosts'
+import { forgetPublished, recentPublished, rememberPublished, settlePublished, withOwnRecent } from './recentPosts'
 
 afterEach(() => window.sessionStorage.clear())
 
@@ -11,16 +11,27 @@ const post = (id: string, minutesAgo: number, extra: Partial<Post> = {}) =>
   ({ id, createdAt: new Date(Date.UTC(2026, 11, 13, 12, 0) - minutesAgo * 60_000).toISOString(), ...extra }) as Post
 
 describe('recently published ids', () => {
-  it('keeps only server-confirmed ids for the member, newest first, once each, for 24 hours', () => {
+  it('keeps server-confirmed ids for the member, newest first, once each, with no age or count limit', () => {
     const now = 1_800_000_000_000
     rememberPublished('me', 'a', now - 2000)
     rememberPublished('me', 'b', now - 1000)
     rememberPublished('me', 'a', now)
     rememberPublished('other', 'x', now)
-    expect(recentPublished('me', now)).toEqual(['a', 'b'])
-    expect(recentPublished('me', now + RECENT_MS)).toEqual([])
+    expect(recentPublished('me')).toEqual(['a', 'b'])
+    // Weeks later, and after many more posts, they are all still there until Home's own list holds them.
+    for (let i = 0; i < 30; i++) rememberPublished('me', `n${i}`, now + i)
+    expect(recentPublished('me')).toHaveLength(32)
+    expect(recentPublished('me', now - 1000)).toContain('b')
+    expect(recentPublished('me', now)).not.toContain('b')
     forgetPublished('a')
-    expect(recentPublished('me', now)).toEqual(['b'])
+    expect(recentPublished('me')).not.toContain('a')
+  })
+
+  it('forgets a post once Home\'s own list holds it (server-backed from then on)', () => {
+    rememberPublished('me', 'a')
+    rememberPublished('me', 'b')
+    settlePublished(['a', 'zz'])
+    expect(recentPublished('me')).toEqual(['b'])
   })
 
   it('goes on sign-out with the rest of the session', () => {
