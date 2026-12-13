@@ -143,3 +143,16 @@ Pass: all ticked. Fail: any member-facing error. A failure means that switch off
 * **Insufficient data:** none of this has run under real concurrent pilot traffic. Staging acceptance does not prove
   Production load. Watch Home errors and Supabase CPU for 48 hours after each switch.
 * No new infrastructure, services or spending.
+
+## 9. Release record
+
+| Step | Evidence | Result |
+| --- | --- | --- |
+| 1, 2 | PR #304, merge commit `7cfab73f7a00b37be822b3e790f2f6d755377db8` | Merged on the founder's approval; seven required checks green |
+| 3, 4 | Plan run 49062195144 | Would push exactly the nine migrations of §1; seven held |
+| 5, first attempt | Apply run 49065950232 | Cancelled at the 45 minute verification limit before the Production job; nothing changed |
+| Correction | PR #306, merge commit `d90f8946b03d1a70cb733ac2729260ed5c699493` | Verification limit 90 minutes; test 720 independent of the time of day. The only difference from the plan's commit, so no new plan (founder exception) |
+| 5 | Apply run 49115501072 at `d90f8946` | Applied the nine migrations; would-push list identical to the plan's; checks 101 and 103 to 110 passed; member checks passed (0 skipped, 5 held) |
+| Baseline | Founder smoke test with every new switch off | Accepted |
+| 6 | This records PR | `appliedThrough` 20270127600000; 27 entries leave the allowlist; Group D's 5 and the waitlist's 3 stay |
+| 7 | Switch activation (§5) | Not started. Next: `my_split_tabs`, `membership_interest`, `repost_mutes` |
