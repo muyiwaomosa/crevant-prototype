@@ -685,6 +685,14 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'New visual system',
     body: "Members see the SP-PRODUCT-004 look: cobalt for identity, seafoam for relationships and a cool white reading surface, with Inter headings, softer cards and the new spacing. Screens change one milestone at a time behind this switch. Nothing a member does, earns or sees changes, only how it looks. Off: the current look.",
   },
+  take_v2: {
+    title: 'Stronger take screen',
+    body: "Add Your Take shows the original at the top, playable and credited to its creator, with the member's take in its own section and a distinct Publish take button. A take is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current take screen.",
+  },
+  take_capture: {
+    title: 'Record a take with the camera',
+    body: "On the take screen members can record a photo or video with their camera and microphone, with the original playing in a small window while they record. The recording goes through the usual upload checks and limits; the original is never copied into it. Members who refuse camera access can still pick a file. Off: files only, as before.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",
