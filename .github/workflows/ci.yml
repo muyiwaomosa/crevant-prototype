@@ -85,27 +85,55 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Identify documentation-only changes
+        id: changes
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Compare the PR merge result with its base, or the entire push with its prior tip.
+          # Missing history, empty changes and Git errors all leave the full suite enabled.
+          if ! git diff --no-renames --name-only -z "$BASE_SHA" HEAD -- > "$RUNNER_TEMP/db-paths"; then
+            echo "Cannot verify the changed paths. Running the full database suite."
+            exit 0
+          fi
+          [[ -s "$RUNNER_TEMP/db-paths" ]] || exit 0
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              README.md|docs/*.md) ;;
+              *) exit 0 ;;
+            esac
+          done < "$RUNNER_TEMP/db-paths"
+          echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          echo "Only documentation changed. Keeping migration guards and skipping database exercises."
       - name: Staging deploy guard tests (target check and approved list)
         run: scripts/db/test-guards.sh
       - name: Only approved, unchanged migrations are present
         run: scripts/db/check-approved-migrations.sh
       - name: Apply migrations to an empty database and run checks
+        if: steps.changes.outputs.docs_only != 'true'
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/crevant_test
         run: scripts/db/test.sh
       - name: The atomic staging activation behaves on throwaway databases
+        if: steps.changes.outputs.docs_only != 'true'
         env:
           ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: scripts/db/activation-test.sh
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           node-version: 22
       - name: Install the Supabase CLI version the staging workflow pins
+        if: steps.changes.outputs.docs_only != 'true'
         run: |
           set -euo pipefail
           v="$(grep -E '^  SUPABASE_CLI_VERSION:' .github/workflows/deploy-db-staging.yml | awk '{print $2}')"
           npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/supabase-cli" "supabase@$v"
       - name: The activation is recognised by the standard Supabase migration tooling
+        if: steps.changes.outputs.docs_only != 'true'
         env:
           ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
           SUPABASE: ${{ runner.temp }}/supabase-cli/node_modules/.bin/supabase
@@ -116,6 +144,7 @@ jobs:
       # member check. Last, because it changes the shared waitlist roles while
       # it runs (and restores them).
       - name: The member Production sequence passes end to end
+        if: steps.changes.outputs.docs_only != 'true'
         env:
           ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
           REQUIRE_POOLER_TEST: '1'
