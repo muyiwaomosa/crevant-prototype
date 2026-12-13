@@ -232,7 +232,7 @@ const makePhoto = (page, w, h) =>
   await pageP.goto(`${APP}/app/new`)
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Just text (${RUN})`)
   await pageP.getByRole('button', { name: 'Publish', exact: true }).click()
-  // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
+  // Publishing returns to Home (UX-46), with the new post on it (SP-PRODUCT-004); View post opens it.
   await pageP.waitForURL(`${APP}/app`)
   await pageP.getByRole('button', { name: 'View post' }).last().click()
   await pageP.waitForURL(/\/app\/post\//)

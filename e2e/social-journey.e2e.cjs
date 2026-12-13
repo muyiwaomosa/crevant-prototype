@@ -290,18 +290,20 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   // SP-UX-002 UX-46: publishing closes Create for Home, with a confirmation whose View post opens the post.
   await pageA.waitForURL(`${APP}/app`)
   await pageA.getByTestId('toast-region').getByText('Your post is live!').waitFor()
+  // SP-PRODUCT-004 (supersedes UX-43 for the member's new post): Home opens with it, once.
+  await pageA.getByTestId('home-feed').getByTestId('post').filter({ hasText: postText }).waitFor()
+  check('A\'s new post is on their Home straight after publishing, once', (await pageA.getByTestId('home-feed').getByTestId('post').filter({ hasText: postText }).count()) === 1)
   await pageA.getByRole('button', { name: 'View post' }).click()
   await pageA.waitForURL(/\/app\/post\//)
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post: Home after publishing, then View post opens it on its own page', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1 && /\/app\/post\//.test(pageA.url()))
-  // UX-43 (SP-UX-002 M4): your own posts are on your Profile, never on your own Home.
   await pageA.goto(`${APP}/app/profile`)
   await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post is on their own Profile, once', (await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).count()) === 1)
   await pageA.goto(`${APP}/app`)
   await pageA.getByTestId('home-feed').and(pageA.locator('[data-loaded="true"]')).waitFor()
   await pageA.waitForTimeout(800)
-  check('…and never on their own Home (UX-43)', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 0)
+  check('…and still on their Home, once, after a reload (SP-PRODUCT-004)', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1)
   {
     const posts = rowsReport('social.posts', `author_id = '${idA}' and body = '${postText}' and deleted_at is null`)
     const all = rowsReport('social.posts', `author_id = '${idA}'`)
