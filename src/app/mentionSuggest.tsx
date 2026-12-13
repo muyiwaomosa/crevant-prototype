@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react'
+import type { MentionSuggestion } from './api'
+import { useAppApi } from './AppApiContext'
+import { PictureAvatar } from './avatars'
+
+/**
+ * SP-PRODUCT-004 B1 (mentions), shared by the simplified composer and every comment, reply and conversation box
+ * (TextComposer): finding the handle being written, offering people for it and putting the chosen one in its place.
+ * Email addresses are left alone (an @ straight after a letter or digit is never a mention).
+ */
+
+/** The handle being written just before the cursor (without its @), or null. */
+export function activeMention(text: string, caret: number): string | null {
+  const m = /(?:^|[^a-z0-9_])@([a-z0-9_]{0,30})$/i.exec(text.slice(0, caret))
+  return m ? m[1] : null
+}
+
+/** The text with the handle before the cursor replaced by @username and a space, and where the cursor goes. */
+export function insertMention(text: string, caret: number, username: string): { text: string; caret: number } | null {
+  const query = activeMention(text, caret)
+  if (query === null) return null
+  const from = caret - query.length - 1
+  const after = text.slice(caret)
+  const add = `@${username}${/^\s/.test(after) ? '' : ' '}`
+  return { text: text.slice(0, from) + add + after, caret: from + add.length }
+}
+
+/**
+ * People to offer for the handle being written, connected people first. Asked a moment after typing pauses; shows
+ * nothing when there is no one to offer, the server can't answer, or the function is missing.
+ */
+export function MentionSuggestions({ query, onChoose }: { query: string; onChoose: (username: string) => void }) {
+  const api = useAppApi()
+  const [found, setFound] = useState<{ query: string; people: MentionSuggestion[] } | null>(null)
+  useEffect(() => {
+    if (!api.mentionSuggestions) return
+    let live = true
+    const t = setTimeout(() => {
+      api.mentionSuggestions!(query).then(
+        (people) => live && setFound({ query, people: people ?? [] }),
+        () => live && setFound({ query, people: [] }),
+      )
+    }, 150)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [api, query])
+  const people = found?.query === query ? found.people : []
+  if (people.length === 0) return null
+  return (
+    <ul role="listbox" aria-label="People to mention" className="mt-1 overflow-hidden rounded-card border border-hairline bg-card shadow-sm" data-testid="mention-suggestions">
+      {people.map((m) => (
+        <li key={m.id} role="option" aria-selected="false">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onChoose(m.username)}
+            className="flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-ink-50"
+            data-testid="mention-suggestion"
+          >
+            <PictureAvatar id={m.id} name={m.displayName} size={28} />
+            <span className="min-w-0">
+              <span className="block truncate text-body font-semibold text-ink-900">{m.displayName}</span>
+              <span className="block truncate text-meta text-ink-500">@{m.username}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
