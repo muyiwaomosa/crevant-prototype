@@ -417,7 +417,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
       assert.ok(!heldNames.has(o.name), `${v} defines ${o.name}, which a held migration defines or replaces`)
       assert.ok(!unheldCreated.has(o.name) || o.replace || o.kind === 'trigger' || renamed.has(o.name) || reviewedRebuild(v, o), `${v} creates ${o.name}, which already exists`)
     }
-    for (const n of heldOnly) if (n.includes('.')) assert.ok(!code.includes(n), `${v} uses ${n}, which only a held migration creates`)
+    // (A reviewed superseded use, REVIEWED_SUPERSEDED_USES, is checked by heldGuardProblems above: the earlier migration's
+    // unguarded read and the superseding migration's guarded one, nothing else, so neither is counted here.)
+    for (const n of heldOnly) if (n.includes('.') && !REVIEWED_SUPERSEDED_USES.some(([o, uv, , , sv]) => o === n && (uv === v || sv === v))) assert.ok(!code.includes(n), `${v} uses ${n}, which only a held migration creates`)
     const rebuilt = [...(REVIEWED_FUNCTION_REBUILDS[v] ?? []).map((n) => new RegExp(`\\bdrop\\s+function\\s+${n.replace('.', '\\.')}\\(\\);`, 'g')),
       ...(IN_RELEASE_REBUILDS[v] ?? []).map(([n, args]) => new RegExp(`\\bdrop\\s+function\\s+${n.replace('.', '\\.')}\\(${args.replace(/[(),]/g, '\\$&')}\\);`, 'g'))]
     const codeLessRebuilds = rebuilt.reduce((c, r) => c.replace(r, ''), code)
@@ -528,8 +530,9 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // can't make M4 depend on it; hold rule R1 refuses any pushed migration that redefines either while they are held.
   const heldBeforeM4 = heldNamesBefore('20261231700000')
   assert.ok(!heldBeforeM4.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldBeforeM4.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
-  // Only Package A replaces app_home_feed_page among the held migrations.
-  assert.deepEqual(held.filter((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).some((o) => o.name === 'public.app_home_feed_page')), ['20270126900000'])
+  // Only Package A replaced app_home_feed_page among the held migrations, and it is released with SP-PRODUCT-003: none now.
+  assert.ok(PRODUCT003_RELEASE.includes('20270126900000'))
+  assert.deepEqual(held.filter((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).some((o) => o.name === 'public.app_home_feed_page')), [])
   const m4code = m4sql.replace(/--.*$/gm, '')
   assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
   assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])
@@ -1140,7 +1143,9 @@ test('the sample media member Production release: one migration released on its 
   assert.deepEqual(newer.filter((v) => v <= last), SAMPLE_MEDIA_RELEASE)
   assert.deepEqual(newer.filter((v) => v > last && !UX13_RELEASE.includes(v) && !PRODUCT003_RELEASE.includes(v)), laterHeld.map((l) => l.slice(0, 14)))
   // Until the SP-UX-002 v1.3 release, everything after the sample media release was held: the hold kept in its fixture.
-  const heldAfter = lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > last)
+  // Migrations written after that release were held until the SP-PRODUCT-003 release: the hold kept in its fixture.
+  const heldAfter = [...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > last),
+    ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > UX13_RELEASE[UX13_RELEASE.length - 1])]
   assert.deepEqual(heldAfter.map((l) => l.slice(0, 14)), newer.filter((v) => v > last))
   const dir = mkdtempSync(join(tmpdir(), 'sample-media-release-'))
   try {
