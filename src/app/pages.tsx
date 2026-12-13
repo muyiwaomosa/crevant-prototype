@@ -35,7 +35,7 @@ import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
-import { OriginalCard, ReactionSettingPanel, useForgetReaction, useTakeOriginal } from './reactions'
+import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
@@ -761,6 +761,8 @@ export function ComposePage() {
   }
   const reactionTo = take.id && take.original ? take.original.id : undefined
   const reactionComment = reactionTo && shared.comment ? shared.comment.id : undefined
+  // SP-PRODUCT-004 3.1 (take_v2): the original playable at the top, then the member's take in its own section.
+  const takeV2 = Boolean(reactionTo) && createFeatures?.takeV2 === true
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
@@ -776,9 +778,14 @@ export function ComposePage() {
             ) : (
               <p className="text-meta font-semibold text-ink-700">Your take on {take.original.author.displayName}'s post</p>
             )}
-            <OriginalCard original={take.original} linked={false} />
+            {takeV2 ? <TakeOriginalHero original={take.original} /> : <OriginalCard original={take.original} linked={false} />}
             <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
           </div>
+        )}
+        {takeV2 && (
+          <h2 className="mb-2 mt-1 border-t border-hairline pt-4 font-display text-subhead font-extrabold text-brand-900" data-testid="take-yours-heading">
+            Your take
+          </h2>
         )}
         <PostComposer
           variant="full"
@@ -787,6 +794,8 @@ export function ComposePage() {
           rows={6}
           reactionTo={reactionTo}
           reactionComment={reactionComment}
+          publishLabel={takeV2 ? 'Publish take' : undefined}
+          captureFor={reactionTo && createFeatures?.takeCapture === true ? (take.original ?? undefined) : undefined}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server
           // confirms the post, Create closes as before (UX-46).

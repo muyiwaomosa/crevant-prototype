@@ -1,0 +1,98 @@
+# SP-PRODUCT-004 Phase 3: Add Your Take (B3 written review)
+
+Status: **for founder review.** Nothing in 3.3 is built until this note is approved. Items 3.1 and 3.2 need no
+new tables, only switches. They can go ahead behind those switches while this review is pending.
+
+## What a take is today (Package C)
+
+A take is an ordinary post written by the member, plus one row in `social.reactions` that points at the original
+and credits its creator (`app_create_reaction`). The original is embedded by reference: nothing of it is copied.
+These rules stay as they are:
+
+- one take per member per post;
+- never a take on your own post or on another take;
+- the creator decides who may take (everyone, followers, nobody);
+- the 50/50 attribution row is persistent and can't be edited or deleted by members;
+- a take earns nothing in the live economy.
+
+Phase 3 keeps all of these. No change touches points, ledgers, awards or the reaction attribution.
+
+## 3.1 Stronger reaction screen (switch `take_v2`, no schema)
+
+- The original sits at the top. If it's a video, it plays there, credited ("Original by Priya"), instead of a
+  64px thumbnail.
+- "Your take" is clearly its own section below, with a distinct **Publish take** button.
+- Same composer, same limits, same validation, same `app_create_reaction` call.
+- With the switch off, the screen is exactly as today.
+
+## 3.2 Camera and microphone capture (switch `take_capture`, no schema)
+
+- **Record photo** and **Record video** buttons on the take screen. They use the browser's camera and
+  microphone (`getUserMedia` and `MediaRecorder`).
+- While recording, the original plays in a small picture-in-picture window, so the member can react to it live.
+  This is preview only.
+- The finished recording becomes an ordinary photo or video file. It goes through the existing upload pipeline
+  with the existing type, size and length checks. No check is relaxed, and no new storage bucket is added.
+- If the member refuses permission, or the device has no camera, the screen says so plainly and offers the usual
+  file picker. Nothing else breaks.
+- Real camera behaviour can't be proven in CI's headless browser. Tests cover the logic with a fake media
+  stream. Real device checks on Staging remain **insufficient evidence** until someone runs them on a phone.
+
+**Decision D1 (recommended: separate):** the published take is the member's recording plus the original *by
+reference*. The original's video is not burned into the recording. Burning it in would copy the creator's media
+into someone else's post, which breaks the "nothing of it is copied" rule and the attribution model. The
+alternative (composited picture in picture) would need creator consent and a new attribution rule.
+
+## 3.3 Sequencing and interactive commentary (switch `take_sequencing`, needs this review)
+
+The member arranges short commentary pieces around the original:
+
+- **before**: plays before the original;
+- **after**: plays after it;
+- **alongside**: plays at the same time, starting at a point in the original;
+- **pause**: the original pauses at a point, the comment plays, then the original resumes. Repeatable.
+
+A piece is either a recorded clip or a short line of text.
+
+### Proposed table
+
+```
+social.take_segments (
+  take_id    uuid  references social.reactions (post_id) on delete cascade,
+  position   smallint check (position between 1 and 10),
+  placement  text check (placement in ('before', 'after', 'alongside', 'pause')),
+  at_ms      integer null,   -- point in the original; required for alongside and pause, null otherwise
+  upload_id  uuid null,      -- a recorded clip, from social.media_uploads, owned by the take's author
+  body       text null,      -- or a line of text, within the comment length limit
+  primary key (take_id, position),
+  check (num_nonnulls(upload_id, body) = 1)
+)
+```
+
+- Written only through one new function, in the same transaction as the take itself, so a take and its pieces
+  are stored together or not at all. The same request id rules apply, so a retry is stored once.
+- Members can't change pieces after publishing (the same as the attribution row). Deleting the take removes them.
+- Each clip uses the existing video checks. The total recorded length across all pieces is capped at the existing
+  video length limit, so storage grows no faster than one video take.
+- Reading: one function returns the pieces with the take, only for takes the reader can already see.
+- If the original is deleted or hidden, the pieces still play and the original's place shows "The original is
+  no longer available".
+- Ten pieces at most. Pause points must sit inside the original's length and be at least one second apart.
+
+### Decisions for the founder
+
+- **D1** Separate recording plus original by reference (recommended), or composited picture in picture.
+- **D2** Ten pieces and the existing video length as the total cap. Change either if you'd like.
+- **D3** Should the creator's existing "who may take" setting also cover sequenced takes (recommended), or should
+  there be a separate setting for interactive ones?
+- **D4** Text pieces allowed alongside recorded clips (recommended), or recorded clips only?
+
+### Prepared ahead of approval
+
+The rules above and the playback order live in `src/app/takeSequence.ts`, with tests. Nothing uses it yet and it
+touches no data. The D2 and D4 answers only change its constants.
+
+### Rollback
+
+Switch off: takes show as ordinary takes and the pieces are ignored. Full removal drops the table and the two
+functions. Nothing else depends on them.
