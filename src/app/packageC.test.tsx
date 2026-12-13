@@ -142,6 +142,24 @@ describe('Package C: the repost menu', () => {
     expect(api.repost).not.toHaveBeenCalled()
   })
 
+  it('SP-PRODUCT-004: one failed read of take availability does not hide Add your take until the page is reopened', async () => {
+    const api = server(true, true)
+    let fail = true
+    const ok = api.postReactions
+    api.postReactions = vi.fn(async () => {
+      if (fail) {
+        fail = false
+        throw new Error('network')
+      }
+      return ok()
+    })
+    show(api, <RepostButton post={post(O)} />)
+    await screen.findByTestId('repost-action')
+    await waitFor(() => expect(api.postReactions).toHaveBeenCalledTimes(2), { timeout: 6000 })
+    await waitFor(() => expect(screen.getByTestId('repost-action').getAttribute('aria-haspopup')).toBe('menu'), { timeout: 6000 })
+    expect(api.postReactions).toHaveBeenCalledTimes(2)
+  }, 10000)
+
   it('with reactions off, or a take not allowed: the repost button reposts at once, as before', async () => {
     for (const [on, allowed] of [[false, true], [true, false]] as const) {
       const api = server(on, allowed)

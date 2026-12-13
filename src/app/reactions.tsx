@@ -34,12 +34,16 @@ type Store = {
   subscribe(fn: () => void): () => void
 }
 const TTL_MS = 60_000
+const RETRY_MS = [1500, 4000, 10_000]
 const stores = new WeakMap<object, Store>()
 function reactionStore(api: ReturnType<typeof useAppApi>): Store {
   const known = stores.get(api)
   if (known) return known
   const queue = new Set<string>()
   const listeners = new Set<() => void>()
+  // SP-PRODUCT-004: a failed read is tried again a few times (1.5, 4 and 10 seconds later), so one dropped request
+  // no longer hides Add your take until the screen is reopened.
+  const failures = new Map<string, number>()
   let timer: ReturnType<typeof setTimeout> | null = null
   const store: Store = {
     info: new Map(),
@@ -64,9 +68,17 @@ function reactionStore(api: ReturnType<typeof useAppApi>): Store {
     try {
       const got = (await api.postReactions?.(ids)) ?? {}
       const at = Date.now()
-      for (const id of ids) store.info.set(id, { value: got[id] ?? null, at })
+      for (const id of ids) {
+        store.info.set(id, { value: got[id] ?? null, at })
+        failures.delete(id)
+      }
     } catch {
-      // An extra: the card still shows without it.
+      // An extra: the card still shows without it, and asks again shortly.
+      for (const id of ids) {
+        const n = (failures.get(id) ?? 0) + 1
+        failures.set(id, n)
+        if (n <= RETRY_MS.length) setTimeout(() => store.request(id), RETRY_MS[n - 1])
+      }
     }
     for (const fn of listeners) fn()
   }
