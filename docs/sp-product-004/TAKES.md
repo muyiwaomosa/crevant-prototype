@@ -96,3 +96,25 @@ touches no data. The D2 and D4 answers only change its constants.
 
 Switch off: takes show as ordinary takes and the pieces are ignored. Full removal drops the table and the two
 functions. Nothing else depends on them.
+
+## Intermittent Add Your Take availability (Phase 1 investigation)
+
+The server decides whether a member may add a take (`social.reaction_refusal`), and its answer is fixed for a given
+post, member and creator setting: the switch is on, the post is live and visible, it isn't the member's own, it isn't
+itself a take, the creator's setting allows this member, and the member hasn't already added one. So "sometimes
+there, sometimes not" for the same post comes from the app, not the rules.
+
+**Confirmed defect (fixed on `claude/sp004-takes`).** Cards ask the server about takes in batches. If one of those
+reads failed (a dropped connection, a timeout), the cards in it never asked again until the screen was reopened, so
+Add your take stayed hidden for no reason. A failed read is now tried again after 1.5, 4 and 10 seconds. A test
+reproduces the old behaviour (it fails without the fix) and passes with it.
+
+**Possible causes still open (not confirmed):**
+
+- Answers are kept for a minute. Right after following a creator who allows takes from followers only, or after
+  deleting your own take, the button can take up to a minute to appear.
+- Rules that look random from outside: a take on a take is never allowed, and a creator can limit takes to
+  followers or turn them off.
+
+**Insufficient data.** There is no report of which posts, screens or devices showed the problem on Staging. If it
+still happens after this fix reaches Staging, the post id, the screen and the time are enough to check each rule above.
