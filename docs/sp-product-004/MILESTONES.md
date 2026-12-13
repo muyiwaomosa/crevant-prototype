@@ -44,7 +44,7 @@ My Split keeps the approved corrections: points only, "Simulation only • No ca
 | 3.2 | Direct camera and microphone, photo and video recording, live picture in picture preview | `take_capture` | B3 below |
 | 3.3 | Before, after, both, alongside and interactive commentary; independent recording and original playback; repeated pause, comment, resume | `take_sequencing` | B3 below |
 
-Phase 3 schema changes get a separate written review before they are built, as the scope requires.
+Phase 3 schema changes get a separate written review before they are built, as the scope requires. That review is [TAKES.md](TAKES.md): 3.1 and 3.2 need only switches; 3.3 waits for founder decisions D1 to D4.
 
 ## Backend additions to document before building
 
