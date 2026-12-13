@@ -199,7 +199,15 @@
     },
     "app_mention_suggestions": {
       "migration": "20270127900000_sp004_mentions.sql",
-      "note": "SP-PRODUCT-004 v1.1 B1, behind mentions (off). Called only from the simplified composer (composer_v2) while an @handle is being written, and only when app_features names mentions and it is on (member Production names neither). mentionSuggestions returns null when missing and the composer then offers nothing. Tests: src/app/api.sp004mentions.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 B1)."
+      "note": "SP-PRODUCT-004 v1.1 B1, behind mentions (off). Called while an @handle is being written in either composer and in the shared comment, reply and conversation box, and only when app_features names mentions and it is on (member Production names neither). mentionSuggestions returns null when missing and the box then offers nothing. Tests: src/app/api.sp004mentions.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 B1); src/app/mentionSuggest.test.ts."
+    },
+    "app_post_styles": {
+      "migration": "20270128200000_sp004_creator_styling.sql",
+      "note": "SP-PRODUCT-004 v1.1 2.7, behind creator_styling (off). Read only for editorial text posts while app_features names design_v2 and creator_styling and both are on (member Production names neither). postStyles returns {} when missing, and every post then shows as plain text. Tests: src/app/api.sp004styling.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 2.7)."
+    },
+    "app_set_post_style": {
+      "migration": "20270128200000_sp004_creator_styling.sql",
+      "note": "SP-PRODUCT-004 v1.1 2.7, behind creator_styling (off). Called only from the composer's Aa panel, which shows only while app_features names creator_styling and it is on (member Production shows no Aa). Tests: src/app/api.sp004styling.test.ts."
     }
   }
 }
