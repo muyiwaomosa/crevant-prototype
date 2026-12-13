@@ -121,3 +121,31 @@ export function fitMarks(style: TextStyle, body: string): TextStyle {
   const length = chars(body).length
   return { ...style, marks: style.marks.filter((m) => m.end <= length) }
 }
+
+/**
+ * Keeps marks on the same words while the creator edits. The edit is the part between the common start and the
+ * common end of the old and new text: marks before it stay, marks after it move with it, typing strictly inside a mark
+ * grows the mark, and a mark the edit cuts keeps the parts outside the edit.
+ */
+export function shiftMarks(style: TextStyle, before: string, after: string): TextStyle {
+  if (before === after || style.marks.length === 0) return style
+  const a = chars(before)
+  const b = chars(after)
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  let tail = 0
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++
+  const oldEnd = a.length - tail
+  const delta = b.length - a.length
+  const marks: Mark[] = []
+  for (const m of style.marks) {
+    if (m.end <= head) marks.push(m)
+    else if (m.start >= oldEnd) marks.push({ ...m, start: m.start + delta, end: m.end + delta })
+    else if (m.start <= head && m.end >= oldEnd) marks.push({ ...m, end: m.end + delta })
+    else {
+      if (m.start < head) marks.push({ ...m, end: head })
+      if (m.end > oldEnd) marks.push({ ...m, start: oldEnd + delta, end: m.end + delta })
+    }
+  }
+  return { ...style, marks: marks.filter((m) => m.end > m.start) }
+}

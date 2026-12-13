@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_MARKS, PLAIN, fitMarks, isPlain, parseTextStyle, styledRuns, toCharRange, toggleMark } from './textStyle'
+import { MAX_MARKS, shiftMarks, PLAIN, fitMarks, isPlain, parseTextStyle, styledRuns, toCharRange, toggleMark } from './textStyle'
 
 describe('SP-PRODUCT-004 2.7: reading a stored style', () => {
   const body = 'Start over, quietly.'
@@ -59,5 +59,25 @@ describe('SP-PRODUCT-004 2.7: runs, positions and choosing emphasis', () => {
     expect(isPlain(PLAIN)).toBe(true)
     expect(isPlain(null)).toBe(true)
     expect(isPlain({ ...PLAIN, align: 'center' })).toBe(false)
+  })
+})
+
+describe('shiftMarks', () => {
+  const bold = (start: number, end: number) => ({ ...PLAIN, marks: [{ start, end, kind: 'bold' as const }] })
+  it('moves marks after an edit and keeps marks before it', () => {
+    expect(shiftMarks(bold(6, 11), 'hello world', 'oh hello world').marks).toEqual([{ start: 9, end: 14, kind: 'bold' }])
+    expect(shiftMarks(bold(0, 5), 'hello world', 'hello world!!').marks).toEqual([{ start: 0, end: 5, kind: 'bold' }])
+  })
+  it('grows a mark when typing inside it and does not when typing at its edges', () => {
+    expect(shiftMarks(bold(0, 5), 'hello world', 'helllo world').marks).toEqual([{ start: 0, end: 6, kind: 'bold' }])
+    expect(shiftMarks(bold(6, 11), 'hello world', 'hello Xworld').marks).toEqual([{ start: 7, end: 12, kind: 'bold' }])
+  })
+  it('keeps the parts of a mark outside a deletion, and drops a mark that is deleted', () => {
+    expect(shiftMarks(bold(2, 9), 'abcdefghij', 'abcij').marks).toEqual([{ start: 2, end: 4, kind: 'bold' }])
+    expect(shiftMarks(bold(5, 8), 'abcdefghij', 'abcdj').marks).toEqual([])
+    expect(shiftMarks(bold(3, 5), 'abcdefghij', 'abcfghij').marks).toEqual([])
+  })
+  it('counts characters, not code units', () => {
+    expect(shiftMarks(bold(2, 4), '😀 hi', '😀😀 hi').marks).toEqual([{ start: 3, end: 5, kind: 'bold' }])
   })
 })

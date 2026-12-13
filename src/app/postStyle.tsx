@@ -82,7 +82,10 @@ export function usePostStyle(postId: string, body: string, enabled: boolean): Te
 /** After the author saves a style, their own cards show it at once. */
 export function useRememberPostStyle(): (postId: string, style: TextStyle | null) => void {
   const api = useAppApi()
-  return (postId, style) => styleStore(api).set(postId, style)
+  return (postId, style) => rememberPostStyle(api, postId, style)
+}
+export function rememberPostStyle(api: ReturnType<typeof useAppApi>, postId: string, style: TextStyle | null) {
+  styleStore(api).set(postId, style)
 }
 
 /** The card's ground for each background. Midnight also turns the card's text light (designV2.css). */

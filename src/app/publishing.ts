@@ -1,4 +1,5 @@
 import { AppApiError, messageFor, type AppApi, type PostLabels, type VideoPurpose } from './api'
+import type { TextStyle } from './textStyle'
 import { formatDuration, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 
 /**
@@ -34,6 +35,8 @@ export type NewPost = {
   reactionTo?: string
   /** SP-PRODUCT-003 Package D: the comment on that post the take quotes (published through app_create_comment_reaction). */
   reactionComment?: string
+  /** SP-PRODUCT-004 2.7 (creator_styling): how a text post looks; saved after the post, never blocks it. */
+  style?: TextStyle
 }
 
 export type PublishKind = 'text' | 'photo' | 'video'
@@ -242,6 +245,8 @@ export type PublishInput = {
   reactionTo?: string
   /** SP-PRODUCT-003 Package D: the comment the take quotes. */
   reactionComment?: string
+  /** SP-PRODUCT-004 2.7: the creator's style for a text post. */
+  style?: TextStyle
 }
 export type PublishDeps = {
   uploadPhoto(jpeg: Blob): Promise<{ uploadId: string }>
@@ -352,7 +357,7 @@ export class PublishJob extends Emitter {
         if (!mine()) return
       }
       this.set({ phase: 'posting', progress: null })
-      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}), ...(input.reactionTo && input.reactionComment ? { reactionComment: input.reactionComment } : {}) })
+      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}), ...(input.reactionTo && input.reactionComment ? { reactionComment: input.reactionComment } : {}), ...(input.style && !photo && !video ? { style: input.style } : {}) })
       if (!mine()) return
       this.settle()
       this.set({ phase: 'live', progress: 1, postId: typeof id === 'string' ? id : null, slow: false, offline: false })
