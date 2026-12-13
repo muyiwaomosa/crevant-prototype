@@ -3574,7 +3574,7 @@ describe('feed and posting', () => {
     f2.api.features = async () => ({ ...(await features2())!, composerV2: true, designV2: true, creatorStyling: true })
     f2.api.postStyles = async () => ({})
     f2.api.setPostStyle = async () => {
-      throw new AppApiError('not_available', 'off')
+      throw new AppApiError('not_available')
     }
     renderApp('/app/new', f2.api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
