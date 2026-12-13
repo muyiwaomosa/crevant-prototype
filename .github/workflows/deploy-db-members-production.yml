@@ -146,7 +146,9 @@ jobs:
     needs: secret-scope
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The end to end sequence alone takes about 35 minutes since the SP-PRODUCT-003 checks (apply run 49065950232 was
+    # cancelled at 45 with every check passing so far). Only the time limit changed; every step and check is the same.
+    timeout-minutes: 90
     services:
       postgres:
         image: postgres:16
