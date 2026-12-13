@@ -1,0 +1,59 @@
+# SP-PRODUCT-004 v1.1: development milestones
+
+Status: in development (authorized December 13, 2026). Staging only. Production deployment, any spending and any change to live economics need separate founder approval.
+
+The founder's scope document and visual references are private and are not in this repository. This plan is written from them in engineering terms only.
+
+Ground rules for every milestone:
+
+- Backend contracts are preserved by default. Any backend addition is written up below first, then built in its own PR with its own migration and switch.
+- Reward economics, attribution (including the 50/50 take split), privacy, blocks, mutes and security checks are unchanged. Mentions earn no Connection Points. No dollar balance anywhere.
+- Each milestone gets its own Staging review and its own way back: a feature switch where the change is behind one, otherwise a revert of the frontend PR.
+- No product discovery is repeated and no approved decision is reopened.
+
+## Phase 1: core experience
+
+| # | Milestone | Switch / rollback | Backend | State |
+|---|---|---|---|---|
+| 1.1 | In-view confirmations: delete post, comment and reply, remove from Clique, remove repost, discard draft. Sheet on phones, centred dialog on desktop, focus and position kept on Cancel, retry on failure | Frontend revert | None | PR 310 |
+| 1.2 | New posts on Home and Profile straight after publishing, once, by publication time, surviving a refresh; "View your take in Home" after a take | Frontend revert | None (same tab and account; see B2 for other devices) | PR 310 |
+| 1.3 | Simplified composer: opens on "What's on your mind?", identity, Camera, Library, @, Publish kept above the keyboard, compact topic chip that expands inline when a topic is needed, same media limits, takes in the same composer with the credited original | New frontend switch `composer_v2`, off by default | None | Next |
+| 1.4 | @mentions in posts, comments and replies: suggestions near the cursor, keyboard and touch, connections first, email addresses left alone, one alert per person per item in the Activity Centre, no self alerts | New switch `mentions`, off by default | B1 below, before any code | Design note first |
+| 1.5 | Profile Posts and Reposts as a grid: 3 columns on phones, 2 with large text, more on wide screens; photo, video poster with duration, text excerpt, take and repost marks; Back keeps the grid position; Saved stays private | New switch `profile_grid`, off by default | None expected (existing lists already carry what a tile needs); confirmed before build | Next |
+
+## Phase 2: visual redesign
+
+| # | Milestone | Switch / rollback |
+|---|---|---|
+| 2.1 | Design tokens: cobalt for identity, seafoam for relationships, white for reading; type, spacing, elevation; light and dark | `design_v2` |
+| 2.2 | Home, Discover, Profile, My Split, My Clique in the new system | `design_v2` |
+| 2.3 | Immersive content and slide-up conversations | `design_v2` |
+| 2.4 | Connection Points reachable from Home | `design_v2` |
+| 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` |
+
+My Split keeps the approved corrections: points only, "Simulation only • No cash value", and the creator earning limit is not shown as a membership ceiling.
+
+## Phase 3: enhanced Add Your Take
+
+| # | Milestone | Switch / rollback | Backend |
+|---|---|---|---|
+| 3.1 | Stronger reaction screen: credited original playable above "Your take", distinct Publish take | `take_v2` | None |
+| 3.2 | Direct camera and microphone, photo and video recording, live picture in picture preview | `take_capture` | B3 below |
+| 3.3 | Before, after, both, alongside and interactive commentary; independent recording and original playback; repeated pause, comment, resume | `take_sequencing` | B3 below |
+
+Phase 3 schema changes get a separate written review before they are built, as the scope requires.
+
+## Backend additions to document before building
+
+- **B1 Mentions.** Today there is no mention storage; the Activity Centre derives mentions from post text. Proposed: a mentions table keyed by stable member ids (never handles), written by the existing publish and comment calls, checked for visibility and blocks at publish and again at read, deduplicated to one alert per recipient per item, never to the author, and with no points. Renamed handles keep pointing at the same id and old handles never redirect.
+- **B2 Own posts on Home across devices.** Home deliberately leaves out the member's own posts (UX-43). Milestone 1.2 covers the tab where the post was made. Showing a just-published post on the member's other devices would need the Home list to include their own posts from a short recent window. Optional; only if Staging review asks for it.
+- **B3 Take capture and sequencing.** Recorded commentary segments and their timing against the original. Needs its own migration, storage rules within existing media limits, and the reaction attribution left as it is.
+
+## Genuine blockers
+
+None at present for Phases 1 and 2.
+
+Known limits, stated plainly:
+
+- Camera and microphone behaviour (Phase 3) can't be fully proven in CI's headless browser. Real device checks on Staging will be needed; until then that evidence is insufficient, not passed.
+- Production release of any milestone needs founder approval.
