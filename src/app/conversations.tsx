@@ -9,6 +9,7 @@ import { useAppApi } from './AppApiContext'
 import { useFeaturesState } from './onboarding'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, TextComposer, When, profilePath, useLoad } from './components'
 import { ReportButton } from './moderation'
+import { ConfirmSheet } from './confirm'
 import { useRecognize } from './recognition'
 import { takePath, usePostReaction, useReactionsOn } from './reactions'
 
@@ -361,6 +362,8 @@ function CommentRow({
   const takeInfo = usePostReaction(post.id)
   const pinned = conv.pinnedId === comment.id
   const isRoot = !comment.rootId
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const deleteButton = useRef<HTMLButtonElement>(null)
   const canShare = reactionsOn && !comment.hidden && !post.isMine && takeInfo?.takeAllowed === true && !!api.createCommentReaction
   async function copyLink() {
     const url = `${window.location.origin}${commentPath(post.id, comment.id)}`
@@ -451,9 +454,33 @@ function CommentRow({
             </button>
           )}
           {comment.isMine && (
-            <button type="button" className={BUTTON} onClick={() => void act(() => api.deleteComment(comment.id))} aria-label="Delete comment" data-testid="comment-delete">
-              <Trash2 className="size-4" aria-hidden="true" /> Delete
-            </button>
+            <>
+              <button
+                ref={deleteButton}
+                type="button"
+                className={BUTTON}
+                onClick={() => setConfirmDelete(true)}
+                aria-label={comment.parentId ? 'Delete reply' : 'Delete comment'}
+                data-testid="comment-delete"
+              >
+                <Trash2 className="size-4" aria-hidden="true" /> Delete
+              </button>
+              {/* SP-PRODUCT-004: confirmed in view, like deleting a post. */}
+              <ConfirmSheet
+                open={confirmDelete}
+                title={comment.parentId ? 'Delete reply?' : 'Delete comment?'}
+                description="This will permanently remove it from the conversation. This action cannot be undone."
+                confirmLabel={comment.parentId ? 'Delete reply' : 'Delete comment'}
+                busyLabel="Deleting…"
+                onConfirm={async () => {
+                  await api.deleteComment(comment.id)
+                  void act(() => Promise.resolve(), comment.parentId ? 'Reply deleted' : 'Comment deleted')
+                }}
+                onClose={() => setConfirmDelete(false)}
+                returnFocus={deleteButton}
+                testId="delete-comment"
+              />
+            </>
           )}
           {!comment.isMine && <ReportButton target="comment" targetId={comment.id} name={comment.author.displayName} />}
         </div>

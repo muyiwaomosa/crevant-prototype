@@ -217,6 +217,8 @@ async function signIn(page, email) {
       // Deleting the comment reverses its points, as a new entry.
       await page.goto(`${APP}/app/post/${post}`)
       await page.getByRole('button', { name: 'Delete comment' }).click()
+      // SP-PRODUCT-004: confirmed in view first.
+      await page.getByTestId('delete-comment-confirm').click()
       await page.getByText('No comments yet.').waitFor()
       check('a deleted comment reverses its points', pts(m) === 7, String(pts(m)))
       await page.goto(`${APP}/app/split`)

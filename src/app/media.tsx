@@ -5,14 +5,15 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Clapperboard, ImagePlus, ImageOff, Maximize2, RefreshCw, ShieldCheck, Users, Video, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { AtSign, Camera, Clapperboard, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, ShieldCheck, Tag, Users, Video, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
 import {
@@ -26,6 +27,7 @@ import {
 import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
+import { ConfirmSheet } from "./confirm";
 import { preparePhoto } from "./photoPrep";
 import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
@@ -466,8 +468,11 @@ function PhotoComposer({
   // SP-UX-002 v1.3 S4, the universal composer (AC-4.1-1, AC-4.1-2; baseline m05, d05): on Create while
   // ux13_three_topics is on, Cancel / New post / Publish along the top, the format named as set automatically,
   // the photo or video above the caption. Off (or in place): exactly as before. Same pipeline, checks and limits.
-  const threeTopics = useFeaturesState()?.ux13ThreeTopics === true;
-  const universal = full && threeTopics;
+  const features = useFeaturesState();
+  const threeTopics = features?.ux13ThreeTopics === true;
+  // SP-PRODUCT-004 v1.1 (composer_v2): the simplified composer on Create. Same pipeline, checks, limits and attribution.
+  const simple = full && features?.composerV2 === true;
+  const universal = full && threeTopics && !simple;
   const { profile } = useMyProfile();
   const textId = useId();
   // A post the member chose to edit after it couldn't be published elsewhere (from the publishing line).
@@ -507,6 +512,8 @@ function PhotoComposer({
   // One request id per post (text + media): reused on retry, new once it changes or succeeds.
   const request = useRef<{ key: string; id: string } | null>(null);
   const length = [...text.trim()].length;
+  // SP-PRODUCT-004: leaving Create asks first only when there is work to lose.
+  const dirty = length > 0 || photo !== null || video !== null;
   const over = length > LIMITS.post;
   const busy = reading || publishing;
   // One publish at a time from Create: another post may be drafted meanwhile, and posted once the first is live.
@@ -719,6 +726,54 @@ function PhotoComposer({
     </>
   );
   const hasTopics = Boolean(topics && topics.length > 0);
+  if (simple)
+    return (
+      <SimpleComposer
+        submit={submit}
+        title={reactionTo ? "Your take" : "New post"}
+        placeholder={reactionTo ? "What do you want to add?" : "What's on your mind?"}
+        label={label}
+        profile={profile}
+        text={text}
+        setText={(v) => {
+          setText(v);
+          if (failed) dropJob();
+        }}
+        length={length}
+        over={over}
+        dirty={dirty}
+        publishing={publishing}
+        busy={busy}
+        cannotPost={cannotPost}
+        media={mediaFirst}
+        hasMedia={photo !== null || withVideo}
+        reading={reading}
+        photosEnabled={photosEnabled}
+        videoEnabled={videoEnabled}
+        mediaAccept={mediaAccept}
+        fileRef={fileRef}
+        pick={pick}
+        openLibrary={() => openPicker("any")}
+        topicPicker={
+          hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} /> : null
+        }
+        topicChosen={category.topic !== "" || hasLabels(category.labels)}
+        topicLabel={topics?.find((t) => t.slug === category.topic)?.label ?? null}
+        status={
+          <>
+            {snap && snap.phase !== "live" && (
+              <PublishingStatus snap={snap} onRetry={() => submit({ preventDefault() {} } as FormEvent)} canRetry={!cannotPost} />
+            )}
+            {otherPublishing && !publishing && (
+              <p role="status" className="text-meta leading-snug text-ink-600" data-testid="other-publishing">
+                Your other post is still publishing. You can post this one as soon as it's live.
+              </p>
+            )}
+            {error !== null && <ErrorNote error={error} />}
+          </>
+        }
+      />
+    );
   // SP-UX-003 UX-02: identity, text, Add photo / Add video, the media, the topic
   // section, then Publish, last in reading and Tab order with its progress beside it.
   return (
@@ -726,9 +781,9 @@ function PhotoComposer({
       {universal && (
         <>
           <div className="-mx-1 flex items-center justify-between gap-3 border-b border-hairline pb-2" data-testid="composer-bar">
-            <Link to="/app" className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
+            <LeaveComposer dirty={dirty && !publishing} className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
               Cancel
-            </Link>
+            </LeaveComposer>
             <h1 className="font-display text-subhead font-extrabold text-brand-900">New post</h1>
             <button
               type="submit"
@@ -752,9 +807,9 @@ function PhotoComposer({
       {full && !universal && (
         <>
           <div className="-mx-1 flex items-center gap-3" data-testid="composer-bar">
-            <Link to="/app" aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
+            <LeaveComposer dirty={dirty && !publishing} ariaLabel="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
               <X className="h-5 w-5" aria-hidden="true" />
-            </Link>
+            </LeaveComposer>
             <h1 className="font-display text-title font-extrabold text-ink-900">New post</h1>
           </div>
           <div className="flex items-center gap-3 pt-1" data-composer-section="identity">
@@ -886,6 +941,215 @@ function PhotoComposer({
       </div>}
     </form>
   );
+}
+
+/**
+ * SP-PRODUCT-004 v1.1 (composer_v2): the simplified composer on Create. Cancel and the title along the top; the
+ * member's name and picture; the photo or video; the text, opening on "What's on your mind?" and growing as it is
+ * written; a compact topic chip that opens the topic picker in place only when wanted; and Camera, Library, @ and
+ * Publish in one bar kept above the keyboard. It is only a layout: the same publish (PhotoComposer's submit), the same
+ * media pipeline and limits, the same topic picker and the same take attribution.
+ */
+function SimpleComposer(p: {
+  submit: (e: FormEvent) => void;
+  title: string;
+  placeholder: string;
+  label: string;
+  profile: { id: string; displayName: string };
+  text: string;
+  setText: (v: string) => void;
+  length: number;
+  over: boolean;
+  dirty: boolean;
+  publishing: boolean;
+  busy: boolean;
+  cannotPost: boolean;
+  media: React.ReactNode;
+  hasMedia: boolean;
+  reading: boolean;
+  photosEnabled: boolean;
+  videoEnabled: boolean;
+  mediaAccept: string;
+  fileRef: React.RefObject<HTMLInputElement | null>;
+  pick: (file: File | undefined) => void;
+  openLibrary: () => void;
+  topicPicker: React.ReactNode;
+  topicChosen: boolean;
+  topicLabel: string | null;
+  status: React.ReactNode;
+}) {
+  const textId = useId();
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [topicOpen, setTopicOpen] = useState(false);
+  const inset = useKeyboardInset();
+  const mediaOn = p.photosEnabled || p.videoEnabled;
+  // The text grows with what is written (no inner scroll bar), from three lines.
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight}px`;
+  }, [p.text]);
+  // "@" at the cursor (with a space before it when it would join a word), then back to writing.
+  function mention() {
+    const el = textRef.current;
+    const start = el?.selectionStart ?? p.text.length;
+    const end = el?.selectionEnd ?? start;
+    const before = p.text.slice(0, start);
+    const add = before.length > 0 && !/\s$/.test(before) ? " @" : "@";
+    const next = before + add + p.text.slice(end);
+    const at = start + add.length;
+    p.setText(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange?.(at, at);
+    });
+  }
+  const near = p.length >= Math.floor(LIMITS.post * 0.9);
+  const tool = "grid h-11 w-11 place-items-center rounded-full text-ink-700 hover:bg-ink-100 disabled:opacity-50";
+  return (
+    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple">
+      <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
+        <LeaveComposer dirty={p.dirty && !p.publishing} className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
+          Cancel
+        </LeaveComposer>
+        <h1 className="font-display text-subhead font-extrabold text-ink-900">{p.title}</h1>
+        <span className="w-[68px]" aria-hidden="true" />
+      </div>
+      <div className="flex items-center gap-2.5" data-composer-section="identity">
+        <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
+        <p className="min-w-0 truncate text-body font-semibold text-ink-900">{p.profile.displayName}</p>
+      </div>
+      {p.media}
+      {p.reading && <Spinner label="Getting your photo ready…" />}
+      <div data-composer-section="text">
+        <label htmlFor={textId} className="sr-only">
+          {p.hasMedia ? "Caption" : p.label}
+        </label>
+        <textarea
+          id={textId}
+          ref={textRef}
+          value={p.text}
+          onChange={(e) => p.setText(e.target.value)}
+          readOnly={p.publishing}
+          rows={3}
+          placeholder={p.hasMedia ? "Write a caption" : p.placeholder}
+          className="block min-h-24 w-full resize-none overflow-hidden bg-transparent px-1 py-1 text-subhead leading-relaxed text-ink-900 outline-none placeholder:text-ink-400"
+          data-testid="composer-text"
+        />
+        {(near || p.over) && (
+          <p className="text-right">
+            <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
+              {p.length}/{LIMITS.post}
+            </span>
+          </p>
+        )}
+      </div>
+      {p.hasMedia && (
+        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
+          Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
+        </p>
+      )}
+      {p.topicPicker && (
+        <div data-composer-section="topic">
+          <button
+            type="button"
+            onClick={() => setTopicOpen((o) => !o)}
+            aria-expanded={topicOpen}
+            className={clsx(
+              "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-meta font-semibold",
+              p.topicChosen ? "bg-brand-50 text-brand-700" : "border border-hairline text-ink-700",
+            )}
+            data-testid="composer-topic-chip"
+          >
+            <Tag className="size-4" aria-hidden="true" />
+            {p.topicChosen ? (p.topicLabel ?? "Topics added") : "Add topic"}
+          </button>
+          {topicOpen && (
+            <div className="mt-3 space-y-2" data-testid="composer-topic-panel">
+              {p.topicPicker}
+            </div>
+          )}
+        </div>
+      )}
+      {p.status}
+      {mediaOn && (
+        <>
+          <input
+            ref={p.fileRef}
+            type="file"
+            accept={p.mediaAccept}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => p.pick(e.target.files?.[0])}
+            data-testid="media-input"
+          />
+          <input
+            ref={cameraRef}
+            type="file"
+            accept={p.mediaAccept}
+            capture="environment"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              p.pick(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+            data-testid="camera-input"
+          />
+        </>
+      )}
+      {/* Kept above the keyboard (or above the app's bar when there is no keyboard), with Publish always in reach. */}
+      <div
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 flex items-center gap-1 border-t border-hairline bg-card px-3 py-2 sm:-mx-5 desk:bottom-0"
+        style={inset > 0 ? { bottom: inset } : undefined}
+        data-testid="composer-toolbar"
+      >
+        {mediaOn && (
+          <>
+            <button type="button" onClick={() => cameraRef.current?.click()} disabled={p.busy || p.hasMedia} className={tool} aria-label="Camera" data-testid="composer-camera">
+              <Camera className="size-5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={p.openLibrary} disabled={p.busy || p.hasMedia} className={tool} aria-label="Library" data-testid="composer-library">
+              <Images className="size-5" aria-hidden="true" />
+            </button>
+          </>
+        )}
+        <button type="button" onClick={mention} disabled={p.publishing} className={tool} aria-label="Mention someone" data-testid="composer-mention">
+          <AtSign className="size-5" aria-hidden="true" />
+        </button>
+        <button
+          type="submit"
+          disabled={p.cannotPost}
+          className={clsx(buttonClass("primary", "sm"), "ml-auto h-11 px-5")}
+          data-testid="composer-publish"
+        >
+          {p.publishing ? "Publishing…" : "Publish"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** How far the on-screen keyboard covers the page (0 without one, or where the browser can't tell). */
+function useKeyboardInset(): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    const read = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    vv.addEventListener("resize", read);
+    vv.addEventListener("scroll", read);
+    read();
+    return () => {
+      vv.removeEventListener("resize", read);
+      vv.removeEventListener("scroll", read);
+    };
+  }, []);
+  return inset;
 }
 
 /** The composer's own status while publishing, and its failure with Try again. */
@@ -1214,4 +1478,37 @@ export function PhotoThumb({ post }: { post: Post }) {
   const { links } = usePhotoLinks(post.id);
   if (!links) return <span className="absolute inset-0 animate-pulse bg-ink-100" aria-hidden="true" />;
   return <img src={links.feed} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />;
+}
+
+/**
+ * SP-PRODUCT-004 v1.1 ("When something goes wrong"): Cancel or Close on Create. With nothing written or attached it
+ * leaves at once; with work to lose it asks in view first. Keep editing returns to the draft untouched.
+ */
+function LeaveComposer({ dirty, className, ariaLabel, children }: { dirty: boolean; className: string; ariaLabel?: string; children: React.ReactNode }) {
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  if (!dirty)
+    return (
+      <Link to="/app" aria-label={ariaLabel} className={className}>
+        {children}
+      </Link>
+    );
+  return (
+    <>
+      <button type="button" aria-label={ariaLabel} className={className} onClick={() => setAsking(true)} data-testid="composer-leave">
+        {children}
+      </button>
+      <ConfirmSheet
+        open={asking}
+        title="Discard this post?"
+        description="What you've written and attached will be lost."
+        confirmLabel="Discard"
+        busyLabel="Discarding…"
+        cancelLabel="Keep editing"
+        onConfirm={async () => navigate("/app")}
+        onClose={() => setAsking(false)}
+        testId="discard-draft"
+      />
+    </>
+  );
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { PHOTO_RATIO_MAX, PHOTO_RATIO_MIN, photoFrame } from './media'
-import { SESSION_STORAGE_PREFIX, clearSessionCaches, registerSessionCache } from './sessionCaches'
+import { SESSION_STORAGE_PREFIX, claimSessionCaches, clearSessionCaches, registerSessionCache } from './sessionCaches'
 
 describe('UX-35: photoFrame', () => {
   it('keeps the stored ratio between 4:5 and 1.91:1 and says when it was held', () => {
@@ -38,5 +38,35 @@ describe('UX-39: clearSessionCaches', () => {
     a = 1
     clearSessionCaches()
     expect(a).toBe(1)
+  })
+})
+
+describe('UX-39 / SP-PRODUCT-004: claimSessionCaches', () => {
+  const key = `${SESSION_STORAGE_PREFIX}discover.scroll.x`
+  it('keeps the same account\'s caches on a page load and clears another account\'s', () => {
+    window.sessionStorage.clear()
+    let cleared = 0
+    const off = registerSessionCache(() => (cleared += 1))
+    claimSessionCaches('a')
+    expect(cleared).toBe(0)
+    window.sessionStorage.setItem(key, '10')
+    // A refresh: the same account becomes known again, and its caches stay.
+    claimSessionCaches('a')
+    expect(window.sessionStorage.getItem(key)).toBe('10')
+    expect(cleared).toBe(0)
+    // Another account in the same tab never sees them.
+    claimSessionCaches('b')
+    expect(window.sessionStorage.getItem(key)).toBeNull()
+    expect(cleared).toBe(1)
+    off()
+    window.sessionStorage.clear()
+  })
+  it('clears caches that no account claimed (left by an older version)', () => {
+    window.sessionStorage.clear()
+    window.sessionStorage.setItem(key, '10')
+    claimSessionCaches('a')
+    expect(window.sessionStorage.getItem(key)).toBeNull()
+    expect(window.sessionStorage.getItem(`${SESSION_STORAGE_PREFIX}owner`)).toBe('a')
+    window.sessionStorage.clear()
   })
 })

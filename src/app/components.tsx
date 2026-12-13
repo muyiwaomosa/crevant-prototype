@@ -10,10 +10,12 @@ import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { AppApiError, LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
 import { useAppApi, useMaybeAppApi } from './AppApiContext'
-import { cacheKeyOf, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
+import { cacheKeyOf, forgetPostLists, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
 import { useTrackView } from './ViewTracker'
 import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
+import { ConfirmSheet } from './confirm'
+import { forgetPublished } from './recentPosts'
 import { PictureAvatar } from './avatars'
 import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
@@ -248,6 +250,7 @@ export function PostItem({ size = 'full', ...props }: PostItemProps) {
  */
 function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, onFollowed }: Omit<PostItemProps, 'size'>) {
   const api = useAppApi()
+  const toast = useToast()
   const layout = usePostLayout()
   const tags = usePostTopics(post.id, layout)
   // Counts as viewed once at least half of it has been on screen for 2 seconds (views.ts).
@@ -266,6 +269,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const [comments, setComments] = useState(post.commentCount)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const ownMenuButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [body, setBody] = useState(post.body)
@@ -304,18 +308,15 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     }
   }
 
+  // SP-PRODUCT-004: confirmed in ConfirmSheet, which keeps itself open with the reason if this throws.
   async function remove() {
-    setBusy(true)
-    setError(null)
-    try {
-      await api.deletePost(post.id)
-      // The database has queued the photo's files; this only asks the server to delete them now.
-      if (post.media) void api.requestPhotoCleanup().catch(() => undefined)
-      onDeleted?.(post.id)
-    } catch (e) {
-      setError(e)
-      setBusy(false)
-    }
+    await api.deletePost(post.id)
+    // The database has queued the photo's files; this only asks the server to delete them now.
+    if (post.media) void api.requestPhotoCleanup().catch(() => undefined)
+    forgetPostLists()
+    forgetPublished(post.id)
+    onDeleted?.(post.id)
+    toast({ tone: 'success', title: 'Post deleted' })
   }
 
   const resurfaced = post as Partial<ResurfacedPost>
@@ -326,7 +327,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
 
   return (
     <Card className="px-4 pb-1.5 pt-3.5">
-      <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post">
+      <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id}>
         {sharer &&
           (reposters ? (
             <SharedBy by={sharer} second={reposters[1]} others={Math.max(post.reposterCount ?? 0, reposters.length) - 1} />
@@ -370,7 +371,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </OverflowMenu>
           )}
           {ownMenu && (
-            <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement="below" closeOnSelect>
+            <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement="below" closeOnSelect buttonRef={ownMenuButton}>
               <EditMenuItem post={post} onEdit={() => setEditing(true)} />
               <button type="button" onClick={() => setConfirming(true)} className={menuItemClass}>
                 <Trash2 className="size-4" aria-hidden="true" /> Delete post
@@ -440,19 +441,18 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         <LoyaltyCardLine post={post} />
         {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
         <PostReactionLines post={post} />
-        {confirming && (
-          <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">
-            <span className="text-meta font-semibold text-ink-900">Delete this post? This can't be undone.</span>
-            <span className="flex gap-2">
-              <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={buttonClass('secondary', 'sm')}>
-                Keep
-              </button>
-              <button type="button" onClick={remove} disabled={busy} className={buttonClass('danger', 'sm')}>
-                Delete
-              </button>
-            </span>
-          </div>
-        )}
+        {/* SP-PRODUCT-004: the confirmation opens in view (sheet or centred dialog), however long the post. */}
+        <ConfirmSheet
+          open={confirming}
+          title="Delete post?"
+          description="This will permanently remove your post from Splitpost. This action cannot be undone."
+          confirmLabel="Delete post"
+          busyLabel="Deleting…"
+          onConfirm={remove}
+          onClose={() => setConfirming(false)}
+          returnFocus={ownMenuButton}
+          testId="delete-post"
+        />
         <footer className="-mx-2 mt-2 flex items-center gap-0.5" data-testid="post-actions">
           {/* Like: unchanged in behaviour (it earns nothing). Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
           <button
@@ -631,10 +631,13 @@ export function OverflowMenu({
   className,
   placement = 'above',
   closeOnSelect = false,
+  buttonRef,
 }: {
   label: string
   children: React.ReactNode
   className?: string
+  /** The menu's own button, for a confirmation opened from the menu to return focus to (SP-PRODUCT-004). */
+  buttonRef?: React.RefObject<HTMLButtonElement | null>
   /** above: opens upward (a footer); below: opens downward (beside a byline). */
   placement?: 'above' | 'below'
   /** Close after choosing an item (items that only change the page; not ones that open their own dialog). */
@@ -659,6 +662,7 @@ export function OverflowMenu({
   return (
     <div ref={ref} className={clsx('relative', className)}>
       <button
+        ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-label={label}
@@ -825,6 +829,8 @@ export function RelationshipButtons({
   const [busy, setBusy] = useState(false)
   // A second tap while a request is still running is ignored, even in the same instant.
   const inFlight = useRef(false)
+  // SP-PRODUCT-004: removing someone from the Clique is confirmed in view.
+  const [confirmClique, setConfirmClique] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [justFollowed, setJustFollowed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -879,6 +885,18 @@ export function RelationshipButtons({
   )
   const prompt = justFollowed && state.followedByMe && !state.inMyClique && !compact && !official
 
+  const removeSheet = (
+    <ConfirmSheet
+      open={confirmClique}
+      title={`Remove ${name} from your Clique?`}
+      description={`You'll still follow ${name}. You can add them back at any time.`}
+      confirmLabel="Remove from Clique"
+      busyLabel="Removing…"
+      onConfirm={() => run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)}
+      onClose={() => setConfirmClique(false)}
+      testId="remove-clique"
+    />
+  )
   if (compact)
     return (
       <div className="shrink-0 text-right">
@@ -904,7 +922,7 @@ export function RelationshipButtons({
           <button
             type="button"
             disabled={busy}
-            onClick={() => run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)}
+            onClick={() => setConfirmClique(true)}
             className={clsx(buttonClass('secondary', 'sm'), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
           >
             <Check className="h-4 w-4" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
@@ -916,11 +934,13 @@ export function RelationshipButtons({
           {notice}
         </p>
         {error !== null && <p className="mt-1 max-w-40 text-caption text-danger">{messageFor(error)}</p>}
+        {removeSheet}
       </div>
     )
 
   return (
     <div className="space-y-2">
+      {removeSheet}
       <div className="flex flex-wrap items-center gap-2">
         {state.followedByMe ? (
           <button
@@ -946,9 +966,7 @@ export function RelationshipButtons({
             <button
               type="button"
               disabled={busy}
-              onClick={() =>
-                run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)
-              }
+              onClick={() => setConfirmClique(true)}
               className={clsx(buttonClass('secondary', size), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
             >
               <Check className="h-4 w-4" aria-hidden="true" /> In your Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>

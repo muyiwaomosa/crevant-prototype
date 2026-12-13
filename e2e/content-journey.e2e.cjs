@@ -344,6 +344,10 @@ async function signIn(page, email) {
       await pageF2.goto(`${APP}/app/post/${postId}`)
       await pageF2.waitForFunction(() => document.querySelector('[data-testid="repost-action"]')?.getAttribute('aria-pressed') === 'true')
       await pageF2.getByTestId('repost-action').click()
+      // SP-PRODUCT-004: removing a repost asks first, in view; nothing changes until it is confirmed.
+      await pageF2.getByTestId('remove-repost-confirm').waitFor()
+      check('removing a repost asks first, and changes nothing until confirmed', sql(`select count(*) from social.reposts where reposter_id = '${f}' and post_id = '${postId}'`) === '1')
+      await pageF2.getByTestId('remove-repost-confirm').click()
       await pageF2.getByTestId('toast-region').getByText('Repost undone.').waitFor()
       check('undoing removes the share', sql(`select count(*) from social.reposts where reposter_id = '${f}' and post_id = '${postId}'`) === '0')
       await pageF2.goto(`${APP}/app/profile`)

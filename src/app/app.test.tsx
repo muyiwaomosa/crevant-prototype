@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { clearLoadCache } from './loadCache'
+import { recentPublished, rememberPublished } from './recentPosts'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -86,6 +88,7 @@ import {
   type FinishJoiningOutcome,
   type JoiningStatus,
   type RegistrationOutcome,
+  LIMITS,
 } from './api'
 import { MemberArea, joiningCode } from './MemberArea'
 import { PostItem } from './components'
@@ -3081,6 +3084,9 @@ describe('Clique confirmation (the suggestion card fix)', () => {
     f.clique.add(f.key('me', 'c1'))
     renderApp('/app/u/creator_1', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'In your Clique (Creator 1, tap to remove)' }))
+    // SP-PRODUCT-004: confirmed in view first.
+    expect(await screen.findByRole('dialog', { name: 'Remove Creator 1 from your Clique?' })).toBeTruthy()
+    fireEvent.click(screen.getByTestId('remove-clique-confirm'))
     expect((await screen.findByTestId('relationship-notice')).textContent).toBe('Removed from your Clique. You still follow Creator 1.')
     fireEvent.click(screen.getByRole('button', { name: 'Following (Creator 1, tap to unfollow)' }))
     expect((await screen.findByTestId('relationship-notice')).textContent).toBe('You unfollowed Creator 1.')
@@ -3335,6 +3341,83 @@ describe('feed and posting', () => {
     expect(screen.getAllByTestId('post')).toHaveLength(1)
   })
 
+  it('SP-PRODUCT-004: a new post appears on Home straight after publishing, once, and is still there after a refresh', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi()
+    const view = renderApp('/app/new', api)
+    await screen.findByLabelText('Write a post')
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Fresh from Create' } })
+    fireEvent.submit(screen.getByLabelText('Write a post').closest('form')!)
+    // Home opens with the post in it: no manual refresh, no second copy.
+    await screen.findByRole('button', { name: 'View post' })
+    await waitFor(() => expect(screen.getAllByText('Fresh from Create')).toHaveLength(1))
+    expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
+    // A refresh (a new members area in the same tab) still shows it once.
+    // A browser refresh keeps sessionStorage and runs no React cleanup; unmounting here runs the sign-out cleanup
+    // (clearSessionCaches), so keep what the tab would keep and the in-memory lists are gone, as after a refresh.
+    const tab = Object.fromEntries(Object.keys(window.sessionStorage).map((k) => [k, window.sessionStorage.getItem(k)!]))
+    view.unmount()
+    for (const [k, v] of Object.entries(tab)) window.sessionStorage.setItem(k, v)
+    clearLoadCache()
+    renderApp('/app', api)
+    await waitFor(() => expect(screen.getAllByText('Fresh from Create')).toHaveLength(1))
+    window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 (composer_v2 on): the simplified composer publishes through the same path, with Camera, Library, @ and Publish in one bar', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true })
+    const created = vi.spyOn(api, 'createPost')
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
+    expect(text.getAttribute('placeholder')).toBe("What's on your mind?")
+    expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'New post' })).toBeTruthy()
+    const bar = within(screen.getByTestId('composer-toolbar'))
+    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera', 'Library', 'Mention someone', 'Publish'])
+    expect((bar.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    // The counter stays out of the way until it matters.
+    expect(screen.queryByTestId('composer-count')).toBeNull()
+    // @ at the cursor, with a space before it when it would join a word.
+    fireEvent.change(text, { target: { value: 'Thanks' } })
+    text.setSelectionRange(6, 6)
+    fireEvent.click(bar.getByRole('button', { name: 'Mention someone' }))
+    expect(text.value).toBe('Thanks @')
+    fireEvent.change(text, { target: { value: 'Simplified and published' } })
+    fireEvent.click(bar.getByRole('button', { name: 'Publish' }))
+    await screen.findByRole('button', { name: 'View post' })
+    expect(created).toHaveBeenCalledTimes(1)
+    expect(created.mock.calls[0][0]).toBe('Simplified and published')
+    await waitFor(() => expect(screen.getAllByText('Simplified and published')).toHaveLength(1))
+    window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 (composer_v2 on): the topic chip opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
+    const { api } = fakeApi()
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true })
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const chip = await screen.findByTestId('composer-topic-chip')
+    expect(chip.textContent).toBe('Add topic')
+    expect(chip.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('composer-topic-panel')).toBeNull()
+    fireEvent.click(chip)
+    expect(chip.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('composer-topic-panel')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'x'.repeat(LIMITS.post + 1) } })
+    expect(screen.getByTestId('composer-count').textContent).toBe(`${LIMITS.post + 1}/${LIMITS.post}`)
+    expect((within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    cleanup()
+    api.features = features
+    renderApp('/app/new', api)
+    const form = await screen.findByTestId('post-composer')
+    expect(form.dataset.variant).toBeUndefined()
+    expect(screen.queryByTestId('composer-toolbar')).toBeNull()
+  })
+
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {
     const { api } = fakeApi()
     const ids: string[] = []
@@ -3415,8 +3498,17 @@ describe('feed and posting', () => {
     expect(own.textContent).toContain('My newest post')
     fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
     fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
-    fireEvent.click(within(own).getByRole('button', { name: 'Delete' }))
+    // SP-PRODUCT-004: the confirmation is a sheet (in view), not a panel below the post; Cancel keeps the post.
+    const sheet = await screen.findByRole('dialog', { name: 'Delete post?' })
+    expect(sheet.textContent).toContain('This action cannot be undone.')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete post?' })).toBeNull())
+    expect(screen.getByText('My newest post')).toBeTruthy()
+    fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete post?' })).getByRole('button', { name: 'Delete post' }))
     await waitFor(() => expect(screen.queryByText('My newest post')).toBeNull())
+    expect(await screen.findByText('Post deleted')).toBeTruthy()
   })
 
   it('likes update straight away, and roll back with a plain message if the server refuses', async () => {
@@ -3490,6 +3582,7 @@ describe('Following and My Clique', () => {
     expect(await screen.findByText('2 in your Clique')).toBeTruthy()
     expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 2 was added/)
     fireEvent.click(myClique().getByRole('button', { name: 'Remove from Clique (Creator 1, you keep following them)' }))
+    fireEvent.click(await screen.findByTestId('remove-clique-confirm'))
     expect(await screen.findByText('1 in your Clique')).toBeTruthy()
     expect(fake.follows.has(fake.key('me', 'c1'))).toBe(true)
     expect(following().getByRole('button', { name: 'Unfollow Creator 1' })).toBeTruthy()
@@ -4050,6 +4143,7 @@ describe('posts, comments and profiles', () => {
     expect(await screen.findByText('Great point, thank you.')).toBeTruthy()
     expect(await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '1 comment' && el.querySelector('svg') !== null)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+    fireEvent.click(await screen.findByTestId('delete-comment-confirm'))
     await waitFor(() => expect(screen.queryByText('Great point, thank you.')).toBeNull())
   })
 
@@ -4811,6 +4905,8 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.click(r)
     await waitFor(() => expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(true))
     fireEvent.click(await button())
+    // SP-PRODUCT-004: removing a repost by the action itself is confirmed in view (Undo in the toast is not).
+    fireEvent.click(await screen.findByTestId('remove-repost-confirm'))
     await waitFor(() => expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(false))
     expect(calls).toEqual(['repost p001', 'unrepost p001', 'repost p001', 'unrepost p001'])
     // The Share sheet is for outside Splitpost only now.
@@ -9508,6 +9604,87 @@ describe('one consolidated member profile (UX-004-04)', () => {
     await ready('/app/u/creator_1', fakeApiWith(f.api))
     expect(screen.queryByTestId('profile-tabs')).toBeNull()
   })
+
+  it('SP-PRODUCT-004 (profile_grid on): Posts and Reposts are tiles that open each post, marked and labelled, in the same order', async () => {
+    const f = profiled()
+    const mine = await f.api.memberPosts('me')
+    const at = new Date(Date.now() - 3600_000).toISOString()
+    const theirs = (await f.api.memberPosts('c1')).slice(0, 1)
+    f.api.memberShares = async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? theirs.map((p) => ({ ...p, activityAt: at })) : [])
+    f.onb.features = { ...f.onb.features, profileGrid: true }
+    renderApp('/app/profile', fakeApiWith(f.api))
+    const grid = await screen.findByTestId('profile-grid')
+    const tiles = within(grid).getAllByTestId('grid-tile')
+    // The same posts in the same order as the list, each one link to its post, and no full cards.
+    expect(tiles.map((t) => t.dataset.postId)).toEqual(mine.map((p) => p.id))
+    expect(tiles.map((t) => t.getAttribute('href'))).toEqual(mine.map((p) => `/app/post/${p.id}`))
+    expect(within(screen.getByTestId('profile-posts')).queryAllByTestId('post')).toHaveLength(0)
+    const byKind = Object.fromEntries(tiles.map((t) => [t.dataset.kind, t]))
+    expect(byKind.photo.getAttribute('aria-label')).toBe('Photo by Mia: Photo from me')
+    expect(within(byKind.video).getByTestId('video-thumb-badge').textContent).toContain('0:11')
+    expect(within(byKind.text).getByTestId('grid-tile-text').textContent).toBe('Text from me')
+    expect(within(grid).queryByTestId('grid-tile-repost')).toBeNull()
+    // Reposts: the original by its creator, marked and labelled as your repost.
+    fireEvent.click(screen.getByRole('tab', { name: 'Reposts' }))
+    const shared = within(await screen.findByTestId('profile-shared'))
+    const repost = shared.getByTestId('grid-tile')
+    expect(repost.dataset.postId).toBe(theirs[0].id)
+    expect(within(repost).getByTestId('grid-tile-repost')).toBeTruthy()
+    expect(repost.getAttribute('aria-label')).toBe(`You reposted. ${theirs[0].media?.kind === 'photo' ? 'Photo' : theirs[0].media?.kind === 'video' ? 'Video' : 'Post'} by Creator 1: ${theirs[0].body}`)
+    expect(shared.getByTestId('profile-shared-private')).toBeTruthy()
+    // Opening a tile opens the post.
+    fireEvent.click(repost)
+    await screen.findByRole('heading', { name: 'Post by Creator 1' })
+  })
+
+  it('SP-PRODUCT-004 (profile_grid on): older pages load in the grid, and Back from a post keeps them', async () => {
+    const f = profiled()
+    for (let i = 0; i < 22; i++) f.seedPost('me', `Older text ${i}`, Date.now() - (i + 2) * 86_400_000)
+    // Pages of 20 on (time, id), newest first, as the server sends them.
+    const everything = f.api.memberPosts.bind(f.api)
+    const pages = vi.fn(async (memberId: string, before?: PostCursor) => {
+      const all = await everything(memberId)
+      const after = before ? all.filter((p) => p.createdAt < before.createdAt || (p.createdAt === before.createdAt && p.id < before.id)) : all
+      return after.slice(0, 20)
+    })
+    f.api.memberPosts = pages
+    f.onb.features = { ...f.onb.features, profileGrid: true, ux13Navigation: true }
+    renderApp('/app/profile', fakeApiWith(f.api))
+    const grid = await screen.findByTestId('profile-grid')
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(20))
+    fireEvent.click(within(grid).getByTestId('profile-grid-more'))
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(25))
+    expect(within(grid).queryByTestId('profile-grid-more')).toBeNull()
+    const last = within(grid).getAllByTestId('grid-tile')[24]
+    const calls = pages.mock.calls.length
+    fireEvent.click(last)
+    await screen.findByRole('heading', { name: 'Post by Mia' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+    const again = await screen.findByTestId('profile-grid')
+    await waitFor(() => expect(within(again).getAllByTestId('grid-tile')).toHaveLength(25))
+    // The older page came from the grid's kept pages, not from another request for it.
+    expect(pages.mock.calls.slice(calls).filter(([, before]) => before !== undefined)).toHaveLength(0)
+  })
+
+  it('SP-PRODUCT-004 (profile_grid on): with large text, tiles take two columns instead of three', async () => {
+    const f = profiled()
+    f.onb.features = { ...f.onb.features, profileGrid: true }
+    document.documentElement.style.fontSize = '20px'
+    try {
+      renderApp('/app/profile', fakeApiWith(f.api))
+      const grid = await screen.findByTestId('profile-grid')
+      expect(grid.dataset.columns).toBe('2')
+      expect(grid.querySelector('ul')!.className).toContain('grid-cols-2')
+      cleanup()
+      document.documentElement.style.fontSize = ''
+      renderApp('/app/profile', fakeApiWith(f.api))
+      const normal = await screen.findByTestId('profile-grid')
+      expect(normal.dataset.columns).toBeUndefined()
+      expect(normal.querySelector('ul')!.className).toContain('grid-cols-3')
+    } finally {
+      document.documentElement.style.fontSize = ''
+    }
+  })
 })
 
 describe('Home with reposts, one card per original post (SP-UX-002 M4, 20261231700000)', () => {
@@ -9563,6 +9740,26 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     await screen.findByText('A followed post')
     expect(screen.queryByText('My own post, reposted by Creator 1')).toBeNull()
     expect(screen.getAllByTestId('post')).toHaveLength(1)
+  })
+
+  it('SP-PRODUCT-004 (home_own_posts on): Home shows the member’s own posts the server sends, once, in its order, and stops bridging them', async () => {
+    window.sessionStorage.clear()
+    const f = setup()
+    const mine = f.seedPost('me', 'My own post from another device')
+    const theirs = f.seedPost('c2', 'A followed post')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, homeOwnPosts: true })
+    f.api.homeFeed = async () => [asPost(f, mine), asPost(f, theirs)]
+    // This tab also remembered it as just published: the server's list holds it now, so it is shown once and settled.
+    rememberPublished('me', mine)
+    renderApp('/app', f.api)
+    await screen.findByText('My own post from another device')
+    const cards = screen.getAllByTestId('post').map((p) => p.textContent ?? '')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toContain('My own post from another device')
+    expect(cards[1]).toContain('A followed post')
+    await waitFor(() => expect(recentPublished('me')).toEqual([]))
+    window.sessionStorage.clear()
   })
 
   it('UX-43 without app_home_feed_page: the older feed and resurfaced shares drop the member’s own posts by author, and paging still continues', async () => {
@@ -11660,8 +11857,8 @@ describe('UX-46: after publishing from Create', () => {
     await waitFor(() => expect(where()).toBe('/app'))
     expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
     await screen.findByTestId('home-feed')
-    // Home never lists your own post (UX-43): the confirmation's View post is the way to it.
-    expect(screen.queryByText('Published from Create')).toBeNull()
+    // SP-PRODUCT-004 (supersedes UX-43 for a post just published): Home shows it, once.
+    await waitFor(() => expect(screen.getAllByText('Published from Create')).toHaveLength(1))
     // Any composer on Home starts empty: the completed post is not kept as a draft.
     for (const box of screen.queryAllByLabelText('Write a post')) expect((box as HTMLTextAreaElement).value).toBe('')
     // View post opens it; Back returns to Home, and Back again to where Create was opened from, never to Create.
@@ -11691,7 +11888,7 @@ describe('UX-46: after publishing from Create', () => {
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
-    // Home never lists your own post (UX-43): the newest confirmation's View post opens the second one.
+    // The newest confirmation's View post opens the second one.
     const actions = await screen.findAllByTestId('toast-action')
     fireEvent.click(actions[actions.length - 1])
     await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))
