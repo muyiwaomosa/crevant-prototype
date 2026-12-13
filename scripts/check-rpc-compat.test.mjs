@@ -23,6 +23,7 @@ const laterHeld = (root) => [
     'scripts/fixtures/members-before-sp-act-001-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-referral-auto-confirm-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'scripts/fixtures/members-before-ux13-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-product003-release/members-held-migrations.txt',
     'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
     .map((l) => [l.slice(0, 14), l])).values()],
@@ -55,7 +56,13 @@ const AFTER_SP_UX_003 = Object.fromEntries(Object.entries(BEFORE_SP_ACT_001_ALLO
 // migrations' entries and the two held Group D migrations' entries (20270126400000, 20270126500000), which stay in the
 // repository's allowlist although they are older than appliedThrough (held, released out of order like 20261225000000).
 const BEFORE_UX13_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-ux13-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
-const STILL_HELD = Object.fromEntries(Object.entries(BEFORE_UX13_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270125000000'))
+// Entries for SP-PRODUCT-003 (IR-1, Packages A to F and their fixes, 20270126700000 onwards, with PTS-2's 20270126800000):
+// written after every release below too. Read from the allowlist as it stood before that release was recorded
+// (scripts/fixtures/members-before-product003-release).
+const BEFORE_PRODUCT003_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-product003-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const UX13_AHEAD = Object.fromEntries(Object.entries(BEFORE_UX13_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270125000000'))
+const PRODUCT003_AHEAD = Object.fromEntries(Object.entries(BEFORE_PRODUCT003_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270126600000'))
+const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD }
 const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
 const BASE = Object.fromEntries(Object.entries(RELEASED).filter(([k]) => !(k in AFTER_SP_UX_003)))
@@ -359,14 +366,14 @@ test('recording the SP-ACT-001 apply makes exactly its entries stale', () => {
 // 20270126600000, Dec 11, 2026; apply run 48776429275 at aae3a0a7): recording it makes exactly the released entries
 // stale. The held Group D entries (20270126400000, 20270126500000) stay ahead with the held waitlist calls.
 test('recording the v1.3 Groups A and B apply makes exactly its entries stale; Group D stays ahead', () => {
-  const released = Object.keys(STILL_HELD).filter((k) => !UX13_HELD.includes(STILL_HELD[k].migration.slice(0, 14))).sort()
-  const held = Object.keys(STILL_HELD).filter((k) => UX13_HELD.includes(STILL_HELD[k].migration.slice(0, 14))).sort()
+  const released = Object.keys(UX13_AHEAD).filter((k) => !UX13_HELD.includes(UX13_AHEAD[k].migration.slice(0, 14))).sort()
+  const held = Object.keys(UX13_AHEAD).filter((k) => UX13_HELD.includes(UX13_AHEAD[k].migration.slice(0, 14))).sort()
   assert.equal(released.length, 14)
   assert.deepEqual(held, ['app_champions', 'app_champions_set_show', 'app_founder_feedback_recognise', 'app_founder_feedback_recognition_reverse', 'app_my_feedback_recognition'])
-  assert.deepEqual(Object.keys(BEFORE_UX13_ALLOWLIST).sort(), [...Object.keys(RELEASED), ...Object.keys(STILL_HELD)].sort())
+  assert.deepEqual(Object.keys(BEFORE_UX13_ALLOWLIST).sort(), [...Object.keys(RELEASED), ...Object.keys(UX13_AHEAD)].sort())
   for (const k of held) assert.ok(k in realAllowlist, `${k} stays ahead of member Production`)
   for (const k of released) assert.ok(!(k in realAllowlist), `${k} is no longer listed`)
-  const r = run(ROOT, { allowlist: { ...realAllowlist, ...STILL_HELD } })
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...UX13_AHEAD } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, released)
   assert.equal(r.problems.length, stale.length)
