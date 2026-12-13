@@ -9549,6 +9549,87 @@ describe('one consolidated member profile (UX-004-04)', () => {
     await ready('/app/u/creator_1', fakeApiWith(f.api))
     expect(screen.queryByTestId('profile-tabs')).toBeNull()
   })
+
+  it('SP-PRODUCT-004 (profile_grid on): Posts and Reposts are tiles that open each post, marked and labelled, in the same order', async () => {
+    const f = profiled()
+    const mine = await f.api.memberPosts('me')
+    const at = new Date(Date.now() - 3600_000).toISOString()
+    const theirs = (await f.api.memberPosts('c1')).slice(0, 1)
+    f.api.memberShares = async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? theirs.map((p) => ({ ...p, activityAt: at })) : [])
+    f.onb.features = { ...f.onb.features, profileGrid: true }
+    renderApp('/app/profile', fakeApiWith(f.api))
+    const grid = await screen.findByTestId('profile-grid')
+    const tiles = within(grid).getAllByTestId('grid-tile')
+    // The same posts in the same order as the list, each one link to its post, and no full cards.
+    expect(tiles.map((t) => t.dataset.postId)).toEqual(mine.map((p) => p.id))
+    expect(tiles.map((t) => t.getAttribute('href'))).toEqual(mine.map((p) => `/app/post/${p.id}`))
+    expect(within(screen.getByTestId('profile-posts')).queryAllByTestId('post')).toHaveLength(0)
+    const byKind = Object.fromEntries(tiles.map((t) => [t.dataset.kind, t]))
+    expect(byKind.photo.getAttribute('aria-label')).toBe('Photo by Mia: Photo from me')
+    expect(within(byKind.video).getByTestId('video-thumb-badge').textContent).toContain('0:11')
+    expect(within(byKind.text).getByTestId('grid-tile-text').textContent).toBe('Text from me')
+    expect(within(grid).queryByTestId('grid-tile-repost')).toBeNull()
+    // Reposts: the original by its creator, marked and labelled as your repost.
+    fireEvent.click(screen.getByRole('tab', { name: 'Reposts' }))
+    const shared = within(await screen.findByTestId('profile-shared'))
+    const repost = shared.getByTestId('grid-tile')
+    expect(repost.dataset.postId).toBe(theirs[0].id)
+    expect(within(repost).getByTestId('grid-tile-repost')).toBeTruthy()
+    expect(repost.getAttribute('aria-label')).toBe(`You reposted. ${theirs[0].media?.kind === 'photo' ? 'Photo' : theirs[0].media?.kind === 'video' ? 'Video' : 'Post'} by Creator 1: ${theirs[0].body}`)
+    expect(shared.getByTestId('profile-shared-private')).toBeTruthy()
+    // Opening a tile opens the post.
+    fireEvent.click(repost)
+    await screen.findByRole('heading', { name: 'Post by Creator 1' })
+  })
+
+  it('SP-PRODUCT-004 (profile_grid on): older pages load in the grid, and Back from a post keeps them', async () => {
+    const f = profiled()
+    for (let i = 0; i < 22; i++) f.seedPost('me', `Older text ${i}`, Date.now() - (i + 2) * 86_400_000)
+    // Pages of 20 on (time, id), newest first, as the server sends them.
+    const everything = f.api.memberPosts.bind(f.api)
+    const pages = vi.fn(async (memberId: string, before?: PostCursor) => {
+      const all = await everything(memberId)
+      const after = before ? all.filter((p) => p.createdAt < before.createdAt || (p.createdAt === before.createdAt && p.id < before.id)) : all
+      return after.slice(0, 20)
+    })
+    f.api.memberPosts = pages
+    f.onb.features = { ...f.onb.features, profileGrid: true, ux13Navigation: true }
+    renderApp('/app/profile', fakeApiWith(f.api))
+    const grid = await screen.findByTestId('profile-grid')
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(20))
+    fireEvent.click(within(grid).getByTestId('profile-grid-more'))
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(25))
+    expect(within(grid).queryByTestId('profile-grid-more')).toBeNull()
+    const last = within(grid).getAllByTestId('grid-tile')[24]
+    const calls = pages.mock.calls.length
+    fireEvent.click(last)
+    await screen.findByRole('heading', { name: 'Post by Mia' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+    const again = await screen.findByTestId('profile-grid')
+    await waitFor(() => expect(within(again).getAllByTestId('grid-tile')).toHaveLength(25))
+    // The older page came from the grid's kept pages, not from another request for it.
+    expect(pages.mock.calls.slice(calls).filter(([, before]) => before !== undefined)).toHaveLength(0)
+  })
+
+  it('SP-PRODUCT-004 (profile_grid on): with large text, tiles take two columns instead of three', async () => {
+    const f = profiled()
+    f.onb.features = { ...f.onb.features, profileGrid: true }
+    document.documentElement.style.fontSize = '20px'
+    try {
+      renderApp('/app/profile', fakeApiWith(f.api))
+      const grid = await screen.findByTestId('profile-grid')
+      expect(grid.dataset.columns).toBe('2')
+      expect(grid.querySelector('ul')!.className).toContain('grid-cols-2')
+      cleanup()
+      document.documentElement.style.fontSize = ''
+      renderApp('/app/profile', fakeApiWith(f.api))
+      const normal = await screen.findByTestId('profile-grid')
+      expect(normal.dataset.columns).toBeUndefined()
+      expect(normal.querySelector('ul')!.className).toContain('grid-cols-3')
+    } finally {
+      document.documentElement.style.fontSize = ''
+    }
+  })
 })
 
 describe('Home with reposts, one card per original post (SP-UX-002 M4, 20261231700000)', () => {

@@ -110,3 +110,4 @@
 109_pkge_bell_count.sql 20270127500000
 110_pkga_earning_rules_compat.sql 20270127600000
 111_sp004_home_own_posts.sql 20270127700000
+112_sp004_ui_switches.sql 20270127800000

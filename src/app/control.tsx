@@ -669,6 +669,14 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Your posts on Home',
     body: "Each member's own posts and takes appear in their Home feed among the posts they follow, by publishing time, on every device and whatever their age. Never their reposts, and not in Following or My Clique. Viewing your own posts earns nothing, and Home's measurement leaves them out. Off: Home never shows the member's own posts.",
   },
+  profile_grid: {
+    title: 'Profile grid',
+    body: "A profile's Posts and Reposts tabs show posts as a grid of tiles: a photo, a video's poster with its length, or the start of a text post, with takes and reposts marked. Tapping a tile opens the post, and Back returns to the same place in the grid. The same posts, order and privacy as the list; Saved stays private. Off: full post cards, as before.",
+  },
+  composer_v2: {
+    title: 'Simplified composer',
+    body: "Create opens on \"What's on your mind?\" with your name and picture, Camera, Library, @ and Publish kept above the keyboard, and a compact topic chip that opens only when a topic is needed. Publishing, media limits and checks, and take attribution are unchanged. Off: the current composer.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

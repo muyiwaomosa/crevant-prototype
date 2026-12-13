@@ -39,6 +39,7 @@ import { OriginalCard, ReactionSettingPanel, useForgetReaction, useTakeOriginal 
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
+import { ProfileGrid } from './profileGrid'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
@@ -852,6 +853,8 @@ function MemberProfile({ username }: { username: string }) {
   // UX-04: your own reposts; UX-33: someone else's only while profile_reposts is on (20261231700000). Null where
   // the migration isn't applied or the server says not_found (no tab then).
   const visitorReposts = useFeatures().profileReposts === true
+  // SP-PRODUCT-004 (profile_grid): Posts and Reposts as tiles; off, the cards as before.
+  const grid = useFeatures().profileGrid === true
   const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts], {
     cacheKey: kept(`shares:${visitorReposts}`),
   })
@@ -910,7 +913,10 @@ function MemberProfile({ username }: { username: string }) {
         </div>
       )}
       {/* Approved design (SP-DESIGN-002): text, photo and video posts in one grid that opens each post (BL-004 thumbnails). The owner edits or deletes a post from its own page. */}
-      {posts.data && posts.data.length > 0 && (
+      {posts.data && posts.data.length > 0 && grid && (
+        <ProfileGrid posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} listKey={`posts:${m.id}`} />
+      )}
+      {posts.data && posts.data.length > 0 && !grid && (
         <PostList
           posts={posts.data}
           loadOlder={(before) => api.memberPosts(m.id, before)}
@@ -944,7 +950,7 @@ function MemberProfile({ username }: { username: string }) {
             className="mt-3 scroll-mt-20"
             data-testid="profile-shared"
           >
-            {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} />}
+            {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} grid={grid} />}
           </section>
           {savedTab && (
             <section
@@ -1021,8 +1027,9 @@ function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]
  * list until profile_reposts is on (UX-33); tap Repost on a post again to
  * undo it. Someone else's (owner: their name) only while it is on.
  */
-function SharedList({ memberId, first, owner, visible }: { memberId: string; first: Post[]; owner: string | null; visible: boolean }) {
+function SharedList({ memberId, first, owner, visible, grid = false }: { memberId: string; first: Post[]; owner: string | null; visible: boolean; grid?: boolean }) {
   const api = useAppApi()
+  const olderShares = async (before: PostCursor) => (await api.memberShares(memberId, before)) ?? []
   if (owner !== null)
     return (
       <div className="space-y-3">
@@ -1031,7 +1038,11 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
             <p className="text-meta leading-relaxed text-ink-600">{owner} hasn't reposted anything yet.</p>
           </div>
         ) : (
-          <PostList posts={first} loadOlder={async (before) => (await api.memberShares(memberId, before)) ?? []} sharedAt sharer={owner} />
+          grid ? (
+            <ProfileGrid posts={first} loadOlder={olderShares} listKey={`reposts:${memberId}`} reposts sharer={owner} />
+          ) : (
+            <PostList posts={first} loadOlder={olderShares} sharedAt sharer={owner} />
+          )
         )}
       </div>
     )
@@ -1062,7 +1073,11 @@ function SharedList({ memberId, first, owner, visible }: { memberId: string; fir
           </Link>
         </div>
       ) : (
-        <PostList posts={first} loadOlder={async (before) => (await api.memberShares(memberId, before)) ?? []} sharedAt />
+        grid ? (
+          <ProfileGrid posts={first} loadOlder={olderShares} listKey={`reposts:${memberId}`} reposts />
+        ) : (
+          <PostList posts={first} loadOlder={olderShares} sharedAt />
+        )
       )}
     </div>
   )
