@@ -196,6 +196,10 @@
     "app_my_pilot_split": {
       "migration": "20270127400000_pkgf_pilot_split.sql",
       "note": "SP-PRODUCT-003 Package F, behind pilot_split (off). Called only from the Pilot tab of My Split, which renders only when app_features names pilot_split and it is on (member Production shows no Pilot tab). myPilotSplit returns null when missing. Tests: src/app/api.pkgf.test.ts; src/app/packageF.test.tsx."
+    },
+    "app_mention_suggestions": {
+      "migration": "20270127900000_sp004_mentions.sql",
+      "note": "SP-PRODUCT-004 v1.1 B1, behind mentions (off). Called only from the simplified composer (composer_v2) while an @handle is being written, and only when app_features names mentions and it is on (member Production names neither). mentionSuggestions returns null when missing and the composer then offers nothing. Tests: src/app/api.sp004mentions.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 B1)."
     }
   }
 }
