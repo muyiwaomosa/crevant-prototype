@@ -105,6 +105,14 @@ export const REVIEWED_REDEFINITION_USES = [
   ['ops.connections', '20261225000000', 'the held function is the 20261210000000 one with one extra condition excluding social.official_account (held only): without it nothing is excluded and the answer is the same'],
 ]
 
+// Values a held migration adds to a shared check constraint that a released migration may still contain as the
+// same word in another role (R2), each reviewed: the released migration never uses the word in the held
+// migration's constraint, so member Production, without the held migration, behaves the same. Each entry:
+// [value, released version, held version, reason]. Adding an entry is a reviewed change, like the list above.
+export const REVIEWED_VALUE_USES = [
+  ['feedback_recognition', '20270126000000', '20270126400000', 'in 20270126000000 the word is the name of the feature switch it adds itself to ops.feature_switches (created off); 20270126400000 adds the same word as a point action to sim.point_rules. No released migration reads or writes a point rule or ledger entry with that action'],
+]
+
 // The code that can use an object: lower case, without comments of either kind (-- and COMMENT ON ... IS '...').
 const usesCode = (sql) => stripComments(sql).toLowerCase().replace(/\bcomment\s+on\s+[^;']*?\s+is\s+'(?:[^']|'')*'\s*;/g, '')
 // Names assembled from string pieces ('social.' || 'official_account') are joined before matching.
@@ -159,7 +167,7 @@ function lists(root) {
  * Every hold rule problem in the repository (or copy) at root, as strings; [] when none.
  * Uses root/scripts/db/members-subset.sh for the validated held and independent lists.
  */
-export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES } = {}) {
+export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES, reviewedValues = REVIEWED_VALUE_USES } = {}) {
   const { held, independent } = lists(root)
   const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()
   const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
@@ -200,6 +208,7 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES 
       }
       for (const l of hf.literals) {
         if (baseText.includes(`'${l}'`)) continue
+        if (reviewedValues.some(([val, uv, hv]) => val === l && uv === v && hv === h)) continue
         if (code.includes(`'${l}'`)) problems.push(`R2 ${v} uses the value '${l}', which only the held ${h} adds (a feature switch or a widened check constraint value)`)
       }
       if (!older) continue
@@ -226,7 +235,7 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES 
  * other are released together. Using an existing object another held migration only replaces is not
  * counted (R3 covers it).
  */
-export function heldDependencies(root) {
+export function heldDependencies(root, { reviewedValues = REVIEWED_VALUE_USES } = {}) {
   const { held } = lists(root)
   const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql'))
   const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
@@ -237,7 +246,7 @@ export function heldDependencies(root) {
       const f = footprint(sqlOf.get(a))
       return [...f.creates].filter((n) => n.includes('.')).some((n) => unguardedUse(code, n))
         || [...f.schemas].some((s) => unguardedUse(code, s, true))
-        || [...f.literals].some((l) => code.includes(`'${l}'`))
+        || [...f.literals].some((l) => code.includes(`'${l}'`) && !reviewedValues.some(([val, uv, hv]) => val === l && uv === b && hv === a))
     })
   }
   return out
