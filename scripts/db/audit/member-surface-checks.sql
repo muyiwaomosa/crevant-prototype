@@ -580,6 +580,11 @@ begin
   if to_regprocedure('public.app_my_pilot_split()') is not null then
     expected := expected || array['public.app_my_pilot_split()'];
   end if;
+  -- SP-PRODUCT-004 v1.1 B1 (20270127900000): who to offer while writing @ (reads only, empty while mentions is off);
+  -- tested in 940 and checked in 113.
+  if to_regprocedure('public.app_mention_suggestions(text, integer)') is not null then
+    expected := expected || array['public.app_mention_suggestions(text,integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

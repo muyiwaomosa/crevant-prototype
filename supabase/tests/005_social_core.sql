@@ -55,6 +55,8 @@ begin
                             'comment_replies', 'conversation_prefs', 'conversation_reads', 'comment_pins', 'comment_moderation', 'comment_shares',
                             -- SP-PRODUCT-003 v3.1 Package E (20270127300000): when Notifications was last opened
                             'activity_seen',
+                            -- SP-PRODUCT-004 v1.1 B1 (20270127900000): recorded @mentions
+                            'mentions',
                             -- profile pictures (20261125000000), once applied
                             'avatars', 'avatar_uploads', 'avatar_events',
                             -- photo posts (20261127000000), once applied
@@ -279,6 +281,8 @@ declare
   pkge text[] := array['app_activity', 'app_activity_summary', 'app_mark_activity_seen', 'app_my_activity'];
   -- SP-PRODUCT-003 v3.1 Package F (20270127400000, held from member Production): the member's pilot view of My Split (checked in 108 and 900).
   pkgf text[] := array['app_my_pilot_split'];
+  -- SP-PRODUCT-004 v1.1 B1 (20270127900000, held from member Production): who to offer while writing @ (checked in 113 and 940).
+  sp004_mentions text[] := array['app_mention_suggestions'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -463,6 +467,9 @@ begin
   end if;
   if to_regprocedure('public.app_my_pilot_split()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || pkgf) x);
+  end if;
+  if to_regprocedure('public.app_mention_suggestions(text, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_mentions) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

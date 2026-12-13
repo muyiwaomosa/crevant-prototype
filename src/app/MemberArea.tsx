@@ -27,7 +27,7 @@ import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
-import { ConnectionProvider } from './connection'
+import { ConnectionProvider, ConnectionScoreChip } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { EducationMoments, EducationProvider } from './education'
@@ -45,6 +45,7 @@ import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigat
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell } from './activity'
+import { useDesignV2, useDesignV2On } from './designV2'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -200,6 +201,7 @@ function FirstTimeSetup({ memberId, children }: { memberId: string; children: Re
   const [done, setDone] = useState(false)
   const onAccount = useOnAccountPage()
   const features = useFeaturesState()
+  useDesignV2(features)
   const flow = preferencesFlowFor(features, api.memberPreferences)
   useEffect(() => {
     let live = true
@@ -758,6 +760,9 @@ function MemberLayout() {
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   // SP-UX-002 v1.3 S3: each behind its switch (absent means off, and the shell is exactly as before).
   const ux = useUx13()
+  // SP-PRODUCT-004 Phase 2 (design_v2): Connection Points move from the card above Home's feed into the header.
+  const v2 = useDesignV2On()
+  const onHome = useLocation().pathname.replace(/\/+$/, '') === '/app'
   return (
     <ToastProvider>
       <PublishingProvider>
@@ -786,6 +791,8 @@ function MemberLayout() {
                   {BRAND.wordmark}
                 </span>
               </Link>
+              <div className="flex min-w-0 items-center gap-1.5" data-testid="header-end">
+              {v2 && onHome && <ConnectionScoreChip variant="pill" />}
               {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
               {ux.layout ? (
                 <HeaderActions />
@@ -821,6 +828,7 @@ function MemberLayout() {
                 ))}
               </div>
               )}
+              </div>
             </div>
           </header>
 

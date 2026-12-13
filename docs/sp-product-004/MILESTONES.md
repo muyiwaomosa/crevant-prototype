@@ -19,18 +19,20 @@ Ground rules for every milestone:
 | 1.2 | New posts on Home and Profile straight after publishing, once, by publication time, surviving a refresh; "View your take in Home" after a take | Frontend revert | None | PR 310 |
 | 1.2b | Founder correction: own posts and takes in Home on every device and session, whatever their age; no 24 hour or 10 post limit | `home_own_posts`, off by default | B2, built ([HOME-OWN-POSTS.md](HOME-OWN-POSTS.md)) | PR 310 |
 | 1.3 | Simplified composer: opens on "What's on your mind?", identity, Camera, Library, @, Publish kept above the keyboard, compact topic chip that expands inline when a topic is needed, same media limits, takes in the same composer with the credited original | `composer_v2`, off by default (20270127800000) | None | Built, next PR |
-| 1.4 | @mentions in posts, comments and replies: suggestions near the cursor, keyboard and touch, connections first, email addresses left alone, one alert per person per item in the Activity Centre, no self alerts | New switch `mentions`, off by default | B1 ([MENTIONS.md](MENTIONS.md)) | Design note written; build next |
+| 1.4 | @mentions in posts, comments and replies: suggestions near the cursor, keyboard and touch, connections first, email addresses left alone, one alert per person per item in the Activity Centre, no self alerts | New switch `mentions`, off by default | B1 ([MENTIONS.md](MENTIONS.md)) | Built (20270127900000, held from member Production): recording, Notifications behind the switch, suggestions in the simplified composer. Suggestions in comment boxes are not built yet |
 | 1.5 | Profile Posts and Reposts as a grid: 3 columns on phones, 2 with large text, more on wide screens; photo, video poster with duration, text excerpt, take and repost marks; Back keeps the grid position; Saved stays private | `profile_grid`, off by default (20270127800000) | None (the existing lists carry what a tile needs) | Built, next PR |
 
 ## Phase 2: visual redesign
 
-| # | Milestone | Switch / rollback |
-|---|---|---|
-| 2.1 | Design tokens: cobalt for identity, seafoam for relationships, white for reading; type, spacing, elevation; light and dark | `design_v2` |
-| 2.2 | Home, Discover, Profile, My Split, My Clique in the new system | `design_v2` |
-| 2.3 | Immersive content and slide-up conversations | `design_v2` |
-| 2.4 | Connection Points reachable from Home | `design_v2` |
-| 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` |
+The founder approved the original visual references for implementation (Dec 13): Phase 2 proceeds without a further approval gate. Screenshots go with each completed milestone and are kept outside this repository.
+
+| # | Milestone | Switch / rollback | State |
+|---|---|---|---|
+| 2.1 | Design tokens: cobalt for identity, seafoam for relationships, white for reading; type, spacing, elevation; light and dark | `design_v2`, off by default (20270128000000) | Built: light tokens behind `data-design="v2"` (src/app/designV2.css), contrast checked; dark tokens come with 2.5 |
+| 2.2 | Home, Discover, Profile, My Split, My Clique in the new system | `design_v2` | Built (first pass): Your Clique continues the cobalt band with seafoam rings, borderless soft cards, bold headings, a round cobalt Create action, the profile cover in the new cobalts; Discover, My Split and My Clique take the tokens. Profile grid text tiles now show as tiles (with the switch off too) |
+| 2.3 | Immersive content and slide-up conversations | `design_v2` | In progress: on Home and other lists a photo post runs edge to edge, the byline and caption (up to three lines) on a dark gradient over it, the actions in white below and Add your take as a full-width button where the repost menu would offer it. The post's own page keeps the full caption. Text posts keep the white card. Video and slide-up conversations next |
+| 2.4 | Connection Points reachable from Home | `design_v2` | Built: the points card above Home's feed becomes a pill in the cobalt header (the same figure, name, Simulated label and sheet; a pause still shows on the pill). Home's header shows the wordmark, the pill and the bell on phones; Insights and Settings stay in the header of every other screen. My Clique follows as a cobalt band with large seafoam-ringed pictures and Edit |
+| 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` | Planned |
 
 My Split keeps the approved corrections: points only, "Simulation only • No cash value", and the creator earning limit is not shown as a membership ceiling.
 
@@ -46,7 +48,7 @@ Phase 3 schema changes get a separate written review before they are built, as t
 
 ## Backend additions to document before building
 
-- **B1 Mentions.** Written up in [MENTIONS.md](MENTIONS.md): a mentions table keyed by stable member ids, recorded by the existing publish, comment and edit calls (no new arguments), checked at write and again at read, one alert per member per item, never to the author, no points, no backfill proposed. Three small decisions are listed there for the founder; the build follows the proposed defaults until then.
+- **B1 Mentions.** Written up in [MENTIONS.md](MENTIONS.md): a mentions table keyed by stable member ids, recorded by triggers on posts and comments whenever the existing publish, comment and edit calls write text (no new arguments, no publish function replaced), checked at write and again at read, one alert per member per item, never to the author, no points, no backfill proposed. Three small decisions are listed there for the founder; the build follows the proposed defaults until then.
 - **B2 Own posts on Home across devices.** Approved and built (founder correction, Dec 13): Home's list holds the member's own original posts and takes behind `home_own_posts`. See [HOME-OWN-POSTS.md](HOME-OWN-POSTS.md).
 - **B3 Take capture and sequencing.** Recorded commentary segments and their timing against the original. Needs its own migration, storage rules within existing media limits, and the reaction attribution left as it is.
 

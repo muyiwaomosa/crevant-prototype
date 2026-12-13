@@ -1,7 +1,7 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, BookOpen, CalendarCheck, Check, CircleCheck, Pause, UserPlus, Users } from 'lucide-react'
+import { ArrowUpRight, BookOpen, CalendarCheck, Check, ChevronRight, CircleCheck, Pause, UserPlus, Users } from 'lucide-react'
 import { Card, Sheet, buttonClass } from '../components/ui'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
@@ -500,11 +500,83 @@ export function nextMilestone(p: ConnectionProgress, opts: { boost?: boolean; co
  * multiplier and the daily limit (all the server's), and a link to My Split.
  * It sits above the feed and never changes the feed's order.
  */
-export function ConnectionScoreChip() {
+export function ConnectionScoreChip({ variant = 'card' }: { variant?: ChipVariant } = {}) {
   const ctx = useConnection()
   // L3: with clique_loyalty on and the one balance read, the chip shows that balance (screen 09a's points card).
-  if (ctx?.loyalty) return <LoyaltyPointsChip account={ctx.loyalty} />
-  return <ScoreChip />
+  if (ctx?.loyalty) return <LoyaltyPointsChip account={ctx.loyalty} variant={variant} />
+  return <ScoreChip variant={variant} />
+}
+
+/** card: the cobalt card above Home's feed. pill: SP-PRODUCT-004 Phase 2 (design_v2), the compact pill in the header. */
+type ChipVariant = 'card' | 'pill'
+
+/** The points disc in the pill (half seafoam, half white, as in the approved Home concept); not a logo. */
+function PointsDisc() {
+  return (
+    <svg viewBox="0 0 28 28" className="size-7 shrink-0" aria-hidden="true">
+      <path d="M14 1a13 13 0 0 0 0 26z" fill="var(--color-sp-secondary)" />
+      <path d="M14 1a13 13 0 0 1 0 26z" fill="#fff" fillOpacity="0.92" />
+    </svg>
+  )
+}
+
+/**
+ * The header pill (design_v2): the same figure and the same sheet as the card, in less room. The day's points, the
+ * pending points and any milestone stay in the sheet the pill opens; a pause is still shown on the pill itself.
+ */
+function PointsPill({
+  name,
+  value,
+  unit,
+  simulated,
+  paused,
+  onOpen,
+  valueTestId,
+  dataValue,
+  loyalty,
+}: {
+  name: string
+  value: string
+  unit: boolean
+  simulated: boolean
+  paused: boolean
+  onOpen: () => void
+  valueTestId: string
+  dataValue: number
+  loyalty?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      className="flex min-w-0 items-center gap-2 rounded-full bg-white/12 py-1.5 pl-1.5 pr-2 text-left text-paper ring-1 ring-white/25 transition-colors duration-150 ease-out hover:bg-white/20 focus-visible:outline-white"
+      data-testid="score-chip"
+      data-variant="pill"
+      data-loyalty={loyalty ? 'true' : undefined}
+      data-paused={paused ? 'true' : undefined}
+    >
+      <PointsDisc />
+      <span className="grid min-w-0 leading-tight">
+        <span className="truncate text-micro font-semibold opacity-90" data-testid="connection-figure-name">
+          {name}
+          {simulated && <span data-testid="loyalty-simulated"> · Simulated</span>}
+        </span>
+        <span className="whitespace-nowrap font-display text-subhead font-extrabold tabular-nums" data-testid={valueTestId} data-value={dataValue}>
+          {value}
+          {unit && <span className="text-body"> pts</span>}
+        </span>
+      </span>
+      {paused ? (
+        <span className="flex items-center" data-testid="connection-paused">
+          <Pause className="size-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only">{POINTS_COPY.pausedScore}</span>
+        </span>
+      ) : (
+        <ChevronRight className="size-4 shrink-0 opacity-85" aria-hidden="true" />
+      )}
+    </button>
+  )
 }
 
 /**
@@ -512,7 +584,7 @@ export function ConnectionScoreChip() {
  * balance (legacy and loyalty, app_points_balance) and today's confirmed points; pending points and a paused
  * earning status (L7) on their own line, never added to the balance. No level, no daily limit, no multiplier.
  */
-function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
+function LoyaltyPointsChip({ account, variant = 'card' }: { account: LoyaltyAccount; variant?: ChipVariant }) {
   const ctx = useConnection()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
@@ -521,6 +593,23 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
   const shown = useCountUp(figure)
   const paused = ctx?.paused === true
   const status = earningStatusLabel(account.earningStatus)
+  if (variant === 'pill')
+    return (
+      <section aria-label="Your Connection Points" className="min-w-0" data-testid="connection-card" data-tour="score">
+        <PointsPill
+          name="Connection Points"
+          value={fmt(shown)}
+          unit
+          simulated
+          paused={paused}
+          onOpen={() => setOpen(true)}
+          valueTestId="loyalty-balance"
+          dataValue={figure}
+          loyalty
+        />
+        <LoyaltySheet account={account} open={open} onClose={close} />
+      </section>
+    )
   return (
     <section aria-label="Your Connection Points" className="mb-1 mt-3" data-testid="connection-card" data-tour="score">
       <button
@@ -697,7 +786,7 @@ export function HowPointsWork({ compact = false, onNavigate }: { compact?: boole
   )
 }
 
-function ScoreChip() {
+function ScoreChip({ variant = 'card' }: { variant?: ChipVariant }) {
   const ctx = useConnection()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
@@ -712,6 +801,22 @@ function ScoreChip() {
   const paused = ctx.paused
   const milestone = paused ? null : ctx.milestone
   const meta = !paused && (ctx.session > 0 || ctx.pending.points > 0 || ctx.pending.referrals > 0)
+  if (variant === 'pill')
+    return (
+      <section aria-label={consolidated ? 'Your Connection Points' : 'Your Connection Score'} className="min-w-0" data-testid="connection-card" data-tour="score">
+        <PointsPill
+          name={consolidated ? 'Connection Points' : 'Connection Score'}
+          value={fmt(shownScore)}
+          unit={consolidated}
+          simulated={false}
+          paused={paused}
+          onOpen={() => setOpen(true)}
+          valueTestId="connection-score"
+          dataValue={p.score}
+        />
+        <ConnectionSheet p={p} paused={paused} pending={ctx.pending} session={ctx.session} boost={ctx.boost} consolidated={consolidated} open={open} onClose={close} />
+      </section>
+    )
   return (
     <section aria-label={consolidated ? 'Your Connection Points' : 'Your Connection Score'} className="mb-1 mt-3" data-testid="connection-card" data-tour="score">
       {/* The preview's .score: cobalt, radius 18, 9px 12px; mark | label, value, level, seam, sub | today. */}

@@ -677,6 +677,14 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Simplified composer',
     body: "Create opens on \"What's on your mind?\" with your name and picture, Camera, Library, @ and Publish kept above the keyboard, and a compact topic chip that opens only when a topic is needed. Publishing, media limits and checks, and take attribution are unchanged. Off: the current composer.",
   },
+  mentions: {
+    title: 'Recorded mentions',
+    body: "Notifications shows @mentions recorded when a post, take or comment was written, tied to the member rather than their handle, so a renamed member keeps theirs and nobody inherits an old handle's mentions. Typing @ in the simplified composer offers people you're connected to first. At most 10 people alerted per item; mentions earn nothing. Off: Notifications finds mentions in the text, as before.",
+  },
+  design_v2: {
+    title: 'New visual system',
+    body: "Members see the SP-PRODUCT-004 look: cobalt for identity, seafoam for relationships and a cool white reading surface, with Inter headings, softer cards and the new spacing. Screens change one milestone at a time behind this switch. Nothing a member does, earns or sees changes, only how it looks. Off: the current look.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

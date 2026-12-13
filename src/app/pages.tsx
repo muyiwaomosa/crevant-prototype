@@ -44,6 +44,8 @@ import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
+import { useDesignV2On } from './designV2'
+import { CliqueBand } from './designV2Home'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
@@ -219,21 +221,25 @@ function PostList({
 // each Clique member's unseen posts (catch-up). Each original post appears once.
 
 export function FeedPage() {
+  const v2 = useDesignV2On()
   return (
     <>
       {/* Approved design (V1): Home opens on content. The logo is in the
           header; the title stays for screen readers and page focus. Create is
           one tap away in the navigation. */}
       <h1 className="sr-only">Home</h1>
+      {/* SP-PRODUCT-004 Phase 2 (design_v2): the Clique band continues the header, so it comes first. */}
+      {v2 && <CliqueRow />}
       {/* SP-ACT-001 R2.8: one line, the first time the member comes back on a later day. */}
       <WelcomeBackLine />
       <GovernanceBanner />
       <JoinedForPrompt />
       {/* Official items (20261225000000): their own labelled space, never mixed into the feed below. */}
       <OfficialSlot />
-      <CliqueRow />
-      {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. */}
-      <ConnectionScoreChip />
+      {!v2 && <CliqueRow />}
+      {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. With
+          design_v2 it is the pill in the header instead (the same figure and sheet). */}
+      {!v2 && <ConnectionScoreChip />}
       <HomeOnboarding />
       <HomeFeed withAd />
     </>
@@ -447,6 +453,7 @@ function CliqueRow() {
   const unseen = useLoad(() => api.unseenCreators(), [api], { cacheKey: useListCacheKey('clique:unseen') })
   // SP-UX-002 v1.3 (ux13_layout): the compact strip, shown with an empty Clique too (with its hint line).
   const { layout } = useUx13()
+  const v2 = useDesignV2On()
   // SP-ACT-001 R2.5: a sample creator is named as one to assistive technology (the strip shows avatars only).
   const samples = useSampleCreators().ids
   // Refresh a moment after views are recorded (at most every 2 seconds).
@@ -465,6 +472,8 @@ function CliqueRow() {
     [],
   )
   // Optional: while loading, on error, or for someone who follows nobody, it takes no space.
+  // SP-PRODUCT-004 Phase 2 (design_v2): the same members as the cobalt "My Clique" band under the header.
+  if (v2 && relationships.data) return <CliqueBand clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (layout && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
