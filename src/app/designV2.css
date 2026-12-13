@@ -96,8 +96,8 @@
   letter-spacing: -0.03em;
 }
 
-/* Header (the approved Home concept): the wordmark alone, large, with the Connection Points pill on the right on
-   Home. The utilities stay (they are the only way to Insights and Settings), a little tighter. */
+/* Header (VISUAL-BASELINE.md): the wordmark alone, large, then Notifications, Insights and Settings. On Home the
+   Connection Points strip is the second row and My Clique the third. */
 :root[data-design='v2'] [data-testid='member-brand'] img {
   display: none;
 }
@@ -108,19 +108,6 @@
 :root[data-design='v2'] [data-testid='header-end'] a,
 :root[data-design='v2'] [data-testid='header-end'] button:not([data-testid='score-chip']) {
   width: 2.25rem;
-}
-/* On a phone, Home's header has room for the wordmark, the pill and the bell. Insights and Settings stay in the
-   header of every other screen, one tap away. */
-@media (max-width: 639.98px) {
-  :root[data-design='v2'] [data-testid='header-end']:has([data-variant='pill']) [data-testid='header-insights'] {
-    display: none;
-  }
-  :root[data-design='v2'] [data-testid='header-end']:has([data-variant='pill']) [data-testid='header-settings'] {
-    display: none;
-  }
-  :root[data-design='v2'] [data-testid='header-end']:has([data-variant='pill']) [data-testid='header-feedback'] {
-    display: none;
-  }
 }
 @media (max-width: 389.98px) {
   :root[data-design='v2'] [data-testid='member-brand'] span {

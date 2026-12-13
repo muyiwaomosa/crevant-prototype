@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { Features } from './api'
 import { useFeaturesState } from './onboarding'
 import './designV2.css'
@@ -24,4 +24,30 @@ export function useDesignV2(features: Features | null | undefined): void {
 /** Whether the new visual system is on, for the few screens whose markup (not only colours) changes with it. */
 export function useDesignV2On(): boolean {
   return useFeaturesState()?.designV2 === true
+}
+
+/**
+ * VISUAL-BASELINE.md: true while the member is scrolling down past the top of the page (the header's points strip then
+ * folds away), false near the top or as soon as they scroll back up. Small movements are ignored.
+ */
+export function useFoldOnScroll(enabled: boolean): boolean {
+  const [folded, setFolded] = useState(false)
+  useEffect(() => {
+    if (!enabled) {
+      setFolded(false)
+      return
+    }
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      if (y < 80) setFolded(false)
+      else if (y > last + 8) setFolded(true)
+      else if (y < last - 8) setFolded(false)
+      else return
+      last = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [enabled])
+  return folded
 }

@@ -507,13 +507,13 @@ export function ConnectionScoreChip({ variant = 'card' }: { variant?: ChipVarian
   return <ScoreChip variant={variant} />
 }
 
-/** card: the cobalt card above Home's feed. pill: SP-PRODUCT-004 Phase 2 (design_v2), the compact pill in the header. */
-type ChipVariant = 'card' | 'pill'
+/** card: the cobalt card above Home's feed. strip: SP-PRODUCT-004 Phase 2 (design_v2), the header's second row. */
+type ChipVariant = 'card' | 'strip'
 
-/** The points disc in the pill (half seafoam, half white, as in the approved Home concept); not a logo. */
+/** The points disc (half seafoam, half white, as in the approved Home concept); not a logo. */
 function PointsDisc() {
   return (
-    <svg viewBox="0 0 28 28" className="size-7 shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 28 28" className="size-6 shrink-0" aria-hidden="true">
       <path d="M14 1a13 13 0 0 0 0 26z" fill="var(--color-sp-secondary)" />
       <path d="M14 1a13 13 0 0 1 0 26z" fill="#fff" fillOpacity="0.92" />
     </svg>
@@ -521,10 +521,11 @@ function PointsDisc() {
 }
 
 /**
- * The header pill (design_v2): the same figure and the same sheet as the card, in less room. The day's points, the
- * pending points and any milestone stay in the sheet the pill opens; a pause is still shown on the pill itself.
+ * The header's Connection Points strip (design_v2, VISUAL-BASELINE.md): one row that opens the same sheet as the card,
+ * with the same figure and name and the Simulated label where the card has it. The day's points, pending points and
+ * milestones stay in the sheet; a pause still shows on the strip itself.
  */
-function PointsPill({
+function PointsStrip({
   name,
   value,
   unit,
@@ -550,22 +551,26 @@ function PointsPill({
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className="flex min-w-0 items-center gap-2 rounded-full bg-white/12 py-1.5 pl-1.5 pr-2 text-left text-paper ring-1 ring-white/25 transition-colors duration-150 ease-out hover:bg-white/20 focus-visible:outline-white"
+      className="flex w-full min-w-0 items-center gap-2.5 bg-brand-700 px-4 py-2 text-left text-paper transition-colors duration-150 ease-out hover:bg-brand-800 focus-visible:outline-white focus-visible:-outline-offset-4"
       data-testid="score-chip"
-      data-variant="pill"
+      data-variant="strip"
       data-loyalty={loyalty ? 'true' : undefined}
       data-paused={paused ? 'true' : undefined}
     >
       <PointsDisc />
-      <span className="grid min-w-0 leading-tight">
-        <span className="truncate text-micro font-semibold opacity-90" data-testid="connection-figure-name">
+      <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span className="truncate font-display text-body font-extrabold" data-testid="connection-figure-name">
           {name}
-          {simulated && <span data-testid="loyalty-simulated"> · Simulated</span>}
         </span>
-        <span className="whitespace-nowrap font-display text-subhead font-extrabold tabular-nums" data-testid={valueTestId} data-value={dataValue}>
-          {value}
-          {unit && <span className="text-body"> pts</span>}
-        </span>
+        {simulated && (
+          <span className="shrink-0 text-caption text-sp-muted-on-dark" data-testid="loyalty-simulated">
+            Simulated
+          </span>
+        )}
+      </span>
+      <span className="shrink-0 whitespace-nowrap font-display text-subhead font-extrabold tabular-nums" data-testid={valueTestId} data-value={dataValue}>
+        {value}
+        {unit && ' pts'}
       </span>
       {paused ? (
         <span className="flex items-center" data-testid="connection-paused">
@@ -593,10 +598,10 @@ function LoyaltyPointsChip({ account, variant = 'card' }: { account: LoyaltyAcco
   const shown = useCountUp(figure)
   const paused = ctx?.paused === true
   const status = earningStatusLabel(account.earningStatus)
-  if (variant === 'pill')
+  if (variant === 'strip')
     return (
-      <section aria-label="Your Connection Points" className="min-w-0" data-testid="connection-card" data-tour="score">
-        <PointsPill
+      <section aria-label="Your Connection Points" data-testid="connection-card" data-tour="score">
+        <PointsStrip
           name="Connection Points"
           value={fmt(shown)}
           unit
@@ -801,10 +806,10 @@ function ScoreChip({ variant = 'card' }: { variant?: ChipVariant }) {
   const paused = ctx.paused
   const milestone = paused ? null : ctx.milestone
   const meta = !paused && (ctx.session > 0 || ctx.pending.points > 0 || ctx.pending.referrals > 0)
-  if (variant === 'pill')
+  if (variant === 'strip')
     return (
-      <section aria-label={consolidated ? 'Your Connection Points' : 'Your Connection Score'} className="min-w-0" data-testid="connection-card" data-tour="score">
-        <PointsPill
+      <section aria-label={consolidated ? 'Your Connection Points' : 'Your Connection Score'} data-testid="connection-card" data-tour="score">
+        <PointsStrip
           name={consolidated ? 'Connection Points' : 'Connection Score'}
           value={fmt(shownScore)}
           unit={consolidated}

@@ -28,6 +28,7 @@ import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, takePath, usePostReaction, useReactionsOn } from './reactions'
 import { useDesignV2On } from './designV2'
+import { formatTextPost } from './textPostFormat'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -285,6 +286,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const reactionsOn = useReactionsOn()
   const reaction = usePostReaction(post.id)
   const immersive = v2 && linkToPost && post.media?.kind === 'photo' && !officialWelcome && !editing
+  // VISUAL-BASELINE.md: a text post in a list is set by its length and first line break (textPostFormat.ts).
+  const editorial = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
   // Follow the server's values when they change (a refreshed feed), but never
   // on mount: the first state already holds them, and a like tapped before the
   // card's effects have run must not be undone by them.
@@ -338,16 +341,16 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     ) : (
       <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
     ))
-  const menus = (
+  const menus = (placement: 'above' | 'below') => (
     <>
       {!post.isMine && (
-        <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
+        <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement={placement}>
           {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
           <ReportButton target="post" targetId={post.id} name={post.author.displayName} className="h-10 w-full justify-start rounded-input" />
         </OverflowMenu>
       )}
       {ownMenu && (
-        <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement="below" closeOnSelect buttonRef={ownMenuButton}>
+        <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement={placement} closeOnSelect buttonRef={ownMenuButton}>
           <EditMenuItem post={post} onEdit={() => setEditing(true)} />
           <button type="button" onClick={() => setConfirming(true)} className={menuItemClass}>
             <Trash2 className="size-4" aria-hidden="true" /> Delete post
@@ -411,9 +414,114 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     </button>
   )
 
+  // Add your take only where the repost menu would offer it (the switch on, the server allowing it, not your own).
+  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
+
+  if (editorial) {
+    const f = formatTextPost(body)
+    const soft = f.kind !== 'statement'
+    return (
+      <div
+        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', soft ? 'bg-sp-secondary-tint' : 'bg-card')}
+        data-testid="post-editorial"
+        data-format={f.kind}
+      >
+        {f.kind === 'headline' && (
+          <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-10 size-44 rounded-full bg-sp-secondary/25" />
+        )}
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
+          {repostLine}
+          {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+          <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+            <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'none'} />
+            <div className="min-w-0">
+              <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-subhead font-extrabold leading-tight text-sp-ink [&>a]:font-extrabold">
+                <MemberLink member={post.author} />
+                {post.authorInMyClique && (
+                  <Chip tone="clique" className="h-5 px-1.5">
+                    Clique
+                  </Chip>
+                )}
+              </p>
+              <p className="truncate text-meta leading-normal text-sp-muted">
+                {profilePath(post.author) && (
+                  <>
+                    <MemberUsername member={post.author} /> ·{' '}
+                  </>
+                )}
+                <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+                  <When iso={post.createdAt} />
+                </Link>
+                <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
+              </p>
+            </div>
+            {menus('below')}
+          </header>
+          <div className="mt-4" data-testid="post-caption">
+            {/* A seafoam accent, decoration only. */}
+            <span aria-hidden="true" className="mb-3 flex items-center gap-2">
+              {f.kind === 'statement' && <span className="size-4 rounded-full bg-[linear-gradient(90deg,var(--color-sp-secondary)_50%,var(--color-sp-secondary-text)_50%)]" />}
+              <span className="h-1 w-14 rounded-full bg-sp-secondary" />
+            </span>
+            {f.kind === 'statement' && (
+              <p
+                className={clsx(
+                  'whitespace-pre-wrap break-words font-display font-extrabold leading-[1.08] tracking-[-0.025em] text-pretty text-sp-ink',
+                  f.size === 'xl' ? 'text-display' : 'text-title-lg',
+                )}
+              >
+                <LinkedText text={f.text} />
+              </p>
+            )}
+            {f.kind === 'headline' && (
+              <>
+                <p className="whitespace-pre-wrap break-words font-display text-display font-extrabold leading-[1.05] tracking-[-0.03em] text-pretty text-brand-600">
+                  <LinkedText text={f.headline} />
+                </p>
+                <p className="mt-3 whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
+                  <LinkedText text={f.rest} />
+                </p>
+              </>
+            )}
+            {f.kind === 'reading' && (
+              <p className="whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
+                <LinkedText text={f.text} />
+              </p>
+            )}
+          </div>
+          {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
+          <footer className="-mx-2 mt-3 flex items-center justify-between gap-0.5" data-testid="post-actions">
+            {likeButton}
+            {commentButton}
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
+          </footer>
+          {takeAllowed && (
+            <Link
+              to={takePath(post.id)}
+              className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-brand-600 bg-card/60 text-subhead font-bold text-brand-600 transition-colors hover:bg-brand-50"
+              data-testid="add-take"
+            >
+              <Plus className="size-5" aria-hidden="true" /> Add your take
+            </Link>
+          )}
+          <LoyaltyCardLine post={post} />
+          <PostReactionLines post={post} />
+          {error !== null && (
+            <div className="mt-2">
+              <ErrorNote error={error} />
+            </div>
+          )}
+          {commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+          {deleteSheet}
+          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+        </article>
+      </div>
+    )
+  }
+
   if (immersive) {
-    // Add your take only where the repost menu would offer it (the switch on, the server allowing it, not your own).
-    const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
     return (
       <div className="-mx-3 overflow-hidden bg-ink-900 text-paper shadow-card sm:mx-0 sm:rounded-card" data-testid="post-immersive">
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="immersive">
@@ -426,9 +534,6 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           <div className="relative">
             <PostPhoto post={post} bleed />
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
-            <div className="absolute right-5 top-4" data-testid="immersive-menu">
-              {menus}
-            </div>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3.5 [&_a]:pointer-events-auto">
               <header className="flex min-w-0 items-center gap-2.5">
                 <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'surface'} />
@@ -451,6 +556,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                       <When iso={post.createdAt} />
                     </Link>
                   </p>
+                </div>
+                <div className="pointer-events-auto ml-auto self-start" data-testid="immersive-menu">
+                  {menus('above')}
                 </div>
               </header>
               {body !== '' && (
