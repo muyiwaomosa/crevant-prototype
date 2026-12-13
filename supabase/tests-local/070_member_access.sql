@@ -88,7 +88,9 @@ create function pg_temp.member_function_count() returns integer language sql sta
              -- seen and My Activity.
              + case when to_regprocedure('public.app_activity(timestamptz, integer)') is not null then 4 else 0 end
              -- SP-PRODUCT-003 v3.1 Package F (20270127400000): the member's own pilot view of My Split.
-             + case when to_regprocedure('public.app_my_pilot_split()') is not null then 1 else 0 end $$;
+             + case when to_regprocedure('public.app_my_pilot_split()') is not null then 1 else 0 end
+             -- SP-PRODUCT-004 v1.1 B1 (20270127900000): who to offer while writing @.
+             + case when to_regprocedure('public.app_mention_suggestions(text, integer)') is not null then 1 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

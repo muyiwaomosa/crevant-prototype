@@ -1,6 +1,6 @@
 # SP-PRODUCT-004 v1.1, backend addition B1: @mentions
 
-Status: design note, written before any mentions code (Phase 1, milestone 1.4). Staging only once built. Production needs separate founder approval.
+Status: built for Staging as migration 20270127900000 (held from member Production), following this note with the proposed defaults. The design note came first; the section "As built" at the end records where the build differs. Production needs separate founder approval.
 
 ## What exists today
 
@@ -39,7 +39,7 @@ The primary key is (`item_kind`, `item_id`, `mentioned_id`), so a member gets at
 
 ### Writing
 
-There are no new arguments and no new calls from the app. The existing publish, take, comment, reply and post edit functions record mentions from the text they already store, in the same transaction:
+There are no new arguments and no new calls from the app. Mentions are recorded from the text the existing publish, take, comment, reply and post edit functions already store, in the same transaction:
 
 - handles are read with today's rule, so email addresses are left alone;
 - each handle is resolved to a member id **at the time of writing**, so a later rename or reuse never moves a mention to someone else;
@@ -82,3 +82,13 @@ Off, Notifications works exactly as it does today.
 3. **Cap:** 10 alerted members per item (proposed).
 
 Until these are answered, the build follows the proposed defaults. All three can be changed in one place before release.
+
+## As built (Dec 13, 2026)
+
+- **Recording is done by triggers**, not by changing the publish, comment and edit functions. One trigger on `social.posts` and one on `social.comments` run after an insert or an edit of the text, in the same transaction, and call owner-run functions in the `ops` schema (`ops.record_mentions`, `ops.mention_handles`), next to `ops.standing_guard`. This keeps every publish function untouched and catches every way text is written, including takes. The `social` schema keeps its rule that its functions run with the caller's privileges.
+- **Recording runs whatever the switch says**, from the moment the migration is applied. The switch only decides what Notifications reads. That way turning it on later doesn't start from an empty table.
+- **The time of a mention** is when it was recorded. A member newly named in an edit is alerted at the time of the edit, once.
+- **Read time checks**: the post or comment is live and not hidden, the conversation isn't muted, the author is still visible to the member (blocks made later apply at once), and a comment already listed as a comment on their post or a reply to them isn't listed twice.
+- **Suggestions** (`public.app_mention_suggestions`) rank the member's Clique, then people they follow, then their followers, then other visible members, matched on the start of a handle or of a word in the name, at most 8. With nothing typed after @, only connected people are offered. Empty while the switch is off.
+- **App**: the simplified composer (composer_v2) offers people while an @handle is being written and fills the handle in when one is chosen. Comment boxes and the older composer don't offer suggestions yet; mentions typed there are still recorded.
+- **Tests**: local test 940 (recording rules, the 10 cap, edits, comments, renames and handle reuse with a text-reading control that shows the risk, deleted posts, later blocks, suggestions, no ledger change), Staging check 113, rollback script and test (17 checks), and an app test for the suggestions.

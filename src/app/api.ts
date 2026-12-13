@@ -1143,6 +1143,8 @@ export type Features = {
   profileGrid?: boolean
   /** SP-PRODUCT-004 v1.1 (composer_v2, 20270127800000): the simplified composer on Create. */
   composerV2?: boolean
+  /** SP-PRODUCT-004 v1.1 B1 (mentions, 20270127900000): recorded @mentions in Notifications and suggestions while writing @. */
+  mentions?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1188,6 +1190,9 @@ export type ActivityItem = {
   isNew: boolean
 }
 export type ActivityPage = { seenAt: string | null; items: ActivityItem[] }
+/** SP-PRODUCT-004 v1.1 B1: a member offered while writing @ (app_mention_suggestions). */
+export type MentionSuggestion = { id: string; username: string; displayName: string; connected: boolean }
+
 /** The bell's counts (app_activity_summary). */
 export type ActivitySummary = { fresh: number; unreadReplies: number }
 /** One thing the member did (app_my_activity), on the post it was on. */
@@ -1290,6 +1295,8 @@ export type SwitchFeature =
   /** SP-PRODUCT-004 v1.1 (20270127800000): profile Posts and Reposts as a grid; the simplified composer (both created off). */
   | 'profile_grid'
   | 'composer_v2'
+  /** SP-PRODUCT-004 v1.1 B1 (20270127900000): recorded @mentions and suggestions while writing @ (created off). */
+  | 'mentions'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1725,6 +1732,11 @@ export interface AppApi {
   myActivity?(before?: string | null, limit?: number): Promise<MyActivityItem[] | null>
   /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
   myPilotSplit?(): Promise<PilotSplit | null>
+  /**
+   * SP-PRODUCT-004 v1.1 B1 (mentions): up to 8 members to offer while writing @ (connected people first). Empty while
+   * the switch is off; null when the database doesn't have it.
+   */
+  mentionSuggestions?(query: string): Promise<MentionSuggestion[] | null>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -4938,6 +4950,19 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const r = (data ?? {}) as Record<string, unknown>
       return { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
     },
+    async mentionSuggestions(query) {
+      const { data, error } = await client.rpc('app_mention_suggestions', { p_query: query, p_limit: 8 })
+      if (error) {
+        if (isMissingFunction(error, 'app_mention_suggestions')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+        id: String(r.user_id),
+        username: String(r.username),
+        displayName: String(r.display_name),
+        connected: r.connected === true,
+      }))
+    },
     async markActivitySeen() {
       const { error } = await client.rpc('app_mark_activity_seen')
       if (error && !isMissingFunction(error, 'app_mark_activity_seen')) throw toAppError(error)
@@ -6092,7 +6117,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

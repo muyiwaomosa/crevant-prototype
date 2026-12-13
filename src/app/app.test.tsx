@@ -3394,6 +3394,43 @@ describe('feed and posting', () => {
     window.sessionStorage.clear()
   })
 
+  it('SP-PRODUCT-004 B1 (mentions on): typing @ offers people, connected first, and choosing one writes their handle; off, nothing is asked', async () => {
+    const { api } = fakeApi()
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, mentions: true })
+    const suggest = vi.fn(async (q: string) =>
+      [
+        { id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true },
+        { id: 'u-mike', username: 'mike_r', displayName: 'Mike R', connected: false },
+      ].filter((m) => m.username.startsWith(q)),
+    )
+    api.mentionSuggestions = suggest
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const text = () => screen.getByLabelText('Write a post') as HTMLTextAreaElement
+    fireEvent.change(text(), { target: { value: 'Lunch with @mi', selectionStart: 14, selectionEnd: 14 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    expect(within(list).getAllByTestId('mention-suggestion').map((b) => b.textContent)).toEqual(['MCMia Chen@mia', 'MRMike R@mike_r'])
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(text().value).toBe('Lunch with @mia ')
+    // An email address is not a mention, so nothing is offered for it.
+    suggest.mockClear()
+    fireEvent.change(text(), { target: { value: 'mail me at x@mi', selectionStart: 15, selectionEnd: 15 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    cleanup()
+    // Off: the composer never asks.
+    api.features = async () => ({ ...(await features())!, composerV2: true, mentions: false })
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    fireEvent.change(text(), { target: { value: 'Hi @mi', selectionStart: 6, selectionEnd: 6 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 (composer_v2 on): the topic chip opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
     const { api } = fakeApi()
     const features = api.features.bind(api)

@@ -21,6 +21,7 @@ import {
   LIMITS,
   messageFor,
   type MediaStatus,
+  type MentionSuggestion,
   type PhotoLinks,
   type Post,
 } from "./api";
@@ -730,6 +731,7 @@ function PhotoComposer({
     return (
       <SimpleComposer
         submit={submit}
+        mentionsOn={features?.mentions === true}
         title={reactionTo ? "Your take" : "New post"}
         placeholder={reactionTo ? "What do you want to add?" : "What's on your mind?"}
         label={label}
@@ -952,6 +954,7 @@ function PhotoComposer({
  */
 function SimpleComposer(p: {
   submit: (e: FormEvent) => void;
+  mentionsOn: boolean;
   title: string;
   placeholder: string;
   label: string;
@@ -982,6 +985,7 @@ function SimpleComposer(p: {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [topicOpen, setTopicOpen] = useState(false);
+  const [caret, setCaret] = useState<number | null>(null);
   const inset = useKeyboardInset();
   const mediaOn = p.photosEnabled || p.videoEnabled;
   // The text grows with what is written (no inner scroll bar), from three lines.
@@ -1004,6 +1008,22 @@ function SimpleComposer(p: {
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange?.(at, at);
+    });
+  }
+  // SP-PRODUCT-004 B1 (mentions): the handle being written just before the cursor, and putting a chosen one in its place.
+  const end = caret ?? p.text.length;
+  const typing = p.mentionsOn && !p.publishing ? /(?:^|[^a-z0-9_])@([a-z0-9_]{0,30})$/i.exec(p.text.slice(0, end)) : null;
+  function choose(username: string) {
+    if (!typing) return;
+    const from = end - typing[1].length - 1;
+    const after = p.text.slice(end);
+    const add = `@${username}${/^\s/.test(after) ? "" : " "}`;
+    const at = from + add.length;
+    p.setText(p.text.slice(0, from) + add + after);
+    setCaret(at);
+    requestAnimationFrame(() => {
+      textRef.current?.focus();
+      textRef.current?.setSelectionRange?.(at, at);
     });
   }
   const near = p.length >= Math.floor(LIMITS.post * 0.9);
@@ -1031,13 +1051,18 @@ function SimpleComposer(p: {
           id={textId}
           ref={textRef}
           value={p.text}
-          onChange={(e) => p.setText(e.target.value)}
+          onChange={(e) => {
+            p.setText(e.target.value);
+            setCaret(e.target.selectionStart ?? null);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? null)}
           readOnly={p.publishing}
           rows={3}
           placeholder={p.hasMedia ? "Write a caption" : p.placeholder}
           className="block min-h-24 w-full resize-none overflow-hidden bg-transparent px-1 py-1 text-subhead leading-relaxed text-ink-900 outline-none placeholder:text-ink-400"
           data-testid="composer-text"
         />
+        {typing && <MentionSuggestions query={typing[1]} onChoose={choose} />}
         {(near || p.over) && (
           <p className="text-right">
             <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
@@ -1131,6 +1156,52 @@ function SimpleComposer(p: {
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * SP-PRODUCT-004 B1 (mentions): people to offer for the handle being written, connected people first. Asked a moment
+ * after typing pauses; shows nothing when there is no one to offer, the server can't answer, or the switch is off.
+ */
+function MentionSuggestions({ query, onChoose }: { query: string; onChoose: (username: string) => void }) {
+  const api = useAppApi();
+  const [found, setFound] = useState<{ query: string; people: MentionSuggestion[] } | null>(null);
+  useEffect(() => {
+    if (!api.mentionSuggestions) return;
+    let live = true;
+    const t = setTimeout(() => {
+      api.mentionSuggestions!(query).then(
+        (people) => live && setFound({ query, people: people ?? [] }),
+        () => live && setFound({ query, people: [] }),
+      );
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [api, query]);
+  const people = found?.query === query ? found.people : [];
+  if (people.length === 0) return null;
+  return (
+    <ul role="listbox" aria-label="People to mention" className="mt-1 overflow-hidden rounded-card border border-hairline bg-card shadow-sm" data-testid="mention-suggestions">
+      {people.map((m) => (
+        <li key={m.id} role="option" aria-selected="false">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onChoose(m.username)}
+            className="flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-ink-50"
+            data-testid="mention-suggestion"
+          >
+            <PictureAvatar id={m.id} name={m.displayName} size={28} />
+            <span className="min-w-0">
+              <span className="block truncate text-body font-semibold text-ink-900">{m.displayName}</span>
+              <span className="block truncate text-meta text-ink-500">@{m.username}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
