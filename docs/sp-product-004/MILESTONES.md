@@ -24,13 +24,15 @@ Ground rules for every milestone:
 
 ## Phase 2: visual redesign
 
-| # | Milestone | Switch / rollback |
-|---|---|---|
-| 2.1 | Design tokens: cobalt for identity, seafoam for relationships, white for reading; type, spacing, elevation; light and dark | `design_v2` |
-| 2.2 | Home, Discover, Profile, My Split, My Clique in the new system | `design_v2` |
-| 2.3 | Immersive content and slide-up conversations | `design_v2` |
-| 2.4 | Connection Points reachable from Home | `design_v2` |
-| 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` |
+The founder approved the original visual references for implementation (Dec 13): Phase 2 proceeds without a further approval gate. Screenshots go with each completed milestone and are kept outside this repository.
+
+| # | Milestone | Switch / rollback | State |
+|---|---|---|---|
+| 2.1 | Design tokens: cobalt for identity, seafoam for relationships, white for reading; type, spacing, elevation; light and dark | `design_v2`, off by default (20270128000000) | Built: light tokens behind `data-design="v2"` (src/app/designV2.css), contrast checked; dark tokens come with 2.5 |
+| 2.2 | Home, Discover, Profile, My Split, My Clique in the new system | `design_v2` | Next |
+| 2.3 | Immersive content and slide-up conversations | `design_v2` | Planned |
+| 2.4 | Connection Points reachable from Home | `design_v2` | Planned |
+| 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` | Planned |
 
 My Split keeps the approved corrections: points only, "Simulation only • No cash value", and the creator earning limit is not shown as a membership ceiling.
 

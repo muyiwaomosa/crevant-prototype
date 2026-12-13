@@ -45,6 +45,7 @@ import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigat
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell } from './activity'
+import { useDesignV2 } from './designV2'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -200,6 +201,7 @@ function FirstTimeSetup({ memberId, children }: { memberId: string; children: Re
   const [done, setDone] = useState(false)
   const onAccount = useOnAccountPage()
   const features = useFeaturesState()
+  useDesignV2(features)
   const flow = preferencesFlowFor(features, api.memberPreferences)
   useEffect(() => {
     let live = true

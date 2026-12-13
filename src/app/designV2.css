@@ -1,0 +1,76 @@
+/*
+ * SP-PRODUCT-004 v1.1 Phase 2.1: the new visual system's tokens, applied only while the design_v2 switch is on
+ * (useDesignV2 sets data-design="v2" on the root element; nothing here matches otherwise, so with the switch off
+ * the app looks exactly as before).
+ *
+ * The app's colours are Tailwind theme variables (src/index.css), so redefining them here restyles every screen at
+ * once without touching a component. Roles, from the approved visual references:
+ *
+ *   cobalt   #1A3FD9  identity: the header band, primary buttons, links, the member's own marks
+ *   seafoam  #4FD8B4  relationships: Clique and follow marks, the take connector, connected people
+ *   reading  #F5F7FC  the page ground, with white cards for anything people read
+ *   ink      #0F172A  text, with slate greys for secondary text and edges
+ *
+ * Apricot stays as it is: it marks Connection Points, whose look is not part of this change. Contrast pairs are
+ * checked in src/app/designV2.test.ts. Dark mode comes with milestone 2.5.
+ */
+:root[data-design='v2'] {
+  --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sp-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-paper: #f5f7fc;
+  --color-card: #ffffff;
+
+  --color-ink-50: #f8fafc;
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #5b677a;
+  --color-ink-500: #475569;
+  --color-ink-600: #334155;
+  --color-ink-700: #1e293b;
+  --color-ink-800: #172033;
+  --color-ink-900: #0f172a;
+
+  --color-brand-50: #eef2fd;
+  --color-brand-100: #dce3fb;
+  --color-brand-200: #b9c7f6;
+  --color-brand-300: #8da3ef;
+  --color-brand-400: #5677e5;
+  --color-brand-500: #2e55df;
+  --color-brand-600: #1a3fd9;
+  --color-brand-700: #122ea6;
+  --color-brand-800: #0f2685;
+  --color-brand-900: #0c1e68;
+
+  --color-hairline: #e2e8f0;
+  --color-card-edge: #e2e8f0;
+  --color-field-edge: #cbd5e1;
+  --color-muted: #475569;
+
+  --color-sp-primary: #1a3fd9;
+  --color-sp-primary-raised: #2e55df;
+  --color-sp-link: #1a3fd9;
+  --color-sp-secondary: #4fd8b4;
+  --color-sp-secondary-tint: #e6faf4;
+  --color-sp-secondary-text: #0b6650;
+  --color-sp-secondary-on-dark: #4fd8b4;
+  --color-sp-identity-ink: #0f172a;
+  --color-sp-identity-muted: #475569;
+  --color-sp-topic-chip: #eef2f7;
+  --color-sp-bg: #f5f7fc;
+  --color-sp-ink: #0f172a;
+  --color-sp-muted: #475569;
+  --color-sp-muted-on-dark: #dce3fb;
+  --color-sp-pagination: #8da3ef;
+
+  /* Elevation and shape for the new cards (used by the screens as they move over, from 2.2). */
+  --sp2-radius-card: 14px;
+  --sp2-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --sp2-shadow-raised: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-design='v2'] body {
+  background: var(--color-paper);
+  color: var(--color-ink-900);
+}
