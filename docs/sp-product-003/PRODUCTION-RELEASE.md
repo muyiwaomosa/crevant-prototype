@@ -154,5 +154,6 @@ Pass: all ticked. Fail: any member-facing error. A failure means that switch off
 | Correction | PR #306, merge commit `d90f8946b03d1a70cb733ac2729260ed5c699493` | Verification limit 90 minutes; test 720 independent of the time of day. The only difference from the plan's commit, so no new plan (founder exception) |
 | 5 | Apply run 49115501072 at `d90f8946` | Applied the nine migrations; would-push list identical to the plan's; checks 101 and 103 to 110 passed; member checks passed (0 skipped, 5 held) |
 | Baseline | Founder smoke test with every new switch off | Accepted |
-| 6 | This records PR | `appliedThrough` 20270127600000; 27 entries leave the allowlist; Group D's 5 and the waitlist's 3 stay |
-| 7 | Switch activation (§5) | Not started. Next: `my_split_tabs`, `membership_interest`, `repost_mutes` |
+| 6 | PR #308, merge commit `e6ae6e3a621825b637e5d9ef2928ff8ca232e9e4` | `appliedThrough` 20270127600000; 27 entries left the allowlist; Group D's 5 and the waitlist's 3 stay; seven required checks green |
+| 7 | Switch activation (§5), all eight switches, by the founder in Control Center | Activated and accepted by the founder on December 13, 2026 (per-switch times and smoke evidence were not given to Claude; see `RELEASE-CLOSURE.md` §4) |
+| Close | Founder acceptance, December 13, 2026 | **Release closed.** Final record: `docs/sp-product-003/RELEASE-CLOSURE.md` |
