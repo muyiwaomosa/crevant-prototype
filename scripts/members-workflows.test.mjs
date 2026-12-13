@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINITION_USES, stripComments } from './db/members-held-guard.mjs'
+import { definedObjects, heldDependencies, heldGuardProblems, REVIEWED_REDEFINITION_USES, REVIEWED_SUPERSEDED_USES, REVIEWED_VALUE_USES, stripComments } from './db/members-held-guard.mjs'
 
 // Migrations written after the member Production release (newer than 20270116000000) were held in the repository's
 // list until their own release; the copy of the hold before the release keeps them held too (held migrations must be
@@ -1171,15 +1171,17 @@ test('the sample media member Production release: one migration released on its 
 test('the SP-UX-002 v1.3 Groups A and B member Production release: four migrations released, Group D stays held, and the fixture is the hold before it', () => {
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const before = lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`)
-  const heldNow = lines('supabase/members-held-migrations.txt')
-  assert.deepEqual(before.filter((l) => !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14))), heldNow)
+  // The hold right after this release: the hold before the SP-PRODUCT-003 release without the migrations written later.
+  const heldLater = lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > '20270126600000')
+  const heldNow = lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`).filter((l) => !heldLater.includes(l))
+  assert.deepEqual(before.filter((l) => !UX13_RELEASE.includes(l.slice(0, 14))), heldNow)
   for (const v of UX13_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
   assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000'])
   assert.deepEqual(lines(`${BEFORE_UX13_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14))))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-UX13_RELEASE.length).map((l) => l.slice(0, 14)), UX13_RELEASE)
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14))).slice(-UX13_RELEASE.length).map((l) => l.slice(0, 14)), UX13_RELEASE)
   assert.deepEqual(heldGuardProblems('.'), [])
-  // The one reviewed value use (REVIEWED_VALUE_USES): without it the guard raises exactly that pair, nothing else.
-  assert.deepEqual(heldGuardProblems('.', { reviewedValues: [] }), ["R2 20270126000000 uses the value 'feedback_recognition', which only the held 20270126400000 adds (a feature switch or a widened check constraint value)"])
+  // This release's one reviewed value use (REVIEWED_VALUE_USES): without it the guard raises exactly that pair, nothing else.
+  assert.deepEqual(heldGuardProblems('.', { reviewedValues: REVIEWED_VALUE_USES.filter(([, uv]) => !UX13_RELEASE.includes(uv)) }), ["R2 20270126000000 uses the value 'feedback_recognition', which only the held 20270126400000 adds (a feature switch or a widened check constraint value)"])
   // Before the release (a copy with the fixture's lists) the four needed only each other, never the Group D migrations.
   const dir = mkdtempSync(join(tmpdir(), 'ux13-release-'))
   try {
@@ -1189,9 +1191,11 @@ test('the SP-UX-002 v1.3 Groups A and B member Production release: four migratio
       cpSync(f, join(dir, f))
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_UX13_RELEASE, f), join(dir, 'supabase', f))
+    // (the migrations written after it were held then)
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldLater.map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
-    for (const v of UX13_RELEASE) assert.deepEqual(deps[v].filter((w) => !UX13_RELEASE.includes(w) && !PRODUCT003_RELEASE.includes(w)), [], `${v} needs no other held migration`)
+    for (const v of UX13_RELEASE) assert.deepEqual(deps[v].filter((w) => !UX13_RELEASE.includes(w)), [], `${v} needs no other held migration`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -1205,4 +1209,73 @@ test('the SP-UX-002 v1.3 Groups A and B member Production release: four migratio
     assert.ok(checks.includes(`${c} ${v}`), `${v} has its own member check`)
   }
   assert.ok(existsSync('supabase/tests/097_ux13_groups_ab.sql'))
+})
+
+test('the SP-PRODUCT-003 member Production release: nine migrations released, PTS-2 and Group D stay held, and the fixture is the hold before it', () => {
+  const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
+  const before = lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`)
+  const heldNow = lines('supabase/members-held-migrations.txt')
+  assert.deepEqual(before.filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14))), heldNow)
+  for (const v of PRODUCT003_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
+  assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000', '20270126800000'])
+  assert.deepEqual(lines(`${BEFORE_PRODUCT003_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-PRODUCT003_RELEASE.length).map((l) => l.slice(0, 14)), PRODUCT003_RELEASE)
+  assert.deepEqual(heldGuardProblems('.'), [])
+  // This release's reviewed value uses: without them the guard raises exactly those five pairs (the switch name
+  // feedback_recognition in app_features), nothing else.
+  assert.deepEqual(heldGuardProblems('.', { reviewedValues: REVIEWED_VALUE_USES.filter(([, uv]) => !PRODUCT003_RELEASE.includes(uv)) }),
+    ['20270126900000', '20270127100000', '20270127200000', '20270127300000', '20270127400000'].map((v) => `R2 ${v} uses the value 'feedback_recognition', which only the held 20270126400000 adds (a feature switch or a widened check constraint value)`))
+  // The reviewed superseded use: Package A's app_earning_rules read the held PTS-2 playback limit without a guard;
+  // 20270127600000, released with it, replaces the function with a guarded read. Without the entry the guard raises it.
+  assert.deepEqual(REVIEWED_SUPERSEDED_USES.map(([o, uv, hv, f, sv]) => [o, uv, hv, f, sv]), [['sim.video_attention_policy', '20270126900000', '20270126800000', 'public.app_earning_rules', '20270127600000']])
+  assert.deepEqual(heldGuardProblems('.', { reviewedSuperseded: [] }), ['R2 20270126900000 uses sim.video_attention_policy with no existence guard, which only the held 20270126800000 creates'])
+  // The entry holds only while every condition does: the superseding migration released in the same set...
+  const copyAt = (held, independent) => {
+    const dir = mkdtempSync(join(tmpdir(), 'product003-release-'))
+    cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
+    for (const f of ['supabase/approved-migrations.sha256', 'supabase/config.toml', 'scripts/db/members-subset.sh', 'scripts/db/members-activate-member-access.sql']) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true })
+      cpSync(f, join(dir, f))
+    }
+    writeFileSync(join(dir, 'supabase/members-held-migrations.txt'), held.map((l) => `${l}\n`).join(''))
+    writeFileSync(join(dir, 'supabase/members-independent-migrations.txt'), independent.map((l) => `${l}\n`).join(''))
+    return dir
+  }
+  const indep = lines('supabase/members-independent-migrations.txt')
+  const without600 = copyAt([...heldNow, indep.find((l) => l.startsWith('20270127600000 '))], indep.filter((l) => !l.startsWith('20270127600000 ')))
+  try {
+    assert.deepEqual(heldGuardProblems(without600), ['R2 20270126900000 uses sim.video_attention_policy with no existence guard, which only the held 20270126800000 creates, and the reviewed superseding entry does not hold: 20270127600000 is not released in the same set'])
+  } finally { rmSync(without600, { recursive: true, force: true }) }
+  // ...the newest definition of the function, and guarded itself.
+  const later = copyAt(heldNow, [...indep, '20270127700000 synthetic fixture (test only)'])
+  try {
+    const sql = "create or replace function public.app_earning_rules() returns jsonb language sql stable security definer set search_path = '' as $$ select sim.video_attention_policy() $$;\n"
+    writeFileSync(join(later, 'supabase/migrations/20270127700000_synthetic_rules.sql'), sql)
+    appendFileSync(join(later, 'supabase/approved-migrations.sha256'), `${createHash('sha256').update(sql).digest('hex')}  supabase/migrations/20270127700000_synthetic_rules.sql\n`)
+    const p = heldGuardProblems(later)
+    assert.ok(p.includes('R2 20270126900000 uses sim.video_attention_policy with no existence guard, which only the held 20270126800000 creates, and the reviewed superseding entry does not hold: the newest migration defining public.app_earning_rules is 20270127700000, not 20270127600000'), p.join('\n'))
+    assert.ok(p.some((x) => x.startsWith('R2 20270127700000 uses sim.video_attention_policy with no existence guard')), p.join('\n'))
+  } finally { rmSync(later, { recursive: true, force: true }) }
+  // Before the release (a copy with the fixture's lists) the nine needed no held migration outside the release, so PTS-2
+  // (20270126800000) and Group D stay held without breaking them.
+  const dir = copyAt(before, lines(`${BEFORE_PRODUCT003_RELEASE}/members-independent-migrations.txt`))
+  try {
+    assert.deepEqual(heldGuardProblems(dir), [])
+    const deps = heldDependencies(dir)
+    for (const v of PRODUCT003_RELEASE) assert.deepEqual(deps[v].filter((w) => !PRODUCT003_RELEASE.includes(w) && w !== '20270126800000'), [], `${v} needs no other held migration`)
+    // The one need on PTS-2 is the superseded read in 20270126900000, nothing else in the release.
+    for (const v of PRODUCT003_RELEASE) assert.deepEqual(deps[v].includes('20270126800000'), v === '20270126900000', `${v}: need on PTS-2`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
+  const unheld = run('unheld').trim().split('\n')
+  for (const v of PRODUCT003_RELEASE) assert.ok(unheld.includes(v), `${v} is released`)
+  for (const v of ['20270126400000', '20270126500000', '20270126800000']) assert.ok(!unheld.includes(v), `${v} stays held`)
+  const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
+  for (const [c, v] of [['101_ir1_registration_name_guard.sql', '20270126700000'], ['103_pkga_my_split_interest.sql', '20270126900000'], ['104_pkgb_shadow_engine.sql', '20270127000000'], ['105_pkgc_reactions.sql', '20270127100000'], ['106_pkgd_conversations.sql', '20270127200000'], ['107_pkge_activity.sql', '20270127300000'], ['108_pkgf_pilot_split.sql', '20270127400000'], ['109_pkge_bell_count.sql', '20270127500000'], ['110_pkga_earning_rules_compat.sql', '20270127600000']]) {
+    assert.ok(checks.includes(`${c} ${v}`), `${v} has its own member check`)
+    assert.ok(existsSync(`supabase/tests/${c}`))
+  }
+  assert.ok(checks.includes('102_pts2_video_attention.sql 20270126800000'), 'the PTS-2 check stays tied to its held migration')
 })
