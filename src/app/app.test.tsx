@@ -3473,6 +3473,56 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-capture')).toBeNull()
   })
 
+  it('SP-PRODUCT-004 2.7 (creator_styling on): a text post shows its creator\'s background, alignment and chosen emphasis; anything invalid, or the switch off, shows it as before', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Start over, quietly.')
+    const features = f.api.features.bind(f.api)
+    let stored: unknown = { v: 1, background: 'midnight', align: 'center', marks: [{ start: 0, end: 5, kind: 'bold' }, { start: 12, end: 19, kind: 'cobalt' }] }
+    const asked: string[][] = []
+    f.api.postStyles = async (ids: string[]) => {
+      asked.push(ids)
+      return Object.fromEntries(ids.filter((i) => i === id).map((i) => [i, stored]))
+    }
+    f.api.features = async () => ({ ...(await features())!, designV2: true, creatorStyling: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('post-editorial')
+    await waitFor(() => expect(card.dataset.surface).toBe('midnight'))
+    expect(card.dataset.align).toBe('center')
+    const marked = [...card.querySelectorAll('[data-marks]')].map((e) => [e.textContent, e.getAttribute('data-marks')])
+    expect(marked).toEqual([['Start', 'bold'], ['quietly', 'cobalt']])
+    expect(within(card).getByTestId('post-caption').textContent).toContain('Start over, quietly.')
+    cleanup()
+    clearLoadCache()
+    // A mark past the end of the text: shown plain, never guessed.
+    stored = { v: 1, background: 'seafoam', align: 'left', marks: [{ start: 0, end: 99, kind: 'bold' }] }
+    const f2 = fakeApi()
+    f2.follows.add(f2.key('me', 'c1'))
+    const id2 = f2.seedPost('c1', 'Start over, quietly.')
+    f2.api.postStyles = async (ids: string[]) => Object.fromEntries(ids.filter((i) => i === id2).map((i) => [i, stored]))
+    const features2 = f2.api.features.bind(f2.api)
+    f2.api.features = async () => ({ ...(await features2())!, designV2: true, creatorStyling: true })
+    renderApp('/app', f2.api)
+    const plain = await screen.findByTestId('post-editorial')
+    await new Promise((r) => setTimeout(r, 80))
+    expect(plain.dataset.surface).toBeUndefined()
+    expect(plain.querySelector('[data-marks]')).toBeNull()
+    cleanup()
+    // Off: nothing is read.
+    const f3 = fakeApi()
+    f3.follows.add(f3.key('me', 'c1'))
+    f3.seedPost('c1', 'Start over, quietly.')
+    const read = vi.fn(async () => ({}))
+    f3.api.postStyles = read
+    const features3 = f3.api.features.bind(f3.api)
+    f3.api.features = async () => ({ ...(await features3())!, designV2: true, creatorStyling: false })
+    renderApp('/app', f3.api)
+    expect((await screen.findByTestId('post-editorial')).dataset.surface).toBeUndefined()
+    await new Promise((r) => setTimeout(r, 80))
+    expect(read).not.toHaveBeenCalled()
+    expect(asked.length).toBeGreaterThan(0)
+  })
+
   it('SP-PRODUCT-004 (composer_v2 on): the topic chip opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
     const { api } = fakeApi()
     const features = api.features.bind(api)

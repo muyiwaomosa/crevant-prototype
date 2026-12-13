@@ -1721,6 +1721,12 @@ export interface AppApi {
    * postTakes: the takes on a post, newest first, 20 a page (null when missing). The creator's setting: null when missing.
    */
   postReactions?(postIds: string[]): Promise<Record<string, PostReactionInfo>>
+  /**
+   * SP-PRODUCT-004 2.7 (creator_styling). postStyles: the stored description by post id, unchecked here (textStyle.ts
+   * checks it against the text), {} when missing or off. setPostStyle: the author's own live text post; null clears it.
+   */
+  postStyles?(postIds: string[]): Promise<Record<string, unknown>>
+  setPostStyle?(postId: string, style: object | null): Promise<void>
   createReaction?(originalId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
   postTakes?(postId: string, before?: { at: string; id: string } | null): Promise<Post[] | null>
   reactionSetting?(): Promise<ReactionSetting | null>
@@ -4910,6 +4916,23 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return out
     },
+    async postStyles(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, unknown> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_styles', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, every post is plain.
+          if (isMissingFunction(error, 'app_post_styles')) return {}
+          throw toAppError(error)
+        }
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          for (const [k, v] of Object.entries(data as Record<string, unknown>)) if (UUID_RE.test(k)) out[k] = v
+        }
+      }
+      return out
+    },
+    setPostStyle: (postId, style) => rpc<void>('app_set_post_style', { p_post: postId, p_style: style }),
     createReaction: (originalId, body, requestId, media) =>
       rpc<string>('app_create_reaction', {
         p_original: originalId,

@@ -29,6 +29,7 @@ import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, takePath, usePostReaction, useReactionsOn } from './reactions'
 import { useDesignV2On } from './designV2'
 import { formatTextPost } from './textPostFormat'
+import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -416,17 +417,26 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
 
   // Add your take only where the repost menu would offer it (the switch on, the server allowing it, not your own).
   const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
+  // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
+  const creatorStyle = usePostStyle(post.id, body, editorial)
 
   if (editorial) {
     const f = formatTextPost(body)
     const soft = f.kind !== 'statement'
+    const cs = creatorStyle
+    // Text in a segment, with the creator's emphasis when they chose some.
+    const words = (text: string, from = 0) =>
+      cs && cs.marks.length > 0 ? <StyledText text={text} offset={charOffset(body, text, from)} marks={cs.marks} /> : <LinkedText text={text} />
+    const headlineAt = f.kind === 'headline' ? body.indexOf(f.headline) + f.headline.length : 0
     return (
       <div
-        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', soft ? 'bg-sp-secondary-tint' : 'bg-card')}
+        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-sp-secondary-tint' : 'bg-card')}
         data-testid="post-editorial"
         data-format={f.kind}
+        data-surface={cs ? cs.background : undefined}
+        data-align={cs ? cs.align : undefined}
       >
-        {f.kind === 'headline' && (
+        {!cs && f.kind === 'headline' && (
           <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-10 size-44 rounded-full bg-sp-secondary/25" />
         )}
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
@@ -457,9 +467,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </div>
             {menus('below')}
           </header>
-          <div className="mt-4" data-testid="post-caption">
+          <div className={clsx('mt-4', cs?.align === 'center' && 'text-center')} data-testid="post-caption">
             {/* A seafoam accent, decoration only. */}
-            <span aria-hidden="true" className="mb-3 flex items-center gap-2">
+            <span aria-hidden="true" className={clsx('mb-3 flex items-center gap-2', cs?.align === 'center' && 'justify-center')}>
               {f.kind === 'statement' && <span className="size-4 rounded-full bg-[linear-gradient(90deg,var(--color-sp-secondary)_50%,var(--color-sp-secondary-text)_50%)]" />}
               <span className="h-1 w-14 rounded-full bg-sp-secondary" />
             </span>
@@ -470,22 +480,22 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                   f.size === 'xl' ? 'text-display' : 'text-title-lg',
                 )}
               >
-                <LinkedText text={f.text} />
+                {words(f.text)}
               </p>
             )}
             {f.kind === 'headline' && (
               <>
                 <p className="whitespace-pre-wrap break-words font-display text-display font-extrabold leading-[1.05] tracking-[-0.03em] text-pretty text-brand-600">
-                  <LinkedText text={f.headline} />
+                  {words(f.headline)}
                 </p>
                 <p className="mt-3 whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
-                  <LinkedText text={f.rest} />
+                  {words(f.rest, headlineAt)}
                 </p>
               </>
             )}
             {f.kind === 'reading' && (
               <p className="whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
-                <LinkedText text={f.text} />
+                {words(f.text)}
               </p>
             )}
           </div>
