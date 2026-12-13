@@ -30,8 +30,8 @@ The founder approved the original visual references for implementation (Dec 13):
 |---|---|---|---|
 | 2.1 | Design tokens: cobalt for identity, seafoam for relationships, white for reading; type, spacing, elevation; light and dark | `design_v2`, off by default (20270128000000) | Built: light tokens behind `data-design="v2"` (src/app/designV2.css), contrast checked; dark tokens come with 2.5 |
 | 2.2 | Home, Discover, Profile, My Split, My Clique in the new system | `design_v2` | Built (first pass): Your Clique continues the cobalt band with seafoam rings, borderless soft cards, bold headings, a round cobalt Create action, the profile cover in the new cobalts; Discover, My Split and My Clique take the tokens. Profile grid text tiles now show as tiles (with the switch off too) |
-| 2.3 | Immersive content and slide-up conversations | `design_v2` | Planned |
-| 2.4 | Connection Points reachable from Home | `design_v2` | Planned |
+| 2.3 | Immersive content and slide-up conversations | `design_v2` | In progress: on Home and other lists a photo post runs edge to edge, the byline and caption (up to three lines) on a dark gradient over it, the actions in white below and Add your take as a full-width button where the repost menu would offer it. The post's own page keeps the full caption. Text posts keep the white card. Video and slide-up conversations next |
+| 2.4 | Connection Points reachable from Home | `design_v2` | Built: the points card above Home's feed becomes a pill in the cobalt header (the same figure, name, Simulated label and sheet; a pause still shows on the pill). Home's header shows the wordmark, the pill and the bell on phones; Insights and Settings stay in the header of every other screen. My Clique follows as a cobalt band with large seafoam-ringed pictures and Edit |
 | 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` | Planned |
 
 My Split keeps the approved corrections: points only, "Simulation only • No cash value", and the creator earning limit is not shown as a membership ceiling.

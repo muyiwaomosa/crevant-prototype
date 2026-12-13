@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { Features } from './api'
+import { useFeaturesState } from './onboarding'
 import './designV2.css'
 
 /** The root element's attribute that switches on the new visual system's tokens (designV2.css). */
@@ -18,4 +19,9 @@ export function useDesignV2(features: Features | null | undefined): void {
     else root.removeAttribute(DESIGN_ATTRIBUTE)
     return () => root.removeAttribute(DESIGN_ATTRIBUTE)
   }, [on])
+}
+
+/** Whether the new visual system is on, for the few screens whose markup (not only colours) changes with it. */
+export function useDesignV2On(): boolean {
+  return useFeaturesState()?.designV2 === true
 }

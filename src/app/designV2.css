@@ -96,36 +96,80 @@
   letter-spacing: -0.03em;
 }
 
-/* Home: Your Clique continues the cobalt band, edge to edge, with every member ringed in seafoam. */
-:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) {
-  --avatar-gap: var(--color-brand-600);
-  margin: -0.75rem -0.75rem 0;
-  padding: 0.5rem 1rem 1.125rem;
-  border-radius: 0 0 24px 24px;
-  background: var(--color-brand-600);
-  box-shadow: none;
+/* Header (the approved Home concept): the wordmark alone, large, with the Connection Points pill on the right on
+   Home. The utilities stay (they are the only way to Insights and Settings), a little tighter. */
+:root[data-design='v2'] [data-testid='member-brand'] img {
+  display: none;
 }
-:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) h2 {
-  color: var(--color-sp-muted-on-dark);
+:root[data-design='v2'] [data-testid='member-brand'] span {
+  font-size: 27px;
+  line-height: 1.2;
 }
-:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) [data-ring] {
-  box-shadow: 0 0 0 2px var(--color-brand-600), 0 0 0 4px var(--color-sp-secondary) !important;
+:root[data-design='v2'] [data-testid='header-end'] a,
+:root[data-design='v2'] [data-testid='header-end'] button:not([data-testid='score-chip']) {
+  width: 2.25rem;
 }
-:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) [data-testid='unseen-badge'] {
-  --tw-ring-color: var(--color-brand-600);
+/* On a phone, Home's header has room for the wordmark, the pill and the bell. Insights and Settings stay in the
+   header of every other screen, one tap away. */
+@media (max-width: 639.98px) {
+  :root[data-design='v2'] [data-testid='header-end']:has([data-variant='pill']) [data-testid='header-insights'] {
+    display: none;
+  }
+  :root[data-design='v2'] [data-testid='header-end']:has([data-variant='pill']) [data-testid='header-settings'] {
+    display: none;
+  }
+  :root[data-design='v2'] [data-testid='header-end']:has([data-variant='pill']) [data-testid='header-feedback'] {
+    display: none;
+  }
 }
-:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) a[href='/app/clique'] {
-  border-color: rgb(255 255 255 / 0.6);
+@media (max-width: 389.98px) {
+  :root[data-design='v2'] [data-testid='member-brand'] span {
+    font-size: 23px;
+  }
+}
+
+/* Home: Your Clique is the cobalt "My Clique" band (designV2Home.tsx); it sits flush under the header. */
+:root[data-design='v2'] section[data-testid='clique-row'][data-layout='v2'] [data-ring] {
+  box-shadow: 0 0 0 2.5px var(--color-brand-600), 0 0 0 5px var(--color-sp-secondary) !important;
+}
+
+/* Immersive photo posts: the photo edge to edge with no rounding, the actions in white on the dark ground. */
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] {
+  border-radius: 0;
+  background: #1e293b;
+  color: #e2e8f0;
+}
+/* While the photo loads (or if it can't), the frame stays dark so the white byline and caption still read. */
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > .animate-pulse {
+  background: #273449;
+}
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > div > p {
+  color: #e2e8f0;
+}
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button,
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button,
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > span,
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > a,
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > a {
   color: #ffffff;
 }
-:root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) + * {
-  margin-top: 1rem;
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button:hover,
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button:hover {
+  background: rgb(255 255 255 / 0.12);
 }
-@media (min-width: 900px) {
-  :root[data-design='v2'] section[data-testid='clique-row']:not([data-layout]) {
-    margin: 0;
-    border-radius: 24px;
-  }
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-danger {
+  color: #ff8a8a;
+}
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-brand-600 {
+  color: var(--color-sp-secondary);
+}
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-menu'] > div > button {
+  background: rgb(15 23 42 / 0.45);
+  color: #ffffff;
+}
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] p,
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] a {
+  color: #cbd5e1;
 }
 
 /* Posts: the member's own Clique marks and media sit on rounder, softer cards. */

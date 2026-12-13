@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -26,7 +26,8 @@ import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
-import { PostReactionLines } from './reactions'
+import { PostReactionLines, takePath, usePostReaction, useReactionsOn } from './reactions'
+import { useDesignV2On } from './designV2'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -279,6 +280,11 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   useEffect(() => setComments(post.commentCount), [post.commentCount])
   // The official welcome post shows the visual "How Splitpost works" (officialWelcome.tsx).
   const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
+  // SP-PRODUCT-004 Phase 2 (design_v2): a photo post in a list is drawn edge to edge, its byline and caption over it.
+  const v2 = useDesignV2On()
+  const reactionsOn = useReactionsOn()
+  const reaction = usePostReaction(post.id)
+  const immersive = v2 && linkToPost && post.media?.kind === 'photo' && !officialWelcome && !editing
   // Follow the server's values when they change (a refreshed feed), but never
   // on mount: the first state already holds them, and a like tapped before the
   // card's effects have run must not be undone by them.
@@ -324,6 +330,167 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const reposters = post.reposters && post.reposters.length > 0 ? post.reposters : null
   const sharer = reposters?.[0] ?? resurfaced.sharedBy ?? post.repostedBy ?? null
   const ownMenu = post.isMine && !!onDeleted
+
+  const repostLine =
+    sharer &&
+    (reposters ? (
+      <SharedBy by={sharer} second={reposters[1]} others={Math.max(post.reposterCount ?? 0, reposters.length) - 1} />
+    ) : (
+      <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
+    ))
+  const menus = (
+    <>
+      {!post.isMine && (
+        <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
+          {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
+          <ReportButton target="post" targetId={post.id} name={post.author.displayName} className="h-10 w-full justify-start rounded-input" />
+        </OverflowMenu>
+      )}
+      {ownMenu && (
+        <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement="below" closeOnSelect buttonRef={ownMenuButton}>
+          <EditMenuItem post={post} onEdit={() => setEditing(true)} />
+          <button type="button" onClick={() => setConfirming(true)} className={menuItemClass}>
+            <Trash2 className="size-4" aria-hidden="true" /> Delete post
+          </button>
+        </OverflowMenu>
+      )}
+    </>
+  )
+  const deleteSheet = (
+    <ConfirmSheet
+      open={confirming}
+      title="Delete post?"
+      description="This will permanently remove your post from Splitpost. This action cannot be undone."
+      confirmLabel="Delete post"
+      busyLabel="Deleting…"
+      onConfirm={remove}
+      onClose={() => setConfirming(false)}
+      returnFocus={ownMenuButton}
+      testId="delete-post"
+    />
+  )
+  const likeButton = (
+    <button
+      type="button"
+      onClick={toggleLike}
+      disabled={busy}
+      aria-pressed={liked}
+      title={liked ? 'Unlike' : 'Like'}
+      className={clsx(actionClass, liked && 'text-danger')}
+      data-testid="like-action"
+    >
+      <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+      <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
+      {likes > 0 && (
+        <>
+          <span className="tabular-nums">{likes}</span>
+          <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
+        </>
+      )}
+    </button>
+  )
+  const commentButton = (
+    <button
+      type="button"
+      onClick={toggleComments}
+      aria-expanded={commentsOpen}
+      aria-controls={commentsOpen ? commentsId : undefined}
+      title="Comment"
+      className={clsx(actionClass, commentsOpen && 'text-brand-600')}
+      data-testid="comment-toggle"
+    >
+      <MessageSquare className="size-5" aria-hidden="true" />
+      {comments > 0 ? (
+        <>
+          <span className="tabular-nums">{comments}</span>
+          <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
+        </>
+      ) : (
+        <span className="sr-only">Comment</span>
+      )}
+    </button>
+  )
+
+  if (immersive) {
+    // Add your take only where the repost menu would offer it (the switch on, the server allowing it, not your own).
+    const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
+    return (
+      <div className="-mx-3 overflow-hidden bg-ink-900 text-paper shadow-card sm:mx-0 sm:rounded-card" data-testid="post-immersive">
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="immersive">
+          {(repostLine || post.suggestion) && (
+            <div className="px-4 pt-3" data-testid="immersive-context">
+              {repostLine}
+              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+            </div>
+          )}
+          <div className="relative">
+            <PostPhoto post={post} bleed />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
+            <div className="absolute right-5 top-4" data-testid="immersive-menu">
+              {menus}
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3.5 [&_a]:pointer-events-auto">
+              <header className="flex min-w-0 items-center gap-2.5">
+                <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'surface'} />
+                <div className="min-w-0">
+                  <p className="flex min-w-0 items-center gap-1.5 text-subhead font-extrabold leading-tight [&_a]:text-paper">
+                    <MemberLink member={post.author} />
+                    {post.authorInMyClique && (
+                      <Chip tone="clique" className="h-5 px-1.5">
+                        Clique
+                      </Chip>
+                    )}
+                  </p>
+                  <p className="truncate text-meta leading-normal text-white/85 [&_a]:text-white/85">
+                    {profilePath(post.author) && (
+                      <>
+                        <MemberUsername member={post.author} /> ·{' '}
+                      </>
+                    )}
+                    <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+                      <When iso={post.createdAt} />
+                    </Link>
+                  </p>
+                </div>
+              </header>
+              {body !== '' && (
+                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-display text-title font-extrabold leading-[1.25] tracking-[-0.01em] text-paper [&_a]:text-paper [&_a]:underline" data-testid="post-caption">
+                  <LinkedText text={body} />
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="px-2 pb-3 pt-1">
+            <footer className="flex items-center justify-between gap-0.5" data-testid="post-actions">
+              {likeButton}
+              {commentButton}
+              <RepostButton post={post} />
+              <ShareAction post={post} />
+              <SaveButton post={post} />
+            </footer>
+            {takeAllowed && (
+              <Link
+                to={takePath(post.id)}
+                className="mx-2 mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-white/90 text-subhead font-bold text-paper transition-colors hover:bg-white/10 focus-visible:outline-white"
+                data-testid="add-take"
+              >
+                <Plus className="size-5" aria-hidden="true" /> Add your take
+              </Link>
+            )}
+          </div>
+          <div className="space-y-2 bg-card px-4 py-3 text-ink-900 empty:hidden" data-testid="immersive-below">
+            {tags.length > 0 && <PostTags tags={tags} />}
+            <LoyaltyCardLine post={post} />
+            <PostReactionLines post={post} />
+            {error !== null && <ErrorNote error={error} />}
+            {commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+          </div>
+          {deleteSheet}
+          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+        </article>
+      </div>
+    )
+  }
 
   return (
     <Card className="px-4 pb-1.5 pt-3.5">
