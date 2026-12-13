@@ -725,7 +725,9 @@ export function ComposePage() {
   const videos = useVideoStatus()?.enabled === true
   const toast = useToast()
   // SP-UX-002 v1.3 S4: the universal composer carries its own note on limits (baseline m05).
-  const universal = useFeaturesState()?.ux13ThreeTopics === true
+  const createFeatures = useFeaturesState()
+  // SP-UX-002 v1.3 S4 universal composer and SP-PRODUCT-004 composer_v2: each carries its own words, so this note goes.
+  const universal = createFeatures?.ux13ThreeTopics === true || createFeatures?.composerV2 === true
   // SP-PRODUCT-003 Package C: Create with ?take=<post id> (while reactions is on) publishes a take on that post.
   const take = useTakeOriginal()
   const forget = useForgetReaction()

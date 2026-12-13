@@ -88,6 +88,7 @@ import {
   type FinishJoiningOutcome,
   type JoiningStatus,
   type RegistrationOutcome,
+  LIMITS,
 } from './api'
 import { MemberArea, joiningCode } from './MemberArea'
 import { PostItem } from './components'
@@ -3361,6 +3362,60 @@ describe('feed and posting', () => {
     renderApp('/app', api)
     await waitFor(() => expect(screen.getAllByText('Fresh from Create')).toHaveLength(1))
     window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 (composer_v2 on): the simplified composer publishes through the same path, with Camera, Library, @ and Publish in one bar', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true })
+    const created = vi.spyOn(api, 'createPost')
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
+    expect(text.getAttribute('placeholder')).toBe("What's on your mind?")
+    expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'New post' })).toBeTruthy()
+    const bar = within(screen.getByTestId('composer-toolbar'))
+    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera', 'Library', 'Mention someone', 'Publish'])
+    expect((bar.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    // The counter stays out of the way until it matters.
+    expect(screen.queryByTestId('composer-count')).toBeNull()
+    // @ at the cursor, with a space before it when it would join a word.
+    fireEvent.change(text, { target: { value: 'Thanks' } })
+    text.setSelectionRange(6, 6)
+    fireEvent.click(bar.getByRole('button', { name: 'Mention someone' }))
+    expect(text.value).toBe('Thanks @')
+    fireEvent.change(text, { target: { value: 'Simplified and published' } })
+    fireEvent.click(bar.getByRole('button', { name: 'Publish' }))
+    await screen.findByRole('button', { name: 'View post' })
+    expect(created).toHaveBeenCalledTimes(1)
+    expect(created.mock.calls[0][0]).toBe('Simplified and published')
+    await waitFor(() => expect(screen.getAllByText('Simplified and published')).toHaveLength(1))
+    window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 (composer_v2 on): the topic chip opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
+    const { api } = fakeApi()
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true })
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const chip = await screen.findByTestId('composer-topic-chip')
+    expect(chip.textContent).toBe('Add topic')
+    expect(chip.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('composer-topic-panel')).toBeNull()
+    fireEvent.click(chip)
+    expect(chip.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('composer-topic-panel')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'x'.repeat(LIMITS.post + 1) } })
+    expect(screen.getByTestId('composer-count').textContent).toBe(`${LIMITS.post + 1}/${LIMITS.post}`)
+    expect((within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    cleanup()
+    api.features = features
+    renderApp('/app/new', api)
+    const form = await screen.findByTestId('post-composer')
+    expect(form.dataset.variant).toBeUndefined()
+    expect(screen.queryByTestId('composer-toolbar')).toBeNull()
   })
 
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {
