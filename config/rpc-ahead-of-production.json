@@ -208,6 +208,14 @@
     "app_set_post_style": {
       "migration": "20270128200000_sp004_creator_styling.sql",
       "note": "SP-PRODUCT-004 v1.1 2.7, behind creator_styling (off). Called only from the composer's Aa panel, which shows only while app_features names creator_styling and it is on (member Production shows no Aa). Tests: src/app/api.sp004styling.test.ts."
+    },
+    "app_create_sequenced_reaction": {
+      "migration": "20270128300000_sp004_take_sequence.sql",
+      "note": "SP-PRODUCT-004 v1.1 3.3, behind take_sequencing (off). Called only from the take screen's sequence editor, shown only while app_features names take_sequencing and it is on (member Production names neither). Tests: supabase/tests-local/960_sp004_take_sequence.sql; src/app/api.sp004sequence.test.ts."
+    },
+    "app_take_segments": {
+      "migration": "20270128300000_sp004_take_sequence.sql",
+      "note": "SP-PRODUCT-004 v1.1 3.3, behind take_sequencing (off). Read only for take cards while take_sequencing is on; takeSegments returns {} when missing, and takes then show as ordinary takes. Tests: src/app/api.sp004sequence.test.ts."
     }
   }
 }

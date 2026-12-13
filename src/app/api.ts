@@ -293,6 +293,12 @@ export type VideoMedia = { kind: 'video'; width: number; height: number; descrip
 export type PostMedia = PhotoMedia | VideoMedia
 /** Short-lived signed links (30 minutes) to a video and its poster (null when it has none). */
 export type VideoLinks = { src: string; poster: string | null }
+/** SP-PRODUCT-004 3.3: where a piece of a sequenced take plays around the original. */
+export type PiecePlacement = 'before' | 'after' | 'alongside' | 'pause'
+/** A piece as published: a stored clip of the member's own, or a line of text. */
+export type SequencePieceInput = { placement: PiecePlacement; at_ms?: number; upload_id?: string; text?: string }
+/** A piece as read back. */
+export type TakePiece = { position: number; placement: PiecePlacement; atMs: number | null; text: string | null; clip: boolean; durationMs: number | null }
 /** Whether the member can post videos, may run device tests, and the limits with what they have used. */
 export type VideoStatus = {
   enabled: boolean
@@ -1153,6 +1159,8 @@ export type Features = {
   takeCapture?: boolean
   /** SP-PRODUCT-004 v1.1 2.7 (creator_styling, 20270128200000): creators style their text posts (Aa). */
   creatorStyling?: boolean
+  /** SP-PRODUCT-004 v1.1 3.3 (take_sequencing, 20270128300000): takes with pieces before, after, alongside or at pauses. */
+  takeSequencing?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1313,6 +1321,7 @@ export type SwitchFeature =
   | 'take_capture'
   /** SP-PRODUCT-004 v1.1 2.7 (20270128200000): creator styling for text posts (created off). */
   | 'creator_styling'
+  | 'take_sequencing'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1727,6 +1736,14 @@ export interface AppApi {
    */
   postStyles?(postIds: string[]): Promise<Record<string, unknown>>
   setPostStyle?(postId: string, style: object | null): Promise<void>
+  /**
+   * SP-PRODUCT-004 3.3 (take_sequencing). createSequencedReaction: a take with its pieces, in one step, once per request
+   * id. takeSegments: the pieces of live, visible takes by take id ({} when missing or off). takeClipLinks: signed links
+   * for their clips, keyed "takeId:position" ({} when missing, off or playback is stopped).
+   */
+  createSequencedReaction?(originalId: string, body: string, requestId: string, pieces: SequencePieceInput[]): Promise<string>
+  takeSegments?(takeIds: string[]): Promise<Record<string, TakePiece[]>>
+  takeClipLinks?(takeIds: string[]): Promise<Record<string, VideoLinks>>
   createReaction?(originalId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
   postTakes?(postId: string, before?: { at: string; id: string } | null): Promise<Post[] | null>
   reactionSetting?(): Promise<ReactionSetting | null>
@@ -4933,6 +4950,41 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return out
     },
     setPostStyle: (postId, style) => rpc<void>('app_set_post_style', { p_post: postId, p_style: style }),
+    createSequencedReaction: (originalId, body, requestId, pieces) =>
+      rpc<string>('app_create_sequenced_reaction', { p_original: originalId, p_body: body, p_request_id: requestId, p_segments: pieces }),
+    async takeSegments(takeIds) {
+      const ids = [...new Set(takeIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, TakePiece[]> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_take_segments', { p_takes: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, every take is an ordinary take.
+          if (isMissingFunction(error, 'app_take_segments')) return {}
+          throw toAppError(error)
+        }
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+            const pieces = Array.isArray(v) ? v.map(toTakePiece).filter((p): p is TakePiece => p !== null) : []
+            if (UUID_RE.test(k) && pieces.length > 0) out[k] = pieces
+          }
+        }
+      }
+      return out
+    },
+    async takeClipLinks(takeIds) {
+      const ids = [...new Set(takeIds)].filter((id) => UUID_RE.test(id)).slice(0, 100)
+      if (ids.length === 0) return {}
+      const { data, error } = await client.functions.invoke('post-media/video-segment-links', { body: { ids } })
+      if (error || !data || typeof data !== 'object') return {}
+      const clips = (data as { clips?: Record<string, { src?: unknown; poster?: unknown }> }).clips ?? {}
+      const base = client.storage.from('post-videos').getPublicUrl('x').data.publicUrl.split('/object/')[0]
+      const ok = (v: unknown): v is string => typeof v === 'string' && v.startsWith('/object/sign/post-videos/')
+      const out: Record<string, VideoLinks> = {}
+      for (const [key, v] of Object.entries(clips)) {
+        if (/^[0-9a-f-]{36}:([1-9]|10)$/.test(key) && ok(v?.src)) out[key] = { src: `${base}${v.src}`, poster: ok(v.poster) ? `${base}${v.poster}` : null }
+      }
+      return out
+    },
     createReaction: (originalId, body, requestId, media) =>
       rpc<string>('app_create_reaction', {
         p_original: originalId,
@@ -6156,7 +6208,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
@@ -6589,4 +6641,22 @@ export function newRequestId(): string {
   b[8] = (b[8] & 0x3f) | 0x80
   const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+/** One piece of a sequenced take as the server returns it, or null if it isn't one. */
+function toTakePiece(raw: unknown): TakePiece | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const placement = r.placement
+  if (placement !== 'before' && placement !== 'after' && placement !== 'alongside' && placement !== 'pause') return null
+  const position = Number(r.position)
+  if (!Number.isInteger(position) || position < 1 || position > 10) return null
+  const clip = r.clip === true
+  const text = typeof r.text === 'string' && r.text.trim() !== '' ? r.text : null
+  if (clip === (text !== null)) return null
+  const atMs = typeof r.at_ms === 'number' && Number.isFinite(r.at_ms) && r.at_ms >= 0 ? r.at_ms : null
+  if ((placement === 'alongside' || placement === 'pause') !== (atMs !== null)) return null
+  const durationMs = typeof r.duration_ms === 'number' && r.duration_ms > 0 ? r.duration_ms : null
+  if (clip && durationMs === null) return null
+  return { position, placement, atMs, text, clip, durationMs }
 }
