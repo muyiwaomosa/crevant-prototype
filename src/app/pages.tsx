@@ -25,6 +25,8 @@ import { DetailsEditor, SuggestedPeople, WebsiteLink } from './profileDetails'
 import { BackgroundPrompt, usePreferencesFlow } from './makeYours'
 import { CreatorTopicChips, MoreAboutMe, usePublicCreatorInfo } from './profileIdentity'
 import { ReportButton, useModeration } from './moderation'
+import { ConfirmSheet } from './confirm'
+import { recentPublished, withOwnRecent } from './recentPosts'
 import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
@@ -247,6 +249,9 @@ export function FeedPage() {
  * then everything else newest first: each post appears once, and the group
  * empties as its posts are seen.
  */
+/** SP-PRODUCT-004: Home entries (history keys) whose new post was already brought into view. */
+const broughtIntoView = new Set<string>()
+
 function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boolean; withAd?: boolean }) {
   const api = useAppApi()
   const memberId = useMaybeMyProfile()?.profile.id
@@ -257,10 +262,15 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const homeKey = useListCacheKey('home:feed')
   const page = useLoad(async () => {
     const posts = await api.homeFeed(undefined, 'all')
-    if (posts) return { posts: notMine(posts), home: true, resurfaced: null }
+    // SP-PRODUCT-004 "Publish once, see it in both places": the member's own posts confirmed in this tab, read back
+    // from the server (a deleted one doesn't come back) and placed by publication time, once (recentPosts.ts).
+    const own = memberId ? (await Promise.all(recentPublished(memberId).map((id) => api.post(id).catch(() => null)))).filter((p): p is Post => !!p && p.isMine) : []
+    const ownIds = own.map((p) => p.id)
+    if (posts) return { posts: withOwnRecent(notMine(posts), own), home: true, resurfaced: null, ownIds }
     const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
-    // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below).
-    return { posts: older, home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId) }
+    // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below),
+    // except the member's own posts just confirmed in this tab, the same as above.
+    return { posts: withOwnRecent(older, own), home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId), ownIds }
   }, [api, memberId], { cacheKey: homeKey })
   const feed = {
     ...page,
@@ -270,9 +280,25 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const home = page.data?.home === true
   const resurfaced = page.data?.resurfaced ?? null
   // UX-43 before 20261231700000: the older feed can hold the member's own posts; never shown on their own Home.
-  const skip = !home && memberId ? (p: Post) => p.author.id === memberId : undefined
+  const justPublished = new Set(page.data?.ownIds ?? [])
+  const skip = !home && memberId ? (p: Post) => p.author.id === memberId && !justPublished.has(p.id) : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
   const group = useLoad(() => api.homePriority(), [api], { cacheKey: useListCacheKey('home:priority') })
+  // SP-PRODUCT-004: opened from Create (or "View your take in Home"): bring the new post into view once it is there.
+  const location = useLocation()
+  const newPost = (location.state as { newPost?: string } | null)?.newPost
+  const shown = !!newPost && !!page.data?.posts.some((p) => p.id === newPost)
+  useEffect(() => {
+    // Once per history entry: going back to Home later keeps the member's own place. No navigation here, so a tap
+    // elsewhere straight after landing on Home is never undone.
+    if (!newPost || !shown || broughtIntoView.has(location.key)) return
+    broughtIntoView.add(location.key)
+    const el = document.querySelector<HTMLElement>(`[data-post-id="${newPost.replace(/"/g, '')}"]`)
+    if (el) {
+      const r = el.getBoundingClientRect()
+      if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView?.({ block: 'center' })
+    }
+  }, [newPost, shown, location.key])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
@@ -744,9 +770,19 @@ export function ComposePage() {
           // confirms the post, Create closes as before (UX-46).
           background={{
             onLive: (id) => {
-              if (reactionTo) forget(reactionTo)
-              // Home replaces the composer in history, so Back never reopens it; the new post is one tap away in the toast.
-              navigate('/app', { replace: true })
+              if (reactionTo) {
+                forget(reactionTo)
+                // SP-PRODUCT-004: from an in-feed take, back to where the member started (the source keeps its place),
+                // with their take one tap away in Home.
+                const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
+                if (canGoBack) navigate(-1)
+                else navigate('/app', { replace: true })
+                toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View your take in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+                return
+              }
+              // Home replaces the composer in history, so Back never reopens it. SP-PRODUCT-004: Home opens with the new
+              // post in view (HomeFeed), and it is on the profile too.
+              navigate('/app', { replace: true, state: { newPost: id } })
               toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View post', onClick: () => navigate(`/app/post/${id}`) } })
             },
           }}
@@ -864,7 +900,14 @@ function MemberProfile({ username }: { username: string }) {
         </div>
       )}
       {/* Approved design (SP-DESIGN-002): text, photo and video posts in one grid that opens each post (BL-004 thumbnails). The owner edits or deletes a post from its own page. */}
-      {posts.data && posts.data.length > 0 && <PostList posts={posts.data} loadOlder={(before) => api.memberPosts(m.id, before)} />}
+      {posts.data && posts.data.length > 0 && (
+        <PostList
+          posts={posts.data}
+          loadOlder={(before) => api.memberPosts(m.id, before)}
+          // SP-PRODUCT-004 "Delete in place": your own posts can be deleted from your profile too; nearby posts stay put.
+          onDeleted={(id) => posts.setData((d) => d?.filter((p) => p.id !== id))}
+        />
+      )}
     </>
   )
   return (
@@ -1505,18 +1548,14 @@ export function PostPage() {
 
 function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () => Promise<void> }) {
   const api = useAppApi()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>(null)
+  const toast = useToast()
+  const [confirming, setConfirming] = useState(false)
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  // SP-PRODUCT-004: confirmed in view (ConfirmSheet keeps itself open with the reason if this throws).
   async function remove() {
-    setBusy(true)
-    setError(null)
-    try {
-      await api.deleteComment(comment.id)
-      await onDeleted()
-    } catch (e) {
-      setError(e)
-      setBusy(false)
-    }
+    await api.deleteComment(comment.id)
+    await onDeleted()
+    toast({ tone: 'success', title: 'Comment deleted' })
   }
   return (
     <Card className="p-4">
@@ -1534,18 +1573,24 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
             <When iso={comment.createdAt} />
           </p>
           <p className="mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800">{comment.body}</p>
-          {error !== null && (
-            <div className="mt-2">
-              <ErrorNote error={error} />
-            </div>
-          )}
         </div>
         {!comment.isMine && <ReportButton target="comment" targetId={comment.id} name={comment.author.displayName} />}
+        <ConfirmSheet
+          open={confirming}
+          title="Delete comment?"
+          description="This will permanently remove your comment. This action cannot be undone."
+          confirmLabel="Delete comment"
+          busyLabel="Deleting…"
+          onConfirm={remove}
+          onClose={() => setConfirming(false)}
+          returnFocus={deleteButton}
+          testId="delete-comment"
+        />
         {comment.isMine && (
           <button
+            ref={deleteButton}
             type="button"
-            onClick={remove}
-            disabled={busy}
+            onClick={() => setConfirming(true)}
             aria-label="Delete comment"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-800"
           >

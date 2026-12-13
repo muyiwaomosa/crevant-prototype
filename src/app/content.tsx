@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, PenLine, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
 import { Card, Sheet, buttonClass, isInSheet, useToast } from '../components/ui'
+import { ConfirmSheet } from './confirm'
 import { Message } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -901,6 +902,21 @@ export function RepostButton({ post }: { post: Post }) {
   const reaction = usePostReaction(post.id)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLSpanElement>(null)
+  // SP-PRODUCT-004: removing a repost is confirmed in view; reposting (and Undo in its toast) stays one tap.
+  const [confirmUnrepost, setConfirmUnrepost] = useState(false)
+  const request = (to: boolean) => (to ? void toggle(true) : setConfirmUnrepost(true))
+  const unrepostSheet = (
+    <ConfirmSheet
+      open={confirmUnrepost}
+      title="Remove your repost?"
+      description={`It will no longer appear for your followers. ${post.author.displayName}'s post isn't affected.`}
+      confirmLabel="Remove repost"
+      busyLabel="Removing…"
+      onConfirm={() => toggle(false)}
+      onClose={() => setConfirmUnrepost(false)}
+      testId="remove-repost"
+    />
+  )
   useEffect(() => {
     if (!menu) return
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -956,7 +972,7 @@ export function RepostButton({ post }: { post: Post }) {
               role="menuitem"
               onClick={() => {
                 setMenu(false)
-                void toggle(!reposted)
+                request(!reposted)
               }}
               className={menuItemClass}
               data-testid="repost-menu-repost"
@@ -968,6 +984,7 @@ export function RepostButton({ post }: { post: Post }) {
             </Link>
           </span>
         )}
+        {unrepostSheet}
         {error !== null && (
           <span className="sr-only" role="alert">
             {messageFor(error)}
@@ -981,7 +998,7 @@ export function RepostButton({ post }: { post: Post }) {
         type="button"
         disabled={busy || !meta}
         aria-pressed={reposted}
-        onClick={() => void toggle(!reposted)}
+        onClick={() => request(!reposted)}
         title={reposted ? 'Reposted (tap to undo)' : 'Repost to your followers'}
         className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
         data-testid="repost-action"
@@ -998,6 +1015,7 @@ export function RepostButton({ post }: { post: Post }) {
           </>
         )}
       </button>
+      {unrepostSheet}
       {error !== null && (
         <span className="sr-only" role="alert">
           {messageFor(error)}

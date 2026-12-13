@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { clearLoadCache } from './loadCache'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -3081,6 +3082,9 @@ describe('Clique confirmation (the suggestion card fix)', () => {
     f.clique.add(f.key('me', 'c1'))
     renderApp('/app/u/creator_1', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'In your Clique (Creator 1, tap to remove)' }))
+    // SP-PRODUCT-004: confirmed in view first.
+    expect(await screen.findByRole('dialog', { name: 'Remove Creator 1 from your Clique?' })).toBeTruthy()
+    fireEvent.click(screen.getByTestId('remove-clique-confirm'))
     expect((await screen.findByTestId('relationship-notice')).textContent).toBe('Removed from your Clique. You still follow Creator 1.')
     fireEvent.click(screen.getByRole('button', { name: 'Following (Creator 1, tap to unfollow)' }))
     expect((await screen.findByTestId('relationship-notice')).textContent).toBe('You unfollowed Creator 1.')
@@ -3335,6 +3339,29 @@ describe('feed and posting', () => {
     expect(screen.getAllByTestId('post')).toHaveLength(1)
   })
 
+  it('SP-PRODUCT-004: a new post appears on Home straight after publishing, once, and is still there after a refresh', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi()
+    const view = renderApp('/app/new', api)
+    await screen.findByLabelText('Write a post')
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Fresh from Create' } })
+    fireEvent.submit(screen.getByLabelText('Write a post').closest('form')!)
+    // Home opens with the post in it: no manual refresh, no second copy.
+    await screen.findByRole('button', { name: 'View post' })
+    await waitFor(() => expect(screen.getAllByText('Fresh from Create')).toHaveLength(1))
+    expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
+    // A refresh (a new members area in the same tab) still shows it once.
+    // A browser refresh keeps sessionStorage and runs no React cleanup; unmounting here runs the sign-out cleanup
+    // (clearSessionCaches), so keep what the tab would keep and the in-memory lists are gone, as after a refresh.
+    const tab = Object.fromEntries(Object.keys(window.sessionStorage).map((k) => [k, window.sessionStorage.getItem(k)!]))
+    view.unmount()
+    for (const [k, v] of Object.entries(tab)) window.sessionStorage.setItem(k, v)
+    clearLoadCache()
+    renderApp('/app', api)
+    await waitFor(() => expect(screen.getAllByText('Fresh from Create')).toHaveLength(1))
+    window.sessionStorage.clear()
+  })
+
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {
     const { api } = fakeApi()
     const ids: string[] = []
@@ -3415,8 +3442,17 @@ describe('feed and posting', () => {
     expect(own.textContent).toContain('My newest post')
     fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
     fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
-    fireEvent.click(within(own).getByRole('button', { name: 'Delete' }))
+    // SP-PRODUCT-004: the confirmation is a sheet (in view), not a panel below the post; Cancel keeps the post.
+    const sheet = await screen.findByRole('dialog', { name: 'Delete post?' })
+    expect(sheet.textContent).toContain('This action cannot be undone.')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete post?' })).toBeNull())
+    expect(screen.getByText('My newest post')).toBeTruthy()
+    fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete post?' })).getByRole('button', { name: 'Delete post' }))
     await waitFor(() => expect(screen.queryByText('My newest post')).toBeNull())
+    expect(await screen.findByText('Post deleted')).toBeTruthy()
   })
 
   it('likes update straight away, and roll back with a plain message if the server refuses', async () => {
@@ -3490,6 +3526,7 @@ describe('Following and My Clique', () => {
     expect(await screen.findByText('2 in your Clique')).toBeTruthy()
     expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 2 was added/)
     fireEvent.click(myClique().getByRole('button', { name: 'Remove from Clique (Creator 1, you keep following them)' }))
+    fireEvent.click(await screen.findByTestId('remove-clique-confirm'))
     expect(await screen.findByText('1 in your Clique')).toBeTruthy()
     expect(fake.follows.has(fake.key('me', 'c1'))).toBe(true)
     expect(following().getByRole('button', { name: 'Unfollow Creator 1' })).toBeTruthy()
@@ -4050,6 +4087,7 @@ describe('posts, comments and profiles', () => {
     expect(await screen.findByText('Great point, thank you.')).toBeTruthy()
     expect(await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '1 comment' && el.querySelector('svg') !== null)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+    fireEvent.click(await screen.findByTestId('delete-comment-confirm'))
     await waitFor(() => expect(screen.queryByText('Great point, thank you.')).toBeNull())
   })
 
@@ -4811,6 +4849,8 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.click(r)
     await waitFor(() => expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(true))
     fireEvent.click(await button())
+    // SP-PRODUCT-004: removing a repost by the action itself is confirmed in view (Undo in the toast is not).
+    fireEvent.click(await screen.findByTestId('remove-repost-confirm'))
     await waitFor(() => expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(false))
     expect(calls).toEqual(['repost p001', 'unrepost p001', 'repost p001', 'unrepost p001'])
     // The Share sheet is for outside Splitpost only now.
@@ -11660,8 +11700,8 @@ describe('UX-46: after publishing from Create', () => {
     await waitFor(() => expect(where()).toBe('/app'))
     expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
     await screen.findByTestId('home-feed')
-    // Home never lists your own post (UX-43): the confirmation's View post is the way to it.
-    expect(screen.queryByText('Published from Create')).toBeNull()
+    // SP-PRODUCT-004 (supersedes UX-43 for a post just published): Home shows it, once.
+    await waitFor(() => expect(screen.getAllByText('Published from Create')).toHaveLength(1))
     // Any composer on Home starts empty: the completed post is not kept as a draft.
     for (const box of screen.queryAllByLabelText('Write a post')) expect((box as HTMLTextAreaElement).value).toBe('')
     // View post opens it; Back returns to Home, and Back again to where Create was opened from, never to Create.
@@ -11691,7 +11731,7 @@ describe('UX-46: after publishing from Create', () => {
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
-    // Home never lists your own post (UX-43): the newest confirmation's View post opens the second one.
+    // The newest confirmation's View post opens the second one.
     const actions = await screen.findAllByTestId('toast-action')
     fireEvent.click(actions[actions.length - 1])
     await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))

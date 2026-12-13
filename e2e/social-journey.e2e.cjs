@@ -634,6 +634,8 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     await pageB.getByText('27 in your Clique').waitFor()
     check('a 27th joins from the page, with no replacement step', (await pageB.getByRole('dialog').count()) === 0)
     await pageB.getByRole('region', { name: 'My Clique' }).getByRole('button', { name: 'Remove from Clique (Maker 2, you keep following them)' }).click()
+    // SP-PRODUCT-004: removing asks first, in view.
+    await pageB.getByTestId('remove-clique-confirm').click()
     await pageB.getByText('26 in your Clique').waitFor()
     check('removing from the Clique keeps the follow', sql(`select count(*) from social.follows where follower_id = '${idB}' and creator_id = '${others[1]}'`) === '1')
     const self = await rpc(tokenB, 'app_follow', { p_creator: idB })
@@ -662,7 +664,8 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('A sees B’s comment under it', (await pageA.getByTestId('comment').count()) === 1)
   await postCard.getByRole('button', { name: 'More options for your post' }).click()
   await postCard.getByRole('button', { name: 'Delete post' }).click()
-  await postCard.getByRole('button', { name: 'Delete', exact: true }).click()
+  // SP-PRODUCT-004: the confirmation opens in view (a sheet on phones, a centred dialog on desktop).
+  await pageA.getByTestId('delete-post-confirm').click()
   await postCard.waitFor({ state: 'detached' })
   check('A deleted their post (kept as deleted, never shown)', sql(`select count(*) from social.posts where author_id = '${idA}' and deleted_at is not null`) === '1')
 

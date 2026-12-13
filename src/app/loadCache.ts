@@ -65,3 +65,13 @@ export function writeLoadCache(scope: object | null, key: string | undefined, va
 export function clearLoadCache(prefix = ''): void {
   for (const k of Array.from(entries.keys())) if (k.startsWith(prefix)) entries.delete(k)
 }
+
+/**
+ * SP-PRODUCT-004 v1.1 ("Publish once, see it in both places"; "Delete in place"): after a post is published or
+ * deleted, no remembered Home or profile list may show the old set when the member goes back to it.
+ */
+export function forgetPostLists(): void {
+  clearLoadCache('home:')
+  clearLoadCache('profile:')
+  clearLoadCache('saved')
+}

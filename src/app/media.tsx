@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { Clapperboard, ImagePlus, ImageOff, Maximize2, RefreshCw, ShieldCheck, Users, Video, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
 import {
@@ -26,6 +26,7 @@ import {
 import { useAppApi, useMyProfile } from "./AppApiContext";
 import { PictureAvatar } from "./avatars";
 import { ErrorNote, When } from "./components";
+import { ConfirmSheet } from "./confirm";
 import { preparePhoto } from "./photoPrep";
 import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
@@ -507,6 +508,8 @@ function PhotoComposer({
   // One request id per post (text + media): reused on retry, new once it changes or succeeds.
   const request = useRef<{ key: string; id: string } | null>(null);
   const length = [...text.trim()].length;
+  // SP-PRODUCT-004: leaving Create asks first only when there is work to lose.
+  const dirty = length > 0 || photo !== null || video !== null;
   const over = length > LIMITS.post;
   const busy = reading || publishing;
   // One publish at a time from Create: another post may be drafted meanwhile, and posted once the first is live.
@@ -726,9 +729,9 @@ function PhotoComposer({
       {universal && (
         <>
           <div className="-mx-1 flex items-center justify-between gap-3 border-b border-hairline pb-2" data-testid="composer-bar">
-            <Link to="/app" className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
+            <LeaveComposer dirty={dirty && !publishing} className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
               Cancel
-            </Link>
+            </LeaveComposer>
             <h1 className="font-display text-subhead font-extrabold text-brand-900">New post</h1>
             <button
               type="submit"
@@ -752,9 +755,9 @@ function PhotoComposer({
       {full && !universal && (
         <>
           <div className="-mx-1 flex items-center gap-3" data-testid="composer-bar">
-            <Link to="/app" aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
+            <LeaveComposer dirty={dirty && !publishing} ariaLabel="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
               <X className="h-5 w-5" aria-hidden="true" />
-            </Link>
+            </LeaveComposer>
             <h1 className="font-display text-title font-extrabold text-ink-900">New post</h1>
           </div>
           <div className="flex items-center gap-3 pt-1" data-composer-section="identity">
@@ -1214,4 +1217,37 @@ export function PhotoThumb({ post }: { post: Post }) {
   const { links } = usePhotoLinks(post.id);
   if (!links) return <span className="absolute inset-0 animate-pulse bg-ink-100" aria-hidden="true" />;
   return <img src={links.feed} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />;
+}
+
+/**
+ * SP-PRODUCT-004 v1.1 ("When something goes wrong"): Cancel or Close on Create. With nothing written or attached it
+ * leaves at once; with work to lose it asks in view first. Keep editing returns to the draft untouched.
+ */
+function LeaveComposer({ dirty, className, ariaLabel, children }: { dirty: boolean; className: string; ariaLabel?: string; children: React.ReactNode }) {
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  if (!dirty)
+    return (
+      <Link to="/app" aria-label={ariaLabel} className={className}>
+        {children}
+      </Link>
+    );
+  return (
+    <>
+      <button type="button" aria-label={ariaLabel} className={className} onClick={() => setAsking(true)} data-testid="composer-leave">
+        {children}
+      </button>
+      <ConfirmSheet
+        open={asking}
+        title="Discard this post?"
+        description="What you've written and attached will be lost."
+        confirmLabel="Discard"
+        busyLabel="Discarding…"
+        cancelLabel="Keep editing"
+        onConfirm={async () => navigate("/app")}
+        onClose={() => setAsking(false)}
+        testId="discard-draft"
+      />
+    </>
+  );
 }

@@ -41,3 +41,31 @@ export function clearSessionCaches(): void {
     /* storage blocked: nothing kept there either */
   }
 }
+
+const OWNER_KEY = `${SESSION_STORAGE_PREFIX}owner`
+
+/**
+ * Marks the tab's session caches as the given account's. If they were left by another account (or by an older
+ * version that kept no owner), they are cleared first. Run when an account is known; a page load, where the account
+ * goes from not yet known to known, then keeps the same account's caches (SP-PRODUCT-004: a refresh keeps them).
+ */
+export function claimSessionCaches(userId: string): void {
+  let owner: string | null = null
+  let other = false
+  try {
+    const store = window.sessionStorage
+    owner = store.getItem(OWNER_KEY)
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i)
+      if (k?.startsWith(SESSION_STORAGE_PREFIX) && k !== OWNER_KEY) other = true
+    }
+  } catch {
+    /* storage blocked */
+  }
+  if (owner !== userId && (owner !== null || other)) clearSessionCaches()
+  try {
+    window.sessionStorage.setItem(OWNER_KEY, userId)
+  } catch {
+    /* storage blocked: nothing kept there either */
+  }
+}

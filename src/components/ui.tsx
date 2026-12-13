@@ -447,7 +447,8 @@ export function Sheet({
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
-      prev?.focus?.()
+      // SP-PRODUCT-004: back to where the member was, without scrolling the page to the returned focus.
+      if (prev?.isConnected) prev.focus?.({ preventScroll: true })
     }
   }, [open])
 

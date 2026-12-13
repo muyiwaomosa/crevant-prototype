@@ -667,7 +667,7 @@ async function established(browser, vp) {
       // The photo post is deleted again (its files are queued for deletion); the rest goes with the account.
       await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
-      await page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true }).click().catch(() => {})
+      await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
       const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order))
       if (!ok) return false
       if (photoAbove === null) return ['skip', 'the photo step needs photos on (the rest passed)']
@@ -711,7 +711,7 @@ async function established(browser, vp) {
       notes.push(`published with the video shown ${shown}; video above the caption on the post page ${onPage}, on your profile ${onProfile}`)
       await mine.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
-      await page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true }).click().catch(() => {})
+      await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
       return shown && onPage && onProfile
     })
 

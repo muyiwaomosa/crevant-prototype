@@ -300,7 +300,7 @@ const makePhoto = (page, w, h) =>
     const card = pageP.getByTestId('post')
     await card.getByRole('button', { name: 'More options for your post' }).click()
     await card.getByRole('button', { name: 'Delete post' }).click()
-    await card.getByRole('button', { name: 'Delete', exact: true }).click()
+    await pageP.getByTestId('delete-post-confirm').click()
     await pageP.waitForURL(`${APP}/app`)
   }
   await pageP.waitForTimeout(1500)

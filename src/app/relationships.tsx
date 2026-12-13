@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BellOff, HandHeart, ShieldCheck, Sparkles, Users } from 'lucide-react'
 import { Card, EmptyState, Modal, PageHeader, buttonClass } from '../components/ui'
+import { ConfirmSheet } from './confirm'
 import { Message } from '../public/auth/AuthUi'
 import { MEMBERSHIP_MAX_DOLLARS, MEMBERSHIP_PRESETS, SUPPORT_CHOICES, supportAmount, supportLabel, type Audience, type FollowedCreator, type Relationship, type SupportChoice, type SupportInterestStep } from './api'
 import { useAppApi } from './AppApiContext'
@@ -170,6 +171,8 @@ function RelationshipRow({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const name = creator.displayName
+  // SP-PRODUCT-004: removing someone from the Clique is confirmed in view.
+  const [confirmClique, setConfirmClique] = useState(false)
   async function run(action: () => Promise<void>, message: string) {
     if (busy) return
     setBusy(true)
@@ -214,13 +217,24 @@ function RelationshipRow({
             <button
               type="button"
               disabled={busy}
-              onClick={() => run(() => api.cliqueRemove(creator.id), `${name} was removed from your Clique. You still follow them.`)}
+              onClick={() => setConfirmClique(true)}
               className={buttonClass('secondary', 'sm')}
             >
               Remove from Clique
               <span className="sr-only">{` (${name}, you keep following them)`}</span>
             </button>
-          ) : (
+          ) : null}
+          <ConfirmSheet
+            open={confirmClique}
+            title={`Remove ${name} from your Clique?`}
+            description={`You'll still follow ${name}. You can add them back at any time.`}
+            confirmLabel="Remove from Clique"
+            busyLabel="Removing…"
+            onConfirm={() => run(() => api.cliqueRemove(creator.id), `${name} was removed from your Clique. You still follow them.`)}
+            onClose={() => setConfirmClique(false)}
+            testId="remove-clique"
+          />
+          {following && (
             <>
               {official ? null : creator.inMyClique ? (
                 <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-sm font-semibold text-brand-700">
