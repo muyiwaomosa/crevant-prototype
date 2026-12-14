@@ -3601,6 +3601,43 @@ describe('feed and posting', () => {
     window.sessionStorage.clear()
   })
 
+  it('SP-PRODUCT-004 B1 (mentions on): comment boxes and the older composer offer people for @ too and write the handle; off, they never ask', async () => {
+    const { api, seedPost } = fakeApi()
+    const id = seedPost('c1', 'Discuss this')
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, mentions: true })
+    const suggest = vi.fn(async (q: string) =>
+      [{ id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true }].filter((m) => m.username.startsWith(q)),
+    )
+    api.mentionSuggestions = suggest
+    renderApp(`/app/post/${id}`, api)
+    await screen.findByText('No comments yet.')
+    const box = () => screen.getByLabelText('Write a comment') as HTMLTextAreaElement
+    fireEvent.change(box(), { target: { value: 'Agree with @mi', selectionStart: 14, selectionEnd: 14 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(box().value).toBe('Agree with @mia ')
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    cleanup()
+    // The older composer (composer_v2 off) offers the same people.
+    renderApp('/app/new', api)
+    const post = (await screen.findByLabelText('Write a post')) as HTMLTextAreaElement
+    expect(screen.getByTestId('post-composer').dataset.variant).not.toBe('simple')
+    fireEvent.change(post, { target: { value: 'Thanks @m', selectionStart: 9, selectionEnd: 9 } })
+    fireEvent.click(within(await screen.findByTestId('mention-suggestions')).getAllByTestId('mention-suggestion')[0])
+    expect(post.value).toBe('Thanks @mia ')
+    cleanup()
+    suggest.mockClear()
+    api.features = async () => ({ ...(await features())!, mentions: false })
+    renderApp(`/app/post/${id}`, api)
+    await screen.findByText('No comments yet.')
+    fireEvent.change(box(), { target: { value: 'Hi @mi', selectionStart: 6, selectionEnd: 6 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 (composer_v2 on): the topic chip opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
     const { api } = fakeApi()
     const features = api.features.bind(api)
