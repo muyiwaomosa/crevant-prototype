@@ -87,6 +87,7 @@ founder-approved concepts first, which never blocks functional work.
 | --- | --- | --- |
 | Automated regression testing | Ongoing | Full unit suite green on every branch after each was brought up to date with staging (2267 baseline, 2284 takes, 2304 styling, 2323 sequence); local SQL tests 940, 950 and 960; rollback tests for every migration. Seven required CI checks run on each PR |
 | Staging deployment and database verification | Done for PRs 310 and 312 (checks 111 to 114 pass) | Next: 115, 116 and 117 with the takes, styling and sequence PRs |
+| Header jitter on Home (founder report, Dec 14; high priority before visual acceptance) | Pushed in the styling PR (116) | **Confirmed defect, fixed.** The points strip folded by changing the header's height, which moved the feed and the scroll position, which unfolded it again. Now it slides over a fixed space and needs a deliberate scroll. Hook tests (old loop and bottom bounce), an app test, and a Chromium check on phone, tablet and desktop: old code 56 toggles in 3 s near the bottom, new code none. Real phones still to check with the rest of real-device testing |
 | Real-device testing | **Not started** | Camera capture and sequence playback need real phones (iOS Safari, Android Chrome). Until then, insufficient evidence, not passed |
 | Visual acceptance against approved concepts | Screenshots for the baseline (private review page) | Remaining screens wait for concepts |
 | Founder acceptance | Not started | Per item, on Staging, switch by switch |
@@ -94,6 +95,8 @@ founder-approved concepts first, which never blocks functional work.
 
 ### Reconciliation with the v1.1 scope and later approvals
 
+- **Backlog (non-critical):** on desktop the unfolded strip sits over the top of the left rail's first item, as the
+  taller header did before the fix; a rail that follows the strip would be tidier.
 - **Missing, not started:** immersive video and slide-up conversations; screens needing concepts (Discover, Create,
   profiles, My Split, Connection Points, My Clique, authentication, onboarding and welcome tour, Notifications,
   Settings, Help, desktop, tablet, dark mode); real device testing.
