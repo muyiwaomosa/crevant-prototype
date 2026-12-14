@@ -3431,6 +3431,48 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
+  it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your take" and Publish take; off, as before', async () => {
+    const { api, seedPost } = fakeApi()
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true })
+    renderApp(`/app/new?take=${id}`, api)
+    const hero = await screen.findByTestId('take-original-hero')
+    expect(hero.textContent).toContain('Original by')
+    expect(hero.textContent).toContain('The original thought')
+    expect(screen.queryByTestId('reaction-original')).toBeNull()
+    expect(screen.getByTestId('take-yours-heading').textContent).toBe('Your take')
+    expect(screen.getByRole('button', { name: 'Publish take' })).toBeTruthy()
+    cleanup()
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: false })
+    renderApp(`/app/new?take=${id}`, api)
+    expect(await screen.findByTestId('reaction-original')).toBeTruthy()
+    expect(screen.queryByTestId('take-original-hero')).toBeNull()
+    expect(screen.queryByTestId('take-yours-heading')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record photo and Record video; never on a plain post, nor with the switch off', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true })
+    renderApp(`/app/new?take=${id}`, api)
+    expect(await screen.findByTestId('capture-open-photo')).toBeTruthy()
+    expect(screen.getByTestId('capture-open-video')).toBeTruthy()
+    cleanup()
+    renderApp('/app/new', api)
+    await screen.findByLabelText('Write a post')
+    expect(screen.queryByTestId('take-capture')).toBeNull()
+    cleanup()
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: false })
+    renderApp(`/app/new?take=${id}`, api)
+    await screen.findByTestId('reaction-original')
+    expect(screen.queryByTestId('take-capture')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 B1 (mentions on): comment boxes and the older composer offer people for @ too and write the handle; off, they never ask', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'Discuss this')
@@ -10999,6 +11041,33 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     await settle()
     expect(f.gam.videoStarts).toEqual([id])
     expect(document.body.textContent).not.toMatch(/attention|proves? you watched/i)
+  })
+
+  it('SP-PRODUCT-004 3.1: the original playing on the take screen opens no session and counts nothing', async () => {
+    visible()
+    const f = fakeApi('me', { video: true })
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    const id = f.seedPost('c1', 'Morning routine')
+    f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true })
+    f.api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    renderApp(`/app/new?take=${id}`, f.api)
+    const hero = within(await screen.findByTestId('take-original-hero'))
+    const player = (await hero.findByTestId('post-video-player')) as HTMLVideoElement
+    const state = { currentTime: 0, paused: false, ended: false, seeking: false, playbackRate: 1 }
+    for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+    fireEvent.play(player)
+    for (let s = 0; s <= 19; s += 0.5) {
+      state.currentTime = s
+      fireEvent.timeUpdate(player)
+    }
+    state.ended = true
+    fireEvent.ended(player)
+    await settle()
+    expect(f.gam.videoStarts).toEqual([])
+    expect(f.gam.videoReports).toEqual([])
   })
 
   it('PTS-2: playback before the server opens the session is never counted, and each part carries its speed', async () => {

@@ -6,8 +6,8 @@ import { messageFor, type Post, type PostReactionInfo, type ReactionOriginal, ty
 import { useAppApi } from './AppApiContext'
 import { useFeaturesState } from './onboarding'
 import { MemberLink, When } from './components'
-import { PhotoThumb } from './media'
-import { VideoThumb } from './video'
+import { PhotoThumb, PostPhoto } from './media'
+import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
 
 /**
@@ -34,12 +34,16 @@ type Store = {
   subscribe(fn: () => void): () => void
 }
 const TTL_MS = 60_000
+const RETRY_MS = [1500, 4000, 10_000]
 const stores = new WeakMap<object, Store>()
 function reactionStore(api: ReturnType<typeof useAppApi>): Store {
   const known = stores.get(api)
   if (known) return known
   const queue = new Set<string>()
   const listeners = new Set<() => void>()
+  // SP-PRODUCT-004: a failed read is tried again a few times (1.5, 4 and 10 seconds later), so one dropped request
+  // no longer hides Add your take until the screen is reopened.
+  const failures = new Map<string, number>()
   let timer: ReturnType<typeof setTimeout> | null = null
   const store: Store = {
     info: new Map(),
@@ -64,9 +68,17 @@ function reactionStore(api: ReturnType<typeof useAppApi>): Store {
     try {
       const got = (await api.postReactions?.(ids)) ?? {}
       const at = Date.now()
-      for (const id of ids) store.info.set(id, { value: got[id] ?? null, at })
+      for (const id of ids) {
+        store.info.set(id, { value: got[id] ?? null, at })
+        failures.delete(id)
+      }
     } catch {
-      // An extra: the card still shows without it.
+      // An extra: the card still shows without it, and asks again shortly.
+      for (const id of ids) {
+        const n = (failures.get(id) ?? 0) + 1
+        failures.set(id, n)
+        if (n <= RETRY_MS.length) setTimeout(() => store.request(id), RETRY_MS[n - 1])
+      }
     }
     for (const fn of listeners) fn()
   }
@@ -128,6 +140,33 @@ export function OriginalCard({ original, linked = true }: { original: ReactionOr
     <div className="rounded-media border border-card-edge bg-paper px-3.5 py-3" data-testid="reaction-original">
       {inner}
     </div>
+  )
+}
+
+/**
+ * SP-PRODUCT-004 3.1 (take_v2): the original at the top of the take screen, full width and playable, credited to its
+ * creator. Shown by reference, never copied; its video plays without counting towards a qualified completion.
+ */
+export function TakeOriginalHero({ original }: { original: ReactionOriginal }) {
+  const post = { id: original.id, media: original.media, author: original.author, body: original.body } as Post
+  const kind = original.media?.kind
+  return (
+    <section
+      className="overflow-hidden rounded-media border border-card-edge bg-paper"
+      aria-label={`Original post by ${original.author.displayName}`}
+      data-testid="take-original-hero"
+    >
+      {kind === 'photo' && <PostPhoto post={post} bleed />}
+      {kind === 'video' && <PostVideo post={post} bleed counted={false} />}
+      <div className="px-3.5 py-3">
+        <p className="truncate text-meta text-sp-muted">
+          Original by <span className="font-semibold text-ink-900">{original.author.displayName}</span> · <When iso={original.createdAt} />
+        </p>
+        {original.body !== '' && (
+          <p className={`mt-1 whitespace-pre-wrap break-words text-sp-ink ${kind ? 'line-clamp-3 text-body' : 'line-clamp-6 text-subhead'}`}>{original.body}</p>
+        )}
+      </div>
+    </section>
   )
 }
 

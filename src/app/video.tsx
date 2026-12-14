@@ -162,7 +162,11 @@ export function clampRatio(r: number): number {
 }
 
 /** The player: no autoplay, nothing loaded before play, standard controls, never swiped away. */
-export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
+/**
+ * counted = false: the video plays but is never reported for a qualified completion (SP-PRODUCT-004 3.1: the original
+ * shown on the take screen is a preview, not a new place to earn).
+ */
+export function PostVideo({ post, bleed = false, overlay, counted = true }: { post: Post; bleed?: boolean; overlay?: ReactNode; counted?: boolean }) {
   const media = post.media as VideoMedia
   const ctx = useContext(Ctx)
   const api = useAppApi()
@@ -171,7 +175,7 @@ export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?
   const announce = useAnnounceAward()
   // UX-41: the award is counted once in the shared store and shown on the player (the float), by the server's amount.
   const legacyRetired = useConnection()?.legacyRetired === true
-  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), true, legacyRetired)
+  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), counted, legacyRetired)
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
