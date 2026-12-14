@@ -15,22 +15,18 @@ Nothing in the baseline changes rewards, eligibility, ledgers or any Production 
 - Inter 800 for display type; body text stays in the reading face at comfortable sizes.
 - Every text colour pair meets WCAG AA (checked in `src/app/designV2.test.tsx`).
 
-## Home header (three rows)
+## Home header and the Connection Points card
 
-1. Wordmark, then Notifications, Insights and Settings (all kept, same size).
-2. The Connection Points strip: the points disc, "Connection Points", the Simulated label, the balance and a chevron.
-   One tappable row that opens the same points sheet as before. Where the server still names it Connection Score,
-   the strip says so and shows no "pts".
-3. My Clique: large pictures in seafoam rings, unseen counts and Edit.
+Founder decision (Dec 14): the Connection Points strip in the header, and its folding, are removed. Everything else
+in this baseline stays.
 
-When the member scrolls down, the strip folds away and the Clique band scrolls off with the page, so content gets
-the room; scrolling up brings the strip back. The strip never folds while it has keyboard focus, and folding is
-instant with reduced motion.
+1. The cobalt header: wordmark, then Notifications, Insights and Settings (all kept, same size). It never changes
+   height and nothing in it folds.
+2. My Clique: large pictures in seafoam rings, unseen counts and Edit. It scrolls with the page.
+3. The original standalone Connection Points card, right below My Clique and above the feed: the same balance or
+   score, the Simulated disclosure, progress to the next milestone, today's points, and the same detailed sheet.
 
-Stability rules (Staging jitter fix, Dec 14): folding never changes the layout. The wordmark row never moves; the
-strip slides up behind it with a transform while a fixed space keeps its room at the top of Home, so the feed never
-shifts. The strip changes only after a deliberate scroll (32px from where the member turned), never while it is
-still animating, and never from bounce past either end of the page. A still feed never toggles it.
+The folding strip (and the jitter fix made for it) is retired with it.
 
 ## Text posts
 

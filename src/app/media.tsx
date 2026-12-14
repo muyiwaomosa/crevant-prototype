@@ -35,6 +35,7 @@ import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicLis
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
+import { LiveCamera } from "./liveCamera";
 import { useCreatorStylingOn } from "./postStyle";
 import { StylePanel } from "./stylePanel";
 import { PLAIN, fitMarks, isPlain, shiftMarks, type TextStyle } from "./textStyle";
@@ -512,6 +513,8 @@ function PhotoComposer({
   const [style, setStyle] = useState<TextStyle>(PLAIN);
   // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, in this composer too.
   const textBox = useRef<HTMLTextAreaElement>(null);
+  // Founder decision (Dec 14): Camera opens the live camera here (rear first for a post, front for a take); Library is separate.
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [textCaret, setTextCaret] = useState<number | null>(null);
   const topics = useTopicList();
   const labelOptions = usePostLabelOptions();
@@ -707,7 +710,20 @@ function PhotoComposer({
   // The photo or video being added: above the caption in the universal composer, below it otherwise.
   const mediaFirst = (
     <>
-      {captureFor && !photo && !withVideo && !publishing && (
+      {cameraOpen && !photo && !withVideo && !publishing && (
+        <div data-composer-section="camera">
+          <LiveCamera
+            photos={photosEnabled}
+            videos={videoEnabled}
+            facing={reactionTo ? "user" : "environment"}
+            original={captureFor}
+            onFile={(file) => pick(file)}
+            onClose={() => setCameraOpen(false)}
+            name={reactionTo ? "take" : "post"}
+          />
+        </div>
+      )}
+      {captureFor && !cameraOpen && !photo && !withVideo && !publishing && (
         <div data-composer-section="capture">
           <TakeCapture original={captureFor} photos={photosEnabled} videos={videoEnabled} onFile={pick} disabled={busy} />
         </div>
@@ -801,7 +817,12 @@ function PhotoComposer({
         mediaAccept={mediaAccept}
         fileRef={fileRef}
         pick={pick}
-        openLibrary={() => openPicker("any")}
+        openLibrary={() => {
+          setCameraOpen(false);
+          openPicker("any");
+        }}
+        openCamera={() => setCameraOpen(true)}
+        cameraOpen={cameraOpen}
         topicPicker={
           hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} /> : null
         }
@@ -1027,6 +1048,9 @@ function SimpleComposer(p: {
   fileRef: React.RefObject<HTMLInputElement | null>;
   pick: (file: File | undefined) => void;
   openLibrary: () => void;
+  /** Opens the live camera in the composer: never a file picker or the library. */
+  openCamera: () => void;
+  cameraOpen: boolean;
   topicPicker: React.ReactNode;
   topicChosen: boolean;
   topicLabel: string | null;
@@ -1035,7 +1059,6 @@ function SimpleComposer(p: {
 }) {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
   const [topicOpen, setTopicOpen] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
   const [caret, setCaret] = useState<number | null>(null);
@@ -1164,20 +1187,6 @@ function SimpleComposer(p: {
             onChange={(e) => p.pick(e.target.files?.[0])}
             data-testid="media-input"
           />
-          <input
-            ref={cameraRef}
-            type="file"
-            accept={p.mediaAccept}
-            capture="environment"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(e) => {
-              p.pick(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-            data-testid="camera-input"
-          />
         </>
       )}
       {/* Kept above the keyboard (or above the app's bar when there is no keyboard), with Publish always in reach. */}
@@ -1188,7 +1197,7 @@ function SimpleComposer(p: {
       >
         {mediaOn && (
           <>
-            <button type="button" onClick={() => cameraRef.current?.click()} disabled={p.busy || p.hasMedia} className={tool} aria-label="Camera" data-testid="composer-camera">
+            <button type="button" onClick={p.openCamera} disabled={p.busy || p.hasMedia} aria-pressed={p.cameraOpen} className={clsx(tool, p.cameraOpen && "bg-brand-50 text-brand-700")} aria-label="Camera" data-testid="composer-camera">
               <Camera className="size-5" aria-hidden="true" />
             </button>
             <button type="button" onClick={p.openLibrary} disabled={p.busy || p.hasMedia} className={tool} aria-label="Library" data-testid="composer-library">
