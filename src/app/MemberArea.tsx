@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
@@ -746,21 +746,40 @@ const HEADER_TOOLS = [
 /**
  * The header's Connection Points strip on Home (design_v2): it folds away while the member scrolls down and comes back
  * when they scroll up; never while it holds keyboard focus. Folded, it is inert, so it can't be reached unseen.
+ *
+ * It never changes the layout: it hangs just below the wordmark row (which never moves) and slides up behind the band
+ * with a transform, while FoldingStripSpace keeps its room at the top of the page. Changing the header's height used
+ * to move the feed and the scroll position, which folded and unfolded the strip in a loop (the Staging jitter).
  */
-function FoldingPointsStrip() {
+function FoldingPointsStrip({ onHeight }: { onHeight: (px: number) => void }) {
   const folded = useFoldOnScroll(true)
   const [focused, setFocused] = useState(false)
   const hide = folded && !focused
+  const inner = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = inner.current
+    if (!el) return
+    const measure = () => onHeight(el.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [onHeight])
   return (
-    <div
-      className={clsx('grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out', hide ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      inert={hide}
-      data-testid="points-strip-fold"
-      data-folded={hide ? 'true' : 'false'}
-    >
-      <div className="min-h-0 overflow-hidden">
+    <div className="pointer-events-none absolute inset-x-0 top-full overflow-hidden" data-testid="points-strip-clip">
+      <div
+        ref={inner}
+        className={clsx(
+          'motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out',
+          hide ? '-translate-y-full' : 'pointer-events-auto translate-y-0',
+        )}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        inert={hide}
+        data-testid="points-strip-fold"
+        data-folded={hide ? 'true' : 'false'}
+      >
         <ConnectionScoreChip variant="strip" />
       </div>
     </div>
@@ -787,6 +806,7 @@ function MemberLayout() {
   // SP-PRODUCT-004 Phase 2 (design_v2): Connection Points move from the card above Home's feed into the header.
   const v2 = useDesignV2On()
   const onHome = useLocation().pathname.replace(/\/+$/, '') === '/app'
+  const [stripHeight, setStripHeight] = useState(0)
   return (
     <ToastProvider>
       <PublishingProvider>
@@ -854,8 +874,10 @@ function MemberLayout() {
               </div>
             </div>
             {/* SP-PRODUCT-004 Phase 2 (design_v2, VISUAL-BASELINE.md): Home's second header row, Connection Points. */}
-            {v2 && onHome && <FoldingPointsStrip />}
+            {v2 && onHome && <FoldingPointsStrip onHeight={setStripHeight} />}
           </header>
+          {/* The strip's room at the top of Home: a fixed height, so folding never moves the feed. */}
+          {v2 && onHome && <div aria-hidden="true" style={{ height: stripHeight }} data-testid="points-strip-space" />}
 
           <div className={DESK_GRID}>
             {/* The left rail (.rail): 16px 12px, a hairline on the right, the five destinations 4px apart. */}

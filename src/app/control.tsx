@@ -693,6 +693,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Record a take with the camera',
     body: "On the take screen members can record a photo or video with their camera and microphone, with the original playing in a small window while they record. The recording goes through the usual upload checks and limits; the original is never copied into it. Members who refuse camera access can still pick a file. Off: files only, as before.",
   },
+  creator_styling: {
+    title: 'Creator styling for text posts',
+    body: "An Aa button in the composer lets creators style a text post: bold, cobalt or seafoam-underlined words they choose, one of four backgrounds (white, soft seafoam, pale cobalt, midnight blue) and left or centred text, with a live preview. Nothing is emphasised automatically. Styling is stored as a small checked description, never markup. Publishing is unchanged and nothing earns. Off: every post shows as plain text.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

@@ -13,30 +13,102 @@ Ground rules for every milestone:
 
 ## Consolidated tracker
 
-One view of the whole scope: the original plan, the redesign and the later additions. "Staging" means merged and
-live on Staging behind its switch; nothing here is on member Production. Updated as each piece moves.
+One view of the whole approved scope: the original v1.1 plan, the approved visual baseline, creator styling and the
+later founder instructions. Kept up to date in the same branches as the work (no separate documentation PRs).
 
-| Area | Item | Where it is | Next step |
-| --- | --- | --- | --- |
-| Core | 1.1 In-view confirmations | Staging | Founder review on Staging |
-| Core | 1.2 / 1.2b New and own posts on Home, every device | Staging (`home_own_posts`) | Founder review on Staging |
-| Core | 1.3 Simplified composer | Staging (`composer_v2`) | Founder review on Staging |
-| Core | 1.5 Profile posts and reposts grid | Staging (`profile_grid`) | Founder review on Staging |
-| Mentions | 1.4a Recording, alerts, suggestions in the simplified composer | PR 312 (`mentions`, 20270127900000) | Merge when green, apply on Staging, check 113 |
-| Mentions | 1.4b Suggestions in comment and reply boxes | Branch `claude/sp004-mentions-comments` | Build (recording already covers comments) |
-| Mentions | 1.4c Suggestions in the older composer | Not started | After 1.4b |
-| Mentions | Founder decisions: backfill, edits, cap ([MENTIONS.md](MENTIONS.md)) | Proposed defaults in use | Founder answer |
-| Redesign | 2.1 / 2.2 Tokens and first pass | PR 312 (`design_v2`, 20270128000000) | Merge with PR 312, check 114 |
-| Redesign | 2.3 Immersive photo posts | PR 312, refined on `claude/sp004-baseline` | Video and slide-up conversations |
-| Redesign | 2.4 Three-row header, folding points strip | Branch `claude/sp004-baseline` (scrolling approved) | Staging PR after PR 312 |
-| Redesign | 2.6 Editorial text posts (automatic) | Branch `claude/sp004-baseline` | Staging PR after PR 312 |
-| Redesign | 2.7 Creator styling (Aa) | Not started | Migration and switch, then composer |
-| Redesign | 2.5 Remaining screens, tablet, desktop, dark mode | Concepts needed | Founder approval before build; never blocks functional work |
-| Takes | 3.1 Stronger reaction screen | Not started | Build behind `take_v2` |
-| Takes | 3.2 Camera and microphone capture, picture in picture | Not started | B3 written review first |
-| Takes | 3.3 Sequenced and interactive commentary | Not started | B3 written review first |
+**Stages**, in order. Each item shows the furthest it has reached:
 
-Functional work runs on its own branches alongside the redesign; visual approval of later screens never blocks it.
+- **Local**: built and tested on the development machine only.
+- **Pushed**: on a development branch; CI only runs once a PR is opened.
+- **CI**: a PR is open and all seven required checks passed.
+- **Merged**: in `staging`.
+- **Staging**: merged, its migration applied and its Staging check passing. Behind a switch unless stated.
+- **Accepted**: the founder accepted it on Staging. Nothing has reached this stage yet.
+- **Production**: released to members. Needs separate founder approval. Nothing in SP-PRODUCT-004 is here.
+
+**Branches and merge order.** Each branch reaches Staging through its own PR, in this order, because each switch
+migration rewrites `app_features` on top of the one before:
+
+1. `claude/sp004-mentions-comments` (no migration; can go first or alongside)
+2. `claude/sp004-baseline` (no migration)
+3. `claude/sp004-takes` (20270128100000, check 115)
+4. `claude/sp004-creator-styling` (20270128200000, check 116; already contains 2 and 3)
+
+### Phase 1: functional improvements
+
+| Item | Stage | Branch / PR | Switch | Depends on | Open decisions | Acceptance criteria |
+| --- | --- | --- | --- | --- | --- | --- |
+| New posts on Home and Profile (1.2, 1.2b) | Staging | PR 310 | `home_own_posts` (on) | | | Own posts and takes appear once, newest first, on every device, surviving refresh; measurement leaves them out (check 111) |
+| In-view deletion and removal confirmations (1.1) | Staging | PR 310 | none (revert) | | | Sheet on phones, dialog on desktop, focus and position kept on Cancel, retry on failure |
+| Simplified composer (1.3) | Staging | PR 310 | `composer_v2` (on) | | | Same limits and publish calls; topic chip inline; tools above the keyboard (check 112) |
+| Profile Posts and Reposts grids (1.5) | Staging | PR 310 | `profile_grid` (on) | | | 3 columns on phones, 2 with large text; Back keeps position; Saved stays private (check 112) |
+| Mentions: recording, alerts, suggestions in the simplified composer (1.4a) | Staging | PR 312 | `mentions` (off) | | Backfill, edits, cap ([MENTIONS.md](MENTIONS.md)); proposed defaults in use | One alert per person per item; never self or blocked; at most 10; no points (check 113, local test 940) |
+| Mentions: autocomplete in comments, replies, conversations and the older composer (1.4b, 1.4c) | Pushed | `claude/sp004-mentions-comments` | `mentions` | 1.4a | | Same suggestions and rules in every box; email addresses ignored; nothing while off |
+| Intermittent Add Your Take availability investigation | **Not started** | | | | | Root cause found and written up; fix behind tests; the button shows whenever the server allows a take |
+
+### Phase 2: visual redesign
+
+All behind `design_v2` (on Staging, off). Approved screens are built from the baseline; the remaining screens need
+founder-approved concepts first, which never blocks functional work.
+
+| Item | Stage | Branch / PR | Depends on | Open decisions | Acceptance criteria |
+| --- | --- | --- | --- | --- | --- |
+| Tokens and first pass (2.1, 2.2) | Staging | PR 312 | | | Every text pair WCAG AA; app unchanged with the switch off (check 114) |
+| Three-row cobalt header and scrolling (2.4) | Pushed | `claude/sp004-baseline` | 2.1 | Scrolling approved | Wordmark and all icons; strip folds on scroll down, returns on scroll up; Clique scrolls with the page |
+| Connection Points strip and My Clique band | Pushed (strip), Staging (band, PR 312) | `claude/sp004-baseline` | 2.4 | Desktop strip width (with desktop concept) | Same figure, Simulated label and sheet; Clique ring and unseen badge |
+| Editorial text posts (2.6) | Pushed | `claude/sp004-baseline` | 2.1 | | Format chosen only by length and first line break; never automatic emphasis |
+| Creator styling through Aa (2.7) | Pushed: storage, reading and display. Local: nothing else. **Not built: the Aa panel and live preview in the composer** | `claude/sp004-creator-styling` | 2.6, take switches migration | | Bold, cobalt, seafoam underline on chosen words; four backgrounds, each AA; left or centre; live preview; invalid styles show plain (check 116, local test 950) |
+| Immersive photo posts (2.3) | Staging (first pass), refinements Pushed | PR 312, `claude/sp004-baseline` | 2.1 | | Edge to edge, byline on gradient, menu beside the name |
+| Immersive video posts | Not started | | 2.3 | Concept needed | Same treatment as photos; playback and completion counting unchanged |
+| Slide-up conversations | Not started | | 2.3, conversations | Concept needed | Comments open over the post; same threads, mutes and pins |
+| Discover, Create, Profile and other creators' profiles | First pass only (tokens) | PR 312 | 2.1 | **Concepts needed** | As approved concepts |
+| My Split, Connection Points and My Clique screens | First pass only (tokens) | PR 312 | 2.1 | **Concepts needed** | Points only, "Simulation only, no cash value"; no earning limit shown as a ceiling |
+| Authentication, onboarding and welcome tour | Not started | | 2.1 | **Concepts needed** | As approved concepts; same sign-in and safeguards |
+| Notifications, Settings and Help | Not started | | 2.1 | **Concepts needed** | As approved concepts |
+| Desktop, tablet and dark mode | Not started (dark tokens missing) | | 2.1 | **Concepts needed** | As approved concepts; dark pairs AA |
+
+### Phase 3: camera and reactions
+
+| Item | Stage | Branch / PR | Switch | Depends on | Open decisions | Acceptance criteria |
+| --- | --- | --- | --- | --- | --- | --- |
+| Redesigned Add Your Take screen (3.1) | Pushed | `claude/sp004-takes` | `take_v2` | | | Original playable and credited on top, "Your take" section, Publish take; the original's video counts no completion (tested) |
+| Direct camera and microphone access (3.2) | Pushed | `claude/sp004-takes` | `take_capture` | 3.1 | | Clear message when refused or no camera; file picker always left; camera released on stop, cancel or leaving |
+| Photo and video capture (3.2) | Pushed | `claude/sp004-takes` | `take_capture` | | | Recordings pass the existing type, size and length checks unchanged; stops at the length limit |
+| Live picture in picture reactions (3.2) | Pushed (preview only) | `claude/sp004-takes` | `take_capture` | | **D1** in [TAKES.md](TAKES.md): separate recording plus original by reference (recommended) or composited | Original plays in a corner while recording; never copied in |
+| Commentary before, after and alongside (3.3) | Prepared: rules and playback order (`takeSequence.ts`), no schema | `claude/sp004-takes` | `take_sequencing` | B3 approval | **D1 to D4** | Ten pieces at most; original always plays once and whole |
+| Interactive pause, comment and resume (3.3) | Prepared, as above | `claude/sp004-takes` | `take_sequencing` | B3 approval | **D1 to D4** | Pauses a second apart, inside the original |
+| Preview, retake and publishing | Partly: the recording shows in the composer's preview and can be removed and recorded again; **no single Retake button yet** | `claude/sp004-takes` | `take_capture` | 3.2 | | Preview before publishing; one-tap retake; publish through app_create_reaction unchanged |
+
+### Phase 4: testing and release
+
+| Item | Stage | Notes |
+| --- | --- | --- |
+| Automated regression testing | Ongoing | Full unit suite green on every branch (2049 tests on the styling branch); local SQL tests 940 and 950; rollback tests for every migration. Seven required CI checks run on each PR |
+| Staging deployment and database verification | Done for PRs 310 and 312 (checks 111 to 114 pass) | Next: 115 and 116 with the takes and styling PRs |
+| Real-device testing | **Not started** | Camera capture needs real phones (iOS Safari, Android Chrome). Until then, insufficient evidence, not passed |
+| Visual acceptance against approved concepts | Screenshots for the baseline (private review page) | Remaining screens wait for concepts |
+| Founder acceptance | Not started | Per item, on Staging, switch by switch |
+| Production readiness and deployment | Not started | Needs founder approval; every SP-PRODUCT-004 migration is held from member Production |
+
+### Reconciliation with the v1.1 scope and later approvals
+
+- **Missing, not started:** the intermittent Add Your Take availability investigation; immersive video and slide-up
+  conversations; screens needing concepts (Discover, Create, profiles, My Split, Connection Points, My Clique,
+  authentication, onboarding and welcome tour, Notifications, Settings, Help, desktop, tablet, dark mode); real
+  device testing; the composer's Aa panel; a one-tap Retake.
+- **Waiting on founder decisions:** mentions (backfill, edits, cap); takes D1 to D4; approval of the remaining
+  screen concepts.
+- **Nothing in the original scope has been dropped.** Creator styling, the three-row header, the folding strip and
+  the takes switches are approved additions and are tracked above.
+
+### Critical path
+
+1. Open the staging PRs in merge order (mentions-comments, baseline, takes), merging each when its checks pass, with
+   the Staging database run for the takes migration.
+2. Build the Aa composer panel, then open the creator styling PR (migration 116).
+3. Founder decisions D1 to D4, then the 3.3 table and sequencing screens.
+4. Concepts for the remaining screens, founder approval, then build. This is the longest stretch.
+5. Real-device testing of capture on Staging; founder acceptance switch by switch; Production approval.
 
 ## Phase 1: core experience
 

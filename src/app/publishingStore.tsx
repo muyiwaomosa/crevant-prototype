@@ -9,6 +9,8 @@ import { categorize } from './content'
 import { usePublishedRecognition } from './recognition'
 import { PublishJob, isActive, publishingCopy, type NewPost, type PublishDeps, type PublishInput, type PublishSnapshot, type VideoTask } from './publishing'
 import { forgetPostLists } from './loadCache'
+import { rememberPostStyle } from './postStyle'
+import { isPlain, type TextStyle } from './textStyle'
 import { rememberPublished } from './recentPosts'
 
 /**
@@ -40,7 +42,22 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
       ? api.createPhotoPost(post.text, post.requestId, post.photo.uploadId, post.photo.description)
       : api.createPost(post.text, post.requestId))
   await categorize(api, id, post.topic, post.labels)
+  if (post.style && !post.video && !post.photo) await saveStyle(api, id, post.style)
   return id
+}
+
+/**
+ * SP-PRODUCT-004 2.7: the creator's style is saved once the post exists. It is a look, not content: if it can't be
+ * saved (switched off, an older server), the post stands as published and shows plain.
+ */
+async function saveStyle(api: AppApi, postId: string, style: TextStyle) {
+  if (isPlain(style) || !api.setPostStyle) return
+  try {
+    await api.setPostStyle(postId, style)
+    rememberPostStyle(api, postId, style)
+  } catch {
+    // Plain is always a correct way to show a post.
+  }
 }
 
 /** What Edit post hands back to the composer. */

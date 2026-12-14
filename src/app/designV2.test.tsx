@@ -56,6 +56,17 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     expect(contrast(token('sp-ink'), token('sp-secondary')), 'ink on seafoam').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('sp-identity-ink'), token('sp-topic-chip')), 'topic chip').toBeGreaterThanOrEqual(4.5)
   })
+
+  it('SP-PRODUCT-004 2.7: every creator background keeps its text and cobalt emphasis readable (WCAG AA)', () => {
+    for (const ground of ['card', 'sp-secondary-tint', 'brand-50']) {
+      for (const t of ['sp-ink', 'sp-muted', 'brand-600']) expect(contrast(token(t), token(ground)), `${t} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+    }
+    // Midnight turns the card's text light (designV2.css, [data-surface='midnight']).
+    const midnight = css.slice(css.indexOf("[data-surface='midnight']"))
+    const light = (name: string) => midnight.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`))![1]
+    for (const t of ['sp-ink', 'sp-muted', 'brand-600', 'sp-link']) expect(contrast(light(t), token('brand-900')), `${t} on midnight`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('brand-200'), token('brand-900')), 'emphasis on midnight').toBeGreaterThanOrEqual(4.5)
+  })
 })
 
 describe('useDesignV2', () => {

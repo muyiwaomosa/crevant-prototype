@@ -35,6 +35,9 @@ import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicLis
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
+import { useCreatorStylingOn } from "./postStyle";
+import { StylePanel } from "./stylePanel";
+import { PLAIN, fitMarks, isPlain, shiftMarks, type TextStyle } from "./textStyle";
 import {
   PublishJob,
   VideoTask,
@@ -504,6 +507,9 @@ function PhotoComposer({
   const videoReady = videoState?.stage === "done" && videoState.result !== null;
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
+  // SP-PRODUCT-004 2.7 (creator_styling): how a text post looks. Marks follow the words as the text is edited.
+  const stylingOn = useCreatorStylingOn() && !reactionTo;
+  const [style, setStyle] = useState<TextStyle>(PLAIN);
   // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, in this composer too.
   const textBox = useRef<HTMLTextAreaElement>(null);
   const [textCaret, setTextCaret] = useState<number | null>(null);
@@ -587,6 +593,7 @@ function PhotoComposer({
     request.current = null;
     uploaded.current = null;
     setText("");
+    setStyle(PLAIN);
     setCategory(NO_CATEGORY);
     setPhoto(null);
     setVideo(null);
@@ -671,6 +678,7 @@ function PhotoComposer({
       video: video ?? undefined,
       ...(reactionTo ? { reactionTo } : {}),
       ...(reactionTo && reactionComment ? { reactionComment } : {}),
+      ...(stylingOn && !photo && !video && !isPlain(style) ? { style: fitMarks(style, text) } : {}),
     };
     if (job && store) store.dismiss(job);
     if (held) {
@@ -754,6 +762,7 @@ function PhotoComposer({
     const next = insertMention(text, mentionEnd, username);
     if (!next) return;
     setText(next.text);
+    if (stylingOn) setStyle((s) => fitMarks(shiftMarks(s, text, next.text), next.text));
     setTextCaret(next.caret);
     requestAnimationFrame(() => {
       textBox.current?.focus();
@@ -774,8 +783,10 @@ function PhotoComposer({
         text={text}
         setText={(v) => {
           setText(v);
+          if (stylingOn) setStyle((s) => fitMarks(shiftMarks(s, text, v), v));
           if (failed) dropJob();
         }}
+        styling={stylingOn && photo === null && !withVideo ? { style, setStyle } : null}
         length={length}
         over={over}
         dirty={dirty}
@@ -1020,11 +1031,13 @@ function SimpleComposer(p: {
   topicChosen: boolean;
   topicLabel: string | null;
   status: React.ReactNode;
+  styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
 }) {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [topicOpen, setTopicOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
   const [caret, setCaret] = useState<number | null>(null);
   const inset = useKeyboardInset();
   const mediaOn = p.photosEnabled || p.videoEnabled;
@@ -1108,6 +1121,9 @@ function SimpleComposer(p: {
           </p>
         )}
       </div>
+      {p.styling && styleOpen && (
+        <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
+      )}
       {p.hasMedia && (
         <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
           Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
@@ -1183,6 +1199,19 @@ function SimpleComposer(p: {
         <button type="button" onClick={mention} disabled={p.publishing} className={tool} aria-label="Mention someone" data-testid="composer-mention">
           <AtSign className="size-5" aria-hidden="true" />
         </button>
+        {p.styling && (
+          <button
+            type="button"
+            onClick={() => setStyleOpen((o) => !o)}
+            disabled={p.publishing}
+            aria-pressed={styleOpen}
+            className={clsx(tool, "font-display text-body font-extrabold", styleOpen && "bg-brand-50 text-brand-700")}
+            aria-label="Style your post"
+            data-testid="composer-style"
+          >
+            Aa
+          </button>
+        )}
         <button
           type="submit"
           disabled={p.cannotPost}

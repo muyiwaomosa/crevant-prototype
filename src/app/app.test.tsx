@@ -3473,6 +3473,173 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-capture')).toBeNull()
   })
 
+  it('SP-PRODUCT-004 (design_v2 on): the points strip folds without touching the layout: the wordmark row stays put, its room is kept, and a still feed never toggles it', async () => {
+    const { api } = fakeApi()
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, designV2: true })
+    renderApp('/app', api)
+    const fold = await screen.findByTestId('points-strip-fold')
+    const header = screen.getByTestId('member-header')
+    // The strip hangs below the header in its own clipping box, and slides with a transform, never a height change.
+    const clip = screen.getByTestId('points-strip-clip')
+    expect(clip.className).toContain('absolute')
+    expect(clip.className).toContain('top-full')
+    expect(fold.className).not.toMatch(/grid-rows|h-0|max-h/)
+    expect(header.contains(screen.getByTestId('member-brand'))).toBe(true)
+    expect(fold.contains(screen.getByTestId('member-brand'))).toBe(false)
+    // Its room at the top of Home is a separate, fixed spacer outside the header.
+    const space = screen.getByTestId('points-strip-space')
+    expect(header.contains(space)).toBe(false)
+    const roomBefore = space.style.height
+    const scroll = (y: number) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
+      fireEvent.scroll(window)
+    }
+    scroll(400)
+    await waitFor(() => expect(fold.dataset.folded).toBe('true'))
+    expect(fold.className).toContain('-translate-y-full')
+    expect(fold.hasAttribute('inert')).toBe(true)
+    expect(space.style.height).toBe(roomBefore)
+    // A still feed (the browser's own small adjustments) never brings it back.
+    let toggles = 0
+    const seen = new MutationObserver(() => toggles++)
+    seen.observe(fold, { attributes: true, attributeFilter: ['data-folded'] })
+    for (let i = 0; i < 30; i++) scroll(400 + (i % 2 ? 6 : -6))
+    await new Promise((r) => setTimeout(r, 0))
+    seen.disconnect()
+    expect(toggles).toBe(0)
+    expect(fold.dataset.folded).toBe('true')
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+
+  it('SP-PRODUCT-004 2.7 (creator_styling on): a text post shows its creator\'s background, alignment and chosen emphasis; anything invalid, or the switch off, shows it as before', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Start over, quietly.')
+    const features = f.api.features.bind(f.api)
+    let stored: unknown = { v: 1, background: 'midnight', align: 'center', marks: [{ start: 0, end: 5, kind: 'bold' }, { start: 12, end: 19, kind: 'cobalt' }] }
+    const asked: string[][] = []
+    f.api.postStyles = async (ids: string[]) => {
+      asked.push(ids)
+      return Object.fromEntries(ids.filter((i) => i === id).map((i) => [i, stored]))
+    }
+    f.api.features = async () => ({ ...(await features())!, designV2: true, creatorStyling: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('post-editorial')
+    await waitFor(() => expect(card.dataset.surface).toBe('midnight'))
+    expect(card.dataset.align).toBe('center')
+    const marked = [...card.querySelectorAll('[data-marks]')].map((e) => [e.textContent, e.getAttribute('data-marks')])
+    expect(marked).toEqual([['Start', 'bold'], ['quietly', 'cobalt']])
+    expect(within(card).getByTestId('post-caption').textContent).toContain('Start over, quietly.')
+    cleanup()
+    clearLoadCache()
+    // A mark past the end of the text: shown plain, never guessed.
+    stored = { v: 1, background: 'seafoam', align: 'left', marks: [{ start: 0, end: 99, kind: 'bold' }] }
+    const f2 = fakeApi()
+    f2.follows.add(f2.key('me', 'c1'))
+    const id2 = f2.seedPost('c1', 'Start over, quietly.')
+    f2.api.postStyles = async (ids: string[]) => Object.fromEntries(ids.filter((i) => i === id2).map((i) => [i, stored]))
+    const features2 = f2.api.features.bind(f2.api)
+    f2.api.features = async () => ({ ...(await features2())!, designV2: true, creatorStyling: true })
+    renderApp('/app', f2.api)
+    const plain = await screen.findByTestId('post-editorial')
+    await new Promise((r) => setTimeout(r, 80))
+    expect(plain.dataset.surface).toBeUndefined()
+    expect(plain.querySelector('[data-marks]')).toBeNull()
+    cleanup()
+    // Off: nothing is read.
+    const f3 = fakeApi()
+    f3.follows.add(f3.key('me', 'c1'))
+    f3.seedPost('c1', 'Start over, quietly.')
+    const read = vi.fn(async () => ({}))
+    f3.api.postStyles = read
+    const features3 = f3.api.features.bind(f3.api)
+    f3.api.features = async () => ({ ...(await features3())!, designV2: true, creatorStyling: false })
+    renderApp('/app', f3.api)
+    expect((await screen.findByTestId('post-editorial')).dataset.surface).toBeUndefined()
+    await new Promise((r) => setTimeout(r, 80))
+    expect(read).not.toHaveBeenCalled()
+    expect(asked.length).toBeGreaterThan(0)
+  })
+
+  it('SP-PRODUCT-004 2.7 (creator_styling on): Aa styles a text post with a live preview, the marks follow edits, and the style is saved once the post is live; off or with a photo, no Aa', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, designV2: true, creatorStyling: true })
+    const saved: [string, unknown][] = []
+    api.postStyles = async () => ({})
+    api.setPostStyle = async (postId, style) => void saved.push([postId, style])
+    const created = vi.spyOn(api, 'createPost')
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
+    const aa = await screen.findByTestId('composer-style')
+    expect(screen.queryByTestId('composer-style-panel')).toBeNull()
+    fireEvent.click(aa)
+    expect(aa.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.change(text, { target: { value: 'Start over, quietly.' } })
+    // Bold on "Start", then the background and alignment.
+    text.setSelectionRange(0, 5)
+    fireEvent.click(screen.getByTestId('style-mark-bold'))
+    fireEvent.click(screen.getByTestId('style-bg-midnight'))
+    fireEvent.click(screen.getByTestId('style-align-center'))
+    const preview = screen.getByTestId('composer-style-preview')
+    expect(preview.dataset.surface).toBe('midnight')
+    expect(preview.dataset.align).toBe('center')
+    expect([...preview.querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
+    expect(screen.getByTestId('style-bg-midnight').getAttribute('aria-checked')).toBe('true')
+    // A photo makes it a photo post: no Aa while it is attached, and the style comes back when it is removed.
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    await screen.findByTestId('photo-attachment')
+    expect(screen.queryByTestId('composer-style')).toBeNull()
+    expect(screen.queryByTestId('composer-style-panel')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }))
+    await waitFor(() => expect(screen.getByTestId('composer-style-preview').dataset.surface).toBe('midnight'))
+    // Words written before the bold word move it along.
+    fireEvent.change(text, { target: { value: 'Now Start over, quietly.' } })
+    expect([...screen.getByTestId('composer-style-preview').querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
+    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }))
+    await screen.findByRole('button', { name: 'View post' })
+    expect(created).toHaveBeenCalledTimes(1)
+    expect(created.mock.calls[0][0]).toBe('Now Start over, quietly.')
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0][1]).toEqual({ v: 1, background: 'midnight', align: 'center', marks: [{ start: 4, end: 9, kind: 'bold' }] })
+    cleanup()
+    window.sessionStorage.clear()
+    // A refused save leaves the post published, as plain.
+    const f2 = fakeApi()
+    const features2 = f2.api.features.bind(f2.api)
+    f2.api.features = async () => ({ ...(await features2())!, composerV2: true, designV2: true, creatorStyling: true })
+    f2.api.postStyles = async () => ({})
+    f2.api.setPostStyle = async () => {
+      throw new AppApiError('not_available')
+    }
+    renderApp('/app/new', f2.api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    fireEvent.click(await screen.findByTestId('composer-style'))
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Still here.' } })
+    fireEvent.click(screen.getByTestId('style-bg-seafoam'))
+    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }))
+    await screen.findByRole('button', { name: 'View post' })
+    cleanup()
+    window.sessionStorage.clear()
+    // Off: no Aa, and nothing is saved.
+    const f3 = fakeApi()
+    const features3 = f3.api.features.bind(f3.api)
+    f3.api.features = async () => ({ ...(await features3())!, composerV2: true, designV2: true, creatorStyling: false })
+    const set3 = vi.fn(async () => undefined)
+    f3.api.setPostStyle = set3
+    renderApp('/app/new', f3.api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    expect(screen.queryByTestId('composer-style')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Plain again' } })
+    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }))
+    await screen.findByRole('button', { name: 'View post' })
+    expect(set3).not.toHaveBeenCalled()
+    window.sessionStorage.clear()
+  })
+
   it('SP-PRODUCT-004 B1 (mentions on): comment boxes and the older composer offer people for @ too and write the handle; off, they never ask', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'Discuss this')

@@ -585,6 +585,12 @@ begin
   if to_regprocedure('public.app_mention_suggestions(text, integer)') is not null then
     expected := expected || array['public.app_mention_suggestions(text,integer)'];
   end if;
+  -- SP-PRODUCT-004 2.7 (20270128200000): a creator saves their own text post's style (owner, text posts and valid
+  -- styles only, while creator_styling is on) and members read the styles of posts they can see; tested in 950 and
+  -- checked in 116.
+  if to_regprocedure('public.app_set_post_style(uuid, jsonb)') is not null then
+    expected := expected || array['public.app_post_styles(uuid[])', 'public.app_set_post_style(uuid,jsonb)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

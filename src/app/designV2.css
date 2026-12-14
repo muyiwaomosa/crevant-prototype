@@ -198,3 +198,15 @@
   stroke: var(--color-sp-secondary);
   stroke-opacity: 0.75;
 }
+
+/* SP-PRODUCT-004 2.7 (creator_styling): the creator's cobalt emphasis, and light text on the midnight background. */
+:root[data-design='v2'] {
+  --sp-emphasis: var(--color-brand-600);
+}
+:root[data-design='v2'] [data-surface='midnight'] {
+  --sp-emphasis: var(--color-brand-200);
+  --color-sp-ink: #f5f7fc;
+  --color-sp-muted: #c7d0ea;
+  --color-brand-600: #b9c7f6;
+  --color-sp-link: #b9c7f6;
+}

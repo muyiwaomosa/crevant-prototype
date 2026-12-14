@@ -130,8 +130,10 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
 # The later earning rules compatibility (20270127600000), Package E bell correction (20270127500000), Package F (20270127400000), Package E (20270127300000), Package D (20270127200000), Package C (20270127100000), Package B (20270127000000), Package A (20270126900000), PTS-2 video attention (20270126800000) and IR-1 registration name guard (20270126700000) first, then the SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
-# rollbacks, as on staging), and applied again below. SP-PRODUCT-004's take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
+# rollbacks, as on staging), and applied again below. SP-PRODUCT-004's creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 CREATOR STYLING' \
+  -f scripts/db/staging-rollback-sp004-creator-styling.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 creator styling rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 TAKE SWITCHES' \
   -f scripts/db/staging-rollback-sp004-take-switches.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 take switches rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 DESIGN V2' \
@@ -234,6 +236,8 @@ q "insert into supabase_migrations.schema_migrations values ('20270127900000') o
 q "insert into supabase_migrations.schema_migrations values ('20270128000000') on conflict do nothing" >/dev/null
 "${P[@]}" -f supabase/migrations/20270128100000_sp004_take_switches.sql >/dev/null || fail "20270128100000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270128100000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128200000_sp004_creator_styling.sql >/dev/null || fail "20270128200000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128200000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.
