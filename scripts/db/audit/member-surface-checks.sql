@@ -591,7 +591,7 @@ begin
   if to_regprocedure('public.app_set_post_style(uuid, jsonb)') is not null then
     expected := expected || array['public.app_post_styles(uuid[])', 'public.app_set_post_style(uuid,jsonb)'];
   end if;
-  -- SP-PRODUCT-004 D1 to D4 (20270128300000): a member publishes a sequenced take of up to ten clips (while take_v2
+  -- SP-PRODUCT-004 D1 to D4 (20270128300000): a member publishes a sequenced take of up to ten clips (while take_sequencing
   -- is on) and members read the clips of takes they can see; tested in 960 and checked in 117.
   if to_regprocedure('public.app_create_sequenced_reaction(uuid, text, uuid, jsonb)') is not null then
     expected := expected || array['public.app_create_sequenced_reaction(uuid,text,uuid,jsonb)',
