@@ -164,6 +164,9 @@ stable
 security definer
 set search_path = ''
 as $$
+declare
+  -- Pilot members only, like every member reader (refuses anyone else).
+  v_uid uuid := social.current_member();
 begin
   if p_posts is null or pg_catalog.cardinality(p_posts) > 100 then
     raise exception 'invalid_request' using errcode = 'P0001';

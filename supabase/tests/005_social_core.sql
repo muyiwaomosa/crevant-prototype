@@ -86,7 +86,9 @@ begin
                             -- SP-MVP-EXT-001 stream A, the creator profile store (20270104200000), once applied
                             'creator_purposes', 'creator_subjects', 'creator_outcomes', 'creator_background', 'creator_profile_settings',
                             -- SP-UX-002 v1.3 Community Champions (20270126500000), once applied: the opt-in, closed like the rest
-                            'champion_preferences')
+                            'champion_preferences',
+                            -- SP-PRODUCT-004 2.7 (20270128200000), once applied: creator styling of text posts
+                            'post_styles')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -283,6 +285,8 @@ declare
   pkgf text[] := array['app_my_pilot_split'];
   -- SP-PRODUCT-004 v1.1 B1 (20270127900000, held from member Production): who to offer while writing @ (checked in 113 and 940).
   sp004_mentions text[] := array['app_mention_suggestions'];
+  -- SP-PRODUCT-004 2.7 (20270128200000, held from member Production): saving and reading text post styles (checked in 116 and 950).
+  sp004_styling text[] := array['app_post_styles', 'app_set_post_style'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -471,6 +475,9 @@ begin
   if to_regprocedure('public.app_mention_suggestions(text, integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_mentions) x);
   end if;
+  if to_regprocedure('public.app_set_post_style(uuid, jsonb)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_styling) x);
+  end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
@@ -599,11 +606,12 @@ begin
                            where s.nspname = 'public' and p.proname = 'app_activity_summary' and p.prosrc ~ 'bell_unread_after') then 1 else 0 end) then
     raise exception 'FAIL: the 20270127500000 social helper must exist exactly when that migration is applied';
   end if;
+  -- SP-PRODUCT-004 2.7 (20270128200000) adds the text post style validator (pure, not callable by members).
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after')
+             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
