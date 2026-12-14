@@ -29,8 +29,8 @@ later founder instructions. Kept up to date in the same branches as the work (no
 **Branches and merge order.** Each branch reaches Staging through its own PR, in this order, because each switch
 migration rewrites `app_features` on top of the one before:
 
-1. `claude/sp004-mentions-comments` (no migration; can go first or alongside)
-2. `claude/sp004-baseline` (no migration)
+1. `claude/sp004-mentions-comments` (no migration): merged as PR 313
+2. `claude/sp004-baseline` (no migration): PR 314, brought up to date with staging after 313
 3. `claude/sp004-takes` (20270128100000, check 115)
 4. `claude/sp004-creator-styling` (20270128200000, check 116; already contains 2 and 3)
 5. `claude/sp004-take-sequence` (20270128300000, check 117; already contains 2 to 4). Also changes the post-media
@@ -45,7 +45,7 @@ migration rewrites `app_features` on top of the one before:
 | Simplified composer (1.3) | Staging | PR 310 | `composer_v2` (on) | | | Same limits and publish calls; topic chip inline; tools above the keyboard (check 112) |
 | Profile Posts and Reposts grids (1.5) | Staging | PR 310 | `profile_grid` (on) | | | 3 columns on phones, 2 with large text; Back keeps position; Saved stays private (check 112) |
 | Mentions: recording, alerts, suggestions in the simplified composer (1.4a) | Staging | PR 312 | `mentions` (off) | | Backfill, edits, cap ([MENTIONS.md](MENTIONS.md)); proposed defaults in use | One alert per person per item; never self or blocked; at most 10; no points (check 113, local test 940) |
-| Mentions: autocomplete in comments, replies, conversations and the older composer (1.4b, 1.4c) | Pushed; PR 313 open, checks running (none failed), merges to `staging` when green | `claude/sp004-mentions-comments`, PR 313 | `mentions` | 1.4a | | Same suggestions and rules in every box; email addresses ignored; nothing while off |
+| Mentions: autocomplete in comments, replies, conversations and the older composer (1.4b, 1.4c) | Merged (PR 313, all seven checks green; no migration, so nothing to apply) | `claude/sp004-mentions-comments`, PR 313 | `mentions` | 1.4a | | Same suggestions and rules in every box; email addresses ignored; nothing while off |
 | Intermittent Add Your Take availability investigation | Pushed: confirmed defect fixed (a failed availability read never retried); open risks and missing data written up in [TAKES.md](TAKES.md) | `claude/sp004-takes` | `reactions` | | Staging reports (post, screen, time) if it still happens after the fix | Root cause found and written up; fix behind tests; the button shows whenever the server allows a take |
 
 ### Phase 2: visual redesign
@@ -85,7 +85,7 @@ founder-approved concepts first, which never blocks functional work.
 
 | Item | Stage | Notes |
 | --- | --- | --- |
-| Automated regression testing | Ongoing | Full unit suite green on every branch (2299 tests on the styling branch); local SQL tests 940, 950 and 960; rollback tests for every migration. Seven required CI checks run on each PR |
+| Automated regression testing | Ongoing | Full unit suite green on every branch after each was brought up to date with staging (2267 baseline, 2284 takes, 2304 styling, 2323 sequence); local SQL tests 940, 950 and 960; rollback tests for every migration. Seven required CI checks run on each PR |
 | Staging deployment and database verification | Done for PRs 310 and 312 (checks 111 to 114 pass) | Next: 115, 116 and 117 with the takes, styling and sequence PRs |
 | Real-device testing | **Not started** | Camera capture and sequence playback need real phones (iOS Safari, Android Chrome). Until then, insufficient evidence, not passed |
 | Visual acceptance against approved concepts | Screenshots for the baseline (private review page) | Remaining screens wait for concepts |
@@ -108,8 +108,9 @@ founder-approved concepts first, which never blocks functional work.
 
 ### Critical path
 
-1. Open the staging PRs in merge order (mentions-comments, baseline, takes, styling, sequence), merging each when
-   its checks pass, with the Staging database run after each migration (115, 116, 117).
+1. Staging PRs in merge order, each merged when its checks pass, with the Staging database run after each
+   migration: mentions-comments (merged, 313), baseline (314), then takes (115), styling (116), sequence (117).
+   All four remaining branches are rebuilt on the current staging and pushed.
 2. Real-device testing of capture and sequence playback on Staging (phones), then founder acceptance of takes.
 3. Concepts for the remaining screens, founder approval, then build. This is the longest stretch.
 4. Founder acceptance switch by switch; Production approval.
