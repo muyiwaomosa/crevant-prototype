@@ -1,7 +1,7 @@
 # SP-PRODUCT-004 Phase 3: Add Your Take (B3 written review)
 
-Status: **for founder review.** Nothing in 3.3 is built until this note is approved. Items 3.1 and 3.2 need no
-new tables, only switches. They can go ahead behind those switches while this review is pending.
+Status: **approved.** The founder approved D1 to D4 (Dec 13) for implementation on Staging. 3.1 and 3.2 need only
+switches; 3.3 is built behind `take_sequencing` (20270128300000), described under "As built" below.
 
 ## What a take is today (Package C)
 
@@ -79,7 +79,36 @@ social.take_segments (
   no longer available".
 - Ten pieces at most. Pause points must sit inside the original's length and be at least one second apart.
 
-### Decisions for the founder
+### Decisions (approved)
+
+Approved as recommended: **D1** separate recordings with the original referenced; **D2** ten pieces, all clips
+together within the video length limit; **D3** the creator's existing take setting; **D4** text and recorded pieces.
+The published take must feel like one seamless video, all five modes are kept (before, after, before and after,
+picture in picture, pause and comment), and a member is never made to play the original before recording an intro.
+
+### As built (20270128300000)
+
+- `social.take_segments` as proposed, plus each clip's length (copied from the server's own check of the file).
+- `app_create_sequenced_reaction(original, caption, request id, pieces)`: checks every piece first (shape, at most
+  ten, text 1 to 280 characters, moments inside a video original, pauses a second apart, each clip the member's
+  own stored video upload, used once, clips together at most 300 seconds), then publishes through
+  `app_create_reaction`, so every take rule and the attribution row are unchanged, and stores the pieces in the same
+  transaction. A take with clips counts as one of the member's 5 video posts a day; clips also count towards the 15
+  video uploads a day, the 1 GB quota and the storage cap, as every video does. Text-only sequenced takes work with
+  video posts off.
+- `app_take_segments` (pieces of live, visible takes; nothing while off) and `app_take_segment_videos` (clip paths,
+  only while video playback is on), signed by the post-media function's `video-segment-links`, exactly as post videos.
+- Files: deleting a take queues its clips; a hidden take keeps them as evidence until pilot close queues them with the
+  other hidden media.
+- App: a Quick take / Sequenced take choice on the take screen; the editor (modes, moment picker on the original,
+  record, choose a file or write each piece, retake, edit, move, delete, whole-take preview, publish with progress);
+  the player (one sequence: intro, original, pauses with the comment over the frozen original, picture in picture,
+  closing; pause and skip); the feed shows "Play take" and signs clips only when pressed. The original and the clips
+  play in plain video elements, so nothing counts a view or a completion inside a take.
+- Tests: local behaviour test 960, Staging check 117, rollback test (16 checks), API, edge, player and app tests.
+- Not proven in CI: real playback and recording on phones. Insufficient evidence until checked on devices.
+
+### Decisions for the founder (as asked, kept for the record)
 
 - **D1** Separate recording plus original by reference (recommended), or composited picture in picture.
 - **D2** Ten pieces and the existing video length as the total cap. Change either if you'd like.

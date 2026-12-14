@@ -29,10 +29,12 @@ later founder instructions. Kept up to date in the same branches as the work (no
 **Branches and merge order.** Each branch reaches Staging through its own PR, in this order, because each switch
 migration rewrites `app_features` on top of the one before:
 
-1. `claude/sp004-mentions-comments` (no migration; can go first or alongside)
-2. `claude/sp004-baseline` (no migration)
+1. `claude/sp004-mentions-comments` (no migration): merged as PR 313
+2. `claude/sp004-baseline` (no migration): PR 314, brought up to date with staging after 313
 3. `claude/sp004-takes` (20270128100000, check 115)
 4. `claude/sp004-creator-styling` (20270128200000, check 116; already contains 2 and 3)
+5. `claude/sp004-take-sequence` (20270128300000, check 117; already contains 2 to 4). Also changes the post-media
+   function (clip links), which Staging deploys with the merge.
 
 ### Phase 1: functional improvements
 
@@ -43,8 +45,8 @@ migration rewrites `app_features` on top of the one before:
 | Simplified composer (1.3) | Staging | PR 310 | `composer_v2` (on) | | | Same limits and publish calls; topic chip inline; tools above the keyboard (check 112) |
 | Profile Posts and Reposts grids (1.5) | Staging | PR 310 | `profile_grid` (on) | | | 3 columns on phones, 2 with large text; Back keeps position; Saved stays private (check 112) |
 | Mentions: recording, alerts, suggestions in the simplified composer (1.4a) | Staging | PR 312 | `mentions` (off) | | Backfill, edits, cap ([MENTIONS.md](MENTIONS.md)); proposed defaults in use | One alert per person per item; never self or blocked; at most 10; no points (check 113, local test 940) |
-| Mentions: autocomplete in comments, replies, conversations and the older composer (1.4b, 1.4c) | Pushed | `claude/sp004-mentions-comments` | `mentions` | 1.4a | | Same suggestions and rules in every box; email addresses ignored; nothing while off |
-| Intermittent Add Your Take availability investigation | **Not started** | | | | | Root cause found and written up; fix behind tests; the button shows whenever the server allows a take |
+| Mentions: autocomplete in comments, replies, conversations and the older composer (1.4b, 1.4c) | Merged (PR 313, all seven checks green; no migration, so nothing to apply) | `claude/sp004-mentions-comments`, PR 313 | `mentions` | 1.4a | | Same suggestions and rules in every box; email addresses ignored; nothing while off |
+| Intermittent Add Your Take availability investigation | Pushed: confirmed defect fixed (a failed availability read never retried); open risks and missing data written up in [TAKES.md](TAKES.md) | `claude/sp004-takes` | `reactions` | | Staging reports (post, screen, time) if it still happens after the fix | Root cause found and written up; fix behind tests; the button shows whenever the server allows a take |
 
 ### Phase 2: visual redesign
 
@@ -57,7 +59,7 @@ founder-approved concepts first, which never blocks functional work.
 | Three-row cobalt header and scrolling (2.4) | Pushed | `claude/sp004-baseline` | 2.1 | Scrolling approved | Wordmark and all icons; strip folds on scroll down, returns on scroll up; Clique scrolls with the page |
 | Connection Points strip and My Clique band | Pushed (strip), Staging (band, PR 312) | `claude/sp004-baseline` | 2.4 | Desktop strip width (with desktop concept) | Same figure, Simulated label and sheet; Clique ring and unseen badge |
 | Editorial text posts (2.6) | Pushed | `claude/sp004-baseline` | 2.1 | | Format chosen only by length and first line break; never automatic emphasis |
-| Creator styling through Aa (2.7) | Pushed: storage, reading and display. Local: nothing else. **Not built: the Aa panel and live preview in the composer** | `claude/sp004-creator-styling` | 2.6, take switches migration | | Bold, cobalt, seafoam underline on chosen words; four backgrounds, each AA; left or centre; live preview; invalid styles show plain (check 116, local test 950) |
+| Creator styling through Aa (2.7) | Pushed: storage, reading, display, and the Aa panel with live preview in the simplified composer (marks follow edits; saved after publish; a refused save leaves the post plain) | `claude/sp004-creator-styling` | 2.6, take switches migration | | Bold, cobalt, seafoam underline on chosen words; four backgrounds, each AA; left or centre; live preview; invalid styles show plain (check 116, local test 950) |
 | Immersive photo posts (2.3) | Staging (first pass), refinements Pushed | PR 312, `claude/sp004-baseline` | 2.1 | | Edge to edge, byline on gradient, menu beside the name |
 | Immersive video posts | Not started | | 2.3 | Concept needed | Same treatment as photos; playback and completion counting unchanged |
 | Slide-up conversations | Not started | | 2.3, conversations | Concept needed | Comments open over the post; same threads, mutes and pins |
@@ -74,41 +76,47 @@ founder-approved concepts first, which never blocks functional work.
 | Redesigned Add Your Take screen (3.1) | Pushed | `claude/sp004-takes` | `take_v2` | | | Original playable and credited on top, "Your take" section, Publish take; the original's video counts no completion (tested) |
 | Direct camera and microphone access (3.2) | Pushed | `claude/sp004-takes` | `take_capture` | 3.1 | | Clear message when refused or no camera; file picker always left; camera released on stop, cancel or leaving |
 | Photo and video capture (3.2) | Pushed | `claude/sp004-takes` | `take_capture` | | | Recordings pass the existing type, size and length checks unchanged; stops at the length limit |
-| Live picture in picture reactions (3.2) | Pushed (preview only) | `claude/sp004-takes` | `take_capture` | | **D1** in [TAKES.md](TAKES.md): separate recording plus original by reference (recommended) or composited | Original plays in a corner while recording; never copied in |
-| Commentary before, after and alongside (3.3) | Prepared: rules and playback order (`takeSequence.ts`), no schema | `claude/sp004-takes` | `take_sequencing` | B3 approval | **D1 to D4** | Ten pieces at most; original always plays once and whole |
-| Interactive pause, comment and resume (3.3) | Prepared, as above | `claude/sp004-takes` | `take_sequencing` | B3 approval | **D1 to D4** | Pauses a second apart, inside the original |
-| Preview, retake and publishing | Partly: the recording shows in the composer's preview and can be removed and recorded again; **no single Retake button yet** | `claude/sp004-takes` | `take_capture` | 3.2 | | Preview before publishing; one-tap retake; publish through app_create_reaction unchanged |
+| Live picture in picture reactions (3.2, 3.3) | Pushed: while recording (3.2) and as a published piece alongside the original (3.3) | `claude/sp004-takes`, `claude/sp004-take-sequence` | `take_capture`, `take_sequencing` | | D1 approved (separate recording, original by reference) | Original plays in a corner while recording; viewers see the member's clip over the original; never copied in |
+| The five reaction modes: before, after, before and after, picture in picture, pause and comment (3.3) | Pushed: table, publish function, readers, clip links, editor, player, feed playback (check 117, local test 960, rollback 16/16) | `claude/sp004-take-sequence` | `take_sequencing` | 3.1, video posts on for clips | D1 to D4 approved | Up to 10 pieces; clips total 5 minutes; text pieces allowed; the creator's take setting applies; an intro never needs the original played first; plays as one video |
+| Interactive pause, comment and resume (3.3) | Pushed, as above | `claude/sp004-take-sequence` | `take_sequencing` | | | Original freezes at each chosen moment, the comment plays over it, it resumes from the same moment; pauses a second apart, inside the original |
+| Preview, retake and publishing | Pushed: whole-take preview, per piece retake (camera or file), text edit, move, delete; publish uploads clips through the existing pipeline and stores the take in one call, once per request id | `claude/sp004-takes`, `claude/sp004-take-sequence` | `take_capture`, `take_sequencing` | 3.2 | | Preview before publishing; one-tap retake; nothing published twice on retry; clips already uploaded are reused |
 
 ### Phase 4: testing and release
 
 | Item | Stage | Notes |
 | --- | --- | --- |
-| Automated regression testing | Ongoing | Full unit suite green on every branch (2049 tests on the styling branch); local SQL tests 940 and 950; rollback tests for every migration. Seven required CI checks run on each PR |
-| Staging deployment and database verification | Done for PRs 310 and 312 (checks 111 to 114 pass) | Next: 115 and 116 with the takes and styling PRs |
-| Real-device testing | **Not started** | Camera capture needs real phones (iOS Safari, Android Chrome). Until then, insufficient evidence, not passed |
+| Automated regression testing | Ongoing | Full unit suite green on every branch after each was brought up to date with staging (2267 baseline, 2284 takes, 2304 styling, 2323 sequence); local SQL tests 940, 950 and 960; rollback tests for every migration. Seven required CI checks run on each PR |
+| Staging deployment and database verification | Done for PRs 310 and 312 (checks 111 to 114 pass) | Next: 115, 116 and 117 with the takes, styling and sequence PRs |
+| Header jitter on Home (founder report, Dec 14; high priority before visual acceptance) | Pushed in the styling PR (116) | **Confirmed defect, fixed.** The points strip folded by changing the header's height, which moved the feed and the scroll position, which unfolded it again. Now it slides over a fixed space and needs a deliberate scroll. Hook tests (old loop and bottom bounce), an app test, and a Chromium check on phone, tablet and desktop: old code 56 toggles in 3 s near the bottom, new code none. Real phones still to check with the rest of real-device testing |
+| Real-device testing | **Not started** | Camera capture and sequence playback need real phones (iOS Safari, Android Chrome). Until then, insufficient evidence, not passed |
 | Visual acceptance against approved concepts | Screenshots for the baseline (private review page) | Remaining screens wait for concepts |
 | Founder acceptance | Not started | Per item, on Staging, switch by switch |
 | Production readiness and deployment | Not started | Needs founder approval; every SP-PRODUCT-004 migration is held from member Production |
 
 ### Reconciliation with the v1.1 scope and later approvals
 
-- **Missing, not started:** the intermittent Add Your Take availability investigation; immersive video and slide-up
-  conversations; screens needing concepts (Discover, Create, profiles, My Split, Connection Points, My Clique,
-  authentication, onboarding and welcome tour, Notifications, Settings, Help, desktop, tablet, dark mode); real
-  device testing; the composer's Aa panel; a one-tap Retake.
-- **Waiting on founder decisions:** mentions (backfill, edits, cap); takes D1 to D4; approval of the remaining
-  screen concepts.
+- **Backlog (non-critical):** on desktop the unfolded strip sits over the top of the left rail's first item, as the
+  taller header did before the fix; a rail that follows the strip would be tidier.
+- **Missing, not started:** immersive video and slide-up conversations; screens needing concepts (Discover, Create,
+  profiles, My Split, Connection Points, My Clique, authentication, onboarding and welcome tour, Notifications,
+  Settings, Help, desktop, tablet, dark mode); real device testing.
+- **Potential risks (not defects):** a clip-heavy take uses the existing video limits (15 video uploads and 5 video
+  posts a day), so a member can publish about one full ten-clip take a day; moderators reviewing a reported take see
+  its caption and original, but the report snapshot does not yet include its clips (a hidden take keeps them as
+  evidence); sharing a comment as a take stays a quick take (no sequence).
+- **Waiting on founder decisions:** mentions (backfill, edits, cap); approval of the remaining screen concepts.
+  Takes D1 to D4 are approved.
 - **Nothing in the original scope has been dropped.** Creator styling, the three-row header, the folding strip and
   the takes switches are approved additions and are tracked above.
 
 ### Critical path
 
-1. Open the staging PRs in merge order (mentions-comments, baseline, takes), merging each when its checks pass, with
-   the Staging database run for the takes migration.
-2. Build the Aa composer panel, then open the creator styling PR (migration 116).
-3. Founder decisions D1 to D4, then the 3.3 table and sequencing screens.
-4. Concepts for the remaining screens, founder approval, then build. This is the longest stretch.
-5. Real-device testing of capture on Staging; founder acceptance switch by switch; Production approval.
+1. Staging PRs in merge order, each merged when its checks pass, with the Staging database run after each
+   migration: mentions-comments (merged, 313), baseline (314), then takes (115), styling (116), sequence (117).
+   All four remaining branches are rebuilt on the current staging and pushed.
+2. Real-device testing of capture and sequence playback on Staging (phones), then founder acceptance of takes.
+3. Concepts for the remaining screens, founder approval, then build. This is the longest stretch.
+4. Founder acceptance switch by switch; Production approval.
 
 ## Phase 1: core experience
 

@@ -36,6 +36,7 @@ import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, 
 import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
+import { TakeSequenceEditor } from './takeSequenceEditor'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
@@ -742,6 +743,8 @@ export function ComposePage() {
   const forget = useForgetReaction()
   // SP-PRODUCT-003 Package D: ?comment=<id> as well shares that comment of the post as the take.
   const shared = useSharedComment(take.id)
+  const api = useAppApi()
+  const [takeKind, setTakeKind] = useState<'quick' | 'sequence'>('quick')
   if (take.id && (take.loading || take.refusal || !take.original || shared.loading || (shared.id && !shared.comment))) {
     return (
       <Card className="p-4 sm:p-5" data-testid="take-unavailable">
@@ -763,6 +766,18 @@ export function ComposePage() {
   const reactionComment = reactionTo && shared.comment ? shared.comment.id : undefined
   // SP-PRODUCT-004 3.1 (take_v2): the original playable at the top, then the member's take in its own section.
   const takeV2 = Boolean(reactionTo) && createFeatures?.takeV2 === true
+  // SP-PRODUCT-004 3.3 (take_sequencing): a take can also be a sequence of pieces around the original (not for a shared
+  // comment, which keeps its own one-step take).
+  const sequencing = Boolean(reactionTo) && !reactionComment && createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined
+  function takeLive(id: string) {
+    if (reactionTo) forget(reactionTo)
+    // SP-PRODUCT-004: from an in-feed take, back to where the member started (the source keeps its place),
+    // with their take one tap away in Home.
+    const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
+    if (canGoBack) navigate(-1)
+    else navigate('/app', { replace: true })
+    toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View your take in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+  }
   return (
     <>
       {/* Approved design (SP-DESIGN-002): one full-screen composer, Post at the top right. */}
@@ -787,6 +802,29 @@ export function ComposePage() {
             Your take
           </h2>
         )}
+        {sequencing && (
+          <div role="tablist" aria-label="Kind of take" className="mb-3 flex gap-2" data-testid="take-kind">
+            {(['quick', 'sequence'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={takeKind === k}
+                onClick={() => setTakeKind(k)}
+                className={clsx(
+                  'inline-flex min-h-11 items-center rounded-full px-3.5 text-meta font-semibold',
+                  takeKind === k ? 'bg-brand-600 text-white' : 'border border-hairline text-ink-700',
+                )}
+                data-testid={`take-kind-${k}`}
+              >
+                {k === 'quick' ? 'Quick take' : 'Sequenced take'}
+              </button>
+            ))}
+          </div>
+        )}
+        {sequencing && takeKind === 'sequence' && take.original ? (
+          <TakeSequenceEditor original={take.original} videos={videos} onLive={takeLive} />
+        ) : (
         <PostComposer
           variant="full"
           label={reactionTo ? 'Write your take' : 'Write a post'}
@@ -802,13 +840,7 @@ export function ComposePage() {
           background={{
             onLive: (id) => {
               if (reactionTo) {
-                forget(reactionTo)
-                // SP-PRODUCT-004: from an in-feed take, back to where the member started (the source keeps its place),
-                // with their take one tap away in Home.
-                const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
-                if (canGoBack) navigate(-1)
-                else navigate('/app', { replace: true })
-                toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View your take in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+                takeLive(id)
                 return
               }
               // Home replaces the composer in history, so Back never reopens it. SP-PRODUCT-004: Home opens with the new
@@ -818,6 +850,7 @@ export function ComposePage() {
             },
           }}
         />
+        )}
       </Card>
       {!universal && (
         <p className="mt-3 px-1 text-meta text-ink-600">

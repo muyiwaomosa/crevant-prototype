@@ -88,7 +88,9 @@ begin
                             -- SP-UX-002 v1.3 Community Champions (20270126500000), once applied: the opt-in, closed like the rest
                             'champion_preferences',
                             -- SP-PRODUCT-004 2.7 (20270128200000), once applied: creator styling of text posts
-                            'post_styles')
+                            'post_styles',
+                            -- SP-PRODUCT-004 D1 to D4 (20270128300000), once applied: the clips of a sequenced take
+                            'take_segments')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -287,6 +289,8 @@ declare
   sp004_mentions text[] := array['app_mention_suggestions'];
   -- SP-PRODUCT-004 2.7 (20270128200000, held from member Production): saving and reading text post styles (checked in 116 and 950).
   sp004_styling text[] := array['app_post_styles', 'app_set_post_style'];
+  -- SP-PRODUCT-004 D1 to D4 (20270128300000, held from member Production): publishing and reading sequenced takes (checked in 117 and 960).
+  sp004_sequence text[] := array['app_create_sequenced_reaction', 'app_take_segment_videos', 'app_take_segments'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -477,6 +481,9 @@ begin
   end if;
   if to_regprocedure('public.app_set_post_style(uuid, jsonb)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_styling) x);
+  end if;
+  if to_regprocedure('public.app_create_sequenced_reaction(uuid, text, uuid, jsonb)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_sequence) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

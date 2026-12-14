@@ -697,6 +697,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Creator styling for text posts',
     body: "An Aa button in the composer lets creators style a text post: bold, cobalt or seafoam-underlined words they choose, one of four backgrounds (white, soft seafoam, pale cobalt, midnight blue) and left or centred text, with a live preview. Nothing is emphasised automatically. Styling is stored as a small checked description, never markup. Publishing is unchanged and nothing earns. Off: every post shows as plain text.",
   },
+  take_sequencing: {
+    title: 'Sequenced takes',
+    body: "On the take screen members arrange up to ten pieces around the original: their own recorded clips or short lines of text, before it, after it, alongside it in a small window, or at moments where the original pauses for their comment and then carries on. Viewers see it play as one video. Every clip goes through the usual video checks and limits, the original is never copied, the creator's take setting applies, and nothing earns. Off: takes show as ordinary takes.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

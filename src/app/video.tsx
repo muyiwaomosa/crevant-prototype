@@ -100,6 +100,17 @@ export function useVideoStatus(): VideoStatus | null {
   return useContext(Ctx).status
 }
 
+/** A post's signed video links from the shared cache (null until they arrive, or when it has none). Plays nothing. */
+export function useVideoLinks(id: string | null): VideoLinks | null {
+  const ctx = useContext(Ctx)
+  useEffect(() => {
+    if (id) ctx.request(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
+  const entry = id ? ctx.get(id) : undefined
+  return entry?.state === 'ok' ? entry.links : null
+}
+
 // ---------------------------------------------------------------------------
 // A post's video.
 

@@ -3473,6 +3473,97 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-capture')).toBeNull()
   })
 
+  it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take is built from pieces, edited, previewed and published in one step; off, the take screen is as before', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true })
+    const publish = vi.fn(async () => 'take-1')
+    api.createSequencedReaction = publish
+    renderApp(`/app/new?take=${id}`, api)
+    // A quick take stays the default; the sequence is one tap away.
+    expect((await screen.findByTestId('take-kind-quick')).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByTestId('take-kind-sequence'))
+    expect(await screen.findByTestId('sequence-editor')).toBeTruthy()
+    // A text original: pauses and picture in picture need a video.
+    expect((screen.getByTestId('seq-mode-interactive') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('seq-mode-alongside') as HTMLButtonElement).disabled).toBe(true)
+    const write = (placement: string, text: string) => {
+      fireEvent.click(screen.getByTestId(`seq-write-${placement}`))
+      fireEvent.change(screen.getByTestId('seq-writing-text'), { target: { value: text } })
+      fireEvent.click(screen.getByTestId('seq-writing-save'))
+    }
+    // Before and after.
+    fireEvent.click(screen.getByTestId('seq-mode-both'))
+    write('before', 'First')
+    write('after', 'Last')
+    write('before', 'Second intro')
+    const texts = () => screen.getAllByTestId('seq-piece-text').map((e) => e.textContent)
+    expect(texts()).toEqual(['First', 'Second intro', 'Last'])
+    // Move the second intro first, edit the other, then delete the moved one.
+    fireEvent.click(within(screen.getAllByTestId('seq-piece')[1]).getByTestId('seq-piece-up'))
+    expect(texts()).toEqual(['Second intro', 'First', 'Last'])
+    fireEvent.click(within(screen.getAllByTestId('seq-piece')[1]).getByTestId('seq-piece-edit'))
+    fireEvent.change(screen.getByTestId('seq-writing-text'), { target: { value: 'First words' } })
+    fireEvent.click(screen.getByTestId('seq-writing-save'))
+    fireEvent.click(within(screen.getAllByTestId('seq-piece')[0]).getByTestId('seq-piece-delete'))
+    expect(texts()).toEqual(['First words', 'Last'])
+    // The whole take, as viewers will see it.
+    fireEvent.click(screen.getByTestId('seq-preview-open'))
+    expect(within(screen.getByTestId('seq-preview')).getByTestId('sequence-player').dataset.step).toBe('before')
+    // Publish needs words about the take, then sends the pieces in playback order in one call.
+    expect((screen.getByTestId('seq-publish') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
+    fireEvent.click(screen.getByTestId('seq-publish'))
+    await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
+    const [original, body, requestId, pieces] = publish.mock.calls[0] as unknown as [string, string, string, unknown]
+    expect([original, body, typeof requestId]).toEqual([id, 'My sequenced take', 'string'])
+    expect(pieces).toEqual([{ placement: 'before', text: 'First words' }, { placement: 'after', text: 'Last' }])
+    cleanup()
+    // Off: no choice of kind, the usual composer.
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: false })
+    renderApp(`/app/new?take=${id}`, api)
+    await screen.findByTestId('take-yours-heading')
+    expect(screen.queryByTestId('take-kind')).toBeNull()
+    expect(screen.queryByTestId('sequence-editor')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take in the feed offers Play take, signs its clips only when played, and plays as one sequence; off, it is an ordinary take', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'My take on it')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: null } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: [
+      { position: 1, placement: 'before', atMs: null, text: null, clip: true, durationMs: 3000 },
+      { position: 2, placement: 'after', atMs: null, text: 'That is my take.', clip: false, durationMs: null },
+    ] } : {})
+    const links = vi.fn(async () => ({ [`${takeId}:1`]: { src: 'https://x.test/clip.mp4', poster: null } }))
+    f.api.takeClipLinks = links
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('sequenced-take')
+    expect(card.textContent).toContain('2 parts')
+    expect(links).not.toHaveBeenCalled()
+    fireEvent.click(within(card).getByTestId('sequenced-take-play'))
+    await waitFor(() => expect(links).toHaveBeenCalledWith([takeId]))
+    const player = await screen.findByTestId('sequence-player')
+    expect(player.dataset.step).toBe('before')
+    expect(within(player).getByTestId('sequence-piece-clip').getAttribute('src')).toBe('https://x.test/clip.mp4')
+    cleanup()
+    clearLoadCache()
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: false })
+    renderApp('/app', f.api)
+    await screen.findByTestId('reaction-original')
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 (design_v2 on): the points strip folds without touching the layout: the wordmark row stays put, its room is kept, and a still feed never toggles it', async () => {
     const { api } = fakeApi()
     const features = api.features.bind(api)
