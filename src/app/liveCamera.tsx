@@ -64,6 +64,22 @@ export function cameraProblemOf(e: unknown): CameraProblem {
   return 'failed'
 }
 
+/** 'denied' or 'mic_denied' when the browser says the member refused the camera or the microphone; null when unknown. */
+export async function refusedPermission(k: CameraKind): Promise<CameraProblem | null> {
+  const perms = typeof navigator !== 'undefined' ? navigator.permissions : undefined
+  if (!perms?.query) return null
+  const state = async (name: string) => {
+    try {
+      return (await perms.query({ name } as unknown as PermissionDescriptor)).state
+    } catch {
+      return null
+    }
+  }
+  if ((await state('camera')) === 'denied') return 'denied'
+  if (k === 'video' && (await state('microphone')) === 'denied') return 'mic_denied'
+  return null
+}
+
 function stopAll(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop())
 }
@@ -176,6 +192,8 @@ export function LiveCamera({
           // The camera itself is refused.
         }
       }
+      // Some browsers and in-app views report a refusal vaguely: ask the permission itself before saying anything.
+      if (p === 'failed' || p === 'no_camera') p = (await refusedPermission(k)) ?? p
       return fail(p)
     }
     if (mine !== attempt.current) return stopAll(s)
@@ -350,7 +368,7 @@ export function LiveCamera({
           </div>
         )}
         {recording && (
-          <p className="absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-ink-900/70 px-2.5 py-1 text-caption font-semibold tabular-nums text-paper" aria-live="polite" data-testid="capture-timer">
+          <p className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-ink-900/70 px-2.5 py-1 text-caption font-semibold tabular-nums text-paper" aria-live="polite" data-testid="capture-timer">
             <Circle className="size-2.5 fill-danger text-danger" aria-hidden="true" /> {clock(seconds)} / {clock(MAX_SECONDS)}
           </p>
         )}

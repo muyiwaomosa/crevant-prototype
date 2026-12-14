@@ -138,6 +138,23 @@ describe('LiveCamera', () => {
     expect((await screen.findByTestId('capture-problem')).dataset.problem).toBe('no_recording')
   })
 
+  it('a vaguely reported refusal is still explained as a refusal (the browser is asked for the permission state)', async () => {
+    getUserMedia.mockRejectedValue(Object.assign(new Error('Not supported'), { name: 'NotSupportedError' }))
+    const query = vi.fn(async ({ name }: { name: string }) => ({ state: name === 'camera' ? 'denied' : 'prompt' }))
+    Object.defineProperty(navigator, 'permissions', { value: { query }, configurable: true })
+    camera()
+    expect((await screen.findByTestId('capture-problem')).dataset.problem).toBe('denied')
+    cleanup()
+    query.mockImplementation(async ({ name }: { name: string }) => ({ state: name === 'microphone' ? 'denied' : 'granted' }))
+    camera({ startKind: 'video' })
+    expect((await screen.findByTestId('capture-problem')).dataset.problem).toBe('mic_denied')
+    cleanup()
+    query.mockImplementation(async () => ({ state: 'prompt' }))
+    camera()
+    expect((await screen.findByTestId('capture-problem')).dataset.problem).toBe('failed')
+    Object.defineProperty(navigator, 'permissions', { value: undefined, configurable: true })
+  })
+
   it('Cancel releases the camera and closes; Discard after a recording hands nothing over', async () => {
     const onFile = vi.fn()
     const onClose = vi.fn()
