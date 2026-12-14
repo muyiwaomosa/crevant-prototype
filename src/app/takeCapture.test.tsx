@@ -2,7 +2,7 @@
 // SP-PRODUCT-004 3.2 (take_capture). Real cameras can't run in CI: these use a fake stream and recorder, so they prove
 // the logic (permissions, formats, hand-off to the composer, releasing the camera), not real device behaviour.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactionOriginal } from './api'
 import { TakeCapture, recordingType } from './takeCapture'
 
@@ -79,53 +79,66 @@ describe('SP-PRODUCT-004 3.2: recording format', () => {
 })
 
 describe('SP-PRODUCT-004 3.2: recording a take', () => {
-  it('records a video, hands the composer an ordinary file, and releases the camera', async () => {
+  it('records a video with sound from the front camera, shows it for review, and hands the composer an ordinary file only on Use', async () => {
     const onFile = vi.fn()
     render(<TakeCapture original={original} photos videos onFile={onFile} />)
     fireEvent.click(screen.getByTestId('capture-open-video'))
-    await screen.findByTestId('capture-preview')
-    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: 'user' }, audio: true })
-    fireEvent.click(screen.getByTestId('capture-start'))
+    fireEvent.click(await screen.findByTestId('capture-start'))
+    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: true })
+    expect(screen.getByTestId('live-camera').dataset.facing).toBe('user')
     expect(FakeRecorder.last?.options.mimeType).toBe('video/webm;codecs=vp9,opus')
-    expect(await screen.findByTestId('capture-timer')).toBeTruthy()
+    expect((await screen.findByTestId('capture-timer')).textContent).toContain('/ 5:00')
     fireEvent.click(screen.getByTestId('capture-stop'))
-    await waitFor(() => expect(onFile).toHaveBeenCalledTimes(1))
+    // Review first: nothing handed over, and the camera already released.
+    expect(await screen.findByTestId('capture-review-video')).toBeTruthy()
+    expect(onFile).not.toHaveBeenCalled()
+    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+    fireEvent.click(screen.getByTestId('capture-use'))
+    expect(onFile).toHaveBeenCalledTimes(1)
     const file = onFile.mock.calls[0][0] as File
     expect(file.name).toBe('take-video.webm')
     expect(file.type).toBe('video/webm')
-    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
-    // Back to the two buttons, ready for another go if the member removes it.
+    expect(onFile.mock.calls[0][1]?.durationMs).toBeGreaterThan(0)
+    // Back to the two buttons.
     expect(screen.getByTestId('capture-open-video')).toBeTruthy()
   })
 
-  it('takes a photo as a JPEG without asking for the microphone', async () => {
+  it('takes a photo as a JPEG without asking for the microphone; Retake reopens the camera and hands nothing over', async () => {
     const onFile = vi.fn()
     const draw = vi.fn()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: draw } as unknown as CanvasRenderingContext2D)
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob(['jpeg'], { type: 'image/jpeg' })))
     render(<TakeCapture original={original} photos videos onFile={onFile} />)
     fireEvent.click(screen.getByTestId('capture-open-photo'))
-    await screen.findByTestId('capture-preview')
-    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: 'user' }, audio: false })
-    fireEvent.click(screen.getByTestId('capture-snap'))
-    await waitFor(() => expect(onFile).toHaveBeenCalledTimes(1))
+    fireEvent.click(await screen.findByTestId('capture-snap'))
+    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false })
+    expect(await screen.findByTestId('capture-review-photo')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('capture-retake'))
+    fireEvent.click(await screen.findByTestId('capture-snap'))
+    expect(getUserMedia).toHaveBeenCalledTimes(2)
+    expect(onFile).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('capture-use'))
     expect((onFile.mock.calls[0][0] as File).type).toBe('image/jpeg')
     expect(draw).toHaveBeenCalled()
     expect(stream.tracks.every((t) => t.stopped)).toBe(true)
   })
 
-  it('says plainly when camera access is refused or there is no camera, and offers a file instead', async () => {
+  it('says plainly when camera access is refused or there is no camera, and never opens the library itself', async () => {
     getUserMedia.mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    getUserMedia.mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click')
     render(<TakeCapture original={original} photos videos onFile={vi.fn()} />)
     fireEvent.click(screen.getByTestId('capture-open-video'))
     const p = await screen.findByTestId('capture-problem')
     expect(p.dataset.problem).toBe('denied')
-    expect(p.textContent).toContain('choose a file instead')
+    expect(p.textContent).toContain('choose it from your library instead')
+    expect(click).not.toHaveBeenCalled()
     cleanup()
     Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
     render(<TakeCapture original={original} photos videos onFile={vi.fn()} />)
     fireEvent.click(screen.getByTestId('capture-open-photo'))
     expect((await screen.findByTestId('capture-problem')).dataset.problem).toBe('no_camera')
+    expect(click).not.toHaveBeenCalled()
   })
 
   it('cancelling releases the camera and hands nothing over; with no media allowed, nothing is offered', async () => {
@@ -133,8 +146,7 @@ describe('SP-PRODUCT-004 3.2: recording a take', () => {
     render(<TakeCapture original={original} photos={false} videos onFile={onFile} />)
     expect(screen.queryByTestId('capture-open-photo')).toBeNull()
     fireEvent.click(screen.getByTestId('capture-open-video'))
-    await screen.findByTestId('capture-preview')
-    fireEvent.click(screen.getByTestId('capture-start'))
+    fireEvent.click(await screen.findByTestId('capture-start'))
     fireEvent.click(screen.getByTestId('capture-cancel'))
     expect(onFile).not.toHaveBeenCalled()
     expect(stream.tracks.every((t) => t.stopped)).toBe(true)

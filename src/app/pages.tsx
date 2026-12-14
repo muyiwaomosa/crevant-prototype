@@ -231,6 +231,9 @@ export function FeedPage() {
       <h1 className="sr-only">Home</h1>
       {/* SP-PRODUCT-004 Phase 2 (design_v2): the Clique band continues the header, so it comes first. */}
       {v2 && <CliqueRow />}
+      {/* Founder decision (Dec 14): with design_v2 the original standalone Connection Points card comes back, right
+          below My Clique (the header strip and its folding are gone). Same card, figure, disclosure and sheet. */}
+      {v2 && <ConnectionScoreChip />}
       {/* SP-ACT-001 R2.8: one line, the first time the member comes back on a later day. */}
       <WelcomeBackLine />
       <GovernanceBanner />
@@ -238,8 +241,7 @@ export function FeedPage() {
       {/* Official items (20261225000000): their own labelled space, never mixed into the feed below. */}
       <OfficialSlot />
       {!v2 && <CliqueRow />}
-      {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. With
-          design_v2 it is the pill in the header instead (the same figure and sheet). */}
+      {/* UX-09: the member's own progression, one compact chip above the feed; it never reorders the feed. */}
       {!v2 && <ConnectionScoreChip />}
       <HomeOnboarding />
       <HomeFeed withAd />

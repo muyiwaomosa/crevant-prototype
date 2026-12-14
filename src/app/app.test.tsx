@@ -3364,6 +3364,46 @@ describe('feed and posting', () => {
     window.sessionStorage.clear()
   })
 
+  it('SP-PRODUCT-004 (founder decision Dec 14): Camera opens the live camera (rear for a post, front for a take) and never a file picker; Library alone opens existing media', async () => {
+    window.sessionStorage.clear()
+    const track = { stop: vi.fn() }
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }))
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [] }, configurable: true })
+    HTMLMediaElement.prototype.play = vi.fn(async () => undefined) as unknown as HTMLMediaElement['play']
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true })
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      renderApp('/app/new', api)
+      await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      expect(screen.queryByTestId('camera-input')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Camera' }))
+      const cam = await screen.findByTestId('live-camera')
+      expect(cam.dataset.facing).toBe('environment')
+      await waitFor(() => expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false }))
+      expect(picks).not.toHaveBeenCalled()
+      // Library is the explicit way to existing media: it closes the camera and opens the picker.
+      fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+      expect(picks).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('live-camera')).toBeNull()
+      expect(track.stop).toHaveBeenCalled()
+      cleanup()
+      // Add Your Take: the same camera, front first.
+      const id = seedPost('c1', 'The original thought')
+      renderApp(`/app/new?take=${id}`, api)
+      await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      fireEvent.click(screen.getByRole('button', { name: 'Camera' }))
+      expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
+      await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
+      expect(picks).toHaveBeenCalledTimes(1)
+    } finally {
+      picks.mockRestore()
+      Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+    }
+  })
+
   it('SP-PRODUCT-004 (composer_v2 on): the simplified composer publishes through the same path, with Camera, Library, @ and Publish in one bar', async () => {
     window.sessionStorage.clear()
     const { api } = fakeApi('me', { photos: true })
@@ -3562,45 +3602,6 @@ describe('feed and posting', () => {
     renderApp('/app', f.api)
     await screen.findByTestId('reaction-original')
     expect(screen.queryByTestId('sequenced-take')).toBeNull()
-  })
-
-  it('SP-PRODUCT-004 (design_v2 on): the points strip folds without touching the layout: the wordmark row stays put, its room is kept, and a still feed never toggles it', async () => {
-    const { api } = fakeApi()
-    const features = api.features.bind(api)
-    api.features = async () => ({ ...(await features())!, designV2: true })
-    renderApp('/app', api)
-    const fold = await screen.findByTestId('points-strip-fold')
-    const header = screen.getByTestId('member-header')
-    // The strip hangs below the header in its own clipping box, and slides with a transform, never a height change.
-    const clip = screen.getByTestId('points-strip-clip')
-    expect(clip.className).toContain('absolute')
-    expect(clip.className).toContain('top-full')
-    expect(fold.className).not.toMatch(/grid-rows|h-0|max-h/)
-    expect(header.contains(screen.getByTestId('member-brand'))).toBe(true)
-    expect(fold.contains(screen.getByTestId('member-brand'))).toBe(false)
-    // Its room at the top of Home is a separate, fixed spacer outside the header.
-    const space = screen.getByTestId('points-strip-space')
-    expect(header.contains(space)).toBe(false)
-    const roomBefore = space.style.height
-    const scroll = (y: number) => {
-      Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
-      fireEvent.scroll(window)
-    }
-    scroll(400)
-    await waitFor(() => expect(fold.dataset.folded).toBe('true'))
-    expect(fold.className).toContain('-translate-y-full')
-    expect(fold.hasAttribute('inert')).toBe(true)
-    expect(space.style.height).toBe(roomBefore)
-    // A still feed (the browser's own small adjustments) never brings it back.
-    let toggles = 0
-    const seen = new MutationObserver(() => toggles++)
-    seen.observe(fold, { attributes: true, attributeFilter: ['data-folded'] })
-    for (let i = 0; i < 30; i++) scroll(400 + (i % 2 ? 6 : -6))
-    await new Promise((r) => setTimeout(r, 0))
-    seen.disconnect()
-    expect(toggles).toBe(0)
-    expect(fold.dataset.folded).toBe('true')
-    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
   })
 
   it('SP-PRODUCT-004 2.7 (creator_styling on): a text post shows its creator\'s background, alignment and chosen emphasis; anything invalid, or the switch off, shows it as before', async () => {
@@ -10390,6 +10391,36 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     act(async () => {
       await new Promise((r) => setTimeout(r, 40))
     })
+
+  it('SP-PRODUCT-004 (design_v2 on, founder decision Dec 14): the original Connection Points card sits right below My Clique, with its figure, progress and sheet; the header carries no points and nothing folds', async () => {
+    const f = fakeApi()
+    live(f)
+    f.follows.add(f.key('me', 'c1'))
+    f.clique.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'First')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('connection-card')
+    const band = await screen.findByTestId('clique-row')
+    const header = screen.getByTestId('member-header')
+    // Nothing about points in the header, and no strip or fold anywhere.
+    expect(header.contains(card)).toBe(false)
+    expect(within(header).queryByTestId('score-chip')).toBeNull()
+    expect(screen.queryByTestId('points-strip-fold')).toBeNull()
+    expect(screen.queryByTestId('points-strip-space')).toBeNull()
+    // Right below My Clique and above the feed.
+    expect(band.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const posts = await screen.findAllByTestId('post')
+    expect(card.compareDocumentPosition(posts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The same card as before design_v2: figure, level, progress, and the details sheet.
+    const chip = within(card).getByTestId('score-chip')
+    expect(chip.dataset.variant).not.toBe('strip')
+    expect(within(chip).getByTestId('connection-score').textContent).toBe('1,234')
+    expect(within(chip).getByRole('progressbar', { name: 'Progress to Influencer' })).toBeTruthy()
+    fireEvent.click(chip)
+    expect(await screen.findByTestId('connection-card-body')).toBeTruthy()
+  })
 
   it('Home shows the Connection Score chip above the feed (UX-09): score, level, one labelled seam and points today; tapping opens the details and My Split', async () => {
     const f = fakeApi()
