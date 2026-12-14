@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_PIECES, MAX_TOTAL_CLIP_MS, TEXT_SHOW_MS, playbackSteps, sequenceProblems, type Piece } from './takeSequence'
+import { MAX_PIECES, MAX_TOTAL_CLIP_MS, MODES, TEXT_SHOW_MS, inPlaybackOrder, playbackSteps, sequenceProblems, type Piece, type Placement } from './takeSequence'
 
 const clip = (ms: number) => ({ uploadId: 'u', durationMs: ms })
 
@@ -72,5 +72,23 @@ describe('SP-PRODUCT-004 3.3 preparation: playback order', () => {
     ])
     const covered = steps.filter((s) => s.kind === 'original').reduce((t, s) => t + (s.kind === 'original' ? s.toMs - s.fromMs : 0), 0)
     expect(covered).toBe(10000)
+  })
+})
+
+describe('modes and playback order', () => {
+  it('offers five modes, two of which need a video original', () => {
+    expect(MODES.map((m) => m.id)).toEqual(['before', 'after', 'both', 'alongside', 'interactive'])
+    expect(MODES.filter((m) => m.needsVideo).map((m) => m.id)).toEqual(['alongside', 'interactive'])
+  })
+  it('orders pieces before, then by moment, then after, keeping the member\'s order within each', () => {
+    const order = inPlaybackOrder([
+      { placement: 'after', n: 1 },
+      { placement: 'pause', atMs: 9000, n: 2 },
+      { placement: 'before', n: 3 },
+      { placement: 'alongside', atMs: 2000, n: 4 },
+      { placement: 'before', n: 5 },
+      { placement: 'after', n: 6 },
+    ] as Array<{ placement: Placement; atMs?: number; n: number }>)
+    expect(order.map((p) => p.n)).toEqual([3, 5, 4, 2, 1, 6])
   })
 })

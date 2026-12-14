@@ -2437,6 +2437,12 @@ const MESSAGES: Record<string, string> = {
   video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
   video_too_long: 'That video is longer than five minutes. Please trim it and try again.',
   video_limit: 'You can post 5 videos a day. Please try again tomorrow.',
+  // SP-PRODUCT-004 3.3 (sequenced takes).
+  invalid_segments: "Something in your sequence isn't right. Check each piece and try again.",
+  segment_text_invalid: 'Each line of text needs words, up to 280 characters.',
+  segment_point_outside: 'A moment you chose is past the end of the original.',
+  pauses_too_close: 'Leave at least a second between pauses.',
+  segments_too_long: 'Your clips together can run up to 5 minutes.',
   video_quota: "You've used your 1 GB of video. Delete an older video post to add a new one.",
   video_codec: "That video couldn't be used. Please choose another one.",
   video_dimensions: "That video couldn't be used. Please choose another one.",

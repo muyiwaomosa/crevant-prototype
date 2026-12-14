@@ -107,3 +107,26 @@ export function playbackSteps(pieces: Piece[], originalMs: number): Step[] {
   for (const { p, index } of indexed) if (p.placement === 'after') steps.push({ kind: 'piece', index, ms: pieceMs(p) })
   return steps
 }
+
+/**
+ * The five ways to react (approved with D1 to D4). A mode only decides which pieces the editor offers to add; pieces
+ * already added stay whatever the mode, so a member can mix them freely.
+ */
+export type ReactionMode = 'before' | 'after' | 'both' | 'alongside' | 'interactive'
+export const MODES: Array<{ id: ReactionMode; label: string; hint: string; placements: Placement[]; needsVideo: boolean }> = [
+  { id: 'before', label: 'Before', hint: 'Your intro, then the original.', placements: ['before'], needsVideo: false },
+  { id: 'after', label: 'After', hint: 'The original, then your closing.', placements: ['after'], needsVideo: false },
+  { id: 'both', label: 'Before and after', hint: 'An intro and a closing around the original.', placements: ['before', 'after'], needsVideo: false },
+  { id: 'alongside', label: 'Picture in picture', hint: 'You, in a small window, while the original plays.', placements: ['alongside'], needsVideo: true },
+  { id: 'interactive', label: 'Pause and comment', hint: 'The original pauses where you choose, you comment, and it carries on.', placements: ['pause'], needsVideo: true },
+]
+
+/** The order pieces play in, which is also the order they are published in: before, moments in time, after. */
+export function inPlaybackOrder<T extends { placement: Placement; atMs?: number }>(pieces: T[]): T[] {
+  const pointed = pieces.filter((p) => p.placement === 'alongside' || p.placement === 'pause')
+  return [
+    ...pieces.filter((p) => p.placement === 'before'),
+    ...pointed.map((p, i) => ({ p, i })).sort((a, b) => (a.p.atMs ?? 0) - (b.p.atMs ?? 0) || a.i - b.i).map((x) => x.p),
+    ...pieces.filter((p) => p.placement === 'after'),
+  ]
+}

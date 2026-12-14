@@ -60,12 +60,18 @@ export function TakeCapture({
   videos,
   onFile,
   disabled = false,
+  showOriginal = true,
+  videoLabel = 'Record video',
 }: {
   original: ReactionOriginal
   photos: boolean
   videos: boolean
-  onFile: (file: File) => void
+  /** The recording, and for a video how long it ran (measured here; the server measures the stored file again). */
+  onFile: (file: File, meta?: { durationMs: number }) => void
   disabled?: boolean
+  /** SP-PRODUCT-004 3.3: false for a piece recorded before the original, so the original never has to play first. */
+  showOriginal?: boolean
+  videoLabel?: string
 }) {
   const [kind, setKind] = useState<Kind | null>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
@@ -75,6 +81,7 @@ export function TakeCapture({
   const preview = useRef<HTMLVideoElement>(null)
   const recorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
+  const recordStart = useRef(0)
   const live = useRef<MediaStream | null>(null)
   live.current = stream
 
@@ -156,7 +163,7 @@ export function TakeCapture({
         const blob = new Blob(chunks.current, { type: type.mime.split(';')[0] })
         chunks.current = []
         close()
-        if (blob.size > 0) onFile(new File([blob], `take-video.${type.ext}`, { type: blob.type }))
+        if (blob.size > 0) onFile(new File([blob], `take-video.${type.ext}`, { type: blob.type }), { durationMs: Math.max(1, Date.now() - recordStart.current) })
         else setProblem('failed')
       }
       r.onerror = () => {
@@ -164,6 +171,7 @@ export function TakeCapture({
         setProblem('failed')
       }
       recorder.current = r
+      recordStart.current = Date.now()
       r.start(1000)
       setSeconds(0)
       setRecording(true)
@@ -186,7 +194,7 @@ export function TakeCapture({
           )}
           {videos && (
             <button type="button" disabled={disabled} onClick={() => void open('video')} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="capture-open-video">
-              <Video className="size-4" aria-hidden="true" /> Record video
+              <Video className="size-4" aria-hidden="true" /> {videoLabel}
             </button>
           )}
         </div>
@@ -203,7 +211,7 @@ export function TakeCapture({
     <section className="grid gap-2" aria-label={kind === 'photo' ? 'Record a photo' : 'Record a video'} data-testid="take-capture" data-capturing={kind ?? undefined}>
       <div className="relative overflow-hidden rounded-media bg-ink-900">
         <video ref={preview} muted playsInline autoPlay className="block aspect-[4/5] max-h-[60vh] w-full -scale-x-100 object-cover" data-testid="capture-preview" />
-        {original.media && (
+        {showOriginal && original.media && (
           <div
             className="absolute right-2 top-2 w-[34%] overflow-hidden rounded-xl border-2 border-paper shadow-lg"
             aria-label={`Original by ${original.author.displayName}, playing while you record`}
