@@ -3473,6 +3473,45 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-capture')).toBeNull()
   })
 
+  it('SP-PRODUCT-004 (design_v2 on): the points strip folds without touching the layout: the wordmark row stays put, its room is kept, and a still feed never toggles it', async () => {
+    const { api } = fakeApi()
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, designV2: true })
+    renderApp('/app', api)
+    const fold = await screen.findByTestId('points-strip-fold')
+    const header = screen.getByTestId('member-header')
+    // The strip hangs below the header in its own clipping box, and slides with a transform, never a height change.
+    const clip = screen.getByTestId('points-strip-clip')
+    expect(clip.className).toContain('absolute')
+    expect(clip.className).toContain('top-full')
+    expect(fold.className).not.toMatch(/grid-rows|h-0|max-h/)
+    expect(header.contains(screen.getByTestId('member-brand'))).toBe(true)
+    expect(fold.contains(screen.getByTestId('member-brand'))).toBe(false)
+    // Its room at the top of Home is a separate, fixed spacer outside the header.
+    const space = screen.getByTestId('points-strip-space')
+    expect(header.contains(space)).toBe(false)
+    const roomBefore = space.style.height
+    const scroll = (y: number) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
+      fireEvent.scroll(window)
+    }
+    scroll(400)
+    await waitFor(() => expect(fold.dataset.folded).toBe('true'))
+    expect(fold.className).toContain('-translate-y-full')
+    expect(fold.hasAttribute('inert')).toBe(true)
+    expect(space.style.height).toBe(roomBefore)
+    // A still feed (the browser's own small adjustments) never brings it back.
+    let toggles = 0
+    const seen = new MutationObserver(() => toggles++)
+    seen.observe(fold, { attributes: true, attributeFilter: ['data-folded'] })
+    for (let i = 0; i < 30; i++) scroll(400 + (i % 2 ? 6 : -6))
+    await new Promise((r) => setTimeout(r, 0))
+    seen.disconnect()
+    expect(toggles).toBe(0)
+    expect(fold.dataset.folded).toBe('true')
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+
   it('SP-PRODUCT-004 2.7 (creator_styling on): a text post shows its creator\'s background, alignment and chosen emphasis; anything invalid, or the switch off, shows it as before', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c1'))

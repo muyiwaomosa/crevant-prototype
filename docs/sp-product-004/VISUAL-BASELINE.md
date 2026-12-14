@@ -27,6 +27,11 @@ When the member scrolls down, the strip folds away and the Clique band scrolls o
 the room; scrolling up brings the strip back. The strip never folds while it has keyboard focus, and folding is
 instant with reduced motion.
 
+Stability rules (Staging jitter fix, Dec 14): folding never changes the layout. The wordmark row never moves; the
+strip slides up behind it with a transform while a fixed space keeps its room at the top of Home, so the feed never
+shifts. The strip changes only after a deliberate scroll (32px from where the member turned), never while it is
+still animating, and never from bounce past either end of the page. A still feed never toggles it.
+
 ## Text posts
 
 Automatic formatting (no creator input), decided only from the post's length and line breaks:
