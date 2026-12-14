@@ -585,6 +585,18 @@ begin
   if to_regprocedure('public.app_mention_suggestions(text, integer)') is not null then
     expected := expected || array['public.app_mention_suggestions(text,integer)'];
   end if;
+  -- SP-PRODUCT-004 2.7 (20270128200000): a creator saves their own text post's style (owner, text posts and valid
+  -- styles only, while creator_styling is on) and members read the styles of posts they can see; tested in 950 and
+  -- checked in 116.
+  if to_regprocedure('public.app_set_post_style(uuid, jsonb)') is not null then
+    expected := expected || array['public.app_post_styles(uuid[])', 'public.app_set_post_style(uuid,jsonb)'];
+  end if;
+  -- SP-PRODUCT-004 D1 to D4 (20270128300000): a member publishes a sequenced take of up to ten clips (while take_sequencing
+  -- is on) and members read the clips of takes they can see; tested in 960 and checked in 117.
+  if to_regprocedure('public.app_create_sequenced_reaction(uuid, text, uuid, jsonb)') is not null then
+    expected := expected || array['public.app_create_sequenced_reaction(uuid,text,uuid,jsonb)',
+                                  'public.app_take_segment_videos(uuid[])', 'public.app_take_segments(uuid[])'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

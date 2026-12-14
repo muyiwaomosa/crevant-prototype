@@ -368,6 +368,8 @@ async function body(browser) {
   await M.page.goto(`${APP}/app/discover`)
   const fy = M.page.locator('[data-testid="for-you"][data-version="ranked"]')
   await fy.waitFor({ timeout: 15000 })
+  // data-mode is empty until the feed has loaded: wait for the loaded mode, then check it (a race seen in CI on PR 317).
+  await M.page.locator('[data-testid="for-you"][data-version="ranked"]:not([data-mode=""])').waitFor({ timeout: 15000 }).catch(() => {})
   check('Discover shows the ranked For you', (await fy.getAttribute('data-mode')) === 'ranked')
   // SP-UX-003 UX-08: For you is a feed of post cards; each card carries the server's reason.
   const tile = (p) => M.page.locator('[data-testid="discover-post"]').filter({ has: M.page.locator(`a[href="/app/post/${p}"]`) })
