@@ -29,6 +29,8 @@ import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, takePath, usePostReaction, useReactionsOn } from './reactions'
 import { useDesignV2On } from './designV2'
 import { formatTextPost } from './textPostFormat'
+import { MentionSuggestions, activeMention, insertMention } from './mentionSuggest'
+import { useFeaturesState } from './onboarding'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -999,6 +1001,21 @@ export function TextComposer({
   const [error, setError] = useState<unknown>(null)
   const length = [...text.trim()].length
   const over = length > max
+  // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, while the switch is on.
+  const mentionsOn = useFeaturesState()?.mentions === true
+  const box = useRef<HTMLTextAreaElement>(null)
+  const [caret, setCaret] = useState<number | null>(null)
+  const typing = mentionsOn && !busy ? activeMention(text, caret ?? text.length) : null
+  function chooseMention(username: string) {
+    const next = insertMention(text, caret ?? text.length, username)
+    if (!next) return
+    setText(next.text)
+    setCaret(next.caret)
+    requestAnimationFrame(() => {
+      box.current?.focus()
+      box.current?.setSelectionRange?.(next.caret, next.caret)
+    })
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -1025,9 +1042,14 @@ export function TextComposer({
         {label}
       </label>
       <textarea
+        ref={box}
         id={id}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          setCaret(e.target.selectionStart)
+        }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         rows={rows}
         placeholder={placeholder}
         autoFocus={autoFocus}
@@ -1038,6 +1060,7 @@ export function TextComposer({
             : 'resize-y rounded-2xl border border-ink-200 px-4 py-3 text-body leading-relaxed',
         )}
       />
+      {typing !== null && <MentionSuggestions query={typing} onChoose={chooseMention} />}
       <div className={clsx('flex items-center justify-between', variant === 'inline' ? 'gap-2' : 'gap-3')}>
         {counter ? (
           <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')} aria-live="polite">
