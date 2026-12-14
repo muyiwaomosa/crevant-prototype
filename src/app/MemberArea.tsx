@@ -45,7 +45,7 @@ import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigat
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell } from './activity'
-import { useDesignV2, useDesignV2On } from './designV2'
+import { useDesignV2, useDesignV2On, useFoldOnScroll } from './designV2'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -744,6 +744,30 @@ const HEADER_TOOLS = [
 ]
 
 /**
+ * The header's Connection Points strip on Home (design_v2): it folds away while the member scrolls down and comes back
+ * when they scroll up; never while it holds keyboard focus. Folded, it is inert, so it can't be reached unseen.
+ */
+function FoldingPointsStrip() {
+  const folded = useFoldOnScroll(true)
+  const [focused, setFocused] = useState(false)
+  const hide = folded && !focused
+  return (
+    <div
+      className={clsx('grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out', hide ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      inert={hide}
+      data-testid="points-strip-fold"
+      data-folded={hide ? 'true' : 'false'}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <ConnectionScoreChip variant="strip" />
+      </div>
+    </div>
+  )
+}
+
+/**
  * The members area's shell, Cobalt Signature, as the approved preview
  * (SP-UX-001 A2): the cobalt header band (logo and wordmark; Insights and
  * Settings on the right since r2, Create in the navigation); on phones the floating bar of five equal destinations; from 900px
@@ -792,7 +816,6 @@ function MemberLayout() {
                 </span>
               </Link>
               <div className="flex min-w-0 items-center gap-1.5" data-testid="header-end">
-              {v2 && onHome && <ConnectionScoreChip variant="pill" />}
               {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
               {ux.layout ? (
                 <HeaderActions />
@@ -830,6 +853,8 @@ function MemberLayout() {
               )}
               </div>
             </div>
+            {/* SP-PRODUCT-004 Phase 2 (design_v2, VISUAL-BASELINE.md): Home's second header row, Connection Points. */}
+            {v2 && onHome && <FoldingPointsStrip />}
           </header>
 
           <div className={DESK_GRID}>
