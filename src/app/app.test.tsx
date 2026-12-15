@@ -6986,6 +6986,35 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     await screen.findByRole('heading', { name: 'Home', level: 1 })
   }
 
+  it('design_v2 (welcome tour concept): progress segments, a lighter card, Exit tour in the footer; Back only after the first stop; the same stops and words', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    fake.gam.progress = PROGRESS
+    fake.gam.schedule = SCHEDULE
+    const features = fake.api.features.bind(fake.api)
+    fake.api.features = async () => ({ ...(await features())!, designV2: true })
+    await startFromHelp(fake.api)
+    const d = screen.getByTestId('app-tour')
+    expect(d.className).not.toMatch(/border-brand-600/)
+    const segments = within(d).getByTestId('tour-segments').children
+    expect(segments).toHaveLength(6)
+    expect([...segments].map((x) => x.className.includes('bg-brand-600'))).toEqual([true, false, false, false, false, false])
+    expect(within(d).getByTestId('tour-count').textContent).toBe('Tour · 1 of 6')
+    expect(within(d).queryByTestId('tour-back')).toBeNull()
+    const exit = within(d).getByTestId('tour-exit')
+    expect(exit.textContent).toBe('Exit tour')
+    // Exit sits in the footer, first, then Next.
+    expect(exit.compareDocumentPosition(within(d).getByTestId('tour-next')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(d).getByTestId('tour-message').compareDocumentPosition(exit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(d).getByTestId('tour-next'))
+    await waitFor(() => expect(stop()).toBe('discover'))
+    const d2 = screen.getByTestId('app-tour')
+    expect([...within(d2).getByTestId('tour-segments').children].filter((x) => x.className.includes('bg-brand-600'))).toHaveLength(2)
+    expect(within(d2).getByTestId('tour-back').textContent).toBe('Back')
+    expect(d2.textContent).not.toMatch(/Skip/)
+  })
+
   it('is not offered on Home (SP-ACT-001 R1.10); Take the tour in Help opens a labelled dialog that spotlights the real Home navigation and walks the six stops across the real screens with the same controls on each; Finish is recorded once', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
