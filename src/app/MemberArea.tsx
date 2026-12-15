@@ -40,12 +40,12 @@ import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
 import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
 import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
 import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
-import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, barItemClass, railItemClass } from './shell'
+import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, TAB_RAIL, barItemClass, railItemClass, tabRailItemClass } from './shell'
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell } from './activity'
-import { useDesignV2 } from './designV2'
+import { useDesignV2, useDesignV2On } from './designV2'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -760,6 +760,8 @@ function MemberLayout() {
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   // SP-UX-002 v1.3 S3: each behind its switch (absent means off, and the shell is exactly as before).
   const ux = useUx13()
+  // SP-PRODUCT-004 (design_v2 tablet concept): from 700px a narrow icon rail instead of the floating bar.
+  const v2 = useDesignV2On()
   return (
     <ToastProvider>
       <PublishingProvider>
@@ -828,7 +830,24 @@ function MemberLayout() {
             </div>
           </header>
 
-          <div className={DESK_GRID}>
+          <div className={clsx(v2 && 'tab:grid tab:grid-cols-[88px_minmax(0,1fr)]', DESK_GRID)} data-testid="member-grid">
+            {v2 && (
+              <nav aria-label="Main" className={TAB_RAIL} data-testid="tablet-rail">
+                {NAV.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    title={item.label}
+                    data-tour={item.tour}
+                    className={({ isActive }) => tabRailItemClass(lit(item, isActive), item.to === '/app/new')}
+                  >
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </nav>
+            )}
             {/* The left rail (.rail): 16px 12px, a hairline on the right, the five destinations 4px apart. */}
             <nav
               aria-label="Main"
@@ -843,7 +862,7 @@ function MemberLayout() {
             </nav>
 
             {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
-            <main id="main" tabIndex={-1} className="min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12">
+            <main id="main" tabIndex={-1} className={clsx('min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12', v2 && 'tab:pb-12')}>
               <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
@@ -871,7 +890,7 @@ function MemberLayout() {
           <nav
             aria-label="Main"
             data-testid="member-bar"
-            className="fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden"
+            className={clsx('fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden', v2 && 'tab:hidden')}
           >
             {NAV.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => barItemClass(lit(item, isActive))}>
