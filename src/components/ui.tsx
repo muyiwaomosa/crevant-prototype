@@ -394,6 +394,7 @@ export function Sheet({
   children,
   footer,
   testId = 'sheet',
+  side = false,
 }: {
   open: boolean
   onClose: () => void
@@ -405,6 +406,11 @@ export function Sheet({
   children: ReactNode
   /** Actions pinned under the content (they stay visible while it scrolls). */
   footer?: ReactNode
+  /**
+   * SP-PRODUCT-004 (desktop conversation concept): from 900px, a full-height 420px panel on the right under the header,
+   * over a light scrim, so what it is about stays in view on the left. A bottom sheet on phones and tablets as usual.
+   */
+  side?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
@@ -458,8 +464,20 @@ export function Sheet({
 
   if (!open) return null
   return createPortal(
-    <div data-sheet-layer="" className="fixed inset-0 z-50 flex items-end justify-center text-body leading-[1.5] desk:items-center desk:p-6">
-      <div ref={scrimRef} className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={close} aria-hidden="true" />
+    <div
+      data-sheet-layer=""
+      data-side={side || undefined}
+      className={clsx(
+        'fixed inset-0 z-50 flex items-end justify-center text-body leading-[1.5]',
+        side ? 'desk:top-[calc(4rem_+_env(safe-area-inset-top))] desk:items-stretch desk:justify-end' : 'desk:items-center desk:p-6',
+      )}
+    >
+      <div
+        ref={scrimRef}
+        className={clsx('absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade', side && 'desk:bg-[rgb(15_20_27/0.12)]')}
+        onClick={close}
+        aria-hidden="true"
+      />
       <div
         ref={ref}
         role="dialog"
@@ -468,7 +486,10 @@ export function Sheet({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         data-testid={testId}
-        className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-card outline-none motion-safe:animate-sheet desk:w-[440px] desk:rounded-card"
+        className={clsx(
+          'relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-card outline-none motion-safe:animate-sheet',
+          side ? 'desk:max-h-none desk:w-[420px] desk:rounded-none desk:border-l desk:border-hairline desk:shadow-sheet' : 'desk:w-[440px] desk:rounded-card',
+        )}
       >
         {/* The handle area: the grabber and the title row drag the sheet down on phones (no page scroll while dragging). */}
         <div {...swipe} data-testid="sheet-handle" className="shrink-0 touch-none select-none desk:touch-auto desk:select-auto">

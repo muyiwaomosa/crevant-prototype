@@ -17,6 +17,7 @@ export function ConversationSheet({ post, count, onClose, onCount }: { post: Pos
       title="Conversation"
       description={count === 1 ? '1 comment' : `${count} comments`}
       testId="conversation-sheet"
+      side
     >
       <ConversationSection post={post} onChanged={async () => undefined} variant="sheet" onCount={onCount} />
     </Sheet>

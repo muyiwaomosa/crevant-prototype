@@ -113,6 +113,29 @@ describe('The conversation sheet', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('is a right-hand panel from 900px (desktop concept), a bottom sheet below; a comment\'s options stay a centred sheet', async () => {
+    show(
+      { features: features({ designV2: true, conversations: true, conversationsAvailable: true }), conversation: vi.fn(async () => conv()), markConversationRead: vi.fn(async () => undefined) },
+      <ConversationSheet post={post()} count={3} onClose={vi.fn()} onCount={vi.fn()} />,
+    )
+    const sheet = screen.getByTestId('conversation-sheet')
+    const layer = sheet.closest('[data-sheet-layer]') as HTMLElement
+    expect(layer.dataset.side).toBe('true')
+    expect(layer.className).toMatch(/desk:justify-end/)
+    expect(sheet.className).toMatch(/desk:w-\[420px\]/)
+    // Phones keep the bottom sheet.
+    expect(sheet.className).toMatch(/rounded-t-\[26px\]/)
+    const c1 = await waitFor(async () => {
+      const r = within(await screen.findByTestId('conversation-threads')).getAllByTestId('comment').find((x) => x.getAttribute('data-comment-id') === C1)!
+      expect(within(r).getByTestId('comment-more')).toBeTruthy()
+      return r
+    })
+    fireEvent.click(within(c1).getByTestId('comment-more'))
+    const options = await screen.findByTestId('comment-options')
+    expect((options.closest('[data-sheet-layer]') as HTMLElement).dataset.side).toBeUndefined()
+    expect(options.className).toMatch(/desk:w-\[440px\]/)
+  })
 })
 
 describe('A card in a list', () => {
