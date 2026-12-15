@@ -306,7 +306,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const skip = !home && memberId ? (p: Post) => p.author.id === memberId && !justPublished.has(p.id) : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
   const group = useLoad(() => api.homePriority(), [api], { cacheKey: useListCacheKey('home:priority') })
-  // SP-PRODUCT-004: opened from Create (or "View your take in Home"): bring the new post into view once it is there.
+  // SP-PRODUCT-004: opened from Create (or "View your reaction in Home"): bring the new post into view once it is there.
   const location = useLocation()
   const newPost = (location.state as { newPost?: string } | null)?.newPost
   const shown = !!newPost && !!page.data?.posts.some((p) => p.id === newPost)
@@ -781,7 +781,7 @@ export function ComposePage() {
     const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
     if (canGoBack) navigate(-1)
     else navigate('/app', { replace: true })
-    toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View your take in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+    toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View your reaction in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
   }
   return (
     <>
@@ -791,12 +791,12 @@ export function ComposePage() {
           <div className="mb-3 grid gap-1.5" data-testid="take-original">
             {shared.comment ? (
               <>
-                <p className="text-meta font-semibold text-ink-700">Your take on {shared.comment.author.displayName}'s comment</p>
+                <p className="text-meta font-semibold text-ink-700">Your reaction to {shared.comment.author.displayName}'s comment</p>
                 <CommentQuote author={shared.comment.author} body={shared.comment.body} createdAt={shared.comment.createdAt} />
                 <p className="text-caption text-sp-muted">On {take.original.author.displayName}'s post:</p>
               </>
             ) : (
-              <p className="text-meta font-semibold text-ink-700">Your take on {take.original.author.displayName}'s post</p>
+              <p className="text-meta font-semibold text-ink-700">Your reaction to {take.original.author.displayName}'s post</p>
             )}
             {takeV2 ? <TakeOriginalHero original={take.original} /> : <OriginalCard original={take.original} linked={false} />}
             <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
@@ -804,11 +804,11 @@ export function ComposePage() {
         )}
         {takeV2 && (
           <h2 className="mb-2 mt-1 border-t border-hairline pt-4 font-display text-subhead font-extrabold text-brand-900" data-testid="take-yours-heading">
-            Your take
+            Your reaction
           </h2>
         )}
         {sequencing && (
-          <div role="tablist" aria-label="Kind of take" className="mb-3 flex gap-2" data-testid="take-kind">
+          <div role="tablist" aria-label="Kind of reaction" className="mb-3 flex gap-2" data-testid="take-kind">
             {(['quick', 'sequence'] as const).map((k) => (
               <button
                 key={k}
@@ -822,7 +822,7 @@ export function ComposePage() {
                 )}
                 data-testid={`take-kind-${k}`}
               >
-                {k === 'quick' ? 'Quick take' : 'Sequenced take'}
+                {k === 'quick' ? 'Quick reaction' : 'Sequenced reaction'}
               </button>
             ))}
           </div>
@@ -832,12 +832,12 @@ export function ComposePage() {
         ) : (
         <PostComposer
           variant="full"
-          label={reactionTo ? 'Write your take' : 'Write a post'}
+          label={reactionTo ? 'Write your reaction' : 'Write a post'}
           placeholder={reactionTo ? 'What do you want to add?' : "What's on your mind?"}
           rows={6}
           reactionTo={reactionTo}
           reactionComment={reactionComment}
-          publishLabel={takeV2 ? 'Publish take' : undefined}
+          publishLabel={takeV2 ? 'Share reaction' : undefined}
           captureFor={reactionTo && createFeatures?.takeCapture === true && createFeatures?.liveCamera === true ? (take.original ?? undefined) : undefined}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server

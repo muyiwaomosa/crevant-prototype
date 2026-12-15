@@ -510,7 +510,7 @@ function CommentRow({
                 )}
                 {canShare && (
                   <button type="button" className={MENU_ROW} onClick={choose(() => navigate(commentTakePath(post.id, comment.id)))} data-testid="comment-share-take">
-                    <MessageSquareQuote className="size-5" aria-hidden="true" /> Share as your take
+                    <MessageSquareQuote className="size-5" aria-hidden="true" /> Share as your reaction
                   </button>
                 )}
                 {comment.isMine && (
@@ -557,7 +557,7 @@ function CommentRow({
           )}
           {canShare && (
             <button type="button" className={BUTTON} onClick={() => navigate(commentTakePath(post.id, comment.id))} data-testid="comment-share-take">
-              <MessageSquareQuote className="size-4" aria-hidden="true" /> Share as your take
+              <MessageSquareQuote className="size-4" aria-hidden="true" /> Share as your reaction
             </button>
           )}
           {conv.enabled && conv.isCreator && isRoot && !comment.hidden && api.pinComment && (

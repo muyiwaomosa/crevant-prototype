@@ -8,7 +8,7 @@ import { PostVideo } from './video'
 import { MAX_SECONDS } from './videoPrep'
 
 /**
- * SP-PRODUCT-004 (founder decision, Dec 14): the one live camera, used by Create Post and Add Your Take alike.
+ * SP-PRODUCT-004 (founder decision, Dec 14): the one live camera, used by Create Post and React to this alike.
  *
  * Camera and Library are separate: this only ever opens a live viewfinder (getUserMedia). It never falls back to a
  * file picker or the photo library; when the camera can't be used it says why, and the member chooses Library
@@ -435,7 +435,7 @@ export function LiveCamera({
       </div>
       {original && (
         <p className="text-caption text-sp-muted">
-          Only your camera is recorded. The original stays credited to its creator and is never copied into your take.
+          Only your camera is recorded. The original stays credited to its creator and is never copied into your reaction.
         </p>
       )}
     </section>

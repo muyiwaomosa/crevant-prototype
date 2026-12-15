@@ -105,17 +105,17 @@ export function SequencedTake({
       <div className="flex flex-wrap items-center gap-2 rounded-media border border-card-edge bg-paper px-3.5 py-3" data-testid="sequenced-take">
         <Clapperboard className="size-5 text-brand-700" aria-hidden="true" />
         <p className="min-w-0 flex-1 text-meta text-sp-ink">
-          A take in {pieces.length} {pieces.length === 1 ? 'part' : 'parts'} with the original by <span className="font-semibold">{creditName}</span>
+          A reaction in {pieces.length} {pieces.length === 1 ? 'part' : 'parts'} with the original by <span className="font-semibold">{creditName}</span>
         </p>
         <button type="button" onClick={() => setOpen(true)} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="sequenced-take-play">
-          Play take
+          Play reaction
         </button>
       </div>
     )
   }
   // Wait for the clips' links (or the answer that there are none) before starting, so it plays through.
   if (needsClips && clips === null) {
-    return <p className="rounded-media border border-card-edge bg-paper px-3.5 py-3 text-meta text-sp-muted" data-testid="sequenced-take">Loading the take…</p>
+    return <p className="rounded-media border border-card-edge bg-paper px-3.5 py-3 text-meta text-sp-muted" data-testid="sequenced-take">Loading the reaction…</p>
   }
   const playerOriginal: PlayerOriginal =
     original?.media?.kind === 'video'

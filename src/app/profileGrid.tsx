@@ -137,7 +137,7 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
 /** What a tile says to a screen reader: what it is, whose, and the start of its words. */
 export function tileLabel(post: Post, { take, repost, sharer }: { take?: boolean; repost?: boolean; sharer?: string }): string {
   const kind = post.media?.kind === 'photo' ? 'Photo' : post.media?.kind === 'video' ? 'Video' : 'Post'
-  const what = take ? `Take by ${post.author.displayName}` : `${kind} by ${post.author.displayName}`
+  const what = take ? `Reaction by ${post.author.displayName}` : `${kind} by ${post.author.displayName}`
   const words = post.body.trim().replace(/\s+/g, ' ')
   const excerpt = words.length > 80 ? `${words.slice(0, 79)}…` : words
   const head = repost ? `${sharer ?? 'You'} reposted. ${what}` : what

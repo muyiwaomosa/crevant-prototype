@@ -1,4 +1,4 @@
-# SP-PRODUCT-004: Help guide drafts (camera and takes)
+# SP-PRODUCT-004: Help guide drafts (camera and reactions)
 
 **Draft.** Approved for drafting on December 15, 2026; to be finalized after the founder's real-device testing
 ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)). Not shown to members yet. Anything marked *[confirm on device]* must be
@@ -39,24 +39,24 @@ Library never opens the camera.
 
 ---
 
-## Adding your take
+## Reacting to a post
 
-A take is your response to someone else's post. It appears with the original, credited to its creator.
+A reaction is your response to someone else's post. It appears with the original, credited to its creator.
 
-**A quick take**
+**A quick reaction**
 
-1. On a post, tap **Add Your Take**.
+1. On a post, tap **React to this**.
 2. The original appears at the top so you can see what you are responding to.
-3. Write your take, or tap **Camera** to record yourself (the front camera opens first, with the original playing in a
+3. Write your reaction, or tap **Camera** to record yourself (the front camera opens first, with the original playing in a
    small window while you record).
-4. Tap **Publish take**.
+4. Tap **Share reaction**.
 
-**A sequenced take**
+**A sequenced reaction**
 
-A sequenced take lets you place your own short clips or lines of text around the original, and viewers see it play as
+A sequenced reaction lets you place your own short clips or lines of text around the original, and viewers see it play as
 one video.
 
-1. On the take screen, choose **Sequenced take**.
+1. On the reaction screen, choose **Sequenced reaction**.
 2. Pick how your pieces sit with the original:
    - **Before**: your intro, then the original.
    - **After**: the original, then your closing.
@@ -66,21 +66,21 @@ one video.
      originals only).
 3. Add pieces: record a clip, choose one from your files, or write a short line of text. You can have up to ten.
 4. Reorder, edit, record again or remove any piece.
-5. Tap **Preview the whole take** to watch it as viewers will, then publish.
+5. Tap **Preview the whole reaction** to watch it as viewers will, then publish.
 
 **Good to know**
 
 - The original is never copied into your recording; it is played from the creator's post.
-- If the creator does not allow takes on a post, Add Your Take is not offered.
-- Clips use the usual video limits, so a take with many clips counts towards your daily video uploads
+- If the creator does not allow reactions on a post, React to this is not offered.
+- Clips use the usual video limits, so a reaction with many clips counts towards your daily video uploads
   *[confirm on device: the exact limits wording members see]*.
-- You can delete your take at any time from the take itself.
+- You can delete your reaction at any time from the reaction itself.
 
 ---
 
 ## Before publishing these guides
 
-- [ ] Founder device testing passed for the camera on Create Post and on the take screen (iPhone and Android).
+- [ ] Founder device testing passed for the camera on Create Post and on the reaction screen (iPhone and Android).
 - [ ] Permission wording and recovery steps confirmed on each device.
 - [ ] Screens named here match the approved concepts (names of buttons may change with the redesign).
 - [ ] Limits wording matches what members see in the app.

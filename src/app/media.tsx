@@ -397,7 +397,7 @@ export function PostComposer({
   rows?: number;
   /** SP-PRODUCT-004 3.2 (take_capture): record the take's photo or video with the camera, this original playing alongside. */
   captureFor?: ReactionOriginal;
-  /** SP-PRODUCT-004 3.1 (take_v2): "Publish take" on the take screen. */
+  /** SP-PRODUCT-004 3.1 (take_v2): "Share reaction" (formerly "Publish take") on the take screen. */
   publishLabel?: string;
   /** SP-PRODUCT-003 Package C: publish as a take on this post (Create only). */
   reactionTo?: string;
@@ -792,7 +792,7 @@ function PhotoComposer({
         submit={submit}
         publishLabel={reactionTo ? publishLabel : "Share post"}
         mentionsOn={features?.mentions === true}
-        title={reactionTo ? "Your take" : "Create post"}
+        title={reactionTo ? "Your reaction" : "Create post"}
         placeholder={reactionTo ? "What do you want to add?" : "What would you like to share?"}
         label={label}
         profile={profile}

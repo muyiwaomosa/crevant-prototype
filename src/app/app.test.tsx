@@ -3493,7 +3493,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
-  it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your take" and Publish take; off, as before', async () => {
+  it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, as before', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'The original thought')
     const features = api.features.bind(api)
@@ -3504,8 +3504,8 @@ describe('feed and posting', () => {
     expect(hero.textContent).toContain('Original by')
     expect(hero.textContent).toContain('The original thought')
     expect(screen.queryByTestId('reaction-original')).toBeNull()
-    expect(screen.getByTestId('take-yours-heading').textContent).toBe('Your take')
-    expect(screen.getByRole('button', { name: 'Publish take' })).toBeTruthy()
+    expect(screen.getByTestId('take-yours-heading').textContent).toBe('Your reaction')
+    expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
     cleanup()
     api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: false })
     renderApp(`/app/new?take=${id}`, api)
@@ -3513,6 +3513,40 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-original-hero')).toBeNull()
     expect(screen.queryByTestId('take-yours-heading')).toBeNull()
     expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004A: where reactions are available, a post shows a full-width React to this below its action row, and the switch reads Reactions (React to this)', async () => {
+    for (const designV2 of [false, true]) {
+      const f = fakeApi('me')
+      f.follows.add(f.key('me', 'c1'))
+      const id = f.seedPost('c1', 'The original thought')
+      const features = f.api.features.bind(f.api)
+      f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, designV2 })
+      f.api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      renderApp('/app', f.api)
+      // (With design_v2 on, a text post is redrawn once the switches are read, so the card is found from the action.)
+      const react = await screen.findByRole('link', { name: 'React to this' })
+      const article = react.closest('[data-testid="post"]') as HTMLElement
+      expect(article.getAttribute('data-variant')).toBe(designV2 ? 'editorial' : null)
+      const card = within(article)
+      expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
+      expect(react.className).toContain('w-full')
+      // Its own action, separate from Like, Comment, Repost and Share.
+      const row = card.getByTestId('post-actions')
+      expect(row.contains(react)).toBe(false)
+      expect(within(row).queryByRole('link', { name: 'React to this' })).toBeNull()
+      expect(within(row).getByTestId('like-action')).toBeTruthy()
+      expect(within(row).getByTestId('repost-action')).toBeTruthy()
+      expect(row.compareDocumentPosition(react) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      cleanup()
+      clearLoadCache()
+    }
+    const f = fakeApi('me', { founder: true })
+    f.onb.switches.push({ feature: 'reactions', enabled: false, updatedAt: '2026-12-01T00:00:00Z' })
+    renderApp('/app/control', f.api)
+    const sw = await screen.findByTestId('switches-panel')
+    expect(within(sw).getByText('Reactions (React to this): Off')).toBeTruthy()
+    expect(within(sw).getByRole('button', { name: 'Turn reactions (react to this) on' })).toBeTruthy()
   })
 
   it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record photo and Record video; never on a plain post, nor with the switch off', async () => {
@@ -3628,7 +3662,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
   })
 
-  it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take in the feed offers Play take, signs its clips only when played, and plays as one sequence; off, it is an ordinary take', async () => {
+  it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take in the feed offers Play reaction, signs its clips only when played, and plays as one sequence; off, it is an ordinary take', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c2'))
     const originalId = f.seedPost('c1', 'The original thought')

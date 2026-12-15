@@ -45,3 +45,23 @@ previously reviewed concepts are approved for implementation on Staging.
 Unchanged: reward economics, eligibility, fraud and ledger safeguards, and the autoplay engagement rules (only pressing
 play, turning the sound on or moving the timeline starts a watch session). No Production change without the founder's
 explicit authorization.
+
+## Reaction terminology (December 15, 2026)
+
+Approved by the founder: members "react to" a post instead of "adding their take". Copy only (SP-PRODUCT-004A): no
+database, RPC, switch, route, analytics or test-id name changes, and the 50:50 reaction attribution and zero-earning
+repost rules are unchanged. This supersedes "Add Your Take keeps 'Your take' and 'Publish take'" in the Create row above.
+
+| Before | After |
+| --- | --- |
+| Add your take | React to this |
+| Your take | Your reaction |
+| Publish take | Share reaction |
+| View your take | View your reaction |
+| Record a take | Record a reaction |
+| Takes | Reactions |
+| Added their take | Reacted to your post |
+| Reactions (Add your take) | Reactions (React to this) |
+
+React to this is a full-width action of its own below Like, Comment, Repost and Share, on every post card where the
+repost menu would offer it (design_v2 on or off).

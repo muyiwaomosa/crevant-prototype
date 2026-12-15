@@ -428,7 +428,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     </button>
   )
 
-  // Add your take only where the repost menu would offer it (the switch on, the server allowing it, not your own).
+  // React to this only where the repost menu would offer it (the switch on, the server allowing it, not your own).
   const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
   // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
   const creatorStyle = usePostStyle(post.id, body, editorial)
@@ -523,10 +523,10 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           {takeAllowed && (
             <Link
               to={takePath(post.id)}
-              className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-brand-600 bg-card/60 text-subhead font-bold text-brand-600 transition-colors hover:bg-brand-50"
+              className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-brand-600 bg-card/60 text-subhead font-bold text-brand-600 transition-colors hover:bg-brand-50"
               data-testid="add-take"
             >
-              <Plus className="size-5" aria-hidden="true" /> Add your take
+              <Plus className="size-5" aria-hidden="true" /> React to this
             </Link>
           )}
           <LoyaltyCardLine post={post} />
@@ -605,7 +605,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                 className="mx-2 mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-white/90 text-subhead font-bold text-paper transition-colors hover:bg-white/10 focus-visible:outline-white"
                 data-testid="add-take"
               >
-                <Plus className="size-5" aria-hidden="true" /> Add your take
+                <Plus className="size-5" aria-hidden="true" /> React to this
               </Link>
             )}
           </div>
@@ -807,6 +807,13 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
           {!layout && <PostViewsButton post={post} />}
         </footer>
+        {/* SP-PRODUCT-004A: React to this, a full-width action of its own below the row (never one of Like, Comment,
+            Repost or Share), on the same terms as the repost menu's item. */}
+        {takeAllowed && (
+          <Link to={takePath(post.id)} className={clsx(buttonClass('tint', 'lg'), 'mb-2 mt-1 w-full font-bold')} data-testid="add-take">
+            <Plus className="size-5" aria-hidden="true" /> React to this
+          </Link>
+        )}
         {error !== null && (
           <div className="mt-2">
             <ErrorNote error={error} />

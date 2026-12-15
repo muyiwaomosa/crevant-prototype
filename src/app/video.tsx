@@ -922,10 +922,10 @@ export function ReportTakePieces({ reportId }: { reportId: string }) {
   }, [api, reportId])
   if (pieces === undefined) return null
   if (pieces === null || pieces.length === 0)
-    return <p className="mt-2 text-meta text-ink-500" data-testid="report-take-pieces-none">This take had pieces, but they could not be shown.</p>
+    return <p className="mt-2 text-meta text-ink-500" data-testid="report-take-pieces-none">This reaction had pieces, but they could not be shown.</p>
   return (
-    <section className="mt-3 space-y-2" aria-label="The take's pieces, in order" data-testid="report-take-pieces">
-      <p className="text-meta font-semibold text-ink-700">The take's pieces, in order</p>
+    <section className="mt-3 space-y-2" aria-label="The reaction's pieces, in order" data-testid="report-take-pieces">
+      <p className="text-meta font-semibold text-ink-700">The reaction's pieces, in order</p>
       <ol className="space-y-2">
         {pieces.map((p) => (
           <li key={p.piece} className="rounded-xl border border-hairline bg-card p-3" data-testid="report-take-piece" data-placement={p.placement}>

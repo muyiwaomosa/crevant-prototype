@@ -897,7 +897,7 @@ export function RepostButton({ post }: { post: Post }) {
   )
   const toggleRef = useRef(toggle)
   toggleRef.current = toggle
-  // SP-PRODUCT-003 Package C: while adding takes is on and allowed here, the button opens Repost and Add your take.
+  // SP-PRODUCT-003 Package C: while adding takes is on and allowed here, the button opens Repost and React to this.
   const reactionsOn = useReactionsOn()
   const reaction = usePostReaction(post.id)
   const [menu, setMenu] = useState(false)
@@ -950,7 +950,7 @@ export function RepostButton({ post }: { post: Post }) {
           aria-haspopup="menu"
           aria-expanded={menu}
           onClick={() => setMenu((m) => !m)}
-          title="Repost or add your take"
+          title="Repost or react to this"
           className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
           data-testid="repost-action"
           data-state={reposted ? 'reposted' : 'not-reposted'}
@@ -980,7 +980,7 @@ export function RepostButton({ post }: { post: Post }) {
               <Repeat2 className="size-4" aria-hidden="true" /> {reposted ? 'Undo repost' : 'Repost'}
             </button>
             <Link to={takePath(post.id)} role="menuitem" onClick={() => setMenu(false)} className={menuItemClass} data-testid="repost-menu-take">
-              <PenLine className="size-4" aria-hidden="true" /> Add your take
+              <PenLine className="size-4" aria-hidden="true" /> React to this
             </Link>
           </span>
         )}
