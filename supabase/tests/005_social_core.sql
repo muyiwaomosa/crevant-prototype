@@ -293,6 +293,8 @@ declare
   sp004_sequence text[] := array['app_create_sequenced_reaction', 'app_take_segment_videos', 'app_take_segments'];
   -- SP-PRODUCT-004 (20270128400000, held from member Production): moderators read a reported take's pieces (checked in 118 and 970).
   sp004_evidence text[] := array['app_mod_report_segments'];
+  -- SP-PRODUCT-004 (20270128700000, held from member Production): the My Clique limit, for "n of 25" (checked in 121 and 991).
+  sp004_clique text[] := array['app_clique_limit'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -490,6 +492,9 @@ begin
   if to_regprocedure('public.app_mod_report_segments(uuid)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_evidence) x);
   end if;
+  if to_regprocedure('public.app_clique_limit()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_clique) x);
+  end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
@@ -618,12 +623,16 @@ begin
                            where s.nspname = 'public' and p.proname = 'app_activity_summary' and p.prosrc ~ 'bell_unread_after') then 1 else 0 end) then
     raise exception 'FAIL: the 20270127500000 social helper must exist exactly when that migration is applied';
   end if;
+  -- SP-PRODUCT-004 (20270128700000) adds the My Clique limit (pure, not callable by members), with app_clique_limit.
+  if (to_regprocedure('social.clique_limit()') is null) <> (to_regprocedure('public.app_clique_limit()') is null) then
+    raise exception 'FAIL: social.clique_limit() must exist exactly when 20270128700000 is applied';
+  end if;
   -- SP-PRODUCT-004 2.7 (20270128200000) adds the text post style validator (pure, not callable by members).
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style')
+             'sample_creator_details'), 'is_new_creator'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

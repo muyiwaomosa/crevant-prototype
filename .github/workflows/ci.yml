@@ -8,6 +8,15 @@ on:
 permissions:
   contents: read
 
+# Only first attempts of the same staging PR share a group. Keep manual
+# reruns isolated so retrying an older commit cannot cancel the latest CI.
+concurrency:
+  group: >-
+    splitpost-ci-${{ github.event_name == 'pull_request' && github.base_ref == 'staging' &&
+    github.run_attempt == '1' && format('staging-pr-{0}', github.event.pull_request.number)
+    || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: true
+
 jobs:
   app:
     name: App (types, unit tests, build, secret scan)
@@ -317,12 +326,23 @@ jobs:
           npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
           npx playwright install --with-deps chromium
       # The publishing journey makes its test videos at run time.
+      # This normally takes about ten seconds, but the package mirror has stalled for
+      # 20 minutes or more, which used up the job's time before any journey ran. Each
+      # attempt is capped at four minutes and tried up to three times, so a stalled
+      # mirror fails fast instead. The libx264 check is unchanged.
       - name: Install ffmpeg
+        timeout-minutes: 13
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+            for attempt in 1 2 3; do
+              if sudo timeout 240 sh -c 'apt-get update -qq -o Acquire::http::Timeout=30 -o Acquire::Retries=2 && apt-get install -y -qq --no-install-recommends -o Acquire::http::Timeout=30 -o Acquire::Retries=2 ffmpeg'; then
+                break
+              fi
+              echo "ffmpeg install attempt $attempt did not finish; trying again"
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 10
+            done
           fi
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
       - name: Start local Supabase (ports reserved, one start-up retry; tests are never retried)
