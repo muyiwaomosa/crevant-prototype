@@ -1,0 +1,120 @@
+/*
+ * SP-PRODUCT-004 dark mode (concepts "Dark mode tokens and contrast" and "Dark: Home", approved Dec 15).
+ *
+ * Only while design_v2 is on and the root carries data-theme="dark" (theme.ts: the device's setting unless the
+ * member chose Light or Dark in Settings, Appearance). Every text pair below meets WCAG AA (4.5:1) and most meet
+ * AAA; designV2Dark.test.ts measures them. Only colours change.
+ *
+ * Most of the app is drawn from the tokens, so the night set is mostly a token swap. A few utilities serve two
+ * roles in light mode (a cobalt that is both a button and a link colour, "paper" that is both the page and the
+ * header's text, white that is both a card and text on cobalt), so those get explicit night values here.
+ */
+:root[data-design='v2'][data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-paper: #0b1220;
+  --color-card: #131c30;
+
+  /* The ink scale turns over: light text, dark rules and hovers. */
+  --color-ink-50: #1b2740;
+  --color-ink-100: #22304b;
+  --color-ink-200: #2c3b58;
+  --color-ink-300: #4a5a78;
+  --color-ink-400: #8e9cb5;
+  --color-ink-500: #a9b6cc;
+  --color-ink-600: #b9c4d6;
+  --color-ink-700: #cfd7e6;
+  --color-ink-800: #dde4f1;
+  --color-ink-900: #e6ecf8;
+
+  /* The light cobalts are tints, rings and focus outlines behind or around content: deep tints at night, and a
+     focus ring that keeps 3:1 against cards. Buttons stay cobalt with white type (6.0:1); text in cobalt uses the
+     lifted link colour (below). */
+  --color-brand-50: #1a2647;
+  --color-brand-100: #22305a;
+  --color-brand-200: #34467a;
+  --color-brand-300: #5677e5;
+  --color-brand-500: #3d63e6;
+  --color-brand-600: #2e55df;
+  --color-brand-700: #2447c4;
+  --color-brand-800: #1c3aa3;
+  --color-brand-900: #16307a;
+
+  --color-hairline: #22304b;
+  --color-card-edge: #22304b;
+  --color-field-edge: #4a5a78;
+  --color-muted: #a9b6cc;
+
+  --color-spark-50: #3a2614;
+  --color-spark-100: #4a3018;
+  --color-spark-200: #5c3c1e;
+
+  --color-success-tint: #123a2a;
+  --color-warning-tint: #3a2c0a;
+  --color-danger-tint: #3d1414;
+
+  --color-sp-primary: #2e55df;
+  --color-sp-primary-raised: #3d63e6;
+  --color-sp-link: #9db0f2;
+  --color-sp-secondary: #4fd8b4;
+  --color-sp-secondary-tint: #123a33;
+  --color-sp-secondary-text: #4fd8b4;
+  --color-sp-secondary-on-dark: #4fd8b4;
+  --color-sp-identity-ink: #e6ecf8;
+  --color-sp-identity-muted: #a9b6cc;
+  --color-sp-topic-chip: #1b2740;
+  --color-sp-ink: #e6ecf8;
+  --color-sp-muted: #a9b6cc;
+  --color-sp-muted-on-dark: #e6ecfd;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px -8px rgb(0 0 0 / 0.5);
+  --shadow-nav: 0 12px 32px -14px rgb(0 0 0 / 0.7);
+  --sp2-shadow-raised: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* The page ground stays the dark paper (sp-bg is also used as text on cobalt, so it is not a token here). */
+:root[data-design='v2'][data-theme='dark'] body,
+:root[data-design='v2'][data-theme='dark'] .bg-sp-bg {
+  background-color: #0b1220;
+}
+
+/* White surfaces become cards. White text, and "paper" or "sp-bg" text on cobalt, stays light. */
+:root[data-design='v2'][data-theme='dark'] .bg-white {
+  background-color: #131c30;
+}
+:root[data-design='v2'][data-theme='dark'] .text-paper,
+:root[data-design='v2'][data-theme='dark'] .text-sp-bg {
+  color: #f5f7fc;
+}
+
+/* The header band deepens so white type stays crisp (12.1:1). */
+:root[data-design='v2'][data-theme='dark'] [data-testid='member-header'] {
+  background-color: #16307a;
+}
+
+/* Cobalt as text: the lifted link colour (8.0:1 on cards). */
+:root[data-design='v2'][data-theme='dark'] .text-brand-500,
+:root[data-design='v2'][data-theme='dark'] .text-brand-600,
+:root[data-design='v2'][data-theme='dark'] .text-brand-700,
+:root[data-design='v2'][data-theme='dark'] .text-brand-800,
+:root[data-design='v2'][data-theme='dark'] .text-brand-900 {
+  color: #9db0f2;
+}
+
+/* Apricot as text: progress and highlights (11.3:1 on cards). */
+:root[data-design='v2'][data-theme='dark'] .text-spark-500,
+:root[data-design='v2'][data-theme='dark'] .text-spark-600,
+:root[data-design='v2'][data-theme='dark'] .text-spark-700 {
+  color: #ffc98a;
+}
+
+/* Status text (the same tokens fill solid badges, which keep white type). */
+:root[data-design='v2'][data-theme='dark'] .text-success {
+  color: #5fd39b;
+}
+:root[data-design='v2'][data-theme='dark'] .text-warning {
+  color: #f5c56b;
+}
+:root[data-design='v2'][data-theme='dark'] .text-danger {
+  color: #ff8a80;
+}

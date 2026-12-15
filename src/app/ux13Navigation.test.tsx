@@ -458,6 +458,30 @@ describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
   })
 })
 
+describe('Settings, Appearance (SP-PRODUCT-004 dark mode)', () => {
+  afterEach(() => {
+    window.localStorage.removeItem('splitpost.theme')
+    document.documentElement.removeAttribute('data-theme')
+  })
+  it('design_v2 on: Theme offers Match device (chosen), Light and Dark; choosing Dark turns the app dark on this device', async () => {
+    const { api } = makeApi({ designV2: true })
+    renderAt('/app/settings', api)
+    const section = await screen.findByTestId('settings-appearance')
+    const group = within(section).getByRole('group', { name: 'Theme' })
+    expect(within(group).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['system', 'light', 'dark'])
+    expect((within(group).getByRole('radio', { name: /Match device/ }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(within(group).getByRole('radio', { name: /^Dark/ }))
+    await waitFor(() => expect(document.documentElement.getAttribute('data-theme')).toBe('dark'))
+    expect(window.localStorage.getItem('splitpost.theme')).toBe('dark')
+  })
+  it('design_v2 off: no Appearance section', async () => {
+    const { api } = makeApi({})
+    renderAt('/app/settings', api)
+    await screen.findByTestId('settings-list')
+    expect(screen.queryByTestId('settings-appearance')).toBeNull()
+  })
+})
+
 describe('Owner area and profile (AC-3.4-2, AC-6)', () => {
   it('on (FA-01; Saved tab, Dec 11): no "Only you can see this" panel; no profile menu; Posts | Reposts | Saved on your own profile only; the larger cover and picture', async () => {
     const { api } = makeApi(LAYOUT)
