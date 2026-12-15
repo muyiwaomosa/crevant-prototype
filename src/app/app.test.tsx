@@ -2380,6 +2380,28 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     expect(window.localStorage.getItem('splitpost.welcome-screens.me')).toBeNull()
   })
 
+  it('Help, Contact support (SP-PRODUCT-004, design_v2): opens the existing feedback form, promises no reply time; absent without design_v2 or without the form', async () => {
+    const f = fakeApi()
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true })
+    renderApp('/app/help', f.api)
+    const card = await screen.findByTestId('help-contact-support')
+    expect(within(card).getByRole('heading', { name: 'Still stuck?' })).toBeTruthy()
+    expect(within(card).getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe('/app/feedback')
+    expect(card.textContent).not.toMatch(/hours|reply within|every message|a person reads/i)
+    cleanup()
+    renderApp('/app/help', fakeApi().api)
+    await screen.findByTestId('help-welcome')
+    expect(screen.queryByTestId('help-contact-support')).toBeNull()
+    cleanup()
+    const none = fakeApi('me', { feedback: 'absent' })
+    const nf = none.api.features.bind(none.api)
+    none.api.features = async () => ({ ...(await nf())!, designV2: true })
+    renderApp('/app/help', none.api)
+    await screen.findByTestId('help-welcome')
+    expect(screen.queryByTestId('help-contact-support')).toBeNull()
+  })
+
   it('the welcome can be replayed from Help & getting started and Your account, without changing the record', async () => {
     const f = fakeApi()
     f.ux.milestones = { welcomeCompletedAt: '2026-11-01T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
