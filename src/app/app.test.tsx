@@ -11480,6 +11480,167 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect(f.gam.videoReports.map((r) => r.intervals).flat()).toEqual([[3000, 9000, 1.5]])
   })
 
+  it('SP-PRODUCT-004 (video_autoplay): a video plays muted on screen and pauses away; autoplay alone never opens a session or reports, engaging does', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    const show = (el: Element, ratio: number) =>
+      act(() => watched.get(el)?.([{ target: el, intersectionRatio: ratio, isIntersecting: ratio > 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    try {
+      for (const switchOn of [true, false]) {
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.gam.schedule = SCHEDULE
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Morning routine')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 40, points: 0, clique: false }]
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: switchOn })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+        for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+        const play = vi.fn(() => {
+          state.paused = false
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        const pause = vi.fn(() => {
+          state.paused = true
+          fireEvent.pause(player)
+        })
+        player.play = play
+        player.pause = pause
+        await settle()
+        show(player, 0.75)
+        await settle()
+        if (!switchOn) {
+          // Off: exactly as before, nothing starts by itself.
+          expect(play).not.toHaveBeenCalled()
+          expect(player.dataset.autoplay).toBeUndefined()
+          cleanup()
+          continue
+        }
+        expect(play).toHaveBeenCalledTimes(1)
+        expect(player.muted).toBe(true)
+        await waitFor(() => expect(player.dataset.autoplay).toBe('played'))
+        // Fifteen seconds of autoplay, then scrolled away: nothing opened, nothing reported.
+        for (let t = 0; t <= 15; t += 0.5) {
+          state.currentTime = t
+          fireEvent.timeUpdate(player)
+        }
+        show(player, 0.1)
+        await settle()
+        expect(pause).toHaveBeenCalledTimes(1)
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // Back on screen it plays again by itself, still counting nothing.
+        show(player, 0.9)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(2)
+        expect(f.gam.videoStarts).toEqual([])
+        // The member taps the player: from now on it is an ordinary play, with its session.
+        fireEvent.pointerDown(player)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
+        // Scrolled away again: paused and reported; it does not start again by itself.
+        show(player, 0.1)
+        await settle()
+        show(player, 0.9)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(2)
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+    }
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay, decision 5): Settings offers sound at start, muted by default; hidden while the switch is off', async () => {
+    window.localStorage.removeItem('splitpost.video_sound')
+    const f = fakeApi('me')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, videoAutoplay: false })
+    renderApp('/app/settings', f.api)
+    await screen.findByTestId('settings-list')
+    await settle()
+    expect(screen.queryByTestId('settings-video-sound')).toBeNull()
+    cleanup()
+    f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+    renderApp('/app/settings', f.api)
+    const toggle = (await screen.findByRole('switch', { name: /Start videos with sound/ })) as HTMLInputElement
+    expect(toggle.checked).toBe(false)
+    fireEvent.click(toggle)
+    expect(toggle.checked).toBe(true)
+    expect(window.localStorage.getItem('splitpost.video_sound')).toBe('on')
+    fireEvent.click(toggle)
+    expect(window.localStorage.getItem('splitpost.video_sound')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): no autoplay with reduced motion; the app turning the sound off is not the member engaging', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    const originalMatch = window.matchMedia
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    try {
+      for (const reduced of [true, false]) {
+        window.matchMedia = ((q: string) => ({ matches: reduced && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Clip')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const play = vi.fn(() => {
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        player.play = play
+        player.muted = false
+        await settle()
+        act(() => watched.get(player)?.([{ target: player, intersectionRatio: 0.8, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+        await settle()
+        // The app mutes before it plays; that volume change is its own, never an engagement.
+        fireEvent.volumeChange(player)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(reduced ? 0 : 1)
+        expect(f.gam.videoStarts).toEqual([])
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+      window.matchMedia = originalMatch
+    }
+  })
+
   it('your own video, an ineligible one, or a database without sessions: nothing is tracked or said', async () => {
     visible()
     const f = fakeApi('me', { video: true })
