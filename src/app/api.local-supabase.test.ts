@@ -26,6 +26,8 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270128500000', name: 'sp004_live_camera', file: 'supabase/migrations/20270128500000_sp004_live_camera.sql', rollback: 'scripts/db/staging-rollback-sp004-live-camera.sql', phrase: 'REMOVE STAGING SP004 LIVE CAMERA' },
+  { version: '20270128400000', name: 'sp004_take_report_evidence', file: 'supabase/migrations/20270128400000_sp004_take_report_evidence.sql', rollback: 'scripts/db/staging-rollback-sp004-take-report-evidence.sql', phrase: 'REMOVE STAGING SP004 TAKE REPORT EVIDENCE' },
   { version: '20270128300000', name: 'sp004_take_sequence', file: 'supabase/migrations/20270128300000_sp004_take_sequence.sql', rollback: 'scripts/db/staging-rollback-sp004-take-sequence.sql', phrase: 'REMOVE STAGING SP004 TAKE SEQUENCE' },
   { version: '20270128200000', name: 'sp004_creator_styling', file: 'supabase/migrations/20270128200000_sp004_creator_styling.sql', rollback: 'scripts/db/staging-rollback-sp004-creator-styling.sql', phrase: 'REMOVE STAGING SP004 CREATOR STYLING' },
   { version: '20270128100000', name: 'sp004_take_switches', file: 'supabase/migrations/20270128100000_sp004_take_switches.sql', rollback: 'scripts/db/staging-rollback-sp004-take-switches.sql', phrase: 'REMOVE STAGING SP004 TAKE SWITCHES' },
