@@ -60,7 +60,8 @@ function renderAt(path: string, extra: string[] = []) {
   )
 }
 const text = () => (document.body.textContent || '').replace(/\s+/g, ' ')
-const PUBLIC = /Join the Waitlist|Waitlist Opens Soon|Discover Splitpost|Get your split|Every Post\. A Better Split/
+// "Get your split" is not here: since the founder decision of Dec 15 Sign in itself carries the brand line.
+const PUBLIC = /Join the Waitlist|Waitlist Opens Soon|Discover Splitpost|Every Post\. A Better Split/
 
 beforeEach(() => {
   where = ''
@@ -98,7 +99,7 @@ describe('a member app build on a Preview address', () => {
     renderAt('/sign-in')
     await screen.findByRole('heading', { level: 1 })
     for (const a of document.querySelectorAll('a')) {
-      expect(['/app', '/sign-in', '/forgot-password', '/privacy', '/terms', '/member-privacy', '/community-standards', '/rewards-rules', 'https://www.splitpost.ca', '#main']).toContain(a.getAttribute('href'))
+      expect(['/app', '/sign-in', '/register', '/forgot-password', '/privacy', '/terms', '/member-privacy', '/community-standards', '/rewards-rules', 'https://www.splitpost.ca', '#main']).toContain(a.getAttribute('href'))
     }
     expect(screen.getByTestId('public-site-link').getAttribute('href')).toBe('https://www.splitpost.ca')
   })

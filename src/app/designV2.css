@@ -6,8 +6,11 @@
  * The app's colours are Tailwind theme variables (src/index.css), so redefining them here restyles every screen at
  * once without touching a component. Roles, from the approved visual references:
  *
- *   cobalt   #1A3FD9  identity: the header band, primary buttons, links, the member's own marks
- *   seafoam  #4FD8B4  relationships: Clique and follow marks, the take connector, connected people
+ *   cobalt   #2447A6  identity: the header band, primary buttons, links, the member's own marks
+ *   seafoam  #A8D9CF  relationships: Clique and follow marks, the take connector, connected people
+ *
+ * Founder decision (Dec 15): cobalt and seafoam are the official brand colours (the logo's, the public site's and the
+ * Connection Points card's), so the whole application shows one cobalt and one seafoam.
  *   reading  #F5F7FC  the page ground, with white cards for anything people read
  *   ink      #0F172A  text, with slate greys for secondary text and edges
  *
@@ -32,37 +35,37 @@
   --color-ink-800: #172033;
   --color-ink-900: #0f172a;
 
-  --color-brand-50: #eef2fd;
-  --color-brand-100: #dce3fb;
-  --color-brand-200: #b9c7f6;
-  --color-brand-300: #8da3ef;
-  --color-brand-400: #5677e5;
-  --color-brand-500: #2e55df;
-  --color-brand-600: #1a3fd9;
-  --color-brand-700: #122ea6;
-  --color-brand-800: #0f2685;
-  --color-brand-900: #0c1e68;
+  --color-brand-50: #eef2fb;
+  --color-brand-100: #dce4f6;
+  --color-brand-200: #b8c8ec;
+  --color-brand-300: #8aa4dd;
+  --color-brand-400: #5a7dcb;
+  --color-brand-500: #3156b5;
+  --color-brand-600: #2447a6;
+  --color-brand-700: #1d3a8a;
+  --color-brand-800: #172f70;
+  --color-brand-900: #12255a;
 
   --color-hairline: #e2e8f0;
   --color-card-edge: #e2e8f0;
   --color-field-edge: #cbd5e1;
   --color-muted: #475569;
 
-  --color-sp-primary: #1a3fd9;
-  --color-sp-primary-raised: #2e55df;
-  --color-sp-link: #1a3fd9;
-  --color-sp-secondary: #4fd8b4;
-  --color-sp-secondary-tint: #e6faf4;
-  --color-sp-secondary-text: #0b6650;
-  --color-sp-secondary-on-dark: #4fd8b4;
+  --color-sp-primary: #2447a6;
+  --color-sp-primary-raised: #3156b5;
+  --color-sp-link: #2447a6;
+  --color-sp-secondary: #a8d9cf;
+  --color-sp-secondary-tint: #e7f4f1;
+  --color-sp-secondary-text: #1f5c50;
+  --color-sp-secondary-on-dark: #a8d9cf;
   --color-sp-identity-ink: #0f172a;
   --color-sp-identity-muted: #475569;
   --color-sp-topic-chip: #eef2f7;
   --color-sp-bg: #f5f7fc;
   --color-sp-ink: #0f172a;
   --color-sp-muted: #475569;
-  --color-sp-muted-on-dark: #dce3fb;
-  --color-sp-pagination: #8da3ef;
+  --color-sp-muted-on-dark: #dce4f6;
+  --color-sp-pagination: #8aa4dd;
 
   /* Shape and elevation: softer, borderless cards that lift slightly off the reading ground. */
   --radius-card: 16px;
@@ -186,13 +189,13 @@
   background: var(--color-brand-600) !important;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(1) {
-  stop-color: #3a63ea;
+  stop-color: #3156b5;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(2) {
-  stop-color: #1a3fd9;
+  stop-color: #2447a6;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(3) {
-  stop-color: #0f2685;
+  stop-color: #172f70;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] line:nth-of-type(2) {
   stroke: var(--color-sp-secondary);
@@ -207,6 +210,6 @@
   --sp-emphasis: var(--color-brand-200);
   --color-sp-ink: #f5f7fc;
   --color-sp-muted: #c7d0ea;
-  --color-brand-600: #b9c7f6;
-  --color-sp-link: #b9c7f6;
+  --color-brand-600: #b8c8ec;
+  --color-sp-link: #b8c8ec;
 }

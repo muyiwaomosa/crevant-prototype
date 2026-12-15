@@ -167,12 +167,25 @@ describe('choosing a password', () => {
 })
 
 describe('sign in', () => {
-  it('has email and password fields and no sign-up option', async () => {
+  it('has email and password fields; Create an account goes to registration, which still needs an invitation (founder decision Dec 15)', async () => {
     renderAt('/sign-in', makeClient())
     expect(await screen.findByLabelText('Email address')).toBeTruthy()
     expect(screen.getByLabelText('Password')).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/sign up|create (an )?account|register/i)
-    expect(document.body.textContent).toContain("there's no public sign-up")
+    // The approved promise: the brand line and what Splitpost is for.
+    expect(screen.getByTestId('signin-headline').textContent).toBe("Don't just post.Get your split.")
+    expect(document.body.textContent).toContain('Create what you love. Connect with people who value it. Be rewarded for the connections you build.')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sign in')
+    // No open sign-up: the only way in for someone new is registration, and the disclosure says it needs a link.
+    expect(document.body.textContent).not.toMatch(/sign up/i)
+    expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe('/register')
+    expect(screen.getByTestId('signin-disclosure').textContent).toBe(
+      "Splitpost is a controlled pilot for adults. Joining needs an invitation or a member's referral link. Simulated earnings are a calculation, not money.",
+    )
+    expect(screen.getByRole('link', { name: 'Forgot password?' }).getAttribute('href')).toBe('/forgot-password')
+    // Without a link, registration explains that an invitation is needed and shows no form.
+    fireEvent.click(screen.getByRole('link', { name: 'Create an account' }))
+    expect(await screen.findByRole('heading', { name: 'You need an invitation link' })).toBeTruthy()
+    expect(document.querySelector('form')).toBeNull()
   })
 
   // SP-ACT-001 R1.4: an unconfirmed address is now explained (see the Release 1 tests). Supabase only
