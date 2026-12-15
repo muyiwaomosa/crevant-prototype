@@ -167,7 +167,7 @@ describe('choosing a password', () => {
 })
 
 describe('sign in', () => {
-  it('has email and password fields; Create an account goes to registration, which still needs an invitation (founder decision Dec 15)', async () => {
+  it('has email and password fields; Join Splitpost (with an invitation) goes to registration, which still needs one, and the waitlist is offered without (founder decisions Dec 15)', async () => {
     renderAt('/sign-in', makeClient())
     expect(await screen.findByLabelText('Email address')).toBeTruthy()
     expect(screen.getByLabelText('Password')).toBeTruthy()
@@ -177,13 +177,15 @@ describe('sign in', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sign in')
     // No open sign-up: the only way in for someone new is registration, and the disclosure says it needs a link.
     expect(document.body.textContent).not.toMatch(/sign up/i)
-    expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe('/register')
+    expect(screen.getByTestId('signin-new').textContent).toBe("Have an invitation? Join SplitpostDon't have an invitation? Join the waitlist")
+    expect(screen.getByRole('link', { name: 'Join Splitpost' }).getAttribute('href')).toBe('/register')
+    expect(screen.getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')).toBe('/join')
     expect(screen.getByTestId('signin-disclosure').textContent).toBe(
       "Splitpost is a controlled pilot for adults. Joining needs an invitation or a member's referral link. Simulated earnings are a calculation, not money.",
     )
     expect(screen.getByRole('link', { name: 'Forgot password?' }).getAttribute('href')).toBe('/forgot-password')
     // Without a link, registration explains that an invitation is needed and shows no form.
-    fireEvent.click(screen.getByRole('link', { name: 'Create an account' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Join Splitpost' }))
     expect(await screen.findByRole('heading', { name: 'You need an invitation link' })).toBeTruthy()
     expect(document.querySelector('form')).toBeNull()
   })

@@ -7,12 +7,15 @@ import { forgetJoiningDestination, rememberJoiningDestination } from '../../auth
 import { preloadMemberArea } from '../memberAreaChunk'
 import { AuthCard, Field, Message, PasswordField, Spinner, Unavailable, chosenSignOutPending, noteChosenSignOut } from './AuthUi'
 import { SplitpostLogo } from '../../logo/SplitpostLogo'
+import { PUBLIC_SITE_URL, onMemberAppHost } from '../member-host'
+import { JOIN_PATH } from '../waitlist/status'
 import { ResendConfirmation } from './emailRecovery'
 
 /**
  * Email and password sign-in for members. There is no open sign-up: the pilot
- * is invitation-only, and Create an account goes to registration, which needs
- * an invitation or referral link (RegisterPage).
+ * is invitation-only. "Have an invitation? Join Splitpost" goes to
+ * registration, which needs an invitation or referral link (RegisterPage);
+ * "Don't have an invitation? Join the waitlist" goes to the waitlist.
  * Every failed sign-in gets the same message, so the page never reveals
  * whether an email address has an account.
  */
@@ -96,14 +99,29 @@ export function SignInPage() {
         <button type="submit" disabled={busy} className={`${buttonClass('primary', 'lg')} w-full`}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
-        {/* Founder decision (Dec 15): the way in for someone new. Registration still needs an invitation or referral
-            link: /register uses one opened earlier on this device, or explains that one is needed. */}
-        <p className="text-center text-sm text-muted" data-testid="signin-new">
-          New to Splitpost?{' '}
-          <Link to="/register" className="font-semibold text-brand-700 underline underline-offset-2">
-            Create an account
-          </Link>
-        </p>
+        {/* Founder decisions (Dec 15): the way in for someone new, with the invitation requirement said up front.
+            Join Splitpost goes to registration, which still needs an invitation or referral link (/register uses one
+            opened earlier on this device, or explains that one is needed); without one, the waitlist. */}
+        <div className="grid gap-1.5 text-center text-sm text-muted" data-testid="signin-new">
+          <p>
+            Have an invitation?{' '}
+            <Link to="/register" className="font-semibold text-brand-700 underline underline-offset-2">
+              Join Splitpost
+            </Link>
+          </p>
+          <p>
+            Don't have an invitation?{' '}
+            {onMemberAppHost() ? (
+              <a href={`${PUBLIC_SITE_URL}${JOIN_PATH}`} className="font-semibold text-brand-700 underline underline-offset-2">
+                Join the waitlist
+              </a>
+            ) : (
+              <Link to={JOIN_PATH} className="font-semibold text-brand-700 underline underline-offset-2">
+                Join the waitlist
+              </Link>
+            )}
+          </p>
+        </div>
       </form>
     )
 

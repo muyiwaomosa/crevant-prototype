@@ -149,7 +149,7 @@ async function shows(locator, timeout = 5000) {
       await page.waitForURL(/\/sign-in\?next=%2Fapp$/)
       check('signed-out visitors to /app are sent to sign in, with a way back', true)
       const text = await page.locator('main').innerText()
-      check('sign-in page has no open sign-up: Create an account goes to registration, which needs an invitation (founder decision Dec 15)', !/sign up/i.test(text) && text.includes('Joining needs an invitation') && (await page.getByRole('link', { name: 'Create an account' }).getAttribute('href')) === '/register')
+      check('sign-in page has no open sign-up: Join Splitpost (with an invitation) goes to registration, the waitlist is offered without one (founder decisions Dec 15)', !/sign up/i.test(text) && text.includes('Joining needs an invitation') && (await page.getByRole('link', { name: 'Join Splitpost' }).getAttribute('href')) === '/register' && /\/join$/.test(await page.getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')))
       await page.goto(`${APP}/sign-up`)
       check('/sign-up does not exist', await shows(page.getByText('Page not found')))
       await page.goto(`${APP}/register`)
