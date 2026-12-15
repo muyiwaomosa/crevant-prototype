@@ -95,6 +95,7 @@ founder-approved concepts first, which never blocks functional work.
 | Item | Stage | Notes |
 | --- | --- | --- |
 | Automated regression testing | Ongoing | Full unit suite green on every branch after each was brought up to date with staging (2267 baseline, 2284 takes, 2304 styling, 2323 sequence); local SQL tests 940, 950 and 960; rollback tests for every migration. Seven required CI checks run on each PR |
+| CI rewards journey race (Dec 15) | Fixed in PR 326 | **Confirmed test defect.** The journey read the points ledger as soon as Save showed "Saved", before the server confirmed, so a slow runner counted 8 instead of 10. It now waits for the confirmed save; expected totals unchanged. Not a rewards defect |
 | Staging deployment and database verification | Done for PRs 310, 312, 314, 315, 316 and 317 (checks 111 to 117 pass on Staging) | The camera and card PR has no migration |
 | Header jitter on Home (founder report, Dec 14; high priority before visual acceptance) | Fixed in the styling PR (116), then superseded: the strip itself is removed (row below) | **Confirmed defect, fixed.** The points strip folded by changing the header's height, which moved the feed and the scroll position, which unfolded it again. Now it slides over a fixed space and needs a deliberate scroll. Hook tests (old loop and bottom bounce), an app test, and a Chromium check on phone, tablet and desktop: old code 56 toggles in 3 s near the bottom, new code none. Real phones still to check with the rest of real-device testing |
 | Connection Points back to the original card (founder decision, Dec 14) | Pushed on `claude/sp004-camera-cp` | Strip and folding removed from the header; the original card (balance or score, Simulated disclosure, progress, today, sheet) sits right below My Clique. Only this component reverts: cobalt header, Clique rings, icons, editorial posts and immersive media stay. App test covers placement, the empty header and the sheet |
@@ -132,15 +133,15 @@ does not exist yet; it is never counted as passed.
 | Dec 15 | Camera and takes Help guides ([HELP-DRAFTS.md](HELP-DRAFTS.md)) | Drafted; finalize after device testing |
 | Remaining screens | Muted autoplay when visible, pause when scrolled away (decision 1; `video_autoplay`, 20270128600000, check 120, created off) | Built behind its switch; autoplay never opens a session, so it never creates Connection Points (tested, and the test fails if that guard is removed) |
 | Remaining screens | Sound preference in Settings, muted by default (decision 5) | Built with `video_autoplay` (this device only) |
-| Remaining screens | Slide-up conversations | Concept approved Dec 15; to build |
+| Remaining screens | Slide-up conversations | Built (PR 324): with `design_v2` and `conversations` on, a card's comment control opens the same conversation (threads, pins, hiding, follow, mute) in a sheet over the post; inline as before with either off. The desktop side-panel and the comment options menu from the concepts are not built yet |
 | Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Create approved with corrections (Dec 15) and built: Add a topic under the text, the approved wording, compact labels on small screens. Discover: concept approved, to build |
-| Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Concept approved Dec 15; to build |
-| Remaining screens | My Split, Connection Points and My Clique screens | Concept approved Dec 15; to build |
+| Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Duration built (PR 325): "In your Clique since March" or "Added this week" under the @username, only to the member, from the existing date. The concept's Posts, Reposts and About tabs match today's profile already |
+| Remaining screens | My Split, Connection Points and My Clique screens | My Clique: the same duration wording (PR 325). **Not built: the concept's "Up to 10" and "5 of 10 places used"**; today's rule is no limit, so a cap needs a founder decision. My Split's "share of this month's points by creator" needs a data check before building |
 | Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3) | Approved (Dec 15) and built |
 | Remaining screens | Onboarding, welcome tour | Concept approved Dec 15; to build |
-| Remaining screens | Notifications, Settings, Help | Concept approved Dec 15; to build |
-| Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Concept approved Dec 15; to build |
-| Remaining screens | Dark mode following the system, with manual override (decision 8; AA contrast) | Concept approved Dec 15; to build |
+| Remaining screens | Notifications, Settings, Help | Notifications grouped into Today and Earlier with pictures (PR 328). Settings: Appearance, Theme (PR 327). Help: "Contact support" ("a person reads every message") needs a founder decision on where messages go and who answers |
+| Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Desktop rail: "Creators for you" (PR 323), from Discover's list and order, no new ranking. Tablet: the existing responsive layout; not yet checked against the tablet concept |
+| Remaining screens | Dark mode following the system, with manual override (decision 8; AA contrast) | Built (PR 327): follows the device by default, Light or Dark in Settings, kept on this device; every text pair tested for AA. One concept pair (muted text on the cobalt card, 4.1:1) was lifted to pass |
 
 **Acceptance (all still to do; currently insufficient data)**
 
