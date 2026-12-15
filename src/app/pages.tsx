@@ -1,3 +1,4 @@
+import { setVideoSound, videoSoundOn } from './videoAutoplay'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -47,7 +48,6 @@ import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { useDesignV2On } from './designV2'
-import { CliqueBand } from './designV2Home'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
@@ -230,7 +230,7 @@ export function FeedPage() {
           header; the title stays for screen readers and page focus. Create is
           one tap away in the navigation. */}
       <h1 className="sr-only">Home</h1>
-      {/* SP-PRODUCT-004 Phase 2 (design_v2): the Clique band continues the header, so it comes first. */}
+      {/* SP-PRODUCT-004 (design_v2, hybrid Home, Dec 15): the original Clique strip comes first, under the header. */}
       {v2 && <CliqueRow />}
       {/* Founder decision (Dec 14): with design_v2 the original standalone Connection Points card comes back, right
           below My Clique (the header strip and its folding are gone). Same card, figure, disclosure and sheet. */}
@@ -476,9 +476,10 @@ function CliqueRow() {
     [],
   )
   // Optional: while loading, on error, or for someone who follows nobody, it takes no space.
-  // SP-PRODUCT-004 Phase 2 (design_v2): the same members as the cobalt "My Clique" band under the header.
-  if (v2 && relationships.data) return <CliqueBand clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
-  if (layout && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
+  // SP-PRODUCT-004 final Home decision (Dec 15, hybrid): with design_v2 the original Clique strip stays exactly as it
+  // was (pictures, first names, unseen counts, seafoam rings, Edit Clique), right above the original Connection Points
+  // card. The cobalt band of the earlier concept is not used.
+  if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
   const clique = relationships.data
@@ -1775,7 +1776,10 @@ export function SettingsPage() {
   // SP-MVP-EXT-001 (08 revision 3): while the preference switches are on, Discover and interests is Make Splitpost yours, with What you share beside it.
   const flow = usePreferencesFlow()
   // SP-UX-002 v1.3 S4: My Interests first while ux13_my_interests is on (it takes the place of Make Splitpost yours).
-  const myInterests = useFeaturesState()?.ux13MyInterests === true
+  const features = useFeaturesState()
+  const myInterests = features?.ux13MyInterests === true
+  // SP-PRODUCT-004 (video_autoplay, founder decision 5): muted by default, with a choice here.
+  const videoAutoplay = features?.videoAutoplay === true
   const settings: Array<[string, string]> = [
     // The Discover activity controls stay reachable, right under My Interests (S4 follow-up decision).
     ...(myInterests ? ([['/app/interests', 'My Interests'], ['/app/settings/discover', 'Your Discover choices']] as Array<[string, string]>) : []),
@@ -1827,8 +1831,42 @@ export function SettingsPage() {
         </ul>
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
+      {videoAutoplay && <VideoSoundSetting />}
       <SignOutSection />
     </>
+  )
+}
+
+/** SP-PRODUCT-004 decision 5: videos start muted unless the member chooses sound (this device only). */
+function VideoSoundSetting() {
+  const [on, setOn] = useState(() => videoSoundOn())
+  return (
+    <section aria-labelledby="video-sound-title" className="mt-6" data-testid="settings-video-sound">
+      <h2 id="video-sound-title" className="px-1 text-meta font-semibold text-ink-700">
+        Videos
+      </h2>
+      <Card className="mt-2 p-4 sm:p-5">
+        <label className="flex min-h-11 items-center justify-between gap-4">
+          <span className="min-w-0">
+            <span className="block text-body font-semibold text-ink-900">Start videos with sound</span>
+            <span className="block text-meta text-ink-600">
+              Videos play muted as you scroll. Turn this on to start them with sound where your browser allows it. On this device only.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={on}
+            onChange={(e) => {
+              setVideoSound(e.target.checked)
+              setOn(e.target.checked)
+            }}
+            className="h-6 w-11 shrink-0 accent-brand-600"
+            data-testid="video-sound-toggle"
+          />
+        </label>
+      </Card>
+    </section>
   )
 }
 

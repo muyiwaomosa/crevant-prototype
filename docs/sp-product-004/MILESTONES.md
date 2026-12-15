@@ -126,20 +126,21 @@ does not exist yet; it is never counted as passed.
 | Phase 3 | Sequenced takes in all five modes (3.3; `take_sequencing`) | Staging, awaiting acceptance |
 | Dec 14 | Header jitter removed; live camera on Create Post and Add Your Take | Staging, awaiting acceptance |
 | Dec 15 | Desktop rails follow the header (PR 319) | Staging, awaiting acceptance |
-| Dec 15 | Clip moderation fix (20270128400000, check 118) | Built and tested locally; PR to Staging |
-| Dec 15 | `live_camera` rollback switch, created on (20270128500000, check 119) | Built and tested locally; PR to Staging |
+| Dec 15 | Clip moderation fix (20270128400000, check 118; PR 320) | Staging, check 118 passing |
+| Dec 15 | `live_camera` rollback switch, created on (20270128500000, check 119; PR 320) | Staging, check 119 passing, on |
 | Dec 15 | Product decisions recorded ([PRODUCT-DECISIONS.md](PRODUCT-DECISIONS.md)) | Done |
 | Dec 15 | Camera and takes Help guides ([HELP-DRAFTS.md](HELP-DRAFTS.md)) | Drafted; finalize after device testing |
-| Remaining screens | Immersive video posts with muted autoplay when visible, pause when scrolled away (decision 1) | Concept awaiting founder review; not built |
-| Remaining screens | Sound preference in Settings, muted by default (decision 5) | Concept awaiting review; not built |
-| Remaining screens | Slide-up conversations | Concept awaiting review; not built |
-| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Concept awaiting review; Create behaviour already true with `composer_v2` |
-| Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Concept awaiting review; not built |
-| Remaining screens | My Split, Connection Points and My Clique screens | Concept awaiting review; not built |
-| Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3), onboarding, welcome tour | Concept awaiting review; not built |
-| Remaining screens | Notifications, Settings, Help | Concept awaiting review; not built |
-| Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Concept awaiting review; not built |
-| Remaining screens | Dark mode following the system, with manual override (decision 8; AA contrast) | Concept awaiting review; not built |
+| Remaining screens | Muted autoplay when visible, pause when scrolled away (decision 1; `video_autoplay`, 20270128600000, check 120, created off) | Built behind its switch; autoplay never opens a session, so it never creates Connection Points (tested, and the test fails if that guard is removed) |
+| Remaining screens | Sound preference in Settings, muted by default (decision 5) | Built with `video_autoplay` (this device only) |
+| Remaining screens | Slide-up conversations | Concept approved Dec 15; to build |
+| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Create approved with corrections (Dec 15) and built: Add a topic under the text, the approved wording, compact labels on small screens. Discover: concept approved, to build |
+| Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Concept approved Dec 15; to build |
+| Remaining screens | My Split, Connection Points and My Clique screens | Concept approved Dec 15; to build |
+| Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3) | Approved (Dec 15) and built |
+| Remaining screens | Onboarding, welcome tour | Concept approved Dec 15; to build |
+| Remaining screens | Notifications, Settings, Help | Concept approved Dec 15; to build |
+| Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Concept approved Dec 15; to build |
+| Remaining screens | Dark mode following the system, with manual override (decision 8; AA contrast) | Concept approved Dec 15; to build |
 
 **Acceptance (all still to do; currently insufficient data)**
 
@@ -148,8 +149,8 @@ does not exist yet; it is never counted as passed.
 | Real-device testing on iPhone and Android ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)) | Founder | In progress with the founder; no results recorded yet |
 | Turning on `take_v2`, `take_capture`, `take_sequencing`, `creator_styling` (with what each needs) on Staging | Founder | Not confirmed yet |
 | Acceptance of each switch on Staging | Founder | None accepted yet |
-| Concept review of the remaining screens ([private concepts page](https://claude.ai/artifact/X2TPerCMKD3Tcx1gWDKeav)) | Founder | Awaiting review |
-| Autoplay never creates Connection Points by scrolling past (decision 1) | Tests when built, then founder | Not built yet |
+| Concept review of the remaining screens ([private concepts page](https://claude.ai/artifact/X2TPerCMKD3Tcx1gWDKeav)) | Founder | All approved Dec 15. Home is a hybrid (original Clique strip and Connection Points card with the upgraded design), Sign-in approved, Create approved with corrections; all three built |
+| Autoplay never creates Connection Points by scrolling past (decision 1) | App tests, then founder on devices | App tests pass; device check not yet done |
 | Help guides confirmed against devices | Founder, then finalize | Waiting on device testing |
 | Production release plan and approval | Founder | Not started; nothing in SP-PRODUCT-004 is in Production |
 
@@ -176,6 +177,7 @@ does not exist yet; it is never counted as passed.
 | `take_sequencing` | `reactions`, `video_posts`, `video_playback` | Publishing refuses without it; clip links need `video_playback`; recording clips also needs `live_camera` (files and text work without it) |
 | `creator_styling` | `design_v2`, `composer_v2` | The Aa panel lives in the simplified composer; styles show only with `design_v2` |
 | `live_camera` | `composer_v2` for Create Post; photos open, `video_posts` for video | Created on. Off: no Camera button or recording anywhere; Library stays |
+| `video_autoplay` | `video_posts`, `video_playback` | Created off. Raises video delivery once on; the delivery estimate shows it |
 
 ### Critical path
 

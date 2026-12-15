@@ -17,6 +17,8 @@ import {
 } from './api'
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
+import { useVideoAutoplay } from './videoAutoplay'
+import { useFeaturesState } from './onboarding'
 import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
@@ -27,7 +29,8 @@ import { NavBack } from './navigation'
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
  * five minutes, prepared in the browser to 720p H.264 and checked again by the
  * server before it can be published. Videos play from short-lived signed
- * links, never autoplay, load nothing until the member presses play, and
+ * links, never autoplay (unless video_autoplay is on: then muted while on screen, counting nothing until the member
+ * engages; videoAutoplay.ts), load nothing until the member presses play, and
  * horizontal swipes over the player never change the screen. Everything here
  * appears only while the founder has video posts switched on (the founder and
  * testers also have the private device test page).
@@ -188,6 +191,9 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   // UX-41: the award is counted once in the shared store and shown on the player (the float), by the server's amount.
   const legacyRetired = useConnection()?.legacyRetired === true
   const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), counted, legacyRetired)
+  // SP-PRODUCT-004 (video_autoplay): muted autoplay while on screen. Only playback after the member engages is passed
+  // to the completion tracker, so autoplay alone never opens a session or reports anything (videoAutoplay.ts).
+  const autoplayOn = useFeaturesState()?.videoAutoplay === true && counted
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -226,6 +232,15 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
     }
   }, [posterUrl])
   const label = media.description ?? `Video by ${post.author.displayName}`
+  const auto = useVideoAutoplay(ref, autoplayOn, !!links && !broken)
+  // The member did something with the player: from now on it counts, as a member-started play always has.
+  // Seeks the app makes itself (carrying on after a refreshed link): never the member's.
+  const appSeek = useRef(false)
+  // Only deliberate playback actions engage: pressing play, turning the sound on, or moving the timeline. Touches,
+  // taps, swipes and keys that merely land on the player (scrolling past it, or Tab and arrow keys) never do.
+  const engage = () => {
+    if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended) completion.onPlay()
+  }
   return (
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-ink-900 ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
@@ -279,15 +294,29 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             aria-label={label}
             className="absolute inset-0 h-full w-full bg-ink-900 object-contain"
             onError={failed}
-            onPlay={completion.onPlay}
-            onTimeUpdate={completion.onTimeUpdate}
-            onPause={completion.onPause}
-            onSeeking={completion.onSeeking}
-            onEnded={completion.onEnded}
+            data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
+            onPlay={() => {
+              if (auto.takeProgrammaticPlay()) return
+              auto.engage()
+              completion.onPlay()
+            }}
+            onTimeUpdate={() => auto.engaged() && completion.onTimeUpdate()}
+            onPause={() => auto.engaged() && completion.onPause()}
+            onSeeking={() => {
+              if (appSeek.current) appSeek.current = false
+              else if (!auto.engaged()) engage()
+              if (auto.engaged()) completion.onSeeking()
+            }}
+            onEnded={() => auto.engaged() && completion.onEnded()}
+            onVolumeChange={(e) => {
+              if (auto.takeAppVolumeChange()) return
+              if (!e.currentTarget.muted) engage()
+            }}
             onLoadedMetadata={(e) => {
               const v = e.currentTarget
               if (v.videoWidth > 0 && v.videoHeight > 0) setShown(v.videoWidth / v.videoHeight)
               if (resumeAt.current !== null) {
+                appSeek.current = true
                 e.currentTarget.currentTime = resumeAt.current
                 resumeAt.current = null
               }
