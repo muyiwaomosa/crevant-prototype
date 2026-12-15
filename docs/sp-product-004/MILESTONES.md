@@ -133,10 +133,10 @@ does not exist yet; it is never counted as passed.
 | Remaining screens | Muted autoplay when visible, pause when scrolled away (decision 1; `video_autoplay`, 20270128600000, check 120, created off) | Built behind its switch; autoplay never opens a session, so it never creates Connection Points (tested, and the test fails if that guard is removed) |
 | Remaining screens | Sound preference in Settings, muted by default (decision 5) | Built with `video_autoplay` (this device only) |
 | Remaining screens | Slide-up conversations | Concept approved Dec 15; to build |
-| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Refined concept awaiting approval (Create wording); Create behaviour already true with `composer_v2` |
+| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Create approved with corrections (Dec 15) and built: Add a topic under the text, the approved wording, compact labels on small screens. Discover: concept approved, to build |
 | Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Concept approved Dec 15; to build |
 | Remaining screens | My Split, Connection Points and My Clique screens | Concept approved Dec 15; to build |
-| Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3) | Refined concept awaiting approval |
+| Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3) | Approved (Dec 15) and built |
 | Remaining screens | Onboarding, welcome tour | Concept approved Dec 15; to build |
 | Remaining screens | Notifications, Settings, Help | Concept approved Dec 15; to build |
 | Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Concept approved Dec 15; to build |
@@ -149,7 +149,7 @@ does not exist yet; it is never counted as passed.
 | Real-device testing on iPhone and Android ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)) | Founder | In progress with the founder; no results recorded yet |
 | Turning on `take_v2`, `take_capture`, `take_sequencing`, `creator_styling` (with what each needs) on Staging | Founder | Not confirmed yet |
 | Acceptance of each switch on Staging | Founder | None accepted yet |
-| Concept review of the remaining screens ([private concepts page](https://claude.ai/artifact/X2TPerCMKD3Tcx1gWDKeav)) | Founder | Approved Dec 15, except the refined Home, Sign-in and Create (page "Refinements Dec 15"), awaiting approval; Home is not built before it |
+| Concept review of the remaining screens ([private concepts page](https://claude.ai/artifact/X2TPerCMKD3Tcx1gWDKeav)) | Founder | All approved Dec 15. Home is a hybrid (original Clique strip and Connection Points card with the upgraded design), Sign-in approved, Create approved with corrections; all three built |
 | Autoplay never creates Connection Points by scrolling past (decision 1) | App tests, then founder on devices | App tests pass; device check not yet done |
 | Help guides confirmed against devices | Founder, then finalize | Waiting on device testing |
 | Production release plan and approval | Founder | Not started; nothing in SP-PRODUCT-004 is in Production |

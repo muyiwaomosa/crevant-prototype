@@ -47,7 +47,6 @@ import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { useDesignV2On } from './designV2'
-import { CliqueBand } from './designV2Home'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
@@ -230,7 +229,7 @@ export function FeedPage() {
           header; the title stays for screen readers and page focus. Create is
           one tap away in the navigation. */}
       <h1 className="sr-only">Home</h1>
-      {/* SP-PRODUCT-004 Phase 2 (design_v2): the Clique band continues the header, so it comes first. */}
+      {/* SP-PRODUCT-004 (design_v2, hybrid Home, Dec 15): the original Clique strip comes first, under the header. */}
       {v2 && <CliqueRow />}
       {/* Founder decision (Dec 14): with design_v2 the original standalone Connection Points card comes back, right
           below My Clique (the header strip and its folding are gone). Same card, figure, disclosure and sheet. */}
@@ -476,9 +475,10 @@ function CliqueRow() {
     [],
   )
   // Optional: while loading, on error, or for someone who follows nobody, it takes no space.
-  // SP-PRODUCT-004 Phase 2 (design_v2): the same members as the cobalt "My Clique" band under the header.
-  if (v2 && relationships.data) return <CliqueBand clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
-  if (layout && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
+  // SP-PRODUCT-004 final Home decision (Dec 15, hybrid): with design_v2 the original Clique strip stays exactly as it
+  // was (pictures, first names, unseen counts, seafoam rings, Edit Clique), right above the original Connection Points
+  // card. The cobalt band of the earlier concept is not used.
+  if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
   const clique = relationships.data
