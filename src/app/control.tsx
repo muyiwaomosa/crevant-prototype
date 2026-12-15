@@ -705,6 +705,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Live camera',
     body: "Camera on Create Post, and recording on the take screen (including sequenced take clips), open the live viewfinder in the app. Recordings go through the usual upload checks and limits, and nothing earns. Off: there is no Camera button and no recording; Library always stays, so members still add photos and videos from their files. This is the quick way back if the camera misbehaves on a device.",
   },
+  video_autoplay: {
+    title: 'Video autoplay (muted)',
+    body: "Videos start playing, muted, once most of the video is on screen, and pause when scrolled away; one plays at a time. Autoplay never counts towards Connection Points: nothing is recorded until the member taps the video, turns the sound on or presses play, and then every existing rule applies unchanged. No autoplay for members who ask for reduced motion or to save data. Members can choose in Settings to start videos with sound. It raises video delivery (links and bytes), which the video delivery estimate shows. Off: videos wait for the member to press play, as before.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

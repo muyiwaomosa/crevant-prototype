@@ -1,3 +1,4 @@
+import { setVideoSound, videoSoundOn } from './videoAutoplay'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -1765,7 +1766,10 @@ export function SettingsPage() {
   // SP-MVP-EXT-001 (08 revision 3): while the preference switches are on, Discover and interests is Make Splitpost yours, with What you share beside it.
   const flow = usePreferencesFlow()
   // SP-UX-002 v1.3 S4: My Interests first while ux13_my_interests is on (it takes the place of Make Splitpost yours).
-  const myInterests = useFeaturesState()?.ux13MyInterests === true
+  const features = useFeaturesState()
+  const myInterests = features?.ux13MyInterests === true
+  // SP-PRODUCT-004 (video_autoplay, founder decision 5): muted by default, with a choice here.
+  const videoAutoplay = features?.videoAutoplay === true
   // SP-PRODUCT-004 dark mode: Appearance (the theme) while design_v2 is on.
   const v2 = useDesignV2On()
   const settings: Array<[string, string]> = [
@@ -1819,6 +1823,7 @@ export function SettingsPage() {
         </ul>
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
+      {videoAutoplay && <VideoSoundSetting />}
       {v2 && <AppearanceSection />}
       <SignOutSection />
     </>
@@ -1867,6 +1872,39 @@ function AppearanceSection() {
         </ul>
       </fieldset>
       <p className="mt-2 px-1 text-meta text-ink-600">Saved on this device. Text size follows your device's setting.</p>
+    </section>
+  )
+}
+
+/** SP-PRODUCT-004 decision 5: videos start muted unless the member chooses sound (this device only). */
+function VideoSoundSetting() {
+  const [on, setOn] = useState(() => videoSoundOn())
+  return (
+    <section aria-labelledby="video-sound-title" className="mt-6" data-testid="settings-video-sound">
+      <h2 id="video-sound-title" className="px-1 text-meta font-semibold text-ink-700">
+        Videos
+      </h2>
+      <Card className="mt-2 p-4 sm:p-5">
+        <label className="flex min-h-11 items-center justify-between gap-4">
+          <span className="min-w-0">
+            <span className="block text-body font-semibold text-ink-900">Start videos with sound</span>
+            <span className="block text-meta text-ink-600">
+              Videos play muted as you scroll. Turn this on to start them with sound where your browser allows it. On this device only.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={on}
+            onChange={(e) => {
+              setVideoSound(e.target.checked)
+              setOn(e.target.checked)
+            }}
+            className="h-6 w-11 shrink-0 accent-brand-600"
+            data-testid="video-sound-toggle"
+          />
+        </label>
+      </Card>
     </section>
   )
 }
