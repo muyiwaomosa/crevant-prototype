@@ -197,7 +197,11 @@ async function signIn(page, email) {
       await page.getByRole('button', { name: 'Comment' }).click()
       await page.getByTestId('comment').filter({ hasText: 'This really helped me' }).waitFor()
       await page.getByRole('button', { name: 'Save', exact: true }).first().click()
-      await page.getByRole('button', { name: 'Saved (tap to remove)' }).first().waitFor()
+      // The label turns to Saved at once; the button stays disabled until the server confirms the save (content.tsx),
+      // so wait for that before reading the ledger.
+      const savedButton = page.getByRole('button', { name: 'Saved (tap to remove)' }).first()
+      await savedButton.waitFor()
+      await page.waitForFunction((el) => el && !el.disabled, await savedButton.elementHandle())
       await rpc(tM, 'app_repost', { p_post: post2 })
       await rpc(tM, 'app_like', { p_post: post2 })
       await rpc(tM, 'app_save', { p_post: own })
