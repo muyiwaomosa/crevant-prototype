@@ -10302,6 +10302,33 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     expect(screen.getAllByTestId('post')).toHaveLength(1)
   })
 
+  it('SP-PRODUCT-004 (home_own_posts on): a slower answer from before the switches loaded never hides a just-published post', async () => {
+    window.sessionStorage.clear()
+    const f = setup()
+    const mine = f.seedPost('me', 'My just-published post')
+    const theirs = f.seedPost('c2', 'A followed post')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => {
+      await new Promise((r) => setTimeout(r, 10))
+      return { ...(await features())!, homeOwnPosts: true }
+    }
+    // The first Home request (made before the switches are known) answers last.
+    let calls = 0
+    f.api.homeFeed = async () => {
+      const k = ++calls
+      if (k === 1) await new Promise((r) => setTimeout(r, 300))
+      return [asPost(f, mine), asPost(f, theirs)]
+    }
+    rememberPublished('me', mine)
+    renderApp('/app', f.api)
+    await screen.findByText('My just-published post')
+    await new Promise((r) => setTimeout(r, 500))
+    expect(calls).toBe(2)
+    expect(screen.queryByText('My just-published post')).not.toBeNull()
+    expect(bodies().filter((b) => b.includes('My just-published post'))).toHaveLength(1)
+    window.sessionStorage.clear()
+  })
+
   it('SP-PRODUCT-004 (home_own_posts on): Home shows the member’s own posts the server sends, once, in its order, and stops bridging them', async () => {
     window.sessionStorage.clear()
     const f = setup()
