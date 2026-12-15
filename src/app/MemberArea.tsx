@@ -40,7 +40,7 @@ import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
 import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
 import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
 import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
-import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
+import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, barItemClass, railItemClass } from './shell'
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
@@ -832,7 +832,7 @@ function MemberLayout() {
             {/* The left rail (.rail): 16px 12px, a hairline on the right, the five destinations 4px apart. */}
             <nav
               aria-label="Main"
-              className="hidden desk:sticky desk:top-16 desk:grid desk:h-[calc(100dvh-4rem)] desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4"
+              className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4`}
             >
               {NAV.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} className={({ isActive }) => railItemClass(lit(item, isActive))}>

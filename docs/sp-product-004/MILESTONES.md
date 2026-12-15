@@ -1,6 +1,6 @@
 # SP-PRODUCT-004 v1.1: development milestones
 
-Status: in development (authorized December 13, 2026). Staging only. Production deployment, any spending and any change to live economics need separate founder approval.
+Status: in development (authorized December 13, 2026). Staging only. Last updated December 15, 2026. Production deployment, any spending and any change to live economics need separate founder approval.
 
 The founder's scope document and visual references are private and are not in this repository. This plan is written from them in engineering terms only.
 
@@ -35,7 +35,12 @@ migration rewrites `app_features` on top of the one before:
 4. `claude/sp004-creator-styling` (20270128200000, check 116; already contains 2 and 3)
 5. `claude/sp004-take-sequence` (20270128300000, check 117; already contains 2 to 4). Also changes the post-media
    function (clip links), which Staging deploys with the merge.
-6. `claude/sp004-camera-cp` (no migration; contains 5): the original Connection Points card and the live camera.
+6. `claude/sp004-camera-cp` (no migration; contains 5): the original Connection Points card and the live camera:
+   merged as PR 318.
+7. `claude/opening-posts` (no migration): desktop rails follow the header, the real-device checklist, the clip
+   moderation proposal and this tracker.
+
+All of 1 to 6 are on Staging, checks 115 to 117 passing, every new switch off until the founder turns it on.
 
 ### Phase 1: functional improvements
 
@@ -46,8 +51,8 @@ migration rewrites `app_features` on top of the one before:
 | Simplified composer (1.3) | Staging | PR 310 | `composer_v2` (on) | | | Same limits and publish calls; topic chip inline; tools above the keyboard (check 112) |
 | Profile Posts and Reposts grids (1.5) | Staging | PR 310 | `profile_grid` (on) | | | 3 columns on phones, 2 with large text; Back keeps position; Saved stays private (check 112) |
 | Mentions: recording, alerts, suggestions in the simplified composer (1.4a) | Staging | PR 312 | `mentions` (off) | | Backfill, edits, cap ([MENTIONS.md](MENTIONS.md)); proposed defaults in use | One alert per person per item; never self or blocked; at most 10; no points (check 113, local test 940) |
-| Mentions: autocomplete in comments, replies, conversations and the older composer (1.4b, 1.4c) | Merged (PR 313, all seven checks green; no migration, so nothing to apply) | `claude/sp004-mentions-comments`, PR 313 | `mentions` | 1.4a | | Same suggestions and rules in every box; email addresses ignored; nothing while off |
-| Intermittent Add Your Take availability investigation | Pushed: confirmed defect fixed (a failed availability read never retried); open risks and missing data written up in [TAKES.md](TAKES.md) | `claude/sp004-takes` | `reactions` | | Staging reports (post, screen, time) if it still happens after the fix | Root cause found and written up; fix behind tests; the button shows whenever the server allows a take |
+| Mentions: autocomplete in comments, replies, conversations and the older composer (1.4b, 1.4c) | Staging (PR 313; no migration) | `claude/sp004-mentions-comments`, PR 313 | `mentions` | 1.4a | | Same suggestions and rules in every box; email addresses ignored; nothing while off |
+| Intermittent Add Your Take availability investigation | Staging (PR 315): confirmed defect fixed (a failed availability read never retried); open risks and missing data written up in [TAKES.md](TAKES.md) | PR 315 | `reactions` | | Staging reports (post, screen, time) if it still happens after the fix | Root cause found and written up; fix behind tests; the button shows whenever the server allows a take |
 
 ### Phase 2: visual redesign
 
@@ -91,34 +96,70 @@ founder-approved concepts first, which never blocks functional work.
 | Header jitter on Home (founder report, Dec 14; high priority before visual acceptance) | Fixed in the styling PR (116), then superseded: the strip itself is removed (row below) | **Confirmed defect, fixed.** The points strip folded by changing the header's height, which moved the feed and the scroll position, which unfolded it again. Now it slides over a fixed space and needs a deliberate scroll. Hook tests (old loop and bottom bounce), an app test, and a Chromium check on phone, tablet and desktop: old code 56 toggles in 3 s near the bottom, new code none. Real phones still to check with the rest of real-device testing |
 | Connection Points back to the original card (founder decision, Dec 14) | Pushed on `claude/sp004-camera-cp` | Strip and folding removed from the header; the original card (balance or score, Simulated disclosure, progress, today, sheet) sits right below My Clique. Only this component reverts: cobalt header, Clique rings, icons, editorial posts and immersive media stay. App test covers placement, the empty header and the sheet |
 | Live camera across Create Post and Add Your Take (founder decision, Dec 14) | Pushed on `claude/sp004-camera-cp` | **Confirmed defect fixed:** Camera was a file input with a camera hint, which some devices open as the photo library. Now Camera always opens the live viewfinder (rear first for a post, front first for a take, switchable where the device has both) with Photo and Video modes, sound, a timer to the 5:00 limit, then Retake or Use. Library alone opens existing media; the camera never falls back to it. Plain explanations for a refused camera, a refused microphone, no camera, a camera in use, an insecure page and a browser that can't record. Files go through the same checks, limits and upload; sequencing reuses the same camera. 13 camera tests and an app test. **Acceptance needs real iPhone (Safari) and Android (Chrome) checks** |
-| Real-device testing | **Not started** | Needs real phones (iPhone Safari, Android Chrome): live camera in Create Post and Add Your Take (both cameras, both modes, permissions refused and allowed, retake), sequence recording and playback, and the Home header. Until then, insufficient evidence, not passed |
-| Visual acceptance against approved concepts | Screenshots for the baseline (private review page) | Remaining screens wait for concepts |
+| Real-device testing | **Founder running it** from [DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md) | Needs real phones (iPhone Safari, Android Chrome): live camera in Create Post and Add Your Take (both cameras, both modes, permissions refused and allowed, retake), sequence recording and playback, and the Home header. Until then, insufficient evidence, not passed |
+| Visual acceptance against approved concepts | Concepts for the remaining screens in preparation (private design page) | Remaining screens wait for concepts |
 | Founder acceptance | Not started | Per item, on Staging, switch by switch |
 | Production readiness and deployment | Not started | Needs founder approval; every SP-PRODUCT-004 migration is held from member Production |
 
-### Reconciliation with the v1.1 scope and later approvals
+### Scope status against the whole of v1.1 (December 15)
 
-- **Backlog (non-critical):** on desktop the unfolded strip sits over the top of the left rail's first item, as the
-  taller header did before the fix; a rail that follows the strip would be tidier.
-- **Missing, not started:** immersive video and slide-up conversations; screens needing concepts (Discover, Create,
-  profiles, My Split, Connection Points, My Clique, authentication, onboarding and welcome tour, Notifications,
-  Settings, Help, desktop, tablet, dark mode); real device testing.
-- **Potential risks (not defects):** a clip-heavy take uses the existing video limits (15 video uploads and 5 video
-  posts a day), so a member can publish about one full ten-clip take a day; moderators reviewing a reported take see
-  its caption and original, but the report snapshot does not yet include its clips (a hidden take keeps them as
-  evidence); sharing a comment as a take stays a quick take (no sequence).
-- **Waiting on founder decisions:** mentions (backfill, edits, cap); approval of the remaining screen concepts.
-  Takes D1 to D4 are approved.
-- **Nothing in the original scope has been dropped.** Creator styling, the three-row header, the folding strip and
-  the takes switches are approved additions and are tracked above.
+Everything in the v1.1 scope and the later approvals, in one of three states. Nothing has been dropped.
+
+**Completed (on Staging, behind switches, waiting for founder acceptance)**
+
+- Phase 1: in-view confirmations (1.1); new posts on Home and Profile, across devices (1.2, 1.2b); simplified
+  composer (1.3); mentions with suggestions everywhere a member writes (1.4); Profile grid (1.5).
+- Phase 2: tokens and first pass (2.1, 2.2); immersive photo posts (first part of 2.3); editorial text posts (2.6);
+  creator styling through Aa (2.7); My Clique band; the original Connection Points card below My Clique (2.4, by
+  founder decision).
+- Phase 3: stronger take screen (3.1); camera and microphone capture with live picture in picture (3.2); sequenced
+  takes in all five modes with preview, retake, edit and delete (3.3).
+- Founder decisions of Dec 14: header jitter removed with the strip; the live camera on Create Post and Add Your Take.
+- Desktop rails now follow the header's real height (the earlier overlap came from the strip; the safe area on an
+  iPad home screen app is now covered too). Branch `claude/opening-posts`.
+
+**Outstanding (work still to do)**
+
+- Real-device acceptance on iPhone and Android: the founder is running it from
+  [DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md). Until then that evidence is insufficient, not passed.
+- Moderation snapshots of sequenced takes: confirmed gap, proposal in [TAKES-MODERATION.md](TAKES-MODERATION.md).
+  Must be fixed before Production; recommended before `take_sequencing` is used beyond testing on Staging.
+- Building the remaining screens once their concepts are approved: immersive video posts and playback, slide-up
+  conversations, Discover, Create, other creators' profiles, My Split, Connection Points and My Clique screens,
+  sign-in, onboarding and the welcome tour, Notifications, Settings and Help, tablet, desktop and dark mode
+  (dark tokens with AA pairs).
+- Founder acceptance switch by switch on Staging, then a Production release plan.
+
+**Awaiting founder approval or decision**
+
+- Concepts for every remaining screen (in preparation as a private design page; nothing is built before approval).
+- An independent rollback switch for the live camera: proposal in [TAKES-MODERATION.md](TAKES-MODERATION.md), section 2.
+- The clip moderation fix (a small migration of its own).
+- Mentions: backfill, edits, cap (proposed defaults in use).
+- Production: nothing in SP-PRODUCT-004 ships without separate approval.
+
+**Potential risks (not defects)**
+
+- A clip-heavy take uses the existing video limits (15 video uploads and 5 video posts a day), so a member can publish
+  about one full ten-clip take a day.
+- Sharing a comment as a take stays a quick take (no sequence).
+
+**Switches and what each needs on Staging** (set by the founder in Control, Operational switches)
+
+| Switch | Needs on as well | Notes |
+| --- | --- | --- |
+| `take_v2` | `reactions` | The take screen itself |
+| `take_capture` | `reactions`; photos open for photo takes; `video_posts` (video storage cap set) for video takes | Recording on the take screen |
+| `take_sequencing` | `reactions`, `video_posts`, `video_playback` | Publishing refuses without it; clip links need `video_playback` |
+| `creator_styling` | `design_v2`, `composer_v2` | The Aa panel lives in the simplified composer; styles show only with `design_v2` |
+| (live camera on Create Post) | `composer_v2`; photos open, `video_posts` for video | No switch of its own yet (proposal above) |
 
 ### Critical path
 
-1. Staging PRs in merge order, each merged when its checks pass, with the Staging database run after each
-   migration: mentions-comments (merged, 313), baseline (314), then takes (115), styling (116), sequence (117).
-   All four remaining branches are rebuilt on the current staging and pushed.
-2. Real-device testing of capture and sequence playback on Staging (phones), then founder acceptance of takes.
-3. Concepts for the remaining screens, founder approval, then build. This is the longest stretch.
+1. Founder turns the four switches on (with what they need) on Staging and runs the device checklist.
+2. Founder reviews the concepts for the remaining screens; build approved screens in milestone order, each behind
+   `design_v2`, each through its own PR and Staging check.
+3. Clip moderation fix and, if approved, the live camera switch.
 4. Founder acceptance switch by switch; Production approval.
 
 ## Phase 1: core experience
@@ -128,9 +169,9 @@ founder-approved concepts first, which never blocks functional work.
 | 1.1 | In-view confirmations: delete post, comment and reply, remove from Clique, remove repost, discard draft. Sheet on phones, centred dialog on desktop, focus and position kept on Cancel, retry on failure | Frontend revert | None | PR 310 |
 | 1.2 | New posts on Home and Profile straight after publishing, once, by publication time, surviving a refresh; "View your take in Home" after a take | Frontend revert | None | PR 310 |
 | 1.2b | Founder correction: own posts and takes in Home on every device and session, whatever their age; no 24 hour or 10 post limit | `home_own_posts`, off by default | B2, built ([HOME-OWN-POSTS.md](HOME-OWN-POSTS.md)) | PR 310 |
-| 1.3 | Simplified composer: opens on "What's on your mind?", identity, Camera, Library, @, Publish kept above the keyboard, compact topic chip that expands inline when a topic is needed, same media limits, takes in the same composer with the credited original | `composer_v2`, off by default (20270127800000) | None | Built, next PR |
+| 1.3 | Simplified composer: opens on "What's on your mind?", identity, Camera, Library, @, Publish kept above the keyboard, compact topic chip that expands inline when a topic is needed, same media limits, takes in the same composer with the credited original | `composer_v2`, off by default (20270127800000) | None | Staging (PR 310); Camera opens the live camera (PR 318) |
 | 1.4 | @mentions in posts, comments and replies: suggestions near the cursor, keyboard and touch, connections first, email addresses left alone, one alert per person per item in the Activity Centre, no self alerts | New switch `mentions`, off by default | B1 ([MENTIONS.md](MENTIONS.md)) | Built (20270127900000, held from member Production): recording, Notifications behind the switch, suggestions in every place a member writes: both composers, comments, replies and conversations (branch `claude/sp004-mentions-comments`) |
-| 1.5 | Profile Posts and Reposts as a grid: 3 columns on phones, 2 with large text, more on wide screens; photo, video poster with duration, text excerpt, take and repost marks; Back keeps the grid position; Saved stays private | `profile_grid`, off by default (20270127800000) | None (the existing lists carry what a tile needs) | Built, next PR |
+| 1.5 | Profile Posts and Reposts as a grid: 3 columns on phones, 2 with large text, more on wide screens; photo, video poster with duration, text excerpt, take and repost marks; Back keeps the grid position; Saved stays private | `profile_grid`, off by default (20270127800000) | None (the existing lists carry what a tile needs) | Staging (PR 310) |
 
 ## Phase 2: visual redesign
 
@@ -140,11 +181,11 @@ The founder approved the original visual references for implementation (Dec 13):
 |---|---|---|---|
 | 2.1 | Design tokens: cobalt for identity, seafoam for relationships, white for reading; type, spacing, elevation; light and dark | `design_v2`, off by default (20270128000000) | Built: light tokens behind `data-design="v2"` (src/app/designV2.css), contrast checked; dark tokens come with 2.5 |
 | 2.2 | Home, Discover, Profile, My Split, My Clique in the new system | `design_v2` | Built (first pass): Your Clique continues the cobalt band with seafoam rings, borderless soft cards, bold headings, a round cobalt Create action, the profile cover in the new cobalts; Discover, My Split and My Clique take the tokens. Profile grid text tiles now show as tiles (with the switch off too) |
-| 2.3 | Immersive content and slide-up conversations | `design_v2` | In progress: on Home and other lists a photo post runs edge to edge, the byline and caption (up to three lines) on a dark gradient over it, the actions in white below and Add your take as a full-width button where the repost menu would offer it. The post's own page keeps the full caption. Text posts keep the white card. Video and slide-up conversations next |
+| 2.3 | Immersive content and slide-up conversations | `design_v2` | Photos on Staging (PRs 312, 314): edge to edge, byline and caption on a dark gradient, actions below. Video posts and slide-up conversations wait for concepts |
 | 2.4 | Connection Points reachable from Home | `design_v2` | **Reverted by founder decision (Dec 14) to the original standalone card below My Clique; the header strip is gone.** History: built, then revised to the approved baseline (VISUAL-BASELINE.md): a three-row Home header (wordmark and all three icons; the Connection Points strip, which folds away while scrolling down; My Clique). First pass was a pill in the cobalt header (the same figure, name, Simulated label and sheet; a pause still shows on the pill). Home's header shows the wordmark, the pill and the bell on phones; Insights and Settings stay in the header of every other screen. My Clique follows as a cobalt band with large seafoam-ringed pictures and Edit |
-| 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` | Visual concepts for founder approval first, against VISUAL-BASELINE.md |
+| 2.5 | Remaining screens, tablet and desktop rail, dark mode | `design_v2` | Concepts in preparation for founder approval; desktop rails fixed to follow the header (`claude/opening-posts`) |
 | 2.6 | Editorial text posts, automatic formatting | `design_v2` | Built: statement, headline and reading treatments decided only by length and the first line break (`src/app/textPostFormat.ts`); no automatic word emphasis |
-| 2.7 | Creator styling (Aa in the composer: emphasis, four backgrounds, alignment, live preview) | its own switch | Next |
+| 2.7 | Creator styling (Aa in the composer: emphasis, four backgrounds, alignment, live preview) | its own switch | Staging (PR 316, check 116) |
 
 My Split keeps the approved corrections: points only, "Simulation only • No cash value", and the creator earning limit is not shown as a membership ceiling.
 
@@ -166,7 +207,7 @@ Phase 3 schema changes get a separate written review before they are built, as t
 
 ## Genuine blockers
 
-None at present for Phases 1 and 2.
+None. The remaining screens wait on concept approval, which is a decision, not a blocker.
 
 Known limits, stated plainly:
 

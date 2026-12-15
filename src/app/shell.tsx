@@ -19,6 +19,14 @@ import { BoostButton } from './boost'
  */
 
 /** The desktop grid (the preview's .app from 900px). */
+/**
+ * Both desktop rails stick right below the cobalt header. The header is 4rem plus the safe area at the top (an iPad
+ * with the app on its home screen has a status bar there), so the rails start and size from the same offset and never
+ * slide under it.
+ */
+export const RAIL_STICKY =
+  'desk:sticky desk:top-[calc(4rem_+_env(safe-area-inset-top))] desk:h-[calc(100dvh_-_4rem_-_env(safe-area-inset-top))]'
+
 export const DESK_GRID = 'desk:grid desk:grid-cols-[232px_minmax(0,1fr)_300px]'
 
 /** A left-rail destination (.rail button): the seafoam tint, cobalt and bold when current. */
@@ -126,7 +134,7 @@ export function ContextRail({ slotRef, children }: { slotRef: (el: HTMLDivElemen
     <aside
       aria-label="Context"
       data-testid="context-rail"
-      className="hidden desk:sticky desk:top-16 desk:grid desk:h-[calc(100dvh-4rem)] desk:content-start desk:gap-3.5 desk:self-start desk:overflow-y-auto desk:border-l desk:border-hairline desk:p-4"
+      className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-3.5 desk:self-start desk:overflow-y-auto desk:border-l desk:border-hairline desk:p-4`}
     >
       <div ref={slotRef} data-testid="context-rail-slot" className="grid gap-3.5 empty:hidden" />
       {children}

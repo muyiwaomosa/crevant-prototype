@@ -4707,6 +4707,14 @@ describe('the members area', () => {
     expect(screen.getByTestId('member-column').className).toContain('max-w-[600px]')
     expect(screen.getByRole('complementary', { name: 'Context' })).toBeTruthy()
     expect(screen.getByTestId('context-rail-slot')).toBeTruthy()
+    // SP-PRODUCT-004 backlog: both rails stick right below the header, which is 4rem plus the top safe area (an iPad
+    // with the app on its home screen), so neither slides under it.
+    expect(screen.getByTestId('member-header').className).toContain('pt-[env(safe-area-inset-top)]')
+    for (const r of [rail, screen.getByRole('complementary', { name: 'Context' })]) {
+      expect(r.className).toContain('desk:top-[calc(4rem_+_env(safe-area-inset-top))]')
+      expect(r.className).toContain('desk:h-[calc(100dvh_-_4rem_-_env(safe-area-inset-top))]')
+      expect(r.className).not.toMatch(/desk:top-16\b/)
+    }
   })
 
   it('names every phone tab by its purpose; Profile (the person icon, SP-UX-001 A2) is named "Profile" (WCAG 2.5.3, SP-UAT-001)', async () => {
