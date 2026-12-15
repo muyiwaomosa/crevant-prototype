@@ -8,6 +8,15 @@ on:
 permissions:
   contents: read
 
+# Only first attempts of the same staging PR share a group. Keep manual
+# reruns isolated so retrying an older commit cannot cancel the latest CI.
+concurrency:
+  group: >-
+    splitpost-ci-${{ github.event_name == 'pull_request' && github.base_ref == 'staging' &&
+    github.run_attempt == '1' && format('staging-pr-{0}', github.event.pull_request.number)
+    || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: true
+
 jobs:
   app:
     name: App (types, unit tests, build, secret scan)
