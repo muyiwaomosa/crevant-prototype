@@ -68,12 +68,16 @@ comment on function social.clique_members_guard() is 'A Clique membership needs 
 
 create function public.app_clique_limit()
 returns integer
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select social.clique_limit()
+declare
+  v_uid uuid := social.current_member(); -- members only (no_pilot_access otherwise), like every member function
+begin
+  return social.clique_limit();
+end;
 $$;
 comment on function public.app_clique_limit() is 'The My Clique limit (25), for the app to show "n of 25". Following has no limit.';
 revoke all on function public.app_clique_limit() from public, anon;

@@ -293,6 +293,8 @@ declare
   sp004_sequence text[] := array['app_create_sequenced_reaction', 'app_take_segment_videos', 'app_take_segments'];
   -- SP-PRODUCT-004 (20270128400000, held from member Production): moderators read a reported take's pieces (checked in 118 and 970).
   sp004_evidence text[] := array['app_mod_report_segments'];
+  -- SP-PRODUCT-004 (20270128700000, held from member Production): the My Clique limit, for "n of 25" (checked in 121 and 991).
+  sp004_clique text[] := array['app_clique_limit'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -489,6 +491,9 @@ begin
   end if;
   if to_regprocedure('public.app_mod_report_segments(uuid)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_evidence) x);
+  end if;
+  if to_regprocedure('public.app_clique_limit()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp004_clique) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

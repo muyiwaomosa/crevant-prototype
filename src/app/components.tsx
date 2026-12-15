@@ -1217,10 +1217,13 @@ export function RelationshipButtons({
     <ReplaceSheet
       adding={member}
       onClose={() => setReplacing(false)}
-      onReplaced={async (out) => {
+      onReplaced={async (out, from) => {
         setError(null)
         setState({ followedByMe: true, inMyClique: true })
-        setNotice(`Added to your Clique in place of ${out.displayName}, who you still follow.`)
+        setNotice(
+          `Added to your Clique in place of ${out.displayName}, who you still follow.` +
+            (from ? ` ${name} can start earning Connection Points when your next Clique slot opens on ${from}.` : ''),
+        )
         try {
           await onChange({ followedByMe: true, inMyClique: true })
         } catch {

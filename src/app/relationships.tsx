@@ -151,7 +151,12 @@ export function CliquePage() {
               adding={replacing}
               members={inner}
               onClose={() => setReplacing(null)}
-              onReplaced={(out) => changed(`${replacing.displayName} replaced ${out.displayName} in your Clique. You still follow ${out.displayName}.`)}
+              onReplaced={(out, from) =>
+                changed(
+                  `${replacing.displayName} replaced ${out.displayName} in your Clique. You still follow ${out.displayName}.` +
+                    (from ? ` ${replacing.displayName} can start earning Connection Points when your next Clique slot opens on ${from}.` : ''),
+                )
+              }
             />
           )}
         </>

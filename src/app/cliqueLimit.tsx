@@ -3,6 +3,7 @@ import { Sheet, buttonClass } from '../components/ui'
 import { ErrorNote, MemberAvatar } from './components'
 import { useAppApi } from './AppApiContext'
 import { useEarningRules } from './earningRules'
+import { dayMonth } from './loyaltyCopy'
 import { AppApiError, type MemberSummary } from './api'
 
 /**
@@ -77,6 +78,26 @@ export function CliqueEarningNote({ limit, count }: { limit: number; count: numb
   )
 }
 
+/**
+ * The disclosure shown before a replacement is confirmed, from the engine's own rules: the replacement cooldown
+ * (sim.loyalty_slot, replacement_cooldown_hours) while Clique earning is on, and the earning limit for a Clique that is
+ * still above it from before the limit. Without those rules it says only what is always true.
+ */
+export function replaceDisclosure(
+  leaving: string,
+  joining: string,
+  rules: ReturnType<typeof useEarningRules>,
+  cliqueSize: number,
+): string {
+  const keep = `You'll continue following ${leaving}, but they'll leave your Clique.`
+  const l = rules?.cliqueLoyalty ? rules.loyalty : null
+  if (!l?.replacementCooldownHours) return `${keep} ${joining} may not be eligible for Connection Points right away.`
+  let text = `${keep} ${joining} may take up to ${days(l.replacementCooldownHours)} to become eligible for Connection Points.`
+  if (l.maxEarningCreators && cliqueSize > l.maxEarningCreators)
+    text += ` Only your earliest ${l.maxEarningCreators} Clique creators earn at a time, so ${joining} may wait longer while your Clique has more than ${l.maxEarningCreators}.`
+  return text
+}
+
 /** Choose who a new creator replaces. Nothing changes until Replace; on any failure nothing changes. */
 export function ReplaceSheet({
   adding,
@@ -88,10 +109,14 @@ export function ReplaceSheet({
   /** The current Clique; loaded here when not given (the profile button). */
   members?: MemberSummary[]
   onClose: () => void
-  onReplaced: (removed: MemberSummary) => Promise<void>
+  /** eligibleFrom: the server's own date the new creator's slot opens, when it reports one after the swap. */
+  onReplaced: (removed: MemberSummary, eligibleFrom: string | null) => Promise<void>
 }) {
   const api = useAppApi()
+  const rules = useEarningRules()
   const [chosen, setChosen] = useState<string | null>(null)
+  // Two steps: choose who leaves, then confirm with the earning disclosure in view (founder decision, Dec 15).
+  const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const legend = useId()
@@ -116,13 +141,50 @@ export function ReplaceSheet({
     setError(null)
     try {
       await api.cliqueReplace(out.id, adding.id)
-      await onReplaced(out)
+      await onReplaced(out, await eligibleFrom(adding.id))
       onClose()
     } catch (e) {
       setError(e)
       setBusy(false)
     }
   }
+  /** After the swap: the date the server reports for the new creator's slot, only when it is not earning yet. */
+  async function eligibleFrom(id: string): Promise<string | null> {
+    try {
+      const summary = await api.loyaltySummary?.()
+      const c = summary?.creators.find((x) => x.creator === id)
+      return c && !c.earning && c.nextSlotAt ? dayMonth(c.nextSlotAt) : null
+    } catch {
+      return null // the swap succeeded; the date is only extra detail
+    }
+  }
+  const out = loaded?.find((m) => m.id === chosen) ?? null
+  if (confirming && out)
+    return (
+      <Sheet
+        open
+        onClose={onClose}
+        title="Replace this creator?"
+        testId="clique-replace"
+        footer={
+          <div className="grid gap-2">
+            {error !== null && <ErrorNote error={error} />}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={buttonClass('secondary')} disabled={busy} onClick={onClose} data-testid="clique-replace-cancel">
+                Cancel
+              </button>
+              <button type="button" className={buttonClass('primary')} disabled={busy} onClick={() => void replace()} data-testid="clique-replace-confirm">
+                {busy ? 'Replacing…' : 'Confirm replacement'}
+              </button>
+            </div>
+          </div>
+        }
+      >
+        <p className="text-ink-700" data-testid="clique-replace-disclosure">
+          {replaceDisclosure(out.displayName, adding.displayName, rules, (loaded?.length ?? 0))}
+        </p>
+      </Sheet>
+    )
   return (
     <Sheet
       open
@@ -133,8 +195,8 @@ export function ReplaceSheet({
       footer={
         <div className="grid gap-2">
           {error !== null && <ErrorNote error={error} />}
-          <button type="button" className={buttonClass('primary')} disabled={!chosen || busy} onClick={() => void replace()} data-testid="clique-replace-confirm">
-            {busy ? 'Replacing…' : 'Replace'}
+          <button type="button" className={buttonClass('primary')} disabled={!chosen} onClick={() => setConfirming(true)} data-testid="clique-replace-next">
+            Continue
           </button>
         </div>
       }

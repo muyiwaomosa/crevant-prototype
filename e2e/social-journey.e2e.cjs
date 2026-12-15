@@ -638,7 +638,14 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     const sheet = pageB.getByTestId('clique-replace')
     await sheet.waitFor()
     await sheet.getByRole('radio', { name: 'Maker 1', exact: true }).check()
-    await sheet.getByTestId('clique-replace-confirm').click()
+    await sheet.getByTestId('clique-replace-next').click()
+    await pageB.getByRole('heading', { name: 'Replace this creator?' }).waitFor()
+    const disclosure = await pageB.getByTestId('clique-replace-disclosure').textContent()
+    check('the confirmation names both creators and discloses earning eligibility before anything changes',
+      disclosure.startsWith("You'll continue following Maker 1, but they'll leave your Clique. Maker 26 may")
+        && disclosure.includes('eligible for Connection Points')
+        && sql(`select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${others[0]}' and removed_at is null`) === '1', disclosure)
+    await pageB.getByRole('button', { name: 'Confirm replacement' }).click()
     await sheet.waitFor({ state: 'detached' })
     await pageB.getByText('25 of 25 in your Clique').waitFor()
     check('replacing keeps 25, adds Maker 26 and keeps following Maker 1',

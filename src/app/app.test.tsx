@@ -91,6 +91,7 @@ import {
   LIMITS,
   type EarningRules,
 } from './api'
+import { replaceDisclosure } from './cliqueLimit'
 import { MemberArea, joiningCode } from './MemberArea'
 import { PostItem } from './components'
 import MemberRoutes from './MemberRoutes'
@@ -4042,9 +4043,18 @@ describe('Following and My Clique', () => {
     fireEvent.click(following().getByRole('button', { name: /^Join Clique \(Creator 26; your Clique is full/ }))
     const sheet = within(await screen.findByTestId('clique-replace'))
     expect(sheet.getAllByTestId('clique-replace-option')).toHaveLength(25)
-    expect((sheet.getByTestId('clique-replace-confirm') as HTMLButtonElement).disabled).toBe(true)
+    expect((sheet.getByTestId('clique-replace-next') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(sheet.getByRole('radio', { name: /Creator 3$/ }))
-    fireEvent.click(sheet.getByTestId('clique-replace-confirm'))
+    fireEvent.click(sheet.getByTestId('clique-replace-next'))
+    // The confirmation, with the earning disclosure in view before anything changes.
+    const confirm = within(await screen.findByTestId('clique-replace'))
+    expect(confirm.getByRole('heading', { name: 'Replace this creator?' })).toBeTruthy()
+    expect(confirm.getByTestId('clique-replace-disclosure').textContent).toBe(
+      "You'll continue following Creator 3, but they'll leave your Clique. Creator 26 may not be eligible for Connection Points right away.",
+    )
+    expect(innerOf(fake)).toContain('me>c3')
+    expect(confirm.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+    fireEvent.click(confirm.getByRole('button', { name: 'Confirm replacement' }))
     await waitFor(() => expect(screen.queryByTestId('clique-replace')).toBeNull())
     expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 26 replaced Creator 3 in your Clique. You still follow Creator 3/)
     expect(screen.getByTestId('clique-capacity').textContent).toBe('25 of 25 in your Clique')
@@ -4094,13 +4104,55 @@ describe('Following and My Clique', () => {
     expect(note.textContent).toMatch(/cools down for 14 days/)
   })
 
+  it('the replacement confirmation states the engine\'s cooldown, cancel changes nothing, and a server date is shown after', async () => {
+    const fake = limited(setup(27, 25))
+    fake.api.earningRules = async () =>
+      ({ rewardsPaused: false, cliqueLoyalty: true, loyalty: { maxEarningCreators: 25, replacementCooldownHours: 336 } }) as unknown as EarningRules
+    fake.api.loyaltySummary = async () =>
+      ({ creators: [{ creator: 'c26', earning: false, nextSlotAt: '2026-12-29T12:00:00Z' }] }) as unknown as LoyaltySummary
+    renderApp('/app/clique', fake.api)
+    await screen.findByTestId('clique-capacity')
+    const open = async () => {
+      fireEvent.click(following().getByRole('button', { name: /^Join Clique \(Creator 26; your Clique is full/ }))
+      const sheet = within(await screen.findByTestId('clique-replace'))
+      fireEvent.click(sheet.getByRole('radio', { name: /Creator 4$/ }))
+      fireEvent.click(sheet.getByTestId('clique-replace-next'))
+      return within(await screen.findByTestId('clique-replace'))
+    }
+    let confirm = await open()
+    await waitFor(() =>
+      expect(confirm.getByTestId('clique-replace-disclosure').textContent).toBe(
+        "You'll continue following Creator 4, but they'll leave your Clique. Creator 26 may take up to 14 days to become eligible for Connection Points.",
+      ),
+    )
+    fireEvent.click(confirm.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('clique-replace')).toBeNull())
+    expect(innerOf(fake)).toContain('me>c4')
+    expect(innerOf(fake)).not.toContain('me>c26')
+    confirm = await open()
+    fireEvent.click(confirm.getByRole('button', { name: 'Confirm replacement' }))
+    await waitFor(() => expect(screen.queryByTestId('clique-replace')).toBeNull())
+    expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 26 can start earning Connection Points when your next Clique slot opens on 29 December/)
+  })
+
+  it('above the earning limit from before, the confirmation says the new creator may wait longer', () => {
+    const rules = { rewardsPaused: false, cliqueLoyalty: true, loyalty: { maxEarningCreators: 25, replacementCooldownHours: 336 } } as unknown as EarningRules
+    expect(replaceDisclosure('A', 'B', rules, 28)).toBe(
+      "You'll continue following A, but they'll leave your Clique. B may take up to 14 days to become eligible for Connection Points. Only your earliest 25 Clique creators earn at a time, so B may wait longer while your Clique has more than 25.",
+    )
+    expect(replaceDisclosure('A', 'B', { ...rules, cliqueLoyalty: false } as EarningRules, 25)).toBe(
+      "You'll continue following A, but they'll leave your Clique. B may not be eligible for Connection Points right away.",
+    )
+  })
+
   it('on a profile, Join Clique when full opens the replacement; the follow stays', async () => {
     const fake = limited(setup(27, 25))
     renderApp('/app/u/creator_26', fake.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Join Clique (Creator 26)' }))
     const sheet = within(await screen.findByTestId('clique-replace'))
     fireEvent.click(await sheet.findByRole('radio', { name: /Creator 1$/ }))
-    fireEvent.click(sheet.getByTestId('clique-replace-confirm'))
+    fireEvent.click(sheet.getByTestId('clique-replace-next'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm replacement' }))
     expect(await screen.findByRole('button', { name: 'In your Clique (Creator 26, tap to remove)' })).toBeTruthy()
     expect(innerOf(fake)).toContain('me>c26')
     expect(innerOf(fake)).not.toContain('me>c1')
