@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import type { Features } from './api'
 import { useFeaturesState } from './onboarding'
 import './designV2.css'
+import './designV2Dark.css'
+import { THEME_ATTRIBUTE, resolvesDark, useDeviceDark, useThemeChoice } from './theme'
 
 /** The root element's attribute that switches on the new visual system's tokens (designV2.css). */
 export const DESIGN_ATTRIBUTE = 'data-design'
@@ -19,6 +21,16 @@ export function useDesignV2(features: Features | null | undefined): void {
     else root.removeAttribute(DESIGN_ATTRIBUTE)
     return () => root.removeAttribute(DESIGN_ATTRIBUTE)
   }, [on])
+  // Dark mode (theme.ts, designV2Dark.css): only with the new visual system; the device's setting unless the member chose.
+  const choice = useThemeChoice()
+  const deviceDark = useDeviceDark()
+  const dark = on && resolvesDark(choice, deviceDark)
+  useEffect(() => {
+    const root = document.documentElement
+    if (dark) root.setAttribute(THEME_ATTRIBUTE, 'dark')
+    else root.removeAttribute(THEME_ATTRIBUTE)
+    return () => root.removeAttribute(THEME_ATTRIBUTE)
+  }, [dark])
 }
 
 /** Whether the new visual system is on, for the few screens whose markup (not only colours) changes with it. */
