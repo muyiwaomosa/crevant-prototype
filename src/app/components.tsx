@@ -22,6 +22,8 @@ import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
+import { ConversationSheet } from './conversationSheet'
+import { useConversationsOn } from './conversations'
 import { PostViewsButton } from './postInsights'
 import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
@@ -279,7 +281,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [body, setBody] = useState(post.body)
-  const [commentsOpen, toggleComments] = useInlineComments(post.id)
+  const [commentsOpen, toggleComments, closeComments] = useInlineComments(post.id)
   const commentsId = useId()
   useEffect(() => setBody(post.body), [post.body])
   useEffect(() => setComments(post.commentCount), [post.commentCount])
@@ -289,6 +291,14 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const v2 = useDesignV2On()
   const reactionsOn = useReactionsOn()
   const reaction = usePostReaction(post.id)
+  // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
+  const conversationsOn = useConversationsOn()
+  const commentSheet = v2 && conversationsOn && linkToPost
+  const commentsView = commentSheet ? (
+    <ConversationSheet post={post} count={comments} onClose={closeComments} onCount={setComments} />
+  ) : (
+    <InlineComments post={post} id={commentsId} onCount={setComments} />
+  )
   const immersive = v2 && linkToPost && post.media?.kind === 'photo' && !officialWelcome && !editing
   // VISUAL-BASELINE.md: a text post in a list is set by its length and first line break (textPostFormat.ts).
   const editorial = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
@@ -401,7 +411,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       type="button"
       onClick={toggleComments}
       aria-expanded={commentsOpen}
-      aria-controls={commentsOpen ? commentsId : undefined}
+      aria-haspopup={commentSheet ? 'dialog' : undefined}
+      aria-controls={commentsOpen && !commentSheet ? commentsId : undefined}
       title="Comment"
       className={clsx(actionClass, commentsOpen && 'text-brand-600')}
       data-testid="comment-toggle"
@@ -526,7 +537,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
-          {commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+          {commentsOpen && commentsView}
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         </article>
@@ -604,7 +615,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <LoyaltyCardLine post={post} />
             <PostReactionLines post={post} />
             {error !== null && <ErrorNote error={error} />}
-            {commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+            {commentsOpen && commentsView}
           </div>
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
@@ -766,7 +777,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               type="button"
               onClick={toggleComments}
               aria-expanded={commentsOpen}
-              aria-controls={commentsOpen ? commentsId : undefined}
+              aria-haspopup={commentSheet ? 'dialog' : undefined}
+              aria-controls={commentsOpen && !commentSheet ? commentsId : undefined}
               title="Comment"
               className={clsx(actionClass, commentsOpen && 'text-brand-600')}
               data-testid="comment-toggle"
@@ -801,7 +813,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <ErrorNote error={error} />
           </div>
         )}
-        {linkToPost && commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+        {linkToPost && commentsOpen && commentsView}
       </article>
     </Card>
   )

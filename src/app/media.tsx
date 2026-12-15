@@ -13,7 +13,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { AtSign, Camera, Clapperboard, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, ShieldCheck, Tag, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, Clapperboard, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -790,10 +790,10 @@ function PhotoComposer({
     return (
       <SimpleComposer
         submit={submit}
-        publishLabel={publishLabel}
+        publishLabel={reactionTo ? publishLabel : "Share post"}
         mentionsOn={features?.mentions === true}
-        title={reactionTo ? "Your take" : "New post"}
-        placeholder={reactionTo ? "What do you want to add?" : "What's on your mind?"}
+        title={reactionTo ? "Your take" : "Create post"}
+        placeholder={reactionTo ? "What do you want to add?" : "What would you like to share?"}
         label={label}
         profile={profile}
         text={text}
@@ -1103,7 +1103,35 @@ function SimpleComposer(p: {
     });
   }
   const near = p.length >= Math.floor(LIMITS.post * 0.9);
-  const tool = "grid h-11 w-11 place-items-center rounded-full text-ink-700 hover:bg-ink-100 disabled:opacity-50";
+  // On a small screen, or while the keyboard is up, the actions shrink to compact labels, so the text and Share post
+  // stay in view.
+  const narrow = useNarrowScreen();
+  const compact = narrow || inset > 0;
+  const fullAction = "flex min-h-14 items-center gap-3 px-1.5 py-2 hover:bg-ink-50";
+  const compactAction = "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-meta font-semibold text-ink-800 hover:bg-ink-100";
+  const actions: Array<{
+    id: string;
+    Icon: typeof Camera;
+    label: string;
+    short: string;
+    hint: string;
+    name: string;
+    onClick: () => void;
+    disabled: boolean;
+    pressed?: boolean;
+    testId: string;
+  }> = [
+    ...(mediaOn && p.cameraOn
+      ? [{ id: "camera", Icon: Camera, label: "Take a photo or record a video", short: "Capture", hint: "Opens your camera", name: "Capture: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
+      : []),
+    ...(mediaOn
+      ? [{ id: "library", Icon: Images, label: "Upload photo or video", short: "Upload", hint: "From your device", name: "Upload photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
+      : []),
+    { id: "mention", Icon: AtSign, label: "Mention someone", short: "Mention", hint: "Tag a member with @", name: "Mention someone", onClick: mention, disabled: p.publishing, testId: "composer-mention" },
+    ...(p.styling
+      ? [{ id: "style", Icon: Type, label: "Style text", short: "Style", hint: "Bold, colour and background", name: "Style text", onClick: () => setStyleOpen((o) => !o), disabled: p.publishing, pressed: styleOpen, testId: "composer-style" }]
+      : []),
+  ];
   return (
     <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple">
       <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
@@ -1147,14 +1175,7 @@ function SimpleComposer(p: {
           </p>
         )}
       </div>
-      {p.styling && styleOpen && (
-        <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
-      )}
-      {p.hasMedia && (
-        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
-          Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
-        </p>
-      )}
+      {/* Founder decision (Dec 15): Add a topic sits directly beneath the text. */}
       {p.topicPicker && (
         <div data-composer-section="topic">
           <button
@@ -1168,7 +1189,7 @@ function SimpleComposer(p: {
             data-testid="composer-topic-chip"
           >
             <Tag className="size-4" aria-hidden="true" />
-            {p.topicChosen ? (p.topicLabel ?? "Topics added") : "Add topic"}
+            {p.topicChosen ? (p.topicLabel ?? "Topics added") : "Add a topic"}
           </button>
           {topicOpen && (
             <div className="mt-3 space-y-2" data-testid="composer-topic-panel">
@@ -1176,6 +1197,14 @@ function SimpleComposer(p: {
             </div>
           )}
         </div>
+      )}
+      {p.styling && styleOpen && (
+        <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
+      )}
+      {p.hasMedia && (
+        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
+          Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
+        </p>
       )}
       {p.status}
       {mediaOn && (
@@ -1192,44 +1221,57 @@ function SimpleComposer(p: {
           />
         </>
       )}
-      {/* Kept above the keyboard (or above the app's bar when there is no keyboard), with Publish always in reach. */}
+      {/* Kept above the keyboard (or above the app's bar when there is no keyboard), with Share post always in reach.
+          Founder decision (Dec 15): the actions say what they do ("Take a photo or record a video", "Upload photo or
+          video", "Mention someone", "Style text"), each with a short line under it; on a small screen, or while the
+          keyboard is up, the same four as compact labels (Capture, Upload, Mention, Style). Each button's name holds
+          both wordings, so whichever is shown is part of it (WCAG 2.5.3). */}
       <div
-        className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 flex items-center gap-1 border-t border-hairline bg-card px-3 py-2 sm:-mx-5 desk:bottom-0"
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 border-t border-hairline bg-card px-3 pb-2 sm:-mx-5 desk:bottom-0"
         style={inset > 0 ? { bottom: inset } : undefined}
         data-testid="composer-toolbar"
+        data-compact={compact ? "true" : "false"}
       >
-        {mediaOn && (
-          <>
-            {p.cameraOn && (
-              <button type="button" onClick={p.openCamera} disabled={p.busy || p.hasMedia} aria-pressed={p.cameraOpen} className={clsx(tool, p.cameraOpen && "bg-brand-50 text-brand-700")} aria-label="Camera" data-testid="composer-camera">
-                <Camera className="size-5" aria-hidden="true" />
+        <ul className={clsx(compact ? "grid grid-cols-4 gap-1 py-1.5" : "grid divide-y divide-hairline")} data-testid="composer-actions">
+          {actions.map((a) => (
+            <li key={a.id}>
+              <button
+                type="button"
+                onClick={a.onClick}
+                disabled={a.disabled}
+                aria-pressed={a.pressed}
+                aria-label={a.name}
+                className={clsx(
+                  "w-full text-left transition-colors disabled:opacity-50",
+                  compact ? compactAction : fullAction,
+                  a.pressed && (compact ? "bg-brand-600 text-paper" : "bg-brand-50"),
+                )}
+                data-testid={a.testId}
+              >
+                {compact ? (
+                  <>
+                    <a.Icon className="size-5" aria-hidden="true" />
+                    <span>{a.short}</span>
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-sp-secondary/25 text-brand-700">
+                      <a.Icon className="size-5" />
+                    </span>
+                    <span className="grid min-w-0">
+                      <span className="text-body font-bold leading-tight text-ink-900">{a.label}</span>
+                      <span className="text-meta leading-snug text-ink-500">{a.hint}</span>
+                    </span>
+                  </>
+                )}
               </button>
-            )}
-            <button type="button" onClick={p.openLibrary} disabled={p.busy || p.hasMedia} className={tool} aria-label="Library" data-testid="composer-library">
-              <Images className="size-5" aria-hidden="true" />
-            </button>
-          </>
-        )}
-        <button type="button" onClick={mention} disabled={p.publishing} className={tool} aria-label="Mention someone" data-testid="composer-mention">
-          <AtSign className="size-5" aria-hidden="true" />
-        </button>
-        {p.styling && (
-          <button
-            type="button"
-            onClick={() => setStyleOpen((o) => !o)}
-            disabled={p.publishing}
-            aria-pressed={styleOpen}
-            className={clsx(tool, "font-display text-body font-extrabold", styleOpen && "bg-brand-50 text-brand-700")}
-            aria-label="Style your post"
-            data-testid="composer-style"
-          >
-            Aa
-          </button>
-        )}
+            </li>
+          ))}
+        </ul>
         <button
           type="submit"
           disabled={p.cannotPost}
-          className={clsx(buttonClass("primary", "sm"), "ml-auto h-11 px-5")}
+          className={clsx(buttonClass("primary"), "mt-1 h-12 w-full")}
           data-testid="composer-publish"
         >
           {p.publishing ? "Publishing…" : p.publishLabel}
@@ -1237,6 +1279,22 @@ function SimpleComposer(p: {
       </div>
     </form>
   );
+}
+
+/** Narrower than 375 CSS pixels (a small phone): the composer's actions use their compact labels. */
+export const NARROW_COMPOSER = "(max-width: 374px)";
+function useNarrowScreen(): boolean {
+  const query = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(NARROW_COMPOSER) : null;
+  const [narrow, setNarrow] = useState(() => query?.matches === true);
+  useEffect(() => {
+    if (!query) return;
+    const read = () => setNarrow(query.matches);
+    query.addEventListener?.("change", read);
+    read();
+    return () => query.removeEventListener?.("change", read);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return narrow;
 }
 
 /** How far the on-screen keyboard covers the page (0 without one, or where the browser can't tell). */
