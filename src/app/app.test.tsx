@@ -89,6 +89,7 @@ import {
   type JoiningStatus,
   type RegistrationOutcome,
   LIMITS,
+  type EarningRules,
 } from './api'
 import { MemberArea, joiningCode } from './MemberArea'
 import { PostItem } from './components'
@@ -4018,6 +4019,92 @@ describe('Following and My Clique', () => {
     expect(await screen.findByText('26 in your Clique')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(innerOf(fake)).toContain('me>c26')
+  })
+
+  // SP-PRODUCT-004 (20270128700000): the Clique holds 25 again; the fake refuses like social.clique_members_guard.
+  function limited(fake: ReturnType<typeof fakeApi>, limit = 25) {
+    const add = fake.api.cliqueAdd.bind(fake.api)
+    fake.api.cliqueLimit = async () => limit
+    fake.api.cliqueAdd = async (id) => {
+      if (!fake.clique.has(fake.key('me', id)) && innerOf(fake).length >= limit) throw new AppApiError('clique_full')
+      return add(id)
+    }
+    return fake
+  }
+
+  it('shows capacity, and a full Clique offers a replacement that keeps the follow (SP-PRODUCT-004)', async () => {
+    const fake = limited(setup(27, 25))
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('25 of 25 in your Clique')
+    expect(screen.getByTestId('clique-earning-note').textContent).toMatch(/Following has no limit/)
+    expect(screen.getByTestId('clique-earning-note').textContent).toMatch(/earning Connection Points are separate/)
+    expect(screen.getByTestId('clique-full-note')).toBeTruthy()
+    fireEvent.click(following().getByRole('button', { name: /^Join Clique \(Creator 26; your Clique is full/ }))
+    const sheet = within(await screen.findByTestId('clique-replace'))
+    expect(sheet.getAllByTestId('clique-replace-option')).toHaveLength(25)
+    expect((sheet.getByTestId('clique-replace-confirm') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(sheet.getByRole('radio', { name: /Creator 3$/ }))
+    fireEvent.click(sheet.getByTestId('clique-replace-confirm'))
+    await waitFor(() => expect(screen.queryByTestId('clique-replace')).toBeNull())
+    expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 26 replaced Creator 3 in your Clique. You still follow Creator 3/)
+    expect(screen.getByTestId('clique-capacity').textContent).toBe('25 of 25 in your Clique')
+    expect(innerOf(fake)).toContain('me>c26')
+    expect(innerOf(fake)).not.toContain('me>c3')
+    expect(fake.follows.has(fake.key('me', 'c3'))).toBe(true)
+  })
+
+  it('below the limit, joining adds directly and the capacity counts up', async () => {
+    const fake = limited(setup(14, 12))
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('12 of 25 in your Clique')
+    expect(screen.queryByTestId('clique-full-note')).toBeNull()
+    fireEvent.click(following().getByRole('button', { name: 'Join Clique (Creator 13)' }))
+    await waitFor(() => expect(screen.getByTestId('clique-capacity').textContent).toBe('13 of 25 in your Clique'))
+    expect(screen.queryByTestId('clique-replace')).toBeNull()
+  })
+
+  it('a server refusal (full from another device) opens the replacement instead of an error', async () => {
+    const fake = limited(setup(4, 2), 3)
+    const add = fake.api.cliqueAdd.bind(fake.api)
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('2 of 3 in your Clique')
+    fake.clique.add(fake.key('me', 'c4')) // added elsewhere; this page still shows 2
+    fake.api.cliqueAdd = add
+    fireEvent.click(following().getByRole('button', { name: 'Join Clique (Creator 3)' }))
+    expect(await screen.findByTestId('clique-replace')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('members over the limit from before it keep everyone and are told how adding works', async () => {
+    const fake = limited(setup(30, 28))
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('28 of 25 in your Clique')
+    expect(screen.getByTestId('clique-over-limit').textContent).toMatch(/You have 28 from before the limit and you keep them all/)
+    expect(myClique().getAllByRole('listitem')).toHaveLength(28)
+    expect(innerOf(fake)).toHaveLength(28)
+  })
+
+  it('the earning note uses the engine\'s own figures while Clique earning is on', async () => {
+    const fake = limited(setup(3, 1))
+    fake.api.earningRules = async () =>
+      ({ rewardsPaused: false, cliqueLoyalty: true, loyalty: { maxEarningCreators: 25, replacementCooldownHours: 336 } }) as unknown as EarningRules
+    renderApp('/app/clique', fake.api)
+    const note = await screen.findByTestId('clique-earning-note')
+    await waitFor(() => expect(note.textContent).toMatch(/Up to 25 Clique creators earn at a time/))
+    expect(note.textContent).toMatch(/cools down for 14 days/)
+  })
+
+  it('on a profile, Join Clique when full opens the replacement; the follow stays', async () => {
+    const fake = limited(setup(27, 25))
+    renderApp('/app/u/creator_26', fake.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Join Clique (Creator 26)' }))
+    const sheet = within(await screen.findByTestId('clique-replace'))
+    fireEvent.click(await sheet.findByRole('radio', { name: /Creator 1$/ }))
+    fireEvent.click(sheet.getByTestId('clique-replace-confirm'))
+    expect(await screen.findByRole('button', { name: 'In your Clique (Creator 26, tap to remove)' })).toBeTruthy()
+    expect(innerOf(fake)).toContain('me>c26')
+    expect(innerOf(fake)).not.toContain('me>c1')
+    expect(fake.follows.has(fake.key('me', 'c1'))).toBe(true)
   })
 
   it('muting hides a creator from Home only; the follow stays, and unmuting brings them back', async () => {

@@ -15,6 +15,7 @@ import { useTrackView } from './ViewTracker'
 import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
 import { ConfirmSheet } from './confirm'
+import { ReplaceSheet, isCliqueFull } from './cliqueLimit'
 import { forgetPublished } from './recentPosts'
 import { PictureAvatar } from './avatars'
 import { PhotoThumb, PostPhoto } from './media'
@@ -1171,6 +1172,8 @@ export function RelationshipButtons({
     }
   }
 
+  // SP-PRODUCT-004: a full Clique (the database's clique_full) opens the replacement sheet instead of an error.
+  const [replacing, setReplacing] = useState(false)
   const addToClique = (className: string) => official ? null : (
     <button
       type="button"
@@ -1178,7 +1181,12 @@ export function RelationshipButtons({
       onClick={() =>
         run(
           async () => {
-            await api.cliqueAdd(member.id)
+            try {
+              await api.cliqueAdd(member.id)
+            } catch (e) {
+              if (isCliqueFull(e)) setReplacing(true)
+              throw e
+            }
             // Server-confirmed goal progress, when the goals are on; otherwise the plain confirmation below.
             void progressed('clique_creators', 'Added to your Clique')
           },
@@ -1205,6 +1213,22 @@ export function RelationshipButtons({
       testId="remove-clique"
     />
   )
+  const replaceSheet = replacing ? (
+    <ReplaceSheet
+      adding={member}
+      onClose={() => setReplacing(false)}
+      onReplaced={async (out) => {
+        setError(null)
+        setState({ followedByMe: true, inMyClique: true })
+        setNotice(`Added to your Clique in place of ${out.displayName}, who you still follow.`)
+        try {
+          await onChange({ followedByMe: true, inMyClique: true })
+        } catch {
+          // The replacement succeeded; a failed refresh shouldn't undo what is shown.
+        }
+      }}
+    />
+  ) : null
   if (compact)
     return (
       <div className="shrink-0 text-right">
@@ -1243,12 +1267,14 @@ export function RelationshipButtons({
         </p>
         {error !== null && <p className="mt-1 max-w-40 text-caption text-danger">{messageFor(error)}</p>}
         {removeSheet}
+        {replaceSheet}
       </div>
     )
 
   return (
     <div className="space-y-2">
       {removeSheet}
+      {replaceSheet}
       <div className="flex flex-wrap items-center gap-2">
         {state.followedByMe ? (
           <button
