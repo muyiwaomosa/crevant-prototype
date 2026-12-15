@@ -87,7 +87,7 @@ test('every member action is authenticated first; only the drain uses the drain 
   const sampleBlock = h.indexOf("if (action === 'sample')", start)
   assert.ok(sampleBlock > drainBlock && sampleBlock < verify, 'the sample route is keyed, before member authentication')
   assert.match(h.slice(sampleBlock, verify), /^if \(action === 'sample'\) \{\s*if \(!deps\.sampleKeyMatches\(req\.headers\.get\('x-sample-media-key'\) \?\? ''\)\) return json\(401, \{ error: 'not_signed_in' \}\)\s*return await sampleUpload\(req, deps\)/)
-  for (const later of ["action === 'photo'", "action === 'links'", "action === 'cleanup'", "action === 'mod-photo'", "action === 'mod-drain'", "action === 'check'", 'readBody(req', 'readJson(req']) {
+  for (const later of ["action === 'photo'", "action === 'links'", "action === 'cleanup'", "action === 'mod-photo'", "action === 'mod-take'", "action === 'mod-drain'", "action === 'check'", 'readBody(req', 'readJson(req']) {
     assert.ok(h.indexOf(later, start) > verify, `${later} comes after authentication`)
   }
 })
@@ -115,7 +115,7 @@ test('the database is asked as the caller before every privileged step; no id or
   const order = ['checkHeader(bytes)', "asCaller('app_photo_upload_begin'", 'makeVariants(bytes)', 'deps.upload(fullPath', "deps.serviceRpc('svc_photo_upload_stored'"]
   const at = order.map((s) => photo.indexOf(s))
   assert.ok(at.every((i) => i >= 0) && at.every((i, k) => k === 0 || i > at[k - 1]), `photo steps in order: ${at}`)
-  for (const [action, check, privileged] of [['links', "'app_post_photos'", 'deps.sign('], ['cleanup', "'app_photo_status'", 'drain(deps'], ['mod-photo', "'app_mod_report_media'", 'deps.sign('], ['mod-drain', "'app_mod_media_status'", 'drain(deps'], ['check', "'app_is_founder'", 'makeVariants(']]) {
+  for (const [action, check, privileged] of [['links', "'app_post_photos'", 'deps.sign('], ['cleanup', "'app_photo_status'", 'drain(deps'], ['mod-photo', "'app_mod_report_media'", 'deps.sign('], ['mod-take', "'app_mod_report_segments'", 'deps.sign('], ['mod-drain', "'app_mod_media_status'", 'drain(deps'], ['check', "'app_is_founder'", 'makeVariants(']]) {
     const block = h.slice(h.indexOf(`action === '${action}'`))
     assert.ok(block.indexOf(`asCaller(${check}`) >= 0 && block.indexOf(`asCaller(${check}`) < block.indexOf(privileged), `${action}: the caller's check comes first`)
   }

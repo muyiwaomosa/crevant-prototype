@@ -345,6 +345,34 @@ export async function handle(req: Request, action: string, deps: Deps): Promise<
     return json(200, { photo: full && feed ? { full, feed, description: typeof row.description === 'string' ? row.description : null } : null })
   }
 
+  if (action === 'mod-take') {
+    // SP-PRODUCT-004 (20270128400000): the pieces of a reported sequenced take, in order, as the report kept them.
+    // Moderators only (the database checks); clips are signed as reported videos are, while they are kept; lines of
+    // text come back as written. Before the migration the function is missing and there are no pieces.
+    const body = await readJson(req)
+    const report = typeof body?.report === 'string' && UUID.test(body.report) ? body.report : null
+    if (!report) return json(400, { error: 'invalid_request' })
+    const r = await asCaller('app_mod_report_segments', { p_report: report })
+    if (!r.ok) return r.status === 404 ? json(200, { pieces: [] }) : refuse(r)
+    const rows = (Array.isArray(r.data) ? r.data : []) as Array<{ piece?: unknown; placement?: unknown; at_ms?: unknown; duration_ms?: unknown; body?: unknown; full_path?: unknown; feed_path?: unknown }>
+    const ok = rows.filter((x) => Number.isInteger(x.piece) && (x.piece as number) >= 1 && (x.piece as number) <= 10 && typeof x.placement === 'string')
+    const clip = (x: (typeof ok)[number]) => typeof x.full_path === 'string' && VIDEO_PATH.test(x.full_path)
+    const poster = (x: (typeof ok)[number]) => typeof x.feed_path === 'string' && POSTER_PATH.test(x.feed_path)
+    const paths = ok.flatMap((x) => (clip(x) ? [x.full_path as string, ...(poster(x) ? [x.feed_path as string] : [])] : []))
+    const links: Record<string, string> | null = paths.length > 0 ? await deps.sign(paths, VIDEO_LINK_SECONDS, 'post-videos') : {}
+    if (!links) return json(502, { error: 'storage_unavailable' })
+    const pieces = ok.map((x) => ({
+      piece: x.piece as number,
+      placement: x.placement as string,
+      atMs: typeof x.at_ms === 'number' ? x.at_ms : null,
+      durationMs: typeof x.duration_ms === 'number' ? x.duration_ms : null,
+      body: typeof x.body === 'string' ? x.body : null,
+      // The file may already be gone (report retention): then there is no link.
+      video: clip(x) && links[x.full_path as string] ? { src: links[x.full_path as string], poster: poster(x) ? (links[x.feed_path as string] ?? null) : null } : null,
+    }))
+    return json(200, { pieces })
+  }
+
   if (action === 'mod-drain') {
     const st = await asCaller('app_mod_media_status', {})
     if (!st.ok) return refuse(st)

@@ -293,6 +293,8 @@ export type VideoMedia = { kind: 'video'; width: number; height: number; descrip
 export type PostMedia = PhotoMedia | VideoMedia
 /** Short-lived signed links (30 minutes) to a video and its poster (null when it has none). */
 export type VideoLinks = { src: string; poster: string | null }
+/** SP-PRODUCT-004 (20270128400000): one piece of a reported sequenced take, as the report kept it. */
+export type ReportTakePiece = { piece: number; placement: string; atMs: number | null; durationMs: number | null; body: string | null; video: VideoLinks | null }
 /** SP-PRODUCT-004 3.3: where a piece of a sequenced take plays around the original. */
 export type PiecePlacement = 'before' | 'after' | 'alongside' | 'pause'
 /** A piece as published: a stored clip of the member's own, or a line of text. */
@@ -1161,6 +1163,11 @@ export type Features = {
   creatorStyling?: boolean
   /** SP-PRODUCT-004 v1.1 3.3 (take_sequencing, 20270128300000): takes with pieces before, after, alongside or at pauses. */
   takeSequencing?: boolean
+  /**
+   * SP-PRODUCT-004 (live_camera, 20270128500000): the live camera's rollback switch (created on, for Staging). Off or
+   * absent (member Production): no Camera button and no recording on the take screen; Library always stays.
+   */
+  liveCamera?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1322,6 +1329,8 @@ export type SwitchFeature =
   /** SP-PRODUCT-004 v1.1 2.7 (20270128200000): creator styling for text posts (created off). */
   | 'creator_styling'
   | 'take_sequencing'
+  /** SP-PRODUCT-004 (20270128500000): the live camera's rollback switch (created on). */
+  | 'live_camera'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1816,6 +1825,8 @@ export interface AppApi {
   videoTestLink(uploadId: string): Promise<VideoLinks>
   /** Moderators: the reported video, while the report keeps it. */
   modReportVideo(reportId: string): Promise<VideoLinks | null>
+  /** Moderators (20270128400000): a reported sequenced take's pieces, in order, while the report keeps them. */
+  modReportTakePieces?(reportId: string): Promise<ReportTakePiece[]>
   founderVideoStatus(): Promise<FounderVideoStatus | null>
   founderRecordDeviceTest(device: DeviceKind, passed: boolean, notes: string): Promise<void>
   founderSetVideoCap(gigabytes: number): Promise<void>
@@ -4768,6 +4779,27 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (!v || typeof v.src !== 'string' || !v.src.startsWith('/object/sign/post-videos/')) return null
       return { src: `${base}${v.src}`, poster: typeof v.poster === 'string' && v.poster.startsWith('/object/sign/post-videos/') ? `${base}${v.poster}` : null }
     },
+    async modReportTakePieces(reportId) {
+      const { data, error } = await client.functions.invoke('post-media/mod-take', { body: { report: reportId } })
+      if (error) throw await photoFunctionError(error)
+      const rows = (data as { pieces?: unknown } | null)?.pieces
+      const base = client.storage.from('post-videos').getPublicUrl('x').data.publicUrl.split('/object/')[0]
+      const signed = (u: unknown) => (typeof u === 'string' && u.startsWith('/object/sign/post-videos/') ? `${base}${u}` : null)
+      if (!Array.isArray(rows)) return []
+      return rows.flatMap((x: Record<string, unknown>) => {
+        if (!Number.isInteger(x.piece) || typeof x.placement !== 'string') return []
+        const v = x.video as { src?: unknown; poster?: unknown } | null
+        const src = v ? signed(v.src) : null
+        return [{
+          piece: x.piece as number,
+          placement: x.placement,
+          atMs: typeof x.atMs === 'number' ? x.atMs : null,
+          durationMs: typeof x.durationMs === 'number' ? x.durationMs : null,
+          body: typeof x.body === 'string' ? x.body : null,
+          video: src ? { src, poster: signed(v?.poster) } : null,
+        }]
+      })
+    },
     async founderVideoStatus() {
       const { data, error } = await client.rpc('app_founder_video_status')
       if (error) {
@@ -6214,7 +6246,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

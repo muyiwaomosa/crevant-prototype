@@ -223,7 +223,7 @@ const SANDBOX_ANSWER: Record<string, unknown> = { markViewed: 0, shareLink: null
 
 /** Moderator, founder and other writes (never reached from the tour's screens, sandboxed all the same). */
 const OTHER_WRITES = new Set([
-  'modHide', 'modRestore', 'modDismiss', 'modStorageCleanup', 'modReportPhoto', 'modMediaDrain', 'modReportVideo', 'modRemoveCover', 'modEnforce',
+  'modHide', 'modRestore', 'modDismiss', 'modStorageCleanup', 'modReportPhoto', 'modMediaDrain', 'modReportVideo', 'modReportTakePieces', 'modRemoveCover', 'modEnforce',
   'modLift', 'modDecideAppeal', 'runPhotoCheck', 'setFeedbackStatus', 'addFeedbackNote', 'founderRecordDeviceTest', 'founderSetVideoCap',
   'founderVideoEmergencyStop', 'founderReviewReferral', 'founderRecordSimRevenue', 'founderCloseMonth', 'founderSaveAdvertiser',
   'founderReviewAdvertiser', 'founderSaveCampaign', 'founderSetCampaignStatus', 'founderRecordConversions', 'founderAttributeCampaignRevenue',

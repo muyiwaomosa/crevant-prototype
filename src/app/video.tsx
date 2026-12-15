@@ -9,6 +9,7 @@ import {
   type DeviceKind,
   type FounderVideoStatus,
   type Post,
+  type ReportTakePiece,
   type VideoLinks,
   type VideoMedia,
   type VideoPurpose,
@@ -867,6 +868,56 @@ export function VideoReadinessPanel() {
 }
 
 /** Moderators: the reported video, while the report keeps it. */
+const PIECE_PLACE: Record<string, string> = { before: 'Before the original', after: 'After the original', alongside: 'Alongside the original', pause: 'At a pause' }
+
+/**
+ * SP-PRODUCT-004 (20270128400000): moderators see a reported sequenced take as it was reported: every piece, in
+ * order, clips playable while the report keeps them and lines of text as written.
+ */
+export function ReportTakePieces({ reportId }: { reportId: string }) {
+  const api = useAppApi()
+  const [pieces, setPieces] = useState<ReportTakePiece[] | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    if (!api.modReportTakePieces) {
+      setPieces(null)
+      return
+    }
+    api.modReportTakePieces(reportId).then(
+      (x) => live && setPieces(x),
+      () => live && setPieces(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, reportId])
+  if (pieces === undefined) return null
+  if (pieces === null || pieces.length === 0)
+    return <p className="mt-2 text-meta text-ink-500" data-testid="report-take-pieces-none">This take had pieces, but they could not be shown.</p>
+  return (
+    <section className="mt-3 space-y-2" aria-label="The take's pieces, in order" data-testid="report-take-pieces">
+      <p className="text-meta font-semibold text-ink-700">The take's pieces, in order</p>
+      <ol className="space-y-2">
+        {pieces.map((p) => (
+          <li key={p.piece} className="rounded-xl border border-hairline bg-card p-3" data-testid="report-take-piece" data-placement={p.placement}>
+            <p className="text-meta text-ink-500">
+              {p.piece}. {PIECE_PLACE[p.placement] ?? p.placement}
+              {p.atMs !== null && p.placement !== 'before' && p.placement !== 'after' ? ` at ${formatDuration(p.atMs)}` : ''}
+              {p.durationMs !== null ? ` · ${formatDuration(p.durationMs)}` : ''}
+            </p>
+            {p.body && <p className="mt-1 whitespace-pre-wrap break-words text-body text-ink-900">{p.body}</p>}
+            {p.video && (
+              <video src={p.video.src} poster={p.video.poster ?? undefined} controls playsInline preload="none" aria-label={`Piece ${p.piece}`} className="mt-1 max-h-72 w-full rounded-xl bg-ink-900" />
+            )}
+            {!p.body && !p.video && <p className="mt-1 text-meta text-ink-500">The clip is no longer kept.</p>}
+          </li>
+        ))}
+      </ol>
+      <p className="text-meta text-ink-500">Kept as evidence while this report is kept.</p>
+    </section>
+  )
+}
+
 export function ReportVideo({ reportId }: { reportId: string }) {
   const api = useAppApi()
   const [v, setV] = useState<VideoLinks | null | undefined>(undefined)

@@ -94,7 +94,9 @@ create function pg_temp.member_function_count() returns integer language sql sta
              -- SP-PRODUCT-004 2.7 (20270128200000): saving and reading text post styles.
              + case when to_regprocedure('public.app_set_post_style(uuid, jsonb)') is not null then 2 else 0 end
              -- SP-PRODUCT-004 D1 to D4 (20270128300000): publishing and reading sequenced takes.
-             + case when to_regprocedure('public.app_create_sequenced_reaction(uuid, text, uuid, jsonb)') is not null then 3 else 0 end $$;
+             + case when to_regprocedure('public.app_create_sequenced_reaction(uuid, text, uuid, jsonb)') is not null then 3 else 0 end
+             -- SP-PRODUCT-004 (20270128400000): moderators read the pieces of a reported take.
+             + case when to_regprocedure('public.app_mod_report_segments(uuid)') is not null then 1 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

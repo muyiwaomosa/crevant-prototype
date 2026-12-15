@@ -701,6 +701,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Sequenced takes',
     body: "On the take screen members arrange up to ten pieces around the original: their own recorded clips or short lines of text, before it, after it, alongside it in a small window, or at moments where the original pauses for their comment and then carries on. Viewers see it play as one video. Every clip goes through the usual video checks and limits, the original is never copied, the creator's take setting applies, and nothing earns. Off: takes show as ordinary takes.",
   },
+  live_camera: {
+    title: 'Live camera',
+    body: "Camera on Create Post, and recording on the take screen (including sequenced take clips), open the live viewfinder in the app. Recordings go through the usual upload checks and limits, and nothing earns. Off: there is no Camera button and no recording; Library always stays, so members still add photos and videos from their files. This is the quick way back if the camera misbehaves on a device.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
     body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",

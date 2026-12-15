@@ -597,6 +597,11 @@ begin
     expected := expected || array['public.app_create_sequenced_reaction(uuid,text,uuid,jsonb)',
                                   'public.app_take_segment_videos(uuid[])', 'public.app_take_segments(uuid[])'];
   end if;
+  -- SP-PRODUCT-004 (20270128400000): moderators read the pieces of a reported sequenced take, from the report's
+  -- snapshot (moderators only); tested in 970 and checked in 118.
+  if to_regprocedure('public.app_mod_report_segments(uuid)') is not null then
+    expected := expected || array['public.app_mod_report_segments(uuid)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

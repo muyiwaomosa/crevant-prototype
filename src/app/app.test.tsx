@@ -3374,7 +3374,7 @@ describe('feed and posting', () => {
     try {
       const { api, seedPost } = fakeApi('me', { photos: true, video: true })
       const features = api.features.bind(api)
-      api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true })
+      api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, liveCamera: true })
       api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
       renderApp('/app/new', api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
@@ -3408,7 +3408,7 @@ describe('feed and posting', () => {
     window.sessionStorage.clear()
     const { api } = fakeApi('me', { photos: true })
     const features = api.features.bind(api)
-    api.features = async () => ({ ...(await features())!, composerV2: true })
+    api.features = async () => ({ ...(await features())!, composerV2: true, liveCamera: true })
     const created = vi.spyOn(api, 'createPost')
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
@@ -3498,7 +3498,7 @@ describe('feed and posting', () => {
     const id = seedPost('c1', 'The original thought')
     const features = api.features.bind(api)
     api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
-    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true })
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, liveCamera: true })
     renderApp(`/app/new?take=${id}`, api)
     expect(await screen.findByTestId('capture-open-photo')).toBeTruthy()
     expect(screen.getByTestId('capture-open-video')).toBeTruthy()
@@ -3511,6 +3511,43 @@ describe('feed and posting', () => {
     renderApp(`/app/new?take=${id}`, api)
     await screen.findByTestId('reaction-original')
     expect(screen.queryByTestId('take-capture')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (live_camera off or absent): no Camera button and no recording anywhere; Library still opens existing media', async () => {
+    window.sessionStorage.clear()
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+      const id = seedPost('c1', 'The original thought')
+      const features = api.features.bind(api)
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      api.createSequencedReaction = vi.fn(async () => 'take-1')
+      for (const liveCamera of [false, undefined]) {
+        api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, takeV2: true, takeSequencing: true, liveCamera })
+        renderApp('/app/new', api)
+        await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+        expect(screen.queryByRole('button', { name: 'Camera' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+        expect(picks).toHaveBeenCalled()
+        cleanup()
+        // The take screen: no recording, even with take_capture on; Library stays.
+        renderApp(`/app/new?take=${id}`, api)
+        await screen.findByTestId('take-kind-quick')
+        await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+        expect(screen.queryByTestId('take-capture')).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Camera' })).toBeNull()
+        expect(screen.getByRole('button', { name: 'Library' })).toBeTruthy()
+        // A sequenced take: clips from files and lines of text, no recording.
+        fireEvent.click(screen.getByTestId('take-kind-sequence'))
+        await screen.findByTestId('sequence-editor')
+        expect(screen.queryByTestId('take-capture')).toBeNull()
+        expect(screen.getByTestId('seq-write-before')).toBeTruthy()
+        cleanup()
+        picks.mockClear()
+      }
+    } finally {
+      picks.mockRestore()
+    }
   })
 
   it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take is built from pieces, edited, previewed and published in one step; off, the take screen is as before', async () => {
@@ -7914,6 +7951,37 @@ describe('governance (20261206000000): blocking, notices, appeals and the enforc
     fireEvent.click(screen.getByRole('button', { name: 'Give a restriction' }))
     await waitFor(() => expect(f.governance.enforced).toEqual([{ memberId: 'c1', level: 'restriction', reason: 'spam', reportId: r, days: 7 }]))
     expect(await screen.findByText('Restriction recorded. @creator_1 has been notified.')).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004 (20270128400000): a reported sequenced take shows the moderator every piece, in order; an ordinary report shows none', async () => {
+    const f = fakeApi('me', { moderator: true })
+    const p1 = f.seedPost('c1', 'My take')
+    const snapshot = { body: 'My take', author_username: 'creator_1', author_display_name: 'Creator 1', segments: [{ position: 1 }, { position: 2 }, { position: 3 }] } as unknown as Record<string, string | null>
+    const r = f.seedReport({ reporter: 'c3', targetType: 'post', targetId: p1, owner: 'c1', reason: 'spam', details: null, snapshot })
+    const plain = f.seedReport({ reporter: 'c3', targetType: 'post', targetId: p1, owner: 'c1', reason: 'spam', details: null, snapshot: { body: 'My take', author_username: 'creator_1', author_display_name: 'Creator 1' } })
+    const asked: string[] = []
+    f.api.modReportTakePieces = async (id) => {
+      asked.push(id)
+      return [
+        { piece: 1, placement: 'before', atMs: null, durationMs: null, body: 'Hello first', video: null },
+        { piece: 2, placement: 'pause', atMs: 3000, durationMs: 4000, body: null, video: { src: 'https://videos.test/clip2.mp4', poster: null } },
+        { piece: 3, placement: 'after', atMs: null, durationMs: 2000, body: null, video: null },
+      ]
+    }
+    renderApp(`/app/moderation/${r}`, f.api)
+    const list = await screen.findByTestId('report-take-pieces')
+    const items = within(list).getAllByTestId('report-take-piece')
+    expect(items.map((x) => x.dataset.placement)).toEqual(['before', 'pause', 'after'])
+    expect(items[0].textContent).toContain('Hello first')
+    expect(items[1].textContent).toMatch(/At a pause at 0:03/)
+    expect(within(items[1]).getByLabelText('Piece 2').getAttribute('src')).toBe('https://videos.test/clip2.mp4')
+    expect(items[2].textContent).toContain('The clip is no longer kept.')
+    expect(asked).toEqual([r])
+    cleanup()
+    renderApp(`/app/moderation/${plain}`, f.api)
+    await screen.findByText('What was reported')
+    expect(screen.queryByTestId('report-take-pieces')).toBeNull()
+    expect(asked).toEqual([r])
   })
 
   it('appeals: a moderator is told when they took the original action, and can reverse or keep a decision', async () => {

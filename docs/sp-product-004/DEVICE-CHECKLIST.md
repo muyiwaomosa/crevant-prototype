@@ -9,6 +9,7 @@ Mark each step Pass, Fail (with what you saw) or Not tested. A step not tested i
 
 1. In Control, Operational switches, turn on: `design_v2`, `composer_v2`, `reactions`, `video_posts`,
    `video_playback`, then `take_v2`, `take_capture`, `take_sequencing` and `creator_styling`. Give a reason each time.
+   `live_camera` is already on once its migration is on Staging (it is created on); leave it on.
 2. Make sure photo posts are open and the video storage cap is set (Control shows both).
 3. Use two accounts: **A** (the creator, with a few posts including one video) and **B** (who reacts). B must be
    allowed to add takes to A's posts.
@@ -41,6 +42,9 @@ Mark each step Pass, Fail (with what you saw) or Not tested. A step not tested i
 2. Allow the camera but deny the microphone, then choose video. The message says the microphone is needed.
 3. Open the camera in another app (for example a video call), then try. The message says the camera is in use.
 4. Restore permissions; **Try again** works without leaving the screen.
+
+Optional, once `live_camera` is on Staging: turn `live_camera` off in Control (with a reason) and reload. There is no
+Camera button on Create Post and no recording on the take screen; Library still adds a photo or video. Turn it back on.
 
 ## 4. Add Your Take
 
