@@ -710,7 +710,7 @@ function PhotoComposer({
   // The photo or video being added: above the caption in the universal composer, below it otherwise.
   const mediaFirst = (
     <>
-      {cameraOpen && !photo && !withVideo && !publishing && (
+      {cameraOpen && features?.liveCamera === true && !photo && !withVideo && !publishing && (
         <div data-composer-section="camera">
           <LiveCamera
             photos={photosEnabled}
@@ -823,6 +823,7 @@ function PhotoComposer({
         }}
         openCamera={() => setCameraOpen(true)}
         cameraOpen={cameraOpen}
+        cameraOn={features?.liveCamera === true}
         topicPicker={
           hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} /> : null
         }
@@ -1051,6 +1052,8 @@ function SimpleComposer(p: {
   /** Opens the live camera in the composer: never a file picker or the library. */
   openCamera: () => void;
   cameraOpen: boolean;
+  /** live_camera: false hides Camera (Library stays). */
+  cameraOn: boolean;
   topicPicker: React.ReactNode;
   topicChosen: boolean;
   topicLabel: string | null;
@@ -1197,9 +1200,11 @@ function SimpleComposer(p: {
       >
         {mediaOn && (
           <>
-            <button type="button" onClick={p.openCamera} disabled={p.busy || p.hasMedia} aria-pressed={p.cameraOpen} className={clsx(tool, p.cameraOpen && "bg-brand-50 text-brand-700")} aria-label="Camera" data-testid="composer-camera">
-              <Camera className="size-5" aria-hidden="true" />
-            </button>
+            {p.cameraOn && (
+              <button type="button" onClick={p.openCamera} disabled={p.busy || p.hasMedia} aria-pressed={p.cameraOpen} className={clsx(tool, p.cameraOpen && "bg-brand-50 text-brand-700")} aria-label="Camera" data-testid="composer-camera">
+                <Camera className="size-5" aria-hidden="true" />
+              </button>
+            )}
             <button type="button" onClick={p.openLibrary} disabled={p.busy || p.hasMedia} className={tool} aria-label="Library" data-testid="composer-library">
               <Images className="size-5" aria-hidden="true" />
             </button>

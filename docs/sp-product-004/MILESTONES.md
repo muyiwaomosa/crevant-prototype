@@ -1,6 +1,6 @@
 # SP-PRODUCT-004 v1.1: development milestones
 
-Status: in development (authorized December 13, 2026). Staging only. Last updated December 15, 2026. Production deployment, any spending and any change to live economics need separate founder approval.
+Status: in development (authorized December 13, 2026). Staging only. Last updated December 15, 2026 (after the founder's approvals of that day). Production deployment, any spending and any change to live economics need separate founder approval.
 
 The founder's scope document and visual references are private and are not in this repository. This plan is written from them in engineering terms only.
 
@@ -38,9 +38,12 @@ migration rewrites `app_features` on top of the one before:
 6. `claude/sp004-camera-cp` (no migration; contains 5): the original Connection Points card and the live camera:
    merged as PR 318.
 7. `claude/opening-posts` (no migration): desktop rails follow the header, the real-device checklist, the clip
-   moderation proposal and this tracker.
+   moderation proposal and this tracker: merged as PR 319.
+8. `claude/opening-posts` again (20270128400000, check 118; 20270128500000, check 119): the clip moderation fix and the
+   `live_camera` switch, approved December 15. Also changes the post-media function (`mod-take`), which Staging
+   deploys with the merge.
 
-All of 1 to 6 are on Staging, checks 115 to 117 passing, every new switch off until the founder turns it on.
+All of 1 to 7 are on Staging, checks 115 to 117 passing, every new switch off until the founder turns it on.
 
 ### Phase 1: functional improvements
 
@@ -101,40 +104,58 @@ founder-approved concepts first, which never blocks functional work.
 | Founder acceptance | Not started | Per item, on Staging, switch by switch |
 | Production readiness and deployment | Not started | Needs founder approval; every SP-PRODUCT-004 migration is held from member Production |
 
-### Scope status against the whole of v1.1 (December 15)
+### Scope status against the whole of v1.1 (updated December 15, after the founder's approvals)
 
-Everything in the v1.1 scope and the later approvals, in one of three states. Nothing has been dropped.
+Everything in the v1.1 scope and the later approvals. Nothing has been dropped. "Insufficient data" means the evidence
+does not exist yet; it is never counted as passed.
 
-**Completed (on Staging, behind switches, waiting for founder acceptance)**
+**Development**
 
-- Phase 1: in-view confirmations (1.1); new posts on Home and Profile, across devices (1.2, 1.2b); simplified
-  composer (1.3); mentions with suggestions everywhere a member writes (1.4); Profile grid (1.5).
-- Phase 2: tokens and first pass (2.1, 2.2); immersive photo posts (first part of 2.3); editorial text posts (2.6);
-  creator styling through Aa (2.7); My Clique band; the original Connection Points card below My Clique (2.4, by
-  founder decision).
-- Phase 3: stronger take screen (3.1); camera and microphone capture with live picture in picture (3.2); sequenced
-  takes in all five modes with preview, retake, edit and delete (3.3).
-- Founder decisions of Dec 14: header jitter removed with the strip; the live camera on Create Post and Add Your Take.
-- Desktop rails now follow the header's real height (the earlier overlap came from the strip; the safe area on an
-  iPad home screen app is now covered too). Branch `claude/opening-posts`.
+| Area | Item | Status |
+| --- | --- | --- |
+| Phase 1 | In-view confirmations (1.1) | Staging, awaiting acceptance |
+| Phase 1 | New posts on Home and Profile, across devices (1.2, 1.2b; `home_own_posts`) | Staging, awaiting acceptance |
+| Phase 1 | Simplified composer (1.3; `composer_v2`) | Staging, awaiting acceptance |
+| Phase 1 | Mentions with suggestions, recorded mentions in Notifications (1.4; `mentions`) | Staging, awaiting acceptance |
+| Phase 1 | Profile grid (1.5; `profile_grid`) | Staging, awaiting acceptance |
+| Phase 2 | Tokens, first pass, editorial text posts, immersive photo posts (2.1, 2.2, 2.3 part, 2.6; `design_v2`) | Staging, awaiting acceptance |
+| Phase 2 | Creator styling through Aa (2.7; `creator_styling`) | Staging, awaiting acceptance |
+| Phase 2 | My Clique band; original Connection Points card below it (2.4, founder decision) | Staging, awaiting acceptance |
+| Phase 3 | Stronger take screen (3.1; `take_v2`) | Staging, awaiting acceptance |
+| Phase 3 | Camera capture with live picture in picture (3.2; `take_capture`) | Staging, awaiting acceptance |
+| Phase 3 | Sequenced takes in all five modes (3.3; `take_sequencing`) | Staging, awaiting acceptance |
+| Dec 14 | Header jitter removed; live camera on Create Post and Add Your Take | Staging, awaiting acceptance |
+| Dec 15 | Desktop rails follow the header (PR 319) | Staging, awaiting acceptance |
+| Dec 15 | Clip moderation fix (20270128400000, check 118) | Built and tested locally; PR to Staging |
+| Dec 15 | `live_camera` rollback switch, created on (20270128500000, check 119) | Built and tested locally; PR to Staging |
+| Dec 15 | Product decisions recorded ([PRODUCT-DECISIONS.md](PRODUCT-DECISIONS.md)) | Done |
+| Dec 15 | Camera and takes Help guides ([HELP-DRAFTS.md](HELP-DRAFTS.md)) | Drafted; finalize after device testing |
+| Remaining screens | Immersive video posts with muted autoplay when visible, pause when scrolled away (decision 1) | Concept awaiting founder review; not built |
+| Remaining screens | Sound preference in Settings, muted by default (decision 5) | Concept awaiting review; not built |
+| Remaining screens | Slide-up conversations | Concept awaiting review; not built |
+| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Concept awaiting review; Create behaviour already true with `composer_v2` |
+| Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Concept awaiting review; not built |
+| Remaining screens | My Split, Connection Points and My Clique screens | Concept awaiting review; not built |
+| Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3), onboarding, welcome tour | Concept awaiting review; not built |
+| Remaining screens | Notifications, Settings, Help | Concept awaiting review; not built |
+| Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Concept awaiting review; not built |
+| Remaining screens | Dark mode following the system, with manual override (decision 8; AA contrast) | Concept awaiting review; not built |
 
-**Outstanding (work still to do)**
+**Acceptance (all still to do; currently insufficient data)**
 
-- Real-device acceptance on iPhone and Android: the founder is running it from
-  [DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md). Until then that evidence is insufficient, not passed.
-- Moderation snapshots of sequenced takes: confirmed gap, proposal in [TAKES-MODERATION.md](TAKES-MODERATION.md).
-  Must be fixed before Production; recommended before `take_sequencing` is used beyond testing on Staging.
-- Building the remaining screens once their concepts are approved: immersive video posts and playback, slide-up
-  conversations, Discover, Create, other creators' profiles, My Split, Connection Points and My Clique screens,
-  sign-in, onboarding and the welcome tour, Notifications, Settings and Help, tablet, desktop and dark mode
-  (dark tokens with AA pairs).
-- Founder acceptance switch by switch on Staging, then a Production release plan.
+| Requirement | Who | Status |
+| --- | --- | --- |
+| Real-device testing on iPhone and Android ([DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md)) | Founder | In progress with the founder; no results recorded yet |
+| Turning on `take_v2`, `take_capture`, `take_sequencing`, `creator_styling` (with what each needs) on Staging | Founder | Not confirmed yet |
+| Acceptance of each switch on Staging | Founder | None accepted yet |
+| Concept review of the remaining screens ([private concepts page](https://claude.ai/artifact/X2TPerCMKD3Tcx1gWDKeav)) | Founder | Awaiting review |
+| Autoplay never creates Connection Points by scrolling past (decision 1) | Tests when built, then founder | Not built yet |
+| Help guides confirmed against devices | Founder, then finalize | Waiting on device testing |
+| Production release plan and approval | Founder | Not started; nothing in SP-PRODUCT-004 is in Production |
 
-**Awaiting founder approval or decision**
+**Awaiting founder decision**
 
-- Concepts for every remaining screen (in preparation as a private design page; nothing is built before approval).
-- An independent rollback switch for the live camera: proposal in [TAKES-MODERATION.md](TAKES-MODERATION.md), section 2.
-- The clip moderation fix (a small migration of its own).
+- Concept review of the remaining screens (the eight product questions are answered; visuals still need approval).
 - Mentions: backfill, edits, cap (proposed defaults in use).
 - Production: nothing in SP-PRODUCT-004 ships without separate approval.
 
@@ -143,24 +164,27 @@ Everything in the v1.1 scope and the later approvals, in one of three states. No
 - A clip-heavy take uses the existing video limits (15 video uploads and 5 video posts a day), so a member can publish
   about one full ten-clip take a day.
 - Sharing a comment as a take stays a quick take (no sequence).
+- Muted autoplay will raise video delivery (signed links and bytes) once built; the founder's video delivery estimate
+  already counts every link, so the cost is visible before any decision to widen it.
 
 **Switches and what each needs on Staging** (set by the founder in Control, Operational switches)
 
 | Switch | Needs on as well | Notes |
 | --- | --- | --- |
 | `take_v2` | `reactions` | The take screen itself |
-| `take_capture` | `reactions`; photos open for photo takes; `video_posts` (video storage cap set) for video takes | Recording on the take screen |
-| `take_sequencing` | `reactions`, `video_posts`, `video_playback` | Publishing refuses without it; clip links need `video_playback` |
+| `take_capture` | `reactions`, `live_camera`; photos open for photo takes; `video_posts` (video storage cap set) for video takes | Recording on the take screen |
+| `take_sequencing` | `reactions`, `video_posts`, `video_playback` | Publishing refuses without it; clip links need `video_playback`; recording clips also needs `live_camera` (files and text work without it) |
 | `creator_styling` | `design_v2`, `composer_v2` | The Aa panel lives in the simplified composer; styles show only with `design_v2` |
-| (live camera on Create Post) | `composer_v2`; photos open, `video_posts` for video | No switch of its own yet (proposal above) |
+| `live_camera` | `composer_v2` for Create Post; photos open, `video_posts` for video | Created on. Off: no Camera button or recording anywhere; Library stays |
 
 ### Critical path
 
-1. Founder turns the four switches on (with what they need) on Staging and runs the device checklist.
-2. Founder reviews the concepts for the remaining screens; build approved screens in milestone order, each behind
-   `design_v2`, each through its own PR and Staging check.
-3. Clip moderation fix and, if approved, the live camera switch.
-4. Founder acceptance switch by switch; Production approval.
+1. Merge the clip moderation fix and `live_camera` to Staging (checks 118 and 119).
+2. Founder turns the four switches on (with what they need) on Staging and runs the device checklist.
+3. Founder reviews the concepts for the remaining screens; build approved screens in milestone order, each behind
+   `design_v2`, each through its own PR and Staging check, starting with video autoplay (with its reward tests).
+4. Finalize the Help guides from the device results.
+5. Founder acceptance switch by switch; Production approval.
 
 ## Phase 1: core experience
 

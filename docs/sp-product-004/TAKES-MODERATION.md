@@ -77,7 +77,32 @@ it has no switch: Camera always opens the live viewfinder, so the only way back 
 Cost: one small migration (switch, `app_features`), a few lines in the composer and take screen, a Staging check, and
 tests for both states and for the missing switch.
 
-## Decisions needed
+## Decisions (December 15) and what was built
 
-1. Approve the clip moderation fix as proposed (a migration of its own, Staging only until Production approval).
-2. Approve the `live_camera` switch, created on for Staging and treated as off where it does not exist.
+Both approved by the founder on December 15, 2026, for Staging. Production still needs separate approval.
+
+**1. Clip moderation fix: built** as migration `20270128400000_sp004_take_report_evidence.sql`.
+
+- `app_report` adds `segments` to the snapshot of a take with pieces (position, placement, moment, length, text, the
+  clip's two paths, in order). An ordinary report's snapshot is unchanged.
+- `ops.snapshot_holds_path` is the one hold rule: a path is held if the snapshot names it as the post's media or as a
+  piece. The drain (`svc_media_drain_claim`) and the moderators' storage panel (`app_mod_media_status`) both use it.
+  The drain also never takes a clip of a take that is still live.
+- `app_mod_report_segments` (moderators only) returns the pieces in order; post-media's new `mod-take` action signs
+  the clips exactly as a reported video, and the moderation screen lists every piece with its text or player.
+- Retention is unchanged: when the snapshot is erased, the clips become deletable and the drain removes them; a legal
+  hold keeps them.
+- Tests: local behaviour test 970 (snapshot, moderator access, delete then hold, live take never claimed, legal hold,
+  release after retention, no ledger change), Staging check 118, rollback script with its own test, the edge function
+  tests and an app test for the moderator view.
+
+**2. `live_camera` switch: built** as migration `20270128500000_sp004_live_camera.sql`.
+
+- Created **on** (the one SP-PRODUCT-004 switch created on, by the founder's decision), named by `app_features`,
+  changed only in Operational switches with a reason.
+- Off, or missing (member Production today): no Camera button on Create Post, no recording on the take screen or in
+  the sequence editor (including Record again). Library is always there and never becomes a camera, and Camera never
+  becomes a file picker.
+- Recording a take needs both `take_capture` and `live_camera`.
+- Tests: local test 980 (created on, founder only with a reason, recorded, members follow it, nothing else changes),
+  Staging check 119, rollback script with its own test, and app tests for on, off and missing.

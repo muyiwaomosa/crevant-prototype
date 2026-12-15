@@ -825,7 +825,7 @@ export function ComposePage() {
           </div>
         )}
         {sequencing && takeKind === 'sequence' && take.original ? (
-          <TakeSequenceEditor original={take.original} videos={videos} onLive={takeLive} />
+          <TakeSequenceEditor original={take.original} videos={videos} camera={createFeatures?.liveCamera === true} onLive={takeLive} />
         ) : (
         <PostComposer
           variant="full"
@@ -835,7 +835,7 @@ export function ComposePage() {
           reactionTo={reactionTo}
           reactionComment={reactionComment}
           publishLabel={takeV2 ? 'Publish take' : undefined}
-          captureFor={reactionTo && createFeatures?.takeCapture === true ? (take.original ?? undefined) : undefined}
+          captureFor={reactionTo && createFeatures?.takeCapture === true && createFeatures?.liveCamera === true ? (take.original ?? undefined) : undefined}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server
           // confirms the post, Create closes as before (UX-46).

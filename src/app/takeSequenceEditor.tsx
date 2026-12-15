@@ -68,11 +68,14 @@ function objectUrl(file: File) {
 export function TakeSequenceEditor({
   original,
   videos,
+  camera = true,
   onLive,
 }: {
   original: ReactionOriginal
   /** Whether the member can record or upload clips now (video posts on); text pieces work either way. */
   videos: boolean
+  /** live_camera: false hides recording (and Record again); choosing clips from files and text stay. */
+  camera?: boolean
   onLive: (takeId: string) => void
 }) {
   const api = useAppApi()
@@ -245,7 +248,7 @@ export function TakeSequenceEditor({
               Add {placement === 'before' ? 'an intro' : placement === 'after' ? 'a closing' : placement === 'pause' ? `a comment at ${formatDuration(moment)}` : `yourself from ${formatDuration(moment)}`}
             </p>
             <div className="flex flex-wrap gap-2">
-              {videos && (
+              {videos && camera && (
                 <TakeCapture
                   original={original}
                   photos={false}
@@ -348,7 +351,7 @@ export function TakeSequenceEditor({
                       </button>
                     </div>
                   )}
-                  {retaking === p.key && (
+                  {camera && retaking === p.key && (
                     <TakeCapture
                       original={original}
                       photos={false}
@@ -361,7 +364,7 @@ export function TakeSequenceEditor({
                   <div className="flex flex-wrap gap-2">
                     {p.clip ? (
                       <>
-                        {videos && (
+                        {videos && camera && (
                           <button type="button" disabled={busy} onClick={() => setRetaking(retaking === p.key ? null : p.key)} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="seq-piece-retake">
                             <RefreshCw className="size-4" aria-hidden="true" /> {retaking === p.key ? 'Keep this one' : 'Retake'}
                           </button>

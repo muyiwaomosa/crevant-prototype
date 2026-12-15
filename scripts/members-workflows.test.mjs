@@ -472,7 +472,12 @@ test('an independent migration redefines nothing and uses nothing that only a he
   for (const o of m2) assert.ok(!heldBeforeM2.has(o.name), `20261231500000 defines ${o.name}, which a held migration defines or replaces`)
   // (The SP-ACT-001 sample media 20270125000000, now released, replaces the drain claim after M2, keeping every
   // member rule and adding only its exemptions for staged sample images; no held migration defines it.)
-  assert.ok(!heldNames.has('public.svc_media_drain_claim') && !heldBeforeM2.has('public.svc_media_drain_claim'))
+  // (SP-PRODUCT-004's held 20270128400000, approved Dec 15, 2026, replaces the drain claim after both, keeping every rule
+  // of 20270125000000 and adding the hold for a reported take's pieces; it runs after them everywhere, so, as for every
+  // independent migration here, only held migrations older than 20270125000000 constrain it. Its rollback restores
+  // 20270125000000's claim exactly: scripts/db/rollback-sp004-take-report-evidence-test.sh.)
+  assert.ok(!heldNamesBefore('20270125000000').has('public.svc_media_drain_claim') && !heldBeforeM2.has('public.svc_media_drain_claim'))
+  assert.deepEqual(held.filter((h) => definedObjects(read(`supabase/migrations/${file(h)}`)).some((o) => o.name === 'public.svc_media_drain_claim')), ['20270128400000'])
   assert.ok(definedObjects(read(`supabase/migrations/${file('20270125000000')}`)).some((o) => o.replace && o.name === 'public.svc_media_drain_claim'))
   assert.ok(!/app_feed_items_page|app_set_profile_details|app_founder_overview|app_founder_activation|app_ad_for|app_my_campaign_report/.test(read(`supabase/migrations/${file('20261231500000')}`).replace(/--.*$/gm, '')))
   // M3 (the viewer counts switch) replaces only M2's app_post_viewer_counts (same signature), creates nothing, and

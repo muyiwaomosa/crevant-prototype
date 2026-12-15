@@ -26,7 +26,7 @@
 //                              sample creator images (20270125000000). Without
 //                              it the sample action refuses.
 //
-// Routes (POST): /post-media/photo, /links, /cleanup, /deletions, /mod-photo, /mod-drain,
+// Routes (POST): /post-media/photo, /links, /cleanup, /deletions, /mod-photo, /mod-take, /mod-drain,
 // /check, /video-begin, /video-verify, /video-poster, /video-links, /video-segment-links,
 // /video-test-link (signed-in members; the database decides), /drain (the schedule),
 // /sample (the founder's sample media upload workflow).
