@@ -218,6 +218,15 @@ fresh database run the whole chain in version order.
 | Uses a feature switch or a constraint value only a held migration adds | not checked | refused (R2). Test: `ops.feature_on('reading_sessions')` |
 | Uses schemas, sequences, types, materialized views, tables created with `if not exists`, objects created inside DO blocks | not seen | seen by `footprint()` (R1, R2) |
 
+R2's value check matches words, not meanings. One reviewed entry in
+`REVIEWED_VALUE_USES` (scripts/db/members-held-guard.mjs) clears a single
+pair, with a test that the guard raises exactly that pair without it:
+`feedback_recognition` in 20270126000000 is the feature switch that migration
+adds to `ops.feature_switches` itself (created off), while the held
+20270126400000 adds the same word as a point action to `sim.point_rules`. No
+released migration reads or writes a point rule or ledger entry with that
+action (SP-UX-002 v1.3 Groups A and B release, December 10, 2026).
+
 ### 2.2 A held migration redefines an object a later pushed one uses
 
 Staging tests the pushed migration against the held definition; member
