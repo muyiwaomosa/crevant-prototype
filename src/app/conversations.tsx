@@ -169,7 +169,19 @@ function threadsOf(c: Conversation): Thread[] {
 const STATE_LABEL: Record<ConversationState, string> = { following: 'Following', muted: 'Muted', none: 'Follow' }
 
 /** The post page's conversation while conversations are on (PostPage keeps the old list otherwise). */
-export function ConversationSection({ post, onChanged }: { post: Post; onChanged: () => Promise<unknown> }) {
+export function ConversationSection({
+  post,
+  onChanged,
+  variant = 'page',
+  onCount,
+}: {
+  post: Post
+  onChanged: () => Promise<unknown>
+  /** 'sheet' (SP-PRODUCT-004 slide-up conversations): no heading of its own (the sheet has one), the composer last. */
+  variant?: 'page' | 'sheet'
+  /** How many comments the member can see, each time the conversation loads. */
+  onCount?: (n: number) => void
+}) {
   const api = useAppApi()
   const recognize = useRecognize()
   const toast = useToast()
@@ -196,6 +208,12 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
     el?.focus?.({ preventScroll: true })
   }, [c, target])
   const threads = useMemo(() => (c ? threadsOf(c) : []), [c])
+  const countRef = useRef(onCount)
+  countRef.current = onCount
+  useEffect(() => {
+    if (c) countRef.current?.(c.comments.length)
+  }, [c])
+  const sheet = variant === 'sheet'
 
   async function act(fn: () => Promise<unknown>, done?: string) {
     setError(null)
@@ -212,12 +230,38 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
     await act(() => api.setConversationState!(post.id, next), next === 'following' ? 'Following this conversation' : next === 'muted' ? 'Conversation muted' : undefined)
   }
 
+  const writeBox = (
+      <TextComposer
+        label="Write a comment"
+        placeholder={post.isMine ? 'Add a comment…' : `Reply to ${post.author.displayName.split(/\s+/)[0] || post.author.displayName}…`}
+        max={LIMITS.comment}
+        submitLabel="Comment"
+        rows={2}
+        counter={false}
+        onSubmit={async (text, requestId) => {
+          await api.addConversationComment!(post.id, text, requestId)
+          void recognize({ postId: post.id, action: 'meaningful_comment' })
+          await Promise.all([conv.reload(), onChanged()])
+        }}
+      />
+  )
+  // In the sheet the box stays at the bottom, as in familiar apps, after the threads in reading and focus order.
+  const composer = sheet ? (
+    <div className="sticky bottom-0 -mx-[18px] mt-3 border-t border-hairline bg-card px-[18px] pt-3" data-testid="conversation-composer">
+      {writeBox}
+    </div>
+  ) : (
+    <Card className="mb-3 p-4">{writeBox}</Card>
+  )
+
   return (
-    <section aria-labelledby="comments-title" className="mt-6" data-testid="conversation">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="comments-title" className="font-display text-lg font-bold text-ink-900">
-          Comments
-        </h2>
+    <section aria-labelledby={sheet ? undefined : 'comments-title'} className={clsx('flex flex-col', !sheet && 'mt-6')} data-testid="conversation" data-variant={variant}>
+      <div className={clsx('mb-3 flex flex-wrap items-center gap-2', sheet ? 'justify-end' : 'justify-between')}>
+        {!sheet && (
+          <h2 id="comments-title" className="font-display text-lg font-bold text-ink-900">
+            Comments
+          </h2>
+        )}
         {c && (
           <div className="flex items-center gap-1" data-testid="conversation-state" data-state={c.state}>
             <button
@@ -246,21 +290,7 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
           {seen.current.unread === 1 ? '1 new reply since you last read this' : `${seen.current.unread} new replies since you last read this`}
         </p>
       )}
-      <Card className="mb-3 p-4">
-        <TextComposer
-          label="Write a comment"
-          placeholder={post.isMine ? 'Add a comment…' : `Reply to ${post.author.displayName.split(/\s+/)[0] || post.author.displayName}…`}
-          max={LIMITS.comment}
-          submitLabel="Comment"
-          rows={2}
-          counter={false}
-          onSubmit={async (text, requestId) => {
-            await api.addConversationComment!(post.id, text, requestId)
-            void recognize({ postId: post.id, action: 'meaningful_comment' })
-            await Promise.all([conv.reload(), onChanged()])
-          }}
-        />
-      </Card>
+      {!sheet && composer}
       {error !== null && (
         <div className="mb-3">
           <ErrorNote error={error} />
@@ -306,6 +336,7 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
           ))}
         </ul>
       )}
+      {sheet && composer}
     </section>
   )
 }
