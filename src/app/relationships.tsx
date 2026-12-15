@@ -9,6 +9,8 @@ import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
 import { useIsOfficial } from './officialContext'
 import { useFeatures } from './onboarding'
+import { useDesignV2On } from './designV2'
+import { cliqueSinceLabel } from './cliqueSince'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 
 /**
@@ -168,6 +170,7 @@ function RelationshipRow({
 }) {
   const api = useAppApi()
   const official = useIsOfficial(creator.id)
+  const v2 = useDesignV2On()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const name = creator.displayName
@@ -195,7 +198,10 @@ function RelationshipRow({
             <MemberLink member={creator} />
             <p className="truncate text-meta text-ink-500">
               <MemberUsername member={creator} /> ·{' '}
-              {creator.inMyClique && creator.cliqueAddedAt ? (
+              {creator.inMyClique && creator.cliqueAddedAt && v2 && cliqueSinceLabel(creator.cliqueAddedAt) ? (
+                // SP-PRODUCT-004 (design_v2): the My Clique concept's wording, "In your Clique since March".
+                <span data-testid="clique-since">{cliqueSinceLabel(creator.cliqueAddedAt)}</span>
+              ) : creator.inMyClique && creator.cliqueAddedAt ? (
                 <>
                   in your Clique since <When iso={creator.cliqueAddedAt} />
                 </>

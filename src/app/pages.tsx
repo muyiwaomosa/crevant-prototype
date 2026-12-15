@@ -32,6 +32,7 @@ import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
 import { useUx13Discover } from './discover13'
+import { cliqueSinceLabel, useCliqueAddedAt } from './cliqueSince'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton, SupportButton } from './relationships'
@@ -1251,6 +1252,10 @@ function ProfileHeader({
   // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
   const connection = useMemberConnection(member.id)
   const clique = !member.isMe && member.inMyClique
+  // SP-PRODUCT-004 (design_v2): how long they have been in your Clique, in the member details. Only you see it.
+  const v2 = useDesignV2On()
+  const cliqueAddedAt = useCliqueAddedAt(member.id, v2 && clique)
+  const cliqueSince = v2 && clique && cliqueAddedAt ? cliqueSinceLabel(cliqueAddedAt) : null
   const official = useIsOfficial(member.id)
   const creator = usePublicCreatorInfo(member.id)
   const hasPicture = useHasPicture(member.id)
@@ -1319,6 +1324,12 @@ function ProfileHeader({
               {!ux.layout && <LevelBadge c={connection} memberId={member.id} />}
             </div>
             <p className="mt-0.5 break-all text-body text-sp-identity-muted">@{member.username}</p>
+            {cliqueSince && (
+              <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-semibold text-sp-secondary-text" data-testid="profile-clique-since">
+                <span aria-hidden="true" className="size-2 rounded-full bg-sp-secondary" />
+                {cliqueSince}
+              </p>
+            )}
           </div>
           {/* SP-ACT-001 R2.5 (D12): what this account is, with the link to About sample creators, visible without opening anything. */}
           <SampleCreatorDisclosure memberId={member.id} />

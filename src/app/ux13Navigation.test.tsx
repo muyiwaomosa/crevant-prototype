@@ -689,3 +689,39 @@ describe('useLoad list cache (for other streams)', () => {
   })
 
 })
+
+describe('Clique membership duration (SP-PRODUCT-004, design_v2)', () => {
+  const graceRel = (since: string): Relationship => ({ ...rel(0, true), id: CREATOR.id, username: CREATOR.username, displayName: CREATOR.displayName, cliqueAddedAt: since })
+  const inClique = { member: async (u: string) => (u === CREATOR.username ? { ...member(CREATOR), followedByMe: true, inMyClique: true } : member(ME)) }
+
+  it("another creator's profile says how long they have been in your Clique, only with design_v2 on and only while they are in it", async () => {
+    const since = new Date(Date.now() - 200 * 24 * 3600_000).toISOString()
+    const { api } = makeApi({ ...LAYOUT, designV2: true }, { ...inClique, relationships: async () => [graceRel(since)] } as never)
+    renderAt('/app/u/grace', api)
+    const line = await screen.findByTestId('profile-clique-since')
+    expect(line.textContent).toMatch(/^In your Clique since [A-Z][a-z]+( \d{4})?$/)
+    cleanup()
+    clearLoadCache()
+
+    for (const [switches, over] of [
+      [LAYOUT, { ...inClique, relationships: async () => [graceRel(since)] }],
+      [{ ...LAYOUT, designV2: true }, { relationships: async () => [graceRel(since)] }],
+    ] as const) {
+      const { api: other } = makeApi(switches, over as never)
+      renderAt('/app/u/grace', other)
+      await screen.findByTestId('profile-header')
+      await act(async () => {})
+      expect(screen.queryByTestId('profile-clique-since')).toBeNull()
+      cleanup()
+      clearLoadCache()
+    }
+  })
+
+  it('the Clique page uses the same wording with design_v2 on', async () => {
+    const { api } = makeApi({ designV2: true }, { relationships: async () => [graceRel(new Date(Date.now() - 2 * 24 * 3600_000).toISOString())] })
+    renderAt('/app/clique', api)
+    // Listed under My Clique and again under Following.
+    expect((await screen.findAllByTestId('clique-since')).map((x) => x.textContent)).toEqual(['Added this week', 'Added this week'])
+  })
+})
+
