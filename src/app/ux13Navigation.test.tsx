@@ -445,6 +445,31 @@ describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
     expect(within(rail()).queryByTestId('side-creators')).toBeNull()
   })
 
+  it('design_v2 (SP-PRODUCT-004 desktop concept, Dec 15): "Creators for you", four people in Discover\'s order, even with ux13_discover off; never on Discover', async () => {
+    for (const discover of [false, true]) {
+      const { api } = makeApi({ ...LAYOUT, designV2: true, ux13Discover: discover }, { ux13Topics: topicsApi() })
+      renderAt('/app', api)
+      const card = await within(await screen.findByTestId('context-rail')).findByTestId('side-creators')
+      expect(within(card).getByText('Creators for you')).toBeTruthy()
+      expect(within(card).queryByText('Creators to Discover')).toBeNull()
+      expect(within(card).getAllByTestId('side-creator').map((r) => within(r).getByText(/^[A-Z][a-z]+ [A-Z][a-z]+$/).textContent)).toEqual([
+        'Kofi Asante',
+        'Ebere Nwosu',
+        'Sofia Reyes',
+        'Tunde Bello',
+      ])
+      const more = within(card).getByTestId('side-creators-more')
+      expect(more.getAttribute('href')).toBe(discover ? '/app/discover/creators' : '/app/discover')
+      expect(more.textContent).toBe(discover ? 'See all' : 'See more in Discover')
+      cleanup()
+      clearLoadCache()
+    }
+    const { api } = makeApi({ ...LAYOUT, designV2: true }, { ux13Topics: topicsApi() })
+    renderAt('/app/discover', api)
+    await act(async () => {})
+    expect(within(rail()).queryByTestId('side-creators')).toBeNull()
+  })
+
   it('off: no card with ux13_layout off, nor while ux13_discover is off', async () => {
     for (const switches of [{ ux13Discover: true }, LAYOUT]) {
       const { api } = makeApi(switches, { ux13Topics: topicsApi() })
