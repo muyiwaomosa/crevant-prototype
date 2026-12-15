@@ -10,10 +10,11 @@ import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from '.
 import { useIsOfficial } from './officialContext'
 import { useFeatures } from './onboarding'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
+import { CliqueEarningNote, ReplaceSheet, capacityLabel, isCliqueFull, useCliqueLimit } from './cliqueLimit'
 
 /**
  * Relationships and Home (IP-2, SP-DESIGN-002). Three stages: Following,
- * Clique Connection (chosen, no limit) and Active Supporter (meaningful
+ * Clique Connection (chosen; up to 25 again from 20270128700000, Following has no limit) and Active Supporter (meaningful
  * activity in the last 28 days). Mute hides a creator from Home only.
  * Support Intent is non-binding: nothing is charged, now or later.
  */
@@ -56,12 +57,23 @@ export function CliquePage() {
   )
   const all = rows ?? []
   const inner = all.filter((f) => f.inMyClique)
+  // SP-PRODUCT-004: the Clique holds up to `limit` creators (null: no limit on this database). Full means a new
+  // creator replaces someone; members over the limit from before it keep everyone.
+  const limit = useCliqueLimit()
+  const full = Boolean(limit) && inner.length >= (limit as number)
+  const [replacing, setReplacing] = useState<Row | null>(null)
 
   return (
     <>
       <PageHeader
         title="Your Clique"
-        subtitle="The creators you choose to keep closest, from the people you follow. Choose as many as you like. Their unseen posts come first on Home."
+        subtitle={
+          limit
+            ? `The creators you choose to keep closest, from the people you follow. Up to ${limit}; follow as many as you like. Their unseen posts come first on Home.`
+            : limit === null
+              ? 'The creators you choose to keep closest, from the people you follow. Choose as many as you like. Their unseen posts come first on Home.'
+              : 'The creators you choose to keep closest, from the people you follow. Their unseen posts come first on Home.'
+        }
       />
       <p aria-live="polite" data-testid="clique-status" className="sr-only">
         {status}
@@ -75,8 +87,11 @@ export function CliquePage() {
               <h2 id="my-clique-title" className="font-display text-lg font-bold text-ink-900">
                 My Clique
               </h2>
-              <span className="text-sm font-semibold tabular-nums text-ink-500">{inner.length} in your Clique</span>
+              <span className="text-sm font-semibold tabular-nums text-ink-500" data-testid="clique-capacity">
+                {capacityLabel(inner.length, limit)}
+              </span>
             </div>
+            {limit ? <CliqueEarningNote limit={limit} count={inner.length} /> : null}
             {inner.length === 0 ? (
               <EmptyState
                 icon={<Users className="h-7 w-7" />}
@@ -117,14 +132,32 @@ export function CliquePage() {
                 Everyone you follow. Unfollowing also removes someone from your Clique.
                 {withDetails ? ' Muting hides their posts from your Home and keeps the follow.' : ''}
               </p>
+              {full && (
+                <p className="mb-3 text-sm text-ink-600" data-testid="clique-full-note">
+                  Your Clique is full. Joining someone new replaces someone in it, and they stay in Following.
+                </p>
+              )}
               <ul className="space-y-2">
                 {all.map((f) => (
                   <li key={f.id}>
-                    <RelationshipRow creator={f} withDetails={withDetails} onChange={changed} following />
+                    <RelationshipRow creator={f} withDetails={withDetails} onChange={changed} following cliqueFull={full} onReplace={() => setReplacing(f)} />
                   </li>
                 ))}
               </ul>
             </section>
+          )}
+          {replacing && (
+            <ReplaceSheet
+              adding={replacing}
+              members={inner}
+              onClose={() => setReplacing(null)}
+              onReplaced={(out, from) =>
+                changed(
+                  `${replacing.displayName} replaced ${out.displayName} in your Clique. You still follow ${out.displayName}.` +
+                    (from ? ` ${replacing.displayName} can start earning Connection Points when your next Clique slot opens on ${from}.` : ''),
+                )
+              }
+            />
           )}
         </>
       )}
@@ -160,11 +193,16 @@ function RelationshipRow({
   withDetails,
   onChange,
   following = false,
+  cliqueFull = false,
+  onReplace,
 }: {
   creator: Row
   withDetails: boolean
   onChange: (message: string) => Promise<void>
   following?: boolean
+  /** The Clique is at its limit: Join Clique opens the replace sheet instead of adding. */
+  cliqueFull?: boolean
+  onReplace?: () => void
 }) {
   const api = useAppApi()
   const official = useIsOfficial(creator.id)
@@ -182,6 +220,22 @@ function RelationshipRow({
       await onChange(message)
     } catch (e) {
       setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function join() {
+    if (cliqueFull && onReplace) return onReplace()
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api.cliqueAdd(creator.id)
+      await onChange(`${name} was added to your Clique.`)
+    } catch (e) {
+      // Full on the server (say another device added someone): offer the replacement instead of an error.
+      if (isCliqueFull(e) && onReplace) onReplace()
+      else setError(e)
     } finally {
       setBusy(false)
     }
@@ -244,10 +298,11 @@ function RelationshipRow({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => run(() => api.cliqueAdd(creator.id), `${name} was added to your Clique.`)}
+                  onClick={() => void join()}
                   className={buttonClass('secondary', 'sm')}
                 >
-                  <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
+                  <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique
+                  <span className="sr-only">{cliqueFull ? ` (${name}; your Clique is full, so you choose who they replace)` : ` (${name})`}</span>
                 </button>
               )}
               {withDetails &&
