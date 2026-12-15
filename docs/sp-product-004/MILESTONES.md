@@ -1,6 +1,6 @@
 # SP-PRODUCT-004 v1.1: development milestones
 
-Status: in development (authorized December 13, 2026). Staging only. Last updated December 15, 2026 (after the founder's approvals of that day). Production deployment, any spending and any change to live economics need separate founder approval.
+Status: in development (authorized December 13, 2026). Staging only. Last updated December 15, 2026 (after the founder's decisions on the Clique limit, Contact support and My Split by creator). Production deployment, any spending and any change to live economics need separate founder approval.
 
 The founder's scope document and visual references are private and are not in this repository. This plan is written from them in engineering terms only.
 
@@ -70,13 +70,13 @@ founder-approved concepts first, which never blocks functional work.
 | Editorial text posts (2.6) | Staging (PR 314) | PR 314 | 2.1 | | Format chosen only by length and first line break; never automatic emphasis |
 | Creator styling through Aa (2.7) | Staging (PR 316, check 116 passes on Staging, switch off) | PR 316 | 2.6, take switches migration | | Bold, cobalt, seafoam underline on chosen words; four backgrounds, each AA; left or centre; live preview; invalid styles show plain (check 116, local test 950) |
 | Immersive photo posts (2.3) | Staging (first pass), refinements Pushed | PR 312, `claude/sp004-baseline` | 2.1 | | Edge to edge, byline on gradient, menu beside the name |
-| Immersive video posts | Not started | | 2.3 | Concept needed | Same treatment as photos; playback and completion counting unchanged |
-| Slide-up conversations | Not started | | 2.3, conversations | Concept needed | Comments open over the post; same threads, mutes and pins |
-| Discover, Create, Profile and other creators' profiles | First pass only (tokens) | PR 312 | 2.1 | **Concepts needed** | As approved concepts |
-| My Split, Connection Points and My Clique screens | First pass only (tokens) | PR 312 | 2.1 | **Concepts needed** | Points only, "Simulation only, no cash value"; no earning limit shown as a ceiling |
-| Authentication, onboarding and welcome tour | Not started | | 2.1 | **Concepts needed** | As approved concepts; same sign-in and safeguards |
-| Notifications, Settings and Help | Not started | | 2.1 | **Concepts needed** | As approved concepts |
-| Desktop, tablet and dark mode | Not started (dark tokens missing) | | 2.1 | **Concepts needed** | As approved concepts; dark pairs AA |
+| Immersive video posts, muted autoplay and sound preference | Built (PR 321, merged; `video_autoplay`, check 120, created off) | PR 321 | 2.3 | | Muted while visible, paused when away; autoplay never opens a reward session (tested); sound preference in Settings |
+| Slide-up conversations, desktop conversation panel, comment options | Built: PRs 324 (sheet), 331 (options), 333 (desktop panel) | PRs 324, 331, 333 | 2.3, `conversations` | | Comments open over the post (a right-hand panel from 900px); same threads, mutes and pins; a comment's actions in one options sheet. The concept's "Mute replies to this comment" is not offered: the server has no per comment mute |
+| Discover, Create, Profile and other creators' profiles | Create built (PR 322); Clique duration on profiles (PR 325); Discover already matches its concept (tabs, the "never from likes, views or points" line, a reason on each post), restyled by the tokens | PRs 322, 325 | 2.1 | | As approved concepts |
+| My Split, Connection Points and My Clique screens | Points by creator built (PR 330); Clique duration (PR 325); the rest restyled by the tokens. Clique size: see "My Clique limit" below | PRs 325, 330 | 2.1 | Clique limit (below) | Points only, "Simulation only, no cash value"; no earning limit shown as a ceiling; per creator figures are sums of recorded points |
+| Authentication, onboarding and welcome tour | Sign-in built (PR 322); onboarding interests step and tour card refreshed (PR 334) | PRs 322, 334 | 2.1 | | Same sign-in, registration restrictions and tour stops; tour words unchanged ("Exit tour") |
+| Notifications, Settings and Help | Built: Notifications grouped Today and Earlier (PR 328); Settings Theme (PR 327); Help "Still stuck?" to the feedback inbox (PR 329) | PRs 327, 328, 329 | 2.1 | | Contact support uses the existing monitored feedback inbox; no response time promised |
+| Desktop, tablet and dark mode | Built: desktop rail "Creators for you" (PR 323); tablet rail 700 to 899px (PR 332); dark mode (PR 327) | PRs 323, 327, 332 | 2.1 | | As approved concepts; dark pairs AA (tested) |
 
 ### Phase 3: camera and reactions
 
@@ -96,6 +96,8 @@ founder-approved concepts first, which never blocks functional work.
 | --- | --- | --- |
 | Automated regression testing | Ongoing | Full unit suite green on every branch after each was brought up to date with staging (2267 baseline, 2284 takes, 2304 styling, 2323 sequence); local SQL tests 940, 950 and 960; rollback tests for every migration. Seven required CI checks run on each PR |
 | CI rewards journey race (Dec 15) | Fixed in PR 326 | **Confirmed test defect.** The journey read the points ledger as soon as Save showed "Saved", before the server confirmed, so a slow runner counted 8 instead of 10. It now waits for the confirmed save; expected totals unchanged. Not a rewards defect |
+| PRs 322 and 327 not mergeable (Dec 15) | Fixed | **Confirmed cause.** 322 was built on PR 321's commits before 321 was squash-merged, so both carried the same changes; 327 and 321 both edited Settings. Each branch had staging merged in (no force push), only the conflicting hunks resolved (both Settings sections kept), full suite green |
+| Merging into staging one PR at a time (Dec 15) | In progress | The staging rule requires each PR to be up to date with staging before it merges, so PRs 322 to 334 merge in sequence: brought up to date, all required checks on the new head, then merged. Runs on superseded heads were cancelled to free runners; every PR is checked again on its final head. Nothing is skipped |
 | Staging deployment and database verification | Done for PRs 310, 312, 314, 315, 316 and 317 (checks 111 to 117 pass on Staging) | The camera and card PR has no migration |
 | Header jitter on Home (founder report, Dec 14; high priority before visual acceptance) | Fixed in the styling PR (116), then superseded: the strip itself is removed (row below) | **Confirmed defect, fixed.** The points strip folded by changing the header's height, which moved the feed and the scroll position, which unfolded it again. Now it slides over a fixed space and needs a deliberate scroll. Hook tests (old loop and bottom bounce), an app test, and a Chromium check on phone, tablet and desktop: old code 56 toggles in 3 s near the bottom, new code none. Real phones still to check with the rest of real-device testing |
 | Connection Points back to the original card (founder decision, Dec 14) | Pushed on `claude/sp004-camera-cp` | Strip and folding removed from the header; the original card (balance or score, Simulated disclosure, progress, today, sheet) sits right below My Clique. Only this component reverts: cobalt header, Clique rings, icons, editorial posts and immersive media stay. App test covers placement, the empty header and the sheet |
@@ -133,14 +135,14 @@ does not exist yet; it is never counted as passed.
 | Dec 15 | Camera and takes Help guides ([HELP-DRAFTS.md](HELP-DRAFTS.md)) | Drafted; finalize after device testing |
 | Remaining screens | Muted autoplay when visible, pause when scrolled away (decision 1; `video_autoplay`, 20270128600000, check 120, created off) | Built behind its switch; autoplay never opens a session, so it never creates Connection Points (tested, and the test fails if that guard is removed) |
 | Remaining screens | Sound preference in Settings, muted by default (decision 5) | Built with `video_autoplay` (this device only) |
-| Remaining screens | Slide-up conversations | Built (PR 324): with `design_v2` and `conversations` on, a card's comment control opens the same conversation (threads, pins, hiding, follow, mute) in a sheet over the post; inline as before with either off. The desktop side-panel and the comment options menu from the concepts are not built yet |
-| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Create approved with corrections (Dec 15) and built: Add a topic under the text, the approved wording, compact labels on small screens. Discover: concept approved, to build |
+| Remaining screens | Slide-up conversations | Built: the sheet (PR 324), the comment options sheet (PR 331) and the desktop right-hand panel (PR 333), all with `design_v2` and `conversations` on. Per comment "Mute replies" left out (no server support) |
+| Remaining screens | Discover; Create straight to the simplified composer (decision 2) | Create approved with corrections (Dec 15) and built: Add a topic under the text, the approved wording, compact labels on small screens. Discover: today's Discover already has the concept's tabs, explanation line and per-post reasons; nothing further to build |
 | Remaining screens | Other creators' profiles; Clique membership duration in member details (decision 4) | Duration built (PR 325): "In your Clique since March" or "Added this week" under the @username, only to the member, from the existing date. The concept's Posts, Reposts and About tabs match today's profile already |
-| Remaining screens | My Split, Connection Points and My Clique screens | My Clique: the same duration wording (PR 325). **Not built: the concept's "Up to 10" and "5 of 10 places used"**; today's rule is no limit, so a cap needs a founder decision. My Split's "share of this month's points by creator" needs a data check before building |
+| Remaining screens | My Split, Connection Points and My Clique screens | My Clique: the same duration wording (PR 325). My Split: points by creator with a total and each creator's entries (PR 330, approved Dec 15), from recorded points only; the relationship level shows only where the server has one (the pilot preview's, while it is on). **Not built: a Clique size cap**; see "My Clique limit" |
 | Remaining screens | Sign-in with "Don't just post. Get your split." (decision 3) | Approved (Dec 15) and built |
-| Remaining screens | Onboarding, welcome tour | Concept approved Dec 15; to build |
-| Remaining screens | Notifications, Settings, Help | Notifications grouped into Today and Earlier with pictures (PR 328). Settings: Appearance, Theme (PR 327). Help: "Contact support" ("a person reads every message") needs a founder decision on where messages go and who answers |
-| Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Desktop rail: "Creators for you" (PR 323), from Discover's list and order, no new ranking. Tablet: the existing responsive layout; not yet checked against the tablet concept |
+| Remaining screens | Onboarding, welcome tour | Built (PR 334): the interests step's new heading and full-width Continue; the tour card's progress segments, lighter card and Exit tour in the footer. The tour's words and stops unchanged |
+| Remaining screens | Notifications, Settings, Help | Notifications grouped into Today and Earlier with pictures (PR 328). Settings: Appearance, Theme (PR 327). Help: "Still stuck?" sends members to the existing feedback form, read in the founder's feedback inbox (PR 329, approved Dec 15); no staffing or response time is promised |
+| Remaining screens | Tablet; desktop in three columns with creator suggestions (decision 6) | Desktop rail: "Creators for you" (PR 323), from Discover's list and order, no new ranking. Tablet: a narrow icon rail from 700 to 899px in place of the floating bar (PR 332), checked locally at 834px against the concept |
 | Remaining screens | Dark mode following the system, with manual override (decision 8; AA contrast) | Built (PR 327): follows the device by default, Light or Dark in Settings, kept on this device; every text pair tested for AA. One concept pair (muted text on the cobalt card, 4.1:1) was lifted to pass |
 
 **Acceptance (all still to do; currently insufficient data)**
@@ -157,7 +159,7 @@ does not exist yet; it is never counted as passed.
 
 **Awaiting founder decision**
 
-- Concept review of the remaining screens (the eight product questions are answered; visuals still need approval).
+- My Clique limit: findings and options below. Nothing changed; no relationship removed.
 - Mentions: backfill, edits, cap (proposed defaults in use).
 - Production: nothing in SP-PRODUCT-004 ships without separate approval.
 
@@ -179,6 +181,27 @@ does not exist yet; it is never counted as passed.
 | `creator_styling` | `design_v2`, `composer_v2` | The Aa panel lives in the simplified composer; styles show only with `design_v2` |
 | `live_camera` | `composer_v2` for Create Post; photos open, `video_posts` for video | Created on. Off: no Camera button or recording anywhere; Library stays |
 | `video_autoplay` | `video_posts`, `video_playback` | Created off. Raises video delivery once on; the delivery estimate shows it |
+
+### My Clique limit (investigation, December 15)
+
+The founder asked why My Clique has no limit when it was meant to hold at most 25. What the repository shows:
+
+1. **Original rule.** My Clique started at 10 (SOCIAL-CORE.md) and was raised to 25 by migration 20261120000000,
+   enforced in the database by `social.clique_members_guard` (`clique_full`).
+2. **Removed on purpose.** The SP-TA-001 founder response (November 24) listed the 25 cap among conflicts to retire
+   (traceability CON-D03 "No fixed clique membership limit", coverage CON-02 "Remove cap"). Migration
+   20261201000000 ("Unlimited Clique (CON-02)") dropped the cap; the guard keeps the follow requirement and the rate
+   limit. The interim policies say "My Clique has no limit"; the draft Terms of Use carry a review note about it.
+3. **A separate 25 still exists, for earning.** The Clique loyalty engine (20270110000000, 20270113000000) counts at
+   most 25 creators toward points at a time ("the first 25 you added and still have"; `max_earning_creators`). That is
+   an earning limit, not a membership cap.
+4. **Existing memberships on Staging: insufficient data.** No read-only count has been run, so how many members have
+   more than 25 is not known.
+
+Options for the founder (none built): (a) bring back a 25 membership cap for new additions only, keeping every
+existing relationship, with a database guard, a clear message at the limit and a policy update; or (b) keep
+membership unlimited and make the 25 earning limit plain where members add people. Either way no relationship is
+removed. A read-only Staging count should come first.
 
 ### Critical path
 
