@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -398,6 +400,40 @@ describe('Header (AC-3.4-1, AC-3.4-3, ux13_layout)', () => {
     expect(railShowsCreators('/app/profile')).toBe(true)
     expect(railShowsCreators('/app/discover')).toBe(false)
     expect(railShowsCreators('/app/discover/creators')).toBe(false)
+  })
+})
+
+describe('Tablet rail (SP-PRODUCT-004 tablet concept, design_v2)', () => {
+  it('on: a narrow rail from 700px with the same five destinations, Create as the round button; the floating bar hides there', async () => {
+    const { api } = makeApi({ designV2: true })
+    renderAt('/app', api)
+    const rail = await screen.findByTestId('tablet-rail')
+    expect(rail.getAttribute('aria-label')).toBe('Main')
+    expect(rail.className).toMatch(/\bhidden\b.*\btab:grid\b.*\bdesk:hidden\b/)
+    const links = within(rail).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['Home', 'Discover', 'Create', 'My Split', 'Profile'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app', '/app/discover', '/app/new', '/app/split', '/app/profile'])
+    expect(links[2].className).toMatch(/rounded-full/)
+    expect(links[0].getAttribute('aria-current')).toBe('page')
+    expect(screen.getByTestId('member-bar').className).toMatch(/\btab:hidden\b/)
+    expect(screen.getByTestId('member-grid').className).toMatch(/\btab:grid-cols-\[88px_minmax\(0,1fr\)\]/)
+  })
+
+  it('off: no tablet rail, and the floating bar is exactly as before', async () => {
+    const { api } = makeApi({})
+    renderAt('/app', api)
+    const bar = await screen.findByTestId('member-bar')
+    expect(screen.queryByTestId('tablet-rail')).toBeNull()
+    expect(bar.className).not.toMatch(/tab:/)
+  })
+
+  it('the tablet offsets in designV2.css match the classes they move', () => {
+    const css = readFileSync(join(process.cwd(), 'src/app/designV2.css'), 'utf8')
+    const sources = ['src/components/ui.tsx', 'src/app/education.tsx', 'src/app/media.tsx', 'src/app/tour.tsx'].map((f) => readFileSync(join(process.cwd(), f), 'utf8')).join('\n')
+    for (const cls of ['bottom-[calc(env(safe-area-inset-bottom)+92px)]', 'bottom-[calc(env(safe-area-inset-bottom)+104px)]']) {
+      expect(sources).toContain(cls)
+      expect(css).toContain('.' + cls.replace(/[[\]()+]/g, (c) => '\\' + c))
+    }
   })
 })
 

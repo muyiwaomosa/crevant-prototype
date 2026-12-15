@@ -213,3 +213,17 @@
   --color-brand-600: #b8c8ec;
   --color-sp-link: #b8c8ec;
 }
+
+/*
+ * SP-PRODUCT-004 tablet concept: from 700px to the desktop layout (900px) a narrow icon rail replaces the floating
+ * bar (MemberArea), so what sat above the bar (toasts, the first-use cards, the media toolbar, the tour's card) comes
+ * down to the bottom edge instead of leaving a gap where the bar was.
+ */
+@media (min-width: 700px) and (max-width: 899.98px) {
+  :root[data-design='v2'] .bottom-\[calc\(env\(safe-area-inset-bottom\)\+92px\)\] {
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+  :root[data-design='v2'] .bottom-\[calc\(env\(safe-area-inset-bottom\)\+104px\)\] {
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+  }
+}
