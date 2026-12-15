@@ -35,13 +35,21 @@ Mark each step Pass, Fail (with what you saw) or Not tested. A step not tested i
 6. Cancel and Discard leave the post unchanged and turn the camera light off.
 7. Library opens your photos and videos, never the camera.
 
-## 3. When the camera can't be used
+## 3. Camera permission: first time, denial and retry
 
-1. Deny camera permission (phone settings for the browser or site), then tap Camera. A clear message explains what
-   happened and points to Library. Camera never opens the library by itself.
-2. Allow the camera but deny the microphone, then choose video. The message says the microphone is needed.
-3. Open the camera in another app (for example a video call), then try. The message says the camera is in use.
-4. Restore permissions; **Try again** works without leaving the screen.
+Do this on both phones. Start with camera and microphone permission reset for the Staging site (section 0, step 4).
+
+1. Create, then **Capture**. The phone's own permission prompt appears straight away, in the same tap. Behind it you
+   see a light "Allow camera access" screen, never a large empty black box.
+2. **Allow**. The live camera opens at once, without a second prompt.
+3. Switch to video. The phone asks for the microphone (only for video; photos never ask for it). **Allow**.
+4. Reset permission again, tap Capture and choose **Don't Allow** (iPhone) or **Block** (Android). The screen says
+   "Camera access is off" and shows steps for your phone: on iPhone the **aA** button, then Website Settings; on
+   Android the settings icon next to the web address, then Permissions. Library still works.
+5. Follow those steps to allow the camera, come back and tap **Try again**. The camera opens without leaving the screen.
+6. Allow the camera but deny the microphone, then choose video. The message says the microphone is needed.
+7. Open the camera in another app (for example a video call), then try. The message says the camera is in use.
+8. Repeat steps 1, 2 and 4 from Add Your Take (front camera first). It behaves the same way.
 
 Optional, once `live_camera` is on Staging: turn `live_camera` off in Control (with a reason) and reload. There is no
 Camera button on Create Post and no recording on the take screen; Library still adds a photo or video. Turn it back on.
@@ -78,6 +86,15 @@ Camera button on Create Post and no recording on the take screen; Library still 
 
 1. Add the Staging site to the Home Screen and open it from there. In landscape, the left navigation and the right
    panel start right below the blue header, never under it.
+
+## Before Production (release checklist)
+
+- [ ] **Camera permission header on Production.** Staging and previews now send
+  `camera=(self), microphone=(self)` in `Permissions-Policy` (PR 336). The member Production rule for
+  app.splitpost.ca still sends `camera=(), microphone=()`, which blocks Capture completely. When SP-PRODUCT-004 is
+  promoted, that one rule needs the same change, with founder approval, as part of the Production release.
+  The www.splitpost.ca rule stays as it is (the public site has no camera).
+- [ ] Section 3 passed on both an iPhone and an Android phone on Staging before that change is approved.
 
 ## What to send back
 
