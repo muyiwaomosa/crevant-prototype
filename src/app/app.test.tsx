@@ -3379,13 +3379,13 @@ describe('feed and posting', () => {
       renderApp('/app/new', api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('camera-input')).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Camera' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Capture: take a photo or record a video' }))
       const cam = await screen.findByTestId('live-camera')
       expect(cam.dataset.facing).toBe('environment')
       await waitFor(() => expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false }))
       expect(picks).not.toHaveBeenCalled()
       // Library is the explicit way to existing media: it closes the camera and opens the picker.
-      fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
       expect(picks).toHaveBeenCalledTimes(1)
       expect(screen.queryByTestId('live-camera')).toBeNull()
       expect(track.stop).toHaveBeenCalled()
@@ -3394,7 +3394,7 @@ describe('feed and posting', () => {
       const id = seedPost('c1', 'The original thought')
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-      fireEvent.click(screen.getByRole('button', { name: 'Camera' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Capture: take a photo or record a video' }))
       expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
       await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
       expect(picks).toHaveBeenCalledTimes(1)
@@ -3413,11 +3413,11 @@ describe('feed and posting', () => {
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
-    expect(text.getAttribute('placeholder')).toBe("What's on your mind?")
-    expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'New post' })).toBeTruthy()
+    expect(text.getAttribute('placeholder')).toBe('What would you like to share?')
+    expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'Create post' })).toBeTruthy()
     const bar = within(screen.getByTestId('composer-toolbar'))
-    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera', 'Library', 'Mention someone', 'Publish'])
-    expect((bar.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Capture: take a photo or record a video', 'Upload photo or video', 'Mention someone', 'Share post'])
+    expect((bar.getByRole('button', { name: 'Share post' }) as HTMLButtonElement).disabled).toBe(true)
     // The counter stays out of the way until it matters.
     expect(screen.queryByTestId('composer-count')).toBeNull()
     // @ at the cursor, with a space before it when it would join a word.
@@ -3426,7 +3426,7 @@ describe('feed and posting', () => {
     fireEvent.click(bar.getByRole('button', { name: 'Mention someone' }))
     expect(text.value).toBe('Thanks @')
     fireEvent.change(text, { target: { value: 'Simplified and published' } })
-    fireEvent.click(bar.getByRole('button', { name: 'Publish' }))
+    fireEvent.click(bar.getByRole('button', { name: 'Share post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(created).toHaveBeenCalledTimes(1)
     expect(created.mock.calls[0][0]).toBe('Simplified and published')
@@ -3526,8 +3526,8 @@ describe('feed and posting', () => {
         api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, takeV2: true, takeSequencing: true, liveCamera })
         renderApp('/app/new', api)
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-        expect(screen.queryByRole('button', { name: 'Camera' })).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Library' }))
+        expect(screen.queryByRole('button', { name: 'Capture: take a photo or record a video' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
         // The take screen: no recording, even with take_capture on; Library stays.
@@ -3535,8 +3535,8 @@ describe('feed and posting', () => {
         await screen.findByTestId('take-kind-quick')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
-        expect(screen.queryByRole('button', { name: 'Camera' })).toBeNull()
-        expect(screen.getByRole('button', { name: 'Library' })).toBeTruthy()
+        expect(screen.queryByRole('button', { name: 'Capture: take a photo or record a video' })).toBeNull()
+        expect(screen.getByRole('button', { name: 'Upload photo or video' })).toBeTruthy()
         // A sequenced take: clips from files and lines of text, no recording.
         fireEvent.click(screen.getByTestId('take-kind-sequence'))
         await screen.findByTestId('sequence-editor')
@@ -3728,7 +3728,7 @@ describe('feed and posting', () => {
     // Words written before the bold word move it along.
     fireEvent.change(text, { target: { value: 'Now Start over, quietly.' } })
     expect([...screen.getByTestId('composer-style-preview').querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
-    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }))
+    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(created).toHaveBeenCalledTimes(1)
     expect(created.mock.calls[0][0]).toBe('Now Start over, quietly.')
@@ -3749,7 +3749,7 @@ describe('feed and posting', () => {
     fireEvent.click(await screen.findByTestId('composer-style'))
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Still here.' } })
     fireEvent.click(screen.getByTestId('style-bg-seafoam'))
-    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }))
+    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }))
     await screen.findByRole('button', { name: 'View post' })
     cleanup()
     window.sessionStorage.clear()
@@ -3763,7 +3763,7 @@ describe('feed and posting', () => {
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     expect(screen.queryByTestId('composer-style')).toBeNull()
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Plain again' } })
-    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }))
+    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(set3).not.toHaveBeenCalled()
     window.sessionStorage.clear()
@@ -3813,7 +3813,7 @@ describe('feed and posting', () => {
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     const chip = await screen.findByTestId('composer-topic-chip')
-    expect(chip.textContent).toBe('Add topic')
+    expect(chip.textContent).toBe('Add a topic')
     expect(chip.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByTestId('composer-topic-panel')).toBeNull()
     fireEvent.click(chip)
@@ -3821,13 +3821,51 @@ describe('feed and posting', () => {
     expect(screen.getByTestId('composer-topic-panel')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'x'.repeat(LIMITS.post + 1) } })
     expect(screen.getByTestId('composer-count').textContent).toBe(`${LIMITS.post + 1}/${LIMITS.post}`)
-    expect((within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }) as HTMLButtonElement).disabled).toBe(true)
     cleanup()
     api.features = features
     renderApp('/app/new', api)
     const form = await screen.findByTestId('post-composer')
     expect(form.dataset.variant).toBeUndefined()
     expect(screen.queryByTestId('composer-toolbar')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (Create, founder decision Dec 15): Add a topic sits right under the text; the actions say what they do, with a line each, and shrink to Capture, Upload, Mention and Style on a small screen', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, designV2: true, creatorStyling: true, liveCamera: true })
+    api.postStyles = async () => ({})
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    // Directly beneath the text input.
+    const textSection = document.querySelector('[data-composer-section="text"]')!
+    expect(textSection.nextElementSibling?.getAttribute('data-composer-section')).toBe('topic')
+    expect(screen.getByTestId('composer-topic-chip').textContent).toBe('Add a topic')
+    // Full labels, each with its line.
+    const toolbar = screen.getByTestId('composer-toolbar')
+    expect(toolbar.dataset.compact).toBe('false')
+    const actions = within(screen.getByTestId('composer-actions'))
+    expect(actions.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Take a photo or record a videoOpens your camera',
+      'Upload photo or videoFrom your device',
+      'Mention someoneTag a member with @',
+      'Style textBold, colour and background',
+    ])
+    expect(within(toolbar).getByRole('button', { name: 'Share post' })).toBeTruthy()
+    cleanup()
+    // A small screen: the same four, compact, and still named with what is shown (WCAG 2.5.3).
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 374px)', media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      renderApp('/app/new', api)
+      await waitFor(() => expect(screen.getByTestId('composer-toolbar').dataset.compact).toBe('true'))
+      const small = within(screen.getByTestId('composer-actions')).getAllByRole('button')
+      expect(small.map((b) => b.textContent)).toEqual(['Capture', 'Upload', 'Mention', 'Style'])
+      for (const b of small) expect(b.getAttribute('aria-label')!.toLowerCase()).toContain(b.textContent!.toLowerCase())
+    } finally {
+      window.matchMedia = matchMedia
+    }
   })
 
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {
@@ -10485,6 +10523,14 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(within(header).queryByTestId('score-chip')).toBeNull()
     expect(screen.queryByTestId('points-strip-fold')).toBeNull()
     expect(screen.queryByTestId('points-strip-space')).toBeNull()
+    // Final Home decision (Dec 15, hybrid): the original Clique strip, not the cobalt band: Edit Clique, each member's
+    // picture over their first name, a seafoam ring and count for unseen posts.
+    expect(band.dataset.layout).toBe('ux13')
+    expect(within(band).getByRole('link', { name: 'Edit Clique' }).getAttribute('href')).toBe('/app/clique')
+    const ring = within(band).getAllByTestId('clique-ring')[0]
+    expect(ring.className).toMatch(/border-sp-secondary/)
+    expect(within(band).getByTestId('unseen-badge').textContent).toBe('1')
+    expect(band.querySelector('[data-unseen="true"] .truncate')!.textContent!.length).toBeGreaterThan(0)
     // Right below My Clique and above the feed.
     expect(band.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const posts = await screen.findAllByTestId('post')
@@ -11478,6 +11524,257 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     fireEvent.pause(player)
     await settle()
     expect(f.gam.videoReports.map((r) => r.intervals).flat()).toEqual([[3000, 9000, 1.5]])
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): a video plays muted on screen and pauses away; autoplay alone never opens a session or reports, engaging does', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    const show = (el: Element, ratio: number) =>
+      act(() => watched.get(el)?.([{ target: el, intersectionRatio: ratio, isIntersecting: ratio > 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    try {
+      for (const switchOn of [true, false]) {
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.gam.schedule = SCHEDULE
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Morning routine')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 40, points: 0, clique: false }]
+        f.gam.videoStart = { eligible: true, session: 'sess-auto', durationMs: 20000, requiredMs: 18000, minSeconds: 10 }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: switchOn })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+        for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+        const play = vi.fn(() => {
+          state.paused = false
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        const pause = vi.fn(() => {
+          state.paused = true
+          fireEvent.pause(player)
+        })
+        player.play = play
+        player.pause = pause
+        await settle()
+        show(player, 0.75)
+        await settle()
+        if (!switchOn) {
+          // Off: exactly as before, nothing starts by itself.
+          expect(play).not.toHaveBeenCalled()
+          expect(player.dataset.autoplay).toBeUndefined()
+          cleanup()
+          continue
+        }
+        expect(play).toHaveBeenCalledTimes(1)
+        expect(player.muted).toBe(true)
+        await waitFor(() => expect(player.dataset.autoplay).toBe('played'))
+        // Fifteen seconds of autoplay, then scrolled away: nothing opened, nothing reported.
+        for (let t = 0; t <= 15; t += 0.5) {
+          state.currentTime = t
+          fireEvent.timeUpdate(player)
+        }
+        show(player, 0.1)
+        await settle()
+        expect(pause).toHaveBeenCalledTimes(1)
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // Back on screen it plays again by itself, still counting nothing.
+        show(player, 0.9)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(2)
+        expect(f.gam.videoStarts).toEqual([])
+        // Touches, swipes, taps, clicks and keyboard navigation that land on the player are not engagement.
+        fireEvent.pointerDown(player, { pointerType: 'touch' })
+        fireEvent.touchStart(player, { touches: [{ clientX: 100, clientY: 400 }] })
+        fireEvent.touchMove(player, { touches: [{ clientX: 102, clientY: 120 }] })
+        fireEvent.touchEnd(player)
+        fireEvent.pointerUp(player, { pointerType: 'touch' })
+        fireEvent.pointerDown(player, { pointerType: 'mouse' })
+        fireEvent.click(player)
+        fireEvent.focus(player)
+        for (const key of ['Tab', 'ArrowDown', 'ArrowUp', 'PageDown', 'Shift']) fireEvent.keyDown(player, { key })
+        fireEvent.scroll(window)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // A deliberate action, turning the sound on: from now on it is an ordinary play, with its session.
+        state.currentTime = 15
+        player.muted = false
+        fireEvent.volumeChange(player)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
+        // Only playback after engaging is reported: the fifteen autoplayed seconds never are.
+        for (let t = 15; t <= 18; t += 0.5) {
+          state.currentTime = t
+          fireEvent.timeUpdate(player)
+        }
+        // Scrolled away again: paused and reported; it does not start again by itself.
+        show(player, 0.1)
+        await settle()
+        const reported = f.gam.videoReports.map((r) => r.intervals).flat() as number[][]
+        expect(reported.length).toBeGreaterThan(0)
+        expect(Math.min(...reported.map((r) => r[0]))).toBeGreaterThanOrEqual(15000)
+        show(player, 0.9)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(2)
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+    }
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): only pressing play or moving the timeline also engage; the app resuming after a refreshed link does not', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    try {
+      for (const action of ['play', 'seek'] as const) {
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Clip')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+        for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+        player.play = vi.fn(() => {
+          state.paused = false
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        player.pause = vi.fn(() => {
+          state.paused = true
+          fireEvent.pause(player)
+        })
+        await settle()
+        act(() => watched.get(player)?.([{ target: player, intersectionRatio: 0.8, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+        await settle()
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(f.gam.videoStarts).toEqual([])
+        if (action === 'play') {
+          // The member pauses (nothing to count), then presses play: that play is theirs.
+          state.paused = true
+          fireEvent.pause(player)
+          await settle()
+          expect(f.gam.videoStarts).toEqual([])
+          state.paused = false
+          fireEvent.play(player)
+        } else {
+          // The member moves the timeline while it autoplays.
+          state.currentTime = 9
+          fireEvent.seeking(player)
+        }
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+    }
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay, decision 5): Settings offers sound at start, muted by default; hidden while the switch is off', async () => {
+    window.localStorage.removeItem('splitpost.video_sound')
+    const f = fakeApi('me')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, videoAutoplay: false })
+    renderApp('/app/settings', f.api)
+    await screen.findByTestId('settings-list')
+    await settle()
+    expect(screen.queryByTestId('settings-video-sound')).toBeNull()
+    cleanup()
+    f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+    renderApp('/app/settings', f.api)
+    const toggle = (await screen.findByRole('switch', { name: /Start videos with sound/ })) as HTMLInputElement
+    expect(toggle.checked).toBe(false)
+    fireEvent.click(toggle)
+    expect(toggle.checked).toBe(true)
+    expect(window.localStorage.getItem('splitpost.video_sound')).toBe('on')
+    fireEvent.click(toggle)
+    expect(window.localStorage.getItem('splitpost.video_sound')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): no autoplay with reduced motion; the app turning the sound off is not the member engaging', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    const originalMatch = window.matchMedia
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    try {
+      for (const reduced of [true, false]) {
+        window.matchMedia = ((q: string) => ({ matches: reduced && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Clip')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const play = vi.fn(() => {
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        player.play = play
+        player.muted = false
+        await settle()
+        act(() => watched.get(player)?.([{ target: player, intersectionRatio: 0.8, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+        await settle()
+        // The app mutes before it plays; that volume change is its own, never an engagement.
+        fireEvent.volumeChange(player)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(reduced ? 0 : 1)
+        expect(f.gam.videoStarts).toEqual([])
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+      window.matchMedia = originalMatch
+    }
   })
 
   it('your own video, an ineligible one, or a database without sessions: nothing is tracked or said', async () => {

@@ -11,6 +11,7 @@ import { loadFeatures, peekFeatures } from './onboarding'
 import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
 import { railShowsCreators } from './ux13Layout'
+import { useDesignV2On } from './designV2'
 
 /**
  * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
@@ -330,26 +331,34 @@ function MyInterestsRailCard() {
 
 /**
  * The desktop rail's Creators to Discover card (AC-3.5-3, baseline d01): the first three of app_discover_creators,
- * each with Follow, and See all. Rendered by the shell while ux13_layout is on; shown only while ux13_discover is on
+ * each with Follow, and See all. Rendered by the shell while ux13_layout is on; shown while ux13_discover is on
  * (the call and its See All exist only then) and never on Discover or its See All pages, which list the same people.
+ *
+ * SP-PRODUCT-004 (desktop three-column concept, approved Dec 15): while design_v2 is on the same card is "Creators
+ * for you", four people, and shows with ux13_discover off too. The list is the one Discover already shows, in its
+ * order (no new ranking); without ux13_discover it ends in a link to Discover instead of the creators See All.
  */
 export function RailCreatorsCard() {
   const { pathname } = useLocation()
   const { discover } = useUx13Discover()
-  if (!discover || !railShowsCreators(pathname)) return null
-  return <RailCreatorsList />
+  const v2 = useDesignV2On()
+  if ((!discover && !v2) || !railShowsCreators(pathname)) return null
+  return <RailCreatorsList v2={v2} seeAll={discover} />
 }
 
-function RailCreatorsList() {
+function RailCreatorsList({ v2, seeAll }: { v2: boolean; seeAll: boolean }) {
   const api = useAppApi()
-  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 3), [api])
+  // Four are loaded either way, so the switches arriving after the first render never refetch; three show without design_v2.
+  const creators = useLoad(async () => (await loadCreators(api, null)).slice(0, 4), [api])
   if (!creators.data || creators.data.length === 0) return null
+  const shown = creators.data.slice(0, v2 ? 4 : 3)
   return (
     <section className="grid rounded-2xl border border-hairline bg-card px-3.5 pb-2 pt-3.5" data-testid="side-creators">
       {/* Not a heading: the rail is beside the page, not part of its outline. */}
-      <p className="pb-1.5 font-display text-body font-extrabold leading-[1.5] tracking-[-0.01em] text-ink-900">Creators to Discover</p>
+      <p className="pb-1.5 font-display text-body font-extrabold leading-[1.5] tracking-[-0.01em] text-ink-900">{v2 ? 'Creators for you' : 'Creators to Discover'}</p>
+      {v2 && <p className="-mt-1 pb-1.5 text-meta text-muted">People on Splitpost you might like to follow.</p>}
       <ul>
-        {creators.data.map((c) => {
+        {shown.map((c) => {
           const to = profilePath(c)
           const meta = c.isNewCreator === true ? 'New creator' : (c.postingTopics[0]?.label ?? `@${c.username}`)
           return (
@@ -375,8 +384,8 @@ function RailCreatorsList() {
           )
         })}
       </ul>
-      <Link to="/app/discover/creators" className="flex min-h-10 items-center justify-center text-meta font-semibold text-brand-600">
-        See all
+      <Link to={seeAll ? '/app/discover/creators' : '/app/discover'} className="flex min-h-10 items-center justify-center text-meta font-semibold text-brand-600" data-testid="side-creators-more">
+        {seeAll ? 'See all' : 'See more in Discover'}
       </Link>
     </section>
   )
