@@ -168,3 +168,17 @@ describe('LiveCamera', () => {
     expect(stream.tracks.every((t) => t.stopped)).toBe(true)
   })
 })
+
+describe('SP-PRODUCT-004: re-enabling the camera, by device', () => {
+  it('tells iPhone, Android and desktop apart, and names the microphone only for video', async () => {
+    const { deviceOf, enableSteps } = await import('./liveCamera')
+    expect(deviceOf('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)')).toBe('iphone')
+    expect(deviceOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe('iphone') // iPad in desktop mode
+    expect(deviceOf('Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/131.0 Mobile')).toBe('android')
+    expect(deviceOf('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0')).toBe('desktop')
+    expect(enableSteps('android', false).join(' ')).toContain('Tap Permissions and turn on Camera.')
+    expect(enableSteps('android', true).join(' ')).toContain('Camera and Microphone')
+    expect(enableSteps('iphone', false)[0]).toContain('aA')
+    expect(enableSteps('desktop', false).join(' ')).not.toContain('Tap')
+  })
+})
