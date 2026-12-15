@@ -10087,6 +10087,26 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(within(list).queryByRole('button')).toBeNull()
   })
 
+  it('UX-44: your own row never shows a Follow button, even while the app is still finding out who you are', async () => {
+    const f = profiled()
+    f.onb.features = { ...f.onb.features, followListsPublic: true }
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const me = f.api.me.bind(f.api)
+    const meSpy = vi.spyOn(f.api, 'me').mockImplementation(() => gate.then(me))
+    renderApp('/app/u/creator_1/following', f.api)
+    const list = await screen.findByRole('list', { name: 'Following' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Mia')]))
+    // The list is showing and who you are is not known yet: still no Follow on your own row.
+    expect(meSpy).toHaveBeenCalled()
+    expect(within(list).queryByRole('button')).toBeNull()
+    release()
+    await waitFor(() => expect(meSpy.mock.results.length).toBeGreaterThan(0))
+    await act(async () => { await gate })
+    expect(within(list).queryByRole('button')).toBeNull()
+    expect(within(list).queryByText(/Follow/)).toBeNull()
+  })
+
   it('UX-44: a long list loads more as you go (Show more where the browser can\u2019t tell)', async () => {
     const f = profiled()
     const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ id: `p${from + i}`, username: `person_${from + i}`, displayName: `Person ${from + i}`, followedAt: new Date(Date.UTC(2026, 10, 30) - (from + i) * 60_000).toISOString(), followedByMe: false }))
