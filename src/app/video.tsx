@@ -234,6 +234,10 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   const label = media.description ?? `Video by ${post.author.displayName}`
   const auto = useVideoAutoplay(ref, autoplayOn, !!links && !broken)
   // The member did something with the player: from now on it counts, as a member-started play always has.
+  // Seeks the app makes itself (carrying on after a refreshed link): never the member's.
+  const appSeek = useRef(false)
+  // Only deliberate playback actions engage: pressing play, turning the sound on, or moving the timeline. Touches,
+  // taps, swipes and keys that merely land on the player (scrolling past it, or Tab and arrow keys) never do.
   const engage = () => {
     if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended) completion.onPlay()
   }
@@ -298,10 +302,12 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             }}
             onTimeUpdate={() => auto.engaged() && completion.onTimeUpdate()}
             onPause={() => auto.engaged() && completion.onPause()}
-            onSeeking={() => auto.engaged() && completion.onSeeking()}
+            onSeeking={() => {
+              if (appSeek.current) appSeek.current = false
+              else if (!auto.engaged()) engage()
+              if (auto.engaged()) completion.onSeeking()
+            }}
             onEnded={() => auto.engaged() && completion.onEnded()}
-            onPointerDown={engage}
-            onKeyDown={engage}
             onVolumeChange={(e) => {
               if (auto.takeAppVolumeChange()) return
               if (!e.currentTarget.muted) engage()
@@ -310,6 +316,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
               const v = e.currentTarget
               if (v.videoWidth > 0 && v.videoHeight > 0) setShown(v.videoWidth / v.videoHeight)
               if (resumeAt.current !== null) {
+                appSeek.current = true
                 e.currentTarget.currentTime = resumeAt.current
                 resumeAt.current = null
               }

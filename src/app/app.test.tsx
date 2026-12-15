@@ -11507,6 +11507,7 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         const id = f.seedPost('c1', 'Morning routine')
         f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
         f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 40, points: 0, clique: false }]
+        f.gam.videoStart = { eligible: true, session: 'sess-auto', durationMs: 20000, requiredMs: 18000, minSeconds: 10 }
         const features = f.api.features.bind(f.api)
         f.api.features = async () => ({ ...(await features())!, videoAutoplay: switchOn })
         renderApp('/app', f.api)
@@ -11552,16 +11553,105 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         await settle()
         expect(play).toHaveBeenCalledTimes(2)
         expect(f.gam.videoStarts).toEqual([])
-        // The member taps the player: from now on it is an ordinary play, with its session.
-        fireEvent.pointerDown(player)
+        // Touches, swipes, taps, clicks and keyboard navigation that land on the player are not engagement.
+        fireEvent.pointerDown(player, { pointerType: 'touch' })
+        fireEvent.touchStart(player, { touches: [{ clientX: 100, clientY: 400 }] })
+        fireEvent.touchMove(player, { touches: [{ clientX: 102, clientY: 120 }] })
+        fireEvent.touchEnd(player)
+        fireEvent.pointerUp(player, { pointerType: 'touch' })
+        fireEvent.pointerDown(player, { pointerType: 'mouse' })
+        fireEvent.click(player)
+        fireEvent.focus(player)
+        for (const key of ['Tab', 'ArrowDown', 'ArrowUp', 'PageDown', 'Shift']) fireEvent.keyDown(player, { key })
+        fireEvent.scroll(window)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // A deliberate action, turning the sound on: from now on it is an ordinary play, with its session.
+        state.currentTime = 15
+        player.muted = false
+        fireEvent.volumeChange(player)
         await settle()
         expect(f.gam.videoStarts).toEqual([id])
+        // Only playback after engaging is reported: the fifteen autoplayed seconds never are.
+        for (let t = 15; t <= 18; t += 0.5) {
+          state.currentTime = t
+          fireEvent.timeUpdate(player)
+        }
         // Scrolled away again: paused and reported; it does not start again by itself.
         show(player, 0.1)
         await settle()
+        const reported = f.gam.videoReports.map((r) => r.intervals).flat() as number[][]
+        expect(reported.length).toBeGreaterThan(0)
+        expect(Math.min(...reported.map((r) => r[0]))).toBeGreaterThanOrEqual(15000)
         show(player, 0.9)
         await settle()
         expect(play).toHaveBeenCalledTimes(2)
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+    }
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): only pressing play or moving the timeline also engage; the app resuming after a refreshed link does not', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    try {
+      for (const action of ['play', 'seek'] as const) {
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Clip')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+        for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+        player.play = vi.fn(() => {
+          state.paused = false
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        player.pause = vi.fn(() => {
+          state.paused = true
+          fireEvent.pause(player)
+        })
+        await settle()
+        act(() => watched.get(player)?.([{ target: player, intersectionRatio: 0.8, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+        await settle()
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(f.gam.videoStarts).toEqual([])
+        if (action === 'play') {
+          // The member pauses (nothing to count), then presses play: that play is theirs.
+          state.paused = true
+          fireEvent.pause(player)
+          await settle()
+          expect(f.gam.videoStarts).toEqual([])
+          state.paused = false
+          fireEvent.play(player)
+        } else {
+          // The member moves the timeline while it autoplays.
+          state.currentTime = 9
+          fireEvent.seeking(player)
+        }
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
         cleanup()
       }
     } finally {

@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  *
  * Autoplay never counts towards anything. Playback the app starts by itself is never passed to the completion
  * tracker: no session is opened, nothing is reported, so scrolling past a video can never create Connection Points.
- * Only once the member engages (taps or clicks the player, uses its keys, turns the sound on, or presses play) does
+ * Only a deliberate playback action engages: pressing play, turning the sound on, or moving the timeline. A touch,
+ * tap, swipe or key that merely lands on the player (scrolling past it, Tab or arrow keys) never does. Only then does
  * the player behave exactly as a member-started play always has: the server opens a session from that moment and
  * every existing rule (attention time against real time, daily limits, integrity flags) applies unchanged.
  *
