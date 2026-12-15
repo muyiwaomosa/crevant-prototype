@@ -3382,9 +3382,13 @@ describe('feed and posting', () => {
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('camera-input')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Capture: take a photo or record a video' }))
+      // The device permission prompt is asked for inside the tap itself, before anything renders.
+      expect(getUserMedia).toHaveBeenCalledTimes(1)
+      expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
       const cam = await screen.findByTestId('live-camera')
       expect(cam.dataset.facing).toBe('environment')
-      await waitFor(() => expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false }))
+      await waitFor(() => expect(screen.getByTestId('live-camera').querySelector('video')?.hidden).toBe(false))
+      expect(getUserMedia).toHaveBeenCalledTimes(1)
       expect(picks).not.toHaveBeenCalled()
       // Library is the explicit way to existing media: it closes the camera and opens the picker.
       fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
@@ -3396,7 +3400,9 @@ describe('feed and posting', () => {
       const id = seedPost('c1', 'The original thought')
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      const before = getUserMedia.mock.calls.length
       fireEvent.click(screen.getByRole('button', { name: 'Capture: take a photo or record a video' }))
+      expect(getUserMedia).toHaveBeenCalledTimes(before + 1)
       expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
       await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
       expect(picks).toHaveBeenCalledTimes(1)
