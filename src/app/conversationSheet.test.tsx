@@ -11,6 +11,7 @@ import { PostMetaProvider } from './content'
 import { ConversationSheet } from './conversationSheet'
 import { PostItem } from './components'
 import { ToastProvider } from '../components/ui'
+import { ModerationProvider } from './moderation'
 
 afterEach(() => cleanup())
 
@@ -148,5 +149,81 @@ describe('A card in a list', () => {
       expect(screen.queryByTestId('conversation-sheet')).toBeNull()
       cleanup()
     }
+  })
+})
+
+describe('Comment options (design_v2)', () => {
+  const base = (over: Partial<Conversation> = {}, f: Partial<Features> = { designV2: true }) => {
+    let state = conv(over)
+    return {
+      features: features({ conversations: true, conversationsAvailable: true, ...f }),
+      conversation: vi.fn(async () => state),
+      markConversationRead: vi.fn(async () => undefined),
+      pinComment: vi.fn(async (id: string, on: boolean) => void (state = { ...state, pinnedId: on ? id : null })),
+      hideComment: vi.fn(async () => undefined),
+      moderationAccess: vi.fn(async () => ({ available: true, moderator: false })),
+    }
+  }
+  const row = async (id: string) => {
+    const threads = await screen.findByTestId('conversation-threads')
+    return within(threads).getAllByTestId('comment').find((r) => r.getAttribute('data-comment-id') === id)!
+  }
+
+  it('a creator opens one sheet of options on a comment; picking one acts and closes it, and Escape closes only the options', async () => {
+    const api = base({ isCreator: true })
+    show(api, <ConversationSheet post={post({ isMine: true })} count={3} onClose={vi.fn()} onCount={vi.fn()} />)
+    await waitFor(async () => expect(within(await row(C1)).getByTestId('comment-more')).toBeTruthy())
+    const c1 = await row(C1)
+    // The less used actions are in the options, not on the row.
+    expect(within(c1).queryByTestId('comment-pin')).toBeNull()
+    expect(within(c1).queryByTestId('comment-link')).toBeNull()
+    expect(within(c1).getByTestId('comment-reply')).toBeTruthy()
+    const more = within(c1).getByTestId('comment-more')
+    expect(more.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(more.getAttribute('aria-label')).toBe('More options for this comment by Ana Ruiz')
+    more.focus()
+    fireEvent.click(more)
+    const options = await screen.findByRole('dialog', { name: 'Comment by Ana Ruiz' })
+    expect([...within(options).getByTestId('comment-options-list').querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Pin to the top', 'Hide from your post', 'Copy link'])
+    // Escape closes the options and leaves the conversation open, with focus back on the control.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('comment-options')).toBeNull())
+    expect(screen.getByTestId('conversation-sheet')).toBeTruthy()
+    expect(document.activeElement).toBe(more)
+    fireEvent.click(more)
+    fireEvent.click(within(await screen.findByTestId('comment-options')).getByTestId('comment-pin'))
+    await waitFor(() => expect(api.pinComment).toHaveBeenCalledWith(C1, true))
+    expect(screen.queryByTestId('comment-options')).toBeNull()
+  })
+
+  it('a member sees Delete on their own comment and Report on others (while reporting exists), never creator actions', async () => {
+    const api = base({ comments: [comment(C1, { isMine: true }), comment(C2, { author: ben })] })
+    show(
+      api,
+      <ModerationProvider>
+        <ConversationSheet post={post()} count={2} onClose={vi.fn()} onCount={vi.fn()} />
+      </ModerationProvider>,
+    )
+    await waitFor(() => expect(api.moderationAccess).toHaveBeenCalled())
+    await waitFor(async () => expect(within(await row(C1)).getByTestId('comment-more')).toBeTruthy())
+    fireEvent.click(within(await row(C1)).getByTestId('comment-more'))
+    let options = await screen.findByTestId('comment-options')
+    expect([...within(options).getByTestId('comment-options-list').querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Copy link', 'Delete comment'])
+    fireEvent.click(within(options).getByTestId('comment-delete'))
+    expect(await screen.findByTestId('delete-comment')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('delete-comment')).toBeNull())
+    fireEvent.click(within(await row(C2)).getByTestId('comment-more'))
+    options = await screen.findByTestId('comment-options')
+    expect([...within(options).getByTestId('comment-options-list').querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Copy link', 'Report'])
+    fireEvent.click(within(options).getByTestId('comment-report'))
+    await waitFor(() => expect(screen.queryByTestId('comment-options')).toBeNull())
+    expect(await screen.findByRole('dialog', { name: /Report/ })).toBeTruthy()
+  })
+
+  it('design_v2 off: the actions stay on the row as before, with no options control', async () => {
+    show(base({ isCreator: true }, { designV2: false }), <ConversationSheet post={post({ isMine: true })} count={3} onClose={vi.fn()} onCount={vi.fn()} />)
+    await waitFor(async () => expect(within(await row(C1)).getByTestId('comment-pin')).toBeTruthy())
+    expect(within(await row(C1)).queryByTestId('comment-more')).toBeNull()
   })
 })

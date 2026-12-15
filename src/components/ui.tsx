@@ -423,6 +423,10 @@ export function Sheet({
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
+      // A sheet opened from inside another one (a comment's options over the conversation) answers first: only the
+      // topmost layer closes on Escape or keeps Tab inside it.
+      const layers = document.querySelectorAll('[data-sheet-layer]')
+      if (ref.current && layers.length > 1 && !layers[layers.length - 1].contains(ref.current)) return
       if (e.key === 'Escape') return onCloseRef.current()
       // Keep keyboard focus inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return
