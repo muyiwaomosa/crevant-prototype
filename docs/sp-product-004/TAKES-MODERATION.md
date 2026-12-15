@@ -98,11 +98,11 @@ Both approved by the founder on December 15, 2026, for Staging. Production still
 
 **2. `live_camera` switch: built** as migration `20270128500000_sp004_live_camera.sql`.
 
-- Created **on** (the one SP-PRODUCT-004 switch created on, by the founder's decision), named by `app_features`,
+- Created **off** since the SP-PRODUCT-004A split (Dec 15, 2026), like every other SP-PRODUCT-004 switch (it was first created on, and Staging, which applied it then, keeps its setting), named by `app_features`,
   changed only in Operational switches with a reason.
 - Off, or missing (member Production today): no Camera button on Create Post, no recording on the take screen or in
   the sequence editor (including Record again). Library is always there and never becomes a camera, and Camera never
   becomes a file picker.
 - Recording a take needs both `take_capture` and `live_camera`.
-- Tests: local test 980 (created on, founder only with a reason, recorded, members follow it, nothing else changes),
+- Tests: local test 980 (created off, founder only with a reason, recorded, members follow it, nothing else changes),
   Staging check 119, rollback script with its own test, and app tests for on, off and missing.

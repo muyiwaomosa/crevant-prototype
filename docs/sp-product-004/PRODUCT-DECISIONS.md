@@ -26,7 +26,7 @@ below is built until that review, except where stated.
 ## Technical decisions of the same day
 
 - The sequenced take moderation fix: approved and built (see [TAKES-MODERATION.md](TAKES-MODERATION.md)).
-- The `live_camera` rollback switch: approved and built, created on for Staging and treated as off where it is missing.
+- The `live_camera` rollback switch: approved and built, created on for Staging and treated as off where it is missing. SP-PRODUCT-004A split (Dec 15, 2026): the migration now creates it off, so applying it can never turn the camera on; Staging keeps its current setting.
 - Real-device acceptance testing: the founder runs [DEVICE-CHECKLIST.md](DEVICE-CHECKLIST.md); development continues in
   parallel.
 
