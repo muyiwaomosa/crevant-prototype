@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -401,6 +403,40 @@ describe('Header (AC-3.4-1, AC-3.4-3, ux13_layout)', () => {
   })
 })
 
+describe('Tablet rail (SP-PRODUCT-004 tablet concept, design_v2)', () => {
+  it('on: a narrow rail from 700px with the same five destinations, Create as the round button; the floating bar hides there', async () => {
+    const { api } = makeApi({ designV2: true })
+    renderAt('/app', api)
+    const rail = await screen.findByTestId('tablet-rail')
+    expect(rail.getAttribute('aria-label')).toBe('Main')
+    expect(rail.className).toMatch(/\bhidden\b.*\btab:grid\b.*\bdesk:hidden\b/)
+    const links = within(rail).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['Home', 'Discover', 'Create', 'My Split', 'Profile'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app', '/app/discover', '/app/new', '/app/split', '/app/profile'])
+    expect(links[2].className).toMatch(/rounded-full/)
+    expect(links[0].getAttribute('aria-current')).toBe('page')
+    expect(screen.getByTestId('member-bar').className).toMatch(/\btab:hidden\b/)
+    expect(screen.getByTestId('member-grid').className).toMatch(/\btab:grid-cols-\[88px_minmax\(0,1fr\)\]/)
+  })
+
+  it('off: no tablet rail, and the floating bar is exactly as before', async () => {
+    const { api } = makeApi({})
+    renderAt('/app', api)
+    const bar = await screen.findByTestId('member-bar')
+    expect(screen.queryByTestId('tablet-rail')).toBeNull()
+    expect(bar.className).not.toMatch(/tab:/)
+  })
+
+  it('the tablet offsets in designV2.css match the classes they move', () => {
+    const css = readFileSync(join(process.cwd(), 'src/app/designV2.css'), 'utf8')
+    const sources = ['src/components/ui.tsx', 'src/app/education.tsx', 'src/app/media.tsx', 'src/app/tour.tsx'].map((f) => readFileSync(join(process.cwd(), f), 'utf8')).join('\n')
+    for (const cls of ['bottom-[calc(env(safe-area-inset-bottom)+92px)]', 'bottom-[calc(env(safe-area-inset-bottom)+104px)]']) {
+      expect(sources).toContain(cls)
+      expect(css).toContain('.' + cls.replace(/[[\]()+]/g, (c) => '\\' + c))
+    }
+  })
+})
+
 describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
   const creators = [
     { id: '00000000-0000-4000-8000-000000000051', username: 'kofi', displayName: 'Kofi Asante', isNewCreator: true, postingTopics: [] },
@@ -480,6 +516,30 @@ describe("The rail's Creators to Discover (AC-3.5-3, d01, d03)", () => {
       cleanup()
       clearLoadCache()
     }
+  })
+})
+
+describe('Settings, Appearance (SP-PRODUCT-004 dark mode)', () => {
+  afterEach(() => {
+    window.localStorage.removeItem('splitpost.theme')
+    document.documentElement.removeAttribute('data-theme')
+  })
+  it('design_v2 on: Theme offers Match device (chosen), Light and Dark; choosing Dark turns the app dark on this device', async () => {
+    const { api } = makeApi({ designV2: true })
+    renderAt('/app/settings', api)
+    const section = await screen.findByTestId('settings-appearance')
+    const group = within(section).getByRole('group', { name: 'Theme' })
+    expect(within(group).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['system', 'light', 'dark'])
+    expect((within(group).getByRole('radio', { name: /Match device/ }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(within(group).getByRole('radio', { name: /^Dark/ }))
+    await waitFor(() => expect(document.documentElement.getAttribute('data-theme')).toBe('dark'))
+    expect(window.localStorage.getItem('splitpost.theme')).toBe('dark')
+  })
+  it('design_v2 off: no Appearance section', async () => {
+    const { api } = makeApi({})
+    renderAt('/app/settings', api)
+    await screen.findByTestId('settings-list')
+    expect(screen.queryByTestId('settings-appearance')).toBeNull()
   })
 })
 
@@ -689,3 +749,39 @@ describe('useLoad list cache (for other streams)', () => {
   })
 
 })
+
+describe('Clique membership duration (SP-PRODUCT-004, design_v2)', () => {
+  const graceRel = (since: string): Relationship => ({ ...rel(0, true), id: CREATOR.id, username: CREATOR.username, displayName: CREATOR.displayName, cliqueAddedAt: since })
+  const inClique = { member: async (u: string) => (u === CREATOR.username ? { ...member(CREATOR), followedByMe: true, inMyClique: true } : member(ME)) }
+
+  it("another creator's profile says how long they have been in your Clique, only with design_v2 on and only while they are in it", async () => {
+    const since = new Date(Date.now() - 200 * 24 * 3600_000).toISOString()
+    const { api } = makeApi({ ...LAYOUT, designV2: true }, { ...inClique, relationships: async () => [graceRel(since)] } as never)
+    renderAt('/app/u/grace', api)
+    const line = await screen.findByTestId('profile-clique-since')
+    expect(line.textContent).toMatch(/^In your Clique since [A-Z][a-z]+( \d{4})?$/)
+    cleanup()
+    clearLoadCache()
+
+    for (const [switches, over] of [
+      [LAYOUT, { ...inClique, relationships: async () => [graceRel(since)] }],
+      [{ ...LAYOUT, designV2: true }, { relationships: async () => [graceRel(since)] }],
+    ] as const) {
+      const { api: other } = makeApi(switches, over as never)
+      renderAt('/app/u/grace', other)
+      await screen.findByTestId('profile-header')
+      await act(async () => {})
+      expect(screen.queryByTestId('profile-clique-since')).toBeNull()
+      cleanup()
+      clearLoadCache()
+    }
+  })
+
+  it('the Clique page uses the same wording with design_v2 on', async () => {
+    const { api } = makeApi({ designV2: true }, { relationships: async () => [graceRel(new Date(Date.now() - 2 * 24 * 3600_000).toISOString())] })
+    renderAt('/app/clique', api)
+    // Listed under My Clique and again under Following.
+    expect((await screen.findAllByTestId('clique-since')).map((x) => x.textContent)).toEqual(['Added this week', 'Added this week'])
+  })
+})
+

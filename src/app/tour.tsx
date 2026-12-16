@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
+import { useDesignV2On } from './designV2'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bookmark, Check, Compass, Eye, Heart, MessageSquare, Repeat2, X } from 'lucide-react'
 import type { AppApi, BoostOverview, ConnectionProgress, PointsScheduleItem } from './api'
@@ -563,6 +564,7 @@ function useTourFigures(): TourFigures {
 }
 
 function TourOverlay({ step }: { step: number }) {
+  const v2On = useDesignV2On()
   const tour = useTour()!
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -719,6 +721,9 @@ function TourOverlay({ step }: { step: number }) {
   const body = def.body(figures)
   const count = `${step + 1} of ${TOUR_STEPS.length}`
   const C = TOUR_COPY.controls
+  // SP-PRODUCT-004 (welcome tour concept): under design_v2, progress segments, a lighter card, and Exit tour in the
+  // footer beside Back and Next (the words stay as they were: Exit tour, never Skip). The stops, their words and what they point at are unchanged.
+  const v2 = v2On
 
   return createPortal(
     <div className="fixed inset-0 z-[80]" data-testid="tour-overlay" data-mode={mode}>
@@ -756,21 +761,35 @@ function TourOverlay({ step }: { step: number }) {
         data-stop={def.key}
         data-anchor={mode === 'anchor' ? anchor?.key : mode}
         className={clsx(
-          'absolute inset-x-4 mx-auto grid max-h-[calc(100dvh-2rem)] w-auto max-w-[420px] gap-2.5 overflow-y-auto rounded-[22px] border-[1.5px] border-brand-600 bg-card p-4 shadow-nav',
+          'absolute inset-x-4 mx-auto grid max-h-[calc(100dvh-2rem)] w-auto max-w-[420px] gap-2.5 overflow-y-auto bg-card p-4 shadow-nav',
+          v2 ? 'rounded-[20px] p-5' : 'rounded-[22px] border-[1.5px] border-brand-600',
           !reduced && 'motion-safe:animate-fade',
           mode === 'anchor' && !placeTop && 'bottom-[calc(env(safe-area-inset-bottom)+104px)] desk:bottom-8',
           mode === 'anchor' && placeTop && 'top-20',
           mode !== 'anchor' && 'top-1/2 -translate-y-1/2',
         )}
       >
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-caption font-bold uppercase tracking-[0.06em] text-brand-600" data-testid="tour-count">
-            {C.count(step + 1, TOUR_STEPS.length)}
-          </p>
-          <button type="button" onClick={exit} className={tourButton('quiet')} data-testid="tour-exit">
-            {C.exit}
-          </button>
-        </div>
+        {v2 ? (
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="flex flex-1 gap-1" data-testid="tour-segments">
+              {TOUR_STEPS.map((t, i) => (
+                <span key={t.key} className={clsx('h-1 flex-1 rounded-full', i <= step ? 'bg-brand-600' : 'bg-ink-100')} />
+              ))}
+            </span>
+            <p className="shrink-0 text-caption font-semibold text-ink-500" data-testid="tour-count">
+              {C.count(step + 1, TOUR_STEPS.length)}
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-caption font-bold uppercase tracking-[0.06em] text-brand-600" data-testid="tour-count">
+              {C.count(step + 1, TOUR_STEPS.length)}
+            </p>
+            <button type="button" onClick={exit} className={tourButton('quiet')} data-testid="tour-exit">
+              {C.exit}
+            </button>
+          </div>
+        )}
         <h2 ref={heading} id="tour-title" tabIndex={-1} className="font-display text-subhead font-extrabold leading-tight tracking-[-0.01em] text-ink-900 outline-none">
           {def.title}
         </h2>
@@ -788,14 +807,30 @@ function TourOverlay({ step }: { step: number }) {
             {tryIt.label}
           </button>
         )}
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <button type="button" onClick={back} disabled={step === 0} className={clsx(tourButton('ghost'), 'disabled:invisible')} data-testid="tour-back">
-            {C.back}
-          </button>
-          <button type="button" onClick={next} className={tourButton('primary')} data-testid="tour-next">
-            {last ? C.finish : C.next}
-          </button>
-        </div>
+        {v2 ? (
+          <div className="mt-1 flex items-center gap-2">
+            <button type="button" onClick={exit} className={clsx(tourButton('quiet'), 'mr-auto')} data-testid="tour-exit">
+              {C.exit}
+            </button>
+            {step > 0 && (
+              <button type="button" onClick={back} className={tourButton('ghost')} data-testid="tour-back">
+                {C.back}
+              </button>
+            )}
+            <button type="button" onClick={next} className={tourButton('primary')} data-testid="tour-next">
+              {last ? C.finish : C.next}
+            </button>
+          </div>
+        ) : (
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <button type="button" onClick={back} disabled={step === 0} className={clsx(tourButton('ghost'), 'disabled:invisible')} data-testid="tour-back">
+              {C.back}
+            </button>
+            <button type="button" onClick={next} className={tourButton('primary')} data-testid="tour-next">
+              {last ? C.finish : C.next}
+            </button>
+          </div>
+        )}
       </div>
     </div>,
     document.body,

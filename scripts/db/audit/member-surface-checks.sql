@@ -602,6 +602,11 @@ begin
   if to_regprocedure('public.app_mod_report_segments(uuid)') is not null then
     expected := expected || array['public.app_mod_report_segments(uuid)'];
   end if;
+  -- SP-PRODUCT-004 (20270128700000): the My Clique limit (25), for members to show "n of 25"; tested in 991 and
+  -- checked in 121.
+  if to_regprocedure('public.app_clique_limit()') is not null then
+    expected := expected || array['public.app_clique_limit()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
