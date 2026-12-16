@@ -1,6 +1,6 @@
 -- TEST ONLY (throwaway databases). SP-PRODUCT-004 (20270128500000): the live camera's rollback switch.
---   1. Created on, by the founder's decision (Dec 15, 2026), with no recorded change; members see it on.
---   2. Only the founder changes it, with a reason, and the change is recorded; members then see it off.
+--   1. Created off (SP-PRODUCT-004A split release, Dec 15, 2026), with no recorded change; members see it off.
+--   2. Only the founder changes it, with a reason, and the change is recorded; members follow it.
 --   3. It changes nothing else: every other switch, post, upload, award and ledger is as before.
 --
 --   01 founder   02 member
@@ -54,22 +54,24 @@ create temp table before_state as
 do $$
 declare r jsonb;
 begin
-  -- 1. Created on, unchanged, and members see it on.
-  perform pg_temp.ok((select enabled from ops.feature_switches where feature = 'live_camera'), 'the switch is created on');
+  -- 1. Created off (SP-PRODUCT-004A split release, Dec 15, 2026: applying it can never turn the camera on), with no
+  --    recorded change; members see it off.
+  perform pg_temp.ok(not (select enabled from ops.feature_switches where feature = 'live_camera'), 'the switch is created off');
   perform pg_temp.ok(not exists (select 1 from ops.feature_switch_events where feature = 'live_camera'), 'no change is recorded by the migration');
-  perform pg_temp.ok((pg_temp.q('02', 'select public.app_features()') ->> 'live_camera')::boolean = true, 'members see it on');
+  perform pg_temp.ok((pg_temp.q('02', 'select public.app_features()') ->> 'live_camera')::boolean = false, 'members see it off');
 
   -- 2. Only the founder changes it, with a reason.
-  r := pg_temp.q('02', 'select to_jsonb(public.app_founder_set_switch(''live_camera'', false, ''member try''))');
-  perform pg_temp.ok(r ? 'error' and (select enabled from ops.feature_switches where feature = 'live_camera'), 'a member cannot change it: ' || r::text);
-  r := pg_temp.q('01', 'select to_jsonb(public.app_founder_set_switch(''live_camera'', false, ''''))');
-  perform pg_temp.ok(r ? 'error' and (select enabled from ops.feature_switches where feature = 'live_camera'), 'a change needs a reason: ' || r::text);
+  r := pg_temp.q('02', 'select to_jsonb(public.app_founder_set_switch(''live_camera'', true, ''member try''))');
+  perform pg_temp.ok(r ? 'error' and not (select enabled from ops.feature_switches where feature = 'live_camera'), 'a member cannot turn it on: ' || r::text);
+  r := pg_temp.q('01', 'select to_jsonb(public.app_founder_set_switch(''live_camera'', true, ''''))');
+  perform pg_temp.ok(r ? 'error' and not (select enabled from ops.feature_switches where feature = 'live_camera'), 'a change needs a reason: ' || r::text);
+  r := pg_temp.q('01', 'select to_jsonb(public.app_founder_set_switch(''live_camera'', true, ''device test: camera on''))');
+  perform pg_temp.ok(not (r ? 'error') and (select enabled from ops.feature_switches where feature = 'live_camera'), 'the founder turns it on: ' || r::text);
+  perform pg_temp.ok(exists (select 1 from ops.feature_switch_events where feature = 'live_camera' and enabled), 'the change is recorded');
+  perform pg_temp.ok((pg_temp.q('02', 'select public.app_features()') ->> 'live_camera')::boolean = true, 'members then see it on');
   r := pg_temp.q('01', 'select to_jsonb(public.app_founder_set_switch(''live_camera'', false, ''device test: camera off''))');
-  perform pg_temp.ok(not (r ? 'error') and not (select enabled from ops.feature_switches where feature = 'live_camera'), 'the founder turns it off: ' || r::text);
-  perform pg_temp.ok(exists (select 1 from ops.feature_switch_events where feature = 'live_camera' and not enabled), 'the change is recorded');
+  perform pg_temp.ok(not (r ? 'error') and not (select enabled from ops.feature_switches where feature = 'live_camera'), 'and back off: ' || r::text);
   perform pg_temp.ok((pg_temp.q('02', 'select public.app_features()') ->> 'live_camera')::boolean = false, 'members then see it off');
-  r := pg_temp.q('01', 'select to_jsonb(public.app_founder_set_switch(''live_camera'', true, ''device test: camera back''))');
-  perform pg_temp.ok(not (r ? 'error') and (select enabled from ops.feature_switches where feature = 'live_camera'), 'and back on: ' || r::text);
 
   -- 3. Nothing else changes.
   perform pg_temp.ok((select (posts, uploads, awards, ledger, points, shadow, others) from before_state)
@@ -78,7 +80,7 @@ begin
                         (select count(*) from sim.points_ledger), (select count(*) from sim.shadow_ledger),
                         (select string_agg(feature || '=' || enabled, ',' order by feature) from ops.feature_switches where feature <> 'live_camera')),
                      'no other switch, post, upload, award or ledger changed');
-  raise notice 'PASS: sp004 live camera: created on, founder only with a reason and recorded, members follow it, nothing else changes';
+  raise notice 'PASS: sp004 live camera: created off, founder only with a reason and recorded, members follow it, nothing else changes';
 end $$;
 
 rollback;
