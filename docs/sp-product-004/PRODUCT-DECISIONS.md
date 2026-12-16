@@ -65,3 +65,22 @@ repost rules are unchanged. This supersedes "Add Your Take keeps 'Your take' and
 
 React to this is a full-width action of its own below Like, Comment, Repost and Share, on every post card where the
 repost menu would offer it (design_v2 on or off).
+
+## Reactions 004B (December 16, 2026)
+
+The founder's answers to the open questions on the 004B reaction concepts (December 15). Each is one constant in
+`src/app/reactionQuestions.ts`; details in [REACTIONS-004B.md](REACTIONS-004B.md).
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Recording paused while the original keeps playing | The published reaction replays what really happened (the original jumps at the join) |
+| 2 | Undo on the paused screen | Include "Undo last segment": removes only the most recent segment, confirmed first, disabled when nothing is recorded, announced to screen readers |
+| 3 | The original's sound while recording | Left to the member, with the one-time headphones tip |
+| 4 | Upload alignment | One "where should the original start" control, default both start together |
+| 5 | "Show at" for written reactions | On, optional |
+| 6 | Reactions made with the earlier editor | Keep playing as one continuous video; no conversion |
+
+Also decided: members can pause and resume the original at any time while their reaction keeps recording (its own
+play and pause, never coupled to the record button), and the published reaction replays those pauses in sync;
+recording stays immersive (full-screen camera; only Close, the record button and the original's play/pause by default;
+secondary controls revealed progressively; nothing below the fold; 44 px targets).
