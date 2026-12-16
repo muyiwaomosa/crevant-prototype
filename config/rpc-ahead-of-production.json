@@ -1,38 +1,6 @@
 {
   "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
   "rpcs": {
-    "app_home_page": {
-      "migration": "20270126100000_ux13_home_measurement.sql",
-      "note": "SP-UX-002 v1.3 S1 part 2 (Home coverage measurement). homeFeed falls back to app_home_feed_page, unchanged, when it is missing. Tests: src/app/api.test.ts 'Home, one entry per original post'."
-    },
-    "app_discover_creators": {
-      "migration": "20270126300000_ux13_topics_interests.sql",
-      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.discoverCreators returns null when missing: Creators to Discover falls back to the People cards (app_discover_people_cards) without the New creator badge or filters. Tests: src/app/api/ux13Topics.test.ts."
-    },
-    "app_topic_catalog": {
-      "migration": "20270126300000_ux13_topics_interests.sql",
-      "note": "SP-UX-002 v1.3 S4, behind ux13_discover / ux13_my_interests (off). ux13Topics.topicCatalog returns null when missing: My Interests says it is not available yet, Discover shows no topic tiles and the topic pages say the topic is not available. Tests: src/app/api/ux13Topics.test.ts."
-    },
-    "app_my_interests": {
-      "migration": "20270126300000_ux13_topics_interests.sql",
-      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). ux13Topics.myInterests returns null when missing: My Interests says it is not available yet and topic pages show no Add to My Interests. Tests: src/app/api/ux13Topics.test.ts."
-    },
-    "app_set_my_interests": {
-      "migration": "20270126300000_ux13_topics_interests.sql",
-      "note": "SP-UX-002 v1.3 S4, behind ux13_my_interests (off). Called only from My Interests and the topic pages, which offer it only after app_my_interests answered; throws not_available when missing. Tests: src/app/api/ux13Topics.test.ts."
-    },
-    "app_topic_posts": {
-      "migration": "20270126300000_ux13_topics_interests.sql",
-      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.topicPosts returns null when missing (the topic page shows its empty state). Tests: src/app/api/ux13Topics.test.ts."
-    },
-    "app_popular_posts": {
-      "migration": "20270126300000_ux13_topics_interests.sql",
-      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.popularPosts returns null when missing (Popular Posts shows nothing). Tests: src/app/api/ux13Topics.test.ts."
-    },
-    "app_search_all": {
-      "migration": "20270126300000_ux13_topics_interests.sql",
-      "note": "SP-UX-002 v1.3 S4, behind ux13_discover (off). ux13Topics.searchAll returns null when missing (the search says No results). Tests: src/app/api/ux13Topics.test.ts."
-    },
     "app_champions": {
       "migration": "20270126500000_ux13_champions.sql",
       "note": "SP-UX-002 v1.3 S7, behind community_champions (off). champions returns null when missing (or not_available), so My Split shows no Champions entry and /app/split/champions is not found. Tests: src/app/champions.test.tsx."
@@ -40,22 +8,6 @@
     "app_champions_set_show": {
       "migration": "20270126500000_ux13_champions.sql",
       "note": "SP-UX-002 v1.3 S7, behind community_champions (off); only called from the Champions page, which needs app_champions. setShowInChampions throws not_available when missing. Tests: src/app/champions.test.tsx."
-    },
-    "app_post_topics": {
-      "migration": "20270126000000_ux13_groundwork.sql",
-      "note": "SP-UX-002 v1.3 S1, behind ux13_post_layout (off). postTopics returns {} when missing, so posts show no tags. Tests: src/app/api.postTopics.test.ts."
-    },
-    "app_home_show_fewer": {
-      "migration": "20270126600000_ux13_home_recommendations.sql",
-      "note": "SP-UX-002 v1.3 S5, behind ux13_home_suggestions (off). homeShowFewer returns false when missing; the menu item only shows on suggestion rows, which app_home_page returns only with this migration. Tests: src/app/api.homeSuggestions.test.ts."
-    },
-    "app_founder_home_measurement": {
-      "migration": "20270126100000_ux13_home_measurement.sql",
-      "note": "SP-UX-002 v1.3 coverage (AC-10-2). founderHomeMeasurement returns null when missing, and the Control Center's Home recommendations panel leaves the coverage lines out. Tests: src/app/api.homeSuggestions.test.ts, src/app/homeRecommendationsPanel.test.tsx."
-    },
-    "app_founder_home_recommendations": {
-      "migration": "20270126600000_ux13_home_recommendations.sql",
-      "note": "SP-UX-002 v1.3 S5. founderHomeRecommendations returns null when missing, and the Control Center's Home recommendations panel renders nothing. Tests: src/app/api.homeSuggestions.test.ts, src/app/homeRecommendationsPanel.test.tsx."
     },
     "app_founder_waitlist_overview": {
       "migration": "20261224000000_waitlist_invitations.sql",
@@ -69,14 +21,6 @@
       "migration": "20261224000000_waitlist_invitations.sql",
       "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
     },
-    "app_my_feedback": {
-      "migration": "20270126000000_ux13_groundwork.sql",
-      "note": "SP-UX-002 v1.3 S6, behind ux13_feedback (off). myFeedback returns null when missing or switched off, so My feedback shows 'not available' and the My Split entry renders nothing. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
-    },
-    "app_founder_feedback_link": {
-      "migration": "20270126000000_ux13_groundwork.sql",
-      "note": "SP-UX-002 v1.3 S6, behind ux13_feedback (off); founder only. founderLinkFeedback throws not_available when missing, shown as a message in the founder's tools, which render only while the switch is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
-    },
     "app_founder_feedback_recognise": {
       "migration": "20270126400000_ux13_feedback_recognition.sql",
       "note": "Held migration (economic, feedback_recognition off). founderRecogniseFeedback throws not_available when missing; the founder's recognition form renders only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
@@ -88,114 +32,6 @@
     "app_my_feedback_recognition": {
       "migration": "20270126400000_ux13_feedback_recognition.sql",
       "note": "Held migration (economic, feedback_recognition off). myFeedbackRecognition returns null when missing or switched off, so My Split shows no recognition note. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
-    },
-    "app_earning_rules": {
-      "migration": "20270126900000_pkga_my_split_interest.sql",
-      "note": "SP-PRODUCT-003 Package A, behind my_split_tabs (off). earningRules returns null when missing, and the How to Earn tab shows its unavailable note; the tabs render only while the switch is on. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
-    },
-    "app_record_support_interest_step": {
-      "migration": "20270126900000_pkga_my_split_interest.sql",
-      "note": "SP-PRODUCT-003 Package A, behind membership_interest (off). recordSupportInterestStep swallows every error (measurement only), and the membership interest sheet renders only while the switch is on. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
-    },
-    "app_founder_membership_interest": {
-      "migration": "20270126900000_pkga_my_split_interest.sql",
-      "note": "SP-PRODUCT-003 Package A; founder only. founderMembershipInterest returns null when missing, and the Control Center membership interest panel renders nothing. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
-    },
-    "app_mute_reposts": {
-      "migration": "20270126900000_pkga_my_split_interest.sql",
-      "note": "SP-PRODUCT-003 Package A, behind repost_mutes (off). Called only from the repost mute button, which renders only while the switch is on or the member already mutes reposts (repostsMuted true). Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
-    },
-    "app_unmute_reposts": {
-      "migration": "20270126900000_pkga_my_split_interest.sql",
-      "note": "SP-PRODUCT-003 Package A. Called only from the repost mute button while the member mutes reposts, which needs the migration. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
-    },
-    "app_reposts_muted": {
-      "migration": "20270126900000_pkga_my_split_interest.sql",
-      "note": "SP-PRODUCT-003 Package A. repostsMuted returns null when missing, and the repost mute button renders nothing. Tests: src/app/api.pkga.test.ts; src/app/packageA.test.tsx."
-    },
-    "app_founder_shadow_report": {
-      "migration": "20270127000000_pkgb_shadow_engine.sql",
-      "note": "SP-PRODUCT-003 Package B; founder only. founderShadowReport returns null when missing, and the Control Center pilot economy simulation panel renders nothing. Tests: src/app/api.pkgb.test.ts; src/app/packageB.test.tsx."
-    },
-    "app_founder_shadow_run": {
-      "migration": "20270127000000_pkgb_shadow_engine.sql",
-      "note": "SP-PRODUCT-003 Package B; founder only, behind shadow_engine (off). Called only from the panel's run button, which renders only where app_founder_shadow_report exists and is disabled while the switch is off. Tests: src/app/api.pkgb.test.ts; src/app/packageB.test.tsx."
-    },
-    "app_post_reactions": {
-      "migration": "20270127100000_pkgc_reactions.sql",
-      "note": "SP-PRODUCT-003 Package C. Read only when app_features names reactions (reactionsAvailable); postReactions returns {} when missing, so no card shows a take, a take count or Add your take. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
-    },
-    "app_create_reaction": {
-      "migration": "20270127100000_pkgc_reactions.sql",
-      "note": "SP-PRODUCT-003 Package C, behind reactions (off). Called only from Create with ?take=, which is reached only from Add your take, shown only when app_post_reactions says a take is allowed. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
-    },
-    "app_post_takes": {
-      "migration": "20270127100000_pkgc_reactions.sql",
-      "note": "SP-PRODUCT-003 Package C. The Takes page is linked only from a take count (app_post_reactions); postTakes returns null when missing and the page shows No takes yet. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
-    },
-    "app_reaction_setting": {
-      "migration": "20270127100000_pkgc_reactions.sql",
-      "note": "SP-PRODUCT-003 Package C. The setting panel renders only while reactions is on; reactionSetting returns null when missing and the panel renders nothing. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
-    },
-    "app_set_reaction_setting": {
-      "migration": "20270127100000_pkgc_reactions.sql",
-      "note": "SP-PRODUCT-003 Package C. Called only from the setting panel, which renders only while reactions is on and app_reaction_setting exists. Tests: src/app/api.pkgc.test.ts; src/app/packageC.test.tsx."
-    },
-    "app_conversation": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). conversation returns null when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_add_conversation_comment": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_set_conversation_state": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_mark_conversation_read": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_pin_comment": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Shown to the post's creator only. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_hide_comment": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, behind conversations (off). Called only from the threaded conversation on the post page, which renders only when app_features names conversations and it is on (member Production keeps the flat comment list). Shown to the post's creator only. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_my_conversations": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, read by the Activity Centre's Conversations tab (Package E), which renders only when app_features names activity_centre and it is on. myConversations returns null when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageE.test.tsx."
-    },
-    "app_create_comment_reaction": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D, behind conversations and reactions (both off). Called only from Create with ?take=&comment=, reached only from Share as your take in the threaded conversation. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_take_comments": {
-      "migration": "20270127200000_pkgd_conversations.sql",
-      "note": "SP-PRODUCT-003 Package D. Take cards read it only when app_features names conversations; takeComments returns {} when missing. Tests: src/app/api.pkgd.test.ts; src/app/packageD.test.tsx."
-    },
-    "app_activity": {
-      "migration": "20270127300000_pkge_activity.sql",
-      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
-    },
-    "app_activity_summary": {
-      "migration": "20270127300000_pkge_activity.sql",
-      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
-    },
-    "app_mark_activity_seen": {
-      "migration": "20270127300000_pkge_activity.sql",
-      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
-    },
-    "app_my_activity": {
-      "migration": "20270127300000_pkge_activity.sql",
-      "note": "SP-PRODUCT-003 Package E, behind activity_centre (off). Called only from the header bell and the Activity Centre page, which render only when app_features names activity_centre and it is on (member Production shows no bell). Tests: src/app/api.pkge.test.ts; src/app/packageE.test.tsx."
-    },
-    "app_my_pilot_split": {
-      "migration": "20270127400000_pkgf_pilot_split.sql",
-      "note": "SP-PRODUCT-003 Package F, behind pilot_split (off). Called only from the Pilot tab of My Split, which renders only when app_features names pilot_split and it is on (member Production shows no Pilot tab). myPilotSplit returns null when missing. Tests: src/app/api.pkgf.test.ts; src/app/packageF.test.tsx."
     },
     "app_mention_suggestions": {
       "migration": "20270127900000_sp004_mentions.sql",

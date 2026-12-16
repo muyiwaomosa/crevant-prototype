@@ -4,6 +4,8 @@
 
 Every criterion must be met, with evidence linked in the [implementation register](IMPLEMENTATION-REGISTER.md), before the release that carries it is accepted. Visual criteria are checked against the baseline at mobile and desktop widths. Criteria marked **(DB)** are proved by database tests, (E2E) by browser journeys, and (V) by visual comparison.
 
+**Accepted on Staging December 10, 2026.** The founder formally accepted the Staging build (189b3d16, hosted run 48654284877) against every criterion for Groups A, B and C's groundwork, and FA-01 to FA-05. The Group D criteria (7.2, 7.3) were accepted technically on Staging; they go live only after policy publication and member re-acceptance. Production evidence (AC-R) follows the Production authorization in [13-PRODUCTION-AUTHORIZATION-REQUEST.md](13-PRODUCTION-AUTHORIZATION-REQUEST.md).
+
 ## Coverage summary
 
 | Requirement | Decision | Stream | Release | Criteria |
