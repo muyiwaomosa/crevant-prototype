@@ -8,7 +8,42 @@ on:
 permissions:
   contents: read
 
+# Only first attempts of the same staging PR share a group. Keep manual
+# reruns isolated so retrying an older commit cannot cancel the latest CI.
+concurrency:
+  group: >-
+    splitpost-ci-${{ github.event_name == 'pull_request' && github.base_ref == 'staging' &&
+    github.run_attempt == '1' && format('staging-pr-{0}', github.event.pull_request.number)
+    || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: true
+
 jobs:
+  # Documentation-only classification (scripts/ci/docs-only.mjs). Only a pull request into staging whose every
+  # changed file is Markdown under docs/ that nothing outside docs/ reads skips Database, Integration, Production
+  # compatibility and Browser; App and Public site always run. Pushes to main, pull requests into main, and any
+  # doubt run everything. The job never fails: an error means docs_only=false.
+  changes:
+    name: Classify changes (documentation-only check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' && github.base_ref == 'staging'
+        with:
+          fetch-depth: 2
+      - name: Classify
+        id: classify
+        if: github.event_name == 'pull_request' && github.base_ref == 'staging'
+        continue-on-error: true
+        # The checkout is GitHub's merge of the pull request into staging: its first parent is staging, so the
+        # diff is exactly what the pull request changes.
+        run: node scripts/ci/docs-only.mjs HEAD^1 HEAD
+      - name: Full suite outside Staging pull requests
+        if: github.event_name != 'pull_request' || github.base_ref != 'staging'
+        run: echo "::notice title=Full suite::Not a pull request into staging, so every check runs."
+
   app:
     name: App (types, unit tests, build, secret scan)
     runs-on: ubuntu-latest
@@ -70,6 +105,10 @@ jobs:
 
   database:
     name: Database (migrations and separation checks)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -160,6 +199,10 @@ jobs:
     # code under e2e/ only), the database TLS checks, and the staging rollback
     # tests, all against this runner's own throwaway databases.
     name: Integration (real local Supabase)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -275,6 +318,10 @@ jobs:
     # tabs that lead to "isn't available", and ads fields the database can't
     # store (docs/RELEASE-GOVERNANCE.md). Local development keys only.
     name: Production compatibility (frontend on member Production's schema)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -315,6 +362,10 @@ jobs:
     # protection, safe redirects, and the vercel.json security headers.
     # Isolated to this runner: local development keys only, never staging.
     name: Browser (sign-in journey on local Supabase)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -346,12 +397,23 @@ jobs:
           npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
           npx playwright install --with-deps chromium
       # The publishing journey makes its test videos at run time.
+      # This normally takes about ten seconds, but the package mirror has stalled for
+      # 20 minutes or more, which used up the job's time before any journey ran. Each
+      # attempt is capped at four minutes and tried up to three times, so a stalled
+      # mirror fails fast instead. The libx264 check is unchanged.
       - name: Install ffmpeg
+        timeout-minutes: 13
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq --no-install-recommends ffmpeg
+            for attempt in 1 2 3; do
+              if sudo timeout 240 sh -c 'apt-get update -qq -o Acquire::http::Timeout=30 -o Acquire::Retries=2 && apt-get install -y -qq --no-install-recommends -o Acquire::http::Timeout=30 -o Acquire::Retries=2 ffmpeg'; then
+                break
+              fi
+              echo "ffmpeg install attempt $attempt did not finish; trying again"
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 10
+            done
           fi
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
       - name: Start local Supabase (ports reserved, one start-up retry; tests are never retried)

@@ -108,7 +108,7 @@ function HeroLabel({ children, help }: { children: ReactNode; help?: string }) {
             aria-expanded={open}
             aria-controls="split-hero-help"
             onClick={() => setOpen((o) => !o)}
-            className="-my-2 grid size-10 place-items-center rounded-full text-paper/85 hover:bg-white/12 focus-visible:outline-white"
+            className="-my-2 grid size-10 place-items-center rounded-full text-on-header/85 hover:bg-white/12 focus-visible:outline-white"
             data-testid="split-score-help-toggle"
           >
             <Info className="size-4" aria-hidden="true" />
@@ -183,7 +183,7 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
     <section id="connection" aria-labelledby="split-hero-title" className={clsx(HERO, 'scroll-mt-20')} data-testid="split-points-hero" data-loyalty="true">
       <div className="flex items-center justify-between gap-2">
         <HeroLabel>Connection Points</HeroLabel>
-        <span className="rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="split-loyalty-simulated">
+        <span className="rounded-full bg-on-header/15 px-2 py-px text-caption font-semibold" data-testid="split-loyalty-simulated">
           Simulated
         </span>
       </div>
@@ -232,7 +232,7 @@ export function LoyaltyHero({ account, paused = false }: { account: LoyaltyAccou
       {status && (
         <p className="relative m-0 flex flex-wrap gap-1.5 text-caption" data-testid="split-loyalty-meta">
           {status && (
-            <span className="rounded-full bg-paper/15 px-2 py-px font-semibold" data-testid="split-loyalty-status" data-status={account.earningStatus}>
+            <span className="rounded-full bg-on-header/15 px-2 py-px font-semibold" data-testid="split-loyalty-status" data-status={account.earningStatus}>
               {status}
             </span>
           )}

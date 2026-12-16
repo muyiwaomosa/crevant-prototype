@@ -179,7 +179,7 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: 'sm' | 'md
     variant === 'secondary' && 'border border-ink-200 bg-card text-ink-800 hover:border-ink-300 hover:bg-ink-50',
     variant === 'tint' && 'bg-sp-secondary-tint text-brand-600 hover:brightness-95',
     variant === 'ghost' && 'text-ink-700 hover:bg-ink-100',
-    variant === 'spark' && 'bg-spark-400 text-ink-900 hover:bg-spark-300',
+    variant === 'spark' && 'bg-spark-400 text-on-accent-2 hover:bg-spark-300',
     variant === 'danger' && 'bg-danger text-white hover:bg-danger/90',
   )
 }
@@ -241,9 +241,9 @@ export function Chip({ tone = 'neutral', icon, children, className }: { tone?: C
         'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-[7px] py-0.5 text-micro font-bold leading-[1.5] tracking-[0.02em] [&_svg]:size-3 [&_svg]:shrink-0',
         tone === 'neutral' && 'bg-ink-100 text-ink-700',
         tone === 'cobalt' && 'bg-brand-50 text-brand-700',
-        tone === 'clique' && 'bg-sp-secondary-tint text-sp-secondary-text',
+        tone === 'clique' && 'bg-chip-bg text-accent-2-text',
         tone === 'accent' && 'bg-spark-100 text-spark-700',
-        tone === 'on-media' && 'bg-sp-accent text-ink-900',
+        tone === 'on-media' && 'bg-sp-accent text-on-accent-2',
         className,
       )}
     >
@@ -394,6 +394,7 @@ export function Sheet({
   children,
   footer,
   testId = 'sheet',
+  side = false,
 }: {
   open: boolean
   onClose: () => void
@@ -405,6 +406,11 @@ export function Sheet({
   children: ReactNode
   /** Actions pinned under the content (they stay visible while it scrolls). */
   footer?: ReactNode
+  /**
+   * SP-PRODUCT-004 (desktop conversation concept): from 900px, a full-height 420px panel on the right under the header,
+   * over a light scrim, so what it is about stays in view on the left. A bottom sheet on phones and tablets as usual.
+   */
+  side?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
@@ -423,6 +429,10 @@ export function Sheet({
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
+      // A sheet opened from inside another one (a comment's options over the conversation) answers first: only the
+      // topmost layer closes on Escape or keeps Tab inside it.
+      const layers = document.querySelectorAll('[data-sheet-layer]')
+      if (ref.current && layers.length > 1 && !layers[layers.length - 1].contains(ref.current)) return
       if (e.key === 'Escape') return onCloseRef.current()
       // Keep keyboard focus inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return
@@ -447,14 +457,27 @@ export function Sheet({
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
-      prev?.focus?.()
+      // SP-PRODUCT-004: back to where the member was, without scrolling the page to the returned focus.
+      if (prev?.isConnected) prev.focus?.({ preventScroll: true })
     }
   }, [open])
 
   if (!open) return null
   return createPortal(
-    <div data-sheet-layer="" className="fixed inset-0 z-50 flex items-end justify-center text-body leading-[1.5] desk:items-center desk:p-6">
-      <div ref={scrimRef} className="absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade" onClick={close} aria-hidden="true" />
+    <div
+      data-sheet-layer=""
+      data-side={side || undefined}
+      className={clsx(
+        'fixed inset-0 z-50 flex items-end justify-center text-body leading-[1.5]',
+        side ? 'desk:top-[calc(4rem_+_env(safe-area-inset-top))] desk:items-stretch desk:justify-end' : 'desk:items-center desk:p-6',
+      )}
+    >
+      <div
+        ref={scrimRef}
+        className={clsx('absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade', side && 'desk:bg-[rgb(15_20_27/0.12)]')}
+        onClick={close}
+        aria-hidden="true"
+      />
       <div
         ref={ref}
         role="dialog"
@@ -463,7 +486,10 @@ export function Sheet({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         data-testid={testId}
-        className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-card outline-none motion-safe:animate-sheet desk:w-[440px] desk:rounded-card"
+        className={clsx(
+          'relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-surface-elevated outline-none motion-safe:animate-sheet',
+          side ? 'desk:max-h-none desk:w-[420px] desk:rounded-none desk:border-l desk:border-hairline desk:shadow-sheet' : 'desk:w-[440px] desk:rounded-card',
+        )}
       >
         {/* The handle area: the grabber and the title row drag the sheet down on phones (no page scroll while dragging). */}
         <div {...swipe} data-testid="sheet-handle" className="shrink-0 touch-none select-none desk:touch-auto desk:select-auto">
@@ -530,46 +556,55 @@ export function ToastRegion({ children }: { children: ReactNode }) {
 }
 
 export function Toast({ tone = 'success', title, body, points, action, onDismiss }: ToastInput & { onDismiss?: () => void }) {
+  // SP-PRODUCT-004A: icon | (title on one line, then the body and the action on their own rows) | dismiss, on the
+  // toast surface (white in light, elevated navy in dark) with its own text colour and a seafoam icon and action.
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       data-tone={tone}
-      className="pointer-events-auto flex w-full items-start gap-2.5 rounded-[14px] bg-ink-900 px-3.5 py-3 text-sm text-paper motion-safe:animate-toast"
+      className="pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-[14px] bg-surface-toast px-3.5 py-3 text-sm text-toast-text shadow-toast motion-safe:animate-toast"
+      data-testid="toast"
     >
-      {tone === 'earn' && (
-        <span className="relative mt-0.5 shrink-0">
-          <SparkIcon className="h-5 w-5 motion-safe:animate-pop" />
-          {points !== undefined && (
-            <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-xs font-bold text-spark-300 motion-safe:animate-float motion-reduce:hidden" aria-hidden="true">
-              +{points}
-            </span>
-          )}
-        </span>
-      )}
-      {tone === 'success' && <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-sp-secondary" aria-hidden="true" />}
-      {tone === 'info' && <Info className="mt-0.5 h-5 w-5 shrink-0 text-ink-300" aria-hidden="true" />}
-      {(tone === 'warn' || tone === 'danger') && <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-spark-300" aria-hidden="true" />}
-      <div className="min-w-0 flex-1">
-        <p className={clsx('text-sm', tone === 'earn' && 'text-spark-300')}>{title}</p>
-        {body && <p className="mt-0.5 text-meta leading-snug text-ink-200">{body}</p>}
+      <span className="mt-0.5 shrink-0" data-testid="toast-icon">
+        {tone === 'earn' && (
+          <span className="relative block">
+            <SparkIcon className="h-5 w-5 motion-safe:animate-pop" />
+            {points !== undefined && (
+              <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-xs font-bold text-toast-warn motion-safe:animate-float motion-reduce:hidden" aria-hidden="true">
+                +{points}
+              </span>
+            )}
+          </span>
+        )}
+        {tone === 'success' && <CheckCircle2 className="h-5 w-5 text-toast-accent" aria-hidden="true" />}
+        {tone === 'info' && <Info className="h-5 w-5 text-toast-accent" aria-hidden="true" />}
+        {(tone === 'warn' || tone === 'danger') && <TriangleAlert className="h-5 w-5 text-toast-warn" aria-hidden="true" />}
+      </span>
+      <div className="min-w-0">
+        <p className={clsx('truncate whitespace-nowrap text-sm font-semibold leading-6', tone === 'earn' && 'text-toast-warn')} data-testid="toast-title">
+          {title}
+        </p>
+        {body && <p className="mt-0.5 text-meta leading-snug text-toast-text/85">{body}</p>}
+        {action && (
+          <button
+            type="button"
+            onClick={() => {
+              action.onClick()
+              onDismiss?.()
+            }}
+            className="-ml-2.5 mt-0.5 inline-flex min-h-9 items-center rounded-full px-2.5 text-sm font-bold text-toast-accent hover:bg-toast-text/10"
+            data-testid="toast-action"
+          >
+            {action.label}
+          </button>
+        )}
       </div>
-      {action && (
-        <button
-          type="button"
-          onClick={() => {
-            action.onClick()
-            onDismiss?.()
-          }}
-          className="-my-2 inline-flex min-h-10 shrink-0 items-center rounded-full px-3 text-sm font-bold text-sp-secondary hover:bg-white/10"
-          data-testid="toast-action"
-        >
-          {action.label}
-        </button>
-      )}
-      {onDismiss && (
-        <button type="button" onClick={onDismiss} className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-200 hover:bg-white/10" aria-label="Dismiss">
+      {onDismiss ? (
+        <button type="button" onClick={onDismiss} className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-toast-text/85 hover:bg-toast-text/10" aria-label="Dismiss">
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
+      ) : (
+        <span />
       )}
     </div>
   )

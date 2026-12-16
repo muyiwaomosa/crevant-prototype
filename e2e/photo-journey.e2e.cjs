@@ -232,7 +232,7 @@ const makePhoto = (page, w, h) =>
   await pageP.goto(`${APP}/app/new`)
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Just text (${RUN})`)
   await pageP.getByRole('button', { name: 'Publish', exact: true }).click()
-  // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
+  // Publishing returns to Home (UX-46), with the new post on it (SP-PRODUCT-004); View post opens it.
   await pageP.waitForURL(`${APP}/app`)
   await pageP.getByRole('button', { name: 'View post' }).last().click()
   await pageP.waitForURL(/\/app\/post\//)
@@ -300,7 +300,7 @@ const makePhoto = (page, w, h) =>
     const card = pageP.getByTestId('post')
     await card.getByRole('button', { name: 'More options for your post' }).click()
     await card.getByRole('button', { name: 'Delete post' }).click()
-    await card.getByRole('button', { name: 'Delete', exact: true }).click()
+    await pageP.getByTestId('delete-post-confirm').click()
     await pageP.waitForURL(`${APP}/app`)
   }
   await pageP.waitForTimeout(1500)

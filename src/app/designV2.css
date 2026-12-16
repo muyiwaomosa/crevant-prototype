@@ -1,0 +1,255 @@
+/*
+ * SP-PRODUCT-004 v1.1 Phase 2.1: the new visual system's tokens, applied only while the design_v2 switch is on
+ * (useDesignV2 sets data-design="v2" on the root element; nothing here matches otherwise, so with the switch off
+ * the app looks exactly as before).
+ *
+ * The app's colours are Tailwind theme variables (src/index.css), so redefining them here restyles every screen at
+ * once without touching a component. Roles, from the approved visual references:
+ *
+ *   cobalt   #2447A6  identity: the header band, primary buttons, links, the member's own marks
+ *   seafoam  #A8D9CF  relationships: Clique and follow marks, the take connector, connected people
+ *
+ * Founder decision (Dec 15): cobalt and seafoam are the official brand colours (the logo's, the public site's and the
+ * Connection Points card's), so the whole application shows one cobalt and one seafoam.
+ *   reading  #F5F7FC  the page ground, with white cards for anything people read
+ *   ink      #0F172A  text, with slate greys for secondary text and edges
+ *
+ * Apricot stays as it is: it marks Connection Points, whose look is not part of this change. Contrast pairs are
+ * checked in src/app/designV2.test.ts. Dark mode comes with milestone 2.5.
+ */
+:root[data-design='v2'] {
+  --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sp-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-paper: #f5f7fc;
+  --color-card: #ffffff;
+
+  --color-ink-50: #f8fafc;
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #5b677a;
+  --color-ink-500: #475569;
+  --color-ink-600: #334155;
+  --color-ink-700: #1e293b;
+  --color-ink-800: #172033;
+  --color-ink-900: #0f172a;
+
+  --color-brand-50: #eef2fb;
+  --color-brand-100: #dce4f6;
+  --color-brand-200: #b8c8ec;
+  --color-brand-300: #8aa4dd;
+  --color-brand-400: #5a7dcb;
+  --color-brand-500: #3156b5;
+  --color-brand-600: #2447a6;
+  --color-brand-700: #1d3a8a;
+  --color-brand-800: #172f70;
+  --color-brand-900: #12255a;
+
+  --color-hairline: #e2e8f0;
+  --color-card-edge: #e2e8f0;
+  --color-field-edge: #cbd5e1;
+  --color-muted: #475569;
+
+  --color-sp-primary: #2447a6;
+  --color-sp-primary-raised: #3156b5;
+  --color-sp-link: #2447a6;
+  --color-sp-secondary: #a8d9cf;
+  --color-sp-secondary-tint: #e7f4f1;
+  --color-sp-secondary-text: #1f5c50;
+  --color-sp-secondary-on-dark: #a8d9cf;
+  --color-sp-identity-ink: #0f172a;
+  --color-sp-identity-muted: #475569;
+  --color-sp-topic-chip: #eef2f7;
+  --color-sp-bg: #f5f7fc;
+  --color-sp-ink: #0f172a;
+  --color-sp-muted: #475569;
+  --color-sp-muted-on-dark: #dce4f6;
+  --color-sp-pagination: #8aa4dd;
+
+  /* SP-PRODUCT-004A: the semantic tokens (index.css), light values from the approved mockup. Dark values are in
+     designV2Dark.css; the two modes differ only in these values. */
+  --color-surface-page: #f5f7fc;
+  --color-surface-card: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-surface-inset: #f5f7fc;
+  --color-surface-tint: #e7f4f1;
+  /* Light toast (founder, Dec 16, 2026): white with dark text and a deep seafoam icon and action. Plain seafoam
+     #a8d9cf is 1.6:1 on white, so the official seafoam text shade carries the icon and the action. */
+  --color-surface-toast: #ffffff;
+  --color-toast-text: #0f172a;
+  --color-toast-accent: #1f5c50;
+  --color-toast-warn: #7a3a12;
+  --color-toast-muted: #475569;
+  --color-surface-inverse: #0f172a;
+  --color-inverse-edge: #0f172a;
+  --color-surface-media: #0f172a;
+  --color-surface-header: #2447a6;
+  --color-header-edge: #2447a6;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-on-header: #f5f7fc;
+  --color-border: #e2e8f0;
+  --color-accent: #2447a6;
+  --color-accent-edge: #2447a6;
+  /* React to this (Dec 16): the filled pill; the official cobalt, a step lighter on hover. */
+  --color-accent-fill: #2447a6;
+  --color-accent-fill-hover: #3156b5;
+  --color-on-accent: #ffffff;
+  --color-accent-2: #a8d9cf;
+  --color-accent-2-text: #1f5c50;
+  --color-on-accent-2: #0f172a;
+  --color-chip-bg: #e7f4f1;
+  --color-nav-active-bg: #eef2fb;
+  --color-nav-active-fg: #2447a6;
+  --color-on-media: #ffffff;
+  --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  --color-scrim: rgb(15 23 42 / 0.6);
+  /* The photo or video runs into the actions below it through one gradient that ends exactly on the media ground. */
+  --overlay-gradient: linear-gradient(180deg, rgb(15 23 42 / 0) 0%, rgb(15 23 42 / 0) 20%, rgb(15 23 42 / 0.62) 45%, rgb(15 23 42 / 0.8) 58%, rgb(15 23 42 / 0.92) 80%, var(--color-surface-media) 100%);
+  --shadow-toast: inset 0 0 0 1px #e2e8f0, 0 10px 30px -10px rgb(15 23 42 / 0.35);
+  --shadow-cobalt: 0 6px 16px -4px rgb(36 71 166 / 0.55);
+
+  /* Shape and elevation: softer, borderless cards that lift slightly off the reading ground. */
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 20px -8px rgb(15 23 42 / 0.12);
+  --shadow-nav: 0 12px 32px -14px rgb(15 23 42 / 0.35);
+  --sp2-shadow-raised: 0 8px 24px rgb(15 23 42 / 0.12);
+}
+
+:root[data-design='v2'] body {
+  background: var(--color-paper);
+  color: var(--color-ink-900);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2.2 Screens: the shell, Home, Profile, My Split and My Clique. Selectors use the screens' own test ids and roles,
+ * so no component changes shape for members with the switch off.
+ */
+
+/* Cards: borderless; the soft shadow does the separating. */
+:root[data-design='v2'] .border-card-edge {
+  border-color: transparent;
+}
+
+/* Bold, tight headings. */
+:root[data-design='v2'] main h1 {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+:root[data-design='v2'] [data-testid='member-brand'] span {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Header (VISUAL-BASELINE.md): the wordmark alone, large, then Notifications, Insights and Settings. On Home the
+   Connection Points strip is the second row and My Clique the third. */
+:root[data-design='v2'] [data-testid='member-brand'] img {
+  display: none;
+}
+:root[data-design='v2'] [data-testid='member-brand'] span {
+  font-size: 27px;
+  line-height: 1.2;
+}
+:root[data-design='v2'] [data-testid='header-end'] a,
+:root[data-design='v2'] [data-testid='header-end'] button:not([data-testid='score-chip']) {
+  width: 2.25rem;
+}
+@media (max-width: 389.98px) {
+  :root[data-design='v2'] [data-testid='member-brand'] span {
+    font-size: 23px;
+  }
+}
+
+/* Home: Your Clique is the cobalt "My Clique" band (designV2Home.tsx); it sits flush under the header. */
+:root[data-design='v2'] section[data-testid='clique-row'][data-layout='v2'] [data-ring] {
+  box-shadow: 0 0 0 2.5px var(--color-brand-600), 0 0 0 5px var(--color-sp-secondary) !important;
+}
+
+/* Minimalist feed (founder direction, Dec 16): photos and videos are presented as on Production (the post's own
+   column, the media radius, the caption below); posts in a list sit flat on the page ground between fine dividers
+   (components.tsx, PostFrame), so the soft card shadow is not used for them. */
+/* Inside a flat post the one container left is the embedded original of a reaction: it keeps its fine edge. */
+:root[data-design='v2'] [data-testid='post-flat'] .border-card-edge {
+  border-color: var(--color-border);
+}
+/* The eye under a text post is quiet text, not a filled pill (still a 26px button with its focus ring). */
+:root[data-design='v2'] [data-testid='post-flat'] [data-placement='panel'] {
+  background: transparent;
+  padding-left: 0;
+  color: var(--color-text-secondary);
+}
+
+/* The navigation bar: Create becomes the one round cobalt action in the middle. */
+:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) svg {
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  margin-top: -20px;
+  padding: 12px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent-edge), 0 0 0 4px var(--color-surface-card), var(--shadow-cobalt);
+}
+:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) {
+  background: transparent;
+}
+
+/* Profile: the generated cover in the new cobalts, with a seafoam split line. */
+:root[data-design='v2'] [data-testid='profile-cover'] {
+  background: var(--color-brand-600) !important;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(1) {
+  stop-color: #3156b5;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(2) {
+  stop-color: #2447a6;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(3) {
+  stop-color: #172f70;
+}
+:root[data-design='v2'] [data-testid='profile-cover'] line:nth-of-type(2) {
+  stroke: var(--color-sp-secondary);
+  stroke-opacity: 0.75;
+}
+
+/* SP-PRODUCT-004 2.7 (creator_styling): the creator's cobalt emphasis, and light text on the midnight background. */
+:root[data-design='v2'] {
+  --sp-emphasis: var(--color-brand-600);
+}
+:root[data-design='v2'] [data-surface='midnight'] {
+  /* SP-PRODUCT-004A: the on-dark values of the shared tokens (no lavender): soft white, muted silver, seafoam. */
+  --sp-emphasis: var(--color-accent-2);
+  --color-sp-ink: #f5f7fc;
+  --color-sp-muted: #aebbd0;
+  --color-text-primary: #f5f7fc;
+  --color-text-secondary: #aebbd0;
+  --color-brand-600: var(--color-accent-2);
+  --color-sp-link: var(--color-accent-2);
+}
+
+/* SP-PRODUCT-004A: on phones the toasts sit 16px above the floating navigation (its top is about 88px above the safe area)
+   and never reach the header: the oldest is clipped first. */
+@media (max-width: 699.98px) {
+  :root[data-design='v2'] [data-testid='toast-region'] {
+    bottom: calc(env(safe-area-inset-bottom) + 104px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 104px - 88px);
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+}
+
+/*
+ * SP-PRODUCT-004 tablet concept: from 700px to the desktop layout (900px) a narrow icon rail replaces the floating
+ * bar (MemberArea), so what sat above the bar (toasts, the first-use cards, the media toolbar, the tour's card) comes
+ * down to the bottom edge instead of leaving a gap where the bar was.
+ */
+@media (min-width: 700px) and (max-width: 899.98px) {
+  :root[data-design='v2'] .bottom-\[calc\(env\(safe-area-inset-bottom\)\+92px\)\] {
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+  :root[data-design='v2'] .bottom-\[calc\(env\(safe-area-inset-bottom\)\+104px\)\] {
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+  }
+}

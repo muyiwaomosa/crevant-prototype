@@ -345,6 +345,34 @@ export async function handle(req: Request, action: string, deps: Deps): Promise<
     return json(200, { photo: full && feed ? { full, feed, description: typeof row.description === 'string' ? row.description : null } : null })
   }
 
+  if (action === 'mod-take') {
+    // SP-PRODUCT-004 (20270128400000): the pieces of a reported sequenced take, in order, as the report kept them.
+    // Moderators only (the database checks); clips are signed as reported videos are, while they are kept; lines of
+    // text come back as written. Before the migration the function is missing and there are no pieces.
+    const body = await readJson(req)
+    const report = typeof body?.report === 'string' && UUID.test(body.report) ? body.report : null
+    if (!report) return json(400, { error: 'invalid_request' })
+    const r = await asCaller('app_mod_report_segments', { p_report: report })
+    if (!r.ok) return r.status === 404 ? json(200, { pieces: [] }) : refuse(r)
+    const rows = (Array.isArray(r.data) ? r.data : []) as Array<{ piece?: unknown; placement?: unknown; at_ms?: unknown; duration_ms?: unknown; body?: unknown; full_path?: unknown; feed_path?: unknown }>
+    const ok = rows.filter((x) => Number.isInteger(x.piece) && (x.piece as number) >= 1 && (x.piece as number) <= 10 && typeof x.placement === 'string')
+    const clip = (x: (typeof ok)[number]) => typeof x.full_path === 'string' && VIDEO_PATH.test(x.full_path)
+    const poster = (x: (typeof ok)[number]) => typeof x.feed_path === 'string' && POSTER_PATH.test(x.feed_path)
+    const paths = ok.flatMap((x) => (clip(x) ? [x.full_path as string, ...(poster(x) ? [x.feed_path as string] : [])] : []))
+    const links: Record<string, string> | null = paths.length > 0 ? await deps.sign(paths, VIDEO_LINK_SECONDS, 'post-videos') : {}
+    if (!links) return json(502, { error: 'storage_unavailable' })
+    const pieces = ok.map((x) => ({
+      piece: x.piece as number,
+      placement: x.placement as string,
+      atMs: typeof x.at_ms === 'number' ? x.at_ms : null,
+      durationMs: typeof x.duration_ms === 'number' ? x.duration_ms : null,
+      body: typeof x.body === 'string' ? x.body : null,
+      // The file may already be gone (report retention): then there is no link.
+      video: clip(x) && links[x.full_path as string] ? { src: links[x.full_path as string], poster: poster(x) ? (links[x.feed_path as string] ?? null) : null } : null,
+    }))
+    return json(200, { pieces })
+  }
+
   if (action === 'mod-drain') {
     const st = await asCaller('app_mod_media_status', {})
     if (!st.ok) return refuse(st)
@@ -529,6 +557,35 @@ async function handleVideo(req: Request, action: string, deps: Deps, asCaller: C
     const bytes = issued.reduce((n, x) => n + (typeof x.video_bytes === 'number' ? x.video_bytes : 0), 0)
     if (issued.length > 0) await deps.serviceRpc('svc_video_links_issued', { p_links: issued.length, p_bytes: bytes }).catch(() => undefined)
     return json(200, { videos, expiresIn: VIDEO_LINK_SECONDS })
+  }
+
+  if (action === 'video-segment-links') {
+    // SP-PRODUCT-004 3.3 (20270128300000): the clips of sequenced takes, signed exactly as post videos are. The
+    // database returns paths only for live, visible takes, only to members, and none while video playback or
+    // take_sequencing is off; before the migration the function is missing and nothing is returned.
+    const body = await readJson(req)
+    const ids = Array.isArray(body?.ids) ? (body!.ids as unknown[]) : null
+    if (!ids || ids.length > 100 || !ids.every((x) => typeof x === 'string' && UUID.test(x))) return json(400, { error: 'invalid_request' })
+    if (ids.length === 0) return json(200, { clips: {} })
+    const r = await asCaller('app_take_segment_videos', { p_takes: [...new Set(ids)] })
+    if (!r.ok) return r.status === 404 ? json(200, { clips: {} }) : refuse(r)
+    const rows = (Array.isArray(r.data) ? r.data : []) as Array<{ take_id?: unknown; piece?: unknown; video_path?: unknown; poster_path?: unknown; has_poster?: unknown; video_bytes?: unknown }>
+    const valid = rows.filter((x) => typeof x.take_id === 'string' && UUID.test(x.take_id) && Number.isInteger(x.piece) && (x.piece as number) >= 1 && (x.piece as number) <= 10
+      && typeof x.video_path === 'string' && typeof x.poster_path === 'string' && VIDEO_PATH.test(x.video_path) && POSTER_PATH.test(x.poster_path))
+    if (valid.length === 0) return json(200, { clips: {} })
+    const paths = valid.flatMap((x) => (x.has_poster === true ? [x.video_path as string, x.poster_path as string] : [x.video_path as string]))
+    const links = await deps.sign(paths, VIDEO_LINK_SECONDS, 'post-videos')
+    if (!links) return json(502, { error: 'storage_unavailable' })
+    const clips: Record<string, { src: string; poster: string | null }> = {}
+    for (const x of valid) {
+      const src = links[x.video_path as string]
+      if (src) clips[`${x.take_id}:${x.piece}`] = { src, poster: x.has_poster === true ? (links[x.poster_path as string] ?? null) : null }
+    }
+    // Best effort, as for post videos: the founder's delivery estimate counts these links too.
+    const issued = valid.filter((x) => clips[`${x.take_id}:${x.piece}`])
+    const bytes = issued.reduce((n, x) => n + (typeof x.video_bytes === 'number' ? x.video_bytes : 0), 0)
+    if (issued.length > 0) await deps.serviceRpc('svc_video_links_issued', { p_links: issued.length, p_bytes: bytes }).catch(() => undefined)
+    return json(200, { clips, expiresIn: VIDEO_LINK_SECONDS })
   }
 
   if (action === 'video-test-link') {

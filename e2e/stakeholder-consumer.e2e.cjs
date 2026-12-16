@@ -137,7 +137,8 @@ J.run(async (browser) => {
   await kai.page.goto(`${APP}/app/clique`)
   const following = kai.page.getByRole('region', { name: 'Following' })
   await following.getByRole('button', { name: 'Join Clique (Bo Travels)' }).click()
-  await kai.page.getByText('2 in your Clique').waitFor()
+  // SP-PRODUCT-004 (20270128700000): My Clique holds 25 again, and the page shows its capacity.
+  await kai.page.getByText('2 of 25 in your Clique').waitFor()
   check('his Clique has both creators', sql(`select count(*) from social.clique_members where fan_id = '${k}' and removed_at is null`) === '2')
   check('he follows exactly the two creators he chose', sql(`select count(*) from social.follows where follower_id = '${k}'`) === '2')
   await screenChecks(kai.page, 'Your Clique')

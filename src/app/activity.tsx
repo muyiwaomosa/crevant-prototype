@@ -7,7 +7,8 @@ import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, type ActivityItem, type ActivitySummary, type MyActivityItem, type MyConversation } from './api'
 import { useAppApi } from './AppApiContext'
 import { useConnection, useBackgroundRefresh } from './connection'
-import { MemberLink, When, profilePath } from './components'
+import { MemberAvatarLink, MemberLink, When, profilePath } from './components'
+import { useDesignV2On } from './designV2'
 import { commentPath } from './conversations'
 import { useFeaturesState } from './onboarding'
 
@@ -71,7 +72,7 @@ export function ActivityBell({ className }: { className?: (a: { isActive: boolea
           <span
             aria-hidden="true"
             data-testid="activity-badge"
-            className="absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-brand-600 bg-paper px-1 text-center text-micro font-bold leading-[14px] text-brand-700"
+            className="absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-surface-header bg-on-header px-1 text-center text-micro font-bold leading-[14px] text-accent"
           >
             {countLabel(total)}
           </span>
@@ -144,7 +145,7 @@ const KIND: Record<ActivityItem['kind'], { icon: typeof Heart; text: string }> =
   comment: { icon: MessageCircle, text: 'commented on your post' },
   reply: { icon: Reply, text: 'replied to your comment' },
   mention: { icon: AtSign, text: 'mentioned you' },
-  take: { icon: MessageSquareQuote, text: 'added their take on your post' },
+  take: { icon: MessageSquareQuote, text: 'reacted to your post' },
   follow: { icon: UserPlus, text: 'started following you' },
   repost: { icon: Repeat2, text: 'reposted your post' },
 }
@@ -158,6 +159,8 @@ function itemPath(i: ActivityItem): string | null {
 /** Pages of 30, loaded on request; the first read marks Notifications seen (the bell's count starts again). */
 function Notifications() {
   const api = useAppApi()
+  const v2 = useDesignV2On()
+  const id = useId()
   const [items, setItems] = useState<ActivityItem[] | null | undefined>(undefined)
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -195,33 +198,33 @@ function Notifications() {
       {items === undefined && <Spinner label="Loading notifications…" />}
       {items === null && <EmptyState icon={<Bell className="h-7 w-7" />} title="No notifications" body="Notifications aren't available yet." />}
       {items && items.length === 0 && error === null && (
-        <EmptyState icon={<Bell className="h-7 w-7" />} title="Nothing new yet" body="When someone likes, comments on, reposts or takes on your posts, follows you or mentions you, you'll see it here." />
+        <EmptyState icon={<Bell className="h-7 w-7" />} title="Nothing new yet" body="When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here." />
       )}
-      {items && items.length > 0 && (
+      {items && items.length > 0 && !v2 && (
         <Card className="divide-y divide-hairline">
           <ul aria-label="Notifications">
-            {items.map((i) => {
-              const k = KIND[i.kind]
-              const to = itemPath(i)
-              return (
-                <li key={`${i.kind}-${i.actor.id}-${i.at}-${i.commentId ?? i.postId ?? ''}`} data-testid="activity-item" data-kind={i.kind} className="flex gap-3 px-4 py-3">
-                  <k.icon className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-body text-ink-900">
-                      <MemberLink member={i.actor} className="font-semibold" /> {to ? <Link to={to} className="hover:underline">{k.text}</Link> : k.text}
-                      {i.isNew && <span className="ml-2 rounded-full bg-brand-100 px-2 py-0.5 text-caption font-bold text-brand-800">New</span>}
-                    </p>
-                    {i.excerpt && <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{i.excerpt}</p>}
-                    <p className="mt-0.5 text-caption text-sp-muted">
-                      <When iso={i.at} />
-                    </p>
-                  </div>
-                </li>
-              )
-            })}
+            {items.map((i) => (
+              <NotificationRow key={rowKey(i)} item={i} />
+            ))}
           </ul>
         </Card>
       )}
+      {/* SP-PRODUCT-004 (Activity concept, design_v2): Today, then Earlier, each with the person's picture. */}
+      {items && items.length > 0 && v2 &&
+        groupByDay(items).map((g) => (
+          <section key={g.label} aria-labelledby={`${id}-${g.key}`} data-testid={`activity-group-${g.key}`}>
+            <h2 id={`${id}-${g.key}`} className="mb-2 px-1 text-meta font-bold uppercase tracking-[0.06em] text-sp-muted">
+              {g.label}
+            </h2>
+            <Card className="divide-y divide-hairline">
+              <ul aria-label={`Notifications, ${g.label.toLowerCase()}`}>
+                {g.items.map((i) => (
+                  <NotificationRow key={rowKey(i)} item={i} withPicture />
+                ))}
+              </ul>
+            </Card>
+          </section>
+        ))}
       {items && more && (
         <button type="button" disabled={busy} onClick={() => void load(items[items.length - 1].at)} className={buttonClass('secondary', 'sm')}>
           {busy ? 'Loading…' : 'Show earlier'}
@@ -232,6 +235,49 @@ function Notifications() {
 }
 
 /** Today's Connection Points from the existing points activity (the same 60 second refresh); nothing while it is not shown. No money figure. */
+const rowKey = (i: ActivityItem) => `${i.kind}-${i.actor.id}-${i.at}-${i.commentId ?? i.postId ?? ''}`
+
+/** One notification: who, what (linked to where it happened), when. With design_v2, their picture with the kind's icon on it. */
+function NotificationRow({ item: i, withPicture = false }: { item: ActivityItem; withPicture?: boolean }) {
+  const k = KIND[i.kind]
+  const to = itemPath(i)
+  return (
+    <li data-testid="activity-item" data-kind={i.kind} className="flex gap-3 px-4 py-3">
+      {withPicture ? (
+        <span className="relative h-fit shrink-0">
+          <MemberAvatarLink member={i.actor} size={40} />
+          <span aria-hidden="true" className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-card text-brand-700 ring-2 ring-card">
+            <k.icon className="size-3.5" />
+          </span>
+        </span>
+      ) : (
+        <k.icon className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-body text-ink-900">
+          <MemberLink member={i.actor} className="font-semibold" /> {to ? <Link to={to} className="hover:underline">{k.text}</Link> : k.text}
+          {i.isNew && <span className="ml-2 rounded-full bg-brand-100 px-2 py-0.5 text-caption font-bold text-brand-800">New</span>}
+        </p>
+        {i.excerpt && <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{i.excerpt}</p>}
+        <p className="mt-0.5 text-caption text-sp-muted">
+          <When iso={i.at} />
+        </p>
+      </div>
+    </li>
+  )
+}
+
+/** Today (since local midnight), then Earlier, keeping the server's order inside each; an empty group is left out. */
+export function groupByDay(items: ActivityItem[], now: Date = new Date()): Array<{ key: 'today' | 'earlier'; label: string; items: ActivityItem[] }> {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const today = items.filter((i) => new Date(i.at).getTime() >= midnight)
+  const earlier = items.filter((i) => new Date(i.at).getTime() < midnight)
+  return [
+    { key: 'today' as const, label: 'Today', items: today },
+    { key: 'earlier' as const, label: 'Earlier', items: earlier },
+  ].filter((g) => g.items.length > 0)
+}
+
 function RewardSummary() {
   const loyalty = useConnection()?.loyalty
   if (!loyalty || loyalty.today === null) return null
@@ -341,7 +387,7 @@ function Conversations() {
 
 const MINE: Record<MyActivityItem['kind'], { icon: typeof Heart; text: string }> = {
   comment: { icon: MessageCircle, text: 'You commented on' },
-  take: { icon: MessageSquareQuote, text: 'You added your take on' },
+  take: { icon: MessageSquareQuote, text: 'You reacted to' },
   repost: { icon: Repeat2, text: 'You reposted' },
   like: { icon: Heart, text: 'You liked' },
   save: { icon: Bookmark, text: 'You saved' },
@@ -381,7 +427,7 @@ function MyActivity() {
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
       {items === undefined && <Spinner label="Loading your activity…" />}
       {items !== undefined && (!items || items.length === 0) && error === null && (
-        <EmptyState icon={<Heart className="h-7 w-7" />} title="Nothing here yet" body="Your comments, takes, reposts, likes and saves will appear here." />
+        <EmptyState icon={<Heart className="h-7 w-7" />} title="Nothing here yet" body="Your comments, reactions, reposts, likes and saves will appear here." />
       )}
       {items && items.length > 0 && (
         <Card className="divide-y divide-hairline">

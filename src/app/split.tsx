@@ -21,6 +21,8 @@ import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 import { HowToEarn, useEarningRules } from './earningRules'
 import { useFeatures } from './onboarding'
+import { CreatorBreakdownPanel } from './splitByCreator'
+import { useDesignV2On } from './designV2'
 
 /**
  * My Split (SP-UX-001 UX-12, simplified in r2). The page answers four
@@ -73,6 +75,8 @@ export function MySplitPage() {
   const creatorCents = creator && creator.length > 0 ? creator.reduce((n, m) => n + m.creatorCents, 0) : null
   // SP-PRODUCT-003 v3.1 Package A: the three tabs while my_split_tabs is on; otherwise exactly as before.
   const tabsOn = useFeatures().mySplitTabs === true
+  // SP-PRODUCT-004 (Dec 15): the per creator breakdown, design_v2 only.
+  const v2 = useDesignV2On()
   const earningRules = useEarningRules(tabsOn)
   // One source for the referral value on screen: the connection schedule, which every referral display already
   // reads (the award's 10 once rewards are consolidated, the legacy rule's value before the handover). How to Earn
@@ -167,6 +171,11 @@ export function MySplitPage() {
                 <section id="sources" aria-labelledby="sources-title" className="scroll-mt-20" data-testid="split-sources-section">
                   <SectionTitle id="sources-title">Where your points came from</SectionTitle>
                   <SourcesPanel rows={history.rows} />
+                  {v2 && (
+                    <div className="mt-3">
+                      <CreatorBreakdownPanel rows={history.rows} />
+                    </div>
+                  )}
                 </section>
               </div>
             }
@@ -255,6 +264,11 @@ export function MySplitPage() {
             <div className="divide-y divide-hairline overflow-hidden rounded-[18px] border border-hairline bg-card">
               <More id="sources" title="Where your points came from" testId="split-more-sources">
                 <SourcesPanel rows={history.rows} />
+                {v2 && (
+                  <div className="mt-3">
+                    <CreatorBreakdownPanel rows={history.rows} />
+                  </div>
+                )}
               </More>
               {connection?.boost ? (
                 <More id="journey-more" title="Boost status" testId="split-more-boost">
@@ -949,7 +963,7 @@ function CreatorShare({ months }: { months: CreatorMonths | null | undefined }) 
         </h2>
         <div className="mt-2 grid h-9 grid-cols-3 overflow-hidden rounded-xl text-meta font-semibold" aria-label="Shared between you, the fan rewards pool and Splitpost">
           <span className="grid place-items-center bg-brand-700 text-white">You</span>
-          <span className="grid place-items-center bg-sp-secondary text-ink-900">Fans</span>
+          <span className="grid place-items-center bg-sp-secondary text-on-accent-2">Fans</span>
           <span className="grid place-items-center bg-ink-100 text-ink-800">Splitpost</span>
         </div>
         <p className="mt-2 text-meta text-ink-600">

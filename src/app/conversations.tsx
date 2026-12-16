@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { BellOff, BellRing, Link2, MessageSquareQuote, Pin, PinOff, Reply, Trash2, EyeOff, Eye } from 'lucide-react'
-import { Card, useToast } from '../components/ui'
+import { BellOff, BellRing, Flag, Link2, MessageSquareQuote, MoreHorizontal, Pin, PinOff, Reply, Trash2, EyeOff, Eye } from 'lucide-react'
+import { Card, Sheet, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { LIMITS, type Conversation, type ConversationComment, type ConversationState, type Post, type TakeComment } from './api'
 import { useAppApi } from './AppApiContext'
 import { useFeaturesState } from './onboarding'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, TextComposer, When, profilePath, useLoad } from './components'
-import { ReportButton } from './moderation'
+import { ReportButton, ReportDialog, useModeration } from './moderation'
+import { useDesignV2On } from './designV2'
+import { ConfirmSheet } from './confirm'
 import { useRecognize } from './recognition'
 import { takePath, usePostReaction, useReactionsOn } from './reactions'
 
@@ -31,6 +33,8 @@ function useConversationsKnown(): boolean {
 export const commentPath = (postId: string, commentId: string) => `/app/post/${encodeURIComponent(postId)}?comment=${encodeURIComponent(commentId)}`
 export const commentTakePath = (postId: string, commentId: string) => `${takePath(postId)}&comment=${encodeURIComponent(commentId)}`
 
+const MENU_ROW =
+  'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-body font-semibold text-ink-900 hover:bg-ink-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500'
 const BUTTON = 'inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-meta font-semibold text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-60'
 
 /** A quoted comment: in a take's card, and above the composer when sharing one. */
@@ -168,7 +172,19 @@ function threadsOf(c: Conversation): Thread[] {
 const STATE_LABEL: Record<ConversationState, string> = { following: 'Following', muted: 'Muted', none: 'Follow' }
 
 /** The post page's conversation while conversations are on (PostPage keeps the old list otherwise). */
-export function ConversationSection({ post, onChanged }: { post: Post; onChanged: () => Promise<unknown> }) {
+export function ConversationSection({
+  post,
+  onChanged,
+  variant = 'page',
+  onCount,
+}: {
+  post: Post
+  onChanged: () => Promise<unknown>
+  /** 'sheet' (SP-PRODUCT-004 slide-up conversations): no heading of its own (the sheet has one), the composer last. */
+  variant?: 'page' | 'sheet'
+  /** How many comments the member can see, each time the conversation loads. */
+  onCount?: (n: number) => void
+}) {
   const api = useAppApi()
   const recognize = useRecognize()
   const toast = useToast()
@@ -195,6 +211,12 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
     el?.focus?.({ preventScroll: true })
   }, [c, target])
   const threads = useMemo(() => (c ? threadsOf(c) : []), [c])
+  const countRef = useRef(onCount)
+  countRef.current = onCount
+  useEffect(() => {
+    if (c) countRef.current?.(c.comments.length)
+  }, [c])
+  const sheet = variant === 'sheet'
 
   async function act(fn: () => Promise<unknown>, done?: string) {
     setError(null)
@@ -211,12 +233,38 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
     await act(() => api.setConversationState!(post.id, next), next === 'following' ? 'Following this conversation' : next === 'muted' ? 'Conversation muted' : undefined)
   }
 
+  const writeBox = (
+      <TextComposer
+        label="Write a comment"
+        placeholder={post.isMine ? 'Add a comment…' : `Reply to ${post.author.displayName.split(/\s+/)[0] || post.author.displayName}…`}
+        max={LIMITS.comment}
+        submitLabel="Comment"
+        rows={2}
+        counter={false}
+        onSubmit={async (text, requestId) => {
+          await api.addConversationComment!(post.id, text, requestId)
+          void recognize({ postId: post.id, action: 'meaningful_comment' })
+          await Promise.all([conv.reload(), onChanged()])
+        }}
+      />
+  )
+  // In the sheet the box stays at the bottom, as in familiar apps, after the threads in reading and focus order.
+  const composer = sheet ? (
+    <div className="sticky bottom-0 -mx-[18px] mt-3 border-t border-hairline bg-card px-[18px] pt-3" data-testid="conversation-composer">
+      {writeBox}
+    </div>
+  ) : (
+    <Card className="mb-3 p-4">{writeBox}</Card>
+  )
+
   return (
-    <section aria-labelledby="comments-title" className="mt-6" data-testid="conversation">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="comments-title" className="font-display text-lg font-bold text-ink-900">
-          Comments
-        </h2>
+    <section aria-labelledby={sheet ? undefined : 'comments-title'} className={clsx('flex flex-col', !sheet && 'mt-6')} data-testid="conversation" data-variant={variant}>
+      <div className={clsx('mb-3 flex flex-wrap items-center gap-2', sheet ? 'justify-end' : 'justify-between')}>
+        {!sheet && (
+          <h2 id="comments-title" className="font-display text-lg font-bold text-ink-900">
+            Comments
+          </h2>
+        )}
         {c && (
           <div className="flex items-center gap-1" data-testid="conversation-state" data-state={c.state}>
             <button
@@ -245,21 +293,7 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
           {seen.current.unread === 1 ? '1 new reply since you last read this' : `${seen.current.unread} new replies since you last read this`}
         </p>
       )}
-      <Card className="mb-3 p-4">
-        <TextComposer
-          label="Write a comment"
-          placeholder={post.isMine ? 'Add a comment…' : `Reply to ${post.author.displayName.split(/\s+/)[0] || post.author.displayName}…`}
-          max={LIMITS.comment}
-          submitLabel="Comment"
-          rows={2}
-          counter={false}
-          onSubmit={async (text, requestId) => {
-            await api.addConversationComment!(post.id, text, requestId)
-            void recognize({ postId: post.id, action: 'meaningful_comment' })
-            await Promise.all([conv.reload(), onChanged()])
-          }}
-        />
-      </Card>
+      {!sheet && composer}
       {error !== null && (
         <div className="mb-3">
           <ErrorNote error={error} />
@@ -305,6 +339,7 @@ export function ConversationSection({ post, onChanged }: { post: Post; onChanged
           ))}
         </ul>
       )}
+      {sheet && composer}
     </section>
   )
 }
@@ -361,6 +396,19 @@ function CommentRow({
   const takeInfo = usePostReaction(post.id)
   const pinned = conv.pinnedId === comment.id
   const isRoot = !comment.rootId
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  // SP-PRODUCT-004 (comment options concept): under design_v2 the less used actions move into one options sheet.
+  const v2 = useDesignV2On()
+  const moderation = useModeration()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const moreButton = useRef<HTMLButtonElement>(null)
+  // Close the options first, then act, so focus is back on the comment before a toast or another sheet.
+  const choose = (fn: () => void) => () => {
+    setMenuOpen(false)
+    fn()
+  }
   const canShare = reactionsOn && !comment.hidden && !post.isMine && takeInfo?.takeAllowed === true && !!api.createCommentReaction
   async function copyLink() {
     const url = `${window.location.origin}${commentPath(post.id, comment.id)}`
@@ -414,6 +462,88 @@ function CommentRow({
           </p>
         )}
         <p className={clsx('mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800', comment.hidden && 'opacity-70')}>{comment.body}</p>
+        {v2 ? (
+          <div className="-ml-2.5 mt-1 flex flex-wrap items-center gap-0.5">
+            {conv.enabled && !comment.hidden && (
+              <button type="button" className={BUTTON} onClick={onReply} aria-label={`Reply to ${comment.author.displayName}`} data-testid="comment-reply">
+                <Reply className="size-4" aria-hidden="true" /> Reply
+              </button>
+            )}
+            <button
+              ref={moreButton}
+              type="button"
+              className={BUTTON}
+              onClick={() => setMenuOpen(true)}
+              aria-label={`More options for this comment by ${comment.author.displayName}`}
+              aria-haspopup="dialog"
+              data-testid="comment-more"
+            >
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+            </button>
+            <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={`Comment by ${comment.author.displayName}`} testId="comment-options">
+              <div className="grid gap-0.5 pb-2" data-testid="comment-options-list">
+                {conv.enabled && conv.isCreator && isRoot && !comment.hidden && api.pinComment && (
+                  <button
+                    type="button"
+                    className={MENU_ROW}
+                    onClick={choose(() => void act(() => api.pinComment!(comment.id, !pinned), pinned ? 'Unpinned' : 'Pinned to the top'))}
+                    data-testid={pinned ? 'comment-unpin' : 'comment-pin'}
+                  >
+                    {pinned ? <PinOff className="size-5" aria-hidden="true" /> : <Pin className="size-5" aria-hidden="true" />} {pinned ? 'Unpin' : 'Pin to the top'}
+                  </button>
+                )}
+                {conv.enabled && conv.isCreator && !comment.isMine && api.hideComment && (
+                  <button
+                    type="button"
+                    className={MENU_ROW}
+                    onClick={choose(() => void act(() => api.hideComment!(comment.id, !comment.hidden), comment.hidden ? 'Shown again' : 'Hidden from others'))}
+                    data-testid={comment.hidden ? 'comment-show' : 'comment-hide'}
+                  >
+                    {comment.hidden ? <Eye className="size-5" aria-hidden="true" /> : <EyeOff className="size-5" aria-hidden="true" />}{' '}
+                    {comment.hidden ? 'Show on your post again' : 'Hide from your post'}
+                  </button>
+                )}
+                {!comment.hidden && (
+                  <button type="button" className={MENU_ROW} onClick={choose(() => void copyLink())} data-testid="comment-link">
+                    <Link2 className="size-5" aria-hidden="true" /> Copy link
+                  </button>
+                )}
+                {canShare && (
+                  <button type="button" className={MENU_ROW} onClick={choose(() => navigate(commentTakePath(post.id, comment.id)))} data-testid="comment-share-take">
+                    <MessageSquareQuote className="size-5" aria-hidden="true" /> Share as your reaction
+                  </button>
+                )}
+                {comment.isMine && (
+                  <button type="button" className={clsx(MENU_ROW, 'text-danger')} onClick={choose(() => setConfirmDelete(true))} data-testid="comment-delete">
+                    <Trash2 className="size-5" aria-hidden="true" /> {comment.parentId ? 'Delete reply' : 'Delete comment'}
+                  </button>
+                )}
+                {!comment.isMine && moderation.available && (
+                  <button type="button" className={MENU_ROW} onClick={choose(() => setReporting(true))} data-testid="comment-report">
+                    <Flag className="size-5" aria-hidden="true" /> Report
+                  </button>
+                )}
+              </div>
+            </Sheet>
+            {comment.isMine && (
+              <ConfirmSheet
+                open={confirmDelete}
+                title={comment.parentId ? 'Delete reply?' : 'Delete comment?'}
+                description="This will permanently remove it from the conversation. This action cannot be undone."
+                confirmLabel={comment.parentId ? 'Delete reply' : 'Delete comment'}
+                busyLabel="Deleting…"
+                onConfirm={async () => {
+                  await api.deleteComment(comment.id)
+                  void act(() => Promise.resolve(), comment.parentId ? 'Reply deleted' : 'Comment deleted')
+                }}
+                onClose={() => setConfirmDelete(false)}
+                returnFocus={moreButton}
+                testId="delete-comment"
+              />
+            )}
+            {reporting && <ReportDialog target="comment" targetId={comment.id} name={comment.author.displayName} onClose={() => setReporting(false)} />}
+          </div>
+        ) : (
         <div className="-ml-2.5 mt-1 flex flex-wrap items-center gap-0.5">
           {conv.enabled && !comment.hidden && (
             <button type="button" className={BUTTON} onClick={onReply} aria-label={`Reply to ${comment.author.displayName}`} data-testid="comment-reply">
@@ -427,7 +557,7 @@ function CommentRow({
           )}
           {canShare && (
             <button type="button" className={BUTTON} onClick={() => navigate(commentTakePath(post.id, comment.id))} data-testid="comment-share-take">
-              <MessageSquareQuote className="size-4" aria-hidden="true" /> Share as your take
+              <MessageSquareQuote className="size-4" aria-hidden="true" /> Share as your reaction
             </button>
           )}
           {conv.enabled && conv.isCreator && isRoot && !comment.hidden && api.pinComment && (
@@ -451,12 +581,37 @@ function CommentRow({
             </button>
           )}
           {comment.isMine && (
-            <button type="button" className={BUTTON} onClick={() => void act(() => api.deleteComment(comment.id))} aria-label="Delete comment" data-testid="comment-delete">
-              <Trash2 className="size-4" aria-hidden="true" /> Delete
-            </button>
+            <>
+              <button
+                ref={deleteButton}
+                type="button"
+                className={BUTTON}
+                onClick={() => setConfirmDelete(true)}
+                aria-label={comment.parentId ? 'Delete reply' : 'Delete comment'}
+                data-testid="comment-delete"
+              >
+                <Trash2 className="size-4" aria-hidden="true" /> Delete
+              </button>
+              {/* SP-PRODUCT-004: confirmed in view, like deleting a post. */}
+              <ConfirmSheet
+                open={confirmDelete}
+                title={comment.parentId ? 'Delete reply?' : 'Delete comment?'}
+                description="This will permanently remove it from the conversation. This action cannot be undone."
+                confirmLabel={comment.parentId ? 'Delete reply' : 'Delete comment'}
+                busyLabel="Deleting…"
+                onConfirm={async () => {
+                  await api.deleteComment(comment.id)
+                  void act(() => Promise.resolve(), comment.parentId ? 'Reply deleted' : 'Comment deleted')
+                }}
+                onClose={() => setConfirmDelete(false)}
+                returnFocus={deleteButton}
+                testId="delete-comment"
+              />
+            </>
           )}
           {!comment.isMine && <ReportButton target="comment" targetId={comment.id} name={comment.author.displayName} />}
         </div>
+        )}
       </div>
     </div>
   )

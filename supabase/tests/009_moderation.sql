@@ -70,7 +70,9 @@ begin
   -- plus 1 (cover removal) once the SP-UX-001 refinement (20261231500000) is.
   if ((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'app\_mod\_%')
      <> (case when to_regclass('social.avatars') is null then 5 when to_regclass('social.post_media') is null then 8
-              when to_regclass('social.blocks') is null then 10 when to_regclass('social.profile_covers') is null then 15 else 16 end)) then
+              when to_regclass('social.blocks') is null then 10 when to_regclass('social.profile_covers') is null then 15 else 16 end)
+         -- SP-PRODUCT-004 (20270128400000): the pieces of a reported sequenced take.
+         + case when to_regprocedure('public.app_mod_report_segments(uuid)') is not null then 1 else 0 end) then
     bad := bad || 'the set of app_mod_* functions'::text;
   end if;
   if position('social.current_member()' in (select prosrc from pg_proc where oid = 'social.current_moderator()'::regprocedure)) = 0

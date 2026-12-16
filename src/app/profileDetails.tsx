@@ -17,6 +17,7 @@ import {
   type Topic,
   type FollowSource,
 } from './api'
+import { useDesignV2On } from './designV2'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatarLink, MemberLink, MemberUsername, RelationshipButtons } from './components'
 import { OfficialFollowNotice } from './official'
@@ -260,6 +261,8 @@ export function InterestsSetup({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const headingId = useId()
+  // SP-PRODUCT-004 (onboarding concept): the new heading and a full-width Continue under design_v2.
+  const v2 = useDesignV2On()
   // Focus the heading, for keyboards and screen readers.
   useEffect(() => {
     document.getElementById(headingId)?.focus()
@@ -299,18 +302,26 @@ export function InterestsSetup({
         <Card className="space-y-5 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h1 id={headingId} tabIndex={-1} className="font-display text-2xl font-extrabold text-ink-900 outline-none">
-              What are you into?
+              {v2 ? 'What do you want to see more of?' : 'What are you into?'}
             </h1>
             {skip('top')}
           </div>
-          <p className="text-body leading-relaxed text-ink-700">Choose what you'd like to see more of.</p>
+          <p className="text-body leading-relaxed text-ink-700" data-testid="interests-intro">
+            {v2 ? 'Pick a few.' : "Choose what you'd like to see more of."}
+          </p>
           {topics === undefined && <Spinner label="Loading interests…" />}
           {topics === null && <Message tone="info">Interests aren't available right now. You can add them later from your profile.</Message>}
           {topics && <TopicPicker topics={topics} value={chosen} onChange={setChosen} hideLegend lifted={lifted} hint={INTERESTS_LATER} />}
           {problem && <Message tone="error">{problem}</Message>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {skip('bottom')}
-            <button type="button" disabled={busy} onClick={() => void save(chosen)} className={buttonClass('primary')}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save(chosen)}
+              className={clsx(buttonClass('primary'), v2 && 'order-first w-full')}
+              data-testid="interests-continue"
+            >
               {busy ? 'Saving…' : 'Continue'}
             </button>
           </div>

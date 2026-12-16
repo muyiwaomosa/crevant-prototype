@@ -293,6 +293,14 @@ export type VideoMedia = { kind: 'video'; width: number; height: number; descrip
 export type PostMedia = PhotoMedia | VideoMedia
 /** Short-lived signed links (30 minutes) to a video and its poster (null when it has none). */
 export type VideoLinks = { src: string; poster: string | null }
+/** SP-PRODUCT-004 (20270128400000): one piece of a reported sequenced take, as the report kept it. */
+export type ReportTakePiece = { piece: number; placement: string; atMs: number | null; durationMs: number | null; body: string | null; video: VideoLinks | null }
+/** SP-PRODUCT-004 3.3: where a piece of a sequenced take plays around the original. */
+export type PiecePlacement = 'before' | 'after' | 'alongside' | 'pause'
+/** A piece as published: a stored clip of the member's own, or a line of text. */
+export type SequencePieceInput = { placement: PiecePlacement; at_ms?: number; upload_id?: string; text?: string }
+/** A piece as read back. */
+export type TakePiece = { position: number; placement: PiecePlacement; atMs: number | null; text: string | null; clip: boolean; durationMs: number | null }
 /** Whether the member can post videos, may run device tests, and the limits with what they have used. */
 export type VideoStatus = {
   enabled: boolean
@@ -1115,7 +1123,7 @@ export type Features = {
   membershipInterest?: boolean
   repostMutes?: boolean
   /**
-   * SP-PRODUCT-003 v3.1 Package C (20270127100000; created off, absent means off): "Add your take" in the repost menu,
+   * SP-PRODUCT-003 v3.1 Package C (20270127100000; created off, absent means off): "React to this" (formerly "Add your take") in the repost menu,
    * Create with the original embedded, and the Takes list. Takes already made always show their original (or say it is
    * gone), whatever the switch says.
    */
@@ -1137,6 +1145,34 @@ export type Features = {
   pilotSplit?: boolean
   /** The server has Package F (app_features names pilot_split). */
   pilotSplitAvailable?: boolean
+  /** SP-PRODUCT-004 v1.1 (home_own_posts): Home's own list holds the member's own posts. */
+  homeOwnPosts?: boolean
+  /** SP-PRODUCT-004 v1.1 (profile_grid, 20270127800000): a profile's Posts and Reposts as a grid of tiles. */
+  profileGrid?: boolean
+  /** SP-PRODUCT-004 v1.1 (composer_v2, 20270127800000): the simplified composer on Create. */
+  composerV2?: boolean
+  /** SP-PRODUCT-004 v1.1 B1 (mentions, 20270127900000): recorded @mentions in Notifications and suggestions while writing @. */
+  mentions?: boolean
+  /** SP-PRODUCT-004 v1.1 Phase 2 (design_v2, 20270128000000): the new visual system (tokens first, screens after). */
+  designV2?: boolean
+  /** SP-PRODUCT-004 v1.1 Phase 3 (take_v2, 20270128100000): the stronger take screen. */
+  takeV2?: boolean
+  /** SP-PRODUCT-004 v1.1 Phase 3 (take_capture, 20270128100000): record a take's photo or video with the camera. */
+  takeCapture?: boolean
+  /** SP-PRODUCT-004 v1.1 2.7 (creator_styling, 20270128200000): creators style their text posts (Aa). */
+  creatorStyling?: boolean
+  /** SP-PRODUCT-004 v1.1 3.3 (take_sequencing, 20270128300000): takes with pieces before, after, alongside or at pauses. */
+  takeSequencing?: boolean
+  /**
+   * SP-PRODUCT-004 (live_camera, 20270128500000): the live camera's rollback switch (created on, for Staging). Off or
+   * absent (member Production): no Camera button and no recording on the take screen; Library always stays.
+   */
+  liveCamera?: boolean
+  /**
+   * SP-PRODUCT-004 (video_autoplay, 20270128600000): videos play muted while on screen and pause when scrolled away.
+   * Autoplay never counts: only playback after the member engages opens a session (src/app/videoAutoplay.ts).
+   */
+  videoAutoplay?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1182,6 +1218,9 @@ export type ActivityItem = {
   isNew: boolean
 }
 export type ActivityPage = { seenAt: string | null; items: ActivityItem[] }
+/** SP-PRODUCT-004 v1.1 B1: a member offered while writing @ (app_mention_suggestions). */
+export type MentionSuggestion = { id: string; username: string; displayName: string; connected: boolean }
+
 /** The bell's counts (app_activity_summary). */
 export type ActivitySummary = { fresh: number; unreadReplies: number }
 /** One thing the member did (app_my_activity), on the post it was on. */
@@ -1272,13 +1311,33 @@ export type SwitchFeature =
   | 'repost_mutes'
   /** SP-PRODUCT-003 v3.1 Package B (20270127000000): the founder's shadow engine (founder only; never member-facing). */
   | 'shadow_engine'
-  /** SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions ("Add your take"; created off). */
+  /** SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions ("React to this", formerly "Add your take"; created off). */
   | 'reactions'
   /** SP-PRODUCT-003 v3.1 Package D (20270127200000): threaded conversations (created off). */
   | 'conversations'
   | 'activity_centre'
   /** SP-PRODUCT-003 v3.1 Package F (20270127400000): the member's pilot view of My Split, points only (created off). */
   | 'pilot_split'
+  /** SP-PRODUCT-004 v1.1 (20270127700000): the member's own posts in their Home feed (created off). */
+  | 'home_own_posts'
+  /** SP-PRODUCT-004 v1.1 (20270127800000): profile Posts and Reposts as a grid; the simplified composer (both created off). */
+  | 'profile_grid'
+  | 'composer_v2'
+  /** SP-PRODUCT-004 v1.1 B1 (20270127900000): recorded @mentions and suggestions while writing @ (created off). */
+  | 'mentions'
+  /** SP-PRODUCT-004 v1.1 Phase 2 (20270128000000): the new visual system (created off). */
+  | 'design_v2'
+  /** SP-PRODUCT-004 v1.1 Phase 3 (20270128100000): the stronger take screen (created off). */
+  | 'take_v2'
+  /** SP-PRODUCT-004 v1.1 Phase 3 (20270128100000): camera capture for takes (created off). */
+  | 'take_capture'
+  /** SP-PRODUCT-004 v1.1 2.7 (20270128200000): creator styling for text posts (created off). */
+  | 'creator_styling'
+  | 'take_sequencing'
+  /** SP-PRODUCT-004 (20270128500000): the live camera's rollback switch (created on). */
+  | 'live_camera'
+  /** SP-PRODUCT-004 (20270128600000): muted autoplay of videos on screen (created off). */
+  | 'video_autoplay'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1687,6 +1746,20 @@ export interface AppApi {
    * postTakes: the takes on a post, newest first, 20 a page (null when missing). The creator's setting: null when missing.
    */
   postReactions?(postIds: string[]): Promise<Record<string, PostReactionInfo>>
+  /**
+   * SP-PRODUCT-004 2.7 (creator_styling). postStyles: the stored description by post id, unchecked here (textStyle.ts
+   * checks it against the text), {} when missing or off. setPostStyle: the author's own live text post; null clears it.
+   */
+  postStyles?(postIds: string[]): Promise<Record<string, unknown>>
+  setPostStyle?(postId: string, style: object | null): Promise<void>
+  /**
+   * SP-PRODUCT-004 3.3 (take_sequencing). createSequencedReaction: a take with its pieces, in one step, once per request
+   * id. takeSegments: the pieces of live, visible takes by take id ({} when missing or off). takeClipLinks: signed links
+   * for their clips, keyed "takeId:position" ({} when missing, off or playback is stopped).
+   */
+  createSequencedReaction?(originalId: string, body: string, requestId: string, pieces: SequencePieceInput[]): Promise<string>
+  takeSegments?(takeIds: string[]): Promise<Record<string, TakePiece[]>>
+  takeClipLinks?(takeIds: string[]): Promise<Record<string, VideoLinks>>
   createReaction?(originalId: string, body: string, requestId: string, media?: { uploadId: string; description?: string } | null): Promise<string>
   postTakes?(postId: string, before?: { at: string; id: string } | null): Promise<Post[] | null>
   reactionSetting?(): Promise<ReactionSetting | null>
@@ -1714,6 +1787,11 @@ export interface AppApi {
   myActivity?(before?: string | null, limit?: number): Promise<MyActivityItem[] | null>
   /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
   myPilotSplit?(): Promise<PilotSplit | null>
+  /**
+   * SP-PRODUCT-004 v1.1 B1 (mentions): up to 8 members to offer while writing @ (connected people first). Empty while
+   * the switch is off; null when the database doesn't have it.
+   */
+  mentionSuggestions?(query: string): Promise<MentionSuggestion[] | null>
   /**
    * Photo posts (20261127000000 and the post-media Edge Function). The browser
    * sends only its resized JPEG; the server checks it, makes both stored
@@ -1754,6 +1832,8 @@ export interface AppApi {
   videoTestLink(uploadId: string): Promise<VideoLinks>
   /** Moderators: the reported video, while the report keeps it. */
   modReportVideo(reportId: string): Promise<VideoLinks | null>
+  /** Moderators (20270128400000): a reported sequenced take's pieces, in order, while the report keeps them. */
+  modReportTakePieces?(reportId: string): Promise<ReportTakePiece[]>
   founderVideoStatus(): Promise<FounderVideoStatus | null>
   founderRecordDeviceTest(device: DeviceKind, passed: boolean, notes: string): Promise<void>
   founderSetVideoCap(gigabytes: number): Promise<void>
@@ -1769,6 +1849,11 @@ export interface AppApi {
   cliqueRemove(memberId: string): Promise<void>
   /** Swaps one Clique creator for another followed creator in one step; on failure nothing changes. */
   cliqueReplace(removeId: string, addId: string): Promise<void>
+  /**
+   * SP-PRODUCT-004 (20270128700000): the most creators My Clique holds (25). null before the migration (member
+   * Production today), where the Clique has no limit. Following has no limit either way.
+   */
+  cliqueLimit?(): Promise<number | null>
   /** Relationships (20261201000000). A muted creator leaves the member's Home; nothing else changes. */
   mute(memberId: string): Promise<void>
   unmute(memberId: string): Promise<void>
@@ -2222,7 +2307,7 @@ const MESSAGES: Record<string, string> = {
   cannot_follow_self: "You can't follow yourself.",
   cannot_add_self: "You can't add yourself to your Clique.",
   not_following: 'Follow this creator first. Your Clique only includes people you follow.',
-  clique_full: 'Your Clique is full for now. Remove someone from it, then try again.',
+  clique_full: 'Your Clique is full for now. Replace or remove someone in it, then try again.',
   not_in_clique: 'That creator is no longer in your Clique. Nothing was changed.',
   already_in_clique: 'That creator is already in your Clique. Nothing was changed.',
   cannot_repost_own: "You can't repost your own post.",
@@ -2375,6 +2460,12 @@ const MESSAGES: Record<string, string> = {
   video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
   video_too_long: 'That video is longer than five minutes. Please trim it and try again.',
   video_limit: 'You can post 5 videos a day. Please try again tomorrow.',
+  // SP-PRODUCT-004 3.3 (sequenced takes).
+  invalid_segments: "Something in your sequence isn't right. Check each piece and try again.",
+  segment_text_invalid: 'Each line of text needs words, up to 280 characters.',
+  segment_point_outside: 'A moment you chose is past the end of the original.',
+  pauses_too_close: 'Leave at least a second between pauses.',
+  segments_too_long: 'Your clips together can run up to 5 minutes.',
   video_quota: "You've used your 1 GB of video. Delete an older video post to add a new one.",
   video_codec: "That video couldn't be used. Please choose another one.",
   video_dimensions: "That video couldn't be used. Please choose another one.",
@@ -4700,6 +4791,27 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (!v || typeof v.src !== 'string' || !v.src.startsWith('/object/sign/post-videos/')) return null
       return { src: `${base}${v.src}`, poster: typeof v.poster === 'string' && v.poster.startsWith('/object/sign/post-videos/') ? `${base}${v.poster}` : null }
     },
+    async modReportTakePieces(reportId) {
+      const { data, error } = await client.functions.invoke('post-media/mod-take', { body: { report: reportId } })
+      if (error) throw await photoFunctionError(error)
+      const rows = (data as { pieces?: unknown } | null)?.pieces
+      const base = client.storage.from('post-videos').getPublicUrl('x').data.publicUrl.split('/object/')[0]
+      const signed = (u: unknown) => (typeof u === 'string' && u.startsWith('/object/sign/post-videos/') ? `${base}${u}` : null)
+      if (!Array.isArray(rows)) return []
+      return rows.flatMap((x: Record<string, unknown>) => {
+        if (!Number.isInteger(x.piece) || typeof x.placement !== 'string') return []
+        const v = x.video as { src?: unknown; poster?: unknown } | null
+        const src = v ? signed(v.src) : null
+        return [{
+          piece: x.piece as number,
+          placement: x.placement,
+          atMs: typeof x.atMs === 'number' ? x.atMs : null,
+          durationMs: typeof x.durationMs === 'number' ? x.durationMs : null,
+          body: typeof x.body === 'string' ? x.body : null,
+          video: src ? { src, poster: signed(v?.poster) } : null,
+        }]
+      })
+    },
     async founderVideoStatus() {
       const { data, error } = await client.rpc('app_founder_video_status')
       if (error) {
@@ -4871,6 +4983,58 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return out
     },
+    async postStyles(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, unknown> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_post_styles', { p_posts: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, every post is plain.
+          if (isMissingFunction(error, 'app_post_styles')) return {}
+          throw toAppError(error)
+        }
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          for (const [k, v] of Object.entries(data as Record<string, unknown>)) if (UUID_RE.test(k)) out[k] = v
+        }
+      }
+      return out
+    },
+    setPostStyle: (postId, style) => rpc<void>('app_set_post_style', { p_post: postId, p_style: style }),
+    createSequencedReaction: (originalId, body, requestId, pieces) =>
+      rpc<string>('app_create_sequenced_reaction', { p_original: originalId, p_body: body, p_request_id: requestId, p_segments: pieces }),
+    async takeSegments(takeIds) {
+      const ids = [...new Set(takeIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, TakePiece[]> = {}
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.rpc('app_take_segments', { p_takes: ids.slice(i, i + 100) })
+        if (error) {
+          // Before the function exists, every take is an ordinary take.
+          if (isMissingFunction(error, 'app_take_segments')) return {}
+          throw toAppError(error)
+        }
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+            const pieces = Array.isArray(v) ? v.map(toTakePiece).filter((p): p is TakePiece => p !== null) : []
+            if (UUID_RE.test(k) && pieces.length > 0) out[k] = pieces
+          }
+        }
+      }
+      return out
+    },
+    async takeClipLinks(takeIds) {
+      const ids = [...new Set(takeIds)].filter((id) => UUID_RE.test(id)).slice(0, 100)
+      if (ids.length === 0) return {}
+      const { data, error } = await client.functions.invoke('post-media/video-segment-links', { body: { ids } })
+      if (error || !data || typeof data !== 'object') return {}
+      const clips = (data as { clips?: Record<string, { src?: unknown; poster?: unknown }> }).clips ?? {}
+      const base = client.storage.from('post-videos').getPublicUrl('x').data.publicUrl.split('/object/')[0]
+      const ok = (v: unknown): v is string => typeof v === 'string' && v.startsWith('/object/sign/post-videos/')
+      const out: Record<string, VideoLinks> = {}
+      for (const [key, v] of Object.entries(clips)) {
+        if (/^[0-9a-f-]{36}:([1-9]|10)$/.test(key) && ok(v?.src)) out[key] = { src: `${base}${v.src}`, poster: ok(v.poster) ? `${base}${v.poster}` : null }
+      }
+      return out
+    },
     createReaction: (originalId, body, requestId, media) =>
       rpc<string>('app_create_reaction', {
         p_original: originalId,
@@ -4926,6 +5090,19 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       const r = (data ?? {}) as Record<string, unknown>
       return { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+    },
+    async mentionSuggestions(query) {
+      const { data, error } = await client.rpc('app_mention_suggestions', { p_query: query, p_limit: 8 })
+      if (error) {
+        if (isMissingFunction(error, 'app_mention_suggestions')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+        id: String(r.user_id),
+        username: String(r.username),
+        displayName: String(r.display_name),
+        connected: r.connected === true,
+      }))
     },
     async markActivitySeen() {
       const { error } = await client.rpc('app_mark_activity_seen')
@@ -6081,7 +6258,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),
@@ -6464,6 +6641,14 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     cliqueAdd: (id) => rpc<void>('app_clique_add', { p_creator: id }),
     cliqueRemove: (id) => rpc<void>('app_clique_remove', { p_creator: id }),
     cliqueReplace: (removeId, addId) => rpc<void>('app_clique_replace', { p_remove: removeId, p_add: addId }),
+    async cliqueLimit() {
+      const { data, error } = await client.rpc('app_clique_limit')
+      if (error) {
+        if (isMissingFunction(error, 'app_clique_limit')) return null
+        throw toAppError(error)
+      }
+      return typeof data === 'number' && data > 0 ? data : null
+    },
     like: (id) => rpc<void>('app_like', { p_post: id }),
     unlike: (id) => rpc<void>('app_unlike', { p_post: id }),
     addComment: (postId, body, requestId) =>
@@ -6514,4 +6699,22 @@ export function newRequestId(): string {
   b[8] = (b[8] & 0x3f) | 0x80
   const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+/** One piece of a sequenced take as the server returns it, or null if it isn't one. */
+function toTakePiece(raw: unknown): TakePiece | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const placement = r.placement
+  if (placement !== 'before' && placement !== 'after' && placement !== 'alongside' && placement !== 'pause') return null
+  const position = Number(r.position)
+  if (!Number.isInteger(position) || position < 1 || position > 10) return null
+  const clip = r.clip === true
+  const text = typeof r.text === 'string' && r.text.trim() !== '' ? r.text : null
+  if (clip === (text !== null)) return null
+  const atMs = typeof r.at_ms === 'number' && Number.isFinite(r.at_ms) && r.at_ms >= 0 ? r.at_ms : null
+  if ((placement === 'alongside' || placement === 'pause') !== (atMs !== null)) return null
+  const durationMs = typeof r.duration_ms === 'number' && r.duration_ms > 0 ? r.duration_ms : null
+  if (clip && durationMs === null) return null
+  return { position, placement, atMs, text, clip, durationMs }
 }

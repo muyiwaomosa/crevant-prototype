@@ -154,6 +154,27 @@ export function SendFeedbackLink() {
   )
 }
 
+/**
+ * SP-PRODUCT-004 (Help concept; founder decision Dec 15): "Contact support" at the foot of Help, through the existing
+ * monitored channel, the feedback form, whose messages reach the Splitpost team's inbox. No response time or personal
+ * reply is promised. Shown only where that form is available, so the button never leads to a page that isn't there.
+ */
+export function ContactSupportCard() {
+  const { available } = useFeedbackAccess()
+  if (!available) return null
+  return (
+    <section aria-labelledby="contact-support-title" className="mt-4 rounded-card bg-white p-4 ring-1 ring-ink-100 sm:p-5" data-testid="help-contact-support">
+      <h2 id="contact-support-title" className="font-display text-lg font-bold text-ink-900">
+        Still stuck?
+      </h2>
+      <p className="mt-1 text-body text-ink-700">Tell us what happened. Your message goes to the Splitpost team's feedback inbox.</p>
+      <Link to="/app/feedback" state={{ feedbackFrom: 'other' }} className={clsx(buttonClass('primary'), 'mt-3 w-full sm:w-auto')} data-testid="help-contact-support-link">
+        Contact support
+      </Link>
+    </section>
+  )
+}
+
 const newRequestId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()

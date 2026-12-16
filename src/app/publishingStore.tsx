@@ -4,10 +4,14 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Clapperboard, Image as ImageIcon, PenLine, RefreshCw, X } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import { NO_LABELS, type AppApi, type PostLabels } from './api'
-import { useAppApi } from './AppApiContext'
+import { useAppApi, useMaybeMyProfile } from './AppApiContext'
 import { categorize } from './content'
 import { usePublishedRecognition } from './recognition'
 import { PublishJob, isActive, publishingCopy, type NewPost, type PublishDeps, type PublishInput, type PublishSnapshot, type VideoTask } from './publishing'
+import { forgetPostLists } from './loadCache'
+import { rememberPostStyle } from './postStyle'
+import { isPlain, type TextStyle } from './textStyle'
+import { rememberPublished } from './recentPosts'
 
 /**
  * Publishing that doesn't hold the member on the composer (SP-UX-002
@@ -38,7 +42,22 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
       ? api.createPhotoPost(post.text, post.requestId, post.photo.uploadId, post.photo.description)
       : api.createPost(post.text, post.requestId))
   await categorize(api, id, post.topic, post.labels)
+  if (post.style && !post.video && !post.photo) await saveStyle(api, id, post.style)
   return id
+}
+
+/**
+ * SP-PRODUCT-004 2.7: the creator's style is saved once the post exists. It is a look, not content: if it can't be
+ * saved (switched off, an older server), the post stands as published and shows plain.
+ */
+async function saveStyle(api: AppApi, postId: string, style: TextStyle) {
+  if (isPlain(style) || !api.setPostStyle) return
+  try {
+    await api.setPostStyle(postId, style)
+    rememberPostStyle(api, postId, style)
+  } catch {
+    // Plain is always a correct way to show a post.
+  }
 }
 
 /** What Edit post hands back to the composer. */
@@ -95,6 +114,8 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   const published = usePublishedRecognition()
   const publishedRef = useRef(published)
   publishedRef.current = published
+  const memberRef = useRef<string | undefined>(undefined)
+  memberRef.current = useMaybeMyProfile()?.profile.id
   const [entries, setEntries] = useState<Entry[]>([])
   const list = useRef<Entry[]>([])
   const draft = useRef<PublishDraft | null>(null)
@@ -120,6 +141,10 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
         const s = job.snapshot
         if (s.phase === 'live' && !wasLive) {
           wasLive = true
+          // SP-PRODUCT-004: confirmed by the server, so Home and the profile show it without a manual refresh,
+          // even when the member left Create while it finished.
+          if (s.postId && memberRef.current) rememberPublished(memberRef.current, s.postId)
+          forgetPostLists()
           // Verified creator progress, read back from the server (as Create always did).
           publishedRef.current()
         }
