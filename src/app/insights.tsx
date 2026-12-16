@@ -320,7 +320,7 @@ function Metric({ label, value, line, info, testId, missing = NOT_MEASURED }: { 
               <Info className="size-4" aria-hidden="true" />
               <span className="sr-only">About {label.toLowerCase()}</span>
             </summary>
-            <p className="mt-1 rounded-[12px] bg-surface-toast px-3 py-2 text-caption font-normal text-on-header shadow-lg">{info}</p>
+            <p className="mt-1 rounded-[12px] bg-surface-inverse px-3 py-2 text-caption font-normal text-on-header shadow-lg">{info}</p>
           </details>
         )}
       </dt>

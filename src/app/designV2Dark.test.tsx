@@ -129,6 +129,42 @@ describe('Toast tokens (founder, Dec 16, 2026: white in light, elevated navy in 
   })
 })
 
+describe('Surfaces that carry on-header text (review on PR 343, Dec 16, 2026)', () => {
+  const src = (f: string) => readFileSync(join(__dirname, f), 'utf8')
+  it('the toast surface (white in light) never carries on-header text anywhere in the app', () => {
+    for (const f of ['discover.tsx', 'insights.tsx', 'recognition.tsx', '../components/ui.tsx']) {
+      for (const line of src(f).split('\n')) {
+        if (/\bbg-surface-toast\b/.test(line)) expect(line, f).not.toMatch(/\btext-on-header\b/)
+      }
+    }
+  })
+  it('the selected Discover filter and the Insights info bubble use the inverse surface, readable in both modes', () => {
+    expect(src('discover.tsx')).toMatch(/border-inverse-edge bg-surface-inverse text-on-header/)
+    expect(src('insights.tsx')).toMatch(/bg-surface-inverse [^"]*text-on-header/)
+    for (const [mode, get] of [['light', (t: string) => resolve(lightBlock, t)], ['dark', token]] as const) {
+      expect(contrast(get('on-header'), get('surface-inverse')), `${mode} on-header on inverse`).toBeGreaterThanOrEqual(4.5)
+      // the selected filter must stand out from the page it sits on
+      // WCAG 1.4.11: the selected filter's edge marks its state at 3:1 against the page
+      expect(contrast(get('inverse-edge'), get('surface-page')), `${mode} selected edge against page`).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(resolve(lightBlock, 'surface-inverse'), resolve(lightBlock, 'surface-page'))).toBeGreaterThanOrEqual(3)
+  })
+  it('the recognition notice follows the toast: title, detail, dismiss and progress read in both modes', () => {
+    const r = src('recognition.tsx')
+    expect(r).toMatch(/bg-surface-toast px-4 py-3 text-toast-text/)
+    expect(r).toMatch(/text-meta text-toast-muted/)
+    expect(r).toMatch(/p-1 text-toast-muted hover:text-toast-text" aria-label="Dismiss"/)
+    expect(r).not.toMatch(/sp-muted-on-dark|bg-white\/20/)
+    for (const [mode, get] of [['light', (t: string) => resolve(lightBlock, t)], ['dark', token]] as const) {
+      const ground = get('surface-toast')
+      expect(contrast(get('toast-text'), ground), `${mode} recognition title`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('toast-muted'), ground), `${mode} recognition detail and dismiss`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('toast-accent'), ground), `${mode} recognition progress`).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast('#ffffff', resolve(indexCss, 'success')), 'check mark on success').toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('Dark tokens (WCAG 2.2 AA)', () => {
   it('every text pair reaches 4.5:1, and edges and focus rings 3:1', () => {
     const grounds = ['surface-page', 'surface-card', 'surface-elevated', 'surface-toast', 'chip-bg', 'nav-active-bg', 'border']
