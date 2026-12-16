@@ -611,8 +611,8 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('an old ?feed=clique address opens the same default feed', (await pageB.getByRole('radiogroup').count()) === 0 && JSON.stringify([...again].sort()) === JSON.stringify([...all].sort()), `${again.length} vs ${all.length}`)
   }
 
-  // 5. Following and the Clique are both unlimited (20261201000000). The
-  //    replace function stays for older pages and still needs a member.
+  // 5. Following is unlimited; My Clique holds 25 (SP-PRODUCT-004, 20270128700000). When it is full, joining
+  //    someone new replaces someone, who stays in Following.
   {
     const others = []
     for (let i = 1; i <= 26; i++) {
@@ -625,20 +625,35 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('B follows 27 creators (follows are unlimited)', sql(`select count(*) from social.follows where follower_id = '${idB}'`) === '27')
     for (const id of others.slice(0, 24)) await rpc(tokenB, 'app_clique_add', { p_creator: id })
     const extra = await rpc(tokenB, 'app_clique_add', { p_creator: others[24] })
-    check('a 26th Clique creator is accepted (the Clique has no limit)', extra.status === 204 || extra.status === 200, `${extra.status} ${JSON.stringify(extra.body).slice(0, 80)}`)
+    check('a 26th Clique creator is refused (clique_full) and nothing changes', extra.status >= 400 && JSON.stringify(extra.body).includes('clique_full')
+      && sql(`select count(*) from social.clique_members where fan_id = '${idB}' and removed_at is null`) === '25', `${extra.status} ${JSON.stringify(extra.body).slice(0, 80)}`)
     const anon = await rpc(null, 'app_clique_replace', { p_remove: others[0], p_add: others[24] })
     check('signed-out visitors cannot replace Clique creators', anon.status === 401 || anon.status === 403 || anon.status === 404, String(anon.status))
 
     await pageB.goto(`${APP}/app/clique`)
-    await pageB.getByText('26 in your Clique').waitFor()
+    await pageB.getByText('25 of 25 in your Clique').waitFor()
     check('the Clique page lists all 27 followed creators in Following', (await pageB.getByRole('region', { name: 'Following' }).getByRole('listitem').count()) === 27)
-    await pageB.getByRole('button', { name: 'Join Clique (Maker 26)' }).click()
-    await pageB.getByText('27 in your Clique').waitFor()
-    check('a 27th joins from the page, with no replacement step', (await pageB.getByRole('dialog').count()) === 0)
+    check('the page explains that Clique membership and earning are separate', (await pageB.getByTestId('clique-earning-note').textContent()).includes('earning Connection Points are separate'))
+    await pageB.getByRole('button', { name: /^Join Clique \(Maker 26; your Clique is full/ }).click()
+    const sheet = pageB.getByTestId('clique-replace')
+    await sheet.waitFor()
+    await sheet.getByRole('radio', { name: 'Maker 1', exact: true }).check()
+    await sheet.getByTestId('clique-replace-next').click()
+    await pageB.getByRole('heading', { name: 'Replace this creator?' }).waitFor()
+    const disclosure = await pageB.getByTestId('clique-replace-disclosure').textContent()
+    check('the confirmation names both creators and discloses earning eligibility before anything changes',
+      disclosure.startsWith("You'll continue following Maker 1, but they'll leave your Clique. Maker 26 may")
+        && disclosure.includes('eligible for Connection Points')
+        && sql(`select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${others[0]}' and removed_at is null`) === '1', disclosure)
+    await pageB.getByRole('button', { name: 'Confirm replacement' }).click()
+    await sheet.waitFor({ state: 'detached' })
+    await pageB.getByText('25 of 25 in your Clique').waitFor()
+    check('replacing keeps 25, adds Maker 26 and keeps following Maker 1',
+      sql(`select (select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${others[25]}' and removed_at is null) || '|' || (select count(*) from social.clique_members where fan_id = '${idB}' and creator_id = '${others[0]}' and removal_reason = 'replaced') || '|' || (select count(*) from social.follows where follower_id = '${idB}' and creator_id = '${others[0]}')`) === '1|1|1')
     await pageB.getByRole('region', { name: 'My Clique' }).getByRole('button', { name: 'Remove from Clique (Maker 2, you keep following them)' }).click()
     // SP-PRODUCT-004: removing asks first, in view.
     await pageB.getByTestId('remove-clique-confirm').click()
-    await pageB.getByText('26 in your Clique').waitFor()
+    await pageB.getByText('24 of 25 in your Clique').waitFor()
     check('removing from the Clique keeps the follow', sql(`select count(*) from social.follows where follower_id = '${idB}' and creator_id = '${others[1]}'`) === '1')
     const self = await rpc(tokenB, 'app_follow', { p_creator: idB })
     check('members cannot follow themselves', self.status >= 400 && JSON.stringify(self.body).includes('cannot_follow_self'))

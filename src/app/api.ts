@@ -1849,6 +1849,11 @@ export interface AppApi {
   cliqueRemove(memberId: string): Promise<void>
   /** Swaps one Clique creator for another followed creator in one step; on failure nothing changes. */
   cliqueReplace(removeId: string, addId: string): Promise<void>
+  /**
+   * SP-PRODUCT-004 (20270128700000): the most creators My Clique holds (25). null before the migration (member
+   * Production today), where the Clique has no limit. Following has no limit either way.
+   */
+  cliqueLimit?(): Promise<number | null>
   /** Relationships (20261201000000). A muted creator leaves the member's Home; nothing else changes. */
   mute(memberId: string): Promise<void>
   unmute(memberId: string): Promise<void>
@@ -2302,7 +2307,7 @@ const MESSAGES: Record<string, string> = {
   cannot_follow_self: "You can't follow yourself.",
   cannot_add_self: "You can't add yourself to your Clique.",
   not_following: 'Follow this creator first. Your Clique only includes people you follow.',
-  clique_full: 'Your Clique is full for now. Remove someone from it, then try again.',
+  clique_full: 'Your Clique is full for now. Replace or remove someone in it, then try again.',
   not_in_clique: 'That creator is no longer in your Clique. Nothing was changed.',
   already_in_clique: 'That creator is already in your Clique. Nothing was changed.',
   cannot_repost_own: "You can't repost your own post.",
@@ -6636,6 +6641,14 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     cliqueAdd: (id) => rpc<void>('app_clique_add', { p_creator: id }),
     cliqueRemove: (id) => rpc<void>('app_clique_remove', { p_creator: id }),
     cliqueReplace: (removeId, addId) => rpc<void>('app_clique_replace', { p_remove: removeId, p_add: addId }),
+    async cliqueLimit() {
+      const { data, error } = await client.rpc('app_clique_limit')
+      if (error) {
+        if (isMissingFunction(error, 'app_clique_limit')) return null
+        throw toAppError(error)
+      }
+      return typeof data === 'number' && data > 0 ? data : null
+    },
     like: (id) => rpc<void>('app_like', { p_post: id }),
     unlike: (id) => rpc<void>('app_unlike', { p_post: id }),
     addComment: (postId, body, requestId) =>
