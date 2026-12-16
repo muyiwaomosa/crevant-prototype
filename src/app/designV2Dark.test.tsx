@@ -139,12 +139,13 @@ describe('Surfaces that carry on-header text (review on PR 343, Dec 16, 2026)', 
     }
   })
   it('the selected Discover filter and the Insights info bubble use the inverse surface, readable in both modes', () => {
-    expect(src('discover.tsx')).toMatch(/border-surface-inverse bg-surface-inverse text-on-header/)
+    expect(src('discover.tsx')).toMatch(/border-inverse-edge bg-surface-inverse text-on-header/)
     expect(src('insights.tsx')).toMatch(/bg-surface-inverse [^"]*text-on-header/)
     for (const [mode, get] of [['light', (t: string) => resolve(lightBlock, t)], ['dark', token]] as const) {
       expect(contrast(get('on-header'), get('surface-inverse')), `${mode} on-header on inverse`).toBeGreaterThanOrEqual(4.5)
       // the selected filter must stand out from the page it sits on
-      expect(contrast(get('surface-inverse'), get('surface-page')), `${mode} inverse against page`).toBeGreaterThanOrEqual(1.2)
+      // WCAG 1.4.11: the selected filter's edge marks its state at 3:1 against the page
+      expect(contrast(get('inverse-edge'), get('surface-page')), `${mode} selected edge against page`).toBeGreaterThanOrEqual(3)
     }
     expect(contrast(resolve(lightBlock, 'surface-inverse'), resolve(lightBlock, 'surface-page'))).toBeGreaterThanOrEqual(3)
   })
