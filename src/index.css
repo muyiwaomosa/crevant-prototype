@@ -195,6 +195,9 @@
   --color-border: var(--color-hairline);
   --color-accent: var(--color-brand-600);
   --color-accent-edge: var(--color-brand-600);
+  /* React to this (founder decision, Dec 16): the filled pill and its hover (a lifted cobalt in dark, designV2Dark.css). */
+  --color-accent-fill: var(--color-accent);
+  --color-accent-fill-hover: var(--color-brand-500);
   --color-on-accent: #ffffff;
   --color-accent-2: var(--color-sp-secondary);
   --color-accent-2-text: var(--color-sp-secondary-text);
