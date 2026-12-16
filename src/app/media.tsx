@@ -854,13 +854,13 @@ function PhotoComposer({
             <LeaveComposer dirty={dirty && !publishing} className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
               Cancel
             </LeaveComposer>
-            <h1 className="font-display text-subhead font-extrabold text-brand-900">New post</h1>
+            <h1 className="font-display text-subhead font-extrabold text-brand-900">{reactionTo ? "Your reaction" : "New post"}</h1>
             <button
               type="submit"
               aria-disabled={cannotPost || undefined}
               className={clsx("min-h-[38px] rounded-full px-[18px] text-sm font-semibold", cannotPost ? "bg-brand-100 text-brand-400" : "bg-brand-600 text-paper")}
             >
-              {publishing ? "Publishing…" : publishLabel}
+              {publishing ? (reactionTo ? "Sharing…" : "Publishing…") : publishLabel}
             </button>
           </div>
           <div className="flex items-center gap-2.5" data-composer-section="identity">
@@ -880,7 +880,7 @@ function PhotoComposer({
             <LeaveComposer dirty={dirty && !publishing} ariaLabel="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white text-ink-800 ring-1 ring-ink-100 hover:bg-ink-50">
               <X className="h-5 w-5" aria-hidden="true" />
             </LeaveComposer>
-            <h1 className="font-display text-title font-extrabold text-ink-900">New post</h1>
+            <h1 className="font-display text-title font-extrabold text-ink-900">{reactionTo ? "Your reaction" : "New post"}</h1>
           </div>
           <div className="flex items-center gap-3 pt-1" data-composer-section="identity">
             <PictureAvatar id={profile.id} name={profile.displayName} size={44} />
@@ -1010,7 +1010,7 @@ function PhotoComposer({
           disabled={cannotPost}
           className={full ? clsx(buttonClass("primary"), "h-12 w-full justify-center text-body") : buttonClass("primary", "sm")}
         >
-          {publishing ? "Publishing…" : publishLabel}
+          {publishing ? (reactionTo ? "Sharing…" : "Publishing…") : publishLabel}
         </button>
       </div>}
     </form>

@@ -781,7 +781,7 @@ export function ComposePage() {
     const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
     if (canGoBack) navigate(-1)
     else navigate('/app', { replace: true })
-    toast({ tone: 'success', title: POSTED_TOAST, action: { label: 'View your reaction in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+    toast({ tone: 'success', title: 'Your reaction is live!', action: { label: 'View your reaction in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
   }
   return (
     <>
@@ -837,7 +837,7 @@ export function ComposePage() {
           rows={6}
           reactionTo={reactionTo}
           reactionComment={reactionComment}
-          publishLabel={takeV2 ? 'Share reaction' : undefined}
+          publishLabel={reactionTo ? 'Share reaction' : undefined}
           captureFor={reactionTo && createFeatures?.takeCapture === true && createFeatures?.liveCamera === true ? (take.original ?? undefined) : undefined}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),
           // so the member may leave Create while it finishes. If they are still here when the server

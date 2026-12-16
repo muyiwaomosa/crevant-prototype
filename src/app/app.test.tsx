@@ -3493,7 +3493,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
-  it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, as before', async () => {
+  it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, the same Share reaction wording', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'The original thought')
     const features = api.features.bind(api)
@@ -3512,7 +3512,7 @@ describe('feed and posting', () => {
     expect(await screen.findByTestId('reaction-original')).toBeTruthy()
     expect(screen.queryByTestId('take-original-hero')).toBeNull()
     expect(screen.queryByTestId('take-yours-heading')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
   })
 
   it('SP-PRODUCT-004A: where reactions are available, a post shows a full-width React to this below its action row, and the switch reads Reactions (React to this)', async () => {
