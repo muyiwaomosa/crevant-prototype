@@ -144,7 +144,7 @@ begin
     -- 20270128300000: SP-PRODUCT-004 v1.1 sequenced takes (off until turned on).
     || pg_catalog.jsonb_build_object(
     'take_sequencing', ops.feature_on('take_sequencing'))
-    -- 20270128500000: SP-PRODUCT-004, the live camera's rollback switch (created off since the 004A split; Staging applied it on).
+    -- 20270128500000: SP-PRODUCT-004, the live camera's rollback switch (created on for Staging).
     || pg_catalog.jsonb_build_object(
     'live_camera', ops.feature_on('live_camera'));
 end;
