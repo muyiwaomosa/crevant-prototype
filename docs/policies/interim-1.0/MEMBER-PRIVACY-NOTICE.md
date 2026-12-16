@@ -9,6 +9,7 @@ This notice covers the Splitpost member app (app.splitpost.ca) during controlled
 ## What changed in version 1.4
 
 * **Mentions:** when someone mentions you with @ in a post or comment, we keep a record of it so we can tell you in Notifications. When you type @, we suggest people you might mean (sections 2, 3, 5, 7, 8 and 10).
+* **Camera and microphone:** when the app uses them, and when what you capture is sent to us (section 2).
 
 The changes made in versions 1.1, 1.2 and 1.3 are listed in section 11; the earlier texts are kept on file.
 
@@ -27,6 +28,8 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 **Your profile:** username, display name, and anything you add (profile picture, cover image and the point you choose to centre it on, bio, interests, posting topics, one website link). For a cover we keep only a copy our server makes (a 1500 × 600 pixel JPEG); location (GPS), camera details and colour profiles in the original file are not kept. We record when you add, change, reposition or remove a cover (not the image) to apply daily limits.
 
 **What you post and do:** posts (text, photos, videos), comments, likes, saves, reposts and shares; who you follow and your Clique, with the history of changes; which posts you've seen and video completion; mutes, blocks and reports.
+
+**Camera and microphone:** With your permission, Splitpost uses your camera to capture photos and videos and your microphone to record audio. Photos and reactions remain on your device until you choose to share them. Videos added to a new post begin uploading immediately to make publishing faster. Unpublished videos remain private and are automatically queued for deletion after 24 hours.
 
 **Mentions:** when you write @ and a member's username in a post or comment, we record that you mentioned that member, in which post or comment, and when. We record up to 10 members for each post or comment. We never record you mentioning yourself, a member you have blocked or who has blocked you, or an account that isn't active. The record points to the member, not the username, so if someone changes their username later, your mention still belongs to the person you meant. If you edit the text, we add anyone you newly mention and remove anyone you no longer mention.
 
@@ -157,7 +160,7 @@ We publish every new version with a new version number and date. If a change aff
 
 **Version 1.3-interim (December 8, 2026):** adds Splitpost's sample creators (section 5), the registration steps we record and how long we keep them (sections 2, 3, 7 and 10), and separate measurement of engagement with sample creators (section 3).
 
-**Version 1.4-interim ([to be set on publication]):** adds mention records and suggestions while you type @.
+**Version 1.4-interim ([to be set on publication]):** adds mention records and suggestions while you type @, and when the app uses your camera and microphone and sends what you capture.
 
 ## 12. Contact
 
