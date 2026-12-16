@@ -72,6 +72,10 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/content-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/ux-baseline-journey.e2e.cjs
 # SP-UX-002 M4 (20261231700000): Home, one card per original post; the multi-account repost acceptance journey.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/home-reposts-journey.e2e.cjs
+# SP-PRODUCT-004A: the release configuration in isolation (design_v2, home_own_posts, mentions, profile_grid,
+# video_autoplay and reactions on; the 004B switches off), set as the local founder and put back as recorded at its end.
+# Create, Home, React to this, mentions and Activity, light and dark. Never touches the hosted Staging switches.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/sp004a-config-journey.e2e.cjs
 # SP-UX-001 refinement (20261231500000): the interactive tour with no demonstration write, and Boost your score.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/tour-boost-journey.e2e.cjs
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/preview-journey.e2e.cjs
