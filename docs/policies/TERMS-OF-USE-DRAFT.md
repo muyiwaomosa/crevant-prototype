@@ -48,6 +48,8 @@ If these documents conflict, these terms apply first, then the Rewards Rules, th
 * **Home:** shows content from creators you follow and creators in your Clique, newest first, with Clique content given priority.
 
 > **Review note:** The current pilot build caps My Clique at a technical limit. Either the build or this wording must change before publishing.
+>
+> **Review note update (December 16, 2026, SP-PRODUCT-004A):** the founder has set a limit: My Clique holds up to 25 creators, and following stays unlimited (interim Rewards Rules 1.5-interim, section 4). The counsel text above is kept unchanged for professional review; counsel should reconcile "no fixed limit" with that limit.
 
 ### 5. Our distribution promise
 

@@ -1,18 +1,16 @@
-> **Interim Early Access Policy v1.3. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.4. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.3-interim | Effective date: December 8, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.4-interim | Effective date: [to be set on publication] | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.3
+## What changed in version 1.4
 
-* **Sample creators:** Splitpost runs clearly labelled, fictional sample creator accounts. Following or interacting with one works as with any creator, and Splitpost, which runs them, sees what a creator sees (section 5).
-* **Registration steps:** we record the stages of joining, such as a link being opened or a confirmation email being sent, without your email address, IP address or device identifier. We keep them for 90 days, then only totals (sections 2, 7 and 10).
-* **Measuring early access:** how members engage with sample creators is measured separately from how they engage with genuine creators (section 3).
+* **Mentions:** when someone mentions you with @ in a post or comment, we keep a record of it so we can tell you in Notifications. When you type @, we suggest people you might mean (sections 2, 3, 5, 7, 8 and 10).
 
-The changes made in versions 1.1 and 1.2 are listed in section 11; the earlier texts are kept on file.
+The changes made in versions 1.1, 1.2 and 1.3 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -29,6 +27,8 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 **Your profile:** username, display name, and anything you add (profile picture, cover image and the point you choose to centre it on, bio, interests, posting topics, one website link). For a cover we keep only a copy our server makes (a 1500 × 600 pixel JPEG); location (GPS), camera details and colour profiles in the original file are not kept. We record when you add, change, reposition or remove a cover (not the image) to apply daily limits.
 
 **What you post and do:** posts (text, photos, videos), comments, likes, saves, reposts and shares; who you follow and your Clique, with the history of changes; which posts you've seen and video completion; mutes, blocks and reports.
+
+**Mentions:** when you write @ and a member's username in a post or comment, we record that you mentioned that member, in which post or comment, and when. We record up to 10 members for each post or comment. We never record you mentioning yourself, a member you have blocked or who has blocked you, or an account that isn't active. The record points to the member, not the username, so if someone changes their username later, your mention still belongs to the person you meant. If you edit the text, we add anyone you newly mention and remove anyone you no longer mention.
 
 **Viewing signals for Clique points:** when you open a post, our server starts a viewing session. The app reports the stretches of time the post was visible while you were active, and the server checks them against the real time that passed. We keep the session, those time stretches, whether the view qualified (once per post), and a reason code when a report is refused. We note when very many posts qualify in a short time; that note is never a reason for a hold on its own. We don't record what you were looking at beyond which post, and we don't use your camera, microphone or location.
 
@@ -55,6 +55,7 @@ We never collect payment details. We don't sell personal information.
 ## 3. How we use it
 
 * To run Splitpost: your account and profile, Home, Discover, Following, Clique, posts, comments, sharing and notices.
+* **To tell you when you're mentioned** in Notifications, and **to suggest people while you type @.** Suggestions show up to 8 members you can see, with people you're connected to first: people in your own Clique, then people you follow, then your followers. Other members you can see appear once you start typing their name. The order never shows whether someone keeps you in their Clique. Suggestions only read your connections; nothing is recorded. Mentions earn no points and aren't used for Discover, Home, points or ads.
 * **To award Clique points and Boost** under the Rewards Rules, using the viewing signals only to decide whether a view qualified. They are not used for ads, Discover, Home, creator insights or anything else.
 * **To keep rewards fair:** to detect automation, duplicated content and coordinated farming. A suspicious award can be held for review by a person at Splitpost; no automatic decision is made about you, and you can appeal.
 * **To suggest posts in Discover ("For you").** Discover can use the interests, areas of life, aspirations and priorities you chose, the subjects creators say they post about, and perspectives you picked. Priorities weigh more; they never exclude anything. A sensitive area is used only while your consent to it is active. If a creator allowed it, a summary of their own public posts can help suggest them to people with matching interests. Each suggestion says why it was shown. Discover never uses your likes, views, opens, shares, follower counts, points, rewards or ads. Your choices are private to you and never used for ads.
@@ -85,6 +86,7 @@ We never collect payment details. We don't sell personal information.
 * Photos, videos, profile pictures and cover images are stored privately and shown only through short-lived links.
 * Someone you report isn't told who reported them. If someone joins through your link, you see counts, not who they are. A creator sees totals of Support Intent, never who.
 * Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members.
+* **Mentions** are part of the post or comment, so anyone who can see it sees the mention. The record we keep is read only by Splitpost's own functions, to show the mentioned member a notification, and by authorized Splitpost staff. You're told about a mention only while the post or comment is live and not hidden, and only if neither of you has blocked the other. Mentions in the comments of a conversation you muted aren't shown. Notifications show mentions from the last 90 days. Members who have blocked you, or whom you blocked, are never suggested when you type @.
 
 ## 6. Service providers and where your information is processed
 
@@ -98,7 +100,7 @@ No other provider receives the information in this notice. Information processed
 
 ## 7. How we protect it
 
-Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles and Discover settings are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration step records can be read only by Splitpost's operators (the founder and Splitpost's own server functions), not by members or creators. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
+Access is controlled by the database for each member. Viewing signals, Clique points, what matters to you, creator profiles, Discover settings and mention records are kept where only Splitpost's own functions can read them, and checks in our build stop other parts of Splitpost (ads, insights, Discover where not allowed) from reading them. Photos and videos are private. Profile pictures and cover images are re-created by our server, and you can change a cover at most 10 times a day. Administrative actions, consents and point decisions are recorded. Registration step records can be read only by Splitpost's operators (the founder and Splitpost's own server functions), not by members or creators. Registration, posting, viewing sessions, reporting and other actions are rate limited. Only authorized people can moderate or review points.
 
 If a breach of security safeguards involving your information creates a real risk of significant harm to you, we will tell you and report it as the law requires, and we keep a record of every breach.
 
@@ -109,6 +111,7 @@ If a breach of security safeguards involving your information creates a real ris
 * **Creator profile:** change, hide or clear it at any time.
 * **Discover:** turn your activity off, reset what Discover has learned, or clear your Discover settings.
 * **Official account:** unfollow it.
+* **Mentions:** to stop someone mentioning you, block them. After that they can't mention you, and their earlier mentions of you stop appearing in your Notifications. Muting a conversation stops mentions in its comments from appearing. To remove a mention you made, edit your post or comment; this deletes the record. Deleting the post or comment deletes the record too, unless the post or comment has been reported: then we keep the record with the report for as long as we keep the report (section 10). Your copy of your data includes mentions you made and mentions of you.
 * **Optional information:** change or remove Support Intent, commercial preferences, interests and your cover image at any time.
 * **Delete your account:** Profile, privacy requests, **Delete my account**, or by email from your account address. See section 10.
 * When you withdraw a consent, turn something off or delete data, we note it (your member id only) so that restoring a backup can't bring it back.
@@ -126,6 +129,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 |---|---|
 | Account, profile, follows, Clique, likes, saves, blocks | While your account exists |
 | Posts, comments, photos and videos | Until you delete them or your account (files removed shortly after) |
+| Mention records (who mentioned whom, where and when) | While the post or comment and both members' accounts exist. Removed when the text is edited so the mention is gone, when the post or comment is deleted, and when either member deletes their account. If the post or comment was reported, the record is kept with the report as evidence until the report's details are erased (90 days after it is resolved, unless a legal or safety hold applies). |
 | Your cover image; the record of cover changes (no image) | Until replaced, removed or your account is deleted; the change record 30 days. If your profile was reported, the cover shown then stays with the report until the report's period ends |
 | Viewing sessions, qualified views and refusal codes | While your account exists. Deleted with your account, and with the post when the post is deleted |
 | Clique points, awards, progress and reviews | While your account exists; deleted with your account. If a creator deletes their account, the link to them is removed |
@@ -152,6 +156,8 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.2-interim (December 5, 2026):** your Followers and Following lists can be seen by members who can see your profile (section 5).
 
 **Version 1.3-interim (December 8, 2026):** adds Splitpost's sample creators (section 5), the registration steps we record and how long we keep them (sections 2, 3, 7 and 10), and separate measurement of engagement with sample creators (section 3).
+
+**Version 1.4-interim ([to be set on publication]):** adds mention records and suggestions while you type @.
 
 ## 12. Contact
 

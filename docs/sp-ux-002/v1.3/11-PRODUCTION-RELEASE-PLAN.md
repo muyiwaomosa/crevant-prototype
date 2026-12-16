@@ -27,7 +27,7 @@ Realistically that means **December 14 to 15**. Deploying with the switches off 
 | A. Navigation fixes | ux13_navigation | Week-one review; the founder approved early release in principle on Dec 10 | Deployment day (about Dec 15) |
 | B. Experience: post layout, header and profile, Discover, topics, My Interests, Quick Feedback | ux13_post_layout, ux13_layout, ux13_three_topics, ux13_my_interests, ux13_discover, ux13_feedback | Week-one pilot review (Release 1). Release 2 also needs tx-0.3 activated on Production, which is a founder SQL step | After the week-one review, about **Dec 19**; or deployment day if the founder changes the condition (§3) |
 | C. Home recommendations | ux13_home_suggestions | A full baseline week of coverage measurement on Production. Measurement starts at deployment | About **Dec 22 to 23**, if deployment is Dec 15; otherwise Jan 2 (no releases Dec 24 to Jan 1) |
-| D. Recognition points and Community Champions | feedback_recognition, community_champions | Publication of Rewards Rules 1.5-interim and Privacy Notice 1.4-interim, then member re-acceptance | Only after policy authorization; no date proposed |
+| D. Recognition points and Community Champions | feedback_recognition, community_champions | Publication of Rewards Rules 1.6-interim and Privacy Notice 1.5-interim, then member re-acceptance | Only after policy authorization; no date proposed |
 
 Groups C and D keep their approved conditions unchanged.
 
@@ -90,7 +90,7 @@ With the hosted journeys and visual comparison done, the only technical conditio
 | A. Navigation fixes | Back returns to where you were; kept scroll and search | **Immediately after deployment**, once the founder authorizes activation | Nothing beyond acceptance and deployment |
 | B. Experience improvements | Post layout, header and profile, Discover, three topics, My Interests (retired interests kept until the member changes them), Quick Feedback without recognition points | **With A**, on the date the founder chooses in §3 (Option 1: about Dec 19, after the week-one review; Option 2: deployment day) | The week-one review condition (Option 1), or the founder changing it (Option 2). Production tx-0.3 load and activation copy (founder SQL, same day) |
 | C. Home recommendations | Labelled "Picked for you" suggestions, at most one in five | **After additional monitoring**: one full baseline week of coverage measurement from deployment, about Dec 21 to 22; else Jan 2 | The baseline week and 100% coverage protection |
-| D. Recognition points and Community Champions | 50-point non-redeemable recognition; opt-in rankings | **Only after policy publication and member re-acceptance** | Publication of Rewards Rules 1.5-interim and Privacy Notice 1.4-interim, member re-acceptance, then the founder's activation |
+| D. Recognition points and Community Champions | 50-point non-redeemable recognition; opt-in rankings | **Only after policy publication and member re-acceptance** | Publication of Rewards Rules 1.6-interim and Privacy Notice 1.5-interim, member re-acceptance, then the founder's activation |
 
 No group changes any genuine member's points or rewards. Each switch can be turned off at once.
 
