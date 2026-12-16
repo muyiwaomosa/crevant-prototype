@@ -123,11 +123,11 @@ With `take_v2`, `take_capture`, `live_camera` and `take_sequencing` on. See [REA
 
 ## Before Production (release checklist)
 
-- [ ] **Camera permission header on Production.** Staging and previews now send
-  `camera=(self), microphone=(self)` in `Permissions-Policy` (PR 336). The member Production rule for
-  app.splitpost.ca still sends `camera=(), microphone=()`, which blocks Capture completely. When SP-PRODUCT-004 is
-  promoted, that one rule needs the same change, with founder approval, as part of the Production release.
-  The www.splitpost.ca rule stays as it is (the public site has no camera).
+- [x] **Camera permission header on Production.** app.splitpost.ca now sends `camera=(self), microphone=(self)` like
+  Staging and previews (founder approval for the combined 004A and 004B release, Dec 16, 2026); it reaches
+  Production only with the release merge. First party only: the Content Security Policy refuses every frame but
+  Cloudflare's check (no same-origin frame can load) and no page can be framed, so no frame can use the camera
+  (scripts/vercel-headers.test.mjs). The www.splitpost.ca rule stays blocked (the public site has no camera).
 - [ ] Section 3 passed on both an iPhone and an Android phone on Staging before that change is approved.
 
 ## What to send back
