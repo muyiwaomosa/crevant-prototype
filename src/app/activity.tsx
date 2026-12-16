@@ -145,7 +145,7 @@ const KIND: Record<ActivityItem['kind'], { icon: typeof Heart; text: string }> =
   comment: { icon: MessageCircle, text: 'commented on your post' },
   reply: { icon: Reply, text: 'replied to your comment' },
   mention: { icon: AtSign, text: 'mentioned you' },
-  take: { icon: MessageSquareQuote, text: 'added their take on your post' },
+  take: { icon: MessageSquareQuote, text: 'reacted to your post' },
   follow: { icon: UserPlus, text: 'started following you' },
   repost: { icon: Repeat2, text: 'reposted your post' },
 }
@@ -198,7 +198,7 @@ function Notifications() {
       {items === undefined && <Spinner label="Loading notifications…" />}
       {items === null && <EmptyState icon={<Bell className="h-7 w-7" />} title="No notifications" body="Notifications aren't available yet." />}
       {items && items.length === 0 && error === null && (
-        <EmptyState icon={<Bell className="h-7 w-7" />} title="Nothing new yet" body="When someone likes, comments on, reposts or takes on your posts, follows you or mentions you, you'll see it here." />
+        <EmptyState icon={<Bell className="h-7 w-7" />} title="Nothing new yet" body="When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here." />
       )}
       {items && items.length > 0 && !v2 && (
         <Card className="divide-y divide-hairline">
@@ -387,7 +387,7 @@ function Conversations() {
 
 const MINE: Record<MyActivityItem['kind'], { icon: typeof Heart; text: string }> = {
   comment: { icon: MessageCircle, text: 'You commented on' },
-  take: { icon: MessageSquareQuote, text: 'You added your take on' },
+  take: { icon: MessageSquareQuote, text: 'You reacted to' },
   repost: { icon: Repeat2, text: 'You reposted' },
   like: { icon: Heart, text: 'You liked' },
   save: { icon: Bookmark, text: 'You saved' },
@@ -427,7 +427,7 @@ function MyActivity() {
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
       {items === undefined && <Spinner label="Loading your activity…" />}
       {items !== undefined && (!items || items.length === 0) && error === null && (
-        <EmptyState icon={<Heart className="h-7 w-7" />} title="Nothing here yet" body="Your comments, takes, reposts, likes and saves will appear here." />
+        <EmptyState icon={<Heart className="h-7 w-7" />} title="Nothing here yet" body="Your comments, reactions, reposts, likes and saves will appear here." />
       )}
       {items && items.length > 0 && (
         <Card className="divide-y divide-hairline">

@@ -61,7 +61,7 @@ styling, or read by an app version without it, shows exactly as plain text does 
 ## Photo and video posts
 
 Edge to edge, with the byline, caption (up to three lines in lists) and menu on a dark gradient; white actions below
-and Add your take as a wide button wherever the repost menu would offer it. The post's own page keeps the full
+and React to this (formerly Add your take) as a wide button wherever the repost menu would offer it. The post's own page keeps the full
 caption. While a photo loads the frame stays dark so the white text still reads.
 
 ## Preserved

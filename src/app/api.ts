@@ -1123,7 +1123,7 @@ export type Features = {
   membershipInterest?: boolean
   repostMutes?: boolean
   /**
-   * SP-PRODUCT-003 v3.1 Package C (20270127100000; created off, absent means off): "Add your take" in the repost menu,
+   * SP-PRODUCT-003 v3.1 Package C (20270127100000; created off, absent means off): "React to this" (formerly "Add your take") in the repost menu,
    * Create with the original embedded, and the Takes list. Takes already made always show their original (or say it is
    * gone), whatever the switch says.
    */
@@ -1311,7 +1311,7 @@ export type SwitchFeature =
   | 'repost_mutes'
   /** SP-PRODUCT-003 v3.1 Package B (20270127000000): the founder's shadow engine (founder only; never member-facing). */
   | 'shadow_engine'
-  /** SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions ("Add your take"; created off). */
+  /** SP-PRODUCT-003 v3.1 Package C (20270127100000): reactions ("React to this", formerly "Add your take"; created off). */
   | 'reactions'
   /** SP-PRODUCT-003 v3.1 Package D (20270127200000): threaded conversations (created off). */
   | 'conversations'

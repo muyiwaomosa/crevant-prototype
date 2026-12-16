@@ -168,7 +168,7 @@ export function SequencePlayer({
   return (
     <section
       className="grid gap-2"
-      aria-label={`Take with the original by ${creditName}`}
+      aria-label={`Reaction with the original by ${creditName}`}
       data-testid="sequence-player"
       data-step={at < 0 ? 'ready' : step === null ? 'done' : step.kind === 'original' ? 'original' : piece!.placement}
     >
@@ -244,7 +244,7 @@ export function SequencePlayer({
           <div className="absolute inset-0 grid place-items-center bg-ink-900/40">
             <button type="button" onClick={start} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid={at < 0 ? 'sequence-play' : 'sequence-replay'}>
               {at < 0 ? <Play className="size-4" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
-              {at < 0 ? 'Play take' : 'Watch again'}
+              {at < 0 ? 'Play reaction' : 'Watch again'}
             </button>
           </div>
         )}

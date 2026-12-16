@@ -52,28 +52,29 @@ Do this on both phones. Start with camera and microphone permission reset for th
 8. Repeat steps 1, 2 and 4 from Add Your Take (front camera first). It behaves the same way.
 
 Optional, once `live_camera` is on Staging: turn `live_camera` off in Control (with a reason) and reload. There is no
-Camera button on Create Post and no recording on the take screen; Library still adds a photo or video. Turn it back on.
+Camera button on Create Post and no recording on the reaction screen; Library still adds a photo or video. Turn it back on.
 
-## 4. Add Your Take
+## 4. React to this
 
-1. As B, open A's video post and choose Add your take. The original is at the top, playable and credited to A, with
-   "Your take" below and a **Publish take** button.
+1. As B, open A's video post and choose **React to this** (a full-width button below Like, Comment, Repost and
+   Share). The original is at the top, playable and credited to A, with "Your reaction" below and a **Share reaction**
+   button.
 2. Camera opens with the **front** camera this time. Switching works both ways.
-3. Record a short video take while the original plays in a small window. Preview, retake once, use it, publish.
-4. The take appears in Home once, credited to A, and plays.
+3. Record a short video reaction while the original plays in a small window. Preview, retake once, use it, publish.
+4. The reaction appears in Home once, credited to A, and plays.
 
-## 5. Sequenced takes
+## 5. Sequenced reactions
 
-1. Add your take on A's video, choose the sequence option.
-2. Build one take with: a clip **before**, a line of text **after**, a clip **alongside** (picture in picture) and a
+1. Choose React to this on A's video, then **Sequenced reaction**.
+2. Build one reaction with: a clip **before**, a line of text **after**, a clip **alongside** (picture in picture) and a
    **pause** with a comment at a moment in the original. Record at least one clip with the camera and pick one from
    the library.
-3. Preview the whole take: it plays as one video; the original pauses at your moment, your comment plays, then the
+3. Preview the whole reaction: it plays as one video; the original pauses at your moment, your comment plays, then the
    original carries on from the same moment.
 4. Retake one clip, edit the text, move a piece, delete a piece. Preview again.
-5. Publish. In Home and on the post page the take plays smoothly from start to end, with sound on both clips and the
+5. Share it. In Home and on the post page the reaction plays smoothly from start to end, with sound on both clips and the
    original.
-6. As A, open the take: it plays the same way.
+6. As A, open the reaction: it plays the same way.
 
 ## 6. Creator styling (Aa)
 

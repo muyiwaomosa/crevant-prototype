@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// SP-PRODUCT-003 v3.1 Package C: reactions ("Add your take"). The switch (reactions) is off on Staging until the
+// SP-PRODUCT-003 v3.1 Package C: reactions ("React to this", formerly "Add your take"). The switch (reactions) is off on Staging until the
 // founder turns it on; takes already made always show their original, or say it is gone.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -86,7 +86,7 @@ describe('Package C: a take on a card', () => {
     show(api, <PostReactionLines post={post(T)} />)
     const embed = await screen.findByTestId('reaction-embed')
     expect(embed.getAttribute('data-state')).toBe('available')
-    expect(screen.getByTestId('reaction-attribution').textContent).toContain('A take on a post by Grace Ade')
+    expect(screen.getByTestId('reaction-attribution').textContent).toContain('A reaction to a post by Grace Ade')
     expect(screen.getByTestId('reaction-original').getAttribute('href')).toBe(`/app/post/${O}`)
     expect(screen.getByTestId('reaction-original').textContent).toContain('The original')
   })
@@ -108,7 +108,7 @@ describe('Package C: a take on a card', () => {
     const api = { features: features({ reactions: false, reactionsAvailable: true }), postReactions: vi.fn(async () => ({ [O]: info({ takes: 2 }) })) }
     show(api, <PostReactionLines post={post(O)} />)
     const link = await screen.findByTestId('post-takes-link')
-    expect(link.textContent).toBe('2 takes')
+    expect(link.textContent).toBe('2 reactions')
     expect(link.getAttribute('href')).toBe(`/app/post/${O}/takes`)
   })
 
@@ -130,7 +130,7 @@ describe('Package C: the repost menu', () => {
     repost: vi.fn(async () => undefined),
   })
 
-  it('with reactions on and a take allowed: Repost and Add your take', async () => {
+  it('with reactions on and a take allowed: Repost and React to this', async () => {
     const api = server(true, true)
     show(api, <RepostButton post={post(O)} />)
     await waitFor(() => expect(api.postReactions).toHaveBeenCalled())
@@ -138,11 +138,12 @@ describe('Package C: the repost menu', () => {
     await waitFor(() => expect(button.getAttribute('aria-haspopup')).toBe('menu'))
     fireEvent.click(button)
     expect(screen.getByTestId('repost-menu-take').getAttribute('href')).toBe(`/app/new?take=${O}`)
+    expect(screen.getByRole('menuitem', { name: 'React to this' })).toBe(screen.getByTestId('repost-menu-take'))
     expect(screen.getByTestId('repost-menu-repost').textContent).toContain('Repost')
     expect(api.repost).not.toHaveBeenCalled()
   })
 
-  it('SP-PRODUCT-004: one failed read of take availability does not hide Add your take until the page is reopened', async () => {
+  it('SP-PRODUCT-004: one failed read of take availability does not hide React to this until the page is reopened', async () => {
     const api = server(true, true)
     let fail = true
     const ok = api.postReactions

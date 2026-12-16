@@ -12,7 +12,7 @@ import { TakeCommentLine } from './conversations'
 import { SequencedTake, useTakePieces } from './takeSequenceView'
 
 /**
- * SP-PRODUCT-003 v3.1 Package C: reactions ("Add your take"). A take is the member's own post with the post it reacts
+ * SP-PRODUCT-003 v3.1 Package C: reactions ("React to this", formerly "Add your take"). A take is the member's own post with the post it reacts
  * to embedded by reference: nothing of the original is copied, and it shows only while the original is live and
  * visible. Adding a take needs the switch (reactions); takes already made always show their original, or say it is
  * gone, whatever the switch says. Reactions earn nothing in the live economy.
@@ -43,7 +43,7 @@ function reactionStore(api: ReturnType<typeof useAppApi>): Store {
   const queue = new Set<string>()
   const listeners = new Set<() => void>()
   // SP-PRODUCT-004: a failed read is tried again a few times (1.5, 4 and 10 seconds later), so one dropped request
-  // no longer hides Add your take until the screen is reopened.
+  // no longer hides React to this until the screen is reopened.
   const failures = new Map<string, number>()
   let timer: ReturnType<typeof setTimeout> | null = null
   const store: Store = {
@@ -186,7 +186,7 @@ export function PostReactionLines({ post }: { post: Post }) {
           <TakeCommentLine postId={post.id} />
           {r.originalCreator && (
             <p className="flex flex-wrap items-center gap-1 text-meta text-sp-muted" data-testid="reaction-attribution">
-              <MessageSquareQuote className="size-4" aria-hidden="true" /> A take on a post by <MemberLink member={r.originalCreator} />
+              <MessageSquareQuote className="size-4" aria-hidden="true" /> A reaction to a post by <MemberLink member={r.originalCreator} />
             </p>
           )}
           {pieces && pieces.length > 0 ? (
@@ -203,7 +203,7 @@ export function PostReactionLines({ post }: { post: Post }) {
       {info.takes > 0 && (
         <p className="mt-2 text-meta">
           <Link to={takesPath(post.id)} className="font-semibold text-brand-700 hover:underline" data-testid="post-takes-link">
-            {info.takes === 1 ? '1 take' : `${info.takes} takes`}
+            {info.takes === 1 ? '1 reaction' : `${info.takes} reactions`}
           </Link>
         </p>
       )}
@@ -229,7 +229,7 @@ export function useTakeOriginal(): { id: string | null; original: ReactionOrigin
         const allowed = info[id]?.takeAllowed === true
         setState({
           original: { id: p.id, author: p.author, body: p.body, createdAt: p.createdAt, media: p.media ?? null },
-          refusal: allowed ? null : p.isMine ? "You can't add a take on your own post." : "You can't add your take on this post.",
+          refusal: allowed ? null : p.isMine ? "You can't react to your own post." : "You can't react to this post.",
           loading: false,
         })
       },
@@ -282,9 +282,9 @@ export function ReactionSettingPanel() {
   return (
     <section className="mb-6 grid gap-2" aria-labelledby="reaction-setting-title" data-testid="reaction-setting">
       <h2 id="reaction-setting-title" className="font-display text-subhead font-extrabold text-ink-900">
-        Takes on your posts
+        Reactions to your posts
       </h2>
-      <p className="text-meta text-ink-700">Who can share your posts with their own take added. Takes already shared stay, and you're always credited as the original creator.</p>
+      <p className="text-meta text-ink-700">Who can share your posts with their own reaction added. Reactions already shared stay, and you're always credited as the original creator.</p>
       <div role="radiogroup" aria-labelledby="reaction-setting-title" className="grid gap-1.5">
         {SETTING_OPTIONS.map((o) => (
           <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-ink-200 px-4 text-body" data-testid={`reaction-setting-${o.value}`}>

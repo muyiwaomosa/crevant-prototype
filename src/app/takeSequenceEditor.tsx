@@ -27,7 +27,7 @@ type Draft = { key: string; placement: Placement; atMs?: number; text?: string; 
 const PLACEMENT_NAME: Record<Placement, string> = { before: 'intro', after: 'closing', alongside: 'picture in picture', pause: 'pause comment' }
 const PROBLEM_TEXT: Record<SequenceProblem, string> = {
   empty: 'Add at least one piece.',
-  too_many: `A take has up to ${MAX_PIECES} pieces.`,
+  too_many: `A reaction has up to ${MAX_PIECES} pieces.`,
   needs_one_kind: 'Each piece is a clip or a line of text.',
   text_too_long: `Keep each line to ${MAX_TEXT} characters.`,
   point_needed: 'Choose a moment in the original.',
@@ -419,7 +419,7 @@ export function TakeSequenceEditor({
 
       <div>
         <label htmlFor={captionId} className="text-meta font-semibold text-ink-700">
-          What's your take about?
+          What's your reaction about?
         </label>
         <textarea
           id={captionId}
@@ -454,7 +454,7 @@ export function TakeSequenceEditor({
       )}
       {phase.kind === 'posting' && (
         <p role="status" className="text-meta text-ink-700" data-testid="seq-status">
-          Publishing your take…
+          Sharing your reaction…
         </p>
       )}
       {phase.kind === 'failed' && (
@@ -465,7 +465,7 @@ export function TakeSequenceEditor({
 
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || pieces.length === 0 || problems.length > 0} onClick={() => setPreview(true)} className={clsx(buttonClass('secondary', 'sm'), 'h-11')} data-testid="seq-preview-open">
-          <Eye className="size-4" aria-hidden="true" /> Preview the whole take
+          <Eye className="size-4" aria-hidden="true" /> Preview the whole reaction
         </button>
         <button
           type="button"
@@ -474,7 +474,7 @@ export function TakeSequenceEditor({
           className={clsx(buttonClass('primary', 'sm'), 'ml-auto h-11 px-5')}
           data-testid="seq-publish"
         >
-          {busy ? 'Publishing…' : phase.kind === 'failed' ? 'Try again' : 'Publish take'}
+          {busy ? 'Publishing…' : phase.kind === 'failed' ? 'Try again' : 'Share reaction'}
         </button>
       </div>
       <p className="text-caption text-sp-muted">
