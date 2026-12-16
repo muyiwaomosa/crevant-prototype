@@ -308,16 +308,19 @@ const LOADING = '…'
 /** One prominent figure: its label (with an optional definition behind an info icon), the value, one short line. */
 function Metric({ label, value, line, info, testId, missing = NOT_MEASURED }: { label: string; value: string | null | undefined; line?: ReactNode; info?: string; testId: string; missing?: string }) {
   return (
-    <div className="grid content-start gap-1 rounded-[18px] border border-hairline bg-card px-3.5 py-3" data-testid={testId}>
-      <dt className="flex items-start justify-between gap-2 text-meta font-semibold text-ink-700">
-        <span>{label}</span>
+    <div className="relative grid content-start gap-1 rounded-[18px] border border-hairline bg-card px-3.5 py-3" data-testid={testId}>
+      {/* The definition opens INSIDE the card, in its flow and at its width: never wider than the card, never past the
+          screen, never clipped by the swipe track (overflow-x-auto clips vertically too). The icon keeps its place at
+          the top right of the card, so the closed card is laid out exactly as before. */}
+      <dt className={clsx('grid text-meta font-semibold text-ink-700', info && 'min-h-6')}>
+        <span className={clsx(info && 'pr-8')}>{label}</span>
         {info && (
-          <details className="group relative" data-testid="metric-info">
-            <summary className="grid size-6 cursor-pointer list-none place-items-center rounded-full text-ink-400 hover:text-ink-700 [&::-webkit-details-marker]:hidden">
+          <details className="group" data-testid="metric-info">
+            <summary className="absolute right-3.5 top-3 grid size-6 cursor-pointer list-none place-items-center rounded-full text-ink-400 hover:text-ink-700 [&::-webkit-details-marker]:hidden">
               <Info className="size-4" aria-hidden="true" />
               <span className="sr-only">About {label.toLowerCase()}</span>
             </summary>
-            <p className="absolute right-0 z-10 mt-1 w-56 rounded-[12px] bg-surface-toast px-3 py-2 text-caption font-normal text-on-header shadow-lg">{info}</p>
+            <p className="mt-1 rounded-[12px] bg-surface-inverse px-3 py-2 text-caption font-normal text-on-header shadow-lg">{info}</p>
           </details>
         )}
       </dt>
