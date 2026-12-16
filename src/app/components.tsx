@@ -299,7 +299,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   ) : (
     <InlineComments post={post} id={commentsId} onCount={setComments} />
   )
-  const immersive = v2 && linkToPost && post.media?.kind === 'photo' && !officialWelcome && !editing
+  // SP-PRODUCT-004A: video posts are immersive too (the same dark media ground, byline and actions in white).
+  const immersive = v2 && linkToPost && (post.media?.kind === 'photo' || post.media?.kind === 'video') && !officialWelcome && !editing
   // VISUAL-BASELINE.md: a text post in a list is set by its length and first line break (textPostFormat.ts).
   const editorial = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
   // Follow the server's values when they change (a refreshed feed), but never
@@ -444,7 +445,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     const headlineAt = f.kind === 'headline' ? body.indexOf(f.headline) + f.headline.length : 0
     return (
       <div
-        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-sp-secondary-tint' : 'bg-card')}
+        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-surface-tint' : 'bg-card')}
         data-testid="post-editorial"
         data-format={f.kind}
         data-surface={cs ? cs.background : undefined}
@@ -522,11 +523,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <SaveButton post={post} />
           </footer>
           {takeAllowed && (
-            <Link
-              to={takePath(post.id)}
-              className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-brand-600 bg-card/60 text-subhead font-bold text-brand-600 transition-colors hover:bg-brand-50"
-              data-testid="add-take"
-            >
+            <Link to={takePath(post.id)} className={clsx(reactToThisClass(), 'mt-2')} data-testid="add-take">
               <Plus className="size-5" aria-hidden="true" /> React to this
             </Link>
           )}
@@ -546,52 +543,64 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   }
 
   if (immersive) {
+    const video = post.media?.kind === 'video'
+    const byline = (
+      <>
+        <header className="flex min-w-0 items-center gap-2.5">
+          <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'surface'} />
+          <div className="min-w-0">
+            <p className="flex min-w-0 items-center gap-1.5 text-subhead font-extrabold leading-tight text-on-media [&_a]:text-on-media">
+              <MemberLink member={post.author} />
+              {post.authorInMyClique && (
+                <Chip tone="clique" className="h-5 px-1.5">
+                  Clique
+                </Chip>
+              )}
+            </p>
+            <p className="truncate text-meta leading-normal text-on-media-secondary [&_a]:text-on-media-secondary">
+              {profilePath(post.author) && (
+                <>
+                  <MemberUsername member={post.author} /> ·{' '}
+                </>
+              )}
+              <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+                <When iso={post.createdAt} />
+              </Link>
+            </p>
+          </div>
+          <div className="pointer-events-auto ml-auto self-start" data-testid="immersive-menu">
+            {menus('above')}
+          </div>
+        </header>
+        {body !== '' && (
+          <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-display text-title font-extrabold leading-[1.25] tracking-[-0.01em] text-on-media [&_a]:text-on-media [&_a]:underline" data-testid="post-caption">
+            <LinkedText text={body} />
+          </p>
+        )}
+      </>
+    )
     return (
-      <div className="-mx-3 overflow-hidden bg-ink-900 text-paper shadow-card sm:mx-0 sm:rounded-card" data-testid="post-immersive">
-        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="immersive">
+      <div className="-mx-3 overflow-hidden bg-surface-media text-on-media shadow-card sm:mx-0 sm:rounded-card" data-testid="post-immersive">
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="immersive" data-media={video ? 'video' : 'photo'}>
           {(repostLine || post.suggestion) && (
             <div className="px-4 pt-3" data-testid="immersive-context">
               {repostLine}
               {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
             </div>
           )}
-          <div className="relative">
-            <PostPhoto post={post} bleed />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3.5 [&_a]:pointer-events-auto">
-              <header className="flex min-w-0 items-center gap-2.5">
-                <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'surface'} />
-                <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-1.5 text-subhead font-extrabold leading-tight [&_a]:text-paper">
-                    <MemberLink member={post.author} />
-                    {post.authorInMyClique && (
-                      <Chip tone="clique" className="h-5 px-1.5">
-                        Clique
-                      </Chip>
-                    )}
-                  </p>
-                  <p className="truncate text-meta leading-normal text-white/85 [&_a]:text-white/85">
-                    {profilePath(post.author) && (
-                      <>
-                        <MemberUsername member={post.author} /> ·{' '}
-                      </>
-                    )}
-                    <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
-                      <When iso={post.createdAt} />
-                    </Link>
-                  </p>
-                </div>
-                <div className="pointer-events-auto ml-auto self-start" data-testid="immersive-menu">
-                  {menus('above')}
-                </div>
-              </header>
-              {body !== '' && (
-                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-display text-title font-extrabold leading-[1.25] tracking-[-0.01em] text-paper [&_a]:text-paper [&_a]:underline" data-testid="post-caption">
-                  <LinkedText text={body} />
-                </p>
-              )}
+          {video ? (
+            // The player keeps its own controls, so the byline and caption sit just below it on the same media ground.
+            <>
+              <PostVideo post={post} bleed />
+              <div className="px-4 pt-3">{byline}</div>
+            </>
+          ) : (
+            <div className="relative">
+              <PostPhoto post={post} bleed />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0" data-testid="immersive-gradient" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3.5 [&_a]:pointer-events-auto">{byline}</div>
             </div>
-          </div>
+          )}
           <div className="px-2 pb-3 pt-1">
             <footer className="flex items-center justify-between gap-0.5" data-testid="post-actions">
               {likeButton}
@@ -601,16 +610,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <SaveButton post={post} />
             </footer>
             {takeAllowed && (
-              <Link
-                to={takePath(post.id)}
-                className="mx-2 mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-white/90 text-subhead font-bold text-paper transition-colors hover:bg-white/10 focus-visible:outline-white"
-                data-testid="add-take"
-              >
+              <Link to={takePath(post.id)} className={clsx(reactToThisClass(true), 'mx-2 mt-2')} data-testid="add-take">
                 <Plus className="size-5" aria-hidden="true" /> React to this
               </Link>
             )}
           </div>
-          <div className="space-y-2 bg-card px-4 py-3 text-ink-900 empty:hidden" data-testid="immersive-below">
+          <div className="space-y-2 px-4 pb-3 empty:hidden" data-testid="immersive-below">
             {tags.length > 0 && <PostTags tags={tags} />}
             <LoyaltyCardLine post={post} />
             <PostReactionLines post={post} />
@@ -704,7 +709,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               </>
             ) : (
               !editing && (
-                <div className="mt-3 flex flex-col gap-3 rounded-media border border-card-edge bg-paper px-3.5 pb-3 pt-3.5" data-testid="post-text-panel">
+                <div className="mt-3 flex flex-col gap-3 rounded-media border border-card-edge bg-surface-inset px-3.5 pb-3 pt-3.5" data-testid="post-text-panel">
                   {body !== '' && (
                     <p className="whitespace-pre-wrap break-words text-subhead leading-normal text-pretty text-sp-ink" data-testid="post-caption">
                       <LinkedText text={body} />
@@ -811,7 +816,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         {/* SP-PRODUCT-004A: React to this, a full-width action of its own below the row (never one of Like, Comment,
             Repost or Share), on the same terms as the repost menu's item. */}
         {takeAllowed && (
-          <Link to={takePath(post.id)} className={clsx(buttonClass('tint', 'lg'), 'mb-2 mt-1 w-full font-bold')} data-testid="add-take">
+          <Link to={takePath(post.id)} className={clsx(reactToThisClass(), 'mb-2 mt-1')} data-testid="add-take">
             <Plus className="size-5" aria-hidden="true" /> React to this
           </Link>
         )}
@@ -824,6 +829,17 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       </article>
     </Card>
   )
+}
+
+/**
+ * SP-PRODUCT-004A: React to this, one look on every card. On text and standard cards a full-width cobalt fill with
+ * white text (and the lifted cobalt edge, which keeps 3:1 against navy in dark); on immersive photo and video cards
+ * white-outlined on the media ground.
+ */
+export function reactToThisClass(onMedia = false): string {
+  return onMedia
+    ? 'flex h-12 items-center justify-center gap-2 rounded-full border-2 border-on-media bg-on-media/5 text-subhead font-bold text-on-media transition-colors hover:bg-on-media/10 focus-visible:outline-on-media'
+    : 'flex h-12 w-full items-center justify-center gap-2 rounded-full border border-accent-edge bg-accent text-subhead font-bold text-on-accent transition-colors hover:bg-brand-500'
 }
 
 /**
@@ -982,7 +998,7 @@ export function OverflowMenu({
         <div
           onClick={closeOnSelect ? (e) => void ((e.target as HTMLElement).closest('button') && setOpen(false)) : undefined}
           className={clsx(
-            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-card p-1.5 text-left shadow-sheet ring-1 ring-hairline motion-safe:animate-fade',
+            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-surface-elevated p-1.5 text-left shadow-sheet ring-1 ring-border motion-safe:animate-fade',
             placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
           )}
         >
@@ -1282,7 +1298,7 @@ export function RelationshipButtons({
             <Check className="h-4 w-4" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
           </button>
         ) : (
-          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
+          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'))
         )}
         <p className="sr-only" aria-live="polite" data-testid="relationship-notice">
           {notice}
@@ -1332,8 +1348,8 @@ export function RelationshipButtons({
             !prompt &&
             addToClique(
               cliqueTone === 'seafoam'
-                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-brand-600 hover:bg-sp-secondary hover:brightness-95')
-                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'),
+                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-accent hover:bg-sp-secondary hover:brightness-95')
+                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'),
             )
           ))}
         {busy && (

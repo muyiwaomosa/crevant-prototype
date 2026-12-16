@@ -98,6 +98,8 @@
   --shadow-card: 0 1px 2px rgb(23 47 112 / 0.06), 0 8px 24px -16px rgb(23 47 112 / 0.25);
   --shadow-sheet: 0 -8px 40px -12px rgb(23 47 112 / 0.28), 0 1px 2px rgb(23 47 112 / 0.08);
   --shadow-nav: 0 10px 30px -18px rgb(23 47 112 / 0.5);
+  /* SP-PRODUCT-004A: the toast's lift (none in the classic look). */
+  --shadow-toast: 0 0 #0000;
 
   --animate-pop: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
   --animate-rise: rise 320ms ease-out;
@@ -156,6 +158,46 @@
   --color-sp-muted-on-dark: #d3def3;
   /* The inactive pagination dots on cobalt (the welcome screens). */
   --color-sp-pagination: #7188c5;
+}
+
+/*
+ * SP-PRODUCT-004A: the semantic colour tokens (one system for light and dark). Components that draw a surface, its
+ * text or an accent by role use these (bg-surface-card, text-text-secondary, bg-accent ...). Without design_v2 they
+ * are the classic palette above, so nothing changes; designV2.css sets their light values and designV2Dark.css their
+ * dark values, and the classic palette is in turn mapped onto them in dark. Names follow the approved mockup.
+ */
+@theme {
+  --color-surface-page: var(--color-paper);
+  --color-surface-card: var(--color-card);
+  --color-surface-elevated: var(--color-card);
+  /* A panel set into a card (the text panel), and the soft tinted text card: card surface in dark. */
+  --color-surface-inset: var(--color-paper);
+  --color-surface-tint: var(--color-sp-secondary-tint);
+  --color-surface-toast: var(--color-ink-900);
+  /* The toast's text, its seafoam icon and action, and its warning colour (the classic look keeps paper text on ink). */
+  --color-toast-text: var(--color-paper);
+  --color-toast-accent: var(--color-sp-secondary);
+  --color-toast-warn: var(--color-spark-300);
+  --color-surface-media: var(--color-ink-900);
+  --color-surface-header: var(--color-brand-600);
+  /* The header's bottom edge: invisible in light (the band's own colour), the slate edge in dark. */
+  --color-header-edge: var(--color-surface-header);
+  --color-text-primary: var(--color-ink-900);
+  --color-text-secondary: var(--color-muted);
+  --color-on-header: var(--color-paper);
+  --color-border: var(--color-hairline);
+  --color-accent: var(--color-brand-600);
+  --color-accent-edge: var(--color-brand-600);
+  --color-on-accent: #ffffff;
+  --color-accent-2: var(--color-sp-secondary);
+  --color-accent-2-text: var(--color-sp-secondary-text);
+  --color-on-accent-2: var(--color-ink-900);
+  --color-chip-bg: var(--color-sp-secondary-tint);
+  --color-nav-active-bg: var(--color-brand-50);
+  --color-nav-active-fg: var(--color-brand-600);
+  --color-on-media: #ffffff;
+  --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  --color-scrim: rgb(15 23 42 / 0.6);
 }
 
 @keyframes publish-travel {

@@ -172,7 +172,7 @@ export function SequencePlayer({
       data-testid="sequence-player"
       data-step={at < 0 ? 'ready' : step === null ? 'done' : step.kind === 'original' ? 'original' : piece!.placement}
     >
-      <div className="relative aspect-[4/5] max-h-[70vh] w-full overflow-hidden rounded-media bg-ink-900">
+      <div className="relative aspect-[4/5] max-h-[70vh] w-full overflow-hidden rounded-media bg-surface-media">
         {original.kind === 'video' ? (
           <video
             ref={origRef}
@@ -202,7 +202,7 @@ export function SequencePlayer({
               playsInline
               onEnded={next}
               className={clsx(
-                framed ? 'absolute bottom-3 right-3 w-[62%] rounded-xl border-2 border-paper shadow-lg' : 'absolute inset-0 h-full w-full object-cover',
+                framed ? 'absolute bottom-3 right-3 w-[62%] rounded-xl border-2 border-on-media shadow-lg' : 'absolute inset-0 h-full w-full object-cover',
               )}
               data-testid="sequence-piece-clip"
             />
@@ -210,7 +210,7 @@ export function SequencePlayer({
             <div
               key={at}
               className={clsx(
-                framed ? 'absolute inset-x-3 bottom-3 rounded-xl bg-ink-900/85 p-3 text-paper' : 'absolute inset-0 grid place-items-center bg-brand-900 p-6 text-center text-paper',
+                framed ? 'absolute inset-x-3 bottom-3 rounded-xl bg-surface-media/85 p-3 text-on-media' : 'absolute inset-0 grid place-items-center bg-brand-900 p-6 text-center text-paper',
               )}
               data-testid="sequence-piece-text"
             >
@@ -226,22 +226,22 @@ export function SequencePlayer({
               autoPlay
               playsInline
               onEnded={() => setSide(null)}
-              className="absolute bottom-3 left-3 w-[36%] rounded-xl border-2 border-paper shadow-lg"
+              className="absolute bottom-3 left-3 w-[36%] rounded-xl border-2 border-on-media shadow-lg"
               data-testid="sequence-alongside"
             />
           ) : (
-            <p className="absolute inset-x-3 bottom-3 rounded-xl bg-ink-900/85 p-3 text-body font-semibold text-paper" data-testid="sequence-alongside">
+            <p className="absolute inset-x-3 bottom-3 rounded-xl bg-surface-media/85 p-3 text-body font-semibold text-on-media" data-testid="sequence-alongside">
               {sidePiece.text}
             </p>
           )
         )}
         {label && (
-          <p className="absolute left-2 top-2 rounded-full bg-ink-900/70 px-2.5 py-1 text-caption font-semibold text-paper" aria-live="polite" data-testid="sequence-label">
+          <p className="absolute left-2 top-2 rounded-full bg-scrim px-2.5 py-1 text-caption font-semibold text-on-media" aria-live="polite" data-testid="sequence-label">
             {label}
           </p>
         )}
         {(at < 0 || step === null) && (
-          <div className="absolute inset-0 grid place-items-center bg-ink-900/40">
+          <div className="absolute inset-0 grid place-items-center bg-surface-media/40">
             <button type="button" onClick={start} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid={at < 0 ? 'sequence-play' : 'sequence-replay'}>
               {at < 0 ? <Play className="size-4" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
               {at < 0 ? 'Play reaction' : 'Watch again'}

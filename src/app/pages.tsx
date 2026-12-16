@@ -520,7 +520,7 @@ function CliqueRow() {
                   <span
                     aria-hidden="true"
                     data-testid="unseen-badge"
-                    className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-sp-secondary px-1 text-caption font-bold leading-none text-sp-ink ring-2 ring-card"
+                    className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-sp-secondary px-1 text-caption font-bold leading-none text-on-accent-2 ring-2 ring-card"
                   >
                     {unseenBadge(c.unseenCount)}
                   </span>
@@ -1492,12 +1492,12 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
         aria-expanded={open}
         aria-label={`More options for ${member.displayName}`}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-ink-800 shadow-sm hover:bg-white"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-on-media/90 text-on-accent-2 shadow-sm hover:bg-on-media"
       >
         <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-white p-2 text-left shadow-lg ring-1 ring-ink-100" data-testid="profile-more">
+        <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-surface-elevated p-2 text-left shadow-lg ring-1 ring-border" data-testid="profile-more">
           {/* Support Intent (non-binding) moved here from the action row, which holds Follow, Join Clique and Share only (directive D). */}
           <SupportButton creator={member} size="sm" />
           {/* SP-PRODUCT-003 v3.1 Package A: Mute reposts, while repost_mutes is on. */}
