@@ -102,4 +102,4 @@ December 10, 2026, on the integrated branch with every gap fix and the taxonomy 
 | Type check, RPC Production compatibility | clean |
 | Guarded rollbacks of all six migrations, newest first | all pass |
 
-Browser journeys and visual comparison run in CI and on hosted Staging (steps 1 and 8); the local container cannot pull those images.
+Browser journeys and visual comparison run in CI and on hosted Staging (steps 1 and 8); the local container cannot pull those images. Their results, and the founder's review instructions, are in [12-FOUNDER-ACCEPTANCE-PACK.md](12-FOUNDER-ACCEPTANCE-PACK.md).

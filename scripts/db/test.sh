@@ -169,6 +169,9 @@ scripts/db/staging-config-test.sh
 # The SP-UX-002 v1.3 Staging founder files (docs/sp-ux-002/v1.3/staging): activation, review seed and its removal on a
 # staging-shaped database of their own, test accounts only, genuine members unchanged.
 scripts/db/staging-v13-founder-test.sh
+# The SP-UX-002 v1.3 member Production founder file for Groups A and B (docs/sp-ux-002/v1.3/production) on a
+# database of the member subset only (Group D migrations held): refusals, tx-0.3, two Home jobs, seven switches, nothing else.
+scripts/db/production-v13-founder-test.sh
 # The staging loyalty scripts (activate, verify, trace, acceptance) on a staging-shaped database of their own:
 # the acceptance passes with and without policy requirements, leaves nothing behind, and refuses member Production.
 scripts/db/staging-loyalty-acceptance-test.sh
