@@ -2,8 +2,10 @@
 -- "enabled by default on Staging only and disabled where unavailable", proposed in
 -- docs/sp-product-004/TAKES-MODERATION.md (section 2). Held from member Production until a separate release approval.
 --
---   1. live_camera: created ON, so nothing being tested on Staging changes. It is the one SP-PRODUCT-004 switch
---      created on, by the founder's decision. Changed only by the founder in Operational switches, with a reason.
+--   1. live_camera: created OFF, like every other SP-PRODUCT-004 switch, so applying this migration anywhere (member
+--      Production included) can never turn the camera on by itself. (It was first created on for Staging, where it was
+--      applied on Dec 15, 2026 and stays as set; SP-PRODUCT-004A split release, Dec 15, 2026: the camera is held for
+--      004B.) Changed only by the founder in Operational switches, with a reason.
 --   2. public.app_features: names it, keeping every switch it named before.
 --
 -- The app reads it as: on, Camera opens the live viewfinder on Create Post and on the take screen (as since PR 318);
@@ -36,7 +38,7 @@ begin
   execute pg_catalog.format('alter table ops.feature_switches add constraint feature_switches_feature_check check (feature in (%s))',
                             (select pg_catalog.string_agg(pg_catalog.quote_literal(l.x), ', ' order by l.o) from unnest(v_list) with ordinality as l(x, o)));
 end $$;
-insert into ops.feature_switches (feature, enabled) values ('live_camera', true) on conflict (feature) do nothing;
+insert into ops.feature_switches (feature, enabled) values ('live_camera', false) on conflict (feature) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 2. The app's switch list.
