@@ -30,7 +30,7 @@ import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
 import { topicIcon } from './topicIcons'
 import { takePath, usePostReaction, useReactionsOn } from './reactions'
-import { ReactionChooser, reactionWays } from './reactionChooser'
+import { reactionWays, useOpenReaction } from './reactionChooser'
 import { useVideoStatus } from './video'
 
 const menuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
@@ -907,7 +907,7 @@ export function RepostButton({ post }: { post: Post }) {
   // SP-PRODUCT-004B (take_v2): React to this in the menu opens the same three choices as the card's button.
   const takeFeatures = useFeaturesState()
   const videosOpen = useVideoStatus()?.enabled === true
-  const [chooser, setChooser] = useState(false)
+  const openReaction = useOpenReaction()
   // SP-PRODUCT-004: removing a repost is confirmed in view; reposting (and Undo in its toast) stays one tap.
   const [confirmUnrepost, setConfirmUnrepost] = useState(false)
   const request = (to: boolean) => (to ? void toggle(true) : setConfirmUnrepost(true))
@@ -989,10 +989,9 @@ export function RepostButton({ post }: { post: Post }) {
               <button
                 type="button"
                 role="menuitem"
-                aria-haspopup="dialog"
                 onClick={() => {
                   setMenu(false)
-                  setChooser(true)
+                  openReaction(post.id, reactionWays(takeFeatures, videosOpen))
                 }}
                 className={menuItemClass}
                 data-testid="repost-menu-take"
@@ -1006,14 +1005,6 @@ export function RepostButton({ post }: { post: Post }) {
             )}
           </span>
         )}
-        <ReactionChooser
-          open={chooser}
-          onClose={() => setChooser(false)}
-          postId={post.id}
-          authorName={post.author.displayName}
-          media={post.media}
-          ways={reactionWays(takeFeatures, videosOpen)}
-        />
         {unrepostSheet}
         {error !== null && (
           <span className="sr-only" role="alert">

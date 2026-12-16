@@ -172,7 +172,7 @@ does not exist yet; it is never counted as passed.
 
 | Switch | Needs on as well | Notes |
 | --- | --- | --- |
-| `take_v2` | `reactions` | The take screen itself. 004B: also the React to this sheet (Record, Upload, Write), the new reaction screens and the synced player in Home; off, React to this is today's link and the 004A screen |
+| `take_v2` | `reactions` | The take screen itself. 004B: also React to this straight into the reaction screen (Record, Upload, Write switched inside it), the new reaction screens and the synced player in Home; off, React to this is today's link and the 004A screen |
 | `take_capture` | `reactions`, `live_camera`; photos open for photo takes; `video_posts` (video storage cap set) for video takes | Recording on the take screen. 004B: Record a reaction needs it with `take_v2` and `live_camera` (no Record choice otherwise) |
 | `take_sequencing` | `reactions`, `video_posts`, `video_playback` | Publishing refuses without it; clip links need `video_playback`; recording clips also needs `live_camera` (files and text work without it). 004B: pausing and joining segments, the original in sync, upload alignment and "Show at"; off, one recording or upload as an ordinary video reaction |
 | `creator_styling` | `design_v2`, `composer_v2` | The Aa panel lives in the simplified composer; styles show only with `design_v2` |

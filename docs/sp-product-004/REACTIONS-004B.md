@@ -17,8 +17,8 @@ reaction per member per post rule, the creator's reaction setting and "a reactio
 
 | Concept | Built as | Where |
 | --- | --- | --- |
-| 1. React to this | Unchanged look (004A). With `take_v2` on it is a button named "React to this, <name>'s video" that opens the sheet; the repost menu's React to this opens the same sheet | `reactionChooser.tsx` (`ReactToThis`), `components.tsx`, `content.tsx` |
-| 2. Bottom sheet | "React to <first name>'s video/photo/post", the credit line, three 76 px rows (Record first and outlined, Upload, Write; each button's name includes its description), Cancel. Focus starts on the first row; Back/Escape, swipe down and Cancel close it. A way whose switches are off is not offered | `reactionChooser.tsx` (`ReactionChooser`) |
+| 1. React to this | Unchanged look (004A). With `take_v2` on it is a button named "React to this, <name>'s video" that opens the reaction screen straight away (founder decision, Dec 16: the chooser sheet is removed): Record where it is open (the camera permission is asked in that same tap), otherwise Upload, otherwise Write. The repost menu's React to this does the same | `reactionChooser.tsx` (`ReactToThis`, `useOpenReaction`), `components.tsx`, `content.tsx` |
+| 2. Record, Upload, Write | Three compact options in one rounded row (no cards, descriptions or borders), the current one marked (`aria-current`), 44 px each, in a group named "Ways to react". Over the camera they sit under the record button until recording starts (the button then needs no word under it) and go while recording, paused or back from the preview, so nothing recorded is lost by switching; on Upload and Write they sit under the heading. Only open ways are offered (no Record without `take_capture` and `live_camera`, no Upload without video posts); with one way, the row is not shown | `reactionChooser.tsx` (`ReactionModes`), `reactionRecorder.tsx`, `reactionFlow.tsx` |
 | 3. Record, layout A | Full-screen camera (front first), the original as a draggable picture in picture with its own play and pause, one 88 px button (Start, Pause, Resume; Stop without `take_sequencing`), close; Ready / Recording (red pill with the time, ring to 5:00) / Paused ("Carry on and it joins this same reaction", Resume, Done, Undo last segment). Close after recording asks "Discard this reaction?" | `reactionRecorder.tsx` (`RecordReaction`) |
 | 3. Camera access is off | A light screen: the right heading (camera off, microphone off, camera in use, unavailable), the steps for the member's own phone as a numbered list with the other phone a tab away, Try again, Upload instead, Write instead | `reactionRecorder.tsx` (`CameraHelp`), reusing `enableSteps` and the camera checks of `liveCamera.tsx` |
 | 4. Preview | Full screen, no scrolling (down to 360 x 640): the same player as Home, taking the room the controls leave: the clips on one timeline (joins don't show), the original in its corner playing, pausing and jumping exactly as recorded; a slider announcing "12 seconds of 27 seconds"; Caption; Share reaction (the only filled button); Retake ("Start over? Your recording will be removed"); Discard (confirmed); Back to the paused camera, recording kept | `reactionFlow.tsx` (`RecordPreview`), `reactionPlayer.tsx` (`ReactionPlayer`) |
@@ -93,7 +93,7 @@ who can't drag.
 
 | What | Needs |
 | --- | --- |
-| The sheet, the new screens, the new player in Home | `take_v2` (with `reactions`) |
+| React to this straight into the reaction screen, the new screens, the new player in Home | `take_v2` (with `reactions`) |
 | Record a reaction | `take_v2`, `take_capture`, `live_camera`, video posts open |
 | Upload a reaction | `take_v2`, video posts open |
 | Pause and join segments; the original in sync; upload alignment; "Show at" | `take_sequencing` (with `video_posts`, `video_playback`) |

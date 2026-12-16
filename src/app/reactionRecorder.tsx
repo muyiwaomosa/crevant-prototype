@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Move, Pause, Play, RefreshCw, Undo2, Upload, PenLine, X, Headphones, Link2 } from 'lucide-react'
 import { buttonClass } from '../components/ui'
@@ -68,7 +68,7 @@ function stopAll(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop())
 }
 
-// The camera request made in the chooser's tap, picked up by the record screen as it opens.
+// The camera request made in React to this's own tap, picked up by the record screen as it opens.
 let pending: Promise<MediaStream> | undefined
 export function startCameraRequest(): void {
   if (typeof window !== 'undefined' && window.isSecureContext === false) return
@@ -113,6 +113,7 @@ export function RecordReaction({
   onClose,
   onUpload,
   onWrite,
+  modes,
   policy = DEFAULT_POLICY,
 }: {
   original: ReactionOriginal
@@ -129,6 +130,8 @@ export function RecordReaction({
   onClose: () => void
   onUpload?: () => void
   onWrite?: () => void
+  /** Record, Upload and Write (founder decision, Dec 16): under the record button until recording starts. */
+  modes?: ReactNode
   policy?: RecorderPolicy
 }) {
   const name = original.author.displayName.trim().split(/\s+/)[0] || original.author.displayName
@@ -545,6 +548,8 @@ export function RecordReaction({
   const recording = phase === 'recording'
   const paused = phase === 'paused'
   const ready = phase === 'ready'
+  // Nothing recorded yet and not recording: the moment to switch to Upload or Write.
+  const startable = (ready || phase === 'opening') && clips.length === 0
   const bigLabel = recording ? (joining ? 'Pause recording' : 'Stop recording') : paused ? 'Resume recording' : 'Start recording'
   const bigWord = recording ? (joining ? 'Pause' : 'Stop') : paused ? 'Resume' : 'Record'
   const canResume = paused && refusal === null
@@ -770,9 +775,12 @@ export function RecordReaction({
               </svg>
               <span className={clsx('grid place-items-center bg-danger transition-all', recording ? 'size-9 rounded-lg' : 'size-[68px] rounded-full')} aria-hidden="true" />
             </button>
-            <span className="text-meta font-bold" aria-hidden="true">
-              {bigWord}
-            </span>
+            {/* Before recording, the modes below name it (Record is selected there), so the button needs no word. */}
+            {!(startable && modes) && (
+              <span className="text-meta font-bold" aria-hidden="true">
+                {bigWord}
+              </span>
+            )}
           </div>
           <div className="justify-self-end">
             {paused && (
@@ -788,6 +796,7 @@ export function RecordReaction({
             )}
           </div>
         </div>
+        {startable && modes}
       </div>
 
       <ConfirmSheet

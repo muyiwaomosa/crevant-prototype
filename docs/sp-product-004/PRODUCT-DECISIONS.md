@@ -103,3 +103,9 @@ Also decided: members can pause and resume the original at any time while their 
 play and pause, never coupled to the record button), and the published reaction replays those pauses in sync;
 recording stays immersive (full-screen camera; only Close, the record button and the original's play/pause by default;
 secondary controls revealed progressively; nothing below the fold; 44 px targets).
+
+December 16, later: the chooser sheet is removed. React to this opens the full-screen reaction camera directly, Record
+selected; Record, Upload and Write are three compact options along the bottom (under the record button, until
+recording starts); no explanatory paragraphs, cards or extra confirmation. Without recording switches it opens on
+Upload (then Write); with the camera refused, the help screen keeps Upload and Write one tap away. One tap opens the
+camera, one tap starts recording.

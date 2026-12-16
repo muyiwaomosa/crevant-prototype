@@ -1,8 +1,6 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight, PenLine, Plus, Upload, Video } from 'lucide-react'
-import { Sheet, buttonClass } from '../components/ui'
+import { Plus } from 'lucide-react'
 import type { Features, PostMedia } from './api'
 import { useFeaturesState } from './onboarding'
 import { takePath } from './reactions'
@@ -10,11 +8,11 @@ import { useVideoStatus } from './video'
 import { startCameraRequest } from './reactionRecorder'
 
 /**
- * SP-PRODUCT-004B (take_v2): React to this opens a bottom sheet with three plain choices, Record a reaction, Upload a
- * reaction and Write a reaction, then Cancel. Each choice opens the reaction screen for that way (Create with
+ * SP-PRODUCT-004B (take_v2): React to this opens the reaction screen straight away (founder decision, Dec 16: no
+ * chooser sheet), Record by default, with Record, Upload and Write as three compact options inside it (Create with
  * ?take=<post>&how=record|upload|write). Record is offered only where recording is (take_capture and live_camera,
- * with video posts open), Upload only where video posts are open. With take_v2 off, React to this is the link to
- * today's reaction screen, unchanged.
+ * with video posts open), Upload only where video posts are open; without Record it opens on Upload, then Write. With
+ * take_v2 off, React to this is the link to today's reaction screen, unchanged.
  */
 
 export type ReactionHow = 'record' | 'upload' | 'write'
@@ -36,91 +34,84 @@ export function originalNoun(media: PostMedia | null | undefined): 'video' | 'ph
 }
 export const firstName = (displayName: string) => displayName.trim().split(/\s+/)[0] || displayName
 
-export function ReactionChooser({
-  open,
-  onClose,
-  postId,
-  authorName,
-  media,
-  ways,
-}: {
-  open: boolean
-  onClose: () => void
-  postId: string
-  authorName: string
-  media: PostMedia | null | undefined
-  ways: Record<ReactionHow, boolean>
-}) {
+const MODE_LABEL: Record<ReactionHow, string> = { record: 'Record', upload: 'Upload', write: 'Write' }
+
+/** Where React to this opens: Record where recording is open, otherwise Upload, otherwise Write. */
+export function defaultReactionHow(ways: Record<ReactionHow, boolean>): ReactionHow {
+  return ways.record ? 'record' : ways.upload ? 'upload' : 'write'
+}
+
+/** Opens the reaction screen straight away (no chooser), in its default way. */
+export function useOpenReaction() {
   const navigate = useNavigate()
-  const first = useRef<HTMLButtonElement>(null)
-  const noun = originalNoun(media)
-  const who = firstName(authorName)
-  // Focus starts on the first choice (the sheet focuses itself as it opens, so this follows it).
-  useEffect(() => {
-    if (!open) return
-    const t = setTimeout(() => first.current?.focus({ preventScroll: true }), 0)
-    return () => clearTimeout(t)
-  }, [open])
-  const go = (how: ReactionHow) => {
+  return (postId: string, ways: Record<ReactionHow, boolean>) => {
+    const how = defaultReactionHow(ways)
     // The camera is asked for in this tap itself: browsers, iPhone Safari above all, show their prompt most reliably then.
     if (how === 'record') startCameraRequest()
-    onClose()
     navigate(reactionPath(postId, how))
   }
-  const rows: Array<{ how: ReactionHow; title: string; line: string; icon: ReactNode; tone: string }> = [
-    {
-      how: 'record',
-      title: 'Record a reaction',
-      line: noun === 'video' ? `Film yourself while ${who}'s video plays. Pause and carry on as often as you like.` : 'Film yourself reacting. Pause and carry on as often as you like.',
-      icon: <Video className="size-6" aria-hidden="true" />,
-      tone: 'bg-accent text-on-accent',
-    },
-    { how: 'upload', title: 'Upload a reaction', line: "Choose a video you've already made.", icon: <Upload className="size-6" aria-hidden="true" />, tone: 'bg-accent-2 text-on-accent-2' },
-    { how: 'write', title: 'Write a reaction', line: 'Say it in words.', icon: <PenLine className="size-6" aria-hidden="true" />, tone: 'border border-border bg-surface-card text-accent' },
-  ]
-  const shown = rows.filter((r) => ways[r.how])
+}
+
+/**
+ * Record, Upload and Write: three compact options inside the reaction screen, the current one marked. Only the ways
+ * that are open are offered; with one way, nothing is shown. `tone` is "media" over the camera, "page" elsewhere.
+ */
+export function ReactionModes({
+  current,
+  ways,
+  onSwitch,
+  tone,
+  className,
+}: {
+  current: ReactionHow
+  ways: Record<ReactionHow, boolean>
+  onSwitch: (how: ReactionHow) => void
+  tone: 'media' | 'page'
+  className?: string
+}) {
+  const shown = (['record', 'upload', 'write'] as const).filter((h) => ways[h] || h === current)
+  if (shown.length < 2) return null
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={`React to ${who}'s ${noun}`}
-      description={`${who}'s ${noun} stays theirs and is credited on your reaction.`}
-      testId="reaction-chooser"
+    <div
+      role="group"
+      aria-label="Ways to react"
+      className={clsx('mx-auto flex w-full max-w-xs gap-1 rounded-full p-1', tone === 'media' ? 'bg-scrim' : 'bg-surface-inset', className)}
+      data-testid="reaction-modes"
+      data-current={current}
     >
-      <div className="grid gap-2.5 pb-1">
-        {shown.map((r, i) => (
+      {shown.map((h) => {
+        const on = h === current
+        return (
           <button
-            key={r.how}
-            ref={i === 0 ? first : undefined}
+            key={h}
             type="button"
-            onClick={() => go(r.how)}
-            aria-label={`${r.title}. ${r.line}`}
+            aria-current={on ? 'true' : undefined}
+            onClick={() => {
+              if (!on) onSwitch(h)
+            }}
             className={clsx(
-              'grid min-h-[76px] w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 rounded-media px-3.5 py-3 text-left',
-              r.how === 'record' ? 'border-2 border-accent bg-surface-tint' : 'border border-transparent bg-surface-inset',
+              'min-h-11 flex-1 rounded-full px-3 text-meta font-bold transition-colors',
+              tone === 'media'
+                ? on
+                  ? 'bg-on-media text-surface-media'
+                  : 'text-on-media hover:bg-on-media/10'
+                : on
+                  ? 'bg-surface-card text-text-primary shadow-sm'
+                  : 'text-text-secondary hover:text-text-primary',
             )}
-            data-testid={`reaction-choice-${r.how}`}
+            data-testid={`reaction-mode-${h}`}
           >
-            <span className={clsx('grid size-12 place-items-center rounded-2xl', r.tone)} aria-hidden="true">
-              {r.icon}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-subhead font-bold text-text-primary">{r.title}</span>
-              <span className="block text-meta text-text-secondary">{r.line}</span>
-            </span>
-            <ChevronRight className="size-5 text-text-secondary" aria-hidden="true" />
+            {MODE_LABEL[h]}
           </button>
-        ))}
-        <button type="button" onClick={onClose} className={clsx(buttonClass('ghost'), 'h-12 w-full')} data-testid="reaction-choice-cancel">
-          Cancel
-        </button>
-      </div>
-    </Sheet>
+        )
+      })}
+    </div>
   )
 }
 
 /**
- * React to this on a card: with take_v2 on, a button that opens the chooser; off, the link to today's reaction screen.
+ * React to this on a card: with take_v2 on, a button that opens the reaction screen straight away (Record where it is
+ * open); off, the link to today's reaction screen.
  */
 export function ReactToThis({
   postId,
@@ -135,7 +126,7 @@ export function ReactToThis({
 }) {
   const f = useFeaturesState()
   const videos = useVideoStatus()?.enabled === true
-  const [open, setOpen] = useState(false)
+  const openReaction = useOpenReaction()
   if (f?.takeV2 !== true)
     return (
       <Link to={takePath(postId)} className={className} data-testid="add-take">
@@ -143,19 +134,14 @@ export function ReactToThis({
       </Link>
     )
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-label={`React to this, ${authorName}'s ${originalNoun(media)}`}
-        className={className}
-        data-testid="add-take"
-        data-chooser=""
-      >
-        <Plus className="size-5" aria-hidden="true" /> React to this
-      </button>
-      <ReactionChooser open={open} onClose={() => setOpen(false)} postId={postId} authorName={authorName} media={media} ways={reactionWays(f, videos)} />
-    </>
+    <button
+      type="button"
+      onClick={() => openReaction(postId, reactionWays(f, videos))}
+      aria-label={`React to this, ${authorName}'s ${originalNoun(media)}`}
+      className={className}
+      data-testid="add-take"
+    >
+      <Plus className="size-5" aria-hidden="true" /> React to this
+    </button>
   )
 }

@@ -752,7 +752,8 @@ export function ComposePage() {
   const shared = useSharedComment(take.id)
   const api = useAppApi()
   const [takeKind, setTakeKind] = useState<'quick' | 'sequence'>('quick')
-  // SP-PRODUCT-004B: ?how=record|upload|write, chosen in the React to this sheet (take_v2 only).
+  // SP-PRODUCT-004B: ?how=record|upload|write: React to this opens Record (or Upload, then Write, where Record isn't
+  // open), switched inside the reaction screen (take_v2 only).
   const [params] = useSearchParams()
   const how = params.get('how')
   if (take.id && (take.loading || take.refusal || !take.original || shared.loading || (shared.id && !shared.comment))) {
@@ -802,6 +803,7 @@ export function ComposePage() {
           original={take.original}
           options={{ joining: createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined }}
           canUpload={ways.upload}
+          ways={ways}
           onShared={reactionShared}
           onCancel={leave}
           onSwitch={(h) => navigate(reactionPath(reactionTo, h), { replace: true })}

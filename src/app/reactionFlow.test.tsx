@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// SP-PRODUCT-004B: the reaction screens behind the chooser (Record then preview, Upload, Write), the synced player,
-// and the chooser itself. Publishing goes through the existing calls only (app_create_reaction and
+// SP-PRODUCT-004B: the reaction screens React to this opens straight away (Record then preview, Upload, Write), the
+// synced player, and the Record, Upload and Write options inside them. Publishing goes through the existing calls only (app_create_reaction and
 // app_create_sequenced_reaction); uploads are faked here (the video pipeline has its own tests).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -11,7 +11,7 @@ import { AppApiProvider } from './AppApiContext'
 import { ToastProvider } from '../components/ui'
 import { ReactionFlow, UploadReaction, WriteReaction } from './reactionFlow'
 import { ReactionPlayer, WrittenReactionPlayer } from './reactionPlayer'
-import { ReactionChooser, ReactToThis, reactionWays } from './reactionChooser'
+import { ReactionModes, ReactToThis, defaultReactionHow, reactionWays } from './reactionChooser'
 import { reactionTimeline } from './reactionTimeline'
 
 const uploads = vi.hoisted(() => ({ n: 0 }))
@@ -327,34 +327,11 @@ function Where() {
   return <p data-testid="where">{l.pathname + l.search}</p>
 }
 
-describe('The chooser', () => {
-  it('three choices with what each does; focus starts on Record; a choice opens its screen; Cancel closes', async () => {
-    const onClose = vi.fn()
-    wrap(
-      makeApi(),
-      <>
-        <ReactionChooser open onClose={onClose} postId="o1" authorName="Priya Nair" media={videoOriginal.media} ways={{ record: true, upload: true, write: true }} />
-        <Where />
-      </>,
-    )
-    const sheet = screen.getByRole('dialog', { name: "React to Priya's video" })
-    expect(sheet.textContent).toContain("Priya's video stays theirs and is credited on your reaction.")
-    const rows = within(sheet).getAllByRole('button').filter((b) => b.dataset.testid?.startsWith('reaction-choice-'))
-    expect(rows.map((b) => b.dataset.testid)).toEqual(['reaction-choice-record', 'reaction-choice-upload', 'reaction-choice-write', 'reaction-choice-cancel'])
-    expect(rows[0].getAttribute('aria-label')).toBe("Record a reaction. Film yourself while Priya's video plays. Pause and carry on as often as you like.")
-    expect(rows[0].className).toContain('min-h-[76px]')
-    await waitFor(() => expect(document.activeElement).toBe(rows[0]))
-    fireEvent.click(rows[2])
-    expect(screen.getByTestId('where').textContent).toBe('/app/new?take=o1&how=write')
-    expect(onClose).toHaveBeenCalled()
-  })
-
-  it('offers only the ways that are open, and words a photo or text post simply', () => {
-    wrap(makeApi(), <ReactionChooser open onClose={vi.fn()} postId="o1" authorName="Priya Nair" media={null} ways={{ record: false, upload: false, write: true }} />)
-    expect(screen.getByRole('dialog', { name: "React to Priya's post" })).toBeTruthy()
-    expect(screen.queryByTestId('reaction-choice-record')).toBeNull()
-    expect(screen.queryByTestId('reaction-choice-upload')).toBeNull()
-    expect(screen.getByTestId('reaction-choice-write')).toBeTruthy()
+describe('Straight into the reaction (no chooser, founder decision of Dec 16)', () => {
+  it('opens on Record where it is open, otherwise Upload, otherwise Write', () => {
+    expect(defaultReactionHow({ record: true, upload: true, write: true })).toBe('record')
+    expect(defaultReactionHow({ record: false, upload: true, write: true })).toBe('upload')
+    expect(defaultReactionHow({ record: false, upload: false, write: true })).toBe('write')
   })
 
   it('which ways are open follows the switches', () => {
@@ -364,16 +341,95 @@ describe('The chooser', () => {
     expect(reactionWays({ takeCapture: true, liveCamera: true } as never, false)).toEqual({ record: false, upload: false, write: true })
   })
 
-  it('React to this is today’s link with take_v2 off, and opens the sheet with it on', async () => {
+  it('React to this is today’s link with take_v2 off; with it on, one tap opens the reaction screen, no sheet in between', async () => {
     const off = makeApi({ features: async () => ({ takeV2: false }) } as never)
     wrap(off, <ReactToThis postId="o1" authorName="Priya Nair" media={videoOriginal.media} className="x" />)
     await new Promise((r) => setTimeout(r, 0))
     expect(screen.getByRole('link', { name: 'React to this' }).getAttribute('href')).toBe('/app/new?take=o1')
     cleanup()
     const on = makeApi({ features: async () => ({ takeV2: true }) } as never)
-    wrap(on, <ReactToThis postId="o1" authorName="Priya Nair" media={videoOriginal.media} className="x" />)
-    fireEvent.click(await screen.findByRole('button', { name: "React to this, Priya Nair's video" }))
-    expect(screen.getByRole('dialog', { name: "React to Priya's video" })).toBeTruthy()
+    wrap(
+      on,
+      <>
+        <ReactToThis postId="o1" authorName="Priya Nair" media={videoOriginal.media} className="x" />
+        <Where />
+      </>,
+    )
+    const button = await screen.findByRole('button', { name: "React to this, Priya Nair's video" })
+    expect(button.getAttribute('aria-haspopup')).toBeNull()
+    fireEvent.click(button)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // No video posts in this wrapper, so only Write is open: it opens on Write.
+    expect(screen.getByTestId('where').textContent).toBe('/app/new?take=o1&how=write')
+  })
+
+  it('Record, Upload and Write: compact, the current one marked, a tap switches; only open ways are offered', () => {
+    const onSwitch = vi.fn()
+    wrap(makeApi(), <ReactionModes current="record" ways={{ record: true, upload: true, write: true }} onSwitch={onSwitch} tone="media" />)
+    const group = screen.getByRole('group', { name: 'Ways to react' })
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['Record', 'Upload', 'Write'])
+    expect(buttons.map((b) => b.getAttribute('aria-current'))).toEqual(['true', null, null])
+    for (const b of buttons) expect(b.className).toContain('min-h-11')
+    fireEvent.click(buttons[0])
+    expect(onSwitch).not.toHaveBeenCalled()
+    fireEvent.click(buttons[2])
+    expect(onSwitch).toHaveBeenCalledWith('write')
+    cleanup()
+    wrap(makeApi(), <ReactionModes current="upload" ways={{ record: false, upload: true, write: true }} onSwitch={vi.fn()} tone="page" />)
+    expect(within(screen.getByRole('group', { name: 'Ways to react' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+    cleanup()
+    // One way only: nothing to switch to, so nothing shows.
+    wrap(makeApi(), <ReactionModes current="write" ways={{ record: false, upload: false, write: true }} onSwitch={vi.fn()} tone="page" />)
+    expect(screen.queryByTestId('reaction-modes')).toBeNull()
+  })
+
+  it('the camera opens with Record selected under the record button; Upload and Write are one tap away; once recording they go', async () => {
+    const onSwitch = vi.fn()
+    wrap(makeApi(), <ReactionFlow how="record" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={onSwitch} canUpload />)
+    await waitFor(() => expect(screen.getByTestId('reaction-recorder').dataset.phase).toBe('ready'))
+    const modes = screen.getByTestId('reaction-modes')
+    expect(screen.getByTestId('reaction-bottom').contains(modes)).toBe(true)
+    expect(within(modes).getByRole('button', { name: 'Record' }).getAttribute('aria-current')).toBe('true')
+    // The record button is the one big control, named for what it does.
+    expect(screen.getByRole('button', { name: 'Start recording' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
+    fireEvent.click(within(modes).getByRole('button', { name: 'Upload' }))
+    expect(onSwitch).toHaveBeenCalledWith('upload')
+    fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
+    expect(onSwitch).toHaveBeenCalledWith('write')
+    fireEvent.click(screen.getByRole('button', { name: 'Start recording' }))
+    expect(screen.getByTestId('reaction-recorder').dataset.phase).toBe('recording')
+    expect(screen.queryByTestId('reaction-modes')).toBeNull()
+  })
+
+  it('Upload and Write carry the same options under their heading, the current one marked', () => {
+    const onSwitch = vi.fn()
+    wrap(makeApi(), <ReactionFlow how="write" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={onSwitch} canUpload />)
+    const modes = screen.getByTestId('reaction-modes')
+    expect(screen.getByTestId('reaction-write').contains(modes)).toBe(true)
+    expect(within(modes).getByRole('button', { name: 'Write' }).getAttribute('aria-current')).toBe('true')
+    fireEvent.click(within(modes).getByRole('button', { name: 'Record' }))
+    expect(onSwitch).toHaveBeenCalledWith('record')
+    cleanup()
+    wrap(makeApi(), <ReactionFlow how="upload" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={vi.fn()} canUpload ways={{ record: false, upload: true, write: true }} />)
+    const m2 = screen.getByTestId('reaction-modes')
+    expect(screen.getByTestId('reaction-upload').contains(m2)).toBe(true)
+    expect(within(m2).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+  })
+
+  it('a refused camera still leaves Upload and Write one tap away', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })), enumerateDevices: async () => [] },
+      configurable: true,
+    })
+    const onSwitch = vi.fn()
+    wrap(makeApi(), <ReactionFlow how="record" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={onSwitch} canUpload />)
+    expect(await screen.findByRole('heading', { name: 'Camera access is off' })).toBeTruthy()
+    fireEvent.click(screen.getByTestId('camera-help-upload'))
+    expect(onSwitch).toHaveBeenCalledWith('upload')
+    fireEvent.click(screen.getByTestId('camera-help-write'))
+    expect(onSwitch).toHaveBeenCalledWith('write')
   })
 })
 

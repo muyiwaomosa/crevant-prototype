@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { buttonClass } from '../components/ui'
@@ -7,7 +7,7 @@ import { messageFor, newRequestId, type ReactionOriginal, type SequencePieceInpu
 import { useAppApi } from './AppApiContext'
 import { ConfirmSheet } from './confirm'
 import { OriginalCard, TakeOriginalHero } from './reactions'
-import { firstName, originalNoun, type ReactionHow } from './reactionChooser'
+import { ReactionModes, firstName, originalNoun, type ReactionHow } from './reactionChooser'
 import { ReactionPlayer, type Corner, type PlayerOriginal004B } from './reactionPlayer'
 import { UPLOAD_ALIGNMENT, WRITE_SHOW_AT } from './reactionQuestions'
 import { RecordReaction, type RecordedClip, type RecorderPolicy } from './reactionRecorder'
@@ -152,6 +152,7 @@ export function ReactionFlow({
   onCancel,
   onSwitch,
   canUpload,
+  ways: given,
 }: {
   how: ReactionHow
   original: ReactionOriginal
@@ -160,10 +161,16 @@ export function ReactionFlow({
   onCancel: () => void
   onSwitch: (how: ReactionHow) => void
   canUpload: boolean
+  /** Which ways are open (Record, Upload, Write); without it, Record and Write are, and Upload as canUpload says. */
+  ways?: Record<ReactionHow, boolean>
 }) {
-  if (how === 'record') return <RecordFlow original={original} options={options} onShared={onShared} onCancel={onCancel} onSwitch={onSwitch} canUpload={canUpload} />
-  if (how === 'upload') return <UploadReaction original={original} options={options} onShared={onShared} onCancel={onCancel} />
-  return <WriteReaction original={original} options={options} onShared={onShared} onCancel={onCancel} />
+  const ways = given ?? { record: true, upload: canUpload, write: true }
+  // Record, Upload and Write, the current one marked: at the bottom over the camera, under the heading elsewhere.
+  const modes = (tone: 'media' | 'page') => <ReactionModes current={how} ways={ways} onSwitch={onSwitch} tone={tone} />
+  if (how === 'record')
+    return <RecordFlow original={original} options={options} onShared={onShared} onCancel={onCancel} onSwitch={onSwitch} canUpload={canUpload} modes={modes('media')} />
+  if (how === 'upload') return <UploadReaction original={original} options={options} onShared={onShared} onCancel={onCancel} modes={modes('page')} />
+  return <WriteReaction original={original} options={options} onShared={onShared} onCancel={onCancel} modes={modes('page')} />
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -176,6 +183,7 @@ function RecordFlow({
   onCancel,
   onSwitch,
   canUpload,
+  modes,
 }: {
   original: ReactionOriginal
   options: FlowOptions
@@ -183,6 +191,7 @@ function RecordFlow({
   onCancel: () => void
   onSwitch: (how: ReactionHow) => void
   canUpload: boolean
+  modes?: ReactNode
 }) {
   const [clips, setClips] = useState<RecordedClip[]>([])
   const [corner, setCorner] = useState<Corner>('top-right')
@@ -228,6 +237,7 @@ function RecordFlow({
       onClose={onCancel}
       onUpload={canUpload ? () => onSwitch('upload') : undefined}
       onWrite={() => onSwitch('write')}
+      modes={modes}
     />
   )
 }
@@ -391,6 +401,7 @@ export function UploadReaction({
   onShared,
   onCancel,
   measure = clipLength,
+  modes,
 }: {
   original: ReactionOriginal
   options: FlowOptions
@@ -398,6 +409,8 @@ export function UploadReaction({
   onCancel: () => void
   /** How a chosen video's length is read (tests pass their own). */
   measure?: (url: string) => Promise<number>
+  /** Record, Upload and Write, under the heading. */
+  modes?: ReactNode
 }) {
   const pub = usePublisher(original)
   const input = useRef<HTMLInputElement>(null)
@@ -456,6 +469,7 @@ export function UploadReaction({
         </button>
         <h1 className="font-display text-title font-extrabold text-text-primary">Upload a reaction</h1>
       </div>
+      {modes}
       <input ref={input} type="file" accept="video/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void pick(e.target.files?.[0])} data-testid="reaction-upload-input" />
       {problem && (
         <p role="alert" className="text-meta font-semibold text-danger" data-testid="reaction-upload-problem">
@@ -527,11 +541,14 @@ export function WriteReaction({
   options,
   onShared,
   onCancel,
+  modes,
 }: {
   original: ReactionOriginal
   options: FlowOptions
   onShared: (id: string) => void
   onCancel: () => void
+  /** Record, Upload and Write, under the heading. */
+  modes?: ReactNode
 }) {
   const pub = usePublisher(original)
   const textId = useId()
@@ -571,6 +588,7 @@ export function WriteReaction({
         </button>
         <h1 className="font-display text-title font-extrabold text-text-primary">Write a reaction</h1>
       </div>
+      {modes}
       <TakeOriginalHero original={original} />
       <p className="text-caption text-text-secondary">Original, credited on your reaction</p>
       <div className="grid gap-1">

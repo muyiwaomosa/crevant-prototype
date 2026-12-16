@@ -92,11 +92,12 @@ Camera button on Create Post and no recording on the reaction screen; Library st
 
 With `take_v2`, `take_capture`, `live_camera` and `take_sequencing` on. See [REACTIONS-004B.md](REACTIONS-004B.md).
 
-1. As B, tap **React to this** on A's video. A sheet offers Record a reaction, Upload a reaction, Write a reaction and
-   Cancel. Swipe down closes it.
-2. **Record a reaction**: the permission prompt appears in the same tap; the camera fills the screen with only Close,
-   the record button and A's video (with its own play button) in a corner. Nothing is below the fold, in portrait and
-   landscape.
+1. As B, tap **React to this** on A's video. No sheet: the camera opens straight away, with Record selected in the
+   Record, Upload, Write row under the record button.
+2. **Record**: the permission prompt appears in that same tap; the camera fills the screen with only Close, the record
+   button, the Record, Upload, Write row and A's video (with its own play button) in a corner. Nothing is below the
+   fold, in portrait and landscape. Tap Upload or Write and back to Record: each opens at once. Refuse the camera:
+   Upload instead and Write instead are on the help screen.
 3. Tap the camera: Flip, Move and the headphones tip appear, then fade after a few seconds.
 4. Drag A's video to each corner; it settles there. Use its Move menu once.
 5. Play A's video, then **Record**. While recording, pause A's video for a few seconds and play it again: the recording

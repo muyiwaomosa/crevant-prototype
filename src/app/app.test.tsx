@@ -3547,7 +3547,7 @@ describe('feed and posting', () => {
     }
   })
 
-  it('SP-PRODUCT-004B (take_v2 on): React to this opens Record, Upload and Write; Write shares a reaction and says "Reaction shared"', async () => {
+  it('SP-PRODUCT-004B (take_v2 on): React to this opens the camera straight away, Record selected; Write shares a reaction and says "Reaction shared"', async () => {
     const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
     follows.add(key('me', 'c1'))
     const id = seedPost('c1', 'The original thought')
@@ -3556,27 +3556,37 @@ describe('feed and posting', () => {
     const create = vi.fn(async () => 'take-9')
     api.createReaction = create
     api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeCapture: true, liveCamera: true })
-    renderApp('/app', api)
-    const react = await screen.findByRole('button', { name: /^React to this, / })
-    expect(react.className).toContain('w-full')
-    fireEvent.click(react)
-    const sheet = await screen.findByTestId('reaction-chooser')
-    expect(within(sheet).getAllByRole('button').map((b) => b.dataset.testid).filter((t) => t?.startsWith('reaction-choice-'))).toEqual([
-      'reaction-choice-record',
-      'reaction-choice-upload',
-      'reaction-choice-write',
-      'reaction-choice-cancel',
-    ])
-    fireEvent.click(within(sheet).getByTestId('reaction-choice-write'))
-    expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
-    fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'Love the crumb' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
-    await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), null))
-    expect(await screen.findByText('Reaction shared')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'View your reaction' })).toBeTruthy()
+    // A camera and a recorder (restored below).
+    const track = { stop: vi.fn() }
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track, track] })), enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    try {
+      renderApp('/app', api)
+      const react = await screen.findByRole('button', { name: /^React to this, / })
+      expect(react.className).toContain('w-full')
+      fireEvent.click(react)
+      // One tap: no sheet in between, straight into the record screen.
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('record')
+      expect(screen.queryByTestId('reaction-chooser')).toBeNull()
+      const modes = await screen.findByTestId('reaction-modes')
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload', 'Write'])
+      expect(within(modes).getByRole('button', { name: 'Record' }).getAttribute('aria-current')).toBe('true')
+      fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
+      fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'Love the crumb' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
+      await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), null))
+      expect(await screen.findByText('Reaction shared')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'View your reaction' })).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
   })
 
-  it('SP-PRODUCT-004B (take_v2 on, recording switches off): no Record choice, and ?how=record falls back to the take_v2 reaction screen', async () => {
+  it('SP-PRODUCT-004B (take_v2 on, recording switches off): React to this opens on Upload with no Record option, and ?how=record falls back to the take_v2 reaction screen', async () => {
     const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
     follows.add(key('me', 'c1'))
     const id = seedPost('c1', 'The original thought')
@@ -3586,9 +3596,10 @@ describe('feed and posting', () => {
       api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, ...off })
       renderApp('/app', api)
       fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
-      const sheet = await screen.findByTestId('reaction-chooser')
-      expect(within(sheet).queryByTestId('reaction-choice-record')).toBeNull()
-      expect(within(sheet).getByTestId('reaction-choice-write')).toBeTruthy()
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+      const modes = screen.getByTestId('reaction-modes')
+      expect(within(modes).queryByRole('button', { name: 'Record' })).toBeNull()
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
       cleanup()
       renderApp(`/app/new?take=${id}&how=record`, api)
       expect(await screen.findByTestId('take-yours-heading')).toBeTruthy()
@@ -3650,6 +3661,78 @@ describe('feed and posting', () => {
     renderApp(`/app/new?take=${id}`, api)
     await screen.findByTestId('reaction-original')
     expect(screen.queryByTestId('take-capture')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B camera switches: with live_camera off, and separately with take_capture off, no entry point asks for the camera; Library, Upload and Write stay, React to this opening straight into the first available way', async () => {
+    window.sessionStorage.clear()
+    const track = { stop: vi.fn() }
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [track, track] }))
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+      follows.add(key('me', 'c1'))
+      const id = seedPost('c1', 'The original thought')
+      const features = api.features.bind(api)
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      api.createSequencedReaction = vi.fn(async () => 'take-1')
+      for (const off of [{ liveCamera: false, takeCapture: true }, { liveCamera: true, takeCapture: false }]) {
+        // Every other 004 switch on.
+        api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, ...off })
+        // React to this on a card: straight into Upload (no Record offered), Write one tap away.
+        renderApp('/app', api)
+        fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+        const modes = screen.getByTestId('reaction-modes')
+        expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+        fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
+        expect(screen.getByLabelText('Your reaction')).toBeTruthy()
+        cleanup()
+        // React to this in the repost menu: the same.
+        renderApp('/app', api)
+        const repost = () => document.querySelector(`[data-post-id="${id}"] [data-testid="repost-action"]`) as HTMLButtonElement | null
+        await waitFor(() => expect(repost()?.getAttribute('aria-haspopup')).toBe('menu'))
+        await waitFor(() => expect(repost()!.disabled).toBe(false))
+        fireEvent.click(repost()!)
+        fireEvent.click(await screen.findByTestId('repost-menu-take'))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+        cleanup()
+        // A typed ?how=record: no recorder, the take screen with Library instead.
+        renderApp(`/app/new?take=${id}&how=record`, api)
+        await screen.findByTestId('take-yours-heading')
+        expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+        cleanup()
+        // The 004A take screen: no take capture; Library stays.
+        renderApp(`/app/new?take=${id}`, api)
+        await screen.findByTestId('take-yours-heading')
+        await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+        expect(screen.queryByTestId('take-capture')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+        expect(picks).toHaveBeenCalled()
+        cleanup()
+        picks.mockClear()
+        if (off.liveCamera === false) {
+          // Create: no Camera at all; Library opens existing media. (With only take_capture off, Create's Camera is
+          // live_camera's to decide, so it is not part of this case.)
+          renderApp('/app/new', api)
+          await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+          expect(screen.queryByRole('button', { name: 'Capture: take a photo or record a video' })).toBeNull()
+          fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+          expect(picks).toHaveBeenCalled()
+          cleanup()
+          picks.mockClear()
+        }
+        expect(getUserMedia).not.toHaveBeenCalled()
+      }
+    } finally {
+      picks.mockRestore()
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
   })
 
   it('SP-PRODUCT-004 (live_camera off or absent): no Camera button and no recording anywhere; Library still opens existing media', async () => {
