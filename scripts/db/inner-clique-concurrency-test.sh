@@ -24,8 +24,9 @@ SQL
 }
 db() { psql "$DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
 
-# Relationships (20261201000000) removes the 25 limit; the other invariants stay.
-UNLIMITED=$(db "select to_regclass('social.mutes') is not null")
+# Relationships (20261201000000) removed the 25 limit; SP-PRODUCT-004 (20270128700000) restores it. The other
+# invariants stay throughout.
+UNLIMITED=$(db "select to_regclass('social.mutes') is not null and to_regprocedure('social.clique_limit()') is null")
 open_count() { db "select count(*) from social.clique_members where fan_id = '$FAN' and removed_at is null"; }
 is_open() { db "select count(*) from social.clique_members where fan_id = '$FAN' and creator_id = '$(c "$1")' and removed_at is null"; }
 check_invariants() { # label

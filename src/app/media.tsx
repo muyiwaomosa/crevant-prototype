@@ -35,7 +35,7 @@ import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicLis
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
-import { LiveCamera } from "./liveCamera";
+import { LiveCamera, firstKind, requestCamera } from "./liveCamera";
 import { useCreatorStylingOn } from "./postStyle";
 import { StylePanel } from "./stylePanel";
 import { PLAIN, fitMarks, isPlain, shiftMarks, type TextStyle } from "./textStyle";
@@ -515,6 +515,8 @@ function PhotoComposer({
   const textBox = useRef<HTMLTextAreaElement>(null);
   // Founder decision (Dec 14): Camera opens the live camera here (rear first for a post, front for a take); Library is separate.
   const [cameraOpen, setCameraOpen] = useState(false);
+  // SP-PRODUCT-004: the camera permission request made in the Camera tap itself (see requestCamera).
+  const [cameraRequest, setCameraRequest] = useState<Promise<MediaStream> | undefined>(undefined);
   const [textCaret, setTextCaret] = useState<number | null>(null);
   const topics = useTopicList();
   const labelOptions = usePostLabelOptions();
@@ -718,8 +720,12 @@ function PhotoComposer({
             facing={reactionTo ? "user" : "environment"}
             original={captureFor}
             onFile={(file) => pick(file)}
-            onClose={() => setCameraOpen(false)}
+            onClose={() => {
+              setCameraOpen(false);
+              setCameraRequest(undefined);
+            }}
             name={reactionTo ? "take" : "post"}
+            request={cameraRequest}
           />
         </div>
       )}
@@ -821,7 +827,11 @@ function PhotoComposer({
           setCameraOpen(false);
           openPicker("any");
         }}
-        openCamera={() => setCameraOpen(true)}
+        openCamera={() => {
+          if (!cameraOpen && features?.liveCamera === true)
+            setCameraRequest(requestCamera(firstKind(photosEnabled, videoEnabled), reactionTo ? "user" : "environment") ?? undefined);
+          setCameraOpen(true);
+        }}
         cameraOpen={cameraOpen}
         cameraOn={features?.liveCamera === true}
         topicPicker={

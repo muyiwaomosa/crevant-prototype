@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { Camera, Circle, RefreshCw, RotateCcw, Square, Check, Video, X } from 'lucide-react'
+import { Camera, CameraOff, Circle, RefreshCw, RotateCcw, Square, Check, Video, X } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import type { Post, ReactionOriginal } from './api'
 import { PhotoThumb } from './media'
@@ -80,6 +80,58 @@ export async function refusedPermission(k: CameraKind): Promise<CameraProblem | 
   return null
 }
 
+/** The kind the camera opens in: the one asked for when it's allowed, else photo, else video. */
+export function firstKind(photos: boolean, videos: boolean, startKind?: CameraKind): CameraKind {
+  return startKind && (startKind === 'photo' ? photos : videos) ? startKind : photos ? 'photo' : 'video'
+}
+
+const constraints = (k: CameraKind, f: Facing): MediaStreamConstraints => ({ video: { facingMode: { ideal: f } }, audio: k === 'video' })
+
+/**
+ * Asks for the camera (and, for video, the microphone) right away. Call it inside the Capture tap itself: browsers,
+ * iPhone Safari above all, show their own permission prompt most reliably when the request comes straight from the
+ * member's tap. The camera screen then waits for this answer instead of asking again.
+ */
+export function requestCamera(k: CameraKind, f: Facing): Promise<MediaStream> | undefined {
+  if (typeof window !== 'undefined' && window.isSecureContext === false) return undefined
+  const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
+  if (!media?.getUserMedia) return undefined
+  const p = media.getUserMedia(constraints(k, f))
+  p.catch(() => undefined) // answered by the camera screen; never an unhandled rejection
+  return p
+}
+
+export type Device = 'iphone' | 'android' | 'desktop'
+export function deviceOf(ua: string, touchPoints = 0): Device {
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return 'iphone'
+  if (/Android/.test(ua)) return 'android'
+  return 'desktop'
+}
+
+/** How to turn access back on after it was refused, for the device in hand. */
+export function enableSteps(device: Device, mic: boolean): string[] {
+  const what = mic ? 'Camera and Microphone' : 'Camera'
+  if (device === 'iphone')
+    return [
+      'Tap the aA button in the address bar, then Website Settings.',
+      `Set ${what} to Allow.`,
+      'Come back here and tap Try again.',
+      `Still blocked? Open the Settings app, then Safari (under Apps on newer iPhones), then ${what}, and choose Ask or Allow.`,
+    ]
+  if (device === 'android')
+    return [
+      'Tap the settings icon to the left of the web address.',
+      `Tap Permissions and turn on ${what}.`,
+      'Come back here and tap Try again.',
+      `Still blocked? Open your phone's Settings, then Apps, Chrome, Permissions, and allow ${what}.`,
+    ]
+  return [
+    'Click the icon to the left of the web address.',
+    `Allow ${what} for this site.`,
+    'Come back here and click Try again.',
+  ]
+}
+
 function stopAll(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop())
 }
@@ -98,6 +150,7 @@ export function LiveCamera({
   onFile,
   onClose,
   name = 'capture',
+  request,
 }: {
   photos: boolean
   videos: boolean
@@ -112,8 +165,10 @@ export function LiveCamera({
   onClose: () => void
   /** File name stem: take-photo.jpg, post-video.webm and so on. */
   name?: string
+  /** The request made in the Capture tap (requestCamera), answered here; without it the camera asks as it opens. */
+  request?: Promise<MediaStream>
 }) {
-  const first: CameraKind = startKind && (startKind === 'photo' ? photos : videos) ? startKind : photos ? 'photo' : 'video'
+  const first: CameraKind = firstKind(photos, videos, startKind)
   const [kind, setKind] = useState<CameraKind>(first)
   const [facing, setFacing] = useState<Facing>(initialFacing)
   const [stream, setStream] = useState<MediaStream | null>(null)
@@ -161,7 +216,7 @@ export function LiveCamera({
     return () => clearInterval(t)
   }, [recording])
 
-  async function open(k: CameraKind, f: Facing) {
+  async function open(k: CameraKind, f: Facing, pending?: Promise<MediaStream>) {
     const mine = ++attempt.current
     stopAll(live.current)
     setStream(null)
@@ -180,7 +235,7 @@ export function LiveCamera({
     const video = { facingMode: { ideal: f } }
     let s: MediaStream
     try {
-      s = await media.getUserMedia({ video, audio: k === 'video' })
+      s = await (pending ?? media.getUserMedia(constraints(k, f)))
     } catch (e) {
       let p = cameraProblemOf(e)
       // Refused with the microphone: find out whether it was the microphone alone, so the member is told the right thing.
@@ -208,7 +263,7 @@ export function LiveCamera({
   }
 
   useEffect(() => {
-    void open(first, initialFacing)
+    void open(first, initialFacing, request)
     // Opened once, as the camera appears; later changes come from the member's own choices.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -335,7 +390,7 @@ export function LiveCamera({
           ))}
         </div>
       )}
-      <div className="relative overflow-hidden rounded-media bg-ink-900">
+      <div className={clsx('relative overflow-hidden rounded-media', stream || review ? 'bg-ink-900' : 'bg-ink-50')}>
         {review ? (
           review.kind === 'photo' ? (
             <img src={review.url} alt="Your photo, ready to use or retake" className="block aspect-[4/5] max-h-[60vh] w-full object-cover" data-testid="capture-review-photo" />
@@ -348,11 +403,12 @@ export function LiveCamera({
             muted
             playsInline
             autoPlay
-            className={clsx('block aspect-[4/5] max-h-[60vh] w-full object-cover', front && '-scale-x-100')}
+            className={clsx('block aspect-[4/5] max-h-[60vh] w-full object-cover', front && '-scale-x-100', !stream && 'hidden')}
             data-testid="capture-preview"
           />
         )}
-        {!review && showOriginal && pipPost?.media && (
+        {!review && !stream && <PermissionPanel kind={kind} opening={opening} problem={problem} />}
+        {!review && stream && showOriginal && pipPost?.media && (
           <div
             className="absolute right-2 top-2 w-[34%] overflow-hidden rounded-xl border-2 border-paper shadow-lg"
             aria-label={`Original by ${pipPost.author.displayName}, playing while you record`}
@@ -383,11 +439,6 @@ export function LiveCamera({
           >
             <RefreshCw className="size-5" aria-hidden="true" />
           </button>
-        )}
-        {opening && !review && (
-          <p className="absolute inset-0 grid place-items-center text-meta text-paper/80" data-testid="capture-opening">
-            Opening the camera…
-          </p>
         )}
       </div>
       {problem && (
@@ -439,5 +490,51 @@ export function LiveCamera({
         </p>
       )}
     </section>
+  )
+}
+
+/**
+ * What shows in place of the viewfinder until there is one: never an empty black frame. While the browser's own
+ * prompt is up it says what to choose; once access was refused it gives the steps for this device.
+ */
+function PermissionPanel({ kind, opening, problem }: { kind: CameraKind; opening: boolean; problem: CameraProblem | null }) {
+  const mic = kind === 'video'
+  const refused = problem === 'denied' || problem === 'mic_denied'
+  const device = typeof navigator === 'undefined' ? 'desktop' : deviceOf(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+  return (
+    <div
+      className="grid aspect-[4/5] max-h-[60vh] w-full content-center justify-items-center gap-3 px-6 text-center"
+      data-testid="capture-permission"
+      data-state={opening ? 'asking' : refused ? 'refused' : 'unavailable'}
+    >
+      <span className="grid size-14 place-items-center rounded-full bg-card text-ink-700 shadow-sm" aria-hidden="true">
+        {opening ? <Camera className="size-7" /> : <CameraOff className="size-7" />}
+      </span>
+      {opening ? (
+        <>
+          <p className="font-display text-lg font-bold text-ink-900" data-testid="capture-opening">
+            {mic ? 'Allow camera and microphone' : 'Allow camera access'}
+          </p>
+          <p className="max-w-xs text-meta text-ink-600">
+            {mic
+              ? 'Choose Allow when your browser asks, so Splitpost can record video with sound.'
+              : 'Choose Allow when your browser asks, so Splitpost can take your photo.'}
+          </p>
+        </>
+      ) : refused ? (
+        <>
+          <p className="font-display text-lg font-bold text-ink-900">
+            {problem === 'mic_denied' ? 'Microphone access is off' : 'Camera access is off'}
+          </p>
+          <ol className="grid max-w-xs list-decimal gap-1 pl-5 text-left text-meta text-ink-700" data-testid="capture-enable-steps" data-device={device}>
+            {enableSteps(device, problem === 'mic_denied' || mic).map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </>
+      ) : (
+        <p className="font-display text-lg font-bold text-ink-900">The camera isn&apos;t available</p>
+      )}
+    </div>
   )
 }

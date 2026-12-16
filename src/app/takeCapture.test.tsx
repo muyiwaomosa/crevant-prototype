@@ -2,7 +2,7 @@
 // SP-PRODUCT-004 3.2 (take_capture). Real cameras can't run in CI: these use a fake stream and recorder, so they prove
 // the logic (permissions, formats, hand-off to the composer, releasing the camera), not real device behaviour.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactionOriginal } from './api'
 import { TakeCapture, recordingType } from './takeCapture'
 
@@ -153,5 +153,51 @@ describe('SP-PRODUCT-004 3.2: recording a take', () => {
     cleanup()
     const { container } = render(<TakeCapture original={original} photos={false} videos={false} onFile={onFile} />)
     expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('SP-PRODUCT-004: camera permission asked in the Capture tap', () => {
+  it('asks for camera and microphone for video, synchronously in the tap, and the camera screen does not ask again', async () => {
+    let answer: (s: FakeStream) => void = () => undefined
+    getUserMedia.mockImplementationOnce(() => new Promise((r) => (answer = r)))
+    render(<TakeCapture original={original} photos videos onFile={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('capture-open-video'))
+    // Asked before anything else has rendered or awaited: the browser's own prompt can show straight away.
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: true })
+    // While the prompt is up: a clean request screen, not an empty black frame.
+    const panel = await screen.findByTestId('capture-permission')
+    expect(panel.dataset.state).toBe('asking')
+    expect(panel.textContent).toContain('Allow camera and microphone')
+    expect(screen.getByTestId('capture-preview').className).toContain('hidden')
+    answer(stream)
+    // Allowed: the live camera opens at once.
+    expect(await screen.findByTestId('capture-start')).toBeTruthy()
+    expect(screen.queryByTestId('capture-permission')).toBeNull()
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the camera only for a photo', () => {
+    render(<TakeCapture original={original} photos videos onFile={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('capture-open-photo'))
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false })
+  })
+
+  it('after a refusal, shows how to turn access on for this device; Try again asks again and opens the camera once allowed', async () => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1', configurable: true })
+    getUserMedia.mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    render(<TakeCapture original={original} photos videos onFile={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('capture-open-photo'))
+    const panel = await screen.findByTestId('capture-permission')
+    await waitFor(() => expect(panel.dataset.state).toBe('refused'))
+    expect(panel.textContent).toContain('Camera access is off')
+    const steps = screen.getByTestId('capture-enable-steps')
+    expect(steps.dataset.device).toBe('iphone')
+    expect(steps.textContent).toContain('Website Settings')
+    expect(steps.textContent).toContain('Set Camera to Allow')
+    fireEvent.click(screen.getByTestId('capture-try-again'))
+    expect(await screen.findByTestId('capture-snap')).toBeTruthy()
+    expect(getUserMedia).toHaveBeenCalledTimes(2)
   })
 })
