@@ -29,6 +29,24 @@ export const RAIL_STICKY =
 
 export const DESK_GRID = 'desk:grid desk:grid-cols-[232px_minmax(0,1fr)_300px]'
 
+/**
+ * SP-PRODUCT-004 (design_v2 tablet concept, 700 to 899px): the narrow rail's destination, icon over label; Create is a
+ * round cobalt button. The column stays 600px beside it.
+ */
+export const TAB_RAIL =
+  'hidden tab:sticky tab:top-[calc(4rem_+_env(safe-area-inset-top))] tab:grid tab:h-[calc(100dvh_-_4rem_-_env(safe-area-inset-top))] tab:content-start tab:justify-items-center tab:gap-4 tab:self-start tab:border-r tab:border-hairline tab:bg-card tab:py-5 desk:hidden'
+export function tabRailItemClass(active: boolean, create = false) {
+  if (create)
+    return clsx(
+      'grid size-[52px] place-items-center rounded-full bg-brand-600 text-paper transition-colors duration-150 ease-out hover:bg-brand-700 [&_svg]:size-6 [&_span]:sr-only',
+      active && 'ring-4 ring-brand-100',
+    )
+  return clsx(
+    'grid w-[76px] justify-items-center gap-1 rounded-xl py-1.5 text-micro leading-[1.3] transition-colors duration-150 ease-out [&_svg]:size-6',
+    active ? 'font-bold text-brand-600' : 'font-medium text-muted hover:text-ink-900',
+  )
+}
+
 /** A left-rail destination (.rail button): the seafoam tint, cobalt and bold when current. */
 export function railItemClass(active: boolean) {
   return clsx(
