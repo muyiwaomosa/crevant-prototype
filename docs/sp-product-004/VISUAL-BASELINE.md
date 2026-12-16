@@ -60,9 +60,13 @@ styling, or read by an app version without it, shows exactly as plain text does 
 
 ## Photo and video posts
 
-Edge to edge, with the byline, caption (up to three lines in lists) and menu on a dark gradient; white actions below
-and React to this (formerly Add your take) as a wide button wherever the repost menu would offer it. The post's own page keeps the full
-caption. While a photo loads the frame stays dark so the white text still reads.
+Superseded on Dec 16 by the refined minimalist feed (the locked 004A baseline; see
+[PRODUCT-DECISIONS.md](PRODUCT-DECISIONS.md)). In lists every post sits flat on the page ground between fine 1px
+dividers, with no card around it. Photos and videos keep Production's original presentation: rounded media in the
+post's column, the view count on the media, the caption below. The immersive variant is removed from lists. React to
+this is a full-width 44px cobalt pill directly beneath the action row (a lifted cobalt, #4166C4, in dark). Unstyled
+text posts read as plain text at body size; the automatic formats above apply only to posts their creator styled.
+The post's own page is unchanged.
 
 ## Preserved
 

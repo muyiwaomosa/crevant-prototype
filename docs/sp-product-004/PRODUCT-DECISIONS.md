@@ -65,3 +65,22 @@ repost rules are unchanged. This supersedes "Add Your Take keeps 'Your take' and
 
 React to this is a full-width action of its own below Like, Comment, Repost and Share, on every post card where the
 repost menu would offer it (design_v2 on or off).
+
+## Refined minimalist feed: the locked 004A visual baseline (December 16, 2026)
+
+Approved by the founder after the side-by-side comparison of Production, Staging and the refined feed. It is the
+locked visual baseline for SP-PRODUCT-004A and supersedes "editorial text posts, immersive media" in the Home row of
+the December 15 decisions and the "Photo and video posts" section of [VISUAL-BASELINE.md](VISUAL-BASELINE.md).
+
+| Area | Decision |
+| --- | --- |
+| Feed (lists) | Posts sit flat on the page ground with a 1px fine divider between them: no card or shadow around a list post, no inset panel on text posts, no oversized editorial type for unstyled posts (plain text at body size) |
+| Photos and videos | Production's original presentation: the post's own column, rounded media, the view count on the media, the caption below. The immersive variant (edge-to-edge media on a dark ground) is removed from lists |
+| Creator-styled posts | A post its creator styled (`creator_styling`) keeps its editorial treatment |
+| React to this | A full-width, fully rounded pill, 44px tall, bold white label with a 20px plus, 8px directly beneath the action row, on text, photo and video posts where reactions are available (eligibility unchanged). Light: the official cobalt #2447A6 (edge the same), hover #3156B5. Dark: the approved lifted cobalt #4166C4 with the #5A7DCB edge, hover #4A6DC9 (white text 5.35:1; the pill 3.5:1 against the navy page, where the official cobalt is 2.25:1). Tokens `--color-accent-fill` and `--color-accent-fill-hover` per mode. Focus ring 2.5px at a 2px offset in the accent edge colour |
+| Unchanged | Post pages, the Clique strip, the Connection Points card, the header and the navigation |
+
+Defects on Staging fixed with it (regression tests in `src/app/app.test.tsx`): the topic chip on immersive video posts
+read about 1.6:1 in light mode (the immersive variant is gone; list chips use the readable chip token), and media bled
+past the column on phones, making the page 394px wide at 390px (no horizontal overflow now). Reward economics,
+eligibility, safeguards, autoplay rules and every switch are unchanged.
