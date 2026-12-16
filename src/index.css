@@ -5,6 +5,8 @@
   --font-display: 'Archivo Variable', 'Archivo', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   /* The desktop layout (6.2): left rail, 600px column, right context rail. */
+  /* SP-PRODUCT-004 (design_v2 tablet concept): from here a narrow icon rail replaces the floating bar. */
+  --breakpoint-tab: 700px;
   --breakpoint-desk: 900px;
   /* From here the rails take their full width and the column its full 600px. */
   --breakpoint-wide: 1180px;

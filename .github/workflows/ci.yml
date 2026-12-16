@@ -18,6 +18,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Documentation-only classification (scripts/ci/docs-only.mjs). Only a pull request into staging whose every
+  # changed file is Markdown under docs/ that nothing outside docs/ reads skips Database, Integration, Production
+  # compatibility and Browser; App and Public site always run. Pushes to main, pull requests into main, and any
+  # doubt run everything. The job never fails: an error means docs_only=false.
+  changes:
+    name: Classify changes (documentation-only check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' && github.base_ref == 'staging'
+        with:
+          fetch-depth: 2
+      - name: Classify
+        id: classify
+        if: github.event_name == 'pull_request' && github.base_ref == 'staging'
+        continue-on-error: true
+        # The checkout is GitHub's merge of the pull request into staging: its first parent is staging, so the
+        # diff is exactly what the pull request changes.
+        run: node scripts/ci/docs-only.mjs HEAD^1 HEAD
+      - name: Full suite outside Staging pull requests
+        if: github.event_name != 'pull_request' || github.base_ref != 'staging'
+        run: echo "::notice title=Full suite::Not a pull request into staging, so every check runs."
+
   app:
     name: App (types, unit tests, build, secret scan)
     runs-on: ubuntu-latest
@@ -79,6 +105,10 @@ jobs:
 
   database:
     name: Database (migrations and separation checks)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -140,6 +170,10 @@ jobs:
     # code under e2e/ only), the database TLS checks, and the staging rollback
     # tests, all against this runner's own throwaway databases.
     name: Integration (real local Supabase)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -255,6 +289,10 @@ jobs:
     # tabs that lead to "isn't available", and ads fields the database can't
     # store (docs/RELEASE-GOVERNANCE.md). Local development keys only.
     name: Production compatibility (frontend on member Production's schema)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -295,6 +333,10 @@ jobs:
     # protection, safe redirects, and the vercel.json security headers.
     # Isolated to this runner: local development keys only, never staging.
     name: Browser (sign-in journey on local Supabase)
+    # Skipped only for a documentation-only Staging pull request (see the changes job). If the changes job fails
+    # or says anything but true, this job runs: classification can only ever add checks, never remove them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
