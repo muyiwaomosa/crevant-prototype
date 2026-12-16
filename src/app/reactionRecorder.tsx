@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Move, Pause, Play, RefreshCw, Undo2, Upload, PenLine, X, Headphones, Link2 } from 'lucide-react'
 import { buttonClass } from '../components/ui'
@@ -53,6 +53,12 @@ import { useVideoLinks } from './video'
 export type RecordedClip = RecordedPiece & { file: File; url: string; segment: number }
 export type RecorderPolicy = { onPause: OriginalOnRecordingPause; undo: boolean; sound: OriginalSoundWhileRecording }
 export const DEFAULT_POLICY: RecorderPolicy = { onPause: ORIGINAL_ON_RECORDING_PAUSE, undo: UNDO_LAST_SEGMENT, sound: ORIGINAL_SOUND_WHILE_RECORDING }
+/** The bottom controls' least height (the record button and its word, with the padding), before it is measured. */
+const BOTTOM_MIN_PX = 172
+/** The top of the bottom controls is a fade (pt-10) with no control in it; the original may sit over it. */
+const BOTTOM_FADE_PX = 40
+/** The gap between the original in a bottom corner and the bottom controls. */
+const PIP_GAP_PX = 12
 /** How long revealed controls stay while Ready or Recording. */
 export const REVEAL_MS = 4000
 const TIP_KEY = 'sp.reaction.headphonesTip'
@@ -144,6 +150,9 @@ export function RecordReaction({
   const [said, setSaid] = useState('')
   const [tip, setTip] = useState(false)
   const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
+  // The height of the bottom controls, so the original in a bottom corner always sits clear above them.
+  const bottomRef = useRef<HTMLDivElement>(null)
+  const [bottomH, setBottomH] = useState(BOTTOM_MIN_PX)
   const preview = useRef<HTMLVideoElement>(null)
   const origRef = useRef<HTMLVideoElement>(null)
   const live = useRef<Live | null>(null)
@@ -500,6 +509,22 @@ export function RecordReaction({
     onCorner(`${top ? 'top' : 'bottom'}-${left ? 'left' : 'right'}` as Corner)
   }
 
+  // The bottom controls' height, read after every render (they grow when paused, with a refusal or a tip) and on
+  // resize, so the original in a bottom corner never covers them.
+  const readBottom = useCallback(() => {
+    const h = bottomRef.current?.offsetHeight ?? 0
+    if (h > 0) setBottomH((prev) => (Math.abs(prev - h) > 1 ? h : prev))
+  }, [])
+  useLayoutEffect(readBottom)
+  const showingCamera = !(phase === 'problem' && problem)
+  useEffect(() => {
+    const el = bottomRef.current
+    if (!showingCamera || !el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(readBottom)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [showingCamera, readBottom])
+
   // ---- what shows ----------------------------------------------------------------------------------------------
   if (phase === 'problem' && problem)
     return createPortal(
@@ -593,8 +618,12 @@ export function RecordReaction({
 
       {/* The original, in its corner, with its own play and pause. */}
       <div
-        className={clsx('absolute z-10 w-[36%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl border-2 border-on-media bg-surface-media shadow-lg', CORNER_CLASS[corner], corner.startsWith('top') ? 'mt-[calc(64px+env(safe-area-inset-top))]' : 'mb-[calc(220px+env(safe-area-inset-bottom))]')}
-        style={drag ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
+        className={clsx('absolute z-10 w-[36%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl border-2 border-on-media bg-surface-media shadow-lg', CORNER_CLASS[corner], corner.startsWith('top') && 'mt-[calc(64px+env(safe-area-inset-top))]')}
+        style={{
+          // In a bottom corner: just above the bottom controls (their gradient's top part holds no control).
+          ...(corner.startsWith('bottom') ? { marginBottom: Math.max(0, bottomH - BOTTOM_FADE_PX) + PIP_GAP_PX } : {}),
+          ...(drag ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : {}),
+        }}
         onPointerDown={onDragStart}
         onPointerMove={onDragMove}
         onPointerUp={onDragEnd}
@@ -678,7 +707,7 @@ export function RecordReaction({
       )}
 
       {/* Bottom: hints, the segments so far, the one big button, and (paused) Undo and Done. */}
-      <div className="absolute inset-x-0 bottom-0 grid gap-3 bg-gradient-to-t from-surface-media/80 to-transparent px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-10">
+      <div ref={bottomRef} className="absolute inset-x-0 bottom-0 grid gap-3 bg-gradient-to-t from-surface-media/80 to-transparent px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-10" data-testid="reaction-bottom">
         {refusal && (
           <p className="mx-auto max-w-sm rounded-xl bg-scrim px-3 py-2 text-center text-meta font-semibold" data-testid="reaction-refusal">
             {START_REFUSAL_TEXT[refusal]}
@@ -699,31 +728,33 @@ export function RecordReaction({
         )}
         {paused && (
           <div className="grid gap-2" data-testid="reaction-segments">
-            <div className="flex h-1.5 gap-1" aria-hidden="true">
-              {groupSegments(clips).map((ms, k) => (
-                <span key={k} className="rounded-full bg-sp-secondary" style={{ flexGrow: ms }} />
-              ))}
-              <span className="rounded-full bg-on-media/30" style={{ flexGrow: Math.max(0, MAX_TOTAL_CLIP_MS - recordedMs) }} />
+            {/* The segments so far, with Undo last segment beside them: one line, well away from Resume. */}
+            <div className="flex min-h-12 items-center gap-3">
+              <div className="flex h-1.5 min-w-0 flex-1 gap-1" aria-hidden="true">
+                {groupSegments(clips).map((ms, k) => (
+                  <span key={k} className="rounded-full bg-sp-secondary" style={{ flexGrow: ms }} />
+                ))}
+                <span className="rounded-full bg-on-media/30" style={{ flexGrow: Math.max(0, MAX_TOTAL_CLIP_MS - recordedMs) }} />
+              </div>
+              {policy.undo && (
+                <button
+                  type="button"
+                  onClick={() => setConfirm('undo')}
+                  disabled={clips.length === 0}
+                  className="flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-scrim px-3.5 text-meta font-bold disabled:opacity-50"
+                  data-testid="reaction-undo"
+                >
+                  <Undo2 className="size-4" aria-hidden="true" /> Undo last segment
+                </button>
+              )}
             </div>
             <p className="flex items-center justify-center gap-2 text-meta font-semibold">
               <Link2 className="size-4 text-sp-secondary" aria-hidden="true" /> Carry on and it joins this same reaction
             </p>
           </div>
         )}
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <div className="justify-self-start">
-            {paused && policy.undo && (
-              <button
-                type="button"
-                onClick={() => setConfirm('undo')}
-                disabled={clips.length === 0}
-                className="flex min-h-12 items-center gap-1.5 rounded-full bg-scrim px-3.5 text-meta font-bold disabled:opacity-50"
-                data-testid="reaction-undo"
-              >
-                <Undo2 className="size-4" aria-hidden="true" /> Undo last segment
-              </button>
-            )}
-          </div>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3" data-testid="reaction-controls">
+          <div aria-hidden="true" />
           <div className="grid justify-items-center gap-1">
             <button
               type="button"

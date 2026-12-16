@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowLeft, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import { messageFor, newRequestId, type ReactionOriginal, type SequencePieceInput } from './api'
@@ -14,6 +15,8 @@ import { clock, encodePieces, pieceInputs, reactionTimeline, spokenTime } from '
 import { MAX_TEXT } from './takeSequence'
 import { MAX_SECONDS, prepareAndUpload } from './videoPrep'
 import { useVideoLinks } from './video'
+import { useKeyboardInset } from './media'
+import { useDesignV2On } from './designV2'
 
 /**
  * SP-PRODUCT-004B (take_v2): the reaction screens behind the chooser. Record (camera, then the preview), Upload (the
@@ -98,7 +101,7 @@ function Progress({ phase }: { phase: Phase }) {
   )
 }
 
-function Caption({ value, onChange, required }: { value: string; onChange: (v: string) => void; required: boolean }) {
+function Caption({ value, onChange, required, rows = 2 }: { value: string; onChange: (v: string) => void; required: boolean; rows?: number }) {
   const id = useId()
   return (
     <div className="grid gap-1">
@@ -109,18 +112,28 @@ function Caption({ value, onChange, required }: { value: string; onChange: (v: s
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        rows={2}
+        rows={rows}
         maxLength={2000}
         placeholder="Say something about your reaction…"
+        aria-describedby={required ? `${id}-need` : undefined}
         className="w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary"
         data-testid="reaction-caption"
       />
-      {required && <p className="text-caption text-text-secondary">A few words are needed to share a reaction that plays with the original.</p>}
+      {required && (
+        <p id={`${id}-need`} className="text-caption text-text-secondary">
+          A few words are needed to share a reaction that plays with the original.
+        </p>
+      )}
     </div>
   )
 }
 
 const shareClass = clsx(buttonClass('primary', 'lg'), 'min-h-[52px] w-full')
+/**
+ * Write: how far a field keeps clear of the bottom when it is scrolled to (focus, or "Show at" turned on): Share
+ * reaction's bar (about 70 px) over the app's floating bar (92 px from the bottom, as Create's toolbar) on phones.
+ */
+const CLEAR_OF_SHARE = 'scroll-mb-[calc(env(safe-area-inset-bottom)+172px)] desk:scroll-mb-20'
 
 /** The original as the reaction player shows it (its links are read here). */
 function usePlayerOriginal(original: ReactionOriginal): PlayerOriginal004B {
@@ -239,6 +252,11 @@ function RecordPreview({
   onShared: (id: string) => void
 }) {
   const pub = usePublisher(original)
+  const titleId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  // A full-screen dialog: focus starts on its heading (the camera's Done that opened it is gone).
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
+  const keyboard = useKeyboardInset()
   const [caption, setCaption] = useState('')
   const [confirm, setConfirm] = useState<'retake' | 'discard' | null>(null)
   const originalMs = original.media?.kind === 'video' ? original.media.durationMs : null
@@ -261,15 +279,28 @@ function RecordPreview({
       return pub.sequence(caption.trim(), pieces)
     }, onShared)
   }
-  return (
-    <div className="mx-auto grid w-full max-w-md gap-3" data-testid="reaction-preview">
-      <div className="flex items-center gap-2">
+  // Full screen, like the camera before it: every control (Back, the player, Caption, Share, Retake, Discard) is on
+  // screen without scrolling, down to a 360 x 640 phone. With the keyboard up the screen ends at the keyboard, so the
+  // caption and Share reaction stay visible (the player gets smaller; it scrolls only if there is no room at all).
+  return createPortal(
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      className="fixed inset-x-0 top-0 z-50 h-dvh overflow-y-auto overscroll-contain bg-surface-page text-text-primary"
+      style={keyboard > 0 ? { height: `calc(100dvh - ${keyboard}px)` } : undefined}
+      data-testid="reaction-preview"
+    >
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-2.5 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(12px,env(safe-area-inset-top))]">
+      <div className="flex shrink-0 items-center gap-2">
         <button type="button" onClick={onBack} className="grid size-11 place-items-center rounded-full bg-surface-inset text-text-primary" aria-label="Back to the camera" data-testid="reaction-preview-back">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <h1 className="font-display text-title font-extrabold text-text-primary">Preview</h1>
+        <h1 id={titleId} ref={heading} tabIndex={-1} className="font-display text-title font-extrabold text-text-primary outline-none">
+          Preview
+        </h1>
       </div>
-      <p className="text-meta text-text-secondary">
+      <p className={clsx('shrink-0 text-caption text-text-secondary', keyboard > 0 && 'sr-only')}>
         {joining ? `This is exactly what others will see: your reaction with ${name}'s ${originalNoun(original.media)} in sync.` : `Others will see your video with ${name}'s post credited below it.`}
       </p>
       {joining ? (
@@ -280,14 +311,21 @@ function RecordPreview({
           creditName={original.author.displayName}
           label={`Your reaction to ${original.author.displayName}'s ${originalNoun(original.media)}`}
           corner={corner}
+          fill
         />
       ) : (
         <>
-          <video src={clips[0].url} controls playsInline className="block aspect-[9/16] max-h-[60dvh] w-full rounded-media bg-surface-media object-contain" data-testid="reaction-preview-video" />
-          <OriginalCard original={original} linked={false} />
+          {/* The video takes the room left (it never pushes the controls off screen). */}
+          <div className="relative min-h-[160px] flex-1">
+            <video src={clips[0].url} controls playsInline className="absolute inset-0 h-full w-full rounded-media bg-surface-media object-contain" data-testid="reaction-preview-video" />
+          </div>
+          <div className="shrink-0">
+            <OriginalCard original={original} linked={false} />
+          </div>
         </>
       )}
-      <Caption value={caption} onChange={setCaption} required={required} />
+      <div className="grid shrink-0 gap-2.5">
+      <Caption value={caption} onChange={setCaption} required={required} rows={1} />
       <Progress phase={pub.phase} />
       <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
         Share reaction
@@ -320,7 +358,10 @@ function RecordPreview({
         onClose={() => setConfirm(null)}
         testId="reaction-discard-confirm"
       />
-    </div>
+      </div>
+      </div>
+    </section>,
+    document.body,
   )
 }
 
@@ -497,6 +538,20 @@ export function WriteReaction({
   const atId = useId()
   const [text, setText] = useState('')
   const [showAt, setShowAt] = useState<number | null>(null)
+  const keyboard = useKeyboardInset()
+  const v2 = useDesignV2On()
+  const atRef = useRef<HTMLDivElement>(null)
+  const turnedOn = useRef(false)
+  // Turning "Show at" on brings the whole block, slider included, into view above Share reaction.
+  useEffect(() => {
+    if (showAt === null) {
+      turnedOn.current = false
+      return
+    }
+    if (turnedOn.current) return
+    turnedOn.current = true
+    atRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [showAt])
   const name = firstName(original.author.displayName)
   const originalMs = original.media?.kind === 'video' ? original.media.durationMs : null
   const timed = (options.writeShowAt ?? WRITE_SHOW_AT) && options.joining && originalMs !== null
@@ -527,7 +582,7 @@ export function WriteReaction({
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={4}
-          className="w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary"
+          className={clsx('w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary', CLEAR_OF_SHARE)}
           aria-describedby={`${textId}-count`}
           data-testid="reaction-write-text"
         />
@@ -540,7 +595,7 @@ export function WriteReaction({
         </p>
       </div>
       {timed && (
-        <div className="grid gap-1.5 rounded-media bg-surface-inset p-3" data-testid="reaction-write-at">
+        <div ref={atRef} className={clsx('grid gap-1.5 rounded-media bg-surface-inset p-3', CLEAR_OF_SHARE)} data-testid="reaction-write-at">
           <label className="flex min-h-11 items-center gap-3 text-meta font-semibold text-text-primary">
             <input type="checkbox" checked={showAt !== null} onChange={(e) => setShowAt(e.target.checked ? 0 : null)} className="size-5 accent-accent" data-testid="reaction-write-at-on" />
             Show at a moment of {name}&apos;s video (optional)
@@ -568,8 +623,13 @@ export function WriteReaction({
         </div>
       )}
       <Progress phase={pub.phase} />
-      {/* Kept above the keyboard: it sits at the bottom of the visible screen while typing. */}
-      <div className="sticky bottom-0 -mx-1 bg-surface-page px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-2">
+      {/* Share reaction stays in reach: above the app's floating bar on phones (as Create's toolbar), at the bottom on
+          wider screens, and just above the on-screen keyboard while typing. Fields scroll clear of it (CLEAR_OF_SHARE). */}
+      <div
+        className={clsx('sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-1 bg-surface-page px-1 pb-2 pt-2 desk:bottom-0 desk:pb-[max(8px,env(safe-area-inset-bottom))]', v2 && 'tab:bottom-0 tab:pb-[max(8px,env(safe-area-inset-bottom))]')}
+        style={keyboard > 0 ? { bottom: keyboard } : undefined}
+        data-testid="reaction-write-bar"
+      >
         <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
           Share reaction
         </button>

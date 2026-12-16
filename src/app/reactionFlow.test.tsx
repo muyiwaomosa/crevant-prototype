@@ -10,7 +10,7 @@ import type { AppApi, ReactionOriginal } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { ToastProvider } from '../components/ui'
 import { ReactionFlow, UploadReaction, WriteReaction } from './reactionFlow'
-import { ReactionPlayer } from './reactionPlayer'
+import { ReactionPlayer, WrittenReactionPlayer } from './reactionPlayer'
 import { ReactionChooser, ReactToThis, reactionWays } from './reactionChooser'
 import { reactionTimeline } from './reactionTimeline'
 
@@ -374,5 +374,149 @@ describe('The chooser', () => {
     wrap(on, <ReactToThis postId="o1" authorName="Priya Nair" media={videoOriginal.media} className="x" />)
     fireEvent.click(await screen.findByRole('button', { name: "React to this, Priya Nair's video" }))
     expect(screen.getByRole('dialog', { name: "React to Priya's video" })).toBeTruthy()
+  })
+})
+
+/** An on-screen keyboard covering the bottom `px` of the window (window.visualViewport shrinks by that much). */
+function keyboardUp(px: number) {
+  const vv = Object.assign(new EventTarget(), { height: window.innerHeight - px, offsetTop: 0, width: window.innerWidth })
+  vi.stubGlobal('visualViewport', vv)
+  return vv
+}
+
+describe('Nothing overlaps, nothing below the fold (Dec 16)', () => {
+  it('the preview is one full-screen layer: Back, the player, Caption, Share, Retake and Discard all on screen, no scrolling', async () => {
+    wrap(makeApi(), <ReactionFlow how="record" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={vi.fn()} canUpload />)
+    await recordTwoSegments()
+    const preview = await screen.findByTestId('reaction-preview')
+    // Over the page (and the app's bar), like the camera before it.
+    expect(preview.parentElement).toBe(document.body)
+    expect(preview.getAttribute('role')).toBe('dialog')
+    expect(screen.getByRole('dialog', { name: 'Preview' })).toBe(preview)
+    expect(preview.className).toContain('fixed')
+    expect(preview.className).toContain('h-dvh')
+    // The player takes the room the controls leave; the controls never shrink.
+    const player = within(preview).getByTestId('reaction-player')
+    expect(player.className).toContain('flex-1')
+    expect(player.className).toContain('min-h-0')
+    const caption = within(preview).getByLabelText('Caption') as HTMLTextAreaElement
+    expect(caption.rows).toBe(1)
+    expect(caption.getAttribute('aria-describedby')).toBeTruthy()
+    expect(document.getElementById(caption.getAttribute('aria-describedby')!)!.textContent).toContain('A few words are needed')
+    const controls = within(preview).getByRole('button', { name: 'Share reaction' }).parentElement!
+    expect(controls.className).toContain('shrink-0')
+    for (const name of ['Retake', 'Discard']) expect(controls.contains(within(preview).getByRole('button', { name }))).toBe(true)
+    expect(within(preview).getByRole('button', { name: 'Back to the camera' })).toBeTruthy()
+    expect(preview.style.height).toBe('')
+    // Focus starts on its heading.
+    expect(document.activeElement).toBe(within(preview).getByRole('heading', { name: 'Preview' }))
+  })
+
+  it('with the keyboard up the preview ends at the keyboard, so the caption and Share reaction stay in view', async () => {
+    keyboardUp(300)
+    wrap(makeApi(), <ReactionFlow how="record" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={vi.fn()} canUpload />)
+    await recordTwoSegments()
+    const preview = await screen.findByTestId('reaction-preview')
+    expect(preview.style.height).toBe('calc(100dvh - 300px)')
+    // The explanation line gives its room to the player (still read by screen readers).
+    expect(within(preview).getByText(/This is exactly what others will see/).className).toContain('sr-only')
+  })
+
+  it('Write: Share reaction sits above the app\'s bar (and the keyboard); turning "Show at" on scrolls its slider clear of it', () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    wrap(makeApi(), <WriteReaction original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
+    const bar = screen.getByTestId('reaction-write-bar')
+    expect(bar.contains(screen.getByRole('button', { name: 'Share reaction' }))).toBe(true)
+    // As Create's toolbar: 92 px up on phones (over the floating bar), at the bottom from 900 px, above other content.
+    expect(bar.className).toContain('sticky')
+    expect(bar.className).toContain('bottom-[calc(env(safe-area-inset-bottom)+92px)]')
+    expect(bar.className).toContain('desk:bottom-0')
+    expect(bar.className).toContain('z-50')
+    expect(bar.style.bottom).toBe('')
+    expect(scrolled).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByLabelText("Show at a moment of Priya's video (optional)"))
+    const block = screen.getByTestId('reaction-write-at')
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    expect(scrolled.mock.contexts[0]).toBe(block)
+    expect(scrolled.mock.calls[0][0]).toEqual({ block: 'nearest', behavior: 'smooth' })
+    // Scrolled to (or focused), a field stops above Share reaction and the app's bar, not under them.
+    for (const field of [block, screen.getByLabelText('Your reaction')]) expect(field.className).toContain('scroll-mb-[calc(env(safe-area-inset-bottom)+172px)]')
+    // Moving the slider doesn't scroll again; turning it off and on again does.
+    fireEvent.change(screen.getByTestId('reaction-write-at-time'), { target: { value: '12000' } })
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByLabelText("Show at a moment of Priya's video (optional)"))
+    fireEvent.click(screen.getByLabelText("Show at a moment of Priya's video (optional)"))
+    expect(scrolled).toHaveBeenCalledTimes(2)
+  })
+
+  it('Write: with the keyboard up, Share reaction sits just above it', () => {
+    keyboardUp(280)
+    wrap(makeApi(), <WriteReaction original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByTestId('reaction-write-bar').style.bottom).toBe('280px')
+  })
+})
+
+describe('WrittenReactionPlayer: words shown at a moment play in sync with the original', () => {
+  const words = 'Look at the dimples here!'
+  function renderWritten(original: Parameters<typeof WrittenReactionPlayer>[0]['original'] = { kind: 'video', src: 'https://x.test/o.mp4', poster: null, durationMs: 60_000 }) {
+    render(<WrittenReactionPlayer original={original} text={words} atMs={12_000} reactorName="Sam Moreau" creditName="Priya Nair" label="Sam Moreau's reaction to Priya Nair's video" />)
+    return screen.getByRole('region', { name: "Sam Moreau's reaction to Priya Nair's video" })
+  }
+
+  it('the original fills the frame, ringed and credited; the words appear at their moment for 4 seconds, on its own clock', async () => {
+    const player = renderWritten()
+    const orig = within(player).getByTestId('written-reaction-original') as HTMLVideoElement
+    let t = 0
+    Object.defineProperty(orig, 'currentTime', { get: () => t, set: (v: number) => (t = v), configurable: true })
+    const play = HTMLMediaElement.prototype.play as unknown as ReturnType<typeof vi.fn>
+    const pause = HTMLMediaElement.prototype.pause as unknown as ReturnType<typeof vi.fn>
+    expect(orig.getAttribute('aria-label')).toBe('Original by Priya Nair')
+    expect(within(player).getByTestId('written-reaction-frame').className).toContain('ring-sp-secondary')
+    expect(player.textContent).toContain('Original · Priya Nair')
+    // Where the words are, marked on the timeline (12 s of 60 s).
+    expect(within(player).getByTestId('written-reaction-mark').style.left).toBe('20%')
+    fireEvent.click(within(player).getByRole('button', { name: 'Play reaction' }))
+    await waitFor(() => expect(player.dataset.state).toBe('playing'))
+    expect(play.mock.contexts).toContain(orig)
+    const at = (s: number) => {
+      t = s
+      fireEvent.timeUpdate(orig)
+    }
+    at(11.5)
+    expect(within(player).queryByTestId('written-reaction-words')).toBeNull()
+    expect(screen.getByTestId('written-reaction-announce').textContent).toBe('')
+    at(12.1)
+    const shown = within(player).getByTestId('written-reaction-words')
+    expect(shown.textContent).toContain('Sam Moreau at 0:12')
+    expect(shown.textContent).toContain(words)
+    expect(screen.getByTestId('written-reaction-announce').textContent).toBe(`Sam Moreau at 12 seconds: ${words}`)
+    at(15.9)
+    expect(within(player).getByTestId('written-reaction-words')).toBeTruthy()
+    at(16.1)
+    expect(within(player).queryByTestId('written-reaction-words')).toBeNull()
+    // Scrubbing moves the original itself, so the words follow it: back into their moment.
+    fireEvent.change(within(player).getByTestId('reaction-scrubber'), { target: { value: '13000' } })
+    expect(t).toBe(13)
+    expect(within(player).getByTestId('written-reaction-words')).toBeTruthy()
+    expect(within(player).getByTestId('reaction-scrubber').getAttribute('aria-valuetext')).toBe("13 seconds of 1 minute, Sam Moreau's words at 12 seconds")
+    // Pausing pauses the original (the words stay as they are).
+    pause.mockClear()
+    fireEvent.click(within(player).getByRole('button', { name: 'Pause reaction' }))
+    expect(pause.mock.contexts).toContain(orig)
+    expect(player.dataset.state).toBe('paused')
+    // At the end: Watch again, from the start.
+    fireEvent.ended(orig)
+    expect(player.dataset.state).toBe('ended')
+    fireEvent.click(within(player).getByRole('button', { name: 'Watch again' }))
+    expect(t).toBe(0)
+    expect(player.dataset.state).toBe('playing')
+  })
+
+  it('an original that is gone says so and still shows the words with their moment', () => {
+    render(<WrittenReactionPlayer original={{ kind: 'gone' }} text={words} atMs={12_000} reactorName="Sam Moreau" creditName="Priya Nair" label="A reaction" />)
+    expect(screen.getByTestId('reaction-original-gone').textContent).toBe('The original is no longer available')
+    expect(screen.getByTestId('written-reaction-player').textContent).toContain(`Sam Moreau at 0:12: ${words}`)
+    expect(screen.queryByRole('button', { name: 'Play reaction' })).toBeNull()
   })
 })

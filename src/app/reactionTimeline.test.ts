@@ -5,6 +5,7 @@ import {
   clock,
   encodePieces,
   isRecordedReaction,
+  isWrittenAtMoment,
   minuteAnnouncement,
   originalAt,
   pieceInputs,
@@ -133,5 +134,23 @@ describe('words for screen readers', () => {
     expect(minuteAnnouncement(59_900, 60_100)).toBe('Recording, 1 minute')
     expect(minuteAnnouncement(60_100, 61_000)).toBeNull()
     expect(minuteAnnouncement(119_000, 120_000)).toBe('Recording, 2 minutes')
+  })
+})
+
+describe('isWrittenAtMoment', () => {
+  const text = (placement: 'before' | 'after' | 'alongside' | 'pause', atMs: number | null, t: string | null = 'Look!') => ({ placement, atMs, text: t, clip: false })
+  it('one text piece alongside the original at a moment: the Write screen\'s "Show at"', () => {
+    expect(isWrittenAtMoment([text('alongside', 12_000)])).toBe(true)
+    expect(isWrittenAtMoment([text('alongside', 0)])).toBe(true)
+  })
+  it('anything else keeps its own player: clips, several pieces, no moment, other placements, no words', () => {
+    expect(isWrittenAtMoment([])).toBe(false)
+    expect(isWrittenAtMoment([{ ...text('alongside', 12_000), clip: true }])).toBe(false)
+    expect(isWrittenAtMoment([text('alongside', 12_000), text('after', null)])).toBe(false)
+    expect(isWrittenAtMoment([text('alongside', null)])).toBe(false)
+    expect(isWrittenAtMoment([text('pause', 12_000)])).toBe(false)
+    expect(isWrittenAtMoment([text('before', null)])).toBe(false)
+    expect(isWrittenAtMoment([text('alongside', 12_000, null)])).toBe(false)
+    expect(isWrittenAtMoment([text('alongside', 12_000, '  ')])).toBe(false)
   })
 })

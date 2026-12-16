@@ -433,3 +433,52 @@ describe('groupSegments', () => {
     expect(groupSegments([clip(1, 1000), clip(1, 2000), clip(2, 500)])).toEqual([3000, 500])
   })
 })
+
+describe('Record a reaction: nothing overlaps, nothing below the fold (Dec 16)', () => {
+  it('paused: Undo last segment is on the segments line, on one line, away from Resume; Done stays beside Resume', async () => {
+    renderRecorder()
+    await waitFor(() => expect(phase()).toBe('ready'))
+    fireEvent.click(screen.getByRole('button', { name: 'Start recording' }))
+    now += 4000
+    fireEvent.click(screen.getByRole('button', { name: 'Pause recording' }))
+    await waitFor(() => expect(phase()).toBe('paused'))
+    const undo = screen.getByRole('button', { name: 'Undo last segment' })
+    expect(within(screen.getByTestId('reaction-segments')).getByRole('button', { name: 'Undo last segment' })).toBe(undo)
+    // Never wraps, never squeezed: the segment bar gives way instead.
+    expect(undo.className).toContain('whitespace-nowrap')
+    expect(undo.className).toContain('shrink-0')
+    expect(undo.className).toContain('min-h-12')
+    // The row with the 88 px button holds Resume and Done only.
+    const row = screen.getByTestId('reaction-controls')
+    expect(within(row).queryByRole('button', { name: 'Undo last segment' })).toBeNull()
+    expect(within(row).getByRole('button', { name: 'Resume recording' })).toBeTruthy()
+    expect(within(row).getByRole('button', { name: 'Done, preview your reaction' })).toBeTruthy()
+    // The whole screen is one fixed, full-height layer that never scrolls.
+    expect(recorder().className).toContain('fixed')
+    expect(recorder().className).toContain('h-dvh')
+    expect(recorder().className).toContain('overflow-hidden')
+  })
+
+  it('the original in a bottom corner sits just above the bottom controls, however tall they are', async () => {
+    renderRecorder()
+    await waitFor(() => expect(phase()).toBe('ready'))
+    const moveTo = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: "Move Priya's video" }))
+      fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name }))
+    }
+    moveTo('Move to bottom left')
+    // Before it can be measured: the least height (172 px) less its 40 px fade, plus a 12 px gap.
+    expect(screen.getByTestId('reaction-pip').style.marginBottom).toBe('144px')
+    // Paused, the bottom grows (segments, Undo, the hint): the original moves up with it.
+    Object.defineProperty(screen.getByTestId('reaction-bottom'), 'offsetHeight', { value: 300, configurable: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Start recording' }))
+    now += 2000
+    fireEvent.click(screen.getByRole('button', { name: 'Pause recording' }))
+    await waitFor(() => expect(phase()).toBe('paused'))
+    expect(screen.getByTestId('reaction-pip').style.marginBottom).toBe('272px')
+    // In a top corner it keeps clear of the top bar instead.
+    moveTo('Move to top left')
+    expect(screen.getByTestId('reaction-pip').style.marginBottom).toBe('')
+    expect(screen.getByTestId('reaction-pip').className).toContain('mt-[calc(64px+env(safe-area-inset-top))]')
+  })
+})

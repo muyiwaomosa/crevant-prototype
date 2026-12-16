@@ -138,6 +138,17 @@ export function isRecordedReaction(pieces: Array<Pick<TakePiece, 'placement' | '
   return first === 'alongside' || first === 'pause' || pieces.every((p) => p.placement === 'after')
 }
 
+/**
+ * A written reaction shown at a moment of a video (the 004B Write screen's "Show at"): one text piece alongside the
+ * original at that moment, nothing else. It plays in the synced player (the original, with the words over it from
+ * that moment). The earlier editor could store the same single piece; it means the same and shows the same.
+ */
+export function isWrittenAtMoment(pieces: Array<Pick<TakePiece, 'placement' | 'clip' | 'text' | 'atMs'>>): boolean {
+  if (pieces.length !== 1) return false
+  const [p] = pieces
+  return !p.clip && p.placement === 'alongside' && p.atMs !== null && typeof p.text === 'string' && p.text.trim() !== ''
+}
+
 /** m:ss */
 export const clock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000))

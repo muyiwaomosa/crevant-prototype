@@ -3795,6 +3795,69 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('recorded-reaction')).toBeNull()
   })
 
+  it('SP-PRODUCT-004B: a written reaction shown at a moment of a video plays in the synced player (the original, the words over it at their moment); other text sequences and take_v2 off keep the earlier player', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'Look at the dimples here!')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    // As the Write screen stores it: one text piece alongside the original at 0:12 (app_create_sequenced_reaction).
+    let pieces: TakePiece[] = [{ position: 1, placement: 'alongside', atMs: 12000, text: 'Look at the dimples here!', clip: false, durationMs: null }]
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+    const clipLinks = vi.fn(async () => ({}))
+    f.api.takeClipLinks = clipLinks
+    const videoLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: null }])))
+    f.api.videoLinks = videoLinks
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('written-reaction')
+    expect(card.textContent).toContain("words at 0:12 of Priya's video, in sync")
+    expect(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ })).toBeTruthy()
+    expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+    // The original plays from its link, read once Play is pressed; there are no clips to sign.
+    fireEvent.click(within(card).getByTestId('written-reaction-play'))
+    const player = await screen.findByTestId('written-reaction-player')
+    await waitFor(() => expect(videoLinks.mock.calls.flat(2)).toContain(originalId))
+    await waitFor(() => expect(within(player).getByTestId('written-reaction-original').getAttribute('src')).toBe(`https://x.test/${originalId}.mp4`))
+    expect(player.dataset.state).toBe('playing')
+    expect(player.dataset.atMs).toBe('12000')
+    expect(within(player).getByTestId('written-reaction-frame').className).toContain('ring-sp-secondary')
+    expect(clipLinks).not.toHaveBeenCalled()
+    // In sync: the words show when the original itself reaches 0:12.
+    const video = within(player).getByTestId('written-reaction-original') as HTMLVideoElement
+    let t = 0
+    Object.defineProperty(video, 'currentTime', { get: () => t, set: (v: number) => (t = v), configurable: true })
+    expect(within(player).queryByTestId('written-reaction-words')).toBeNull()
+    t = 12.4
+    fireEvent.timeUpdate(video)
+    expect(within(player).getByTestId('written-reaction-words').textContent).toContain('Look at the dimples here!')
+    cleanup()
+    clearLoadCache()
+    // Several text pieces (the earlier editor) keep the earlier player.
+    pieces = [
+      { position: 1, placement: 'alongside', atMs: 12000, text: 'One', clip: false, durationMs: null },
+      { position: 2, placement: 'after', atMs: null, text: 'Two', clip: false, durationMs: null },
+    ]
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('written-reaction')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    // take_v2 off: the earlier player.
+    pieces = [{ position: 1, placement: 'alongside', atMs: 12000, text: 'Look at the dimples here!', clip: false, durationMs: null }]
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: false })
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('written-reaction')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take in the feed offers Play reaction, signs its clips only when played, and plays as one sequence; off, it is an ordinary take', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c2'))

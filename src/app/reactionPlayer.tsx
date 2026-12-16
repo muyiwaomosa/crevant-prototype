@@ -7,6 +7,7 @@ import type { ReactionOriginal, TakePiece, VideoLinks } from './api'
 import { useAppApi } from './AppApiContext'
 import { clock, originalAt, reactionTimeline, segmentAt, spokenTime, type Timeline } from './reactionTimeline'
 import { useVideoLinks } from './video'
+import { TEXT_SHOW_MS } from './takeSequence'
 
 /**
  * SP-PRODUCT-004B: a recorded reaction played as one video. The member's clips play full frame one after another on
@@ -27,6 +28,12 @@ export const CORNER_CLASS: Record<Corner, string> = {
   'bottom-right': 'bottom-3 right-3',
 }
 export const CORNER_NAME: Record<Corner, string> = { 'top-left': 'top left', 'top-right': 'top right', 'bottom-left': 'bottom left', 'bottom-right': 'bottom right' }
+
+/**
+ * The player's frame in Home is never taller than the screen leaves between the app's header and its floating bar,
+ * with the player's own controls under it: the whole player can be seen at once, down to a 360 x 640 phone.
+ */
+const FRAME_MAX_H = 'max-h-[min(68dvh,calc(100dvh-240px-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]'
 
 export type PlayerOriginal004B =
   | { kind: 'video'; src: string | null; poster: string | null; durationMs: number }
@@ -70,6 +77,7 @@ export function ReactionPlayer({
   label,
   corner = 'top-right',
   autoStart = false,
+  fill = false,
 }: {
   /** One per segment of the timeline, in order: the clip's link (null when it can't be played now). */
   clips: Array<string | null>
@@ -80,6 +88,8 @@ export function ReactionPlayer({
   label: string
   corner?: Corner
   autoStart?: boolean
+  /** Fill the height it is given (the full-screen preview) instead of a 9:16 frame. */
+  fill?: boolean
 }) {
   const originalMs = original.kind === 'video' ? original.durationMs : null
   const [t, setT] = useState(0)
@@ -174,8 +184,14 @@ export function ReactionPlayer({
 
   const totalLabel = spokenTime(timeline.totalMs)
   return (
-    <section className="grid gap-2" aria-label={label} data-testid="reaction-player" data-state={ended ? 'ended' : playing ? 'playing' : started ? 'paused' : 'ready'} data-segment={i}>
-      <div className="relative aspect-[9/16] max-h-[68dvh] w-full overflow-hidden rounded-media bg-surface-media">
+    <section
+      className={fill ? 'flex min-h-0 flex-1 flex-col gap-2' : 'grid gap-2'}
+      aria-label={label}
+      data-testid="reaction-player"
+      data-state={ended ? 'ended' : playing ? 'playing' : started ? 'paused' : 'ready'}
+      data-segment={i}
+    >
+      <div className={clsx('relative w-full overflow-hidden rounded-media bg-surface-media', fill ? 'min-h-[180px] flex-1' : clsx('aspect-[9/16]', FRAME_MAX_H))}>
         {clips.map((c, k) =>
           c ? (
             <video
@@ -234,7 +250,7 @@ export function ReactionPlayer({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {/* Before the start and at the end, the big button over the video is the one Play. */}
         {started && !ended && (
           <button
@@ -344,6 +360,213 @@ export function RecordedReaction({
         label={label}
         autoStart
       />
+      {watch}
+    </div>
+  )
+}
+
+/**
+ * SP-PRODUCT-004B: a written reaction shown at a moment of a video ("Show at" on the Write screen) in the same synced
+ * player as a recorded one. There is no clip, so the original fills the frame, seafoam-ringed and credited, and the
+ * member's words appear over it at their moment for TEXT_SHOW_MS, on the original's own clock: scrubbing, pausing or
+ * the original buffering can never put them out of step. Stored unchanged: one text piece alongside the original at
+ * that moment (app_create_sequenced_reaction), read with the take's other pieces.
+ */
+export function WrittenReactionPlayer({
+  original,
+  text,
+  atMs,
+  reactorName,
+  creditName,
+  label,
+  autoStart = false,
+}: {
+  original: PlayerOriginal004B
+  text: string
+  /** The moment of the original the words belong to. */
+  atMs: number
+  reactorName: string
+  creditName: string
+  label: string
+  autoStart?: boolean
+}) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const durationMs = original.kind === 'video' ? original.durationMs : 0
+  // Within the original (when it is known; a gone original keeps the stored moment for its line).
+  const at = durationMs > 0 ? Math.min(Math.max(0, atMs), durationMs) : Math.max(0, atMs)
+  const [t, setT] = useState(0)
+  const [playing, setPlaying] = useState(autoStart)
+  const [started, setStarted] = useState(autoStart)
+  const [ended, setEnded] = useState(false)
+  const showing = started && t >= at && t < at + TEXT_SHOW_MS
+  const src = original.kind === 'video' ? original.src : null
+
+  // The video follows the player's state (also once its link arrives after Play).
+  useEffect(() => {
+    if (playing) play(ref.current)
+    else pause(ref.current)
+  }, [playing, src])
+
+  function start() {
+    setEnded(false)
+    setStarted(true)
+    setT(0)
+    seek(ref.current, 0)
+    setPlaying(true)
+  }
+  function scrub(ms: number) {
+    setEnded(false)
+    setStarted(true)
+    setT(ms)
+    seek(ref.current, ms)
+  }
+
+  if (original.kind !== 'video')
+    return (
+      <section className="grid gap-2 rounded-media bg-surface-inset p-3" aria-label={label} data-testid="written-reaction-player" data-state="gone">
+        <p className="text-meta text-text-secondary" data-testid="reaction-original-gone">
+          The original is no longer available
+        </p>
+        <p className="whitespace-pre-wrap break-words text-body font-semibold text-text-primary">
+          {reactorName} at {clock(at)}: {text}
+        </p>
+      </section>
+    )
+  return (
+    <section
+      className="grid gap-2"
+      aria-label={label}
+      data-testid="written-reaction-player"
+      data-state={ended ? 'ended' : playing ? 'playing' : started ? 'paused' : 'ready'}
+      data-at-ms={at}
+    >
+      <div className={clsx('relative aspect-[9/16] w-full overflow-hidden rounded-media bg-surface-media ring-2 ring-inset ring-sp-secondary', FRAME_MAX_H)} data-testid="written-reaction-frame">
+        <video
+          ref={ref}
+          src={src ?? undefined}
+          poster={original.poster ?? undefined}
+          playsInline
+          preload="auto"
+          aria-label={`Original by ${creditName}`}
+          onTimeUpdate={(e) => setT(nowMs(e.currentTarget))}
+          onEnded={() => {
+            setPlaying(false)
+            setEnded(true)
+            setT(durationMs)
+          }}
+          className="absolute inset-0 h-full w-full object-contain"
+          data-testid="written-reaction-original"
+        />
+        <p className="absolute left-2 top-2 max-w-[70%] truncate rounded-full bg-scrim px-2.5 py-0.5 text-caption font-semibold text-on-media">Original · {creditName}</p>
+        {showing && (
+          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-surface-media/85 p-3 text-on-media" data-testid="written-reaction-words">
+            <p className="text-caption font-semibold text-sp-secondary">
+              {reactorName} at {clock(at)}
+            </p>
+            <p className="whitespace-pre-wrap break-words text-body font-semibold">{text}</p>
+          </div>
+        )}
+        {(!started || ended) && (
+          <div className="absolute inset-0 grid place-items-center bg-scrim/40">
+            <button type="button" onClick={start} className={clsx(buttonClass('primary', 'md'), 'h-12')} data-testid={ended ? 'reaction-replay' : 'reaction-play'}>
+              {ended ? <RotateCcw className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
+              {ended ? 'Watch again' : 'Play reaction'}
+            </button>
+          </div>
+        )}
+      </div>
+      {/* Said once as the words appear. */}
+      <p className="sr-only" aria-live="polite" data-testid="written-reaction-announce">
+        {showing ? `${reactorName} at ${spokenTime(at)}: ${text}` : ''}
+      </p>
+      <div className="flex items-center gap-2">
+        {started && !ended && (
+          <button
+            type="button"
+            onClick={() => setPlaying((p) => !p)}
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-inset text-text-primary"
+            aria-label={playing ? 'Pause reaction' : 'Resume reaction'}
+            data-testid="reaction-toggle"
+          >
+            {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
+          </button>
+        )}
+        <div className="relative min-w-0 flex-1">
+          {/* Where the words are, on the timeline. */}
+          {durationMs > 0 && (
+            <span
+              className="pointer-events-none absolute top-0.5 h-2 w-1 -translate-x-1/2 rounded-full bg-sp-secondary"
+              style={{ left: `${(at / durationMs) * 100}%` }}
+              aria-hidden="true"
+              data-testid="written-reaction-mark"
+            />
+          )}
+          <input
+            type="range"
+            min={0}
+            max={Math.max(1, durationMs)}
+            step={1000}
+            value={Math.min(t, durationMs)}
+            onChange={(e) => scrub(Number(e.currentTarget.value))}
+            aria-label="Reaction timeline"
+            aria-valuetext={`${spokenTime(t)} of ${spokenTime(durationMs)}, ${reactorName}'s words at ${spokenTime(at)}`}
+            className="h-11 w-full accent-accent"
+            data-testid="reaction-scrubber"
+          />
+        </div>
+        <span className="shrink-0 text-caption tabular-nums text-text-secondary" aria-hidden="true">
+          {clock(t)} / {clock(durationMs)}
+        </span>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * SP-PRODUCT-004B: a written reaction at a moment of a video, in Home and on its post (take_v2 and take_sequencing
+ * on). The original's link is signed only when the member presses Play; "Watch <name>'s original" opens it.
+ */
+export function WrittenReaction({
+  original,
+  text,
+  atMs,
+  creditName,
+  reactorName,
+}: {
+  original: ReactionOriginal | null
+  text: string
+  atMs: number
+  creditName: string
+  reactorName: string
+}) {
+  const [open, setOpen] = useState(false)
+  const isVideo = original?.media?.kind === 'video'
+  const links = useVideoLinks(open && isVideo ? original!.id : null)
+  const label = `${reactorName}'s reaction to ${creditName}'s video`
+  const watch = original && (
+    <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">
+      Watch {creditName}&apos;s original
+    </Link>
+  )
+  if (!open)
+    return (
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2 rounded-media border border-card-edge bg-surface-card px-3.5 py-3" data-testid="written-reaction">
+          <p className="min-w-0 flex-1 text-meta text-text-primary">
+            {reactorName}&apos;s words at {clock(atMs)} of {creditName}&apos;s video, in sync
+          </p>
+          <button type="button" onClick={() => setOpen(true)} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="written-reaction-play" aria-label={`Play ${label}`}>
+            <Play className="size-4" aria-hidden="true" /> Play reaction
+          </button>
+        </div>
+        {watch}
+      </div>
+    )
+  const playerOriginal: PlayerOriginal004B =
+    original?.media?.kind === 'video' ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs } : { kind: 'gone' }
+  return (
+    <div className="grid gap-1" data-testid="written-reaction" data-open="">
+      <WrittenReactionPlayer original={playerOriginal} text={text} atMs={atMs} reactorName={reactorName} creditName={creditName} label={label} autoStart />
       {watch}
     </div>
   )

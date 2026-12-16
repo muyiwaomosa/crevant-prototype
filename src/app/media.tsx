@@ -1308,7 +1308,7 @@ function useNarrowScreen(): boolean {
 }
 
 /** How far the on-screen keyboard covers the page (0 without one, or where the browser can't tell). */
-function useKeyboardInset(): number {
+export function useKeyboardInset(): number {
   const [inset, setInset] = useState(0);
   useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;

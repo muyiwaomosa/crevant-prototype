@@ -10,8 +10,8 @@ import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
 import { SequencedTake, useTakePieces } from './takeSequenceView'
-import { RecordedReaction } from './reactionPlayer'
-import { isRecordedReaction } from './reactionTimeline'
+import { RecordedReaction, WrittenReaction } from './reactionPlayer'
+import { isRecordedReaction, isWrittenAtMoment } from './reactionTimeline'
 
 /**
  * SP-PRODUCT-003 v3.1 Package C: reactions ("React to this", formerly "Add your take"). A take is the member's own post with the post it reacts
@@ -179,7 +179,10 @@ export function PostReactionLines({ post }: { post: Post }) {
   // SP-PRODUCT-004 3.3: a take with pieces plays as one video, with the original inside it.
   const pieces = useTakePieces(post.id, Boolean(info?.reaction))
   // SP-PRODUCT-004B (take_v2): a reaction recorded on the new screen plays with the original in sync in its corner.
-  const recorded = useFeaturesState()?.takeV2 === true && pieces !== null && isRecordedReaction(pieces)
+  const takeV2 = useFeaturesState()?.takeV2 === true
+  const recorded = takeV2 && pieces !== null && isRecordedReaction(pieces)
+  // A written reaction shown at a moment of a video plays in the same synced player (the original, the words over it).
+  const written = takeV2 && pieces !== null && isWrittenAtMoment(pieces) && (info?.reaction?.original == null || info.reaction.original.media?.kind === 'video')
   if (!info) return null
   const r = info.reaction
   return (
@@ -198,6 +201,14 @@ export function PostReactionLines({ post }: { post: Post }) {
               takeId={post.id}
               original={r.original}
               pieces={pieces}
+              creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
+              reactorName={post.author.displayName}
+            />
+          ) : written && pieces ? (
+            <WrittenReaction
+              original={r.original}
+              text={pieces[0].text ?? ''}
+              atMs={pieces[0].atMs ?? 0}
               creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
               reactorName={post.author.displayName}
             />
