@@ -3828,7 +3828,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
   })
 
-  it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction plays with the original in sync in its corner; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
+  it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction shows the original as the main picture and the reaction in a corner before Play, and plays them in sync; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c2'))
     const originalId = f.seedPost('c1', 'The original thought')
@@ -3844,20 +3844,53 @@ describe('feed and posting', () => {
       { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
     ]
     f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
-    const links = vi.fn(async () => ({ [`${takeId}:1`]: { src: 'https://x.test/1.mp4', poster: null }, [`${takeId}:2`]: { src: 'https://x.test/2.mp4', poster: null } }))
+    const links = vi.fn(async () => ({ [`${takeId}:1`]: { src: 'https://x.test/1.mp4', poster: 'https://x.test/1.jpg' }, [`${takeId}:2`]: { src: 'https://x.test/2.mp4', poster: null } }))
     f.api.takeClipLinks = links
+    const videoLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: `https://x.test/${i}.jpg` }])))
+    f.api.videoLinks = videoLinks
+    // Preview impressions alone earn nothing: no viewing session, no report, no played view of the original.
+    const session = vi.fn(async () => null)
+    const report = vi.fn(async () => null)
+    f.api.videoSessionStart = session
+    f.api.videoSessionReport = report
+    const viewed = vi.spyOn(f.api, 'markViewed')
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => undefined)
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
     f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
     renderApp('/app', f.api)
     const card = await screen.findByTestId('recorded-reaction')
-    expect(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ })).toBeTruthy()
     expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
+    expect(screen.getByTestId('reaction-attribution')).toBeTruthy()
     expect(screen.queryByTestId('sequenced-take')).toBeNull()
-    expect(links).not.toHaveBeenCalled()
-    fireEvent.click(within(card).getByTestId('recorded-reaction-play'))
+    // Founder decision (Dec 16): both show in the feed before anyone presses Play. The links are signed when the
+    // reaction is shown (as an ordinary video post's are), and nothing plays.
+    const player = within(card).getByTestId('reaction-player')
+    expect(player.dataset.state).toBe('ready')
+    expect(player.dataset.primary).toBe('original')
+    expect(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ })).toBeTruthy()
     await waitFor(() => expect(links).toHaveBeenCalledWith([takeId]))
-    const player = await screen.findByTestId('reaction-player')
-    expect(within(player).getAllByTestId('reaction-clip').map((v) => v.getAttribute('src'))).toEqual(['https://x.test/1.mp4', 'https://x.test/2.mp4'])
-    expect(within(player).getByTestId('reaction-original-corner').className).toContain('ring-sp-secondary')
+    await waitFor(() => expect(within(player).getByTestId('reaction-original-video').getAttribute('src')).toBe(`https://x.test/${originalId}.mp4`))
+    const orig = within(player).getByTestId('reaction-original-video')
+    expect(within(player).getByTestId('reaction-original').dataset.position).toBe('main')
+    expect(orig.getAttribute('poster')).toBe(`https://x.test/${originalId}.jpg`)
+    expect(orig.getAttribute('preload')).toBe('none')
+    expect(orig.className).toContain('object-contain')
+    await waitFor(() => expect(within(player).getAllByTestId('reaction-clip').map((v) => v.getAttribute('src'))).toEqual(['https://x.test/1.mp4', 'https://x.test/2.mp4']))
+    expect(within(player).getByTestId('reaction-own').dataset.position).toBe('small')
+    expect(within(player).getAllByTestId('reaction-clip')[0].getAttribute('poster')).toBe('https://x.test/1.jpg')
+    expect(within(player).getByTestId('reaction-original-credit').textContent).toBe('Original · Priya')
+    expect(playSpy.mock.contexts.filter((el) => player.contains(el as Node))).toEqual([])
+    // Playing it opens no session either (nothing inside a reaction earns), and never marks the original viewed.
+    fireEvent.click(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
+    expect(player.dataset.state).toBe('playing')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(session).not.toHaveBeenCalled()
+    expect(report).not.toHaveBeenCalled()
+    expect(viewed.mock.calls.filter(([ids, basis]) => basis === 'played' || ids.includes(originalId))).toEqual([])
+    expect(playSpy.mock.contexts.filter((el) => player.contains(el as Node)).length).toBeGreaterThan(0)
+    playSpy.mockRestore()
+    pauseSpy.mockRestore()
+    viewed.mockRestore()
     cleanup()
     clearLoadCache()
     // Question 6: a reaction from the earlier editor (an intro first) keeps the earlier player.
@@ -3899,16 +3932,16 @@ describe('feed and posting', () => {
     f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
     renderApp('/app', f.api)
     const card = await screen.findByTestId('written-reaction')
-    expect(card.textContent).toContain("words at 0:12 of Priya's video, in sync")
-    expect(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ })).toBeTruthy()
     expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
     expect(screen.queryByTestId('sequenced-take')).toBeNull()
     expect(screen.queryByTestId('recorded-reaction')).toBeNull()
-    // The original plays from its link, read once Play is pressed; there are no clips to sign.
-    fireEvent.click(within(card).getByTestId('written-reaction-play'))
-    const player = await screen.findByTestId('written-reaction-player')
+    // The original is the picture from the start (its link signed when shown, as an ordinary video post's is); there
+    // are no clips to sign, and nothing plays until Play.
+    const player = within(card).getByTestId('written-reaction-player')
+    expect(player.dataset.state).toBe('ready')
     await waitFor(() => expect(videoLinks.mock.calls.flat(2)).toContain(originalId))
     await waitFor(() => expect(within(player).getByTestId('written-reaction-original').getAttribute('src')).toBe(`https://x.test/${originalId}.mp4`))
+    fireEvent.click(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
     expect(player.dataset.state).toBe('playing')
     expect(player.dataset.atMs).toBe('12000')
     expect(within(player).getByTestId('written-reaction-frame').className).toContain('ring-sp-secondary')

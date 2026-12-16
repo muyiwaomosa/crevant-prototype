@@ -109,3 +109,11 @@ selected; Record, Upload and Write are three compact options along the bottom (u
 recording starts); no explanatory paragraphs, cards or extra confirmation. Without recording switches it opens on
 Upload (then Write); with the camera refused, the help screen keeps Upload and Write one tap away. One tap opens the
 camera, one tap starts recording.
+
+December 16, later still: the published reaction. Both videos are visible together, in Home before playback and
+throughout it: the original is the main picture (about 80% of the frame, credited, showing its frame where the
+reaction begins), the reaction a smaller picture-in-picture in a corner. One control (play and pause, one timeline)
+drives both, in sync with the reactor's pauses and resumes. Viewers can swap the two, move the small window to another
+corner (drag or a Move menu) and open it full screen. Posters and headers only until Play; no autoplay, no viewing
+session, no Connection Points from showing or playing a reaction. Attribution and the 50/50 rule are unchanged;
+written reactions keep the original as the picture. Details in [REACTIONS-004B.md](REACTIONS-004B.md).

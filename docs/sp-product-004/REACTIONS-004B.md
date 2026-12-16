@@ -21,12 +21,39 @@ reaction per member per post rule, the creator's reaction setting and "a reactio
 | 2. Record, Upload, Write | Three compact options in one rounded row (no cards, descriptions or borders), the current one marked (`aria-current`), 44 px each, in a group named "Ways to react". Over the camera they sit under the record button until recording starts (the button then needs no word under it) and go while recording, paused or back from the preview, so nothing recorded is lost by switching; on Upload and Write they sit under the heading. Only open ways are offered (no Record without `take_capture` and `live_camera`, no Upload without video posts); with one way, the row is not shown | `reactionChooser.tsx` (`ReactionModes`), `reactionRecorder.tsx`, `reactionFlow.tsx` |
 | 3. Record, layout A | Full-screen camera (front first), the original as a draggable picture in picture with its own play and pause, one 88 px button (Start, Pause, Resume; Stop without `take_sequencing`), close; Ready / Recording (red pill with the time, ring to 5:00) / Paused ("Carry on and it joins this same reaction", Resume, Done, Undo last segment). Close after recording asks "Discard this reaction?" | `reactionRecorder.tsx` (`RecordReaction`) |
 | 3. Camera access is off | A light screen: the right heading (camera off, microphone off, camera in use, unavailable), the steps for the member's own phone as a numbered list with the other phone a tab away, Try again, Upload instead, Write instead | `reactionRecorder.tsx` (`CameraHelp`), reusing `enableSteps` and the camera checks of `liveCamera.tsx` |
-| 4. Preview | Full screen, no scrolling (down to 360 x 640): the same player as Home, taking the room the controls leave: the clips on one timeline (joins don't show), the original in its corner playing, pausing and jumping exactly as recorded; a slider announcing "12 seconds of 27 seconds"; Caption; Share reaction (the only filled button); Retake ("Start over? Your recording will be removed"); Discard (confirmed); Back to the paused camera, recording kept | `reactionFlow.tsx` (`RecordPreview`), `reactionPlayer.tsx` (`ReactionPlayer`) |
+| 4. Preview | Full screen, no scrolling (down to 360 x 640): the same player as Home, taking the room the controls leave: the original the main picture, playing, pausing and jumping exactly as recorded, and the clips in the small window in the corner chosen while recording, on one timeline (joins don't show); a slider announcing "12 seconds of 27 seconds"; Caption; Share reaction (the only filled button); Retake ("Start over? Your recording will be removed"); Discard (confirmed); Back to the paused camera, recording kept | `reactionFlow.tsx` (`RecordPreview`), `reactionPlayer.tsx` (`ReactionPlayer`) |
 | 5a. Just shared | Back where the member started, toast "Reaction shared" with "View your reaction" | `pages.tsx` (`reactionShared`) |
-| 5b. In Home | A recorded reaction shows "Play reaction" (clip links are signed only on Play), then the player named "<reactor>'s reaction to <creator>'s video", the original seafoam-ringed and credited in its corner, in sync; "Watch <name>'s original"; "The original is no longer available" when it is gone | `reactionPlayer.tsx` (`RecordedReaction`), `reactions.tsx` |
+| 5b. In Home | Founder decision, Dec 16 (see below): both videos show before Play. The player named "<reactor>'s reaction to <creator>'s video" has the original as the main picture (credited "Original · <name>"), showing its own frame where the reaction begins, and the reaction in a small window in a corner; one Play; in sync; a tap on the small window swaps them, a drag or its Move menu puts it in another corner, Full screen opens it; "Watch <name>'s original"; "The original is no longer available" when it is gone | `reactionPlayer.tsx` (`RecordedReaction`), `reactions.tsx` |
 | 6a. Upload | The picker opens straight away (a "Choose a video" button where the browser needs another tap), then the preview, one "Where should <name>'s video start?" slider (1 second steps, time also as text; default both start together), Caption, Share reaction, Choose a different video; too long says so in plain words | `reactionFlow.tsx` (`UploadReaction`) |
 | 6b. Write | The original playable and credited at the top, "Your reaction" (280, counter announced only near the limit), optional "Show at 0:40" (turning it on scrolls the slider into view, clear of Share reaction), Share reaction kept in reach: above the app's floating bar on phones (as Create's toolbar), just above the on-screen keyboard while typing | `reactionFlow.tsx` (`WriteReaction`) |
-| 6c. Written, in Home | A written reaction shown at a moment of a video plays in the synced player: "Play reaction", then the original full frame, seafoam-ringed and credited, with the member's words over it at their moment (4 seconds, on the original's own clock, marked on the timeline); "Watch <name>'s original" | `reactionPlayer.tsx` (`WrittenReaction`), `reactions.tsx` |
+| 6c. Written, in Home | A written reaction shown at a moment of a video plays in the synced player: the original full frame from the start (its poster; Play over it), seafoam-ringed and credited, with the member's words over it at their moment (4 seconds, on the original's own clock, marked on the timeline); "Watch <name>'s original" | `reactionPlayer.tsx` (`WrittenReaction`), `reactions.tsx` |
+
+## The published reaction (founder decision, December 16, 2026)
+
+The founder could not approve the first published layout: the member's clip filled the frame, the original was a
+small corner window, and in Home nothing showed until Play (a line of text and a Play button). That was the code,
+not the demo. Now (`reactionPlayer.tsx`, `ReactionPlayer`, `RecordedReaction`, `WrittenReaction`):
+
+- **Original primary.** The original fills the frame (object-contain, never stretched or cropped) and is credited
+  "Original · <name>", with "Watch <name>'s original" below. The reaction is a small window: 40% of the frame's
+  height, 3:4, at most 44% of its width, so the original keeps over 80% of a 3:4 frame.
+- **Both before Play.** The links are signed when the reaction is shown, as an ordinary video post's are. The
+  original shows its own frame at the moment the reaction begins (a `#t=` media fragment with `preload="metadata"`,
+  muted and unplayed; its poster when the reaction starts at 0:00); the reaction's first clip shows its poster.
+  Nothing plays, nothing beyond posters and headers is read, and no viewing session is opened or reported.
+- **In step.** The reactionTimeline logic is unchanged: pauses, resumes, seeking and Watch again replay exactly what
+  happened. Both stay on screen throughout; while the original is held it shows its paused frame.
+- **The viewer's controls.** One control row under the picture (play and pause, one timeline, Full screen). A tap on
+  the small window swaps the two; a drag puts it in the nearest corner, and its Move button (shown on focus or
+  hover, reachable by screen readers) opens "Move to top left" and the other corners as a menu; moves are announced.
+  Full screen is a dialog; Escape closes it.
+- **Safe area.** The credit sits on the side away from the small window and is never wider than the room it leaves;
+  the controls are outside the frame; the window is sized clear of the centre Play button from 360 px. Unit tests
+  (`reactionFlow.test.tsx`) and the browser journey (`e2e/sp004b-reaction-journey.e2e.cjs`, measured boxes at 360,
+  390, 430 and 1280 px, light and dark) check it.
+- **Unchanged:** attribution and the 50/50 reaction rule (`sim.shadow_configs.reaction_original_share = 0.5`,
+  20270127000000, checked by `supabase/tests/104_pkgb_shadow_engine.sql`; persistent attribution in
+  `social.reactions`, `supabase/tests/105_pkgc_reactions.sql`); written reactions keep the original as the picture.
 
 ## How a recording is stored and played (reactionTimeline.ts)
 
@@ -40,8 +67,8 @@ each piece holds one state of the original:
 - `after`: it stayed paused where the previous piece left it (this keeps the server's rule that pause points are a
   second apart; for a photo or text original every piece is `after`).
 
-Playback walks the pieces in order: the member's clip full frame, the original in its corner seeked, played or paused
-to match. A piece that can't be played (link expired) shows a line for its length and the reaction carries on.
+Playback walks the pieces in order: the original as the main picture, seeked, played or paused to match, and the
+member's clip in the small window (or the other way round once the viewer swaps them). A piece that can't be played (link expired) shows a line for its length and the reaction carries on.
 Recorded reactions are told from earlier-editor sequences by shape (only clips, no intro, opening at a moment of the
 original); see question 6.
 
@@ -145,8 +172,9 @@ shows the same; every other text or mixed sequence keeps the earlier player, and
   ("A few words are needed..."). Ordinary video reactions (without `take_sequencing`) keep it optional.
 - **"Sharing your reaction..." while the member keeps browsing.** Publishing happens on the screen with progress; the
   background publishing used by Create is not wired to sequenced takes.
-- **Autoplay of recorded reactions in Home.** They start on Play so clip links are signed only when watched (the cost
-  rule of the earlier view); muted autoplay belongs with `video_autoplay` and its delivery estimate.
+- **Autoplay of recorded reactions in Home.** They start on Play; muted autoplay belongs with `video_autoplay` and its
+  delivery estimate. Since Dec 16 the links are signed when the reaction is shown (as an ordinary video post's are),
+  so both pictures show before Play; nothing beyond posters and the original's header is read until Play.
 - **A reliable marker for recorded reactions.** Without a column, the shape rule of question 6 decides; an earlier
   picture-in-picture-only take can show in the new layout (same sync, the reaction large).
 - **Layout B (split screen)**: not built, as recommended.

@@ -110,7 +110,11 @@ describe('Record a reaction, then the preview', () => {
     const player = within(preview).getByTestId('reaction-player')
     expect(player.getAttribute('aria-label')).toBe("Your reaction to Priya Nair's video")
     expect(within(player).getAllByTestId('reaction-clip')).toHaveLength(2)
-    expect(within(player).getByTestId('reaction-original-corner').dataset.corner).toBe('top-right')
+    // Founder decision (Dec 16): the original is the main picture; the reaction is the small window, in the corner
+    // the member chose while recording.
+    expect(within(player).getByTestId('reaction-original').dataset.position).toBe('main')
+    expect(within(player).getByTestId('reaction-own').dataset.position).toBe('small')
+    expect(within(player).getByTestId('reaction-own').dataset.corner).toBe('top-right')
     // One timeline for the whole reaction: 7 seconds, the join not shown.
     expect(within(player).getByTestId('reaction-scrubber').getAttribute('aria-valuetext')).toBe('0 seconds of 7 seconds')
     const share = screen.getByRole('button', { name: 'Share reaction' }) as HTMLButtonElement
@@ -223,6 +227,230 @@ describe('ReactionPlayer: the original pauses and plays where it did', () => {
     render(<ReactionPlayer clips={['blob:a']} timeline={reactionTimeline([{ placement: 'after', atMs: null, durationMs: 2000 }], null)} original={{ kind: 'gone' }} creditName="Priya" label="A reaction" />)
     expect(screen.getByTestId('reaction-original-gone').textContent).toBe('The original is no longer available')
     expect(screen.getByRole('button', { name: 'Play reaction' })).toBeTruthy()
+  })
+})
+
+describe('Published reaction: the original is the main picture (founder decision, Dec 16)', () => {
+  // Sam reacts from 0:12 of Priya's video: 5 s together, then 3 s with the original paused at 0:17, then 2 s together.
+  const timeline = reactionTimeline(
+    [
+      { placement: 'alongside', atMs: 12_000, durationMs: 5000 },
+      { placement: 'after', atMs: null, durationMs: 3000 },
+      { placement: 'alongside', atMs: 17_000, durationMs: 2000 },
+    ],
+    60_000,
+  )
+  const label = "Sam Moreau's reaction to Priya Nair's video"
+  function renderPlayer(over: Partial<Parameters<typeof ReactionPlayer>[0]> = {}) {
+    render(
+      <ReactionPlayer
+        clips={['https://x.test/a.mp4', 'https://x.test/b.mp4', 'https://x.test/c.mp4']}
+        clipPosters={['https://x.test/a.jpg', null, null]}
+        timeline={timeline}
+        original={{ kind: 'video', src: 'https://x.test/o.mp4', poster: 'https://x.test/o.jpg', durationMs: 60_000 }}
+        creditName="Priya Nair"
+        reactorName="Sam Moreau"
+        label={label}
+        {...over}
+      />,
+    )
+    const player = screen.getByRole('region', { name: label })
+    const orig = within(player).getByTestId('reaction-original-video') as HTMLVideoElement
+    let at = 0
+    Object.defineProperty(orig, 'currentTime', { get: () => at, set: (v: number) => (at = v), configurable: true })
+    const clips = within(player).getAllByTestId('reaction-clip') as HTMLVideoElement[]
+    const clipAt = clips.map(() => 0)
+    clips.forEach((c, k) => Object.defineProperty(c, 'currentTime', { get: () => clipAt[k], set: (v: number) => (clipAt[k] = v), configurable: true }))
+    return { player, orig, clips, origAt: () => at, clipAt }
+  }
+  const play = () => HTMLMediaElement.prototype.play as unknown as ReturnType<typeof vi.fn>
+  const pause = () => HTMLMediaElement.prototype.pause as unknown as ReturnType<typeof vi.fn>
+
+  it('before Play both show: the original fills the frame at the moment the reaction begins, the reaction is the small window with its poster; nothing plays', () => {
+    const { player, orig, clips } = renderPlayer()
+    expect(player.dataset.state).toBe('ready')
+    expect(player.dataset.primary).toBe('original')
+    expect(within(player).getByTestId('reaction-original').dataset.position).toBe('main')
+    const own = within(player).getByTestId('reaction-own')
+    expect(own.dataset.position).toBe('small')
+    expect(own.dataset.corner).toBe('bottom-right')
+    // The original's own frame at 0:12 (a media fragment read from its header), not its opening poster.
+    expect(orig.getAttribute('src')).toBe('https://x.test/o.mp4#t=12.000')
+    expect(orig.dataset.startMs).toBe('12000')
+    expect(orig.getAttribute('poster')).toBeNull()
+    expect(orig.getAttribute('preload')).toBe('metadata')
+    expect(orig.muted).toBe(true)
+    // The reaction's first clip shows its poster and reads nothing more; the later clips read nothing at all.
+    expect(clips[0].getAttribute('poster')).toBe('https://x.test/a.jpg')
+    expect(clips.map((c) => c.getAttribute('preload'))).toEqual(['none', 'none', 'none'])
+    expect(play()).not.toHaveBeenCalled()
+  })
+
+  it('a reaction that begins at the start of the original shows its poster before Play', () => {
+    const { orig } = renderPlayer({ timeline: reactionTimeline([{ placement: 'alongside', atMs: 0, durationMs: 5000 }], 60_000), clips: ['https://x.test/a.mp4'] })
+    expect(orig.getAttribute('src')).toBe('https://x.test/o.mp4')
+    expect(orig.getAttribute('poster')).toBe('https://x.test/o.jpg')
+    expect(orig.getAttribute('preload')).toBe('none')
+  })
+
+  it('nothing is stretched, and the small window never covers the credit or a control', () => {
+    const { player, orig, clips } = renderPlayer()
+    for (const v of [orig, ...clips]) expect(v.className).toContain('object-contain')
+    const frame = within(player).getByTestId('reaction-frame')
+    // The one control is under the frame, never over the pictures.
+    for (const id of ['reaction-toggle', 'reaction-scrubber', 'reaction-expand']) expect(frame.contains(within(player).getByTestId(id))).toBe(false)
+    // The small window: 40% of the frame's height, 3:4, at most 44% of its width (about a sixth of the frame).
+    const own = within(player).getByTestId('reaction-own')
+    for (const c of ['h-[40%]', 'aspect-[3/4]', 'max-w-[44%]']) expect(own.className).toContain(c)
+    // The credit stays on the other side, never wider than the room the window leaves.
+    const credit = within(player).getByTestId('reaction-original-credit')
+    expect(credit.textContent).toBe('Original · Priya Nair')
+    expect(credit.className).toContain('max-w-[calc(56%-1.5rem)]')
+    expect(credit.dataset.side).toBe('left')
+    fireEvent.click(within(player).getByRole('button', { name: 'Move Sam Moreau\'s reaction' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to top left' }))
+    expect(within(player).getByTestId('reaction-own').dataset.corner).toBe('top-left')
+    expect(credit.dataset.side).toBe('right')
+    expect(credit.className).toContain('right-2')
+  })
+
+  it('a tap on the small window swaps the two and back, playing on in step; the original never leaves the screen', async () => {
+    const { player, orig } = renderPlayer()
+    fireEvent.click(within(player).getByRole('button', { name: `Play ${label}` }))
+    await waitFor(() => expect(player.dataset.state).toBe('playing'))
+    fireEvent.click(within(player).getByRole('button', { name: "Show Sam Moreau's reaction larger" }))
+    expect(player.dataset.primary).toBe('reaction')
+    expect(within(player).getByTestId('reaction-own').dataset.position).toBe('main')
+    expect(within(player).getByTestId('reaction-original').dataset.position).toBe('small')
+    // The same video element, still with its link: swapping never reloads or blanks the original.
+    expect(within(player).getByTestId('reaction-original-video')).toBe(orig)
+    expect(orig.getAttribute('src')).toBe('https://x.test/o.mp4#t=12.000')
+    expect(player.dataset.state).toBe('playing')
+    fireEvent.click(within(player).getByRole('button', { name: "Show Priya Nair's video larger" }))
+    expect(player.dataset.primary).toBe('original')
+  })
+
+  it('full screen from the one control; Escape or the same button closes it', () => {
+    const { player } = renderPlayer()
+    const expand = within(player).getByRole('button', { name: 'Full screen' })
+    fireEvent.click(expand)
+    expect(player.dataset.expanded).toBe('')
+    expect(player.getAttribute('role')).toBe('dialog')
+    expect(player.getAttribute('aria-modal')).toBe('true')
+    expect(document.activeElement).toBe(expand)
+    expect(expand.getAttribute('aria-label')).toBe('Exit full screen')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(player.dataset.expanded).toBeUndefined()
+    fireEvent.click(expand)
+    fireEvent.click(within(player).getByRole('button', { name: 'Exit full screen' }))
+    expect(player.dataset.expanded).toBeUndefined()
+  })
+
+  it('the small window moves to another corner from its Move menu (keyboard and screen readers) or by a drag', () => {
+    const { player } = renderPlayer()
+    const move = within(player).getByRole('button', { name: "Move Sam Moreau's reaction" })
+    expect(move.getAttribute('aria-haspopup')).toBe('menu')
+    fireEvent.click(move)
+    expect(move.getAttribute('aria-expanded')).toBe('true')
+    const menu = screen.getByRole('menu', { name: "Move Sam Moreau's reaction" })
+    const items = within(menu).getAllByRole('menuitem')
+    expect(items.map((b) => b.textContent)).toEqual(['Move to top left', 'Move to top right', 'Move to bottom left'])
+    expect(document.activeElement).toBe(items[0])
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(items[1])
+    // Escape closes the menu only, and focus goes back to Move.
+    fireEvent.keyDown(menu, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(move)
+    fireEvent.click(move)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to top right' }))
+    expect(player.dataset.corner).toBe('top-right')
+    expect(within(player).getByTestId('reaction-own').dataset.corner).toBe('top-right')
+    expect(screen.getByTestId('reaction-announce').textContent).toBe("Sam Moreau's reaction moved to the top right")
+    expect(document.activeElement).toBe(move)
+    // A drag to the lower left of the frame puts it there; it doesn't swap.
+    const frame = within(player).getByTestId('reaction-frame')
+    frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 400, right: 300, bottom: 400, x: 0, y: 0, toJSON: () => ({}) })
+    // jsdom has no PointerEvent: a mouse event with the pointer fields stands in.
+    if (!('PointerEvent' in window)) {
+      class PointerEventStub extends MouseEvent {
+        pointerId: number
+        constructor(type: string, init: PointerEventInit = {}) {
+          super(type, init)
+          this.pointerId = init.pointerId ?? 0
+        }
+      }
+      vi.stubGlobal('PointerEvent', PointerEventStub)
+    }
+    const swap = within(player).getByTestId('reaction-swap')
+    fireEvent.pointerDown(swap, { clientX: 250, clientY: 40, pointerId: 1 })
+    fireEvent.pointerMove(swap, { clientX: 120, clientY: 200, pointerId: 1 })
+    fireEvent.pointerMove(swap, { clientX: 40, clientY: 350, pointerId: 1 })
+    fireEvent.pointerUp(swap, { clientX: 40, clientY: 350, pointerId: 1 })
+    fireEvent.click(swap)
+    expect(player.dataset.corner).toBe('bottom-left')
+    expect(player.dataset.primary).toBe('original')
+    // A tap (no real movement) still swaps.
+    fireEvent.pointerDown(swap, { clientX: 40, clientY: 350, pointerId: 1 })
+    fireEvent.pointerUp(swap, { clientX: 42, clientY: 351, pointerId: 1 })
+    fireEvent.click(swap)
+    expect(player.dataset.primary).toBe('reaction')
+    expect(player.dataset.corner).toBe('bottom-left')
+  })
+
+  it('one control drives both: one play and pause, one timeline', () => {
+    const { player } = renderPlayer()
+    expect(within(player).getAllByRole('slider')).toHaveLength(1)
+    expect(within(player).getAllByRole('button', { name: /^(Play|Pause|Resume) reaction$/ })).toHaveLength(1)
+  })
+
+  it('stays in sync through pause, resume, seek and replay', async () => {
+    const { player, orig, clips, origAt } = renderPlayer()
+    fireEvent.click(within(player).getByRole('button', { name: `Play ${label}` }))
+    await waitFor(() => expect(player.dataset.state).toBe('playing'))
+    // Starts where the reaction began, both playing, sound on.
+    expect(origAt()).toBe(12)
+    expect(play().mock.contexts).toEqual(expect.arrayContaining([orig, clips[0]]))
+    expect(orig.muted).toBe(false)
+    // Pause: both stop where they are.
+    pause().mockClear()
+    fireEvent.click(within(player).getByRole('button', { name: 'Pause reaction' }))
+    expect(player.dataset.state).toBe('paused')
+    expect(pause().mock.contexts).toEqual(expect.arrayContaining([orig, clips[0]]))
+    // Seek while paused into the part where the original was paused: it stands at 0:17 and stays paused.
+    play().mockClear()
+    fireEvent.change(within(player).getByTestId('reaction-scrubber'), { target: { value: '6000' } })
+    expect(origAt()).toBe(17)
+    expect(player.dataset.segment).toBe('1')
+    expect(play()).not.toHaveBeenCalled()
+    // Resume: the reaction plays on and the original stays paused, as it was while recording.
+    fireEvent.click(within(player).getByRole('button', { name: 'Resume reaction' }))
+    expect(player.dataset.state).toBe('playing')
+    expect(play().mock.contexts).toContain(clips[1])
+    expect(play().mock.contexts).not.toContain(orig)
+    // Seek while playing into the last part: the original plays again from 0:18.
+    play().mockClear()
+    fireEvent.change(within(player).getByTestId('reaction-scrubber'), { target: { value: '9000' } })
+    expect(origAt()).toBe(18)
+    expect(play().mock.contexts).toContain(orig)
+    // The end, then Watch again from the very start, in step.
+    fireEvent.ended(clips[2])
+    expect(player.dataset.state).toBe('ended')
+    fireEvent.click(within(player).getByRole('button', { name: `Watch ${label} again` }))
+    expect(player.dataset.state).toBe('playing')
+    expect(origAt()).toBe(12)
+    expect(player.dataset.segment).toBe('0')
+  })
+
+  it('the original stays on screen with its paused frame while the reaction carries on', async () => {
+    const { player, orig } = renderPlayer()
+    fireEvent.click(within(player).getByRole('button', { name: `Play ${label}` }))
+    fireEvent.change(within(player).getByTestId('reaction-scrubber'), { target: { value: '6000' } })
+    expect(player.dataset.segment).toBe('1')
+    expect(within(player).getByTestId('reaction-original-video')).toBe(orig)
+    expect(orig.getAttribute('src')).toBeTruthy()
+    expect(within(player).getByTestId('reaction-original').className).not.toContain('hidden')
+    expect(orig.className).not.toContain('invisible')
   })
 })
 
@@ -532,7 +760,7 @@ describe('WrittenReactionPlayer: words shown at a moment play in sync with the o
     expect(player.textContent).toContain('Original · Priya Nair')
     // Where the words are, marked on the timeline (12 s of 60 s).
     expect(within(player).getByTestId('written-reaction-mark').style.left).toBe('20%')
-    fireEvent.click(within(player).getByRole('button', { name: 'Play reaction' }))
+    fireEvent.click(within(player).getByRole('button', { name: "Play Sam Moreau's reaction to Priya Nair's video" }))
     await waitFor(() => expect(player.dataset.state).toBe('playing'))
     expect(play.mock.contexts).toContain(orig)
     const at = (s: number) => {
@@ -564,7 +792,7 @@ describe('WrittenReactionPlayer: words shown at a moment play in sync with the o
     // At the end: Watch again, from the start.
     fireEvent.ended(orig)
     expect(player.dataset.state).toBe('ended')
-    fireEvent.click(within(player).getByRole('button', { name: 'Watch again' }))
+    fireEvent.click(within(player).getByRole('button', { name: "Watch Sam Moreau's reaction to Priya Nair's video again" }))
     expect(t).toBe(0)
     expect(player.dataset.state).toBe('playing')
   })
