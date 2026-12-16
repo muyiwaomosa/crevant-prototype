@@ -89,6 +89,10 @@ describe('Package C: a take on a card', () => {
     expect(screen.getByTestId('reaction-attribution').textContent).toContain('A reaction to a post by Grace Ade')
     expect(screen.getByTestId('reaction-original').getAttribute('href')).toBe(`/app/post/${O}`)
     expect(screen.getByTestId('reaction-original').textContent).toContain('The original')
+    // WCAG 2.5.3 Label in Name: no aria-label replacing the visible words; the link's name is what it shows, with
+    // "Original post" read first.
+    const link = screen.getByRole('link', { name: /^Original post: Grace Ade · .*The original/ })
+    expect(link.hasAttribute('aria-label')).toBe(false)
   })
 
   it('says the original is gone when it was deleted, still crediting its creator; shows nothing of a blocked one', async () => {
