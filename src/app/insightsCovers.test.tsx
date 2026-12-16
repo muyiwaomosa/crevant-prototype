@@ -701,3 +701,64 @@ describe('UX-24: insights models and formats (pure)', () => {
 function detailAsBasic(): AudienceInsights {
   return { suppressed: false, threshold: 5, uniqueViewers: 10, engagedViewers: 2, passiveViewers: 8, engagementRate: 0.2, followerViewers: 6, nonFollowerViewers: 4, cliqueViewers: 1, generalViewers: 9 }
 }
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-004A: the Insights hub's info bubbles open inside their metric card. A bubble positioned against the
+// icon (absolute, right-0, w-56) ran 49px off a 390px phone on the left card and was cut by the swipe track.
+
+describe('Insights hub: metric definitions open inside the card', () => {
+  afterEach(cleanup)
+  const DEFINITIONS: Record<string, [string, RegExp]> = {
+    'hub-reached': ['About people reached', /^Each person who saw at least half of one of your posts on screen, or opened one, in this period\. Each person counts once\.$/],
+    'hub-engaged': ['About people engaged', /^Each person who liked, commented, saved, reposted, shared or watched one of your posts through\. Each person counts once\.$/],
+    'hub-returning': ['About returning audience', /^People who viewed your posts on 2 or more days in this period\.$/],
+    'hub-followers-reached': ['About followers who saw a post', /^Your followers who saw at least one of your posts in this period\.$/],
+  }
+  // The nearest ancestor that positions an absolutely placed element (by its utility classes: jsdom has no layout).
+  const positionedAncestor = (el: Element) => {
+    for (let e = el.parentElement; e; e = e.parentElement) if (/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/.test(e.className)) return e
+    return null
+  }
+
+  it('every definition sits in its card: no fixed width, no offset from the icon, still a details/summary disclosure', async () => {
+    const { api } = makeApi()
+    renderAt('/app/insights', api)
+    await screen.findByTestId('hub-view-overview')
+    await settle()
+    const infos = screen.getAllByTestId('metric-info')
+    expect(infos.map((d) => d.closest('[data-testid^="hub-"]')?.getAttribute('data-testid'))).toEqual(Object.keys(DEFINITIONS))
+    for (const details of infos) {
+      const card = details.closest('[data-testid^="hub-"]') as HTMLElement
+      const [label, text] = DEFINITIONS[card.getAttribute('data-testid')!]
+      expect(details.tagName).toBe('DETAILS')
+      // The card is the positioning box; the disclosure itself is not, so nothing is placed against the icon.
+      expect(card.className).toMatch(/(^|\s)relative(\s|$)/)
+      expect(details.className).not.toMatch(/(^|\s)relative(\s|$)/)
+      const summary = details.querySelector('summary')!
+      expect(within(summary).getByText(label).className).toMatch(/sr-only/)
+      // The icon keeps its place at the card's top right, against the card.
+      expect(summary.className).toMatch(/(^|\s)absolute(\s|$)/)
+      expect(positionedAncestor(summary)).toBe(card)
+      // The definition is in the card's flow at the card's width: never absolute, no width, no side offset.
+      const bubble = details.querySelector('p')!
+      expect(bubble.textContent).toMatch(text)
+      expect(bubble.className).not.toMatch(/(^|\s)(absolute|fixed)(\s|$)/)
+      expect(bubble.className).not.toMatch(/(^|\s)-?(w|min-w|left|right|inset|inset-x|start|end)-/)
+      expect(bubble.parentElement).toBe(details)
+      expect(card.contains(bubble)).toBe(true)
+    }
+  })
+
+  it('opens and closes from the summary, one definition at a time as the member taps', async () => {
+    const { api } = makeApi()
+    renderAt('/app/insights', api)
+    const overview = await screen.findByTestId('hub-view-overview')
+    await settle()
+    const details = within(overview).getAllByTestId('metric-info')[0] as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    fireEvent.click(details.querySelector('summary')!)
+    await waitFor(() => expect(details.open).toBe(true))
+    fireEvent.click(details.querySelector('summary')!)
+    await waitFor(() => expect(details.open).toBe(false))
+  })
+})

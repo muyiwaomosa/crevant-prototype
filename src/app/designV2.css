@@ -92,6 +92,9 @@
   --color-border: #e2e8f0;
   --color-accent: #2447a6;
   --color-accent-edge: #2447a6;
+  /* React to this (Dec 16): the filled pill; the official cobalt, a step lighter on hover. */
+  --color-accent-fill: #2447a6;
+  --color-accent-fill-hover: #3156b5;
   --color-on-accent: #ffffff;
   --color-accent-2: #a8d9cf;
   --color-accent-2-text: #1f5c50;
@@ -163,87 +166,18 @@
   box-shadow: 0 0 0 2.5px var(--color-brand-600), 0 0 0 5px var(--color-sp-secondary) !important;
 }
 
-/* Immersive photo and video posts (SP-PRODUCT-004A): the media edge to edge with no rounding, then one dark ground
-   (--color-surface-media, the same in light and dark) from the picture through the actions and React to this. */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'],
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-video'] > div {
-  border-radius: 0;
-  background: var(--color-surface-media);
-  color: var(--color-on-media);
+/* Minimalist feed (founder direction, Dec 16): photos and videos are presented as on Production (the post's own
+   column, the media radius, the caption below); posts in a list sit flat on the page ground between fine dividers
+   (components.tsx, PostFrame), so the soft card shadow is not used for them. */
+/* Inside a flat post the one container left is the embedded original of a reaction: it keeps its fine edge. */
+:root[data-design='v2'] [data-testid='post-flat'] .border-card-edge {
+  border-color: var(--color-border);
 }
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-gradient'] {
-  background: var(--overlay-gradient);
-}
-/* While the photo loads (or if it can't), the frame stays dark so the white byline and caption still read. */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > .animate-pulse {
-  background: color-mix(in oklab, var(--color-on-media) 8%, var(--color-surface-media));
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > div > p,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-video'] > p {
-  color: var(--color-on-media-secondary);
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-video'] > p {
-  padding-inline: 1rem;
-}
-/* The Clique chip over media: a translucent white pill with white text. */
-:root[data-design='v2'] [data-variant='immersive'] [data-chip='clique'] {
-  background: color-mix(in oklab, var(--color-on-media) 14%, transparent);
-  color: var(--color-on-media);
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > span,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > a,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > a {
-  color: var(--color-on-media);
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button:hover,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button:hover {
-  background: color-mix(in oklab, var(--color-on-media) 12%, transparent);
-}
-/* A liked heart: the heart red lifted for the dark media ground (7.9:1). */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-danger {
-  color: #ff8a8a;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-brand-600 {
-  color: var(--color-accent-2);
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-menu'] > div > button {
-  background: var(--color-scrim);
-  color: var(--color-on-media);
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] p,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] a {
-  color: var(--color-on-media-secondary);
-}
-/* What follows the actions on an immersive card (topics, the loyalty line, the reactions line, an error) stays on the
-   media ground: the text tokens it is drawn with turn to the on-media ones inside it. */
-:root[data-design='v2'] [data-testid='immersive-below'] {
-  --color-sp-ink: var(--color-on-media);
-  --color-sp-muted: var(--color-on-media-secondary);
-  --color-text-primary: var(--color-on-media);
-  --color-text-secondary: var(--color-on-media-secondary);
-  --color-ink-900: var(--color-on-media);
-  --color-ink-800: var(--color-on-media);
-  --color-ink-700: var(--color-on-media);
-  --color-ink-600: var(--color-on-media-secondary);
-  --color-ink-500: var(--color-on-media-secondary);
-  --color-muted: var(--color-on-media-secondary);
-  --color-sp-topic-chip: color-mix(in oklab, var(--color-on-media) 14%, transparent);
-  --color-ink-100: color-mix(in oklab, var(--color-on-media) 14%, transparent);
-  color: var(--color-on-media);
-}
-:root[data-design='v2'] [data-testid='immersive-below'] .text-brand-500,
-:root[data-design='v2'] [data-testid='immersive-below'] .text-brand-600,
-:root[data-design='v2'] [data-testid='immersive-below'] .text-brand-700,
-:root[data-design='v2'] [data-testid='immersive-below'] .text-brand-800 {
-  color: var(--color-on-media);
-}
-
-/* Posts: the member's own Clique marks and media sit on rounder, softer cards. */
-:root[data-design='v2'] [data-testid='post-photo'],
-:root[data-design='v2'] [data-testid='post-video'] {
-  border-radius: 14px;
+/* The eye under a text post is quiet text, not a filled pill (still a 26px button with its focus ring). */
+:root[data-design='v2'] [data-testid='post-flat'] [data-placement='panel'] {
+  background: transparent;
+  padding-left: 0;
+  color: var(--color-text-secondary);
 }
 
 /* The navigation bar: Create becomes the one round cobalt action in the middle. */

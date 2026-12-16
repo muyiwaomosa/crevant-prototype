@@ -3610,7 +3610,7 @@ describe('feed and posting', () => {
       // (With design_v2 on, a text post is redrawn once the switches are read, so the card is found from the action.)
       const react = await screen.findByRole('link', { name: 'React to this' })
       const article = react.closest('[data-testid="post"]') as HTMLElement
-      expect(article.getAttribute('data-variant')).toBe(designV2 ? 'editorial' : null)
+      expect(article.getAttribute('data-variant')).toBeNull()
       const card = within(article)
       expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
       expect(react.className).toContain('w-full')
@@ -3923,7 +3923,7 @@ describe('feed and posting', () => {
     const features2 = f2.api.features.bind(f2.api)
     f2.api.features = async () => ({ ...(await features2())!, designV2: true, creatorStyling: true })
     renderApp('/app', f2.api)
-    const plain = await screen.findByTestId('post-editorial')
+    const plain = await screen.findByTestId('post-flat')
     await new Promise((r) => setTimeout(r, 80))
     expect(plain.dataset.surface).toBeUndefined()
     expect(plain.querySelector('[data-marks]')).toBeNull()
@@ -3937,7 +3937,7 @@ describe('feed and posting', () => {
     const features3 = f3.api.features.bind(f3.api)
     f3.api.features = async () => ({ ...(await features3())!, designV2: true, creatorStyling: false })
     renderApp('/app', f3.api)
-    expect((await screen.findByTestId('post-editorial')).dataset.surface).toBeUndefined()
+    expect((await screen.findByTestId('post-flat')).dataset.surface).toBeUndefined()
     await new Promise((r) => setTimeout(r, 80))
     expect(read).not.toHaveBeenCalled()
     expect(asked.length).toBeGreaterThan(0)
@@ -14816,3 +14816,171 @@ describe('Package A: My Split tabs', () => {
     expect((await screen.findByTestId('split-tabs')).getAttribute('data-tab')).toBe('history')
   })
 })
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-004A refined minimalist feed (founder decision, Dec 16, 2026; the locked 004A visual baseline). With
+// design_v2 a post in a list sits flat on the page ground between fine dividers, its photo or video presented as on
+// Production; React to this is a full-width 44px cobalt pill directly beneath the action row. Regression tests for the
+// two Staging defects: the topic chip on an immersive video read ~1.6:1 in light mode, and media bled 2px past each
+// side of a 390px phone (the page 394px wide).
+
+describe('SP-PRODUCT-004A refined minimalist feed (Dec 16 founder decision)', () => {
+  const TAGS = [{ id: 'top.recipes', label: 'Home cooking & recipes', interest: 'int.food', interestLabel: 'Food & cooking' }]
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+  function setup() {
+    const f = fakeApi('me', { photos: true, video: true })
+    f.follows.add(f.key('me', 'c1'))
+    const text = f.seedPost('c1', 'A plain thought')
+    const photo = f.seedPost('c1', 'Sunday jollof')
+    f.posts.find((p) => p.id === photo)!.media = { kind: 'photo', width: 1600, height: 1200, description: 'A pot of jollof' }
+    const video = f.seedPost('c1', 'Market morning')
+    f.posts.find((p) => p.id === video)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 6000, poster: true }
+    f.onb.features = { ...f.onb.features, ux13PostLayout: true }
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true })
+    f.api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    f.api.postTopics = async (ids) => Object.fromEntries(ids.map((id) => [id, TAGS]))
+    return { f, text, photo, video }
+  }
+  const card = (t: string) => screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!
+
+  it('every post in the list is flat (no card, no immersive variant, no inset panel, body-size text) with a fine divider below it', async () => {
+    const { f } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const t of ['A plain thought', 'Sunday jollof', 'Market morning']) {
+      const article = card(t)
+      expect(article.getAttribute('data-variant'), t).toBeNull()
+      const frame = article.parentElement as HTMLElement
+      expect(frame.dataset.testid, t).toBe('post-flat')
+      expect(frame.className, t).toMatch(/\bborder-b\b/)
+      expect(frame.className, t).toMatch(/\bborder-hairline\b/)
+      expect(frame.className, t).not.toMatch(/shadow|rounded-card|bg-card/)
+    }
+    expect(screen.queryByTestId('post-immersive')).toBeNull()
+    expect(screen.queryByTestId('post-editorial')).toBeNull()
+    expect(document.querySelector('[data-variant="immersive"]')).toBeNull()
+    const panel = within(card('A plain thought')).getByTestId('post-text-panel')
+    expect(panel.className).not.toMatch(/bg-surface-inset|rounded-media|border-card-edge/)
+    const caption = within(card('A plain thought')).getByTestId('post-caption')
+    expect(caption.className).toMatch(/\btext-body\b/)
+    expect(caption.className).not.toMatch(/text-title|text-display|font-display/)
+    // Photos and videos as on Production: rounded media, the caption below it.
+    const photo = within(card('Sunday jollof')).getByTestId('post-photo')
+    expect(photo.matches('.rounded-media') || photo.querySelector('.rounded-media') !== null).toBe(true)
+    const v = within(card('Market morning')).getByTestId('post-video')
+    expect(v.matches('.rounded-media') || v.querySelector('.rounded-media') !== null).toBe(true)
+    const before = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(before(photo, within(card('Sunday jollof')).getByTestId('post-caption'))).toBe(true)
+  })
+
+  it('defect 1: a topic chip on a photo or video post in the list sits on the page ground with the readable chip token, never on the immersive dark media ground', async () => {
+    const { f } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const t of ['Sunday jollof', 'Market morning']) {
+      const tags = await within(card(t)).findByTestId('post-tags')
+      expect(tags.closest('[data-testid="immersive-below"]'), t).toBeNull()
+      expect(tags.closest('.bg-surface-media'), t).toBeNull()
+      for (const chip of within(tags).getAllByTestId('post-tag')) {
+        expect(chip.className).toMatch(/\bbg-sp-topic-chip\b/)
+        expect(chip.className).toMatch(/\btext-sp-secondary-text\b/)
+      }
+    }
+    expect(screen.queryByTestId('immersive-below')).toBeNull()
+    // No stylesheet rule turns the chip tokens into on-media (white on dark) values for a list post any more.
+    const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
+    expect(lightCss).not.toMatch(/immersive/)
+    // The readable chip pair: AA in light and dark.
+    const darkCss = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
+    const darkBlock = darkCss.slice(darkCss.indexOf(":root[data-design='v2'][data-theme='dark'] {"))
+    const val = (src: string, n: string, d = 0): string => {
+      const v = src.match(new RegExp(`--color-${n}:\\s*([^;]+);`))![1].trim().toLowerCase()
+      const ref = v.match(/^var\(--color-([a-z0-9-]+)\)$/)
+      return ref && d < 5 ? val(src, ref[1], d + 1) : v
+    }
+    for (const [mode, src] of [['light', lightCss], ['dark', darkBlock]] as const) {
+      expect(refinedContrast(val(src, 'sp-secondary-text'), val(src, 'sp-topic-chip')), `${mode} topic chip`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('defect 2: no media in the list bleeds past the column (no negative-margin or bleed classes), so a 390px phone has no horizontal overflow', async () => {
+    const { f } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const t of ['Sunday jollof', 'Market morning']) {
+      const article = card(t)
+      const media = within(article).queryByTestId('post-photo') ?? within(article).getByTestId('post-video')
+      // From the media up to the post's frame, nothing pulls it outside the column.
+      for (let el: HTMLElement | null = media; el && el !== article.parentElement!.parentElement; el = el.parentElement) {
+        expect(el.className, `${t}: ${el.dataset.testid ?? el.tagName}`).not.toMatch(/(^|\s)(sm:)?-m[xlr]-/)
+        expect(el.className, `${t}: ${el.dataset.testid ?? el.tagName}`).not.toMatch(/(^|\s)(w-screen|100vw)/)
+      }
+      // The media keeps its rounded frame (the bleed variant drops it).
+      expect(media.matches('.rounded-media') || media.querySelector('.rounded-media') !== null, t).toBe(true)
+    }
+  })
+
+  it('React to this: a full-width 44px bold cobalt pill with a 20px plus, directly beneath the action row on text, photo and video posts', async () => {
+    const { f, text, photo, video } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const [t, id] of [['A plain thought', text], ['Sunday jollof', photo], ['Market morning', video]] as const) {
+      const article = card(t)
+      const react = await within(article).findByRole('link', { name: 'React to this' })
+      expect(react.getAttribute('data-testid')).toBe('add-take')
+      expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
+      for (const c of ['h-11', 'w-full', 'rounded-full', 'font-bold', 'text-on-accent', 'border-accent-edge', 'bg-accent-fill', 'hover:bg-accent-fill-hover', 'focus-visible:outline-[2.5px]', 'focus-visible:outline-offset-2', 'focus-visible:outline-accent-edge', 'mt-2'])
+        expect(react.className.split(/\s+/), `${t}: ${c}`).toContain(c)
+      expect(react.className).not.toMatch(/\bh-12\b|on-media/)
+      const icon = react.querySelector('svg')!
+      expect(icon.getAttribute('aria-hidden')).toBe('true')
+      expect(icon.getAttribute('class')).toMatch(/\bsize-5\b/)
+      // Directly beneath the row: the next element after Like, Comment, Repost, Share and Save, never inside it.
+      const row = within(article).getByTestId('post-actions')
+      expect(react.previousElementSibling).toBe(row)
+      expect(row.contains(react)).toBe(false)
+      expect(react.parentElement).toBe(row.parentElement)
+    }
+  })
+
+  it('React to this: the pill fill is a token per mode (official cobalt in light, the approved lifted cobalt in dark), AA for its text and 3:1 against the page', () => {
+    const indexCss = readFileSync(join(__dirname, '../index.css'), 'utf8')
+    const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
+    const darkCss = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
+    const lightBlock = lightCss.slice(lightCss.indexOf(":root[data-design='v2'] {"))
+    const darkBlock = darkCss.slice(darkCss.indexOf(":root[data-design='v2'][data-theme='dark'] {"))
+    const v = (src: string, n: string) => src.match(new RegExp(`--color-${n}:\\s*(#[0-9a-f]{6});`, 'i'))![1].toLowerCase()
+    // Utilities (bg-accent-fill, hover:bg-accent-fill-hover) exist in the token system.
+    expect(indexCss).toMatch(/--color-accent-fill:/)
+    expect(indexCss).toMatch(/--color-accent-fill-hover:/)
+    expect(v(lightBlock, 'accent-fill')).toBe('#2447a6')
+    expect(v(lightBlock, 'accent-fill-hover')).toBe('#3156b5')
+    expect(v(lightBlock, 'accent-edge')).toBe('#2447a6')
+    expect(v(darkBlock, 'accent-fill')).toBe('#4166c4')
+    expect(v(darkBlock, 'accent-fill-hover')).toBe('#4a6dc9')
+    expect(v(darkBlock, 'accent-edge')).toBe('#5a7dcb')
+    for (const [mode, block] of [['light', lightBlock], ['dark', darkBlock]] as const) {
+      for (const fill of ['accent-fill', 'accent-fill-hover'])
+        expect(refinedContrast('#ffffff', v(block, fill)), `${mode} white on ${fill}`).toBeGreaterThanOrEqual(4.5)
+      expect(refinedContrast(v(block, 'accent-edge'), v(block, 'surface-page')), `${mode} pill edge and focus ring on the page`).toBeGreaterThanOrEqual(3)
+      expect(refinedContrast(v(block, 'accent-fill'), v(block, 'surface-page')), `${mode} pill on the page`).toBeGreaterThanOrEqual(3)
+    }
+  })
+})
+
+function refinedContrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+  }
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}

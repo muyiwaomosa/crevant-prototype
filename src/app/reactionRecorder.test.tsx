@@ -190,7 +190,9 @@ describe('Record a reaction: Recording and Paused', () => {
     expect(screen.getByTestId('reaction-status').textContent).toContain('Recording 0:27')
     fireEvent.click(screen.getByRole('button', { name: 'Pause recording' }))
     await waitFor(() => expect(phase()).toBe('paused'))
-    expect(said()).toBe('Paused at 27 seconds')
+    // The spoken time needs the finished segment's length, so it follows the recorder's own stop (an awaited step
+    // after the phase changes): wait for that same exact sentence, not for any announcement.
+    await waitFor(() => expect(said()).toBe('Paused at 27 seconds'))
     expect(screen.getByTestId('reaction-status').textContent).toContain('Paused 0:27')
     expect(screen.getByText('Carry on and it joins this same reaction')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Resume recording' })).toBeTruthy()

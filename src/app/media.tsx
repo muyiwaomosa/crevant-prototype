@@ -1307,13 +1307,20 @@ function useNarrowScreen(): boolean {
   return narrow;
 }
 
+function keyboardInsetNow(): number {
+  const vv = typeof window !== "undefined" ? window.visualViewport : null;
+  return vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+}
+
 /** How far the on-screen keyboard covers the page (0 without one, or where the browser can't tell). */
 export function useKeyboardInset(): number {
-  const [inset, setInset] = useState(0);
+  // Read on the first render too, so a layer opened while the keyboard is already up is sized for it at once
+  // instead of drawing one frame at full height first.
+  const [inset, setInset] = useState(() => keyboardInsetNow());
   useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
     if (!vv) return;
-    const read = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    const read = () => setInset(keyboardInsetNow());
     vv.addEventListener("resize", read);
     vv.addEventListener("scroll", read);
     read();

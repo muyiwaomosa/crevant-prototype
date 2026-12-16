@@ -40,6 +40,10 @@
   --color-border: #293750;
   --color-accent: #2447a6;
   --color-accent-edge: #5a7dcb;
+  /* React to this (Dec 16): a lifted cobalt fill, 3.5:1 against the page (#0b1220) and 3.1:1 against cards (#141e33),
+     with white text at 5.35:1; on hover #4a6dc9 (white 4.86:1). The official #2447a6 is 2.25:1 on the page. */
+  --color-accent-fill: #4166c4;
+  --color-accent-fill-hover: #4a6dc9;
   --color-on-accent: #ffffff;
   --color-accent-2: #a8d9cf;
   --color-accent-2-text: #a8d9cf;

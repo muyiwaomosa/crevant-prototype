@@ -134,9 +134,11 @@ export function OriginalCard({ original, linked = true }: { original: ReactionOr
     <Link
       to={`/app/post/${original.id}`}
       className="block rounded-media border border-card-edge bg-paper px-3.5 py-3 hover:bg-ink-50"
-      aria-label={`Original post by ${original.author.displayName}`}
       data-testid="reaction-original"
     >
+      {/* WCAG 2.5.3 Label in Name: the link is named by what it shows (author, time, text), with "Original post" read
+          first; an aria-label would hide the visible words from speech and voice control. */}
+      <span className="sr-only">Original post: </span>
       {inner}
     </Link>
   ) : (
