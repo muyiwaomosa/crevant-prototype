@@ -21,11 +21,12 @@ reaction per member per post rule, the creator's reaction setting and "a reactio
 | 2. Bottom sheet | "React to <first name>'s video/photo/post", the credit line, three 76 px rows (Record first and outlined, Upload, Write; each button's name includes its description), Cancel. Focus starts on the first row; Back/Escape, swipe down and Cancel close it. A way whose switches are off is not offered | `reactionChooser.tsx` (`ReactionChooser`) |
 | 3. Record, layout A | Full-screen camera (front first), the original as a draggable picture in picture with its own play and pause, one 88 px button (Start, Pause, Resume; Stop without `take_sequencing`), close; Ready / Recording (red pill with the time, ring to 5:00) / Paused ("Carry on and it joins this same reaction", Resume, Done, Undo last segment). Close after recording asks "Discard this reaction?" | `reactionRecorder.tsx` (`RecordReaction`) |
 | 3. Camera access is off | A light screen: the right heading (camera off, microphone off, camera in use, unavailable), the steps for the member's own phone as a numbered list with the other phone a tab away, Try again, Upload instead, Write instead | `reactionRecorder.tsx` (`CameraHelp`), reusing `enableSteps` and the camera checks of `liveCamera.tsx` |
-| 4. Preview | The same player as Home: the clips on one timeline (joins don't show), the original in its corner playing, pausing and jumping exactly as recorded; a slider announcing "12 seconds of 27 seconds"; Caption; Share reaction (the only filled button); Retake ("Start over? Your recording will be removed"); Discard (confirmed); Back to the paused camera, recording kept | `reactionFlow.tsx` (`RecordPreview`), `reactionPlayer.tsx` (`ReactionPlayer`) |
+| 4. Preview | Full screen, no scrolling (down to 360 x 640): the same player as Home, taking the room the controls leave: the clips on one timeline (joins don't show), the original in its corner playing, pausing and jumping exactly as recorded; a slider announcing "12 seconds of 27 seconds"; Caption; Share reaction (the only filled button); Retake ("Start over? Your recording will be removed"); Discard (confirmed); Back to the paused camera, recording kept | `reactionFlow.tsx` (`RecordPreview`), `reactionPlayer.tsx` (`ReactionPlayer`) |
 | 5a. Just shared | Back where the member started, toast "Reaction shared" with "View your reaction" | `pages.tsx` (`reactionShared`) |
 | 5b. In Home | A recorded reaction shows "Play reaction" (clip links are signed only on Play), then the player named "<reactor>'s reaction to <creator>'s video", the original seafoam-ringed and credited in its corner, in sync; "Watch <name>'s original"; "The original is no longer available" when it is gone | `reactionPlayer.tsx` (`RecordedReaction`), `reactions.tsx` |
 | 6a. Upload | The picker opens straight away (a "Choose a video" button where the browser needs another tap), then the preview, one "Where should <name>'s video start?" slider (1 second steps, time also as text; default both start together), Caption, Share reaction, Choose a different video; too long says so in plain words | `reactionFlow.tsx` (`UploadReaction`) |
-| 6b. Write | The original playable and credited at the top, "Your reaction" (280, counter announced only near the limit), optional "Show at 0:40", Share reaction kept at the bottom of the visible screen | `reactionFlow.tsx` (`WriteReaction`) |
+| 6b. Write | The original playable and credited at the top, "Your reaction" (280, counter announced only near the limit), optional "Show at 0:40" (turning it on scrolls the slider into view, clear of Share reaction), Share reaction kept in reach: above the app's floating bar on phones (as Create's toolbar), just above the on-screen keyboard while typing | `reactionFlow.tsx` (`WriteReaction`) |
+| 6c. Written, in Home | A written reaction shown at a moment of a video plays in the synced player: "Play reaction", then the original full frame, seafoam-ringed and credited, with the member's words over it at their moment (4 seconds, on the original's own clock, marked on the timeline); "Watch <name>'s original" | `reactionPlayer.tsx` (`WrittenReaction`), `reactions.tsx` |
 
 ## How a recording is stored and played (reactionTimeline.ts)
 
@@ -53,7 +54,18 @@ day), so a reaction with many pauses of the original uses several.
 
 Always visible, whatever the state: **Close**, the **record button** and the **original's own play/pause**. Nothing
 sits below the fold: the screen is a fixed full-height layer with safe-area padding, the bottom row holds at most three
-controls, every target is at least 44 px (record 88 px, Done 52 px).
+controls, every target is at least 44 px (record 88 px, Done 52 px). Paused, **Undo last segment** sits on its own
+line beside the segment bar (never wrapped, well above Resume), so the bottom row is Resume and Done. The original in
+a bottom corner sits just above the bottom controls, whatever their measured height, so it never covers them.
+
+Checked (Dec 16) at 360 x 640, 390 x 844 and 430 x 932, light and dark, and at 390 x 844 and 430 x 932 with an
+iPhone's safe-area insets emulated (47/34 and 59/34 px), in the demo built from this branch with the app's floating bar
+in place: in Ready, Recording, Paused (with Undo, the original in each bottom corner), the Undo confirmation, the
+preview (before and while playing; also without `take_sequencing`), Write with "Show at" and the written reaction
+playing in Home, every control is inside the screen, nothing covers it, no two controls overlap and Undo is on one line
+at least 16 px from the record button; the record and preview screens never scroll (162 checks). The on-screen
+keyboard can't be shown there: the preview and Write follow `visualViewport` (unit-tested); real keyboards are in
+DEVICE-CHECKLIST.md section 8.
 
 | State | Shown by default | Revealed on a tap on the camera (fades after 4 seconds) |
 | --- | --- | --- |
@@ -107,6 +119,16 @@ Each is one constant in `src/app/reactionQuestions.ts`; changing the answer is a
 The founder also decided (Dec 16) that the original's play/pause is independent of the record button at all times and
 that the published reaction replays the original's pauses in sync (tested in `reactionRecorder.test.tsx` and
 `reactionFlow.test.tsx`), and that recording stays immersive with secondary controls revealed progressively (above).
+
+## Written reactions at a moment (Show at)
+
+Stored as before, no migration: `app_create_sequenced_reaction` with one text piece, `alongside` at the chosen moment,
+the words as the post's body too. In Home (with `take_v2` and `take_sequencing`) a take whose only piece is that
+(`isWrittenAtMoment` in `reactionTimeline.ts`) plays in the synced player instead of the earlier sequence view: the
+original full frame, the words over it from their moment for 4 seconds (`TEXT_SHOW_MS`, as before), read from the
+original's own clock, so pausing, scrubbing or buffering can't put them out of step; the moment is marked on the
+timeline and the words are announced once. A take from the earlier editor with exactly that one piece means the same and
+shows the same; every other text or mixed sequence keeps the earlier player, and with `take_v2` off all do.
 
 ## Not built, and why
 

@@ -101,18 +101,23 @@ With `take_v2`, `take_capture`, `live_camera` and `take_sequencing` on. See [REA
 4. Drag A's video to each corner; it settles there. Use its Move menu once.
 5. Play A's video, then **Record**. While recording, pause A's video for a few seconds and play it again: the recording
    never stops (the pill keeps counting). Pause the recording, wait, **Resume**, then pause again.
-6. **Undo last segment**: confirm. The last bit goes; the time drops back.
+6. **Undo last segment** (on one line beside the segment bar, well above Resume): confirm. The last bit goes; the
+   time drops back. Move A's video to a bottom corner while paused: it sits above the controls, covering none.
 7. **Done**: the preview plays your reaction full screen with A's video in its corner, pausing exactly where you paused
    it and jumping at the join. Scrub: both move together. Note any visible gap or drift between pieces.
-8. Back returns to the paused camera; Retake starts over after "Start over?".
+8. The preview fills the screen with no scrolling: Back, the player, Caption, Share reaction, Retake and Discard all
+   visible. Tap Caption: the keyboard opens and Caption and Share reaction stay above it (the player gets smaller).
+   Back returns to the paused camera; Retake starts over after "Start over?".
 9. Share (with a caption). You land back on the post with "Reaction shared"; View your reaction shows it in Home, where it
    plays the same way, the original ringed in seafoam with "Watch A's original".
 10. Deny the camera and choose Record: a light "Camera access is off" screen with your phone's steps, Try again, Upload
     instead, Write instead.
 11. **Upload a reaction**: the picker opens (note whether it needed another tap). Move "Where should A's video start?",
     play to check, share.
-12. **Write a reaction**: type near 280 characters; the keyboard never covers Share reaction. Turn on "Show at" and pick
-    a moment; in Home your words appear over A's video at that moment.
+12. **Write a reaction**: type near 280 characters; the keyboard never covers Share reaction, and without the keyboard
+    Share reaction sits above the app's bar. Turn on "Show at": the slider scrolls into view above Share reaction. Pick
+    a moment and share; in Home, Play reaction plays A's video in the synced player with your words over it at that
+    moment for a few seconds (scrub back past it: they show again).
 13. Turn `take_v2` off: React to this goes straight to the 004A reaction screen.
 
 ## Before Production (release checklist)
