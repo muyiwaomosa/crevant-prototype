@@ -330,7 +330,10 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
       check('the preview shows the original as the main picture and the reaction in the small window', pv.primary === 'original' && pv.own && pv.original && pv.own.w < pv.original.w, JSON.stringify({ primary: pv.primary, own: pv.own, original: pv.original }))
       await preview.getByLabel('Caption').fill(`Too tight! ${RUN}`)
       await page.getByRole('button', { name: 'Share reaction' }).click()
-      await page.getByText('Your reaction is live!').waitFor({ timeout: 120000 })
+      // The 004B flow confirms with "Reaction shared" (src/app/pages.tsx reactionShared); "Your reaction is live!" is the
+      // take_v2-off screen's wording. Shown only once the server has stored the reaction.
+      await page.getByText('Reaction shared', { exact: true }).waitFor({ timeout: 120000 })
+      check('the share is confirmed with "Reaction shared" and its "View your reaction" action', await page.getByRole('button', { name: 'View your reaction' }).isVisible())
       takeId = sql(`select post_id from social.reactions where reactor_id = '${S.id}' and original_post_id = '${originalId}'`)
       const pieces = sql(`select string_agg(placement || ':' || coalesce(at_ms::text, '-'), ',' order by position) from social.take_segments where take_id = '${takeId}'`)
       const [first, second] = pieces.split(',')
