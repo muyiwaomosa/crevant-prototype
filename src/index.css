@@ -178,6 +178,13 @@
   --color-toast-text: var(--color-paper);
   --color-toast-accent: var(--color-sp-secondary);
   --color-toast-warn: var(--color-spark-300);
+  /* The toast's secondary text and dismiss control. */
+  --color-toast-muted: var(--color-sp-muted-on-dark);
+  /* A dark chip or popover on a light page (a selected filter, an info bubble): ink in light, elevated navy in dark,
+     always with on-header text. Separate from the toast, which is white in light. */
+  --color-surface-inverse: var(--color-ink-900);
+  /* The inverse chip's edge: its own colour in light, the lifted cobalt edge in dark so a selected chip shows 3:1. */
+  --color-inverse-edge: var(--color-surface-inverse);
   --color-surface-media: var(--color-ink-900);
   --color-surface-header: var(--color-brand-600);
   /* The header's bottom edge: invisible in light (the band's own colour), the slate edge in dark. */
