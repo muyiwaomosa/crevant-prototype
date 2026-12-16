@@ -67,9 +67,15 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     }
     // Midnight turns the card's text light (designV2.css, [data-surface='midnight']).
     const midnight = css.slice(css.indexOf("[data-surface='midnight']"))
-    const light = (name: string) => midnight.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`))![1]
-    for (const t of ['sp-ink', 'sp-muted', 'brand-600', 'sp-link']) expect(contrast(light(t), token('brand-900')), `${t} on midnight`).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('brand-200'), token('brand-900')), 'emphasis on midnight').toBeGreaterThanOrEqual(4.5)
+    // SP-PRODUCT-004A: cobalt text and links on midnight are the seafoam accent (no lavender), by reference to the token.
+    const light = (name: string) => {
+      const m = midnight.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6}|var\\(--color-([a-z0-9-]+)\\))`))!
+      return m[2] ? token(m[2]) : m[1]
+    }
+    for (const t of ['sp-ink', 'sp-muted', 'brand-600', 'sp-link', 'text-primary', 'text-secondary']) expect(contrast(light(t), token('brand-900')), `${t} on midnight`).toBeGreaterThanOrEqual(4.5)
+    expect(midnight).toMatch(/--sp-emphasis:\s*var\(--color-accent-2\)/)
+    expect(contrast(token('accent-2'), token('brand-900')), 'emphasis on midnight').toBeGreaterThanOrEqual(4.5)
+    expect(midnight).not.toMatch(/#b8c8ec|#c7d0ea/i)
   })
 })
 

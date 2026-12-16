@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
@@ -299,9 +299,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   ) : (
     <InlineComments post={post} id={commentsId} onCount={setComments} />
   )
-  const immersive = v2 && linkToPost && post.media?.kind === 'photo' && !officialWelcome && !editing
-  // VISUAL-BASELINE.md: a text post in a list is set by its length and first line break (textPostFormat.ts).
-  const editorial = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
+  // Minimalist feed (founder direction, Dec 16): with design_v2 a post in a list is drawn flat on the page ground, its
+  // photo or video presented as on Production (byline, media, caption, topics, actions), separated by a fine divider.
+  const flat = v2 && linkToPost
+  // A text post keeps the editorial treatment only where its creator styled it (creator_styling); otherwise it reads
+  // as plain text at body size.
+  const styleCandidate = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
   // Follow the server's values when they change (a refreshed feed), but never
   // on mount: the first state already holds them, and a like tapped before the
   // card's effects have run must not be undone by them.
@@ -432,7 +435,15 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // React to this only where the repost menu would offer it (the switch on, the server allowing it, not your own).
   const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
   // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
-  const creatorStyle = usePostStyle(post.id, body, editorial)
+  const creatorStyle = usePostStyle(post.id, body, styleCandidate)
+  const editorial = styleCandidate && creatorStyle !== null
+  // React to this (founder decision, Dec 16): its own full-width cobalt pill directly beneath the action row, the same
+  // on text, photo and video posts, on the same terms as the repost menu's item.
+  const reactAction = takeAllowed && (
+    <Link to={takePath(post.id)} className={clsx(reactToThisClass(), 'mb-1 mt-2')} data-testid="add-take">
+      <Plus className="size-5" aria-hidden="true" /> React to this
+    </Link>
+  )
 
   if (editorial) {
     const f = formatTextPost(body)
@@ -444,7 +455,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     const headlineAt = f.kind === 'headline' ? body.indexOf(f.headline) + f.headline.length : 0
     return (
       <div
-        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-sp-secondary-tint' : 'bg-card')}
+        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-surface-tint' : 'bg-card')}
         data-testid="post-editorial"
         data-format={f.kind}
         data-surface={cs ? cs.background : undefined}
@@ -514,22 +525,14 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             )}
           </div>
           {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
-          <footer className="-mx-2 mt-3 flex items-center justify-between gap-0.5" data-testid="post-actions">
+          <footer className="-mx-2 mt-3 flex items-center gap-0.5" data-testid="post-actions">
             {likeButton}
             {commentButton}
             <RepostButton post={post} />
             <ShareAction post={post} />
             <SaveButton post={post} />
           </footer>
-          {takeAllowed && (
-            <Link
-              to={takePath(post.id)}
-              className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-brand-600 bg-card/60 text-subhead font-bold text-brand-600 transition-colors hover:bg-brand-50"
-              data-testid="add-take"
-            >
-              <Plus className="size-5" aria-hidden="true" /> React to this
-            </Link>
-          )}
+          {reactAction}
           <LoyaltyCardLine post={post} />
           <PostReactionLines post={post} />
           {error !== null && (
@@ -545,87 +548,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     )
   }
 
-  if (immersive) {
-    return (
-      <div className="-mx-3 overflow-hidden bg-ink-900 text-paper shadow-card sm:mx-0 sm:rounded-card" data-testid="post-immersive">
-        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="immersive">
-          {(repostLine || post.suggestion) && (
-            <div className="px-4 pt-3" data-testid="immersive-context">
-              {repostLine}
-              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
-            </div>
-          )}
-          <div className="relative">
-            <PostPhoto post={post} bleed />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3.5 [&_a]:pointer-events-auto">
-              <header className="flex min-w-0 items-center gap-2.5">
-                <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'surface'} />
-                <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-1.5 text-subhead font-extrabold leading-tight [&_a]:text-paper">
-                    <MemberLink member={post.author} />
-                    {post.authorInMyClique && (
-                      <Chip tone="clique" className="h-5 px-1.5">
-                        Clique
-                      </Chip>
-                    )}
-                  </p>
-                  <p className="truncate text-meta leading-normal text-white/85 [&_a]:text-white/85">
-                    {profilePath(post.author) && (
-                      <>
-                        <MemberUsername member={post.author} /> ·{' '}
-                      </>
-                    )}
-                    <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
-                      <When iso={post.createdAt} />
-                    </Link>
-                  </p>
-                </div>
-                <div className="pointer-events-auto ml-auto self-start" data-testid="immersive-menu">
-                  {menus('above')}
-                </div>
-              </header>
-              {body !== '' && (
-                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-display text-title font-extrabold leading-[1.25] tracking-[-0.01em] text-paper [&_a]:text-paper [&_a]:underline" data-testid="post-caption">
-                  <LinkedText text={body} />
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="px-2 pb-3 pt-1">
-            <footer className="flex items-center justify-between gap-0.5" data-testid="post-actions">
-              {likeButton}
-              {commentButton}
-              <RepostButton post={post} />
-              <ShareAction post={post} />
-              <SaveButton post={post} />
-            </footer>
-            {takeAllowed && (
-              <Link
-                to={takePath(post.id)}
-                className="mx-2 mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-white/90 text-subhead font-bold text-paper transition-colors hover:bg-white/10 focus-visible:outline-white"
-                data-testid="add-take"
-              >
-                <Plus className="size-5" aria-hidden="true" /> React to this
-              </Link>
-            )}
-          </div>
-          <div className="space-y-2 bg-card px-4 py-3 text-ink-900 empty:hidden" data-testid="immersive-below">
-            {tags.length > 0 && <PostTags tags={tags} />}
-            <LoyaltyCardLine post={post} />
-            <PostReactionLines post={post} />
-            {error !== null && <ErrorNote error={error} />}
-            {commentsOpen && commentsView}
-          </div>
-          {deleteSheet}
-          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
-        </article>
-      </div>
-    )
-  }
-
   return (
-    <Card className="px-4 pb-1.5 pt-3.5">
+    <PostFrame flat={flat}>
       <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id}>
         {sharer &&
           (reposters ? (
@@ -704,9 +628,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               </>
             ) : (
               !editing && (
-                <div className="mt-3 flex flex-col gap-3 rounded-media border border-card-edge bg-paper px-3.5 pb-3 pt-3.5" data-testid="post-text-panel">
+                <div
+                  className={clsx('flex flex-col gap-3', flat ? 'mt-2' : 'mt-3 rounded-media border border-card-edge bg-surface-inset px-3.5 pb-3 pt-3.5')}
+                  data-testid="post-text-panel"
+                >
                   {body !== '' && (
-                    <p className="whitespace-pre-wrap break-words text-subhead leading-normal text-pretty text-sp-ink" data-testid="post-caption">
+                    <p className={clsx('whitespace-pre-wrap break-words leading-normal text-pretty text-sp-ink', flat ? 'text-body leading-[1.55]' : 'text-subhead')} data-testid="post-caption">
                       <LinkedText text={body} />
                     </p>
                   )}
@@ -808,13 +735,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
           {!layout && <PostViewsButton post={post} />}
         </footer>
-        {/* SP-PRODUCT-004A: React to this, a full-width action of its own below the row (never one of Like, Comment,
-            Repost or Share), on the same terms as the repost menu's item. */}
-        {takeAllowed && (
-          <Link to={takePath(post.id)} className={clsx(buttonClass('tint', 'lg'), 'mb-2 mt-1 w-full font-bold')} data-testid="add-take">
-            <Plus className="size-5" aria-hidden="true" /> React to this
-          </Link>
-        )}
+        {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
+        {reactAction}
         {error !== null && (
           <div className="mt-2">
             <ErrorNote error={error} />
@@ -822,8 +744,31 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         )}
         {linkToPost && commentsOpen && commentsView}
       </article>
-    </Card>
+    </PostFrame>
   )
+}
+
+/**
+ * A post's frame: the card (no design_v2, or a post's own page), or with design_v2 in a list nothing but the page
+ * ground and a fine divider below it, so nothing sits in a card within a card.
+ */
+function PostFrame({ flat, children }: { flat: boolean; children: ReactNode }) {
+  if (!flat) return <Card className="px-4 pb-1.5 pt-3.5">{children}</Card>
+  return (
+    <div className="border-b border-hairline px-3 pb-2 pt-3" data-testid="post-flat">
+      {children}
+    </div>
+  )
+}
+
+/**
+ * React to this (founder decision, Dec 16): a full-width, fully rounded cobalt pill with white bold text and a plus,
+ * 44px tall. The fill is --color-accent-fill (the official cobalt in light; a lifted cobalt in dark, designV2Dark.css,
+ * so the pill keeps 3:1 against the navy page and white text keeps 4.5:1), with the accent edge and a focus ring in
+ * the accent edge colour (cobalt in light, #5a7dcb in dark).
+ */
+export function reactToThisClass(): string {
+  return 'flex h-11 w-full items-center justify-center gap-2 rounded-full border border-accent-edge bg-accent-fill text-subhead font-bold text-on-accent transition-colors hover:bg-accent-fill-hover focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
 }
 
 /**
@@ -982,7 +927,7 @@ export function OverflowMenu({
         <div
           onClick={closeOnSelect ? (e) => void ((e.target as HTMLElement).closest('button') && setOpen(false)) : undefined}
           className={clsx(
-            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-card p-1.5 text-left shadow-sheet ring-1 ring-hairline motion-safe:animate-fade',
+            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-surface-elevated p-1.5 text-left shadow-sheet ring-1 ring-border motion-safe:animate-fade',
             placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
           )}
         >
@@ -1282,7 +1227,7 @@ export function RelationshipButtons({
             <Check className="h-4 w-4" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
           </button>
         ) : (
-          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
+          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'))
         )}
         <p className="sr-only" aria-live="polite" data-testid="relationship-notice">
           {notice}
@@ -1332,8 +1277,8 @@ export function RelationshipButtons({
             !prompt &&
             addToClique(
               cliqueTone === 'seafoam'
-                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-brand-600 hover:bg-sp-secondary hover:brightness-95')
-                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'),
+                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-accent hover:bg-sp-secondary hover:brightness-95')
+                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'),
             )
           ))}
         {busy && (

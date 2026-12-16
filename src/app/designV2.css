@@ -67,6 +67,49 @@
   --color-sp-muted-on-dark: #dce4f6;
   --color-sp-pagination: #8aa4dd;
 
+  /* SP-PRODUCT-004A: the semantic tokens (index.css), light values from the approved mockup. Dark values are in
+     designV2Dark.css; the two modes differ only in these values. */
+  --color-surface-page: #f5f7fc;
+  --color-surface-card: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-surface-inset: #f5f7fc;
+  --color-surface-tint: #e7f4f1;
+  /* Light toast (founder, Dec 16, 2026): white with dark text and a deep seafoam icon and action. Plain seafoam
+     #a8d9cf is 1.6:1 on white, so the official seafoam text shade carries the icon and the action. */
+  --color-surface-toast: #ffffff;
+  --color-toast-text: #0f172a;
+  --color-toast-accent: #1f5c50;
+  --color-toast-warn: #7a3a12;
+  --color-toast-muted: #475569;
+  --color-surface-inverse: #0f172a;
+  --color-inverse-edge: #0f172a;
+  --color-surface-media: #0f172a;
+  --color-surface-header: #2447a6;
+  --color-header-edge: #2447a6;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-on-header: #f5f7fc;
+  --color-border: #e2e8f0;
+  --color-accent: #2447a6;
+  --color-accent-edge: #2447a6;
+  /* React to this (Dec 16): the filled pill; the official cobalt, a step lighter on hover. */
+  --color-accent-fill: #2447a6;
+  --color-accent-fill-hover: #3156b5;
+  --color-on-accent: #ffffff;
+  --color-accent-2: #a8d9cf;
+  --color-accent-2-text: #1f5c50;
+  --color-on-accent-2: #0f172a;
+  --color-chip-bg: #e7f4f1;
+  --color-nav-active-bg: #eef2fb;
+  --color-nav-active-fg: #2447a6;
+  --color-on-media: #ffffff;
+  --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  --color-scrim: rgb(15 23 42 / 0.6);
+  /* The photo or video runs into the actions below it through one gradient that ends exactly on the media ground. */
+  --overlay-gradient: linear-gradient(180deg, rgb(15 23 42 / 0) 0%, rgb(15 23 42 / 0) 20%, rgb(15 23 42 / 0.62) 45%, rgb(15 23 42 / 0.8) 58%, rgb(15 23 42 / 0.92) 80%, var(--color-surface-media) 100%);
+  --shadow-toast: inset 0 0 0 1px #e2e8f0, 0 10px 30px -10px rgb(15 23 42 / 0.35);
+  --shadow-cobalt: 0 6px 16px -4px rgb(36 71 166 / 0.55);
+
   /* Shape and elevation: softer, borderless cards that lift slightly off the reading ground. */
   --radius-card: 16px;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 20px -8px rgb(15 23 42 / 0.12);
@@ -123,49 +166,18 @@
   box-shadow: 0 0 0 2.5px var(--color-brand-600), 0 0 0 5px var(--color-sp-secondary) !important;
 }
 
-/* Immersive photo posts: the photo edge to edge with no rounding, the actions in white on the dark ground. */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] {
-  border-radius: 0;
-  background: #1e293b;
-  color: #e2e8f0;
+/* Minimalist feed (founder direction, Dec 16): photos and videos are presented as on Production (the post's own
+   column, the media radius, the caption below); posts in a list sit flat on the page ground between fine dividers
+   (components.tsx, PostFrame), so the soft card shadow is not used for them. */
+/* Inside a flat post the one container left is the embedded original of a reaction: it keeps its fine edge. */
+:root[data-design='v2'] [data-testid='post-flat'] .border-card-edge {
+  border-color: var(--color-border);
 }
-/* While the photo loads (or if it can't), the frame stays dark so the white byline and caption still read. */
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > .animate-pulse {
-  background: #273449;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > div > p {
-  color: #e2e8f0;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > span,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > a,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > a {
-  color: #ffffff;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button:hover,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-danger {
-  color: #ff8a8a;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-brand-600 {
-  color: var(--color-sp-secondary);
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-menu'] > div > button {
-  background: rgb(15 23 42 / 0.45);
-  color: #ffffff;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] p,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] a {
-  color: #cbd5e1;
-}
-
-/* Posts: the member's own Clique marks and media sit on rounder, softer cards. */
-:root[data-design='v2'] [data-testid='post-photo'],
-:root[data-design='v2'] [data-testid='post-video'] {
-  border-radius: 14px;
+/* The eye under a text post is quiet text, not a filled pill (still a 26px button with its focus ring). */
+:root[data-design='v2'] [data-testid='post-flat'] [data-placement='panel'] {
+  background: transparent;
+  padding-left: 0;
+  color: var(--color-text-secondary);
 }
 
 /* The navigation bar: Create becomes the one round cobalt action in the middle. */
@@ -176,9 +188,9 @@
   margin-top: -20px;
   padding: 12px;
   border-radius: 9999px;
-  background: var(--color-brand-600);
-  color: #ffffff;
-  box-shadow: 0 6px 16px -4px rgb(26 63 217 / 0.55), 0 0 0 4px var(--color-card);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent-edge), 0 0 0 4px var(--color-surface-card), var(--shadow-cobalt);
 }
 :root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) {
   background: transparent;
@@ -207,11 +219,25 @@
   --sp-emphasis: var(--color-brand-600);
 }
 :root[data-design='v2'] [data-surface='midnight'] {
-  --sp-emphasis: var(--color-brand-200);
+  /* SP-PRODUCT-004A: the on-dark values of the shared tokens (no lavender): soft white, muted silver, seafoam. */
+  --sp-emphasis: var(--color-accent-2);
   --color-sp-ink: #f5f7fc;
-  --color-sp-muted: #c7d0ea;
-  --color-brand-600: #b8c8ec;
-  --color-sp-link: #b8c8ec;
+  --color-sp-muted: #aebbd0;
+  --color-text-primary: #f5f7fc;
+  --color-text-secondary: #aebbd0;
+  --color-brand-600: var(--color-accent-2);
+  --color-sp-link: var(--color-accent-2);
+}
+
+/* SP-PRODUCT-004A: on phones the toasts sit 16px above the floating navigation (its top is about 88px above the safe area)
+   and never reach the header: the oldest is clipped first. */
+@media (max-width: 699.98px) {
+  :root[data-design='v2'] [data-testid='toast-region'] {
+    bottom: calc(env(safe-area-inset-bottom) + 104px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 104px - 88px);
+    justify-content: flex-end;
+    overflow: hidden;
+  }
 }
 
 /*

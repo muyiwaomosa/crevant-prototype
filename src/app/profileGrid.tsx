@@ -119,12 +119,12 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
       {(take || repost) && (
         <span className="absolute right-1.5 top-1.5 flex gap-1" aria-hidden="true">
           {take && (
-            <span className="grid size-6 place-items-center rounded-full bg-black/60 text-white" data-testid="grid-tile-take">
+            <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-take">
               <MessageSquareQuote className="size-3.5" />
             </span>
           )}
           {repost && (
-            <span className="grid size-6 place-items-center rounded-full bg-black/60 text-white" data-testid="grid-tile-repost">
+            <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-repost">
               <Repeat2 className="size-3.5" />
             </span>
           )}

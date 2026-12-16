@@ -26,6 +26,8 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270128900000', name: 'sp004_mention_recipient_acceptance', file: 'supabase/migrations/20270128900000_sp004_mention_recipient_acceptance.sql', rollback: 'scripts/db/staging-rollback-sp004-mention-recipient-acceptance.sql', phrase: 'REMOVE STAGING SP004 MENTION RECIPIENT ACCEPTANCE' },
+  { version: '20270128800000', name: 'sp004_mention_cleanup', file: 'supabase/migrations/20270128800000_sp004_mention_cleanup.sql', rollback: 'scripts/db/staging-rollback-sp004-mention-cleanup.sql', phrase: 'REMOVE STAGING SP004 MENTION CLEANUP' },
   { version: '20270128700000', name: 'sp004_clique_limit', file: 'supabase/migrations/20270128700000_sp004_clique_limit.sql', rollback: 'scripts/db/staging-rollback-sp004-clique-limit.sql', phrase: 'REMOVE STAGING SP004 CLIQUE LIMIT' },
   { version: '20270128600000', name: 'sp004_video_autoplay', file: 'supabase/migrations/20270128600000_sp004_video_autoplay.sql', rollback: 'scripts/db/staging-rollback-sp004-video-autoplay.sql', phrase: 'REMOVE STAGING SP004 VIDEO AUTOPLAY' },
   { version: '20270128500000', name: 'sp004_live_camera', file: 'supabase/migrations/20270128500000_sp004_live_camera.sql', rollback: 'scripts/db/staging-rollback-sp004-live-camera.sql', phrase: 'REMOVE STAGING SP004 LIVE CAMERA' },

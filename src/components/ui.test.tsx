@@ -270,14 +270,14 @@ describe('Cobalt Signature primitives (SP-UX-001 6.2 to 6.5)', () => {
     expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy()
   })
 
-  it('Chip: a pill (11px at 700); the Clique chip is seafoam', () => {
+  it('Chip: a pill (11px at 700); the Clique chip is seafoam, on the semantic chip tokens (SP-PRODUCT-004A)', () => {
     render(<Chip tone="clique">Clique</Chip>)
     const chip = screen.getByText('Clique')
     expect(chip.classList.contains('rounded-full')).toBe(true)
     expect(chip.classList.contains('text-micro')).toBe(true)
     expect(chip.classList.contains('font-bold')).toBe(true)
-    expect(chip.classList.contains('bg-sp-secondary-tint')).toBe(true)
-    expect(chip.classList.contains('text-sp-secondary-text')).toBe(true)
+    expect(chip.classList.contains('bg-chip-bg')).toBe(true)
+    expect(chip.classList.contains('text-accent-2-text')).toBe(true)
   })
 
   it('small buttons keep a 40px target; primary is cobalt, raised on hover', () => {
