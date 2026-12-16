@@ -72,6 +72,11 @@ from unnest(array['02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '1
 insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(n), 'adult-v1', 'test'
 from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14']) n on conflict do nothing;
+-- Since 20270128900000 a member is recorded as mentioned only once they have accepted Member Privacy Notice 1.4 or
+-- later. Every member here has (the rule itself is tested in 993).
+insert into ops.policy_acceptances (user_id, document, version, wording_version, accepted_at, source)
+select pg_temp.u(n), 'privacy', '1.4-interim', 'sp4m-test', now() - interval '1 day', 'in_app'
+from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14']) n;
 select ops.set_policy_requirements('fan', null, null, null, null, 'sp4m test: none required');
 select ops.set_policy_requirements('founder', null, null, null, null, 'sp4m test: none required');
 update ops.feature_switches set enabled = true where feature in ('activity_centre', 'conversations');
