@@ -174,6 +174,10 @@
   --color-surface-inset: var(--color-paper);
   --color-surface-tint: var(--color-sp-secondary-tint);
   --color-surface-toast: var(--color-ink-900);
+  /* The toast's text, its seafoam icon and action, and its warning colour (the classic look keeps paper text on ink). */
+  --color-toast-text: var(--color-paper);
+  --color-toast-accent: var(--color-sp-secondary);
+  --color-toast-warn: var(--color-spark-300);
   --color-surface-media: var(--color-ink-900);
   --color-surface-header: var(--color-brand-600);
   /* The header's bottom edge: invisible in light (the band's own colour), the slate edge in dark. */

@@ -74,7 +74,12 @@
   --color-surface-elevated: #ffffff;
   --color-surface-inset: #f5f7fc;
   --color-surface-tint: #e7f4f1;
-  --color-surface-toast: #0f172a;
+  /* Light toast (founder, Dec 16, 2026): white with dark text and a deep seafoam icon and action. Plain seafoam
+     #a8d9cf is 1.6:1 on white, so the official seafoam text shade carries the icon and the action. */
+  --color-surface-toast: #ffffff;
+  --color-toast-text: #0f172a;
+  --color-toast-accent: #1f5c50;
+  --color-toast-warn: #7a3a12;
   --color-surface-media: #0f172a;
   --color-surface-header: #2447a6;
   --color-header-edge: #2447a6;
@@ -96,7 +101,7 @@
   --color-scrim: rgb(15 23 42 / 0.6);
   /* The photo or video runs into the actions below it through one gradient that ends exactly on the media ground. */
   --overlay-gradient: linear-gradient(180deg, rgb(15 23 42 / 0) 0%, rgb(15 23 42 / 0) 20%, rgb(15 23 42 / 0.62) 45%, rgb(15 23 42 / 0.8) 58%, rgb(15 23 42 / 0.92) 80%, var(--color-surface-media) 100%);
-  --shadow-toast: 0 10px 30px -10px rgb(15 23 42 / 0.45);
+  --shadow-toast: inset 0 0 0 1px #e2e8f0, 0 10px 30px -10px rgb(15 23 42 / 0.35);
   --shadow-cobalt: 0 6px 16px -4px rgb(36 71 166 / 0.55);
 
   /* Shape and elevation: softer, borderless cards that lift slightly off the reading ground. */

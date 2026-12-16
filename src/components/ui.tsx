@@ -557,12 +557,12 @@ export function ToastRegion({ children }: { children: ReactNode }) {
 
 export function Toast({ tone = 'success', title, body, points, action, onDismiss }: ToastInput & { onDismiss?: () => void }) {
   // SP-PRODUCT-004A: icon | (title on one line, then the body and the action on their own rows) | dismiss, on the
-  // toast surface (ink in light, elevated navy in dark) with soft white text and a seafoam icon and action.
+  // toast surface (white in light, elevated navy in dark) with its own text colour and a seafoam icon and action.
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       data-tone={tone}
-      className="pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-[14px] bg-surface-toast px-3.5 py-3 text-sm text-on-header shadow-toast motion-safe:animate-toast"
+      className="pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-[14px] bg-surface-toast px-3.5 py-3 text-sm text-toast-text shadow-toast motion-safe:animate-toast"
       data-testid="toast"
     >
       <span className="mt-0.5 shrink-0" data-testid="toast-icon">
@@ -570,21 +570,21 @@ export function Toast({ tone = 'success', title, body, points, action, onDismiss
           <span className="relative block">
             <SparkIcon className="h-5 w-5 motion-safe:animate-pop" />
             {points !== undefined && (
-              <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-xs font-bold text-spark-300 motion-safe:animate-float motion-reduce:hidden" aria-hidden="true">
+              <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-xs font-bold text-toast-warn motion-safe:animate-float motion-reduce:hidden" aria-hidden="true">
                 +{points}
               </span>
             )}
           </span>
         )}
-        {tone === 'success' && <CheckCircle2 className="h-5 w-5 text-accent-2" aria-hidden="true" />}
-        {tone === 'info' && <Info className="h-5 w-5 text-accent-2" aria-hidden="true" />}
-        {(tone === 'warn' || tone === 'danger') && <TriangleAlert className="h-5 w-5 text-spark-300" aria-hidden="true" />}
+        {tone === 'success' && <CheckCircle2 className="h-5 w-5 text-toast-accent" aria-hidden="true" />}
+        {tone === 'info' && <Info className="h-5 w-5 text-toast-accent" aria-hidden="true" />}
+        {(tone === 'warn' || tone === 'danger') && <TriangleAlert className="h-5 w-5 text-toast-warn" aria-hidden="true" />}
       </span>
       <div className="min-w-0">
-        <p className={clsx('truncate whitespace-nowrap text-sm font-semibold leading-6', tone === 'earn' && 'text-spark-300')} data-testid="toast-title">
+        <p className={clsx('truncate whitespace-nowrap text-sm font-semibold leading-6', tone === 'earn' && 'text-toast-warn')} data-testid="toast-title">
           {title}
         </p>
-        {body && <p className="mt-0.5 text-meta leading-snug text-on-header/85">{body}</p>}
+        {body && <p className="mt-0.5 text-meta leading-snug text-toast-text/85">{body}</p>}
         {action && (
           <button
             type="button"
@@ -592,7 +592,7 @@ export function Toast({ tone = 'success', title, body, points, action, onDismiss
               action.onClick()
               onDismiss?.()
             }}
-            className="-ml-2.5 mt-0.5 inline-flex min-h-9 items-center rounded-full px-2.5 text-sm font-bold text-accent-2 hover:bg-on-header/10"
+            className="-ml-2.5 mt-0.5 inline-flex min-h-9 items-center rounded-full px-2.5 text-sm font-bold text-toast-accent hover:bg-toast-text/10"
             data-testid="toast-action"
           >
             {action.label}
@@ -600,7 +600,7 @@ export function Toast({ tone = 'success', title, body, points, action, onDismiss
         )}
       </div>
       {onDismiss ? (
-        <button type="button" onClick={onDismiss} className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-on-header/85 hover:bg-on-header/10" aria-label="Dismiss">
+        <button type="button" onClick={onDismiss} className="-my-2 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-toast-text/85 hover:bg-toast-text/10" aria-label="Dismiss">
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : (

@@ -25,6 +25,9 @@
   --color-surface-inset: #141e33;
   --color-surface-tint: #141e33;
   --color-surface-toast: #1e2b45;
+  --color-toast-text: #f5f7fc;
+  --color-toast-accent: #a8d9cf;
+  --color-toast-warn: #f5c56b;
   --color-surface-media: #0f172a;
   --color-surface-header: #141e33;
   --color-header-edge: #293750;

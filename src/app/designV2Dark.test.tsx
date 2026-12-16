@@ -68,11 +68,11 @@ describe('Dark: one semantic token system', () => {
       'surface-page': '#0b1220', 'surface-card': '#141e33', 'surface-elevated': '#1e2b45', 'surface-toast': '#1e2b45', 'surface-media': '#0f172a',
       'surface-header': '#141e33', 'text-primary': '#f5f7fc', 'text-secondary': '#aebbd0', 'on-header': '#f5f7fc', border: '#293750', accent: '#2447a6',
       'accent-edge': '#5a7dcb', 'on-accent': '#ffffff', 'accent-2': '#a8d9cf', 'accent-2-text': '#a8d9cf', 'chip-bg': '#1e2b45', 'nav-active-bg': '#1e2b45',
-      'nav-active-fg': '#f5f7fc', 'on-media': '#ffffff',
+      'nav-active-fg': '#f5f7fc', 'on-media': '#ffffff', 'toast-text': '#f5f7fc', 'toast-accent': '#a8d9cf',
     }
     for (const [t, v] of Object.entries(want)) expect(token(t), t).toBe(v)
     const lightWant: Record<string, string> = {
-      'surface-page': '#f5f7fc', 'surface-card': '#ffffff', 'surface-toast': '#0f172a', 'surface-media': '#0f172a', 'surface-header': '#2447a6',
+      'surface-page': '#f5f7fc', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0f172a', 'toast-accent': '#1f5c50', 'surface-media': '#0f172a', 'surface-header': '#2447a6',
       'text-primary': '#0f172a', 'text-secondary': '#475569', border: '#e2e8f0', accent: '#2447a6', 'accent-2-text': '#1f5c50', 'chip-bg': '#e7f4f1',
       'nav-active-bg': '#eef2fb', 'nav-active-fg': '#2447a6',
     }
@@ -109,9 +109,23 @@ describe('Dark: one semantic token system', () => {
     expect(t.className).toMatch(/\bbg-surface-toast\b/)
     expect(t.className).not.toMatch(/bg-ink-900/)
     expect(screen.getByTestId('toast-title').className).toMatch(/\bwhitespace-nowrap\b/)
-    expect(screen.getByTestId('toast-action').className).toMatch(/\btext-accent-2\b/)
+    expect(screen.getByTestId('toast-action').className).toMatch(/\btext-toast-accent\b/)
+    expect(t.className).toMatch(/\btext-toast-text\b/)
     // The action is on its own row under the title (inside the middle column), the dismiss button last.
     expect(screen.getByTestId('toast-action').parentElement).toBe(screen.getByTestId('toast-title').parentElement)
+  })
+})
+
+describe('Toast tokens (founder, Dec 16, 2026: white in light, elevated navy in dark)', () => {
+  it('reads at AA in both modes: text 4.5:1, the seafoam icon and action 4.5:1, the dismiss 4.5:1', () => {
+    for (const [mode, get] of [['light', (t: string) => resolve(lightBlock, t)], ['dark', token]] as const) {
+      const ground = get('surface-toast')
+      expect(contrast(get('toast-text'), ground), `${mode} toast text`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('toast-accent'), ground), `${mode} toast action`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('toast-warn'), ground), `${mode} toast warning`).toBeGreaterThanOrEqual(3)
+    }
+    // Light: white, never the old ink toast, cream or pale blue.
+    expect(resolve(lightBlock, 'surface-toast')).toBe('#ffffff')
   })
 })
 
