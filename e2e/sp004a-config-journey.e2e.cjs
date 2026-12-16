@@ -69,6 +69,8 @@ const CONFIG = {
   activity_centre: true,
 }
 const SWITCHES = Object.keys(CONFIG)
+// A switch's state as text ('on' or 'off'): a boolean concatenated to text reads 'true' or 'false', not psql's 't' or 'f'.
+const ON_OFF = "case when enabled then 'on' else 'off' end"
 
 let failures = 0
 const check = (name, ok, detail = '') => {
@@ -286,8 +288,8 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
   let tF = null
   try {
     // 1. Record each switch, then set the 004A configuration as the local founder.
-    const rows = sql(`select feature || '=' || enabled from ops.feature_switches where feature in (${SWITCHES.map((s) => `'${s}'`).join(', ')})`).split('\n').filter(Boolean)
-    const found = Object.fromEntries(rows.map((r) => r.split('=')).map(([k, v]) => [k, v === 't']))
+    const rows = sql(`select feature || '=' || ${ON_OFF} from ops.feature_switches where feature in (${SWITCHES.map((s) => `'${s}'`).join(', ')})`).split('\n').filter(Boolean)
+    const found = Object.fromEntries(rows.map((r) => r.split('=')).map(([k, v]) => [k, v === 'on']))
     const missing = SWITCHES.filter((s) => !(s in found))
     if (missing.length) throw new Error(`switches missing on this database: ${missing.join(', ')}`)
     recorded = found
@@ -299,8 +301,8 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
       const r = await rpc(tF, 'app_founder_set_switch', { p_feature: s, p_enabled: CONFIG[s], p_reason: REASON })
       if (r.status >= 300) throw new Error(`could not set ${s}: ${r.status} ${r.text.slice(0, 200)}`)
     }
-    const now = sql(`select string_agg(feature || '=' || enabled, ',' order by feature) from ops.feature_switches where feature in (${SWITCHES.map((s) => `'${s}'`).join(', ')})`)
-    const set = Object.fromEntries(now.split(',').map((r) => r.split('=')).map(([k, v]) => [k, v === 't']))
+    const now = sql(`select string_agg(feature || '=' || ${ON_OFF}, ',' order by feature) from ops.feature_switches where feature in (${SWITCHES.map((s) => `'${s}'`).join(', ')})`)
+    const set = Object.fromEntries(now.split(',').map((r) => r.split('=')).map(([k, v]) => [k, v === 'on']))
     check('the 004A configuration is set on the local database (founder, with the reason)', SWITCHES.every((s) => set[s] === CONFIG[s]), now)
     check('…each change recorded with the reason', Number(sql(`select count(*) from ops.feature_switch_events where reason = '${REASON}' and changed_at > now() - interval '5 minutes'`)) >= SWITCHES.filter((s) => recorded[s] !== CONFIG[s]).length)
 
