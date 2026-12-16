@@ -30,6 +30,8 @@ import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
 import { topicIcon } from './topicIcons'
 import { takePath, usePostReaction, useReactionsOn } from './reactions'
+import { ReactionChooser, reactionWays } from './reactionChooser'
+import { useVideoStatus } from './video'
 
 const menuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
 
@@ -902,6 +904,10 @@ export function RepostButton({ post }: { post: Post }) {
   const reaction = usePostReaction(post.id)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLSpanElement>(null)
+  // SP-PRODUCT-004B (take_v2): React to this in the menu opens the same three choices as the card's button.
+  const takeFeatures = useFeaturesState()
+  const videosOpen = useVideoStatus()?.enabled === true
+  const [chooser, setChooser] = useState(false)
   // SP-PRODUCT-004: removing a repost is confirmed in view; reposting (and Undo in its toast) stays one tap.
   const [confirmUnrepost, setConfirmUnrepost] = useState(false)
   const request = (to: boolean) => (to ? void toggle(true) : setConfirmUnrepost(true))
@@ -979,11 +985,35 @@ export function RepostButton({ post }: { post: Post }) {
             >
               <Repeat2 className="size-4" aria-hidden="true" /> {reposted ? 'Undo repost' : 'Repost'}
             </button>
-            <Link to={takePath(post.id)} role="menuitem" onClick={() => setMenu(false)} className={menuItemClass} data-testid="repost-menu-take">
-              <PenLine className="size-4" aria-hidden="true" /> React to this
-            </Link>
+            {takeFeatures?.takeV2 === true ? (
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setMenu(false)
+                  setChooser(true)
+                }}
+                className={menuItemClass}
+                data-testid="repost-menu-take"
+              >
+                <PenLine className="size-4" aria-hidden="true" /> React to this
+              </button>
+            ) : (
+              <Link to={takePath(post.id)} role="menuitem" onClick={() => setMenu(false)} className={menuItemClass} data-testid="repost-menu-take">
+                <PenLine className="size-4" aria-hidden="true" /> React to this
+              </Link>
+            )}
           </span>
         )}
+        <ReactionChooser
+          open={chooser}
+          onClose={() => setChooser(false)}
+          postId={post.id}
+          authorName={post.author.displayName}
+          media={post.media}
+          ways={reactionWays(takeFeatures, videosOpen)}
+        />
         {unrepostSheet}
         {error !== null && (
           <span className="sr-only" role="alert">

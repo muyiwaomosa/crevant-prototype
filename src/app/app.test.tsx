@@ -90,6 +90,7 @@ import {
   type RegistrationOutcome,
   LIMITS,
   type EarningRules,
+  type TakePiece,
 } from './api'
 import { replaceDisclosure } from './cliqueLimit'
 import { MemberArea, joiningCode } from './MemberArea'
@@ -3523,6 +3524,80 @@ describe('feed and posting', () => {
     expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
   })
 
+  it('SP-PRODUCT-004B (take_v2 off): no chooser; React to this stays the link and ?how= leaves the reaction screen exactly as today', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    // Every other 004 switch on: only take_v2 decides.
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: false, takeCapture: true, liveCamera: true, takeSequencing: true })
+    renderApp('/app', api)
+    const react = await screen.findByRole('link', { name: 'React to this' })
+    expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
+    expect(screen.queryByTestId('reaction-chooser')).toBeNull()
+    cleanup()
+    for (const how of ['record', 'upload', 'write']) {
+      renderApp(`/app/new?take=${id}&how=${how}`, api)
+      expect(await screen.findByTestId('reaction-original')).toBeTruthy()
+      expect(screen.queryByTestId('reaction-flow')).toBeNull()
+      expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  it('SP-PRODUCT-004B (take_v2 on): React to this opens Record, Upload and Write; Write shares a reaction and says "Reaction shared"', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    const create = vi.fn(async () => 'take-9')
+    api.createReaction = create
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeCapture: true, liveCamera: true })
+    renderApp('/app', api)
+    const react = await screen.findByRole('button', { name: /^React to this, / })
+    expect(react.className).toContain('w-full')
+    fireEvent.click(react)
+    const sheet = await screen.findByTestId('reaction-chooser')
+    expect(within(sheet).getAllByRole('button').map((b) => b.dataset.testid).filter((t) => t?.startsWith('reaction-choice-'))).toEqual([
+      'reaction-choice-record',
+      'reaction-choice-upload',
+      'reaction-choice-write',
+      'reaction-choice-cancel',
+    ])
+    fireEvent.click(within(sheet).getByTestId('reaction-choice-write'))
+    expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
+    fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'Love the crumb' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), null))
+    expect(await screen.findByText('Reaction shared')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'View your reaction' })).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004B (take_v2 on, recording switches off): no Record choice, and ?how=record falls back to the take_v2 reaction screen', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    for (const off of [{ takeCapture: false, liveCamera: true }, { takeCapture: true, liveCamera: false }]) {
+      api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, ...off })
+      renderApp('/app', api)
+      fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
+      const sheet = await screen.findByTestId('reaction-chooser')
+      expect(within(sheet).queryByTestId('reaction-choice-record')).toBeNull()
+      expect(within(sheet).getByTestId('reaction-choice-write')).toBeTruthy()
+      cleanup()
+      renderApp(`/app/new?take=${id}&how=record`, api)
+      expect(await screen.findByTestId('take-yours-heading')).toBeTruthy()
+      expect(screen.queryByTestId('reaction-flow')).toBeNull()
+      expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+      cleanup()
+    }
+  })
+
   it('SP-PRODUCT-004A: where reactions are available, a post shows a full-width React to this below its action row, and the switch reads Reactions (React to this)', async () => {
     for (const designV2 of [false, true]) {
       const f = fakeApi('me')
@@ -3668,6 +3743,56 @@ describe('feed and posting', () => {
     await screen.findByTestId('take-yours-heading')
     expect(screen.queryByTestId('take-kind')).toBeNull()
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction plays with the original in sync in its corner; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'My take on it')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    let pieces: TakePiece[] = [
+      { position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 },
+      { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
+    ]
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+    const links = vi.fn(async () => ({ [`${takeId}:1`]: { src: 'https://x.test/1.mp4', poster: null }, [`${takeId}:2`]: { src: 'https://x.test/2.mp4', poster: null } }))
+    f.api.takeClipLinks = links
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('recorded-reaction')
+    expect(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ })).toBeTruthy()
+    expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+    expect(links).not.toHaveBeenCalled()
+    fireEvent.click(within(card).getByTestId('recorded-reaction-play'))
+    await waitFor(() => expect(links).toHaveBeenCalledWith([takeId]))
+    const player = await screen.findByTestId('reaction-player')
+    expect(within(player).getAllByTestId('reaction-clip').map((v) => v.getAttribute('src'))).toEqual(['https://x.test/1.mp4', 'https://x.test/2.mp4'])
+    expect(within(player).getByTestId('reaction-original-corner').className).toContain('ring-sp-secondary')
+    cleanup()
+    clearLoadCache()
+    // Question 6: a reaction from the earlier editor (an intro first) keeps the earlier player.
+    pieces = [
+      { position: 1, placement: 'before', atMs: null, text: null, clip: true, durationMs: 3000 },
+      { position: 2, placement: 'alongside', atMs: 2000, text: null, clip: true, durationMs: 3000 },
+    ]
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    // take_v2 off: the earlier player for every sequenced reaction.
+    pieces = [{ position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 }]
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: false })
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
   })
 
   it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take in the feed offers Play reaction, signs its clips only when played, and plays as one sequence; off, it is an ordinary take', async () => {
