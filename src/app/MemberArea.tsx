@@ -782,7 +782,7 @@ function MemberLayout() {
           </a>
 
           {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. */}
-          <header data-testid="member-header" className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
+          <header data-testid="member-header" className="sticky top-0 z-40 border-b border-header-edge bg-surface-header pt-[env(safe-area-inset-top)] text-on-header">
             <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
               <Link to="/app" aria-label="Splitpost home" className="flex items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
                 <SplitpostLogo className="size-[30px]" />

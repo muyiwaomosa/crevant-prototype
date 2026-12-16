@@ -162,7 +162,7 @@ export function VideoThumb({ post }: { post: Post }) {
           data-testid="video-thumb-frame"
         />
       )}
-      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-caption font-semibold text-white" data-testid="video-thumb-badge">
+      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-scrim px-2 py-0.5 text-caption font-semibold text-on-media" data-testid="video-thumb-badge">
         <Play className="h-3 w-3 fill-current" aria-hidden="true" />
         {formatDuration(media.durationMs)}
       </span>
@@ -243,8 +243,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   }
   return (
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-ink-900 ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
-        {links === undefined && <div className="absolute inset-0 animate-pulse bg-ink-800" aria-hidden="true" />}
+      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
+        {links === undefined && <div className="absolute inset-0 animate-pulse bg-on-media/10" aria-hidden="true" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-1/3 h-0" aria-hidden="true">
           <PointsFloat target={{ postId: post.id, action: 'video_completion' }} />
         </span>
@@ -292,7 +292,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
-            className="absolute inset-0 h-full w-full bg-ink-900 object-contain"
+            className="absolute inset-0 h-full w-full bg-surface-media object-contain"
             onError={failed}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
             onPlay={() => {
@@ -633,7 +633,7 @@ export function VideoTestPage() {
                   playsInline
                   preload="none"
                   aria-label="Your test video"
-                  className="max-h-[70vh] w-full rounded-2xl bg-ink-900"
+                  className="max-h-[70vh] w-full rounded-2xl bg-surface-media"
                   data-testid="video-test-player"
                 />
                 <p className="mt-1 text-meta text-ink-600">Press play. Did it play with sound?</p>
@@ -936,7 +936,7 @@ export function ReportTakePieces({ reportId }: { reportId: string }) {
             </p>
             {p.body && <p className="mt-1 whitespace-pre-wrap break-words text-body text-ink-900">{p.body}</p>}
             {p.video && (
-              <video src={p.video.src} poster={p.video.poster ?? undefined} controls playsInline preload="none" aria-label={`Piece ${p.piece}`} className="mt-1 max-h-72 w-full rounded-xl bg-ink-900" />
+              <video src={p.video.src} poster={p.video.poster ?? undefined} controls playsInline preload="none" aria-label={`Piece ${p.piece}`} className="mt-1 max-h-72 w-full rounded-xl bg-surface-media" />
             )}
             {!p.body && !p.video && <p className="mt-1 text-meta text-ink-500">The clip is no longer kept.</p>}
           </li>
@@ -970,7 +970,7 @@ export function ReportVideo({ reportId }: { reportId: string }) {
         playsInline
         preload="none"
         aria-label="The reported video"
-        className="max-h-96 w-full rounded-xl bg-ink-900"
+        className="max-h-96 w-full rounded-xl bg-surface-media"
       />
       <figcaption className="text-meta text-ink-500">The reported video. Kept as evidence while this report is kept.</figcaption>
     </figure>

@@ -536,7 +536,7 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
         <span className="min-w-0">
           <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
             <span className="min-w-0 truncate text-caption font-bold uppercase tracking-[0.06em] opacity-80">Connection Points</span>
-            <span className="shrink-0 rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-simulated">
+            <span className="shrink-0 rounded-full bg-on-header/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-simulated">
               Simulated
             </span>
           </span>
@@ -546,7 +546,7 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
           {(status || (ctx?.session ?? 0) > 0) && (
             <span className="mt-1.5 flex flex-wrap gap-1.5" data-testid="connection-chip-meta">
               {status && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-paper/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-earning-status" data-status={account.earningStatus}>
+                <span className="inline-flex items-center gap-1 rounded-full bg-on-header/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-earning-status" data-status={account.earningStatus}>
                   <Pause className="size-3" aria-hidden="true" />
                   {status}
                 </span>
@@ -747,7 +747,7 @@ function ScoreChip() {
             </span>
             {!ctx.boost && !consolidated && (
               <span
-                className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-ink-900' : 'bg-sp-accent/20 text-white')}
+                className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold', milestone?.key.startsWith('level:') ? 'bg-sp-accent text-on-accent-2' : 'bg-sp-accent/20 text-white')}
                 data-testid="connection-level"
               >
                 <span className="sr-only">Level {p.level}, </span>
@@ -762,7 +762,7 @@ function ScoreChip() {
             aria-valuemax={100}
             aria-valuenow={pct}
             aria-valuetext={m.label}
-            className="relative mt-[7px] block h-1.5 overflow-hidden rounded-full bg-paper/15"
+            className="relative mt-[7px] block h-1.5 overflow-hidden rounded-full bg-on-header/15"
             data-testid="connection-bar"
           >
             <span className="absolute inset-y-0 left-0 rounded-full bg-sp-accent motion-safe:transition-[width] motion-safe:duration-[600ms] motion-safe:ease-out" style={{ width: `${pct}%` }} />

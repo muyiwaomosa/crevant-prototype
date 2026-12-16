@@ -966,7 +966,7 @@ export function RepostButton({ post }: { post: Post }) {
           )}
         </button>
         {menu && (
-          <span role="menu" className="absolute bottom-full left-0 z-20 mb-1 flex min-w-48 flex-col rounded-media bg-card p-1.5 shadow-sheet ring-1 ring-hairline" data-testid="repost-menu">
+          <span role="menu" className="absolute bottom-full left-0 z-20 mb-1 flex min-w-48 flex-col rounded-media bg-surface-elevated p-1.5 shadow-sheet ring-1 ring-border" data-testid="repost-menu">
             <button
               type="button"
               role="menuitem"

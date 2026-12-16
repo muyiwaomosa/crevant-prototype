@@ -312,7 +312,7 @@ export function PostPhoto({ post, bleed = false, overlay }: { post: Post; bleed?
             />
             {clamped && (
               <span
-                className="absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-ink-900/55 text-paper"
+                className="absolute bottom-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-scrim text-on-media"
                 aria-hidden="true"
                 data-testid="photo-expand-hint"
               >

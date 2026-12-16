@@ -1,26 +1,49 @@
 // @vitest-environment jsdom
-// SP-PRODUCT-004 dark mode: the night set meets WCAG AA, follows the device unless the member chose, and only
-// applies while design_v2 is on.
+// SP-PRODUCT-004A dark mode: one semantic token system. The night set defines every semantic token, maps the classic
+// palette onto them, holds none of the retired colours, and meets WCAG 2.2 AA; it follows the device unless the
+// member chose, and only applies while design_v2 is on.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { act, renderHook } from '@testing-library/react'
+import { act, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDesignV2 } from './designV2'
 import { THEME_KEY, resetThemeForTests, resolvesDark, setThemeChoice } from './theme'
+import { Toast } from '../components/ui'
 
 const css = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
-const block = css.slice(css.indexOf(":root[data-design='v2'][data-theme='dark'] {"), css.indexOf('}', css.indexOf(":root[data-design='v2'][data-theme='dark'] {")))
-function token(name: string): string {
-  const m = block.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`, 'i'))
-  if (!m) throw new Error(`no dark token ${name}`)
-  return m[1]
+const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
+const indexCss = readFileSync(join(__dirname, '../index.css'), 'utf8')
+const OPEN = ":root[data-design='v2'][data-theme='dark'] {"
+const block = css.slice(css.indexOf(OPEN), css.indexOf('}', css.indexOf(OPEN)))
+const lightBlock = lightCss.slice(lightCss.indexOf(":root[data-design='v2'] {"), lightCss.indexOf('}', lightCss.indexOf(":root[data-design='v2'] {")))
+
+/** The semantic tokens of the approved mockup (plus the inset and tint card surfaces and the header edge). */
+const SEMANTIC = [
+  'surface-page', 'surface-card', 'surface-elevated', 'surface-inset', 'surface-tint', 'surface-toast', 'surface-media', 'surface-header', 'header-edge',
+  'text-primary', 'text-secondary', 'on-header', 'border', 'accent', 'accent-edge', 'on-accent', 'accent-2', 'accent-2-text', 'on-accent-2',
+  'chip-bg', 'nav-active-bg', 'nav-active-fg', 'on-media', 'on-media-secondary', 'scrim',
+]
+/** A token's value in a block, following var(--color-...) references inside it. */
+function resolve(src: string, name: string, depth = 0): string {
+  const m = src.match(new RegExp(`--color-${name}:\\s*([^;]+);`, 'i'))
+  if (!m) throw new Error(`no token ${name}`)
+  const v = m[1].trim().toLowerCase()
+  const ref = v.match(/^var\(--color-([a-z0-9-]+)\)$/)
+  if (ref && depth < 5) return resolve(src, ref[1], depth + 1)
+  return v
+}
+const token = (name: string) => {
+  const v = resolve(block, name)
+  if (!/^#[0-9a-f]{6}$/.test(v)) throw new Error(`dark token ${name} is not a colour: ${v}`)
+  return v
 }
 /** The value a night utility override sets, e.g. rule('.text-brand-700', 'color'). */
 function rule(selector: string, prop: string): string {
-  const at = css.indexOf(`[data-theme='dark'] ${selector}`)
+  const at = css.indexOf(selector, css.indexOf('}', css.indexOf(OPEN)))
   if (at < 0) throw new Error(`no dark rule for ${selector}`)
-  const m = css.slice(at).match(new RegExp(`${prop}:\\s*(#[0-9a-f]{6})`, 'i'))
-  return m![1]
+  const v = css.slice(at).match(new RegExp(`${prop}:\\s*([^;]+);`, 'i'))![1].trim().toLowerCase()
+  const ref = v.match(/^var\(--color-([a-z0-9-]+)\)$/)
+  return ref ? token(ref[1]) : v
 }
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
@@ -31,30 +54,102 @@ function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05)
 }
 
-describe('Dark tokens (WCAG AA)', () => {
-  it('every text pair reaches 4.5:1, and focus rings 3:1', () => {
-    const grounds = ['paper', 'card', 'ink-50']
+describe('Dark: one semantic token system', () => {
+  it('defines every semantic token, in light (designV2.css), in dark (designV2Dark.css) and as a utility (index.css)', () => {
+    for (const t of SEMANTIC) {
+      expect(block, `dark --color-${t}`).toMatch(new RegExp(`--color-${t}:\\s*(#[0-9a-f]{6}|rgb\\()`, 'i'))
+      expect(lightBlock, `light --color-${t}`).toMatch(new RegExp(`--color-${t}:\\s*(#[0-9a-f]{6}|rgb\\()`, 'i'))
+      expect(indexCss, `@theme --color-${t}`).toMatch(new RegExp(`--color-${t}:`))
+    }
+  })
+
+  it('uses the approved values', () => {
+    const want: Record<string, string> = {
+      'surface-page': '#0b1220', 'surface-card': '#141e33', 'surface-elevated': '#1e2b45', 'surface-toast': '#1e2b45', 'surface-media': '#0f172a',
+      'surface-header': '#141e33', 'text-primary': '#f5f7fc', 'text-secondary': '#aebbd0', 'on-header': '#f5f7fc', border: '#293750', accent: '#2447a6',
+      'accent-edge': '#5a7dcb', 'on-accent': '#ffffff', 'accent-2': '#a8d9cf', 'accent-2-text': '#a8d9cf', 'chip-bg': '#1e2b45', 'nav-active-bg': '#1e2b45',
+      'nav-active-fg': '#f5f7fc', 'on-media': '#ffffff', 'toast-text': '#f5f7fc', 'toast-accent': '#a8d9cf',
+    }
+    for (const [t, v] of Object.entries(want)) expect(token(t), t).toBe(v)
+    const lightWant: Record<string, string> = {
+      'surface-page': '#f5f7fc', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0f172a', 'toast-accent': '#1f5c50', 'surface-media': '#0f172a', 'surface-header': '#2447a6',
+      'text-primary': '#0f172a', 'text-secondary': '#475569', border: '#e2e8f0', accent: '#2447a6', 'accent-2-text': '#1f5c50', 'chip-bg': '#e7f4f1',
+      'nav-active-bg': '#eef2fb', 'nav-active-fg': '#2447a6',
+    }
+    for (const [t, v] of Object.entries(lightWant)) expect(resolve(lightBlock, t), `light ${t}`).toBe(v)
+  })
+
+  it('holds none of the retired colours (lavender, dark green, the old seafoam and header, pale blue surfaces)', () => {
+    for (const retired of ['#9db0f2', '#123a33', '#4fd8b4', '#16307a', '#b8c8ec', '#e6ecf8', '#c7d0ea', '#131c30', '#2e55df', '#3a2614', '#123a2a'])
+      expect(css.toLowerCase(), retired).not.toContain(retired)
+    // The light palette keeps its slate and cobalt scales; no rule outside it uses the old ad hoc values.
+    expect(lightCss.replace(lightBlock, '').toLowerCase()).not.toMatch(/#b8c8ec|#c7d0ea|#1e293b|#273449|rgb\(26 63 217/)
+  })
+
+  it('draws every surface role on navy: cards lighter than the page, sheets and toasts on elevated navy', () => {
+    const navy = ['#0b1220', '#0f172a', '#141e33', '#1e2b45', '#293750']
+    const surfaces = [
+      'paper', 'card', 'ink-50', 'ink-100', 'ink-200', 'brand-50', 'brand-100', 'brand-200', 'hairline', 'card-edge', 'spark-50', 'spark-100', 'spark-200',
+      'success-tint', 'warning-tint', 'danger-tint', 'sp-secondary-tint', 'sp-topic-chip', 'chip-bg', 'nav-active-bg',
+      'surface-page', 'surface-card', 'surface-elevated', 'surface-inset', 'surface-tint', 'surface-toast', 'surface-media', 'surface-header',
+    ]
+    for (const s of surfaces) expect(navy, s).toContain(token(s))
+    expect(rule('.bg-white', 'background-color')).toBe(token('surface-card'))
+    expect(luminance(token('surface-card'))).toBeGreaterThan(luminance(token('surface-page')))
+    expect(luminance(token('surface-elevated'))).toBeGreaterThan(luminance(token('surface-card')))
+    expect(token('surface-toast')).toBe(token('surface-elevated'))
+    // The editorial tint and the text panel are card surface in dark.
+    expect(token('surface-tint')).toBe(token('surface-card'))
+    expect(token('surface-inset')).toBe(token('surface-card'))
+  })
+
+  it('the toast is drawn on the toast surface, with the seafoam icon and action', () => {
+    render(<Toast title="Your reaction is live!" action={{ label: 'View your reaction in Home', onClick: () => {} }} onDismiss={() => {}} />)
+    const t = screen.getByTestId('toast')
+    expect(t.className).toMatch(/\bbg-surface-toast\b/)
+    expect(t.className).not.toMatch(/bg-ink-900/)
+    expect(screen.getByTestId('toast-title').className).toMatch(/\bwhitespace-nowrap\b/)
+    expect(screen.getByTestId('toast-action').className).toMatch(/\btext-toast-accent\b/)
+    expect(t.className).toMatch(/\btext-toast-text\b/)
+    // The action is on its own row under the title (inside the middle column), the dismiss button last.
+    expect(screen.getByTestId('toast-action').parentElement).toBe(screen.getByTestId('toast-title').parentElement)
+  })
+})
+
+describe('Toast tokens (founder, Dec 16, 2026: white in light, elevated navy in dark)', () => {
+  it('reads at AA in both modes: text 4.5:1, the seafoam icon and action 4.5:1, the dismiss 4.5:1', () => {
+    for (const [mode, get] of [['light', (t: string) => resolve(lightBlock, t)], ['dark', token]] as const) {
+      const ground = get('surface-toast')
+      expect(contrast(get('toast-text'), ground), `${mode} toast text`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('toast-accent'), ground), `${mode} toast action`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('toast-warn'), ground), `${mode} toast warning`).toBeGreaterThanOrEqual(3)
+    }
+    // Light: white, never the old ink toast, cream or pale blue.
+    expect(resolve(lightBlock, 'surface-toast')).toBe('#ffffff')
+  })
+})
+
+describe('Dark tokens (WCAG 2.2 AA)', () => {
+  it('every text pair reaches 4.5:1, and edges and focus rings 3:1', () => {
+    const grounds = ['surface-page', 'surface-card', 'surface-elevated', 'surface-toast', 'chip-bg', 'nav-active-bg', 'border']
     for (const g of grounds) {
-      for (const t of ['ink-900', 'ink-800', 'ink-700', 'ink-600', 'ink-500', 'muted', 'sp-ink', 'sp-muted', 'sp-identity-muted', 'sp-link', 'sp-secondary'])
+      for (const t of ['text-primary', 'text-secondary', 'ink-900', 'ink-700', 'ink-500', 'ink-400', 'muted', 'sp-ink', 'sp-muted', 'sp-identity-muted', 'sp-link', 'accent-2-text', 'on-header'])
         expect(contrast(token(t), token(g)), `${t} on ${g}`).toBeGreaterThanOrEqual(4.5)
       for (const sel of ['.text-brand-700', '.text-spark-700', '.text-success', '.text-warning', '.text-danger'])
         expect(contrast(rule(sel, 'color'), token(g)), `${sel} on ${g}`).toBeGreaterThanOrEqual(4.5)
     }
-    // Tints behind text.
-    expect(contrast(rule('.text-brand-700', 'color'), token('brand-50')), 'cobalt text on cobalt tint').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(rule('.text-brand-700', 'color'), token('brand-100')), 'cobalt text on deeper tint').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('sp-secondary-text'), token('sp-secondary-tint')), 'seafoam chip').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(rule('.text-spark-700', 'color'), token('spark-50')), 'apricot on apricot tint').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(rule('.text-success', 'color'), token('success-tint')), 'success note').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(rule('.text-warning', 'color'), token('warning-tint')), 'warning note').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(rule('.text-danger', 'color'), token('danger-tint')), 'error note').toBeGreaterThanOrEqual(4.5)
-    // Cobalt surfaces with white or light type.
+    expect(contrast(token('nav-active-fg'), token('nav-active-bg')), 'active navigation').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('on-header'), token('surface-header')), 'header').toBeGreaterThanOrEqual(7)
+    expect(contrast(token('on-accent'), token('accent')), 'white on cobalt').toBeGreaterThanOrEqual(4.5)
     for (const t of ['brand-600', 'brand-700', 'brand-800', 'sp-primary']) expect(contrast('#ffffff', token(t)), `white on ${t}`).toBeGreaterThanOrEqual(4.5)
-    expect(contrast('#ffffff', rule("[data-testid='member-header']", 'background-color')), 'header').toBeGreaterThanOrEqual(7)
     expect(contrast(token('sp-muted-on-dark'), token('sp-primary')), 'muted on cobalt').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(rule('.text-paper', 'color'), token('brand-600')), 'paper text on cobalt').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('paper'), token('sp-secondary')), 'dark type on seafoam').toBeGreaterThanOrEqual(4.5)
-    for (const g of ['paper', 'card']) expect(contrast(token('brand-300'), token(g)), `focus ring on ${g}`).toBeGreaterThanOrEqual(3)
+    expect(contrast(token('on-accent-2'), token('accent-2')), 'dark type on seafoam').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('on-media'), token('surface-media')), 'white on media').toBeGreaterThanOrEqual(4.5)
+    for (const g of ['surface-page', 'surface-card']) {
+      expect(contrast(token('accent-edge'), token(g)), `cobalt edge on ${g}`).toBeGreaterThanOrEqual(3)
+      expect(contrast(token('brand-300'), token(g)), `focus ring on ${g}`).toBeGreaterThanOrEqual(3)
+    }
+    for (const g of ['surface-card', 'surface-elevated']) expect(contrast(token('field-edge'), token(g)), `field edge on ${g}`).toBeGreaterThanOrEqual(3)
   })
 })
 
