@@ -32,6 +32,7 @@ import { FirstPostGuide, useFeatures, useFeaturesState } from './onboarding'
 import { CreatePrompts } from './progressive'
 import { PostComposer, usePhotosEnabled } from './media'
 import { useUx13Discover } from './discover13'
+import { cliqueSinceLabel, useCliqueAddedAt } from './cliqueSince'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton, SupportButton } from './relationships'
@@ -47,6 +48,7 @@ import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { useDesignV2On } from './designV2'
+import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
@@ -1251,6 +1253,10 @@ function ProfileHeader({
   // SP-GAM-002: score and level only, when profile scores are on; never earnings or eligibility.
   const connection = useMemberConnection(member.id)
   const clique = !member.isMe && member.inMyClique
+  // SP-PRODUCT-004 (design_v2): how long they have been in your Clique, in the member details. Only you see it.
+  const v2 = useDesignV2On()
+  const cliqueAddedAt = useCliqueAddedAt(member.id, v2 && clique)
+  const cliqueSince = v2 && clique && cliqueAddedAt ? cliqueSinceLabel(cliqueAddedAt) : null
   const official = useIsOfficial(member.id)
   const creator = usePublicCreatorInfo(member.id)
   const hasPicture = useHasPicture(member.id)
@@ -1319,6 +1325,12 @@ function ProfileHeader({
               {!ux.layout && <LevelBadge c={connection} memberId={member.id} />}
             </div>
             <p className="mt-0.5 break-all text-body text-sp-identity-muted">@{member.username}</p>
+            {cliqueSince && (
+              <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-semibold text-sp-secondary-text" data-testid="profile-clique-since">
+                <span aria-hidden="true" className="size-2 rounded-full bg-sp-secondary" />
+                {cliqueSince}
+              </p>
+            )}
           </div>
           {/* SP-ACT-001 R2.5 (D12): what this account is, with the link to About sample creators, visible without opening anything. */}
           <SampleCreatorDisclosure memberId={member.id} />
@@ -1769,6 +1781,8 @@ export function SettingsPage() {
   const myInterests = features?.ux13MyInterests === true
   // SP-PRODUCT-004 (video_autoplay, founder decision 5): muted by default, with a choice here.
   const videoAutoplay = features?.videoAutoplay === true
+  // SP-PRODUCT-004 dark mode: Appearance (the theme) while design_v2 is on.
+  const v2 = useDesignV2On()
   const settings: Array<[string, string]> = [
     // The Discover activity controls stay reachable, right under My Interests (S4 follow-up decision).
     ...(myInterests ? ([['/app/interests', 'My Interests'], ['/app/settings/discover', 'Your Discover choices']] as Array<[string, string]>) : []),
@@ -1821,8 +1835,55 @@ export function SettingsPage() {
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
       {videoAutoplay && <VideoSoundSetting />}
+      {v2 && <AppearanceSection />}
       <SignOutSection />
     </>
+  )
+}
+
+const THEME_OPTIONS: Array<{ value: ThemeChoice; label: string; hint: string }> = [
+  { value: 'system', label: 'Match device', hint: 'Light or dark, as your device is set' },
+  { value: 'light', label: 'Light', hint: 'Always light' },
+  { value: 'dark', label: 'Dark', hint: 'Always dark' },
+]
+
+/**
+ * SP-PRODUCT-004 dark mode (Settings concept, approved Dec 15): Appearance, Theme. Match device is the default; the
+ * choice is kept on this device only (theme.ts). Native radio buttons, so keyboards and screen readers get a group.
+ */
+function AppearanceSection() {
+  const choice = useThemeChoice()
+  return (
+    <section aria-labelledby="appearance-title" className="mt-8" data-testid="settings-appearance">
+      <h2 id="appearance-title" className="mb-3 px-1 font-display text-lg font-bold text-ink-900">
+        Appearance
+      </h2>
+      <fieldset className="overflow-hidden rounded-3xl bg-white ring-1 ring-ink-100">
+        <legend className="sr-only">Theme</legend>
+        <ul className="divide-y divide-ink-100">
+          {THEME_OPTIONS.map((o) => (
+            <li key={o.value}>
+              <label className="flex min-h-14 cursor-pointer items-center gap-3 px-5 py-2.5 hover:bg-ink-50">
+                <input
+                  type="radio"
+                  name="theme"
+                  value={o.value}
+                  checked={choice === o.value}
+                  onChange={() => setThemeChoice(o.value)}
+                  className="size-5 accent-brand-600"
+                  data-testid={`theme-${o.value}`}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-semibold text-ink-900">{o.label}</span>
+                  <span className="block text-meta text-ink-600">{o.hint}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <p className="mt-2 px-1 text-meta text-ink-600">Saved on this device. Text size follows your device's setting.</p>
+    </section>
   )
 }
 

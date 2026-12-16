@@ -2382,6 +2382,28 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     expect(window.localStorage.getItem('splitpost.welcome-screens.me')).toBeNull()
   })
 
+  it('Help, Contact support (SP-PRODUCT-004, design_v2): opens the existing feedback form, promises no reply time; absent without design_v2 or without the form', async () => {
+    const f = fakeApi()
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true })
+    renderApp('/app/help', f.api)
+    const card = await screen.findByTestId('help-contact-support')
+    expect(within(card).getByRole('heading', { name: 'Still stuck?' })).toBeTruthy()
+    expect(within(card).getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe('/app/feedback')
+    expect(card.textContent).not.toMatch(/hours|reply within|every message|a person reads/i)
+    cleanup()
+    renderApp('/app/help', fakeApi().api)
+    await screen.findByTestId('help-welcome')
+    expect(screen.queryByTestId('help-contact-support')).toBeNull()
+    cleanup()
+    const none = fakeApi('me', { feedback: 'absent' })
+    const nf = none.api.features.bind(none.api)
+    none.api.features = async () => ({ ...(await nf())!, designV2: true })
+    renderApp('/app/help', none.api)
+    await screen.findByTestId('help-welcome')
+    expect(screen.queryByTestId('help-contact-support')).toBeNull()
+  })
+
   it('the welcome can be replayed from Help & getting started and Your account, without changing the record', async () => {
     const f = fakeApi()
     f.ux.milestones = { welcomeCompletedAt: '2026-11-01T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -7109,6 +7131,35 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     await screen.findByRole('heading', { name: 'Home', level: 1 })
   }
 
+  it('design_v2 (welcome tour concept): progress segments, a lighter card, Exit tour in the footer; Back only after the first stop; the same stops and words', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    fake.gam.progress = PROGRESS
+    fake.gam.schedule = SCHEDULE
+    const features = fake.api.features.bind(fake.api)
+    fake.api.features = async () => ({ ...(await features())!, designV2: true })
+    await startFromHelp(fake.api)
+    const d = screen.getByTestId('app-tour')
+    expect(d.className).not.toMatch(/border-brand-600/)
+    const segments = within(d).getByTestId('tour-segments').children
+    expect(segments).toHaveLength(6)
+    expect([...segments].map((x) => x.className.includes('bg-brand-600'))).toEqual([true, false, false, false, false, false])
+    expect(within(d).getByTestId('tour-count').textContent).toBe('Tour · 1 of 6')
+    expect(within(d).queryByTestId('tour-back')).toBeNull()
+    const exit = within(d).getByTestId('tour-exit')
+    expect(exit.textContent).toBe('Exit tour')
+    // Exit sits in the footer, first, then Next.
+    expect(exit.compareDocumentPosition(within(d).getByTestId('tour-next')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(d).getByTestId('tour-message').compareDocumentPosition(exit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(d).getByTestId('tour-next'))
+    await waitFor(() => expect(stop()).toBe('discover'))
+    const d2 = screen.getByTestId('app-tour')
+    expect([...within(d2).getByTestId('tour-segments').children].filter((x) => x.className.includes('bg-brand-600'))).toHaveLength(2)
+    expect(within(d2).getByTestId('tour-back').textContent).toBe('Back')
+    expect(d2.textContent).not.toMatch(/Skip/)
+  })
+
   it('is not offered on Home (SP-ACT-001 R1.10); Take the tour in Help opens a labelled dialog that spotlights the real Home navigation and walks the six stops across the real screens with the same controls on each; Finish is recorded once', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
@@ -10181,6 +10232,26 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(within(list).queryByRole('button')).toBeNull()
   })
 
+  it('UX-44: your own row never shows a Follow button, even while the app is still finding out who you are', async () => {
+    const f = profiled()
+    f.onb.features = { ...f.onb.features, followListsPublic: true }
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const me = f.api.me.bind(f.api)
+    const meSpy = vi.spyOn(f.api, 'me').mockImplementation(() => gate.then(me))
+    renderApp('/app/u/creator_1/following', f.api)
+    const list = await screen.findByRole('list', { name: 'Following' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Mia')]))
+    // The list is showing and who you are is not known yet: still no Follow on your own row.
+    expect(meSpy).toHaveBeenCalled()
+    expect(within(list).queryByRole('button')).toBeNull()
+    release()
+    await waitFor(() => expect(meSpy.mock.results.length).toBeGreaterThan(0))
+    await act(async () => { await gate })
+    expect(within(list).queryByRole('button')).toBeNull()
+    expect(within(list).queryByText(/Follow/)).toBeNull()
+  })
+
   it('UX-44: a long list loads more as you go (Show more where the browser can\u2019t tell)', async () => {
     const f = profiled()
     const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ id: `p${from + i}`, username: `person_${from + i}`, displayName: `Person ${from + i}`, followedAt: new Date(Date.UTC(2026, 10, 30) - (from + i) * 60_000).toISOString(), followedByMe: false }))
@@ -10374,6 +10445,33 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     await screen.findByText('A followed post')
     expect(screen.queryByText('My own post, reposted by Creator 1')).toBeNull()
     expect(screen.getAllByTestId('post')).toHaveLength(1)
+  })
+
+  it('SP-PRODUCT-004 (home_own_posts on): a slower answer from before the switches loaded never hides a just-published post', async () => {
+    window.sessionStorage.clear()
+    const f = setup()
+    const mine = f.seedPost('me', 'My just-published post')
+    const theirs = f.seedPost('c2', 'A followed post')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => {
+      await new Promise((r) => setTimeout(r, 10))
+      return { ...(await features())!, homeOwnPosts: true }
+    }
+    // The first Home request (made before the switches are known) answers last.
+    let calls = 0
+    f.api.homeFeed = async () => {
+      const k = ++calls
+      if (k === 1) await new Promise((r) => setTimeout(r, 300))
+      return [asPost(f, mine), asPost(f, theirs)]
+    }
+    rememberPublished('me', mine)
+    renderApp('/app', f.api)
+    await screen.findByText('My just-published post')
+    await new Promise((r) => setTimeout(r, 500))
+    expect(calls).toBe(2)
+    expect(screen.queryByText('My just-published post')).not.toBeNull()
+    expect(bodies().filter((b) => b.includes('My just-published post'))).toHaveLength(1)
+    window.sessionStorage.clear()
   })
 
   it('SP-PRODUCT-004 (home_own_posts on): Home shows the member’s own posts the server sends, once, in its order, and stops bridging them', async () => {
@@ -12333,9 +12431,14 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     renderApp('/app', f.api)
     await screen.findByText('First post')
     const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
+    // Let Home's other loads land and the cards' effects run first: the open card is held in a
+    // store the card subscribes to in an effect, so a click before that only shows once it runs.
+    await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
+    await settle()
+    const toggle = () => byText('First post').getByRole('button', { name: '4 comments' })
+    fireEvent.click(toggle())
+    await waitFor(() => expect(toggle().getAttribute('aria-expanded')).toBe('true'))
     const card = byText('First post')
-    fireEvent.click(card.getByRole('button', { name: '4 comments' }))
-    expect(card.getByRole('button', { name: '4 comments' }).getAttribute('aria-expanded')).toBe('true')
     // The latest three, and a way to all of them, without leaving Home.
     expect(await card.findByText('Earlier comment 4')).toBeTruthy()
     expect(card.queryByText('Earlier comment 1')).toBeNull()

@@ -1403,17 +1403,23 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: Lo
   )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps)
+  // Only the newest request may answer: when the inputs change while an earlier request is still out (Home asks once
+  // before the switches are known and again after), a slower earlier answer must never replace the newer one.
+  const latest = useRef(0)
   const reload = useCallback(async () => {
     const k = keyRef.current
+    const ticket = ++latest.current
     try {
       const d = await run()
+      if (ticket !== latest.current) return
       setState(d)
       setError(null)
       if (k) writeLoadCache(scope, k, d)
     } catch (e) {
+      if (ticket !== latest.current) return
       setError(e)
     } finally {
-      setLoading(false)
+      if (ticket === latest.current) setLoading(false)
     }
   }, [run, scope])
   useEffect(() => {
