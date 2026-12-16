@@ -4799,7 +4799,8 @@ describe('the members area', () => {
     const { api } = fakeApi()
     renderApp('/app/discover', api)
     await screen.findByRole('heading', { level: 1 })
-    expect(screen.getByTestId('member-header').className).toContain('bg-brand-600')
+    // SP-PRODUCT-004A: the band is the semantic header surface (cobalt #2447A6 in light, deep navy in dark).
+    expect(screen.getByTestId('member-header').className).toContain('bg-surface-header')
     // The skip link comes first, then the header band.
     const shell = screen.getByTestId('member-shell')
     expect(shell.firstElementChild!.textContent).toBe('Skip to content')
@@ -4815,12 +4816,13 @@ describe('the members area', () => {
     }
     expect(screen.queryByTestId('header-create')).toBeNull()
     const [rail, bar] = screen.getAllByRole('navigation', { name: 'Main' })
-    const tint = { [rail.className]: 'bg-sp-secondary-tint', [bar.className]: 'bg-brand-50' }
+    // SP-PRODUCT-004A: the bar's active capsule is drawn with the semantic nav tokens (#EEF2FB and cobalt in light).
+    const tint = { [rail.className]: 'bg-sp-secondary-tint', [bar.className]: 'bg-nav-active-bg' }
     for (const nav of [rail, bar]) {
       const current = within(nav).getByRole('link', { current: 'page' })
       expect(current.getAttribute('href')).toBe('/app/discover')
       expect(current.classList.contains(tint[nav.className])).toBe(true)
-      expect(current.classList.contains('text-brand-600')).toBe(true)
+      expect(current.classList.contains('text-nav-active-fg')).toBe(true)
       for (const other of within(nav).getAllByRole('link').filter((l) => l !== current)) expect(other.classList.contains(tint[nav.className])).toBe(false)
       // Exactly the five destinations, as plain items (Create is not a filled pill).
       const links = within(nav).getAllByRole('link')
@@ -9822,7 +9824,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     // Someone you follow: Join Clique.
     await ready('/app/u/creator_1', f.api)
     // Join Clique in seafoam with cobalt text (founder directive A, D).
-    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' }).className).toMatch(/bg-sp-secondary text-brand-600/)
+    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' }).className).toMatch(/bg-sp-secondary text-accent\b/)
     expect(screen.getByRole('button', { name: 'More options for Creator 1' })).toBeTruthy()
   })
 
@@ -10660,7 +10662,8 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(band.dataset.layout).toBe('ux13')
     expect(within(band).getByRole('link', { name: 'Edit Clique' }).getAttribute('href')).toBe('/app/clique')
     const ring = within(band).getAllByTestId('clique-ring')[0]
-    expect(ring.className).toMatch(/border-sp-secondary/)
+    // SP-PRODUCT-004A: the seafoam ring is the semantic accent-2 token.
+    expect(ring.className).toMatch(/border-accent-2\b/)
     expect(within(band).getByTestId('unseen-badge').textContent).toBe('1')
     expect(band.querySelector('[data-unseen="true"] .truncate')!.textContent!.length).toBeGreaterThan(0)
     // Right below My Clique and above the feed.

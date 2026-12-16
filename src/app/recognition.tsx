@@ -340,7 +340,7 @@ export function RecognitionProvider({ children }: { children: ReactNode }) {
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-6">
         {shown && (
           <div
-            className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-ink-900 px-4 py-3 text-white shadow-lg motion-safe:animate-[rise_.25s_ease-out]"
+            className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl bg-surface-toast px-4 py-3 text-on-header shadow-toast motion-safe:animate-[rise_.25s_ease-out]"
             data-testid="recognition"
           >
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-success" aria-hidden="true">

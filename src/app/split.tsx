@@ -963,7 +963,7 @@ function CreatorShare({ months }: { months: CreatorMonths | null | undefined }) 
         </h2>
         <div className="mt-2 grid h-9 grid-cols-3 overflow-hidden rounded-xl text-meta font-semibold" aria-label="Shared between you, the fan rewards pool and Splitpost">
           <span className="grid place-items-center bg-brand-700 text-white">You</span>
-          <span className="grid place-items-center bg-sp-secondary text-ink-900">Fans</span>
+          <span className="grid place-items-center bg-sp-secondary text-on-accent-2">Fans</span>
           <span className="grid place-items-center bg-ink-100 text-ink-800">Splitpost</span>
         </div>
         <p className="mt-2 text-meta text-ink-600">

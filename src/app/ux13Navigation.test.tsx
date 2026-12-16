@@ -648,7 +648,7 @@ describe('Clique strip (AC-3.3, ux13_layout)', () => {
     expect(links[1].textContent).toContain('Creator2')
     expect(links[1].textContent).toContain('has more than 9 new posts')
     expect(within(links[1]).getByTestId('unseen-badge').textContent).toBe('9+')
-    expect(within(links[1]).getByTestId('clique-ring').className).toMatch(/border-sp-secondary/)
+    expect(within(links[1]).getByTestId('clique-ring').className).toMatch(/border-accent-2\b/)
     expect(within(links[2]).getByTestId('clique-ring').className).toMatch(/border-transparent/)
     expect(within(strip).queryByTestId('clique-hint')).toBeNull()
   })

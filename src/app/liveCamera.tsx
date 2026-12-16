@@ -335,12 +335,12 @@ export function LiveCamera({
           ))}
         </div>
       )}
-      <div className="relative overflow-hidden rounded-media bg-ink-900">
+      <div className="relative overflow-hidden rounded-media bg-surface-media">
         {review ? (
           review.kind === 'photo' ? (
             <img src={review.url} alt="Your photo, ready to use or retake" className="block aspect-[4/5] max-h-[60vh] w-full object-cover" data-testid="capture-review-photo" />
           ) : (
-            <video src={review.url} controls playsInline className="block aspect-[4/5] max-h-[60vh] w-full bg-ink-900 object-contain" data-testid="capture-review-video" />
+            <video src={review.url} controls playsInline className="block aspect-[4/5] max-h-[60vh] w-full bg-surface-media object-contain" data-testid="capture-review-video" />
           )
         ) : (
           <video
@@ -354,7 +354,7 @@ export function LiveCamera({
         )}
         {!review && showOriginal && pipPost?.media && (
           <div
-            className="absolute right-2 top-2 w-[34%] overflow-hidden rounded-xl border-2 border-paper shadow-lg"
+            className="absolute right-2 top-2 w-[34%] overflow-hidden rounded-xl border-2 border-on-media shadow-lg"
             aria-label={`Original by ${pipPost.author.displayName}, playing while you record`}
             data-testid="capture-original-pip"
           >
@@ -368,7 +368,7 @@ export function LiveCamera({
           </div>
         )}
         {recording && (
-          <p className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-ink-900/70 px-2.5 py-1 text-caption font-semibold tabular-nums text-paper" aria-live="polite" data-testid="capture-timer">
+          <p className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-scrim px-2.5 py-1 text-caption font-semibold tabular-nums text-on-media" aria-live="polite" data-testid="capture-timer">
             <Circle className="size-2.5 fill-danger text-danger" aria-hidden="true" /> {clock(seconds)} / {clock(MAX_SECONDS)}
           </p>
         )}
@@ -377,7 +377,7 @@ export function LiveCamera({
             type="button"
             onClick={() => void open(kind, front ? 'environment' : 'user')}
             disabled={recording || opening}
-            className="absolute bottom-2 right-2 grid size-11 place-items-center rounded-full bg-ink-900/70 text-paper disabled:opacity-50"
+            className="absolute bottom-2 right-2 grid size-11 place-items-center rounded-full bg-scrim text-on-media disabled:opacity-50"
             aria-label={front ? 'Switch to the rear camera' : 'Switch to the front camera'}
             data-testid="capture-switch"
           >
@@ -385,7 +385,7 @@ export function LiveCamera({
           </button>
         )}
         {opening && !review && (
-          <p className="absolute inset-0 grid place-items-center text-meta text-paper/80" data-testid="capture-opening">
+          <p className="absolute inset-0 grid place-items-center text-meta text-on-header/80" data-testid="capture-opening">
             Opening the camera…
           </p>
         )}

@@ -72,7 +72,7 @@ export function ActivityBell({ className }: { className?: (a: { isActive: boolea
           <span
             aria-hidden="true"
             data-testid="activity-badge"
-            className="absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-brand-600 bg-paper px-1 text-center text-micro font-bold leading-[14px] text-brand-700"
+            className="absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-surface-header bg-on-header px-1 text-center text-micro font-bold leading-[14px] text-accent"
           >
             {countLabel(total)}
           </span>

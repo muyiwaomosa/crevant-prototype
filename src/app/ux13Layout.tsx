@@ -28,7 +28,7 @@ export function HeaderActions() {
   const from = featureFor(pathname)
   const item = ({ isActive }: { isActive: boolean }) =>
     clsx(
-      'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
+      'grid size-10 place-items-center rounded-xl text-on-header transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
       isActive && 'bg-white/15',
     )
   return (
@@ -71,15 +71,15 @@ export type StripMember = Relationship & { unseenCount: number }
  */
 export function CliqueStrip({ clique, samples }: { clique: StripMember[]; samples: ReadonlySet<string> }) {
   return (
-    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-2 pt-2.5" data-testid="clique-row" data-tour="clique-row" data-layout="ux13">
+    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-border pb-2 pt-2.5" data-testid="clique-row" data-tour="clique-row" data-layout="ux13">
       <ul className="no-scrollbar relative flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
         <li className="shrink-0">
           <Link
             to="/app/clique"
-            className="flex w-[60px] flex-col items-center gap-1 whitespace-nowrap rounded-xl text-micro font-medium text-ink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+            className="flex w-[60px] flex-col items-center gap-1 whitespace-nowrap rounded-xl text-micro font-medium text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
             data-testid="clique-edit"
           >
-            <span aria-hidden="true" className="grid size-[54px] place-items-center rounded-full border-[1.5px] border-dashed border-brand-400 text-brand-600">
+            <span aria-hidden="true" className="grid size-[54px] place-items-center rounded-full border-[1.5px] border-dashed border-text-secondary text-text-secondary">
               <Plus className="size-5" strokeWidth={2.2} />
             </span>
             <span>Edit Clique</span>
@@ -94,12 +94,12 @@ export function CliqueStrip({ clique, samples }: { clique: StripMember[]; sample
                 to={`/app/catch-up/${c.username}`}
                 data-unseen={fresh ? 'true' : 'false'}
                 title={c.displayName}
-                className="relative flex w-[60px] flex-col items-center gap-1 whitespace-nowrap rounded-xl text-micro font-medium text-ink-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+                className="relative flex w-[60px] flex-col items-center gap-1 whitespace-nowrap rounded-xl text-micro font-medium text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
               >
                 <span
                   aria-hidden="true"
                   data-testid="clique-ring"
-                  className={clsx('block size-[54px] rounded-full border-[2.5px] p-[1.5px]', fresh ? 'border-sp-secondary' : 'border-transparent')}
+                  className={clsx('block size-[54px] rounded-full border-[2.5px] p-[1.5px]', fresh ? 'border-accent-2' : 'border-transparent')}
                 >
                   <MemberAvatar member={c} size={46} ring="none" />
                 </span>
@@ -107,7 +107,7 @@ export function CliqueStrip({ clique, samples }: { clique: StripMember[]; sample
                   <span
                     aria-hidden="true"
                     data-testid="unseen-badge"
-                    className="absolute -top-0.5 right-0.5 h-[18px] min-w-[18px] rounded-full border-2 border-paper bg-brand-600 px-1 text-center text-micro font-bold leading-[14px] text-paper"
+                    className="absolute -top-0.5 right-0.5 h-[18px] min-w-[18px] rounded-full border-2 border-surface-page bg-accent px-1 text-center text-micro font-bold leading-[14px] text-on-accent"
                   >
                     {badge(c.unseenCount)}
                   </span>
@@ -125,7 +125,7 @@ export function CliqueStrip({ clique, samples }: { clique: StripMember[]; sample
           )
         })}
         {clique.length === 0 && (
-          <li className="max-w-[230px] self-center text-meta leading-[1.4] text-sp-muted" data-testid="clique-hint">
+          <li className="max-w-[230px] self-center text-meta leading-[1.4] text-text-secondary" data-testid="clique-hint">
             Your Clique is the few creators you never want to miss. Add them from any profile.
           </li>
         )}

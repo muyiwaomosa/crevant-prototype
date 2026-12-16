@@ -169,7 +169,7 @@ function TabbedDiscoverPage() {
             tabIndex={tab === t.key ? 0 : -1}
             onClick={() => choose(t.key, false, undefined, true)}
             className={`relative min-h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 py-[7px] text-sm font-semibold transition-colors duration-150 ease-out before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${
-              tab === t.key ? 'border-ink-900 bg-ink-900 text-paper' : 'border-ink-200 bg-transparent text-ink-900 hover:bg-card'
+              tab === t.key ? 'border-surface-toast bg-surface-toast text-on-header' : 'border-ink-200 bg-transparent text-ink-900 hover:bg-card'
             }`}
           >
             {t.label}

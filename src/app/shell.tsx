@@ -38,12 +38,12 @@ export const TAB_RAIL =
 export function tabRailItemClass(active: boolean, create = false) {
   if (create)
     return clsx(
-      'grid size-[52px] place-items-center rounded-full bg-brand-600 text-paper transition-colors duration-150 ease-out hover:bg-brand-700 [&_svg]:size-6 [&_span]:sr-only',
-      active && 'ring-4 ring-brand-100',
+      'grid size-[52px] place-items-center rounded-full border border-accent-edge bg-accent text-on-accent transition-colors duration-150 ease-out hover:bg-brand-700 [&_svg]:size-6 [&_span]:sr-only',
+      active && 'ring-4 ring-nav-active-bg',
     )
   return clsx(
     'grid w-[76px] justify-items-center gap-1 rounded-xl py-1.5 text-micro leading-[1.3] transition-colors duration-150 ease-out [&_svg]:size-6',
-    active ? 'font-bold text-brand-600' : 'font-medium text-muted hover:text-ink-900',
+    active ? 'font-bold text-nav-active-fg' : 'font-medium text-text-secondary hover:text-text-primary',
   )
 }
 
@@ -51,7 +51,7 @@ export function tabRailItemClass(active: boolean, create = false) {
 export function railItemClass(active: boolean) {
   return clsx(
     'flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-body leading-[1.5] transition-colors duration-150 ease-out [&_svg]:size-5.5 [&_svg]:shrink-0',
-    active ? 'bg-sp-secondary-tint font-bold text-brand-600' : 'font-[550] text-ink-900 hover:bg-ink-50',
+    active ? 'bg-sp-secondary-tint font-bold text-nav-active-fg' : 'font-[550] text-text-primary hover:bg-ink-50',
   )
 }
 
@@ -59,7 +59,7 @@ export function railItemClass(active: boolean) {
 export function barItemClass(active: boolean) {
   return clsx(
     'relative grid min-h-12 content-center justify-items-center gap-[3px] rounded-[14px] px-0.5 py-1.5 text-micro font-semibold leading-[1.5] transition-colors duration-150 ease-out [&_svg]:size-5.5',
-    active ? 'bg-brand-50 text-brand-600' : 'text-muted hover:text-ink-900',
+    active ? 'bg-nav-active-bg text-nav-active-fg' : 'text-text-secondary hover:text-text-primary',
   )
 }
 

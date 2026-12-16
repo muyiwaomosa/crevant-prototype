@@ -230,7 +230,7 @@ export function TakeSequenceEditor({
             controls
             playsInline
             preload="metadata"
-            className="max-h-72 w-full rounded-media bg-ink-900"
+            className="max-h-72 w-full rounded-media bg-surface-media"
             onTimeUpdate={(e) => setMoment(Math.round(e.currentTarget.currentTime * 1000))}
             onSeeked={(e) => setMoment(Math.round(e.currentTarget.currentTime * 1000))}
             data-testid="seq-original-video"
@@ -333,7 +333,7 @@ export function TakeSequenceEditor({
                     <span className="text-caption text-sp-muted">{p.clip ? (p.clip.durationMs > 0 ? `Clip, ${formatDuration(p.clip.durationMs)}` : 'Clip') : 'Text'}</span>
                   </div>
                   {p.clip ? (
-                    <video src={p.clip.url} controls playsInline preload="metadata" className="max-h-48 w-full rounded-xl bg-ink-900" data-testid="seq-piece-clip" />
+                    <video src={p.clip.url} controls playsInline preload="metadata" className="max-h-48 w-full rounded-xl bg-surface-media" data-testid="seq-piece-clip" />
                   ) : (
                     <p className="whitespace-pre-wrap break-words text-body text-sp-ink" data-testid="seq-piece-text">{p.text}</p>
                   )}
