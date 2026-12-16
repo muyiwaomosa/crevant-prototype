@@ -124,3 +124,4 @@
 119_sp004_live_camera.sql 20270128500000
 120_sp004_video_autoplay.sql 20270128600000
 121_sp004_clique_limit.sql 20270128700000
+122_sp004_mention_cleanup.sql 20270128800000
