@@ -76,6 +76,17 @@ describe('SP-PRODUCT-004 3.2: recording format', () => {
       }),
     ).toBeNull()
   })
+
+  it('asks Chrome for H.264 (or WebM), never its bare MP4, which it records as VP9 that cannot be read back', () => {
+    // Chromium 158's answers: a bare "video/mp4" records "video/mp4;codecs=vp9,opus" with level 0, which VideoDecoder refuses.
+    const chromium = (t: string) =>
+      ['video/mp4;codecs=avc1,opus', 'video/mp4;codecs=avc1', 'video/mp4;codecs=vp9,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].includes(t)
+    expect(recordingType(chromium)).toEqual({ mime: 'video/mp4;codecs=avc1,opus', ext: 'mp4' })
+    // Safari: H.264 with AAC.
+    expect(recordingType((t) => t === 'video/mp4;codecs=avc1,mp4a.40.2' || t === 'video/mp4')).toEqual({ mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' })
+    // A browser without an H.264 recorder: WebM, not the bare MP4.
+    expect(recordingType((t) => t === 'video/mp4' || t === 'video/webm;codecs=vp9,opus')).toEqual({ mime: 'video/webm;codecs=vp9,opus', ext: 'webm' })
+  })
 })
 
 describe('SP-PRODUCT-004 3.2: recording a take', () => {

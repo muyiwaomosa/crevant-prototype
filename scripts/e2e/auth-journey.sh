@@ -117,6 +117,12 @@ APP_URL="http://127.0.0.1:$APP_PORT" node e2e/points-feedback-journey.e2e.cjs
 # Publishing progress states (SP-UX-002): held, throttled and interrupted requests against the real database,
 # Storage and post-media function; video posts on for the journey and put back at its end. Needs ffmpeg.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/publishing-journey.e2e.cjs
+# SP-PRODUCT-004B, the published reaction (founder decision, Dec 16): a reaction recorded with Chromium's fake camera
+# against a real video post, shared, then seen after a reload and a sign-out by its author and from another account:
+# the original the main picture (its frame where the reaction begins) and the reaction in a corner before Play, in
+# step through pause, resume, seek and Watch again, swap, move and full screen, and nothing earned. The 004B switches
+# are set as the local founder and put back as recorded at its end. Needs ffmpeg.
+APP_URL="http://127.0.0.1:$APP_PORT" node e2e/sp004b-reaction-journey.e2e.cjs
 # Points reversal and account deletion: a moderator-removed post reverses the save it earned (chip and My Split
 # follow); a member asks to delete her account in Settings, the founder confirms, and she can no longer sign in.
 APP_URL="http://127.0.0.1:$APP_PORT" node e2e/reversal-deletion-journey.e2e.cjs
