@@ -904,7 +904,8 @@ export function ComposePage() {
       <div className="mt-4">
         {/* SP-ACT-001 R1.10: intent and what you share, asked here rather than in first run (switches on only). */}
         <CreatePrompts />
-        <FirstPostGuide />
+        {/* composer_v2 (founder decision, Dec 17): no tips card under the simplified composer, so nothing crowds writing. */}
+        {createFeatures?.composerV2 !== true && <FirstPostGuide />}
       </div>
     </>
   )

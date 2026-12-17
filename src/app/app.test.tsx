@@ -3404,7 +3404,7 @@ describe('feed and posting', () => {
       renderApp('/app/new', api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('camera-input')).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Capture: take a photo or record a video' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
       // The device permission prompt is asked for inside the tap itself, before anything renders.
       expect(getUserMedia).toHaveBeenCalledTimes(1)
       expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
@@ -3414,7 +3414,7 @@ describe('feed and posting', () => {
       expect(getUserMedia).toHaveBeenCalledTimes(1)
       expect(picks).not.toHaveBeenCalled()
       // Library is the explicit way to existing media: it closes the camera and opens the picker.
-      fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
       expect(picks).toHaveBeenCalledTimes(1)
       expect(screen.queryByTestId('live-camera')).toBeNull()
       expect(track.stop).toHaveBeenCalled()
@@ -3424,7 +3424,7 @@ describe('feed and posting', () => {
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       const before = getUserMedia.mock.calls.length
-      fireEvent.click(screen.getByRole('button', { name: 'Capture: take a photo or record a video' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
       expect(getUserMedia).toHaveBeenCalledTimes(before + 1)
       expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
       await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
@@ -3447,8 +3447,10 @@ describe('feed and posting', () => {
     expect(text.getAttribute('placeholder')).toBe('What would you like to share?')
     expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'Create post' })).toBeTruthy()
     const bar = within(screen.getByTestId('composer-toolbar'))
-    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Capture: take a photo or record a video', 'Upload photo or video', 'Mention someone', 'Share post'])
-    expect((bar.getByRole('button', { name: 'Share post' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera: take a photo or record a video', 'Library: upload a photo or video', 'Mention someone', 'Topic: add a topic'])
+    // Post sits at the top right (founder decision, Dec 17).
+    const head = within(screen.getByTestId('composer-bar'))
+    expect((head.getByRole('button', { name: 'Post' }) as HTMLButtonElement).disabled).toBe(true)
     // The counter stays out of the way until it matters.
     expect(screen.queryByTestId('composer-count')).toBeNull()
     // @ at the cursor, with a space before it when it would join a word.
@@ -3457,7 +3459,7 @@ describe('feed and posting', () => {
     fireEvent.click(bar.getByRole('button', { name: 'Mention someone' }))
     expect(text.value).toBe('Thanks @')
     fireEvent.change(text, { target: { value: 'Simplified and published' } })
-    fireEvent.click(bar.getByRole('button', { name: 'Share post' }))
+    fireEvent.click(head.getByRole('button', { name: 'Post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(created).toHaveBeenCalledTimes(1)
     expect(created.mock.calls[0][0]).toBe('Simplified and published')
@@ -3708,7 +3710,7 @@ describe('feed and posting', () => {
         await screen.findByTestId('take-yours-heading')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
         picks.mockClear()
@@ -3717,8 +3719,8 @@ describe('feed and posting', () => {
           // live_camera's to decide, so it is not part of this case.)
           renderApp('/app/new', api)
           await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-          expect(screen.queryByRole('button', { name: 'Capture: take a photo or record a video' })).toBeNull()
-          fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+          expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
+          fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
           expect(picks).toHaveBeenCalled()
           cleanup()
           picks.mockClear()
@@ -3746,8 +3748,8 @@ describe('feed and posting', () => {
         api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, takeV2: true, takeSequencing: true, liveCamera })
         renderApp('/app/new', api)
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-        expect(screen.queryByRole('button', { name: 'Capture: take a photo or record a video' })).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+        expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
         // The take screen: no recording, even with take_capture on; Library stays.
@@ -3755,8 +3757,8 @@ describe('feed and posting', () => {
         await screen.findByTestId('take-kind-quick')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
-        expect(screen.queryByRole('button', { name: 'Capture: take a photo or record a video' })).toBeNull()
-        expect(screen.getByRole('button', { name: 'Upload photo or video' })).toBeTruthy()
+        expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
+        expect(screen.getByRole('button', { name: 'Library: upload a photo or video' })).toBeTruthy()
         // A sequenced take: clips from files and lines of text, no recording.
         fireEvent.click(screen.getByTestId('take-kind-sequence'))
         await screen.findByTestId('sequence-editor')
@@ -4094,7 +4096,7 @@ describe('feed and posting', () => {
     // Words written before the bold word move it along.
     fireEvent.change(text, { target: { value: 'Now Start over, quietly.' } })
     expect([...screen.getByTestId('composer-style-preview').querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
-    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }))
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(created).toHaveBeenCalledTimes(1)
     expect(created.mock.calls[0][0]).toBe('Now Start over, quietly.')
@@ -4115,7 +4117,7 @@ describe('feed and posting', () => {
     fireEvent.click(await screen.findByTestId('composer-style'))
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Still here.' } })
     fireEvent.click(screen.getByTestId('style-bg-seafoam'))
-    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }))
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
     await screen.findByRole('button', { name: 'View post' })
     cleanup()
     window.sessionStorage.clear()
@@ -4129,7 +4131,7 @@ describe('feed and posting', () => {
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     expect(screen.queryByTestId('composer-style')).toBeNull()
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Plain again' } })
-    fireEvent.click(within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }))
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(set3).not.toHaveBeenCalled()
     window.sessionStorage.clear()
@@ -4172,22 +4174,24 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
-  it('SP-PRODUCT-004 (composer_v2 on): the topic chip opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
+  it('SP-PRODUCT-004 (composer_v2 on): Topic in the row opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
     const { api } = fakeApi()
     const features = api.features.bind(api)
     api.features = async () => ({ ...(await features())!, composerV2: true })
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-    const chip = await screen.findByTestId('composer-topic-chip')
-    expect(chip.textContent).toBe('Add a topic')
-    expect(chip.getAttribute('aria-expanded')).toBe('false')
+    const topic = await screen.findByTestId('composer-topic')
+    expect(topic.getAttribute('aria-label')).toBe('Topic: add a topic')
+    expect(topic.getAttribute('aria-pressed')).toBe('false')
+    // No chip until a topic is chosen, and no panel until asked for.
+    expect(screen.queryByTestId('composer-topic-chip')).toBeNull()
     expect(screen.queryByTestId('composer-topic-panel')).toBeNull()
-    fireEvent.click(chip)
-    expect(chip.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(topic)
+    expect(topic.getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId('composer-topic-panel')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'x'.repeat(LIMITS.post + 1) } })
     expect(screen.getByTestId('composer-count').textContent).toBe(`${LIMITS.post + 1}/${LIMITS.post}`)
-    expect((within(screen.getByTestId('composer-toolbar')).getByRole('button', { name: 'Share post' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }) as HTMLButtonElement).disabled).toBe(true)
     cleanup()
     api.features = features
     renderApp('/app/new', api)
@@ -4196,42 +4200,27 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('composer-toolbar')).toBeNull()
   })
 
-  it('SP-PRODUCT-004 (Create, founder decision Dec 15): Add a topic sits right under the text; the actions say what they do, with a line each, and shrink to Capture, Upload, Mention and Style on a small screen', async () => {
+  it('SP-PRODUCT-004 (Create, founder decision Dec 17): one row of round tools with short labels, Post at the top right, and no tips card while composing', async () => {
     window.sessionStorage.clear()
     const { api } = fakeApi('me', { photos: true })
     const features = api.features.bind(api)
     api.features = async () => ({ ...(await features())!, composerV2: true, designV2: true, creatorStyling: true, liveCamera: true })
     api.postStyles = async () => ({})
+    api.myCreatorSetup = async () => ({ posts: 0 }) as Awaited<ReturnType<NonNullable<typeof api.myCreatorSetup>>>
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-    // Directly beneath the text input.
-    const textSection = document.querySelector('[data-composer-section="text"]')!
-    expect(textSection.nextElementSibling?.getAttribute('data-composer-section')).toBe('topic')
-    expect(screen.getByTestId('composer-topic-chip').textContent).toBe('Add a topic')
-    // Full labels, each with its line.
-    const toolbar = screen.getByTestId('composer-toolbar')
-    expect(toolbar.dataset.compact).toBe('false')
-    const actions = within(screen.getByTestId('composer-actions'))
-    expect(actions.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Take a photo or record a videoOpens your camera',
-      'Upload photo or videoFrom your device',
-      'Mention someoneTag a member with @',
-      'Style textBold, colour and background',
-    ])
-    expect(within(toolbar).getByRole('button', { name: 'Share post' })).toBeTruthy()
-    cleanup()
-    // A small screen: the same four, compact, and still named with what is shown (WCAG 2.5.3).
-    const matchMedia = window.matchMedia
-    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 374px)', media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
-    try {
-      renderApp('/app/new', api)
-      await waitFor(() => expect(screen.getByTestId('composer-toolbar').dataset.compact).toBe('true'))
-      const small = within(screen.getByTestId('composer-actions')).getAllByRole('button')
-      expect(small.map((b) => b.textContent)).toEqual(['Capture', 'Upload', 'Mention', 'Style'])
-      for (const b of small) expect(b.getAttribute('aria-label')!.toLowerCase()).toContain(b.textContent!.toLowerCase())
-    } finally {
-      window.matchMedia = matchMedia
-    }
+    const actions = within(screen.getByTestId('composer-actions')).getAllByRole('button')
+    expect(actions.map((b) => b.textContent)).toEqual(['Camera', 'Library', 'Mention', 'Style', 'Topic'])
+    // Each is named starting with what it shows (WCAG 2.5.3).
+    for (const b of actions) expect(b.getAttribute('aria-label')!.toLowerCase().startsWith(b.textContent!.toLowerCase())).toBe(true)
+    // Post, at the top right of the bar; nothing to submit in the tool row.
+    const head = screen.getByTestId('composer-bar')
+    expect(within(head).getByRole('button', { name: 'Post' }).getAttribute('type')).toBe('submit')
+    expect(head.lastElementChild?.getAttribute('data-testid')).toBe('composer-publish')
+    expect(within(screen.getByTestId('composer-toolbar')).queryByRole('button', { name: 'Post' })).toBeNull()
+    // No tips card under the simplified composer.
+    await new Promise((r) => setTimeout(r, 30))
+    expect(screen.queryByTestId('first-post-guide')).toBeNull()
   })
 
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { UploadBadge } from './uploadBadge'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Clapperboard, Copy, Play, RefreshCw, VideoOff, X } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
@@ -422,16 +423,7 @@ export function VideoProgress({ job, onCancel, onRemove }: { job: VideoJob; onCa
             {(job.stage === 'converting' || job.stage === 'uploading') && ` ${pct}%`}
           </p>
           {(job.stage === 'converting' || job.stage === 'uploading') && (
-            <div
-              role="progressbar"
-              aria-label={job.stage === 'converting' ? 'Preparing' : 'Uploading'}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-              className="h-2 w-full overflow-hidden rounded-full bg-ink-100"
-            >
-              <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${pct}%` }} />
-            </div>
+            <UploadBadge value={job.progress} label={job.stage === 'converting' ? 'Preparing' : 'Uploading'} size={48} testId="video-progress" />
           )}
           {job.stage === 'converting' && <p className="text-meta text-ink-600">Please keep this page open until it's done.</p>}
           <button type="button" onClick={onCancel} className={buttonClass('secondary', 'sm') + ' h-11'}>

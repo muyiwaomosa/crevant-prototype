@@ -456,8 +456,9 @@ const postButton = (page) => page.getByRole('button', { name: 'Publish', exact: 
         await postButton(page).click()
         const bar = page.getByTestId('publishing-status').getByRole('progressbar')
         await bar.waitFor()
-        const anim = await bar.locator('div').first().evaluate((el) => getComputedStyle(el).animationName)
-        check(motion === 'reduce' ? 'reduced motion: the indeterminate line does not move' : 'with motion: the indeterminate line travels softly', motion === 'reduce' ? anim === 'none' : anim !== 'none', anim)
+        // The part that moves while there is no measured progress (the Splitpost badge's turning arc since Dec 17).
+        const anim = await bar.locator('[data-motion]').first().evaluate((el) => getComputedStyle(el).animationName)
+        check(motion === 'reduce' ? 'reduced motion: the indeterminate indicator does not move' : 'with motion: the indeterminate indicator moves softly', motion === 'reduce' ? anim === 'none' : anim !== 'none', anim)
         release()
         await liveToast(page).waitFor({ timeout: 15_000 })
         await ctx.close()
