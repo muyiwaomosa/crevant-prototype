@@ -13,7 +13,8 @@
 //  a. app_features, as the app itself reads it, matches the configuration (light and dark).
 //  b. Create is the existing composer (not composer_v2): no Camera button, no camera asked for. A text post published
 //     there is on Home at once (home_own_posts) and still there after a reload.
-//  c. React to this (reactions on, take_v2 off): from the repost menu (light) and the card's own button (dark), the
+//  c. React to this (reactions on, take_v2 off): from the card's own button, light and dark (the repost button opens no
+//     menu since Dec 17), the
 //     existing reaction screen ("Your reaction", "Share reaction", the original credited); a written reaction
 //     publishes, and on Home it embeds the original and credits its creator.
 //  d. No 004B UI is reachable: no Record / Upload a reaction sheet, ?how=record is ignored (no recorder, no camera),
@@ -382,19 +383,18 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
       notCovered('…N (no privacy 1.4 or later accepted) has no social.mentions row', 'migration 20270128900000 (recipient acceptance, PR #351) is not on this branch; without it N is recorded')
     }
 
-    // c and d. React to this from the repost menu, as 004A has it.
+    // c and d. React to this is its own button beneath the action row; Repost is one tap (founder decision, Dec 17).
     await page.goto(`${APP}/app`)
     await homeLoaded(page)
     const card1 = cardFor(page, post1).first()
     await card1.waitFor({ timeout: 20000 })
     await card1.scrollIntoViewIfNeeded()
-    await card1.getByTestId('repost-action').click()
-    const menu = card1.getByTestId('repost-menu')
-    await menu.waitFor()
-    check('c. the repost button opens Repost and React to this, and nothing of 004B',
-      (await menu.getByTestId('repost-menu-repost').count()) === 1 && (await menu.getByTestId('repost-menu-take').innerText()).includes('React to this') && !/Record|Upload/.test(await menu.innerText()),
-      (await menu.innerText()).replace(/\s+/g, ' '))
-    await menu.getByTestId('repost-menu-take').click()
+    const react1 = card1.getByTestId('add-take')
+    await react1.waitFor({ timeout: 20000 })
+    check('c. React to this is its own button, the repost button opens no menu, and nothing of 004B',
+      (await react1.innerText()).includes('React to this') && (await card1.getByTestId('repost-action').getAttribute('aria-haspopup')) === null && (await card1.getByTestId('repost-menu').count()) === 0 && !/Record|Upload/.test(await react1.innerText()),
+      (await react1.innerText()).replace(/\s+/g, ' '))
+    await react1.click()
     await page.waitForURL(/\/app\/new\?take=/)
     check('d. React to this opens the reaction screen directly (no Record / Upload sheet, no ?how=)',
       !/[?&]how=/.test(page.url()) && (await page.getByTestId('reaction-choice-record').count()) === 0 && (await page.getByTestId('reaction-choice-upload').count()) === 0, page.url())

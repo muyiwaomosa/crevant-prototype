@@ -9,7 +9,7 @@ import type { AppApi, Features, Post, PostMeta, PostReactionInfo, ReactionSettin
 import { toPostReactions } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { PostMetaProvider, RepostButton } from './content'
-import { PostReactionLines, ReactionSettingPanel } from './reactions'
+import { PostReactionLines, ReactionSettingPanel, usePostReaction } from './reactions'
 import { createMemberPost } from './publishingStore'
 
 afterEach(() => cleanup())
@@ -46,6 +46,11 @@ const post = (id: string, over: Partial<Post> = {}): Post => ({
 })
 const grace = { id: 'g1', username: 'grace', displayName: 'Grace Ade' }
 const info = (over: Partial<PostReactionInfo>): PostReactionInfo => ({ takes: 0, takeAllowed: false, reaction: null, ...over })
+/** What the card's React to this button reads: whether the server allows a reaction here. */
+function TakeAllowed({ id }: { id: string }) {
+  const r = usePostReaction(id)
+  return <span data-testid="take-allowed">{r?.takeAllowed === true ? 'allowed' : 'not yet'}</span>
+}
 const meta: PostMeta = { repostedByMe: false, repostCount: 0, savedByMe: false } as unknown as PostMeta
 
 describe('Package C: reading what the server says about takes', () => {
@@ -134,17 +139,17 @@ describe('Package C: the repost menu', () => {
     repost: vi.fn(async () => undefined),
   })
 
-  it('with reactions on and a take allowed: Repost and React to this', async () => {
+  it('with reactions on and a take allowed: Repost is still one tap (React to this is its own button, founder decision Dec 17)', async () => {
     const api = server(true, true)
     show(api, <RepostButton post={post(O)} />)
-    await waitFor(() => expect(api.postReactions).toHaveBeenCalled())
-    const button = await screen.findByTestId('repost-action')
-    await waitFor(() => expect(button.getAttribute('aria-haspopup')).toBe('menu'))
+    await waitFor(() => expect(api.postMeta).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('repost-action').hasAttribute('disabled')).toBe(false))
+    const button = screen.getByTestId('repost-action')
+    expect(button.getAttribute('aria-haspopup')).toBeNull()
     fireEvent.click(button)
-    expect(screen.getByTestId('repost-menu-take').getAttribute('href')).toBe(`/app/new?take=${O}`)
-    expect(screen.getByRole('menuitem', { name: 'React to this' })).toBe(screen.getByTestId('repost-menu-take'))
-    expect(screen.getByTestId('repost-menu-repost').textContent).toContain('Repost')
-    expect(api.repost).not.toHaveBeenCalled()
+    await waitFor(() => expect(api.repost).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('repost-menu')).toBeNull()
+    expect(screen.queryByText('React to this')).toBeNull()
   })
 
   it('SP-PRODUCT-004: one failed read of take availability does not hide React to this until the page is reopened', async () => {
@@ -158,10 +163,10 @@ describe('Package C: the repost menu', () => {
       }
       return ok()
     })
-    show(api, <RepostButton post={post(O)} />)
-    await screen.findByTestId('repost-action')
+    show(api, <TakeAllowed id={O} />)
+    await screen.findByTestId('take-allowed')
     await waitFor(() => expect(api.postReactions).toHaveBeenCalledTimes(2), { timeout: 6000 })
-    await waitFor(() => expect(screen.getByTestId('repost-action').getAttribute('aria-haspopup')).toBe('menu'), { timeout: 6000 })
+    await waitFor(() => expect(screen.getByTestId('take-allowed').textContent).toBe('allowed'), { timeout: 6000 })
     expect(api.postReactions).toHaveBeenCalledTimes(2)
   }, 10000)
 
