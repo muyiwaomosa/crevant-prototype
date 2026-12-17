@@ -113,6 +113,10 @@
   --animate-gain: cp-gain 1600ms ease-out 400ms both;
   /* Publishing refinement: the indeterminate Cobalt line (none with reduced motion: a still, faint line). */
   --animate-publish: publish-travel 1500ms ease-in-out infinite;
+  /* Founder decision (Dec 17): the logo badge while an upload has no measured progress: its ring turns, its halves breathe. */
+  --animate-badge-spin: badge-spin 1400ms linear infinite;
+  --animate-badge-top: badge-top 1400ms ease-in-out infinite;
+  --animate-badge-bottom: badge-bottom 1400ms ease-in-out infinite;
 }
 
 /*
@@ -210,6 +214,17 @@
   --color-scrim: rgb(15 23 42 / 0.6);
 }
 
+@keyframes badge-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes badge-top {
+  0%, 100% { transform: translateY(-2.5px); }
+  50% { transform: translateY(0); }
+}
+@keyframes badge-bottom {
+  0%, 100% { transform: translateY(2.5px); }
+  50% { transform: translateY(0); }
+}
 @keyframes publish-travel {
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }

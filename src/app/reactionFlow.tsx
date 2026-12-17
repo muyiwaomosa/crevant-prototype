@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { UploadBadge } from './uploadBadge'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, RotateCcw, Trash2, Upload } from 'lucide-react'
@@ -94,10 +95,14 @@ function Progress({ phase }: { phase: Phase }) {
         {phase.message} Try again.
       </p>
     )
+  // Founder decision (Dec 17): the Splitpost badge fills its ring while the reaction uploads.
   return (
-    <p role="status" className="text-meta text-text-secondary" data-testid="reaction-share-progress">
-      {phase.kind === 'uploading' ? `Sharing your reaction… ${phase.of > 1 ? `part ${phase.n} of ${phase.of}, ` : ''}${phase.percent}%` : 'Sharing your reaction…'}
-    </p>
+    <div className="flex items-center gap-3">
+      <UploadBadge value={phase.kind === 'uploading' ? phase.percent / 100 : null} label="Sharing your reaction" size={44} testId="reaction-share-badge" />
+      <p role="status" className="text-meta text-text-secondary" data-testid="reaction-share-progress">
+        {phase.kind === 'uploading' ? `Sharing your reaction… ${phase.of > 1 ? `part ${phase.n} of ${phase.of}, ` : ''}${phase.percent}%` : 'Sharing your reaction…'}
+      </p>
+    </div>
   )
 }
 
