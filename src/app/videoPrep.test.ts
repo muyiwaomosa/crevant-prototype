@@ -1,7 +1,7 @@
 // Video preparation and the resumable upload (IP-5): the parts that run without a real browser encoder.
 import { describe, expect, it } from 'vitest'
 import { AppApiError, tusUpload } from './api'
-import { canPassThrough, prepareAndUpload, targetSize, type VideoCheck } from './videoPrep'
+import { canPassThrough, isFragmentedMp4, prepareAndUpload, targetSize, type VideoCheck } from './videoPrep'
 
 const check = (c: Partial<VideoCheck> = {}): VideoCheck => ({
   container: 'mp4',
@@ -14,6 +14,35 @@ const check = (c: Partial<VideoCheck> = {}): VideoCheck => ({
   bitsPerSecond: 2_400_000,
   canDecode: true,
   ...c,
+})
+
+const box = (type: string, body: Uint8Array = new Uint8Array()) => {
+  const b = new Uint8Array(8 + body.length)
+  new DataView(b.buffer).setUint32(0, b.length)
+  for (let i = 0; i < 4; i++) b[4 + i] = type.charCodeAt(i)
+  b.set(body, 8)
+  return b
+}
+const join = (...parts: Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let o = 0
+  for (const p of parts) (out.set(p, o), (o += p.length))
+  return out
+}
+
+describe('fragmented MP4 (what phone browsers record)', () => {
+  const ftyp = box('ftyp', new Uint8Array(8))
+  it('finds movie fragments or fragment defaults, and nothing in an ordinary MP4', async () => {
+    // Android Chrome and Safari: an index with fragment defaults, then fragments.
+    expect(await isFragmentedMp4(new Blob([join(ftyp, box('moov', join(box('mvhd', new Uint8Array(100)), box('mvex', box('trex', new Uint8Array(24))))), box('moof', box('mfhd', new Uint8Array(8))), box('mdat', new Uint8Array(32)))]))).toBe(true)
+    // Fragments without fragment defaults in the index.
+    expect(await isFragmentedMp4(new Blob([join(ftyp, box('moov', box('mvhd', new Uint8Array(100))), box('moof'), box('mdat'))]))).toBe(true)
+    // Ordinary (fast start, or index at the end).
+    expect(await isFragmentedMp4(new Blob([join(ftyp, box('moov', join(box('mvhd', new Uint8Array(100)), box('trak'))), box('mdat', new Uint8Array(64)))]))).toBe(false)
+    expect(await isFragmentedMp4(new Blob([join(ftyp, box('mdat', new Uint8Array(64)), box('moov', box('mvhd', new Uint8Array(100))))]))).toBe(false)
+    // Not a box structure at all: not fragmented (the reader decides whether it can be read).
+    expect(await isFragmentedMp4(new Blob([new Uint8Array([0, 0, 0, 2, 1, 2])]))).toBe(false)
+  })
 })
 
 describe('the output size and when a file is sent as it is', () => {
@@ -35,6 +64,8 @@ describe('the output size and when a file is sent as it is', () => {
     expect(canPassThrough(check({ bitsPerSecond: 17_000_000 }))).toBe(false)
     expect(canPassThrough(check({ bytes: 120_000_000 }))).toBe(false)
     expect(canPassThrough(check({ audioCodec: 'opus' }))).toBe(false)
+    // A phone's camera recording (fragmented MP4) is rewritten: the server refuses one as it is (no duration).
+    expect(canPassThrough(check({ fragmented: true }))).toBe(false)
   })
 })
 
