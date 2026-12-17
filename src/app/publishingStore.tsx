@@ -229,7 +229,7 @@ export function ProgressLine({ value, label, className }: { value: number | null
       className={clsx('relative h-1 w-full overflow-hidden rounded-full bg-brand-100', className)}
     >
       {pct === null ? (
-        <div className="absolute inset-y-0 left-0 w-full rounded-full bg-brand-600/35 motion-safe:w-2/5 motion-safe:bg-brand-600 motion-safe:animate-publish" />
+        <div className="absolute inset-y-0 left-0 w-full rounded-full bg-brand-600/35 motion-safe:w-2/5 motion-safe:bg-brand-600 motion-safe:animate-publish" data-motion="" />
       ) : (
         <div className="h-full rounded-full bg-brand-600 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out" style={{ width: `${pct}%` }} />
       )}

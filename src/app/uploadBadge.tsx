@@ -57,7 +57,7 @@ export function UploadBadge({
         </defs>
         <circle cx="28" cy="28" r="26" fill="none" stroke={track} strokeWidth="4" />
         {pct === null ? (
-          <g className="origin-center motion-safe:animate-badge-spin" style={{ transformBox: 'fill-box' }}>
+          <g className="origin-center motion-safe:animate-badge-spin" style={{ transformBox: 'fill-box' }} data-motion="">
             <circle cx="28" cy="28" r="26" fill="none" stroke={fill} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(c * 0.22).toFixed(1)} ${c.toFixed(1)}`} className="motion-reduce:opacity-0" />
           </g>
         ) : (
