@@ -4223,6 +4223,32 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('first-post-guide')).toBeNull()
   })
 
+  it('SP-PRODUCT-004 (Create, founder report Dec 17): while posting, the Splitpost badge shows right under Post, above the author and the photo', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, designV2: true })
+    api.postStyles = async () => ({})
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const createPost = api.createPost.bind(api)
+    api.createPost = async (...args: Parameters<typeof createPost>) => {
+      await gate
+      return createPost(...args)
+    }
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    fireEvent.change(screen.getByTestId('composer-text'), { target: { value: 'Badge check' } })
+    fireEvent.click(screen.getByTestId('composer-publish'))
+    const status = await screen.findByTestId('publishing-status')
+    expect(within(status).getByRole('progressbar').closest('[data-badge]') ?? status.querySelector('[data-badge]')).not.toBeNull()
+    const identity = screen.getByTestId('post-composer').querySelector('[data-composer-section="identity"]')!
+    // In the page's order: the bar with Post, then the status, then the author.
+    expect(screen.getByTestId('composer-bar').compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(status.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await act(async () => release())
+  })
+
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {
     const { api } = fakeApi()
     const ids: string[] = []
@@ -13813,6 +13839,10 @@ describe('publishing refinement: Create publishes without holding the member', (
     expect(within(row).getByRole('status').textContent).toBe('Publishing your post…')
     expect(row.textContent).toMatch(/Keep Splitpost open until it's live\./)
     expect(screen.queryByText(POSTED_TOAST)).toBeNull()
+    // Founder report, Dec 17: the Splitpost badge shows the progress on Home too, on the post's thumbnail.
+    const badge = within(row).getByTestId('publishing-badge')
+    expect(within(badge).getByRole('progressbar', { name: 'Publishing your post…' }).getAttribute('aria-valuenow')).toBe('55')
+    expect(badge.querySelector('[data-badge]')).not.toBeNull()
     expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(0)
     h.release()
     await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('live'))
