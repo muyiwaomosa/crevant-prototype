@@ -3691,14 +3691,12 @@ describe('feed and posting', () => {
         expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
         expect(screen.getByLabelText('Your reaction')).toBeTruthy()
         cleanup()
-        // React to this in the repost menu: the same.
+        // The repost button is one tap: React to this is never in a menu there (founder decision, Dec 17).
         renderApp('/app', api)
         const repost = () => document.querySelector(`[data-post-id="${id}"] [data-testid="repost-action"]`) as HTMLButtonElement | null
-        await waitFor(() => expect(repost()?.getAttribute('aria-haspopup')).toBe('menu'))
         await waitFor(() => expect(repost()!.disabled).toBe(false))
-        fireEvent.click(repost()!)
-        fireEvent.click(await screen.findByTestId('repost-menu-take'))
-        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+        expect(repost()!.getAttribute('aria-haspopup')).toBeNull()
+        expect(screen.queryByTestId('repost-menu')).toBeNull()
         cleanup()
         // A typed ?how=record: no recorder, the take screen with Library instead.
         renderApp(`/app/new?take=${id}&how=record`, api)

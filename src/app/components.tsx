@@ -433,13 +433,13 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     </button>
   )
 
-  // React to this only where the repost menu would offer it (the switch on, the server allowing it, not your own).
+  // React to this where reactions are on, the server allows one here, and the post is not your own (Repost is one tap: Dec 17).
   const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
   // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
   const creatorStyle = usePostStyle(post.id, body, styleCandidate)
   const editorial = styleCandidate && creatorStyle !== null
   // React to this (founder decision, Dec 16): its own full-width cobalt pill directly beneath the action row, the same
-  // on text, photo and video posts, on the same terms as the repost menu's item.
+  // on text, photo and video posts, on those terms. Since Dec 17 it is the only way in: the repost menu is gone.
   // 004B: with take_v2 on, the same pill opens the reaction chooser; off, it is the link to today's reaction screen.
   const reactAction = takeAllowed && (
     <ReactToThis postId={post.id} authorName={post.author.displayName} media={post.media} className={clsx(reactToThisClass(), 'mb-1 mt-2')} />
