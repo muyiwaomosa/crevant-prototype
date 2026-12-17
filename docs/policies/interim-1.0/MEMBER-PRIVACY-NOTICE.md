@@ -2,7 +2,7 @@
 
 # Splitpost Member Privacy Notice
 
-Version: 1.4-interim | Effective date: [to be set on publication] | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.4-interim | Effective date: December 17, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
@@ -160,7 +160,7 @@ We publish every new version with a new version number and date. If a change aff
 
 **Version 1.3-interim (December 8, 2026):** adds Splitpost's sample creators (section 5), the registration steps we record and how long we keep them (sections 2, 3, 7 and 10), and separate measurement of engagement with sample creators (section 3).
 
-**Version 1.4-interim ([to be set on publication]):** adds mention records and suggestions while you type @, and when the app uses your camera and microphone and sends what you capture.
+**Version 1.4-interim (December 17, 2026):** adds mention records and suggestions while you type @, and when the app uses your camera and microphone and sends what you capture.
 
 ## 12. Contact
 

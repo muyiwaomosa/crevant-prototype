@@ -30,7 +30,7 @@ const fixturePolicies = () => approvedPolicies(FIXTURE_TEXTS)
 // release sitting, in the same change as their two headers and Privacy Notice section 11 (docs/policies/PUBLISHING.md).
 // While the texts say "[to be set on publication]" they are not publishable, so this build publishes nothing and the
 // tests below fail on purpose: such a build must never merge.
-const SP004A_EFFECTIVE_DATE = '[to be set on publication]'
+const SP004A_EFFECTIVE_DATE = 'December 17, 2026'
 // The real files, read the way the app reads them once published.
 const REAL_TEXTS = import.meta.glob(
   ['/docs/policies/interim-1.0/TERMS-OF-SERVICE.md', '/docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md', '/docs/policies/interim-1.0/COMMUNITY-STANDARDS.md', '/docs/policies/interim-1.0/REWARDS-RULES.md'],
