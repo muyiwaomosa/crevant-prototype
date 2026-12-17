@@ -54,7 +54,7 @@ Gate 4 (December 10 to 11) keeps priority. It runs on member Production only and
 | Production deployment (all code, switches off) | Tue Dec 15 to Wed Dec 16, after acceptance and your approval | Acceptance defects |
 | Activation: experience, topics, interests, Discover, Quick Feedback | **Fri Dec 18 to Sat Dec 19** (after the pilot week-one review), or earlier for the items in §5 if you approve | Week-one review outcome |
 | Activation: Home recommendations | After a full week of coverage measurement in Production. Measurement starts at deployment, so about **Dec 22 to 23**; otherwise Jan 2 (no releases Dec 24 to Jan 1) | Baseline week (approved dependency, kept) |
-| Activation: recognition and Champions | After you authorize publication of Rewards Rules 1.5-interim and Privacy Notice 1.4-interim, and members accept | Policy authorization (unchanged) |
+| Activation: recognition and Champions | After you authorize publication of Rewards Rules 1.6-interim and Privacy Notice 1.5-interim, and members accept | Policy authorization (unchanged) |
 
 ## 4. Consolidating Releases 1 and 2
 

@@ -88,13 +88,46 @@ Camera button on Create Post and no recording on the reaction screen; Library st
 1. Add the Staging site to the Home Screen and open it from there. In landscape, the left navigation and the right
    panel start right below the blue header, never under it.
 
+## 8. Reactions 004B (only once the 004B PR is on Staging)
+
+With `take_v2`, `take_capture`, `live_camera` and `take_sequencing` on. See [REACTIONS-004B.md](REACTIONS-004B.md).
+
+1. As B, tap **React to this** on A's video. No sheet: the camera opens straight away, with Record selected in the
+   Record, Upload, Write row under the record button.
+2. **Record**: the permission prompt appears in that same tap; the camera fills the screen with only Close, the record
+   button, the Record, Upload, Write row and A's video (with its own play button) in a corner. Nothing is below the
+   fold, in portrait and landscape. Tap Upload or Write and back to Record: each opens at once. Refuse the camera:
+   Upload instead and Write instead are on the help screen.
+3. Tap the camera: Flip, Move and the headphones tip appear, then fade after a few seconds.
+4. Drag A's video to each corner; it settles there. Use its Move menu once.
+5. Play A's video, then **Record**. While recording, pause A's video for a few seconds and play it again: the recording
+   never stops (the pill keeps counting). Pause the recording, wait, **Resume**, then pause again.
+6. **Undo last segment** (on one line beside the segment bar, well above Resume): confirm. The last bit goes; the
+   time drops back. Move A's video to a bottom corner while paused: it sits above the controls, covering none.
+7. **Done**: the preview plays your reaction full screen with A's video in its corner, pausing exactly where you paused
+   it and jumping at the join. Scrub: both move together. Note any visible gap or drift between pieces.
+8. The preview fills the screen with no scrolling: Back, the player, Caption, Share reaction, Retake and Discard all
+   visible. Tap Caption: the keyboard opens and Caption and Share reaction stay above it (the player gets smaller).
+   Back returns to the paused camera; Retake starts over after "Start over?".
+9. Share (with a caption). You land back on the post with "Reaction shared"; View your reaction shows it in Home, where it
+   plays the same way, the original ringed in seafoam with "Watch A's original".
+10. Deny the camera and choose Record: a light "Camera access is off" screen with your phone's steps, Try again, Upload
+    instead, Write instead.
+11. **Upload a reaction**: the picker opens (note whether it needed another tap). Move "Where should A's video start?",
+    play to check, share.
+12. **Write a reaction**: type near 280 characters; the keyboard never covers Share reaction, and without the keyboard
+    Share reaction sits above the app's bar. Turn on "Show at": the slider scrolls into view above Share reaction. Pick
+    a moment and share; in Home, Play reaction plays A's video in the synced player with your words over it at that
+    moment for a few seconds (scrub back past it: they show again).
+13. Turn `take_v2` off: React to this goes straight to the 004A reaction screen.
+
 ## Before Production (release checklist)
 
-- [ ] **Camera permission header on Production.** Staging and previews now send
-  `camera=(self), microphone=(self)` in `Permissions-Policy` (PR 336). The member Production rule for
-  app.splitpost.ca still sends `camera=(), microphone=()`, which blocks Capture completely. When SP-PRODUCT-004 is
-  promoted, that one rule needs the same change, with founder approval, as part of the Production release.
-  The www.splitpost.ca rule stays as it is (the public site has no camera).
+- [x] **Camera permission header on Production.** app.splitpost.ca now sends `camera=(self), microphone=(self)` like
+  Staging and previews (founder approval for the combined 004A and 004B release, Dec 16, 2026); it reaches
+  Production only with the release merge. First party only: the Content Security Policy refuses every frame but
+  Cloudflare's check (no same-origin frame can load) and no page can be framed, so no frame can use the camera
+  (scripts/vercel-headers.test.mjs). The www.splitpost.ca rule stays blocked (the public site has no camera).
 - [ ] Section 3 passed on both an iPhone and an Android phone on Staging before that change is approved.
 
 ## What to send back

@@ -687,7 +687,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   take_v2: {
     title: 'Stronger reaction screen',
-    body: "React to this shows the original at the top, playable and credited to its creator, with the member's reaction in its own section and a distinct Share reaction button. A reaction is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current reaction screen.",
+    body: "React to this shows the original at the top, playable and credited to its creator, with the member's reaction in its own section and a distinct Share reaction button. SP-PRODUCT-004B: React to this then opens three choices, Record, Upload or Write a reaction (Record needs the camera switches; joining paused recordings and playing them in sync with the original need sequenced reactions). A reaction is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current reaction screen.",
   },
   take_capture: {
     title: 'Record a reaction with the camera',

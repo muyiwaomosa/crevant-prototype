@@ -90,6 +90,7 @@ import {
   type RegistrationOutcome,
   LIMITS,
   type EarningRules,
+  type TakePiece,
 } from './api'
 import { replaceDisclosure } from './cliqueLimit'
 import { MemberArea, joiningCode } from './MemberArea'
@@ -3523,6 +3524,91 @@ describe('feed and posting', () => {
     expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
   })
 
+  it('SP-PRODUCT-004B (take_v2 off): no chooser; React to this stays the link and ?how= leaves the reaction screen exactly as today', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    // Every other 004 switch on: only take_v2 decides.
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: false, takeCapture: true, liveCamera: true, takeSequencing: true })
+    renderApp('/app', api)
+    const react = await screen.findByRole('link', { name: 'React to this' })
+    expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
+    expect(screen.queryByTestId('reaction-chooser')).toBeNull()
+    cleanup()
+    for (const how of ['record', 'upload', 'write']) {
+      renderApp(`/app/new?take=${id}&how=${how}`, api)
+      expect(await screen.findByTestId('reaction-original')).toBeTruthy()
+      expect(screen.queryByTestId('reaction-flow')).toBeNull()
+      expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  it('SP-PRODUCT-004B (take_v2 on): React to this opens the camera straight away, Record selected; Write shares a reaction and says "Reaction shared"', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    const create = vi.fn(async () => 'take-9')
+    api.createReaction = create
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeCapture: true, liveCamera: true })
+    // A camera and a recorder (restored below).
+    const track = { stop: vi.fn() }
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track, track] })), enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    try {
+      renderApp('/app', api)
+      const react = await screen.findByRole('button', { name: /^React to this, / })
+      expect(react.className).toContain('w-full')
+      fireEvent.click(react)
+      // One tap: no sheet in between, straight into the record screen.
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('record')
+      expect(screen.queryByTestId('reaction-chooser')).toBeNull()
+      const modes = await screen.findByTestId('reaction-modes')
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload', 'Write'])
+      expect(within(modes).getByRole('button', { name: 'Record' }).getAttribute('aria-current')).toBe('true')
+      fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
+      fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'Love the crumb' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
+      await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), null))
+      expect(await screen.findByText('Reaction shared')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'View your reaction' })).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
+  })
+
+  it('SP-PRODUCT-004B (take_v2 on, recording switches off): React to this opens on Upload with no Record option, and ?how=record falls back to the take_v2 reaction screen', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    for (const off of [{ takeCapture: false, liveCamera: true }, { takeCapture: true, liveCamera: false }]) {
+      api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, ...off })
+      renderApp('/app', api)
+      fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+      const modes = screen.getByTestId('reaction-modes')
+      expect(within(modes).queryByRole('button', { name: 'Record' })).toBeNull()
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+      cleanup()
+      renderApp(`/app/new?take=${id}&how=record`, api)
+      expect(await screen.findByTestId('take-yours-heading')).toBeTruthy()
+      expect(screen.queryByTestId('reaction-flow')).toBeNull()
+      expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+      cleanup()
+    }
+  })
+
   it('SP-PRODUCT-004A: where reactions are available, a post shows a full-width React to this below its action row, and the switch reads Reactions (React to this)', async () => {
     for (const designV2 of [false, true]) {
       const f = fakeApi('me')
@@ -3575,6 +3661,78 @@ describe('feed and posting', () => {
     renderApp(`/app/new?take=${id}`, api)
     await screen.findByTestId('reaction-original')
     expect(screen.queryByTestId('take-capture')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B camera switches: with live_camera off, and separately with take_capture off, no entry point asks for the camera; Library, Upload and Write stay, React to this opening straight into the first available way', async () => {
+    window.sessionStorage.clear()
+    const track = { stop: vi.fn() }
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [track, track] }))
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+      follows.add(key('me', 'c1'))
+      const id = seedPost('c1', 'The original thought')
+      const features = api.features.bind(api)
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      api.createSequencedReaction = vi.fn(async () => 'take-1')
+      for (const off of [{ liveCamera: false, takeCapture: true }, { liveCamera: true, takeCapture: false }]) {
+        // Every other 004 switch on.
+        api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, ...off })
+        // React to this on a card: straight into Upload (no Record offered), Write one tap away.
+        renderApp('/app', api)
+        fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+        const modes = screen.getByTestId('reaction-modes')
+        expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+        fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
+        expect(screen.getByLabelText('Your reaction')).toBeTruthy()
+        cleanup()
+        // React to this in the repost menu: the same.
+        renderApp('/app', api)
+        const repost = () => document.querySelector(`[data-post-id="${id}"] [data-testid="repost-action"]`) as HTMLButtonElement | null
+        await waitFor(() => expect(repost()?.getAttribute('aria-haspopup')).toBe('menu'))
+        await waitFor(() => expect(repost()!.disabled).toBe(false))
+        fireEvent.click(repost()!)
+        fireEvent.click(await screen.findByTestId('repost-menu-take'))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+        cleanup()
+        // A typed ?how=record: no recorder, the take screen with Library instead.
+        renderApp(`/app/new?take=${id}&how=record`, api)
+        await screen.findByTestId('take-yours-heading')
+        expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+        cleanup()
+        // The 004A take screen: no take capture; Library stays.
+        renderApp(`/app/new?take=${id}`, api)
+        await screen.findByTestId('take-yours-heading')
+        await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+        expect(screen.queryByTestId('take-capture')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+        expect(picks).toHaveBeenCalled()
+        cleanup()
+        picks.mockClear()
+        if (off.liveCamera === false) {
+          // Create: no Camera at all; Library opens existing media. (With only take_capture off, Create's Camera is
+          // live_camera's to decide, so it is not part of this case.)
+          renderApp('/app/new', api)
+          await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+          expect(screen.queryByRole('button', { name: 'Capture: take a photo or record a video' })).toBeNull()
+          fireEvent.click(screen.getByRole('button', { name: 'Upload photo or video' }))
+          expect(picks).toHaveBeenCalled()
+          cleanup()
+          picks.mockClear()
+        }
+        expect(getUserMedia).not.toHaveBeenCalled()
+      }
+    } finally {
+      picks.mockRestore()
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
   })
 
   it('SP-PRODUCT-004 (live_camera off or absent): no Camera button and no recording anywhere; Library still opens existing media', async () => {
@@ -3668,6 +3826,152 @@ describe('feed and posting', () => {
     await screen.findByTestId('take-yours-heading')
     expect(screen.queryByTestId('take-kind')).toBeNull()
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction shows the original as the main picture and the reaction in a corner before Play, and plays them in sync; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'My take on it')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    let pieces: TakePiece[] = [
+      { position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 },
+      { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
+    ]
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+    const links = vi.fn(async () => ({ [`${takeId}:1`]: { src: 'https://x.test/1.mp4', poster: 'https://x.test/1.jpg' }, [`${takeId}:2`]: { src: 'https://x.test/2.mp4', poster: null } }))
+    f.api.takeClipLinks = links
+    const videoLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: `https://x.test/${i}.jpg` }])))
+    f.api.videoLinks = videoLinks
+    // Preview impressions alone earn nothing: no viewing session, no report, no played view of the original.
+    const session = vi.fn(async () => null)
+    const report = vi.fn(async () => null)
+    f.api.videoSessionStart = session
+    f.api.videoSessionReport = report
+    const viewed = vi.spyOn(f.api, 'markViewed')
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => undefined)
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('recorded-reaction')
+    expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
+    expect(screen.getByTestId('reaction-attribution')).toBeTruthy()
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+    // Founder decision (Dec 16): both show in the feed before anyone presses Play. The links are signed when the
+    // reaction is shown (as an ordinary video post's are), and nothing plays.
+    const player = within(card).getByTestId('reaction-player')
+    expect(player.dataset.state).toBe('ready')
+    expect(player.dataset.primary).toBe('original')
+    expect(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ })).toBeTruthy()
+    await waitFor(() => expect(links).toHaveBeenCalledWith([takeId]))
+    await waitFor(() => expect(within(player).getByTestId('reaction-original-video').getAttribute('src')).toBe(`https://x.test/${originalId}.mp4`))
+    const orig = within(player).getByTestId('reaction-original-video')
+    expect(within(player).getByTestId('reaction-original').dataset.position).toBe('main')
+    expect(orig.getAttribute('poster')).toBe(`https://x.test/${originalId}.jpg`)
+    expect(orig.getAttribute('preload')).toBe('none')
+    expect(orig.className).toContain('object-contain')
+    await waitFor(() => expect(within(player).getAllByTestId('reaction-clip').map((v) => v.getAttribute('src'))).toEqual(['https://x.test/1.mp4', 'https://x.test/2.mp4']))
+    expect(within(player).getByTestId('reaction-own').dataset.position).toBe('small')
+    expect(within(player).getAllByTestId('reaction-clip')[0].getAttribute('poster')).toBe('https://x.test/1.jpg')
+    expect(within(player).getByTestId('reaction-original-credit').textContent).toBe('Original · Priya')
+    expect(playSpy.mock.contexts.filter((el) => player.contains(el as Node))).toEqual([])
+    // Playing it opens no session either (nothing inside a reaction earns), and never marks the original viewed.
+    fireEvent.click(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
+    expect(player.dataset.state).toBe('playing')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(session).not.toHaveBeenCalled()
+    expect(report).not.toHaveBeenCalled()
+    expect(viewed.mock.calls.filter(([ids, basis]) => basis === 'played' || ids.includes(originalId))).toEqual([])
+    expect(playSpy.mock.contexts.filter((el) => player.contains(el as Node)).length).toBeGreaterThan(0)
+    playSpy.mockRestore()
+    pauseSpy.mockRestore()
+    viewed.mockRestore()
+    cleanup()
+    clearLoadCache()
+    // Question 6: a reaction from the earlier editor (an intro first) keeps the earlier player.
+    pieces = [
+      { position: 1, placement: 'before', atMs: null, text: null, clip: true, durationMs: 3000 },
+      { position: 2, placement: 'alongside', atMs: 2000, text: null, clip: true, durationMs: 3000 },
+    ]
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    // take_v2 off: the earlier player for every sequenced reaction.
+    pieces = [{ position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 }]
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: false })
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B: a written reaction shown at a moment of a video plays in the synced player (the original, the words over it at their moment); other text sequences and take_v2 off keep the earlier player', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'Look at the dimples here!')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    // As the Write screen stores it: one text piece alongside the original at 0:12 (app_create_sequenced_reaction).
+    let pieces: TakePiece[] = [{ position: 1, placement: 'alongside', atMs: 12000, text: 'Look at the dimples here!', clip: false, durationMs: null }]
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+    const clipLinks = vi.fn(async () => ({}))
+    f.api.takeClipLinks = clipLinks
+    const videoLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: null }])))
+    f.api.videoLinks = videoLinks
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('written-reaction')
+    expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+    // The original is the picture from the start (its link signed when shown, as an ordinary video post's is); there
+    // are no clips to sign, and nothing plays until Play.
+    const player = within(card).getByTestId('written-reaction-player')
+    expect(player.dataset.state).toBe('ready')
+    await waitFor(() => expect(videoLinks.mock.calls.flat(2)).toContain(originalId))
+    await waitFor(() => expect(within(player).getByTestId('written-reaction-original').getAttribute('src')).toBe(`https://x.test/${originalId}.mp4`))
+    fireEvent.click(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
+    expect(player.dataset.state).toBe('playing')
+    expect(player.dataset.atMs).toBe('12000')
+    expect(within(player).getByTestId('written-reaction-frame').className).toContain('ring-sp-secondary')
+    expect(clipLinks).not.toHaveBeenCalled()
+    // In sync: the words show when the original itself reaches 0:12.
+    const video = within(player).getByTestId('written-reaction-original') as HTMLVideoElement
+    let t = 0
+    Object.defineProperty(video, 'currentTime', { get: () => t, set: (v: number) => (t = v), configurable: true })
+    expect(within(player).queryByTestId('written-reaction-words')).toBeNull()
+    t = 12.4
+    fireEvent.timeUpdate(video)
+    expect(within(player).getByTestId('written-reaction-words').textContent).toContain('Look at the dimples here!')
+    cleanup()
+    clearLoadCache()
+    // Several text pieces (the earlier editor) keep the earlier player.
+    pieces = [
+      { position: 1, placement: 'alongside', atMs: 12000, text: 'One', clip: false, durationMs: null },
+      { position: 2, placement: 'after', atMs: null, text: 'Two', clip: false, durationMs: null },
+    ]
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('written-reaction')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    // take_v2 off: the earlier player.
+    pieces = [{ position: 1, placement: 'alongside', atMs: 12000, text: 'Look at the dimples here!', clip: false, durationMs: null }]
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: false })
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('written-reaction')).toBeNull()
   })
 
   it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take in the feed offers Play reaction, signs its clips only when played, and plays as one sequence; off, it is an ordinary take', async () => {

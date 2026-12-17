@@ -164,14 +164,20 @@ function withoutCapture(value) {
   return value.split(',').map((d) => d.trim()).filter((d) => !CAPTURE.includes(d.split('=')[0].trim())).join(', ')
 }
 
-test('camera and microphone (SP-PRODUCT-004 Capture): Staging and previews allow them for the site itself only; app.splitpost.ca and www.splitpost.ca still block them', () => {
+test('camera and microphone (SP-PRODUCT-004 Capture): Staging, previews and app.splitpost.ca allow them for the site itself only; www.splitpost.ca still blocks them', () => {
   const [elsewhere, site, app] = securityRules
   // Staging and previews: first party only. Never * or another origin, so no embedded frame can use them.
   assert.equal(permissionsOf(elsewhere).camera, '(self)')
   assert.equal(permissionsOf(elsewhere).microphone, '(self)')
-  // Member Production stays blocked until the Production change is approved (release checklist).
-  assert.equal(permissionsOf(app).camera, '()')
-  assert.equal(permissionsOf(app).microphone, '()')
+  // Member Production: the same first-party allowance (founder approval for the combined 004 release, Dec 16, 2026).
+  assert.equal(permissionsOf(app).camera, '(self)')
+  assert.equal(permissionsOf(app).microphone, '(self)')
+  // (self) would also reach a same-origin frame, so wherever the camera is allowed no same-origin frame can load
+  // (frame-src names only Cloudflare's check, never 'self' or a wildcard) and no page can be framed at all.
+  for (const rule of [elsewhere, app]) {
+    assert.deepEqual(cspOf(rule)['frame-src'], ['https://challenges.cloudflare.com'], `${rule.source}: frame-src`)
+    assert.deepEqual(cspOf(rule)['frame-ancestors'], ["'none'"], `${rule.source}: frame-ancestors`)
+  }
   // The public site has no camera and stays blocked.
   assert.equal(permissionsOf(site).camera, '()')
   assert.equal(permissionsOf(site).microphone, '()')
