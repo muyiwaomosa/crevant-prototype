@@ -39,6 +39,8 @@ import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { TakeSequenceEditor } from './takeSequenceEditor'
+import { isReactionHow, reactionPath, reactionWays } from './reactionChooser'
+import { ReactionFlow } from './reactionFlow'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
@@ -750,6 +752,10 @@ export function ComposePage() {
   const shared = useSharedComment(take.id)
   const api = useAppApi()
   const [takeKind, setTakeKind] = useState<'quick' | 'sequence'>('quick')
+  // SP-PRODUCT-004B: ?how=record|upload|write: React to this opens Record (or Upload, then Write, where Record isn't
+  // open), switched inside the reaction screen (take_v2 only).
+  const [params] = useSearchParams()
+  const how = params.get('how')
   if (take.id && (take.loading || take.refusal || !take.original || shared.loading || (shared.id && !shared.comment))) {
     return (
       <Card className="p-4 sm:p-5" data-testid="take-unavailable">
@@ -774,6 +780,38 @@ export function ComposePage() {
   // SP-PRODUCT-004 3.3 (take_sequencing): a take can also be a sequence of pieces around the original (not for a shared
   // comment, which keeps its own one-step take).
   const sequencing = Boolean(reactionTo) && !reactionComment && createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined
+  // SP-PRODUCT-004B (take_v2): the chosen way to react, where its switches allow it; otherwise today's screen.
+  const ways = reactionWays(createFeatures, videos)
+  const flowHow = takeV2 && reactionTo && !reactionComment && isReactionHow(how) && ways[how] ? how : null
+  const leave = () => {
+    const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
+    if (canGoBack) navigate(-1)
+    else navigate('/app', { replace: true })
+  }
+  function reactionShared(id: string) {
+    if (reactionTo) forget(reactionTo)
+    leave()
+    toast({ tone: 'success', title: 'Reaction shared', action: { label: 'View your reaction', onClick: () => navigate('/app', { state: { newPost: id } }) } })
+  }
+  if (flowHow && take.original && reactionTo) {
+    return (
+      <Card className="p-4 sm:p-5">
+        <div data-testid="reaction-flow" data-how={flowHow}>
+        <ReactionFlow
+          key={flowHow}
+          how={flowHow}
+          original={take.original}
+          options={{ joining: createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined }}
+          canUpload={ways.upload}
+          ways={ways}
+          onShared={reactionShared}
+          onCancel={leave}
+          onSwitch={(h) => navigate(reactionPath(reactionTo, h), { replace: true })}
+        />
+        </div>
+      </Card>
+    )
+  }
   function takeLive(id: string) {
     if (reactionTo) forget(reactionTo)
     // SP-PRODUCT-004: from an in-feed take, back to where the member started (the source keeps its place),

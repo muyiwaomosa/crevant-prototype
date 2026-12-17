@@ -84,3 +84,36 @@ Defects on Staging fixed with it (regression tests in `src/app/app.test.tsx`): t
 read about 1.6:1 in light mode (the immersive variant is gone; list chips use the readable chip token), and media bled
 past the column on phones, making the page 394px wide at 390px (no horizontal overflow now). Reward economics,
 eligibility, safeguards, autoplay rules and every switch are unchanged.
+
+## Reactions 004B (December 16, 2026)
+
+The founder's answers to the open questions on the 004B reaction concepts (December 15). Each is one constant in
+`src/app/reactionQuestions.ts`; details in [REACTIONS-004B.md](REACTIONS-004B.md).
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Recording paused while the original keeps playing | The published reaction replays what really happened (the original jumps at the join) |
+| 2 | Undo on the paused screen | Include "Undo last segment": removes only the most recent segment, confirmed first, disabled when nothing is recorded, announced to screen readers |
+| 3 | The original's sound while recording | Left to the member, with the one-time headphones tip |
+| 4 | Upload alignment | One "where should the original start" control, default both start together |
+| 5 | "Show at" for written reactions | On, optional |
+| 6 | Reactions made with the earlier editor | Keep playing as one continuous video; no conversion |
+
+Also decided: members can pause and resume the original at any time while their reaction keeps recording (its own
+play and pause, never coupled to the record button), and the published reaction replays those pauses in sync;
+recording stays immersive (full-screen camera; only Close, the record button and the original's play/pause by default;
+secondary controls revealed progressively; nothing below the fold; 44 px targets).
+
+December 16, later: the chooser sheet is removed. React to this opens the full-screen reaction camera directly, Record
+selected; Record, Upload and Write are three compact options along the bottom (under the record button, until
+recording starts); no explanatory paragraphs, cards or extra confirmation. Without recording switches it opens on
+Upload (then Write); with the camera refused, the help screen keeps Upload and Write one tap away. One tap opens the
+camera, one tap starts recording.
+
+December 16, later still: the published reaction. Both videos are visible together, in Home before playback and
+throughout it: the original is the main picture (about 80% of the frame, credited, showing its frame where the
+reaction begins), the reaction a smaller picture-in-picture in a corner. One control (play and pause, one timeline)
+drives both, in sync with the reactor's pauses and resumes. Viewers can swap the two, move the small window to another
+corner (drag or a Move menu) and open it full screen. Posters and headers only until Play; no autoplay, no viewing
+session, no Connection Points from showing or playing a reaction. Attribution and the 50/50 rule are unchanged;
+written reactions keep the original as the picture. Details in [REACTIONS-004B.md](REACTIONS-004B.md).

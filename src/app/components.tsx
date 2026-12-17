@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -29,7 +29,8 @@ import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
-import { PostReactionLines, takePath, usePostReaction, useReactionsOn } from './reactions'
+import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
+import { ReactToThis } from './reactionChooser'
 import { useDesignV2On } from './designV2'
 import { formatTextPost } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
@@ -439,10 +440,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const editorial = styleCandidate && creatorStyle !== null
   // React to this (founder decision, Dec 16): its own full-width cobalt pill directly beneath the action row, the same
   // on text, photo and video posts, on the same terms as the repost menu's item.
+  // 004B: with take_v2 on, the same pill opens the reaction chooser; off, it is the link to today's reaction screen.
   const reactAction = takeAllowed && (
-    <Link to={takePath(post.id)} className={clsx(reactToThisClass(), 'mb-1 mt-2')} data-testid="add-take">
-      <Plus className="size-5" aria-hidden="true" /> React to this
-    </Link>
+    <ReactToThis postId={post.id} authorName={post.author.displayName} media={post.media} className={clsx(reactToThisClass(), 'mb-1 mt-2')} />
   )
 
   if (editorial) {
