@@ -347,6 +347,8 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
         if (step.startsWith('after signing')) {
           await signOut(page)
           await signIn(page, S.email)
+          // As after the reload: Home has finished loading before the card is looked for.
+          await homeLoaded(page)
         } else {
           await page.goto(`${APP}/app`)
           await homeLoaded(page)
@@ -356,6 +358,9 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
         const mine = cardFor(page, takeId).first()
         await mine.waitFor({ timeout: 30000 }).catch(() => {})
         const player = mine.getByTestId('reaction-player')
+        // Switches are read once per sign-in and count as off until they answer (FA-05), so straight after signing in
+        // Home can show the card in the earlier layout for a moment before the player replaces it.
+        await player.waitFor({ timeout: 30000 }).catch(() => {})
         const ok = (await player.count()) === 1
         const st = ok ? await until(async () => {
           const s = await playerState(player)
@@ -460,6 +465,9 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
             el.dispatchEvent(new Event('input', { bubbles: true }))
             el.dispatchEvent(new Event('change', { bubbles: true }))
           }, Math.max(0, Math.floor((total - 700) / 1000) * 1000))
+          // The clips are short, so the reaction may already have played to its end during the swap, move and full
+          // screen steps; a scrub then leaves it paused at the new moment (as it should), so it is resumed from there.
+          if ((await playerState(player)).state !== 'playing') await player.getByRole('button', { name: 'Resume reaction' }).click()
           await until(async () => (await playerState(player)).state === 'ended', 15000)
           check('5. it ends', (await playerState(player)).state === 'ended')
           await player.getByRole('button', { name: /^Watch Sam Moreau's reaction .* again$/ }).click()

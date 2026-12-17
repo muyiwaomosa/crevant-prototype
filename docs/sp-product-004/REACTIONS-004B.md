@@ -35,8 +35,9 @@ small corner window, and in Home nothing showed until Play (a line of text and a
 not the demo. Now (`reactionPlayer.tsx`, `ReactionPlayer`, `RecordedReaction`, `WrittenReaction`):
 
 - **Original primary.** The original fills the frame (object-contain, never stretched or cropped) and is credited
-  "Original · <name>", with "Watch <name>'s original" below. The reaction is a small window: 40% of the frame's
-  height, 3:4, at most 44% of its width, so the original keeps over 80% of a 3:4 frame.
+  "Original · <name>", with "Watch <name>'s original" below. The reaction is a small window: 35% of the frame's
+  height, 3:4, at most 40% of its width, so the original keeps over 85% of a 3:4 frame and the window stays clear of
+  the centre Play button down to 360 px.
 - **Both before Play.** The links are signed when the reaction is shown, as an ordinary video post's are. The
   original shows its own frame at the moment the reaction begins (a `#t=` media fragment with `preload="metadata"`,
   muted and unplayed; its poster when the reaction starts at 0:00); the reaction's first clip shows its poster.

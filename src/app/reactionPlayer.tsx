@@ -271,11 +271,12 @@ export function ReactionPlayer({
   }
 
   const totalLabel = spokenTime(timeline.totalMs)
-  // The main picture fills the frame; the small window is 40% of its height in a 3:4 shape (at most 44% of its width),
-  // about a sixth of a 3:4 frame, so the main picture keeps over 80% of what is seen. Its size is kept clear of the
-  // centre Play button at every width from 360 (the overlap checks in the demo measure it).
+  // The main picture fills the frame; the small window is 35% of its height in a 3:4 shape (at most 40% of its width),
+  // about an eighth of a 3:4 frame, so the main picture keeps over 85% of what is seen. Its size keeps it clear of the
+  // centre Play button at every width from 360 (at 40% its top edge reached into Play at 360 px; the reaction journey
+  // measures it at 360, 390, 430 and 1280).
   const MAIN = 'absolute inset-0'
-  const PIP_BOX = clsx('absolute aspect-[3/4] h-[40%] max-w-[44%]', CORNER_CLASS[pos])
+  const PIP_BOX = clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
   const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden rounded-xl shadow-lg')
   const pipStyle = drag && dragged.current ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined
   // The original's frame at the moment the reaction begins (its poster when that is the very start): a media fragment

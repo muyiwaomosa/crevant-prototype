@@ -39,12 +39,20 @@ export const CAMERA_PROBLEM_TEXT: Record<CameraProblem, string> = {
   failed: `The camera stopped unexpectedly. Try again. ${OWN}`,
 }
 
-/** The first recording format the browser offers, MP4 first (the pipeline converts any it can read). */
+/**
+ * The first recording format the browser offers that the publishing pipeline can read: H.264 in MP4 first (Safari's
+ * own, and passed through when the sound is AAC), then VP9 or VP8 in WebM. A bare "video/mp4" comes only after those:
+ * Chrome records it as VP9 in MP4 with a level of 0 in the file, which no video decoder accepts, so the video could be
+ * recorded but never shared ("We couldn't read that video").
+ */
 export function recordingType(isSupported: (t: string) => boolean): { mime: string; ext: string } | null {
   for (const [mime, ext] of [
-    ['video/mp4', 'mp4'],
+    ['video/mp4;codecs=avc1,mp4a.40.2', 'mp4'],
+    ['video/mp4;codecs=avc1,opus', 'mp4'],
+    ['video/mp4;codecs=avc1', 'mp4'],
     ['video/webm;codecs=vp9,opus', 'webm'],
     ['video/webm;codecs=vp8,opus', 'webm'],
+    ['video/mp4', 'mp4'],
     ['video/webm', 'webm'],
   ] as const) {
     try {

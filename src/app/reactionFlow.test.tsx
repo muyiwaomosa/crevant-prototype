@@ -299,9 +299,10 @@ describe('Published reaction: the original is the main picture (founder decision
     const frame = within(player).getByTestId('reaction-frame')
     // The one control is under the frame, never over the pictures.
     for (const id of ['reaction-toggle', 'reaction-scrubber', 'reaction-expand']) expect(frame.contains(within(player).getByTestId(id))).toBe(false)
-    // The small window: 40% of the frame's height, 3:4, at most 44% of its width (about a sixth of the frame).
+    // The small window: 35% of the frame's height, 3:4, at most 40% of its width (about an eighth of the frame), so it
+    // stays clear of the centre Play button down to 360 px.
     const own = within(player).getByTestId('reaction-own')
-    for (const c of ['h-[40%]', 'aspect-[3/4]', 'max-w-[44%]']) expect(own.className).toContain(c)
+    for (const c of ['h-[35%]', 'aspect-[3/4]', 'max-w-[40%]']) expect(own.className).toContain(c)
     // The credit stays on the other side, never wider than the room the window leaves.
     const credit = within(player).getByTestId('reaction-original-credit')
     expect(credit.textContent).toBe('Original · Priya Nair')
