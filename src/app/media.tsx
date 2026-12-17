@@ -13,7 +13,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { AtSign, Camera, Clapperboard, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { UploadBadge } from "./uploadBadge";
+import { AtSign, Camera, Clapperboard, Hash, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -51,7 +52,7 @@ import {
   type PublishSnapshot,
   type VideoTaskState,
 } from "./publishing";
-import { ProgressLine, createMemberPost, useJob, usePublishing } from "./publishingStore";
+import { createMemberPost, useJob, usePublishing } from "./publishingStore";
 
 /**
  * Photo posts (Build 5.3).
@@ -796,7 +797,7 @@ function PhotoComposer({
     return (
       <SimpleComposer
         submit={submit}
-        publishLabel={reactionTo ? publishLabel : "Share post"}
+        publishLabel={reactionTo ? publishLabel : "Post"}
         mentionsOn={features?.mentions === true}
         title={reactionTo ? "Your reaction" : "Create post"}
         placeholder={reactionTo ? "What do you want to add?" : "What would you like to share?"}
@@ -1113,18 +1114,13 @@ function SimpleComposer(p: {
     });
   }
   const near = p.length >= Math.floor(LIMITS.post * 0.9);
-  // On a small screen, or while the keyboard is up, the actions shrink to compact labels, so the text and Share post
-  // stay in view.
-  const narrow = useNarrowScreen();
-  const compact = narrow || inset > 0;
-  const fullAction = "flex min-h-14 items-center gap-3 px-1.5 py-2 hover:bg-ink-50";
-  const compactAction = "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-meta font-semibold text-ink-800 hover:bg-ink-100";
+  // Founder decision (Dec 17, real-device acceptance): every tool is one small round button with a short label, in a
+  // single row kept above the keyboard, so the page stays clear for writing. Each button's name starts with its
+  // visible label (WCAG 2.5.3).
   const actions: Array<{
     id: string;
     Icon: typeof Camera;
-    label: string;
     short: string;
-    hint: string;
     name: string;
     onClick: () => void;
     disabled: boolean;
@@ -1132,14 +1128,17 @@ function SimpleComposer(p: {
     testId: string;
   }> = [
     ...(mediaOn && p.cameraOn
-      ? [{ id: "camera", Icon: Camera, label: "Take a photo or record a video", short: "Capture", hint: "Opens your camera", name: "Capture: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
+      ? [{ id: "camera", Icon: Camera, short: "Camera", name: "Camera: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
       : []),
     ...(mediaOn
-      ? [{ id: "library", Icon: Images, label: "Upload photo or video", short: "Upload", hint: "From your device", name: "Upload photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
+      ? [{ id: "library", Icon: Images, short: "Library", name: "Library: upload a photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
       : []),
-    { id: "mention", Icon: AtSign, label: "Mention someone", short: "Mention", hint: "Tag a member with @", name: "Mention someone", onClick: mention, disabled: p.publishing, testId: "composer-mention" },
+    { id: "mention", Icon: AtSign, short: "Mention", name: "Mention someone", onClick: mention, disabled: p.publishing, testId: "composer-mention" },
     ...(p.styling
-      ? [{ id: "style", Icon: Type, label: "Style text", short: "Style", hint: "Bold, colour and background", name: "Style text", onClick: () => setStyleOpen((o) => !o), disabled: p.publishing, pressed: styleOpen, testId: "composer-style" }]
+      ? [{ id: "style", Icon: Type, short: "Style", name: "Style text", onClick: () => setStyleOpen((o) => !o), disabled: p.publishing, pressed: styleOpen, testId: "composer-style" }]
+      : []),
+    ...(p.topicPicker
+      ? [{ id: "topic", Icon: Hash, short: "Topic", name: p.topicChosen ? "Topic: change your topic" : "Topic: add a topic", onClick: () => setTopicOpen((o) => !o), disabled: p.publishing, pressed: topicOpen, testId: "composer-topic" }]
       : []),
   ];
   return (
@@ -1149,8 +1148,18 @@ function SimpleComposer(p: {
           Cancel
         </LeaveComposer>
         <h1 className="font-display text-subhead font-extrabold text-ink-900">{p.title}</h1>
-        <span className="w-[68px]" aria-hidden="true" />
+        {/* Founder decision (Dec 17): Post sits at the top right, always in reach without scrolling to the tools. */}
+        <button
+          type="submit"
+          disabled={p.cannotPost}
+          className={clsx(buttonClass("primary", "sm"), "h-10 min-w-[68px] rounded-full px-4")}
+          data-testid="composer-publish"
+        >
+          {p.publishing ? "Posting…" : p.publishLabel}
+        </button>
       </div>
+      {/* Publishing shows right under Post, where the member just tapped (founder report, Dec 17: below the photo it was off screen). */}
+      {p.status}
       <div className="flex items-center gap-2.5" data-composer-section="identity">
         <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
         <p className="min-w-0 truncate text-body font-semibold text-ink-900">{p.profile.displayName}</p>
@@ -1185,24 +1194,23 @@ function SimpleComposer(p: {
           </p>
         )}
       </div>
-      {/* Founder decision (Dec 15): Add a topic sits directly beneath the text. */}
-      {p.topicPicker && (
+      {/* The chosen topic shows as a small chip beneath the text (a tap changes it); Topic in the row opens the picker. */}
+      {p.topicPicker && (p.topicChosen || topicOpen) && (
         <div data-composer-section="topic">
-          <button
-            type="button"
-            onClick={() => setTopicOpen((o) => !o)}
-            aria-expanded={topicOpen}
-            className={clsx(
-              "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-meta font-semibold",
-              p.topicChosen ? "bg-brand-50 text-brand-700" : "border border-hairline text-ink-700",
-            )}
-            data-testid="composer-topic-chip"
-          >
-            <Tag className="size-4" aria-hidden="true" />
-            {p.topicChosen ? (p.topicLabel ?? "Topics added") : "Add a topic"}
-          </button>
+          {p.topicChosen && (
+            <button
+              type="button"
+              onClick={() => setTopicOpen((o) => !o)}
+              aria-expanded={topicOpen}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-meta font-semibold text-brand-700"
+              data-testid="composer-topic-chip"
+            >
+              <Tag className="size-4" aria-hidden="true" />
+              {p.topicLabel ?? "Topics added"}
+            </button>
+          )}
           {topicOpen && (
-            <div className="mt-3 space-y-2" data-testid="composer-topic-panel">
+            <div className={clsx("space-y-2", p.topicChosen && "mt-3")} data-testid="composer-topic-panel">
               {p.topicPicker}
             </div>
           )}
@@ -1216,7 +1224,6 @@ function SimpleComposer(p: {
           Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
         </p>
       )}
-      {p.status}
       {mediaOn && (
         <>
           <input
@@ -1231,18 +1238,13 @@ function SimpleComposer(p: {
           />
         </>
       )}
-      {/* Kept above the keyboard (or above the app's bar when there is no keyboard), with Share post always in reach.
-          Founder decision (Dec 15): the actions say what they do ("Take a photo or record a video", "Upload photo or
-          video", "Mention someone", "Style text"), each with a short line under it; on a small screen, or while the
-          keyboard is up, the same four as compact labels (Capture, Upload, Mention, Style). Each button's name holds
-          both wordings, so whichever is shown is part of it (WCAG 2.5.3). */}
+      {/* One row of round tools, kept above the keyboard (or above the app's bar when there is no keyboard). */}
       <div
-        className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 border-t border-hairline bg-card px-3 pb-2 sm:-mx-5 desk:bottom-0"
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 border-t border-hairline bg-card px-2 sm:-mx-5 desk:bottom-0"
         style={inset > 0 ? { bottom: inset } : undefined}
         data-testid="composer-toolbar"
-        data-compact={compact ? "true" : "false"}
       >
-        <ul className={clsx(compact ? "grid grid-cols-4 gap-1 py-1.5" : "grid divide-y divide-hairline")} data-testid="composer-actions">
+        <ul className="flex justify-around gap-1 py-2" data-testid="composer-actions">
           {actions.map((a) => (
             <li key={a.id}>
               <button
@@ -1251,60 +1253,23 @@ function SimpleComposer(p: {
                 disabled={a.disabled}
                 aria-pressed={a.pressed}
                 aria-label={a.name}
-                className={clsx(
-                  "w-full text-left transition-colors disabled:opacity-50",
-                  compact ? compactAction : fullAction,
-                  a.pressed && (compact ? "bg-brand-600 text-paper" : "bg-brand-50"),
-                )}
+                className="flex min-w-14 flex-col items-center gap-1 rounded-xl px-1 text-caption font-semibold text-ink-700 transition-colors disabled:opacity-50"
                 data-testid={a.testId}
               >
-                {compact ? (
-                  <>
-                    <a.Icon className="size-5" aria-hidden="true" />
-                    <span>{a.short}</span>
-                  </>
-                ) : (
-                  <>
-                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-sp-secondary/25 text-brand-700">
-                      <a.Icon className="size-5" />
-                    </span>
-                    <span className="grid min-w-0">
-                      <span className="text-body font-bold leading-tight text-ink-900">{a.label}</span>
-                      <span className="text-meta leading-snug text-ink-500">{a.hint}</span>
-                    </span>
-                  </>
-                )}
+                <span
+                  aria-hidden="true"
+                  className={clsx("grid size-11 place-items-center rounded-full", a.pressed ? "bg-brand-600 text-paper" : "bg-brand-50 text-brand-700")}
+                >
+                  <a.Icon className="size-5" />
+                </span>
+                <span>{a.short}</span>
               </button>
             </li>
           ))}
         </ul>
-        <button
-          type="submit"
-          disabled={p.cannotPost}
-          className={clsx(buttonClass("primary"), "mt-1 h-12 w-full")}
-          data-testid="composer-publish"
-        >
-          {p.publishing ? "Publishing…" : p.publishLabel}
-        </button>
       </div>
     </form>
   );
-}
-
-/** Narrower than 375 CSS pixels (a small phone): the composer's actions use their compact labels. */
-export const NARROW_COMPOSER = "(max-width: 374px)";
-function useNarrowScreen(): boolean {
-  const query = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(NARROW_COMPOSER) : null;
-  const [narrow, setNarrow] = useState(() => query?.matches === true);
-  useEffect(() => {
-    if (!query) return;
-    const read = () => setNarrow(query.matches);
-    query.addEventListener?.("change", read);
-    read();
-    return () => query.removeEventListener?.("change", read);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return narrow;
 }
 
 function keyboardInsetNow(): number {
@@ -1349,12 +1314,15 @@ function PublishingStatus({ snap, onRetry, canRetry }: { snap: PublishSnapshot; 
     );
   }
   return (
-    <div className="space-y-2 rounded-2xl bg-brand-50 p-3 motion-safe:animate-fade" data-testid="publishing-status" data-phase={snap.phase}>
-      <p role="status" className="text-sm font-semibold text-ink-900">
-        {copy.title}
-      </p>
-      <ProgressLine value={snap.progress} label={copy.title} />
-      {copy.detail && <p className="text-meta leading-snug text-ink-600">{copy.detail}</p>}
+    <div className="flex items-center gap-3 rounded-2xl bg-brand-50 p-3 motion-safe:animate-fade" data-testid="publishing-status" data-phase={snap.phase}>
+      {/* Founder decision (Dec 17): the Splitpost badge fills its ring as the post uploads. */}
+      <UploadBadge value={snap.progress} label={copy.title} size={48} />
+      <div className="min-w-0 space-y-1">
+        <p role="status" className="text-sm font-semibold text-ink-900">
+          {copy.title}
+        </p>
+        {copy.detail && <p className="text-meta leading-snug text-ink-600">{copy.detail}</p>}
+      </div>
     </div>
   );
 }
@@ -1390,7 +1358,14 @@ function VideoDraft({
         {still && (
           <video src={`${still}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
         )}
-        <Clapperboard className="relative h-4 w-4" aria-hidden="true" />
+        {!quiet && busy ? (
+          <>
+            <span className="absolute inset-0 bg-ink-900/45" aria-hidden="true" />
+            <UploadBadge value={state.progress} label="Getting your video ready" size={48} tone="dark" className="relative" />
+          </>
+        ) : (
+          <Clapperboard className="relative h-4 w-4" aria-hidden="true" />
+        )}
       </span>
       <div className="min-w-0 flex-1 space-y-2">
         <p className="min-w-0 truncate text-sm font-semibold text-ink-900">{task.file.name || "Your video"}</p>
@@ -1399,7 +1374,6 @@ function VideoDraft({
             <p role="status" className="text-sm text-ink-700">
               {videoDraftCopy(state)}
             </p>
-            <ProgressLine value={state.progress} label="Getting your video ready" />
             <p className="text-meta text-ink-600">You can keep writing while it gets ready.</p>
           </>
         )}

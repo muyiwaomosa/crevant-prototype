@@ -121,3 +121,18 @@ drives both, in sync with the reactor's pauses and resumes. Viewers can swap the
 corner (drag or a Move menu) and open it full screen. Posters and headers only until Play; no autoplay, no viewing
 session, no Connection Points from showing or playing a reaction. Attribution and the 50/50 rule are unchanged;
 written reactions keep the original as the picture. Details in [REACTIONS-004B.md](REACTIONS-004B.md).
+
+## Create a post and uploads (December 17, 2026, founder decision from real-device acceptance)
+
+Approved from the mockup (kept outside the repository):
+
+* **Simpler composer (composer_v2).** Camera, Library, Mention, Style and Topic are one row of 44 px round buttons with
+  short labels, kept above the keyboard; each button's name starts with its label. Post is a button at the top right of
+  the composer's bar ("Post" for a post, "Share reaction" for a reaction). A chosen topic shows as a small chip under
+  the text, and the "Your first post" tips card is not shown under the simplified composer. Publishing, checks, limits
+  and reaction credit are unchanged; no switch, database or API change.
+* **The Splitpost badge as the upload indicator.** The official logo badge (public/favicon.svg) fills its ring with the
+  real progress, and the two halves of the post close at 100%; without a measured value its ring turns and the halves
+  breathe (still with reduced motion). It is the same named progressbar the slim line was. Used for the post being
+  published, a video getting ready, a reaction being shared, a cover and a profile picture
+  (`src/app/uploadBadge.tsx`).
