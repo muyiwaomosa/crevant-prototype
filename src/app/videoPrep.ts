@@ -41,6 +41,12 @@ export type VideoCheck = {
   bytes: number
   bitsPerSecond: number
   canDecode: boolean
+  /**
+   * A fragmented MP4 (movie fragments after an empty index): what a phone's browser records with the camera (Android
+   * Chrome's H.264 with AAC, Safari's MP4). Its header gives no duration, so the server refuses it as it is; it is
+   * rewritten as an ordinary MP4 first. Absent means not fragmented.
+   */
+  fragmented?: boolean
 }
 
 export type Prepared = {
@@ -65,6 +71,7 @@ export function targetSize(width: number, height: number): { width: number; heig
 export function canPassThrough(c: VideoCheck): boolean {
   return (
     c.container === 'mp4' &&
+    !c.fragmented &&
     c.codec === 'avc' &&
     (c.audioCodec === null || c.audioCodec === 'aac') &&
     Math.max(c.width, c.height) <= 1280 &&
@@ -75,6 +82,46 @@ export function canPassThrough(c: VideoCheck): boolean {
 }
 
 const load = () => import('mediabunny')
+
+const boxType = (b: Uint8Array, at: number) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3])
+const u32 = (b: Uint8Array, at: number) => ((b[at] << 24) >>> 0) + (b[at + 1] << 16) + (b[at + 2] << 8) + b[at + 3]
+async function bytesOf(file: Blob, start: number, end: number): Promise<Uint8Array> {
+  return new Uint8Array(await file.slice(start, end).arrayBuffer())
+}
+/**
+ * Whether an MP4 is fragmented: a movie fragment ('moof') among its top-level boxes, or fragment defaults ('mvex') in
+ * its index. Reads only box headers (and the index's child headers), never the media.
+ */
+export async function isFragmentedMp4(file: Blob): Promise<boolean> {
+  let off = 0
+  for (let n = 0; n < 256 && off + 8 <= file.size; n++) {
+    const h = await bytesOf(file, off, Math.min(file.size, off + 16))
+    if (h.length < 8) return false
+    let len = u32(h, 0)
+    const type = boxType(h, 4)
+    let head = 8
+    if (len === 1) {
+      if (h.length < 16) return false
+      len = u32(h, 8) * 2 ** 32 + u32(h, 12)
+      head = 16
+    } else if (len === 0) len = file.size - off
+    if (len < head) return false
+    if (type === 'moof' || type === 'mfra') return true
+    if (type === 'moov') {
+      let c = off + head
+      const end = Math.min(file.size, off + len)
+      for (let k = 0; k < 256 && c + 8 <= end; k++) {
+        const ch = await bytesOf(file, c, c + 8)
+        if (boxType(ch, 4) === 'mvex') return true
+        const clen = u32(ch, 0)
+        if (clen < 8) break
+        c += clen
+      }
+    }
+    off += len
+  }
+  return false
+}
 
 /** Step 1: reads the header only. Throws an AppApiError with the member's message. */
 export async function checkVideo(file: Blob): Promise<VideoCheck> {
@@ -105,6 +152,7 @@ export async function checkVideo(file: Blob): Promise<VideoCheck> {
       bytes: file.size,
       bitsPerSecond: Math.round((file.size * 8) / seconds),
       canDecode: await video.canDecode(),
+      fragmented: format === mb.MP4 || format === mb.QTFF ? await isFragmentedMp4(file) : false,
     }
   } finally {
     input.dispose?.()
