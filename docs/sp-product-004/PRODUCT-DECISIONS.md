@@ -63,8 +63,12 @@ repost rules are unchanged. This supersedes "Add Your Take keeps 'Your take' and
 | Added their take | Reacted to your post |
 | Reactions (Add your take) | Reactions (React to this) |
 
-React to this is a full-width action of its own below Like, Comment, Repost and Share, on every post card where the
-repost menu would offer it (design_v2 on or off).
+React to this is a full-width action of its own below Like, Comment, Repost and Share, on every post card where
+reactions are on, the server allows one and the post is not your own (design_v2 on or off).
+
+**December 17, 2026 (founder decision, from real-device acceptance):** React to this is no longer in the repost menu,
+because it is now a standalone action. Repost is always one tap (Undo in its toast; removing a repost is still
+confirmed). No switch, database or API change.
 
 ## Refined minimalist feed: the locked 004A visual baseline (December 16, 2026)
 

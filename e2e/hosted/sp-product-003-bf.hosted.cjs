@@ -238,16 +238,14 @@ async function member(browser, vp) {
     record('ready', vp, problems.length ? 'fail' : 'pass', problems.length ? problems.join('; ') : `${BF_SWITCHES.join(', ')} on, as the app reads them`)
     if (problems.length) return false
 
-    // C1: a take on Grace's post, from the repost button on Home.
+    // C1: a take on Grace's post, from React to this on Home (its own button beneath the action row since Dec 17).
     await check('C1', vp, page, async (notes) => {
       await openHome(page)
       const post = page.locator(`[data-testid="home-feed"] article[data-testid="post"][aria-label="Post by ${CREATOR.name}"]`).first()
       await post.scrollIntoViewIfNeeded()
-      await post.getByTestId('repost-action').click()
-      const menu = post.getByTestId('repost-menu')
-      const offered = await visible(menu.getByTestId('repost-menu-take'))
+      const offered = await visible(post.getByTestId('add-take'))
       await step(page, vp, 'take-menu')
-      await menu.getByTestId('repost-menu-take').click()
+      await post.getByTestId('add-take').click()
       await page.waitForURL(/\/app\/new\?take=/)
       const original = page.getByTestId('take-original')
       const shown = await visible(original)
