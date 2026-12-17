@@ -287,6 +287,8 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', '11c7c7d173378f19a0ad6a805c2e03edb38755d0', 13, '11c7c7d173378f19a0ad6a805c2e03edb38755d0.7463ea393e813d1ca045f084a9888ba076ad541cd29cec007a7202f5272fe5ec', 48152814912],
     // SP-ACT-001 Gate 4 (Dec 9, G4-4): member Production post-media v6 at db1ef75 (PR #273's merge), verify run 48328038988.
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', 'db1ef754084d7884cf45e723cb2d33b97beeac78', 6, 'db1ef754084d7884cf45e723cb2d33b97beeac78.7463ea393e813d1ca045f084a9888ba076ad541cd29cec007a7202f5272fe5ec', 48328038988],
+    // SP-PRODUCT-004A/004B combined release (Dec 17): staging post-media v16 at 7f2ec9b (PR #345's merge, the protected staging tip), verify run 50053621766.
+    ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', '7f2ec9baf23b146ad7990586e7cc1e8593a7af71', 16, '7f2ec9baf23b146ad7990586e7cc1e8593a7af71.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311', 50053621766],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)

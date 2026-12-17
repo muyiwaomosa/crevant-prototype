@@ -121,6 +121,17 @@
       "approvedBy": "founder",
       "approvedAt": "2026-12-09",
       "verifyRunId": 48328038988
+    },
+    {
+      "target": "staging",
+      "ref": "kpudeppgokpjhvaqrprn",
+      "function": "post-media",
+      "commit": "7f2ec9baf23b146ad7990586e7cc1e8593a7af71",
+      "version": 16,
+      "build": "7f2ec9baf23b146ad7990586e7cc1e8593a7af71.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311",
+      "approvedBy": "founder",
+      "approvedAt": "2026-12-17",
+      "verifyRunId": 50053621766
     }
   ]
 }
