@@ -1158,6 +1158,8 @@ function SimpleComposer(p: {
           {p.publishing ? "Posting…" : p.publishLabel}
         </button>
       </div>
+      {/* Publishing shows right under Post, where the member just tapped (founder report, Dec 17: below the photo it was off screen). */}
+      {p.status}
       <div className="flex items-center gap-2.5" data-composer-section="identity">
         <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
         <p className="min-w-0 truncate text-body font-semibold text-ink-900">{p.profile.displayName}</p>
@@ -1222,7 +1224,6 @@ function SimpleComposer(p: {
           Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
         </p>
       )}
-      {p.status}
       {mediaOn && (
         <>
           <input
