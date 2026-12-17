@@ -130,7 +130,34 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # Without 20270124200000 (its staging rollback applied), the probe says clearly why row 23 fails, the rest still
 # runs, and nothing is kept; then the migration is applied again, as on staging.
 # The later earning rules compatibility (20270127600000), Package E bell correction (20270127500000), Package F (20270127400000), Package E (20270127300000), Package D (20270127200000), Package C (20270127100000), Package B (20270127000000), Package A (20270126900000), PTS-2 video attention (20270126800000) and IR-1 registration name guard (20270126700000) first, then the SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
-# rollbacks, as on staging), and applied again below.
+# rollbacks, as on staging), and applied again below. SP-PRODUCT-004A's mention recipient acceptance (20270128900000), mention cleanup (20270128800000), SP-PRODUCT-004's My Clique limit (20270128700000), video autoplay switch (20270128600000), live camera switch (20270128500000), take report evidence (20270128400000), sequenced takes (20270128300000), creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
+# switches (20270127800000) and Home own posts (20270127700000) go first of all.
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 MENTION RECIPIENT ACCEPTANCE' \
+  -f scripts/db/staging-rollback-sp004-mention-recipient-acceptance.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004A mention recipient acceptance rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 MENTION CLEANUP' \
+  -f scripts/db/staging-rollback-sp004-mention-cleanup.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004A mention cleanup rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 CLIQUE LIMIT' \
+  -f scripts/db/staging-rollback-sp004-clique-limit.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 My Clique limit rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 VIDEO AUTOPLAY' \
+  -f scripts/db/staging-rollback-sp004-video-autoplay.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 video autoplay switch rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 LIVE CAMERA' \
+  -f scripts/db/staging-rollback-sp004-live-camera.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 live camera switch rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 TAKE REPORT EVIDENCE' \
+  -f scripts/db/staging-rollback-sp004-take-report-evidence.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 take report evidence rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 TAKE SEQUENCE' \
+  -f scripts/db/staging-rollback-sp004-take-sequence.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 sequenced takes rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 CREATOR STYLING' \
+  -f scripts/db/staging-rollback-sp004-creator-styling.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 creator styling rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 TAKE SWITCHES' \
+  -f scripts/db/staging-rollback-sp004-take-switches.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 take switches rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 DESIGN V2' \
+  -f scripts/db/staging-rollback-sp004-design-v2.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 design_v2 rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 MENTIONS' \
+  -f scripts/db/staging-rollback-sp004-mentions.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 recorded mentions rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP004 UI SWITCHES' \
+  -f scripts/db/staging-rollback-sp004-ui-switches.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 interface switches rollback"
+psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING HOME OWN POSTS' \
+  -f scripts/db/staging-rollback-sp004-home-own-posts.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-004 Home own posts rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING EARNING RULES COMPAT' \
   -f scripts/db/staging-rollback-pkga-earning-rules-compat.sql >/dev/null 2>&1 || fail "the earning rules compatibility rollback"
 psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING PACKAGE E BELL FIX' \
@@ -213,6 +240,32 @@ q "insert into supabase_migrations.schema_migrations values ('20270127400000') o
 q "insert into supabase_migrations.schema_migrations values ('20270127500000') on conflict do nothing" >/dev/null
 "${P[@]}" -f supabase/migrations/20270127600000_pkga_earning_rules_compat.sql >/dev/null || fail "20270127600000 does not apply again"
 q "insert into supabase_migrations.schema_migrations values ('20270127600000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270127700000_sp004_home_own_posts.sql >/dev/null || fail "20270127700000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270127700000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270127800000_sp004_ui_switches.sql >/dev/null || fail "20270127800000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270127800000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270127900000_sp004_mentions.sql >/dev/null || fail "20270127900000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270127900000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128000000_sp004_design_v2.sql >/dev/null || fail "20270128000000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128000000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128100000_sp004_take_switches.sql >/dev/null || fail "20270128100000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128100000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128200000_sp004_creator_styling.sql >/dev/null || fail "20270128200000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128200000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128300000_sp004_take_sequence.sql >/dev/null || fail "20270128300000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128300000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128400000_sp004_take_report_evidence.sql >/dev/null || fail "20270128400000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128400000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128500000_sp004_live_camera.sql >/dev/null || fail "20270128500000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128500000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128600000_sp004_video_autoplay.sql >/dev/null || fail "20270128600000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128600000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128700000_sp004_clique_limit.sql >/dev/null || fail "20270128700000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128700000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128800000_sp004_mention_cleanup.sql >/dev/null || fail "20270128800000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128800000') on conflict do nothing" >/dev/null
+"${P[@]}" -f supabase/migrations/20270128900000_sp004_mention_recipient_acceptance.sql >/dev/null || fail "20270128900000 does not apply again"
+q "insert into supabase_migrations.schema_migrations values ('20270128900000') on conflict do nothing" >/dev/null
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.

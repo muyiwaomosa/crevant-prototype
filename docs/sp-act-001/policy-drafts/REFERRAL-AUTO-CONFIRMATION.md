@@ -76,6 +76,8 @@ decision register item 4), which is not published. If these changes are publishe
 they join 1.5-interim. If they are published first, they are 1.5-interim and the v1.3 wording becomes 1.6-interim. Leave
 the video bullet out of whichever version is published before PTS-2 reaches member Production.
 
+**Numbering update (December 16, 2026, SP-PRODUCT-004A, founder decision Q1):** 1.5-interim now goes to the 25-creator Clique limit (SP-PRODUCT-004A), and the SP-UX-002 v1.3 wording is renumbered 1.6-interim. These changes take the next free Rewards Rules version when they are published.
+
 ## 5. In-app wording to change when the Rules are published (not changed now)
 
 These repeat the current rule. They change in the same sitting as the publication, not before (the switch stays off

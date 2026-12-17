@@ -11,7 +11,7 @@ Prepared December 9, 2026 from the founder's proposed final decisions of the sam
 | 1 | Final taxonomy changes | [§1](#1-final-taxonomy-changes) |
 | 2 | Recommendation monitoring and suspension rules | [§2](#2-recommendation-monitoring-and-suspension-rules) |
 | 3 | Community Champions ranking rules | [§3](#3-community-champions-ranking-rules) |
-| 4 | Exact Rewards Rules 1.5-interim amendments | [§4](#4-exact-rewards-rules-15-interim-amendments) |
+| 4 | Exact Rewards Rules 1.6-interim amendments | [§4](#4-exact-rewards-rules-16-interim-amendments) |
 | 5 | Exact Member Privacy Notice amendment | [§5](#5-exact-member-privacy-notice-amendment) |
 | 6 | Final integrated prototype | [§6](#6-final-integrated-prototype) |
 | 7 | Revised development and release schedule | [§7](#7-revised-development-and-release-schedule) |
@@ -112,29 +112,31 @@ As decided on December 9. Champions recognizes meaningful contribution, not only
 
 ---
 
-## 4. Exact Rewards Rules 1.5-interim amendments
+## 4. Exact Rewards Rules 1.6-interim amendments
+
+> **Renumbered December 16, 2026 (founder decision Q1, SP-PRODUCT-004A):** SP-PRODUCT-004A publishes Rewards Rules 1.5-interim (the 25-creator Clique limit), so this wording becomes **Rewards Rules 1.6-interim**. Only the version numbers in this section changed. The "Current" text quoted below is 1.4-interim, which it was approved against; before publication these passages are applied to the then current text (1.5-interim, `docs/policies/interim-1.0/REWARDS-RULES.md`).
 
 Against the current approved version, [Rewards Rules 1.4-interim](../../policies/interim-1.0/REWARDS-RULES.md) (effective December 8, 2026). Only these passages change; everything else stays word for word, including point values, Boost, slots, the cooldown, qualified views, referrals, pauses, the fan pool and settlement. My Split keeps its two existing categories, **Recognized** and **Reward-eligible**; nothing new is added to it.
 
-**Not activated by approval.** Approving this text doesn't publish version 1.5-interim or ask anyone to re-accept. That waits for your separate, explicit authorization.
+**Not activated by approval.** Approving this text doesn't publish version 1.6-interim or ask anyone to re-accept. That waits for your separate, explicit authorization.
 
 ### 4.1 Header
 
 | | Text |
 |---|---|
 | Current | Version: 1.4-interim \| Effective date: December 8, 2026 \| Operator: 1000859123 ONTARIO INC. |
-| Proposed | Version: 1.5-interim \| Effective date: [set when you authorize publication] \| Operator: 1000859123 ONTARIO INC. |
+| Proposed | Version: 1.6-interim \| Effective date: [set when you authorize publication] \| Operator: 1000859123 ONTARIO INC. |
 | In plain words | New version number. |
 
-### 4.2 "What changed" summary (replaces "What changed in version 1.4"; the 1.4 summary moves to the archive with the 1.4 text)
+### 4.2 "What changed" summary (replaces "What changed in version 1.5"; the 1.5 summary moves to the archive with the 1.5 text)
 
 Proposed:
 
-> ## What changed in version 1.5
+> ## What changed in version 1.6
 >
 > * **Feedback recognition:** when something you suggested or reported through Help Shape Splitpost is built and released, Splitpost may recognize it with 50 recognition points (section 1A). Recognition points can't be redeemed and don't take part in simulated rewards.
 > * **Community Champions:** an optional ranking you can choose to appear in (section 1B). It has no prizes.
-> * **Nothing else changes.** Point values, Boost, referrals, slots, the cooldown, qualified views, limits and calculations are as in version 1.4. Points you already have stay exactly as they are.
+> * **Nothing else changes.** Point values, Boost, referrals, slots, the cooldown, qualified views, limits and calculations are as in version 1.5. Points you already have stay exactly as they are.
 
 ### 4.3 Section 1, first bullet
 
@@ -201,18 +203,20 @@ In plain words: an opt-in, prize-free ranking with the counting rules from §3. 
 
 ## 5. Exact Member Privacy Notice amendment
 
-Against the current approved version, [Member Privacy Notice 1.3-interim](../../policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md) (effective December 8, 2026). Community Champions is the first place another member can see your points, so the notice must say so. Two small additions for feedback recognition keep the notice accurate about the award record. Not activated by approval: publication of version 1.4-interim and any re-acceptance wait for your explicit authorization.
+> **Renumbered December 16, 2026 (founder decision Q1, SP-PRODUCT-004A):** SP-PRODUCT-004A publishes Member Privacy Notice 1.4-interim (mentions), so this wording becomes **Member Privacy Notice 1.5-interim**. Only the version numbers in this section changed. The "Current" text quoted below is 1.3-interim, which it was approved against; before publication these passages are applied to the then current text (1.4-interim, `docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md`).
+
+Against the current approved version, [Member Privacy Notice 1.3-interim](../../policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md) (effective December 8, 2026). Community Champions is the first place another member can see your points, so the notice must say so. Two small additions for feedback recognition keep the notice accurate about the award record. Not activated by approval: publication of version 1.5-interim and any re-acceptance wait for your explicit authorization.
 
 ### 5.1 Header
 
 | | Text |
 |---|---|
 | Current | Version: 1.3-interim \| Effective date: December 8, 2026 \| … |
-| Proposed | Version: 1.4-interim \| Effective date: [set when you authorize publication] \| … (rest unchanged) |
+| Proposed | Version: 1.5-interim \| Effective date: [set when you authorize publication] \| … (rest unchanged) |
 
-### 5.2 "What changed" summary (replaces "What changed in version 1.3")
+### 5.2 "What changed" summary (replaces "What changed in version 1.4")
 
-> ## What changed in version 1.4
+> ## What changed in version 1.5
 >
 > * **Community Champions:** if you choose to appear in Community Champions, other members see your display name and the points that count toward it. If you don't, nothing changes (section 5).
 > * **Feedback recognition:** if your feedback is recognized with points, we keep a record of the award (sections 2 and 10).
@@ -252,7 +256,7 @@ Against the current approved version, [Member Privacy Notice 1.3-interim](../../
 
 ### 5.9 Section 11, "Changes" (new entry)
 
-> **Version 1.4-interim ([date]):** adds Community Champions (sections 2, 5, 8 and 10) and the record of feedback recognition awards (section 2).
+> **Version 1.5-interim ([date]):** adds Community Champions (sections 2, 5, 8 and 10) and the record of feedback recognition awards (section 2).
 
 **Draft wording approved December 9, 2026**, including the P1 wording in 5.5 and 5.8. Not published or activated; no re-acceptance until separately authorized.
 
@@ -288,7 +292,7 @@ Detail in [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md).
   * support is available.
 * **Not forced into December.** Topics, My Interests and Discover depend on groundwork that finishes about December 23, so they can't be accepted in time; they release on **January 5**. If any December condition fails, everything moves to January 5.
 * **Recommendations** follow after a full baseline week and My Interests, from about January 7. Pilot-size rules are in §2.
-* **Recognition and Champions** wait for your separate authorization to publish Rewards Rules 1.5-interim and Privacy Notice 1.4-interim and to ask for re-acceptance.
+* **Recognition and Champions** wait for your separate authorization to publish Rewards Rules 1.6-interim and Privacy Notice 1.5-interim and to ask for re-acceptance.
 * **Development and Production release stay separately authorized.**
 
 **Approved December 9, 2026**, with the founder's release numbering: Release 1 (December 22, conditional), Release 2 (January 5), Release 3 (from January 7), Release 4 (after separate policy authorization). All dates are conditional targets, not deployment authorizations.
@@ -302,8 +306,8 @@ Detail in [05-IMPLEMENTATION-PLAN.md](05-IMPLEMENTATION-PLAN.md).
 | 1 | Final taxonomy (§1) | **Approved**, baselined; change control for further expansion |
 | 2 | Monitoring and suspension rules (§2) | **Approved in full** |
 | 3 | Champions rules (§3) | **Approved**; both referral types count; **P1 immediate privacy enforcement** added |
-| 4 | Rewards Rules 1.5-interim text (§4) | **Draft wording approved**, with P1; not published |
-| 5 | Privacy Notice 1.4-interim text (§5) | **Draft wording approved**, with P1; not published |
+| 4 | Rewards Rules 1.6-interim text (§4) | **Draft wording approved**, with P1; not published |
+| 5 | Privacy Notice 1.5-interim text (§5) | **Draft wording approved**, with P1; not published |
 | 6 | Final prototype (§6) | **Visually accepted**; mandatory baseline |
 | 7 | Schedule (§7) | **Approved**; dates are conditional targets |
 

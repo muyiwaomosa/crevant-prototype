@@ -5,6 +5,8 @@
   --font-display: 'Archivo Variable', 'Archivo', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   /* The desktop layout (6.2): left rail, 600px column, right context rail. */
+  /* SP-PRODUCT-004 (design_v2 tablet concept): from here a narrow icon rail replaces the floating bar. */
+  --breakpoint-tab: 700px;
   --breakpoint-desk: 900px;
   /* From here the rails take their full width and the column its full 600px. */
   --breakpoint-wide: 1180px;
@@ -96,6 +98,8 @@
   --shadow-card: 0 1px 2px rgb(23 47 112 / 0.06), 0 8px 24px -16px rgb(23 47 112 / 0.25);
   --shadow-sheet: 0 -8px 40px -12px rgb(23 47 112 / 0.28), 0 1px 2px rgb(23 47 112 / 0.08);
   --shadow-nav: 0 10px 30px -18px rgb(23 47 112 / 0.5);
+  /* SP-PRODUCT-004A: the toast's lift (none in the classic look). */
+  --shadow-toast: 0 0 #0000;
 
   --animate-pop: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
   --animate-rise: rise 320ms ease-out;
@@ -109,6 +113,10 @@
   --animate-gain: cp-gain 1600ms ease-out 400ms both;
   /* Publishing refinement: the indeterminate Cobalt line (none with reduced motion: a still, faint line). */
   --animate-publish: publish-travel 1500ms ease-in-out infinite;
+  /* Founder decision (Dec 17): the logo badge while an upload has no measured progress: its ring turns, its halves breathe. */
+  --animate-badge-spin: badge-spin 1400ms linear infinite;
+  --animate-badge-top: badge-top 1400ms ease-in-out infinite;
+  --animate-badge-bottom: badge-bottom 1400ms ease-in-out infinite;
 }
 
 /*
@@ -156,6 +164,67 @@
   --color-sp-pagination: #7188c5;
 }
 
+/*
+ * SP-PRODUCT-004A: the semantic colour tokens (one system for light and dark). Components that draw a surface, its
+ * text or an accent by role use these (bg-surface-card, text-text-secondary, bg-accent ...). Without design_v2 they
+ * are the classic palette above, so nothing changes; designV2.css sets their light values and designV2Dark.css their
+ * dark values, and the classic palette is in turn mapped onto them in dark. Names follow the approved mockup.
+ */
+@theme {
+  --color-surface-page: var(--color-paper);
+  --color-surface-card: var(--color-card);
+  --color-surface-elevated: var(--color-card);
+  /* A panel set into a card (the text panel), and the soft tinted text card: card surface in dark. */
+  --color-surface-inset: var(--color-paper);
+  --color-surface-tint: var(--color-sp-secondary-tint);
+  --color-surface-toast: var(--color-ink-900);
+  /* The toast's text, its seafoam icon and action, and its warning colour (the classic look keeps paper text on ink). */
+  --color-toast-text: var(--color-paper);
+  --color-toast-accent: var(--color-sp-secondary);
+  --color-toast-warn: var(--color-spark-300);
+  /* The toast's secondary text and dismiss control. */
+  --color-toast-muted: var(--color-sp-muted-on-dark);
+  /* A dark chip or popover on a light page (a selected filter, an info bubble): ink in light, elevated navy in dark,
+     always with on-header text. Separate from the toast, which is white in light. */
+  --color-surface-inverse: var(--color-ink-900);
+  /* The inverse chip's edge: its own colour in light, the lifted cobalt edge in dark so a selected chip shows 3:1. */
+  --color-inverse-edge: var(--color-surface-inverse);
+  --color-surface-media: var(--color-ink-900);
+  --color-surface-header: var(--color-brand-600);
+  /* The header's bottom edge: invisible in light (the band's own colour), the slate edge in dark. */
+  --color-header-edge: var(--color-surface-header);
+  --color-text-primary: var(--color-ink-900);
+  --color-text-secondary: var(--color-muted);
+  --color-on-header: var(--color-paper);
+  --color-border: var(--color-hairline);
+  --color-accent: var(--color-brand-600);
+  --color-accent-edge: var(--color-brand-600);
+  /* React to this (founder decision, Dec 16): the filled pill and its hover (a lifted cobalt in dark, designV2Dark.css). */
+  --color-accent-fill: var(--color-accent);
+  --color-accent-fill-hover: var(--color-brand-500);
+  --color-on-accent: #ffffff;
+  --color-accent-2: var(--color-sp-secondary);
+  --color-accent-2-text: var(--color-sp-secondary-text);
+  --color-on-accent-2: var(--color-ink-900);
+  --color-chip-bg: var(--color-sp-secondary-tint);
+  --color-nav-active-bg: var(--color-brand-50);
+  --color-nav-active-fg: var(--color-brand-600);
+  --color-on-media: #ffffff;
+  --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  --color-scrim: rgb(15 23 42 / 0.6);
+}
+
+@keyframes badge-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes badge-top {
+  0%, 100% { transform: translateY(-2.5px); }
+  50% { transform: translateY(0); }
+}
+@keyframes badge-bottom {
+  0%, 100% { transform: translateY(2.5px); }
+  50% { transform: translateY(0); }
+}
 @keyframes publish-travel {
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }

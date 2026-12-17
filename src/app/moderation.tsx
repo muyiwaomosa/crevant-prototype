@@ -24,7 +24,7 @@ import { useAppApi } from './AppApiContext'
 import { When } from './components'
 import { StorageCleanupPanel } from './avatars'
 import { PhotoStoragePanel, ReportPhoto } from './media'
-import { ReportVideo } from './video'
+import { ReportTakePieces, ReportVideo } from './video'
 import { useFeedbackAccess } from './feedback'
 import { useCoverStatus } from './covers'
 import { NavBack } from './navigation'
@@ -417,6 +417,8 @@ export function ModerationReportPage() {
               </p>
               {snap.body && <p className="mt-1 whitespace-pre-wrap break-words text-body text-ink-900">{snap.body}</p>}
               {snap.media_full_path && (snap.media_kind === 'video' ? <ReportVideo reportId={r.id} /> : <ReportPhoto reportId={r.id} />)}
+              {/* SP-PRODUCT-004 (20270128400000): a sequenced take's pieces, kept with the report. */}
+              {Array.isArray((r.snapshot as Record<string, unknown> | null)?.segments) && <ReportTakePieces reportId={r.id} />}
             </>
           ) : (
             <dl className="mt-1 grid gap-1 text-body text-ink-900">

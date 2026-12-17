@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
@@ -10,21 +10,32 @@ import { Message } from '../public/auth/AuthUi'
 import { relativeTime } from '../lib/time'
 import { AppApiError, LIMITS, messageFor, newRequestId, type FollowSource, type MemberSummary, type Post, type ResurfacedPost } from './api'
 import { useAppApi, useMaybeAppApi } from './AppApiContext'
-import { cacheKeyOf, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
+import { cacheKeyOf, forgetPostLists, readLoadCache, writeLoadCache, type LoadCacheOptions } from './loadCache'
 import { useTrackView } from './ViewTracker'
 import { LoyaltyCardLine, usePostReading } from './loyaltyReading'
 import { ReportButton } from './moderation'
+import { ConfirmSheet } from './confirm'
+import { ReplaceSheet, isCliqueFull } from './cliqueLimit'
+import { forgetPublished } from './recentPosts'
 import { PictureAvatar } from './avatars'
 import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
+import { ConversationSheet } from './conversationSheet'
+import { useConversationsOn } from './conversations'
 import { PostViewsButton } from './postInsights'
 import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
-import { PostReactionLines } from './reactions'
+import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
+import { ReactToThis } from './reactionChooser'
+import { useDesignV2On } from './designV2'
+import { formatTextPost } from './textPostFormat'
+import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
+import { MentionSuggestions, activeMention, insertMention } from './mentionSuggest'
+import { useFeaturesState } from './onboarding'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -248,6 +259,7 @@ export function PostItem({ size = 'full', ...props }: PostItemProps) {
  */
 function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, onFollowed }: Omit<PostItemProps, 'size'>) {
   const api = useAppApi()
+  const toast = useToast()
   const layout = usePostLayout()
   const tags = usePostTopics(post.id, layout)
   // Counts as viewed once at least half of it has been on screen for 2 seconds (views.ts).
@@ -266,15 +278,34 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const [comments, setComments] = useState(post.commentCount)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const ownMenuButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [body, setBody] = useState(post.body)
-  const [commentsOpen, toggleComments] = useInlineComments(post.id)
+  const [commentsOpen, toggleComments, closeComments] = useInlineComments(post.id)
   const commentsId = useId()
   useEffect(() => setBody(post.body), [post.body])
   useEffect(() => setComments(post.commentCount), [post.commentCount])
   // The official welcome post shows the visual "How Splitpost works" (officialWelcome.tsx).
   const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
+  // SP-PRODUCT-004 Phase 2 (design_v2): a photo post in a list is drawn edge to edge, its byline and caption over it.
+  const v2 = useDesignV2On()
+  const reactionsOn = useReactionsOn()
+  const reaction = usePostReaction(post.id)
+  // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
+  const conversationsOn = useConversationsOn()
+  const commentSheet = v2 && conversationsOn && linkToPost
+  const commentsView = commentSheet ? (
+    <ConversationSheet post={post} count={comments} onClose={closeComments} onCount={setComments} />
+  ) : (
+    <InlineComments post={post} id={commentsId} onCount={setComments} />
+  )
+  // Minimalist feed (founder direction, Dec 16): with design_v2 a post in a list is drawn flat on the page ground, its
+  // photo or video presented as on Production (byline, media, caption, topics, actions), separated by a fine divider.
+  const flat = v2 && linkToPost
+  // A text post keeps the editorial treatment only where its creator styled it (creator_styling); otherwise it reads
+  // as plain text at body size.
+  const styleCandidate = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
   // Follow the server's values when they change (a refreshed feed), but never
   // on mount: the first state already holds them, and a like tapped before the
   // card's effects have run must not be undone by them.
@@ -304,18 +335,15 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     }
   }
 
+  // SP-PRODUCT-004: confirmed in ConfirmSheet, which keeps itself open with the reason if this throws.
   async function remove() {
-    setBusy(true)
-    setError(null)
-    try {
-      await api.deletePost(post.id)
-      // The database has queued the photo's files; this only asks the server to delete them now.
-      if (post.media) void api.requestPhotoCleanup().catch(() => undefined)
-      onDeleted?.(post.id)
-    } catch (e) {
-      setError(e)
-      setBusy(false)
-    }
+    await api.deletePost(post.id)
+    // The database has queued the photo's files; this only asks the server to delete them now.
+    if (post.media) void api.requestPhotoCleanup().catch(() => undefined)
+    forgetPostLists()
+    forgetPublished(post.id)
+    onDeleted?.(post.id)
+    toast({ tone: 'success', title: 'Post deleted' })
   }
 
   const resurfaced = post as Partial<ResurfacedPost>
@@ -324,9 +352,205 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const sharer = reposters?.[0] ?? resurfaced.sharedBy ?? post.repostedBy ?? null
   const ownMenu = post.isMine && !!onDeleted
 
+  const repostLine =
+    sharer &&
+    (reposters ? (
+      <SharedBy by={sharer} second={reposters[1]} others={Math.max(post.reposterCount ?? 0, reposters.length) - 1} />
+    ) : (
+      <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
+    ))
+  const menus = (placement: 'above' | 'below') => (
+    <>
+      {!post.isMine && (
+        <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement={placement}>
+          {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
+          <ReportButton target="post" targetId={post.id} name={post.author.displayName} className="h-10 w-full justify-start rounded-input" />
+        </OverflowMenu>
+      )}
+      {ownMenu && (
+        <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement={placement} closeOnSelect buttonRef={ownMenuButton}>
+          <EditMenuItem post={post} onEdit={() => setEditing(true)} />
+          <button type="button" onClick={() => setConfirming(true)} className={menuItemClass}>
+            <Trash2 className="size-4" aria-hidden="true" /> Delete post
+          </button>
+        </OverflowMenu>
+      )}
+    </>
+  )
+  const deleteSheet = (
+    <ConfirmSheet
+      open={confirming}
+      title="Delete post?"
+      description="This will permanently remove your post from Splitpost. This action cannot be undone."
+      confirmLabel="Delete post"
+      busyLabel="Deleting…"
+      onConfirm={remove}
+      onClose={() => setConfirming(false)}
+      returnFocus={ownMenuButton}
+      testId="delete-post"
+    />
+  )
+  const likeButton = (
+    <button
+      type="button"
+      onClick={toggleLike}
+      disabled={busy}
+      aria-pressed={liked}
+      title={liked ? 'Unlike' : 'Like'}
+      className={clsx(actionClass, liked && 'text-danger')}
+      data-testid="like-action"
+    >
+      <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+      <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
+      {likes > 0 && (
+        <>
+          <span className="tabular-nums">{likes}</span>
+          <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
+        </>
+      )}
+    </button>
+  )
+  const commentButton = (
+    <button
+      type="button"
+      onClick={toggleComments}
+      aria-expanded={commentsOpen}
+      aria-haspopup={commentSheet ? 'dialog' : undefined}
+      aria-controls={commentsOpen && !commentSheet ? commentsId : undefined}
+      title="Comment"
+      className={clsx(actionClass, commentsOpen && 'text-brand-600')}
+      data-testid="comment-toggle"
+    >
+      <MessageSquare className="size-5" aria-hidden="true" />
+      {comments > 0 ? (
+        <>
+          <span className="tabular-nums">{comments}</span>
+          <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
+        </>
+      ) : (
+        <span className="sr-only">Comment</span>
+      )}
+    </button>
+  )
+
+  // React to this where reactions are on, the server allows one here, and the post is not your own (Repost is one tap: Dec 17).
+  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
+  // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
+  const creatorStyle = usePostStyle(post.id, body, styleCandidate)
+  const editorial = styleCandidate && creatorStyle !== null
+  // React to this (founder decision, Dec 16): its own full-width cobalt pill directly beneath the action row, the same
+  // on text, photo and video posts, on those terms. Since Dec 17 it is the only way in: the repost menu is gone.
+  // 004B: with take_v2 on, the same pill opens the reaction chooser; off, it is the link to today's reaction screen.
+  const reactAction = takeAllowed && (
+    <ReactToThis postId={post.id} authorName={post.author.displayName} media={post.media} className={clsx(reactToThisClass(), 'mb-1 mt-2')} />
+  )
+
+  if (editorial) {
+    const f = formatTextPost(body)
+    const soft = f.kind !== 'statement'
+    const cs = creatorStyle
+    // Text in a segment, with the creator's emphasis when they chose some.
+    const words = (text: string, from = 0) =>
+      cs && cs.marks.length > 0 ? <StyledText text={text} offset={charOffset(body, text, from)} marks={cs.marks} /> : <LinkedText text={text} />
+    const headlineAt = f.kind === 'headline' ? body.indexOf(f.headline) + f.headline.length : 0
+    return (
+      <div
+        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-surface-tint' : 'bg-card')}
+        data-testid="post-editorial"
+        data-format={f.kind}
+        data-surface={cs ? cs.background : undefined}
+        data-align={cs ? cs.align : undefined}
+      >
+        {!cs && f.kind === 'headline' && (
+          <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-10 size-44 rounded-full bg-sp-secondary/25" />
+        )}
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
+          {repostLine}
+          {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+          <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+            <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'none'} />
+            <div className="min-w-0">
+              <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-subhead font-extrabold leading-tight text-sp-ink [&>a]:font-extrabold">
+                <MemberLink member={post.author} />
+                {post.authorInMyClique && (
+                  <Chip tone="clique" className="h-5 px-1.5">
+                    Clique
+                  </Chip>
+                )}
+              </p>
+              <p className="truncate text-meta leading-normal text-sp-muted">
+                {profilePath(post.author) && (
+                  <>
+                    <MemberUsername member={post.author} /> ·{' '}
+                  </>
+                )}
+                <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+                  <When iso={post.createdAt} />
+                </Link>
+                <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
+              </p>
+            </div>
+            {menus('below')}
+          </header>
+          <div className={clsx('mt-4', cs?.align === 'center' && 'text-center')} data-testid="post-caption">
+            {/* A seafoam accent, decoration only. */}
+            <span aria-hidden="true" className={clsx('mb-3 flex items-center gap-2', cs?.align === 'center' && 'justify-center')}>
+              {f.kind === 'statement' && <span className="size-4 rounded-full bg-[linear-gradient(90deg,var(--color-sp-secondary)_50%,var(--color-sp-secondary-text)_50%)]" />}
+              <span className="h-1 w-14 rounded-full bg-sp-secondary" />
+            </span>
+            {f.kind === 'statement' && (
+              <p
+                className={clsx(
+                  'whitespace-pre-wrap break-words font-display font-extrabold leading-[1.08] tracking-[-0.025em] text-pretty text-sp-ink',
+                  f.size === 'xl' ? 'text-display' : 'text-title-lg',
+                )}
+              >
+                {words(f.text)}
+              </p>
+            )}
+            {f.kind === 'headline' && (
+              <>
+                <p className="whitespace-pre-wrap break-words font-display text-display font-extrabold leading-[1.05] tracking-[-0.03em] text-pretty text-brand-600">
+                  {words(f.headline)}
+                </p>
+                <p className="mt-3 whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
+                  {words(f.rest, headlineAt)}
+                </p>
+              </>
+            )}
+            {f.kind === 'reading' && (
+              <p className="whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
+                {words(f.text)}
+              </p>
+            )}
+          </div>
+          {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
+          <footer className="-mx-2 mt-3 flex items-center gap-0.5" data-testid="post-actions">
+            {likeButton}
+            {commentButton}
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
+          </footer>
+          {reactAction}
+          <LoyaltyCardLine post={post} />
+          <PostReactionLines post={post} />
+          {error !== null && (
+            <div className="mt-2">
+              <ErrorNote error={error} />
+            </div>
+          )}
+          {commentsOpen && commentsView}
+          {deleteSheet}
+          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+        </article>
+      </div>
+    )
+  }
+
   return (
-    <Card className="px-4 pb-1.5 pt-3.5">
-      <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post">
+    <PostFrame flat={flat}>
+      <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id}>
         {sharer &&
           (reposters ? (
             <SharedBy by={sharer} second={reposters[1]} others={Math.max(post.reposterCount ?? 0, reposters.length) - 1} />
@@ -370,7 +594,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </OverflowMenu>
           )}
           {ownMenu && (
-            <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement="below" closeOnSelect>
+            <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement="below" closeOnSelect buttonRef={ownMenuButton}>
               <EditMenuItem post={post} onEdit={() => setEditing(true)} />
               <button type="button" onClick={() => setConfirming(true)} className={menuItemClass}>
                 <Trash2 className="size-4" aria-hidden="true" /> Delete post
@@ -404,9 +628,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               </>
             ) : (
               !editing && (
-                <div className="mt-3 flex flex-col gap-3 rounded-media border border-card-edge bg-paper px-3.5 pb-3 pt-3.5" data-testid="post-text-panel">
+                <div
+                  className={clsx('flex flex-col gap-3', flat ? 'mt-2' : 'mt-3 rounded-media border border-card-edge bg-surface-inset px-3.5 pb-3 pt-3.5')}
+                  data-testid="post-text-panel"
+                >
                   {body !== '' && (
-                    <p className="whitespace-pre-wrap break-words text-subhead leading-normal text-pretty text-sp-ink" data-testid="post-caption">
+                    <p className={clsx('whitespace-pre-wrap break-words leading-normal text-pretty text-sp-ink', flat ? 'text-body leading-[1.55]' : 'text-subhead')} data-testid="post-caption">
                       <LinkedText text={body} />
                     </p>
                   )}
@@ -440,19 +667,18 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         <LoyaltyCardLine post={post} />
         {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
         <PostReactionLines post={post} />
-        {confirming && (
-          <div role="group" aria-label="Delete this post?" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-media bg-danger-tint px-3.5 py-2.5">
-            <span className="text-meta font-semibold text-ink-900">Delete this post? This can't be undone.</span>
-            <span className="flex gap-2">
-              <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={buttonClass('secondary', 'sm')}>
-                Keep
-              </button>
-              <button type="button" onClick={remove} disabled={busy} className={buttonClass('danger', 'sm')}>
-                Delete
-              </button>
-            </span>
-          </div>
-        )}
+        {/* SP-PRODUCT-004: the confirmation opens in view (sheet or centred dialog), however long the post. */}
+        <ConfirmSheet
+          open={confirming}
+          title="Delete post?"
+          description="This will permanently remove your post from Splitpost. This action cannot be undone."
+          confirmLabel="Delete post"
+          busyLabel="Deleting…"
+          onConfirm={remove}
+          onClose={() => setConfirming(false)}
+          returnFocus={ownMenuButton}
+          testId="delete-post"
+        />
         <footer className="-mx-2 mt-2 flex items-center gap-0.5" data-testid="post-actions">
           {/* Like: unchanged in behaviour (it earns nothing). Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
           <button
@@ -478,7 +704,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               type="button"
               onClick={toggleComments}
               aria-expanded={commentsOpen}
-              aria-controls={commentsOpen ? commentsId : undefined}
+              aria-haspopup={commentSheet ? 'dialog' : undefined}
+              aria-controls={commentsOpen && !commentSheet ? commentsId : undefined}
               title="Comment"
               className={clsx(actionClass, commentsOpen && 'text-brand-600')}
               data-testid="comment-toggle"
@@ -508,15 +735,40 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
           {!layout && <PostViewsButton post={post} />}
         </footer>
+        {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
+        {reactAction}
         {error !== null && (
           <div className="mt-2">
             <ErrorNote error={error} />
           </div>
         )}
-        {linkToPost && commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
+        {linkToPost && commentsOpen && commentsView}
       </article>
-    </Card>
+    </PostFrame>
   )
+}
+
+/**
+ * A post's frame: the card (no design_v2, or a post's own page), or with design_v2 in a list nothing but the page
+ * ground and a fine divider below it, so nothing sits in a card within a card.
+ */
+function PostFrame({ flat, children }: { flat: boolean; children: ReactNode }) {
+  if (!flat) return <Card className="px-4 pb-1.5 pt-3.5">{children}</Card>
+  return (
+    <div className="border-b border-hairline px-3 pb-2 pt-3" data-testid="post-flat">
+      {children}
+    </div>
+  )
+}
+
+/**
+ * React to this (founder decision, Dec 16): a full-width, fully rounded cobalt pill with white bold text and a plus,
+ * 44px tall. The fill is --color-accent-fill (the official cobalt in light; a lifted cobalt in dark, designV2Dark.css,
+ * so the pill keeps 3:1 against the navy page and white text keeps 4.5:1), with the accent edge and a focus ring in
+ * the accent edge colour (cobalt in light, #5a7dcb in dark).
+ */
+export function reactToThisClass(): string {
+  return 'flex h-11 w-full items-center justify-center gap-2 rounded-full border border-accent-edge bg-accent-fill text-subhead font-bold text-on-accent transition-colors hover:bg-accent-fill-hover focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
 }
 
 /**
@@ -631,10 +883,13 @@ export function OverflowMenu({
   className,
   placement = 'above',
   closeOnSelect = false,
+  buttonRef,
 }: {
   label: string
   children: React.ReactNode
   className?: string
+  /** The menu's own button, for a confirmation opened from the menu to return focus to (SP-PRODUCT-004). */
+  buttonRef?: React.RefObject<HTMLButtonElement | null>
   /** above: opens upward (a footer); below: opens downward (beside a byline). */
   placement?: 'above' | 'below'
   /** Close after choosing an item (items that only change the page; not ones that open their own dialog). */
@@ -659,6 +914,7 @@ export function OverflowMenu({
   return (
     <div ref={ref} className={clsx('relative', className)}>
       <button
+        ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-label={label}
@@ -671,7 +927,7 @@ export function OverflowMenu({
         <div
           onClick={closeOnSelect ? (e) => void ((e.target as HTMLElement).closest('button') && setOpen(false)) : undefined}
           className={clsx(
-            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-card p-1.5 text-left shadow-sheet ring-1 ring-hairline motion-safe:animate-fade',
+            'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-surface-elevated p-1.5 text-left shadow-sheet ring-1 ring-border motion-safe:animate-fade',
             placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
           )}
         >
@@ -720,6 +976,21 @@ export function TextComposer({
   const [error, setError] = useState<unknown>(null)
   const length = [...text.trim()].length
   const over = length > max
+  // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, while the switch is on.
+  const mentionsOn = useFeaturesState()?.mentions === true
+  const box = useRef<HTMLTextAreaElement>(null)
+  const [caret, setCaret] = useState<number | null>(null)
+  const typing = mentionsOn && !busy ? activeMention(text, caret ?? text.length) : null
+  function chooseMention(username: string) {
+    const next = insertMention(text, caret ?? text.length, username)
+    if (!next) return
+    setText(next.text)
+    setCaret(next.caret)
+    requestAnimationFrame(() => {
+      box.current?.focus()
+      box.current?.setSelectionRange?.(next.caret, next.caret)
+    })
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -746,9 +1017,14 @@ export function TextComposer({
         {label}
       </label>
       <textarea
+        ref={box}
         id={id}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          setCaret(e.target.selectionStart)
+        }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         rows={rows}
         placeholder={placeholder}
         autoFocus={autoFocus}
@@ -759,6 +1035,7 @@ export function TextComposer({
             : 'resize-y rounded-2xl border border-ink-200 px-4 py-3 text-body leading-relaxed',
         )}
       />
+      {typing !== null && <MentionSuggestions query={typing} onChoose={chooseMention} />}
       <div className={clsx('flex items-center justify-between', variant === 'inline' ? 'gap-2' : 'gap-3')}>
         {counter ? (
           <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')} aria-live="polite">
@@ -825,6 +1102,8 @@ export function RelationshipButtons({
   const [busy, setBusy] = useState(false)
   // A second tap while a request is still running is ignored, even in the same instant.
   const inFlight = useRef(false)
+  // SP-PRODUCT-004: removing someone from the Clique is confirmed in view.
+  const [confirmClique, setConfirmClique] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [justFollowed, setJustFollowed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -857,6 +1136,8 @@ export function RelationshipButtons({
     }
   }
 
+  // SP-PRODUCT-004: a full Clique (the database's clique_full) opens the replacement sheet instead of an error.
+  const [replacing, setReplacing] = useState(false)
   const addToClique = (className: string) => official ? null : (
     <button
       type="button"
@@ -864,7 +1145,12 @@ export function RelationshipButtons({
       onClick={() =>
         run(
           async () => {
-            await api.cliqueAdd(member.id)
+            try {
+              await api.cliqueAdd(member.id)
+            } catch (e) {
+              if (isCliqueFull(e)) setReplacing(true)
+              throw e
+            }
             // Server-confirmed goal progress, when the goals are on; otherwise the plain confirmation below.
             void progressed('clique_creators', 'Added to your Clique')
           },
@@ -879,6 +1165,37 @@ export function RelationshipButtons({
   )
   const prompt = justFollowed && state.followedByMe && !state.inMyClique && !compact && !official
 
+  const removeSheet = (
+    <ConfirmSheet
+      open={confirmClique}
+      title={`Remove ${name} from your Clique?`}
+      description={`You'll still follow ${name}. You can add them back at any time.`}
+      confirmLabel="Remove from Clique"
+      busyLabel="Removing…"
+      onConfirm={() => run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)}
+      onClose={() => setConfirmClique(false)}
+      testId="remove-clique"
+    />
+  )
+  const replaceSheet = replacing ? (
+    <ReplaceSheet
+      adding={member}
+      onClose={() => setReplacing(false)}
+      onReplaced={async (out, from) => {
+        setError(null)
+        setState({ followedByMe: true, inMyClique: true })
+        setNotice(
+          `Added to your Clique in place of ${out.displayName}, who you still follow.` +
+            (from ? ` ${name} can start earning Connection Points when your next Clique slot opens on ${from}.` : ''),
+        )
+        try {
+          await onChange({ followedByMe: true, inMyClique: true })
+        } catch {
+          // The replacement succeeded; a failed refresh shouldn't undo what is shown.
+        }
+      }}
+    />
+  ) : null
   if (compact)
     return (
       <div className="shrink-0 text-right">
@@ -904,23 +1221,27 @@ export function RelationshipButtons({
           <button
             type="button"
             disabled={busy}
-            onClick={() => run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)}
+            onClick={() => setConfirmClique(true)}
             className={clsx(buttonClass('secondary', 'sm'), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
           >
             <Check className="h-4 w-4" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
           </button>
         ) : (
-          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'))
+          addToClique(clsx(buttonClass('secondary', 'sm'), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'))
         )}
         <p className="sr-only" aria-live="polite" data-testid="relationship-notice">
           {notice}
         </p>
         {error !== null && <p className="mt-1 max-w-40 text-caption text-danger">{messageFor(error)}</p>}
+        {removeSheet}
+        {replaceSheet}
       </div>
     )
 
   return (
     <div className="space-y-2">
+      {removeSheet}
+      {replaceSheet}
       <div className="flex flex-wrap items-center gap-2">
         {state.followedByMe ? (
           <button
@@ -946,9 +1267,7 @@ export function RelationshipButtons({
             <button
               type="button"
               disabled={busy}
-              onClick={() =>
-                run(() => api.cliqueRemove(member.id), { followedByMe: true, inMyClique: false }, `Removed from your Clique. You still follow ${name}.`)
-              }
+              onClick={() => setConfirmClique(true)}
               className={clsx(buttonClass('secondary', size), 'bg-spark-100 text-spark-700 ring-sp-accent hover:bg-spark-200')}
             >
               <Check className="h-4 w-4" aria-hidden="true" /> In your Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
@@ -958,8 +1277,8 @@ export function RelationshipButtons({
             !prompt &&
             addToClique(
               cliqueTone === 'seafoam'
-                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-brand-600 hover:bg-sp-secondary hover:brightness-95')
-                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-ink-900 ring-0 hover:bg-sp-accent'),
+                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-accent hover:bg-sp-secondary hover:brightness-95')
+                : clsx(buttonClass('secondary', size), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'),
             )
           ))}
         {busy && (
@@ -1036,17 +1355,23 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: Lo
   )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(load, deps)
+  // Only the newest request may answer: when the inputs change while an earlier request is still out (Home asks once
+  // before the switches are known and again after), a slower earlier answer must never replace the newer one.
+  const latest = useRef(0)
   const reload = useCallback(async () => {
     const k = keyRef.current
+    const ticket = ++latest.current
     try {
       const d = await run()
+      if (ticket !== latest.current) return
       setState(d)
       setError(null)
       if (k) writeLoadCache(scope, k, d)
     } catch (e) {
+      if (ticket !== latest.current) return
       setError(e)
     } finally {
-      setLoading(false)
+      if (ticket === latest.current) setLoading(false)
     }
   }, [run, scope])
   useEffect(() => {

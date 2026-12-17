@@ -1,0 +1,163 @@
+/*
+ * SP-PRODUCT-004A dark mode: one semantic token system (approved mockups, "One colour system for SplitPost, dark and
+ * light"), replacing the first night set's ad hoc remaps.
+ *
+ * Only while design_v2 is on and the root carries data-theme="dark" (theme.ts: the device's setting unless the
+ * member chose Light or Dark in Settings, Appearance). Only colours change.
+ *
+ * 1. The semantic tokens (index.css names them, designV2.css holds their light values) get their dark values here.
+ *    Light and dark differ only in these values.
+ * 2. The classic palette the screens are drawn with (paper, card, ink, brand, spark, sp-*) is mapped onto the
+ *    semantic tokens by role, so every screen follows them: page and card surfaces, elevated navy for tints, fills,
+ *    sheets and notices, soft white and muted silver for text, slate for edges. In dark there is no cream, pale blue,
+ *    lavender or dark green surface anywhere, and cobalt is never used as text (it fails on navy): cobalt text reads
+ *    soft white. React to this and Create keep a 1px lifted cobalt edge (--color-accent-edge) for 3:1.
+ *
+ * designV2Dark.test.tsx resolves every pair below and checks WCAG 2.2 AA.
+ */
+:root[data-design='v2'][data-theme='dark'] {
+  color-scheme: dark;
+
+  /* 1. Semantic tokens: dark values. */
+  --color-surface-page: #0b1220;
+  --color-surface-card: #141e33;
+  --color-surface-elevated: #1e2b45;
+  --color-surface-inset: #141e33;
+  --color-surface-tint: #141e33;
+  --color-surface-toast: #1e2b45;
+  --color-toast-text: #f5f7fc;
+  --color-toast-accent: #a8d9cf;
+  --color-toast-warn: #f5c56b;
+  --color-toast-muted: #aebbd0;
+  --color-surface-inverse: #1e2b45;
+  --color-inverse-edge: #5a7dcb;
+  --color-surface-media: #0f172a;
+  --color-surface-header: #141e33;
+  --color-header-edge: #293750;
+  --color-text-primary: #f5f7fc;
+  --color-text-secondary: #aebbd0;
+  --color-on-header: #f5f7fc;
+  --color-border: #293750;
+  --color-accent: #2447a6;
+  --color-accent-edge: #5a7dcb;
+  /* React to this (Dec 16): a lifted cobalt fill, 3.5:1 against the page (#0b1220) and 3.1:1 against cards (#141e33),
+     with white text at 5.35:1; on hover #4a6dc9 (white 4.86:1). The official #2447a6 is 2.25:1 on the page. */
+  --color-accent-fill: #4166c4;
+  --color-accent-fill-hover: #4a6dc9;
+  --color-on-accent: #ffffff;
+  --color-accent-2: #a8d9cf;
+  --color-accent-2-text: #a8d9cf;
+  --color-on-accent-2: #0f172a;
+  --color-chip-bg: #1e2b45;
+  --color-nav-active-bg: #1e2b45;
+  --color-nav-active-fg: #f5f7fc;
+  --color-on-media: #ffffff;
+  --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  --color-scrim: rgb(15 23 42 / 0.6);
+  /* Input and control edges: 3:1 against cards and elevated surfaces. */
+  --color-field-edge: #6b7a96;
+
+  /* 2. The classic palette, by role. */
+  --color-paper: var(--color-surface-page);
+  --color-card: var(--color-surface-card);
+
+  /* Ink: 50 and 100 are fills and hovers (elevated navy, then the slate edge), 200 and 300 edges, 400 to 600
+     secondary text, 700 to 900 primary text. */
+  --color-ink-50: var(--color-surface-elevated);
+  --color-ink-100: var(--color-border);
+  --color-ink-200: var(--color-border);
+  --color-ink-300: var(--color-field-edge);
+  --color-ink-400: var(--color-text-secondary);
+  --color-ink-500: var(--color-text-secondary);
+  --color-ink-600: var(--color-text-secondary);
+  --color-ink-700: var(--color-text-primary);
+  --color-ink-800: var(--color-text-primary);
+  --color-ink-900: var(--color-text-primary);
+
+  /* Cobalt: the pale tints (50 to 200) become elevated navy and the slate edge; 300 and 400 are the lifted edge
+     (focus rings keep 3:1 on every surface); 500 to 900 stay the official cobalt scale for fills. */
+  --color-brand-50: var(--color-nav-active-bg);
+  --color-brand-100: var(--color-border);
+  --color-brand-200: var(--color-border);
+  --color-brand-300: var(--color-accent-edge);
+  --color-brand-400: var(--color-accent-edge);
+  --color-brand-500: #3156b5;
+  --color-brand-600: var(--color-accent);
+  --color-brand-700: #1d3a8a;
+  --color-brand-800: #172f70;
+  --color-brand-900: #12255a;
+
+  --color-hairline: var(--color-border);
+  --color-card-edge: var(--color-border);
+  --color-muted: var(--color-text-secondary);
+
+  /* Apricot and status tints behind text: elevated navy (the text and icons carry the colour). */
+  --color-spark-50: var(--color-surface-elevated);
+  --color-spark-100: var(--color-surface-elevated);
+  --color-spark-200: var(--color-border);
+  --color-success-tint: var(--color-surface-elevated);
+  --color-warning-tint: var(--color-surface-elevated);
+  --color-danger-tint: var(--color-surface-elevated);
+
+  --color-sp-primary: var(--color-accent);
+  --color-sp-primary-raised: #3156b5;
+  --color-sp-link: var(--color-text-primary);
+  --color-sp-secondary: var(--color-accent-2);
+  --color-sp-secondary-tint: var(--color-chip-bg);
+  --color-sp-secondary-text: var(--color-accent-2-text);
+  --color-sp-secondary-on-dark: var(--color-accent-2);
+  --color-sp-identity-ink: var(--color-text-primary);
+  --color-sp-identity-muted: var(--color-text-secondary);
+  --color-sp-topic-chip: var(--color-surface-elevated);
+  --color-sp-ink: var(--color-text-primary);
+  --color-sp-muted: var(--color-text-secondary);
+  /* Muted text on cobalt fills (6.7:1). */
+  --color-sp-muted-on-dark: #e2e8f0;
+
+  --shadow-card: none;
+  --shadow-nav: 0 12px 32px -14px rgb(0 0 0 / 0.7);
+  --shadow-sheet: 0 -8px 40px -12px rgb(0 0 0 / 0.75);
+  --shadow-toast: inset 0 0 0 1px var(--color-border), 0 12px 32px -10px rgb(0 0 0 / 0.75);
+  --sp2-shadow-raised: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* The page ground (sp-bg is also text on cobalt, so it is not remapped as a token). */
+:root[data-design='v2'][data-theme='dark'] body,
+:root[data-design='v2'][data-theme='dark'] .bg-sp-bg {
+  background-color: var(--color-surface-page);
+}
+
+/* White surfaces are cards; white text, and "paper" or "sp-bg" text on cobalt, stays light. */
+:root[data-design='v2'][data-theme='dark'] .bg-white {
+  background-color: var(--color-surface-card);
+}
+:root[data-design='v2'][data-theme='dark'] .text-paper,
+:root[data-design='v2'][data-theme='dark'] .text-sp-bg {
+  color: var(--color-on-header);
+}
+
+/* Cobalt as text reads soft white on navy (cobalt itself is 2:1 there). */
+:root[data-design='v2'][data-theme='dark'] :is(.text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800, .text-brand-900) {
+  color: var(--color-text-primary);
+}
+
+/* Apricot as text: progress and highlights (9.4:1 on elevated navy). */
+:root[data-design='v2'][data-theme='dark'] :is(.text-spark-500, .text-spark-600, .text-spark-700) {
+  color: #ffc98a;
+}
+
+/* Status text (the same tokens fill solid badges, which keep white type). */
+:root[data-design='v2'][data-theme='dark'] .text-success {
+  color: #5fd39b;
+}
+:root[data-design='v2'][data-theme='dark'] .text-warning {
+  color: #f5c56b;
+}
+:root[data-design='v2'][data-theme='dark'] .text-danger {
+  color: #ff8a80;
+}
+
+/* Creator styling: emphasised words read in seafoam (cobalt fails on navy). */
+:root[data-design='v2'][data-theme='dark'] {
+  --sp-emphasis: var(--color-accent-2-text);
+}

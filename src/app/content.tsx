@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, PenLine, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
-import { Card, Sheet, buttonClass, isInSheet, useToast } from '../components/ui'
+import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
+import { Card, Sheet, buttonClass, useToast } from '../components/ui'
+import { ConfirmSheet } from './confirm'
 import { Message } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -28,9 +29,6 @@ import { useConnection } from './connection'
 import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
 import { topicIcon } from './topicIcons'
-import { takePath, usePostReaction, useReactionsOn } from './reactions'
-
-const menuItemClass = 'flex h-10 w-full items-center gap-2 rounded-input px-3 text-left text-sm font-semibold text-ink-800 hover:bg-ink-100'
 
 /**
  * Content (IP-4a, 20261202000000): post topics, saves, reposts and editing.
@@ -896,25 +894,22 @@ export function RepostButton({ post }: { post: Post }) {
   )
   const toggleRef = useRef(toggle)
   toggleRef.current = toggle
-  // SP-PRODUCT-003 Package C: while adding takes is on and allowed here, the button opens Repost and Add your take.
-  const reactionsOn = useReactionsOn()
-  const reaction = usePostReaction(post.id)
-  const [menu, setMenu] = useState(false)
-  const menuRef = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    if (!menu) return
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      // A sheet opened from the menu is drawn in its own layer: a tap or Escape there is the sheet's, not an outside one.
-      if (isInSheet(e.target)) return
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [menu])
+  // React to this is its own button beneath the action row (founder decision, Dec 17): Repost is always one tap.
+  // SP-PRODUCT-004: removing a repost is confirmed in view; reposting (and Undo in its toast) stays one tap.
+  const [confirmUnrepost, setConfirmUnrepost] = useState(false)
+  const request = (to: boolean) => (to ? void toggle(true) : setConfirmUnrepost(true))
+  const unrepostSheet = (
+    <ConfirmSheet
+      open={confirmUnrepost}
+      title="Remove your repost?"
+      description={`It will no longer appear for your followers. ${post.author.displayName}'s post isn't affected.`}
+      confirmLabel="Remove repost"
+      busyLabel="Removing…"
+      onConfirm={() => toggle(false)}
+      onClose={() => setConfirmUnrepost(false)}
+      testId="remove-repost"
+    />
+  )
   if (!available) return null
   if (post.isMine)
     return (
@@ -924,64 +919,13 @@ export function RepostButton({ post }: { post: Post }) {
         <span className="sr-only">{count > 0 ? `${count} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
       </span>
     )
-  const withTake = reactionsOn && reaction?.takeAllowed === true
-  if (withTake)
-    return (
-      <span ref={menuRef} className="relative">
-        <button
-          type="button"
-          disabled={busy || !meta}
-          aria-haspopup="menu"
-          aria-expanded={menu}
-          onClick={() => setMenu((m) => !m)}
-          title="Repost or add your take"
-          className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
-          data-testid="repost-action"
-          data-state={reposted ? 'reposted' : 'not-reposted'}
-        >
-          <PointsFloat target={{ postId: post.id, action: 'repost' }} />
-          <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
-          <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
-          {count > 0 && (
-            <>
-              <span className="tabular-nums">{count}</span>
-              <span className="sr-only">{count === 1 ? ' repost' : ' reposts'}</span>
-            </>
-          )}
-        </button>
-        {menu && (
-          <span role="menu" className="absolute bottom-full left-0 z-20 mb-1 flex min-w-48 flex-col rounded-media bg-card p-1.5 shadow-sheet ring-1 ring-hairline" data-testid="repost-menu">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenu(false)
-                void toggle(!reposted)
-              }}
-              className={menuItemClass}
-              data-testid="repost-menu-repost"
-            >
-              <Repeat2 className="size-4" aria-hidden="true" /> {reposted ? 'Undo repost' : 'Repost'}
-            </button>
-            <Link to={takePath(post.id)} role="menuitem" onClick={() => setMenu(false)} className={menuItemClass} data-testid="repost-menu-take">
-              <PenLine className="size-4" aria-hidden="true" /> Add your take
-            </Link>
-          </span>
-        )}
-        {error !== null && (
-          <span className="sr-only" role="alert">
-            {messageFor(error)}
-          </span>
-        )}
-      </span>
-    )
   return (
     <>
       <button
         type="button"
         disabled={busy || !meta}
         aria-pressed={reposted}
-        onClick={() => void toggle(!reposted)}
+        onClick={() => request(!reposted)}
         title={reposted ? 'Reposted (tap to undo)' : 'Repost to your followers'}
         className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
         data-testid="repost-action"
@@ -998,6 +942,7 @@ export function RepostButton({ post }: { post: Post }) {
           </>
         )}
       </button>
+      {unrepostSheet}
       {error !== null && (
         <span className="sr-only" role="alert">
           {messageFor(error)}

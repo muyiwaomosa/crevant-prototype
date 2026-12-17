@@ -1,0 +1,175 @@
+import { useEffect, useState } from 'react'
+import clsx from 'clsx'
+import { Link, useLocation } from 'react-router-dom'
+import { MessageSquareQuote, Repeat2 } from 'lucide-react'
+import { buttonClass } from '../components/ui'
+import { cursorOf, type Post, type PostCursor } from './api'
+import { ErrorNote } from './components'
+import { PhotoThumb } from './media'
+import { VideoThumb } from './video'
+import { usePostReaction } from './reactions'
+
+/**
+ * SP-PRODUCT-004 v1.1 (profile_grid): a profile's Posts or Reposts as a grid of tiles, the same list as the cards
+ * (same posts, same order, same paging on time then id, same visibility). Each tile is one link that opens the post:
+ * a photo, a video's poster with its length, or the start of a text post; a take and a repost carry a small mark.
+ * Three columns on phones, two when the member uses large text, four on wider screens. Opening a post and coming Back
+ * returns to the same place: the window's position is kept per history entry (ScrollRestoration) and the pages loaded
+ * with "Show older" are kept here for that entry.
+ */
+export function ProfileGrid({
+  posts,
+  loadOlder,
+  listKey,
+  reposts,
+  sharer,
+}: {
+  posts: Post[]
+  loadOlder: (before: PostCursor) => Promise<Post[]>
+  /** Names the list (member and tab), so a kept page set is only ever restored to the same list. */
+  listKey: string
+  /** The Reposts tab: each tile is marked as a repost. */
+  reposts?: boolean
+  /** Whose reposts these are, when not your own. */
+  sharer?: string
+}) {
+  const { key: entry } = useLocation()
+  const keep = `${entry}:${listKey}`
+  const [older, setOlder] = useState<Post[]>(() => kept.get(keep)?.older ?? [])
+  const [done, setDone] = useState(() => kept.get(keep)?.done ?? posts.length < PAGE)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const seen = new Set<string>()
+  const all = [...posts, ...older].filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+  const large = useLargeText()
+
+  // A new first page (a refresh, another member) starts the grid again, unless it is the one this entry kept.
+  useEffect(() => {
+    const k = kept.get(keep)
+    if (k && k.first === posts[0]?.id) return
+    setOlder([])
+    setDone(posts.length < PAGE)
+  }, [posts, keep])
+  useEffect(() => {
+    if (older.length > 0 || done) remember(keep, { older, done, first: posts[0]?.id })
+  }, [keep, older, done, posts])
+
+  async function more() {
+    const last = all[all.length - 1]
+    if (!last || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const next = await loadOlder(cursorOf(last))
+      setOlder((o) => [...o, ...next])
+      if (next.length < PAGE) setDone(true)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div data-testid="profile-grid" data-columns={large ? 2 : undefined}>
+      <ul className={clsx('grid gap-1', large ? 'grid-cols-2' : 'grid-cols-3 sm:grid-cols-4')} aria-label={reposts ? 'Reposts' : 'Posts'}>
+        {all.map((p) => (
+          <li key={p.id}>
+            <Tile post={p} repost={reposts} sharer={sharer} />
+          </li>
+        ))}
+      </ul>
+      {error !== null && <ErrorNote error={error} />}
+      {!done && all.length > 0 && (
+        <div className="flex justify-center pt-3">
+          <button type="button" onClick={more} disabled={busy} className={buttonClass('secondary')} data-testid="profile-grid-more">
+            {busy ? 'Loading…' : reposts ? 'Show older reposts' : 'Show older posts'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const PAGE = 20
+
+function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?: string }) {
+  const info = usePostReaction(post.id)
+  const take = !!info?.reaction
+  const kind = post.media?.kind
+  const label = tileLabel(post, { take, repost, sharer })
+  return (
+    <Link
+      to={`/app/post/${post.id}`}
+      aria-label={label}
+      className="relative block aspect-square overflow-hidden rounded-media bg-ink-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+      data-testid="grid-tile"
+      data-kind={kind ?? 'text'}
+      data-post-id={post.id}
+    >
+      {kind === 'photo' && <PhotoThumb post={post} />}
+      {kind === 'video' && <VideoThumb post={post} />}
+      {!kind && (
+        <span className="absolute inset-0 rounded-media bg-card p-2 ring-1 ring-inset ring-hairline" aria-hidden="true">
+          <span className="line-clamp-5 whitespace-pre-line break-words text-caption leading-snug text-sp-ink" data-testid="grid-tile-text">
+            {post.body}
+          </span>
+        </span>
+      )}
+      {(take || repost) && (
+        <span className="absolute right-1.5 top-1.5 flex gap-1" aria-hidden="true">
+          {take && (
+            <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-take">
+              <MessageSquareQuote className="size-3.5" />
+            </span>
+          )}
+          {repost && (
+            <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-repost">
+              <Repeat2 className="size-3.5" />
+            </span>
+          )}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+/** What a tile says to a screen reader: what it is, whose, and the start of its words. */
+export function tileLabel(post: Post, { take, repost, sharer }: { take?: boolean; repost?: boolean; sharer?: string }): string {
+  const kind = post.media?.kind === 'photo' ? 'Photo' : post.media?.kind === 'video' ? 'Video' : 'Post'
+  const what = take ? `Reaction by ${post.author.displayName}` : `${kind} by ${post.author.displayName}`
+  const words = post.body.trim().replace(/\s+/g, ' ')
+  const excerpt = words.length > 80 ? `${words.slice(0, 79)}…` : words
+  const head = repost ? `${sharer ?? 'You'} reposted. ${what}` : what
+  return excerpt ? `${head}: ${excerpt}` : head
+}
+
+// The pages a grid loaded, per history entry and list, so Back returns to the same tiles (the window's own position
+// is restored by ScrollRestoration). Bounded: the oldest entries go first.
+type Kept = { older: Post[]; done: boolean; first: string | undefined }
+const kept = new Map<string, Kept>()
+function remember(key: string, value: Kept) {
+  kept.delete(key)
+  kept.set(key, value)
+  while (kept.size > 20) kept.delete(kept.keys().next().value as string)
+}
+/** Test hook: forgets every kept grid. */
+export function forgetKeptGrids() {
+  kept.clear()
+}
+
+/** Large text: the root font is 20px or more (the browser's text size setting), so tiles get two columns. */
+function useLargeText(): boolean {
+  const read = () => {
+    if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') return false
+    const px = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    return Number.isFinite(px) && px >= 20
+  }
+  const [large, setLarge] = useState(read)
+  useEffect(() => {
+    const onResize = () => setLarge(read())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return large
+}

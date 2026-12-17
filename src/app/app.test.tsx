@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { clearLoadCache } from './loadCache'
+import { recentPublished, rememberPublished } from './recentPosts'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -86,7 +88,11 @@ import {
   type FinishJoiningOutcome,
   type JoiningStatus,
   type RegistrationOutcome,
+  LIMITS,
+  type EarningRules,
+  type TakePiece,
 } from './api'
+import { replaceDisclosure } from './cliqueLimit'
 import { MemberArea, joiningCode } from './MemberArea'
 import { PostItem } from './components'
 import MemberRoutes from './MemberRoutes'
@@ -2377,6 +2383,28 @@ describe('pilot membership (20261122000000): signed in is not enough', () => {
     expect(window.localStorage.getItem('splitpost.welcome-screens.me')).toBeNull()
   })
 
+  it('Help, Contact support (SP-PRODUCT-004, design_v2): opens the existing feedback form, promises no reply time; absent without design_v2 or without the form', async () => {
+    const f = fakeApi()
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true })
+    renderApp('/app/help', f.api)
+    const card = await screen.findByTestId('help-contact-support')
+    expect(within(card).getByRole('heading', { name: 'Still stuck?' })).toBeTruthy()
+    expect(within(card).getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe('/app/feedback')
+    expect(card.textContent).not.toMatch(/hours|reply within|every message|a person reads/i)
+    cleanup()
+    renderApp('/app/help', fakeApi().api)
+    await screen.findByTestId('help-welcome')
+    expect(screen.queryByTestId('help-contact-support')).toBeNull()
+    cleanup()
+    const none = fakeApi('me', { feedback: 'absent' })
+    const nf = none.api.features.bind(none.api)
+    none.api.features = async () => ({ ...(await nf())!, designV2: true })
+    renderApp('/app/help', none.api)
+    await screen.findByTestId('help-welcome')
+    expect(screen.queryByTestId('help-contact-support')).toBeNull()
+  })
+
   it('the welcome can be replayed from Help & getting started and Your account, without changing the record', async () => {
     const f = fakeApi()
     f.ux.milestones = { welcomeCompletedAt: '2026-11-01T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
@@ -3081,6 +3109,9 @@ describe('Clique confirmation (the suggestion card fix)', () => {
     f.clique.add(f.key('me', 'c1'))
     renderApp('/app/u/creator_1', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'In your Clique (Creator 1, tap to remove)' }))
+    // SP-PRODUCT-004: confirmed in view first.
+    expect(await screen.findByRole('dialog', { name: 'Remove Creator 1 from your Clique?' })).toBeTruthy()
+    fireEvent.click(screen.getByTestId('remove-clique-confirm'))
     expect((await screen.findByTestId('relationship-notice')).textContent).toBe('Removed from your Clique. You still follow Creator 1.')
     fireEvent.click(screen.getByRole('button', { name: 'Following (Creator 1, tap to unfollow)' }))
     expect((await screen.findByTestId('relationship-notice')).textContent).toBe('You unfollowed Creator 1.')
@@ -3335,6 +3366,889 @@ describe('feed and posting', () => {
     expect(screen.getAllByTestId('post')).toHaveLength(1)
   })
 
+  it('SP-PRODUCT-004: a new post appears on Home straight after publishing, once, and is still there after a refresh', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi()
+    const view = renderApp('/app/new', api)
+    await screen.findByLabelText('Write a post')
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Fresh from Create' } })
+    fireEvent.submit(screen.getByLabelText('Write a post').closest('form')!)
+    // Home opens with the post in it: no manual refresh, no second copy.
+    await screen.findByRole('button', { name: 'View post' })
+    await waitFor(() => expect(screen.getAllByText('Fresh from Create')).toHaveLength(1))
+    expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
+    // A refresh (a new members area in the same tab) still shows it once.
+    // A browser refresh keeps sessionStorage and runs no React cleanup; unmounting here runs the sign-out cleanup
+    // (clearSessionCaches), so keep what the tab would keep and the in-memory lists are gone, as after a refresh.
+    const tab = Object.fromEntries(Object.keys(window.sessionStorage).map((k) => [k, window.sessionStorage.getItem(k)!]))
+    view.unmount()
+    for (const [k, v] of Object.entries(tab)) window.sessionStorage.setItem(k, v)
+    clearLoadCache()
+    renderApp('/app', api)
+    await waitFor(() => expect(screen.getAllByText('Fresh from Create')).toHaveLength(1))
+    window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 (founder decision Dec 14): Camera opens the live camera (rear for a post, front for a take) and never a file picker; Library alone opens existing media', async () => {
+    window.sessionStorage.clear()
+    const track = { stop: vi.fn() }
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }))
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [] }, configurable: true })
+    HTMLMediaElement.prototype.play = vi.fn(async () => undefined) as unknown as HTMLMediaElement['play']
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, liveCamera: true })
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      renderApp('/app/new', api)
+      await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      expect(screen.queryByTestId('camera-input')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
+      // The device permission prompt is asked for inside the tap itself, before anything renders.
+      expect(getUserMedia).toHaveBeenCalledTimes(1)
+      expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      const cam = await screen.findByTestId('live-camera')
+      expect(cam.dataset.facing).toBe('environment')
+      await waitFor(() => expect(screen.getByTestId('live-camera').querySelector('video')?.hidden).toBe(false))
+      expect(getUserMedia).toHaveBeenCalledTimes(1)
+      expect(picks).not.toHaveBeenCalled()
+      // Library is the explicit way to existing media: it closes the camera and opens the picker.
+      fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+      expect(picks).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('live-camera')).toBeNull()
+      expect(track.stop).toHaveBeenCalled()
+      cleanup()
+      // Add Your Take: the same camera, front first.
+      const id = seedPost('c1', 'The original thought')
+      renderApp(`/app/new?take=${id}`, api)
+      await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      const before = getUserMedia.mock.calls.length
+      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
+      expect(getUserMedia).toHaveBeenCalledTimes(before + 1)
+      expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
+      await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
+      expect(picks).toHaveBeenCalledTimes(1)
+    } finally {
+      picks.mockRestore()
+      Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+    }
+  })
+
+  it('SP-PRODUCT-004 (composer_v2 on): the simplified composer publishes through the same path, with Camera, Library, @ and Publish in one bar', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, liveCamera: true })
+    const created = vi.spyOn(api, 'createPost')
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
+    expect(text.getAttribute('placeholder')).toBe('What would you like to share?')
+    expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'Create post' })).toBeTruthy()
+    const bar = within(screen.getByTestId('composer-toolbar'))
+    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera: take a photo or record a video', 'Library: upload a photo or video', 'Mention someone', 'Topic: add a topic'])
+    // Post sits at the top right (founder decision, Dec 17).
+    const head = within(screen.getByTestId('composer-bar'))
+    expect((head.getByRole('button', { name: 'Post' }) as HTMLButtonElement).disabled).toBe(true)
+    // The counter stays out of the way until it matters.
+    expect(screen.queryByTestId('composer-count')).toBeNull()
+    // @ at the cursor, with a space before it when it would join a word.
+    fireEvent.change(text, { target: { value: 'Thanks' } })
+    text.setSelectionRange(6, 6)
+    fireEvent.click(bar.getByRole('button', { name: 'Mention someone' }))
+    expect(text.value).toBe('Thanks @')
+    fireEvent.change(text, { target: { value: 'Simplified and published' } })
+    fireEvent.click(head.getByRole('button', { name: 'Post' }))
+    await screen.findByRole('button', { name: 'View post' })
+    expect(created).toHaveBeenCalledTimes(1)
+    expect(created.mock.calls[0][0]).toBe('Simplified and published')
+    await waitFor(() => expect(screen.getAllByText('Simplified and published')).toHaveLength(1))
+    window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 B1 (mentions on): typing @ offers people, connected first, and choosing one writes their handle; off, nothing is asked', async () => {
+    const { api } = fakeApi()
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, mentions: true })
+    const suggest = vi.fn(async (q: string) =>
+      [
+        { id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true },
+        { id: 'u-mike', username: 'mike_r', displayName: 'Mike R', connected: false },
+      ].filter((m) => m.username.startsWith(q)),
+    )
+    api.mentionSuggestions = suggest
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const text = () => screen.getByLabelText('Write a post') as HTMLTextAreaElement
+    fireEvent.change(text(), { target: { value: 'Lunch with @mi', selectionStart: 14, selectionEnd: 14 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    expect(within(list).getAllByTestId('mention-suggestion').map((b) => b.textContent)).toEqual(['MCMia Chen@mia', 'MRMike R@mike_r'])
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(text().value).toBe('Lunch with @mia ')
+    // An email address is not a mention, so nothing is offered for it.
+    suggest.mockClear()
+    fireEvent.change(text(), { target: { value: 'mail me at x@mi', selectionStart: 15, selectionEnd: 15 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    cleanup()
+    // Off: the composer never asks.
+    api.features = async () => ({ ...(await features())!, composerV2: true, mentions: false })
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    fireEvent.change(text(), { target: { value: 'Hi @mi', selectionStart: 6, selectionEnd: 6 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, the same Share reaction wording', async () => {
+    const { api, seedPost } = fakeApi()
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true })
+    renderApp(`/app/new?take=${id}`, api)
+    const hero = await screen.findByTestId('take-original-hero')
+    expect(hero.textContent).toContain('Original by')
+    expect(hero.textContent).toContain('The original thought')
+    expect(screen.queryByTestId('reaction-original')).toBeNull()
+    expect(screen.getByTestId('take-yours-heading').textContent).toBe('Your reaction')
+    expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
+    cleanup()
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: false })
+    renderApp(`/app/new?take=${id}`, api)
+    expect(await screen.findByTestId('reaction-original')).toBeTruthy()
+    expect(screen.queryByTestId('take-original-hero')).toBeNull()
+    expect(screen.queryByTestId('take-yours-heading')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004B (take_v2 off): no chooser; React to this stays the link and ?how= leaves the reaction screen exactly as today', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    // Every other 004 switch on: only take_v2 decides.
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: false, takeCapture: true, liveCamera: true, takeSequencing: true })
+    renderApp('/app', api)
+    const react = await screen.findByRole('link', { name: 'React to this' })
+    expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
+    expect(screen.queryByTestId('reaction-chooser')).toBeNull()
+    cleanup()
+    for (const how of ['record', 'upload', 'write']) {
+      renderApp(`/app/new?take=${id}&how=${how}`, api)
+      expect(await screen.findByTestId('reaction-original')).toBeTruthy()
+      expect(screen.queryByTestId('reaction-flow')).toBeNull()
+      expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  it('SP-PRODUCT-004B (take_v2 on): React to this opens the camera straight away, Record selected; Write shares a reaction and says "Reaction shared"', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    const create = vi.fn(async () => 'take-9')
+    api.createReaction = create
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeCapture: true, liveCamera: true })
+    // A camera and a recorder (restored below).
+    const track = { stop: vi.fn() }
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track, track] })), enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    try {
+      renderApp('/app', api)
+      const react = await screen.findByRole('button', { name: /^React to this, / })
+      expect(react.className).toContain('w-full')
+      fireEvent.click(react)
+      // One tap: no sheet in between, straight into the record screen.
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('record')
+      expect(screen.queryByTestId('reaction-chooser')).toBeNull()
+      const modes = await screen.findByTestId('reaction-modes')
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload', 'Write'])
+      expect(within(modes).getByRole('button', { name: 'Record' }).getAttribute('aria-current')).toBe('true')
+      fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
+      fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'Love the crumb' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
+      await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), null))
+      expect(await screen.findByText('Reaction shared')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'View your reaction' })).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
+  })
+
+  it('SP-PRODUCT-004B (take_v2 on, recording switches off): React to this opens on Upload with no Record option, and ?how=record falls back to the take_v2 reaction screen', async () => {
+    const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+    follows.add(key('me', 'c1'))
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    for (const off of [{ takeCapture: false, liveCamera: true }, { takeCapture: true, liveCamera: false }]) {
+      api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, ...off })
+      renderApp('/app', api)
+      fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+      const modes = screen.getByTestId('reaction-modes')
+      expect(within(modes).queryByRole('button', { name: 'Record' })).toBeNull()
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+      cleanup()
+      renderApp(`/app/new?take=${id}&how=record`, api)
+      expect(await screen.findByTestId('take-yours-heading')).toBeTruthy()
+      expect(screen.queryByTestId('reaction-flow')).toBeNull()
+      expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('SP-PRODUCT-004A: where reactions are available, a post shows a full-width React to this below its action row, and the switch reads Reactions (React to this)', async () => {
+    for (const designV2 of [false, true]) {
+      const f = fakeApi('me')
+      f.follows.add(f.key('me', 'c1'))
+      const id = f.seedPost('c1', 'The original thought')
+      const features = f.api.features.bind(f.api)
+      f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, designV2 })
+      f.api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      renderApp('/app', f.api)
+      // (With design_v2 on, a text post is redrawn once the switches are read, so the card is found from the action.)
+      const react = await screen.findByRole('link', { name: 'React to this' })
+      const article = react.closest('[data-testid="post"]') as HTMLElement
+      expect(article.getAttribute('data-variant')).toBeNull()
+      const card = within(article)
+      expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
+      expect(react.className).toContain('w-full')
+      // Its own action, separate from Like, Comment, Repost and Share.
+      const row = card.getByTestId('post-actions')
+      expect(row.contains(react)).toBe(false)
+      expect(within(row).queryByRole('link', { name: 'React to this' })).toBeNull()
+      expect(within(row).getByTestId('like-action')).toBeTruthy()
+      expect(within(row).getByTestId('repost-action')).toBeTruthy()
+      expect(row.compareDocumentPosition(react) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      cleanup()
+      clearLoadCache()
+    }
+    const f = fakeApi('me', { founder: true })
+    f.onb.switches.push({ feature: 'reactions', enabled: false, updatedAt: '2026-12-01T00:00:00Z' })
+    renderApp('/app/control', f.api)
+    const sw = await screen.findByTestId('switches-panel')
+    expect(within(sw).getByText('Reactions (React to this): Off')).toBeTruthy()
+    expect(within(sw).getByRole('button', { name: 'Turn reactions (react to this) on' })).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record photo and Record video; never on a plain post, nor with the switch off', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, liveCamera: true })
+    renderApp(`/app/new?take=${id}`, api)
+    expect(await screen.findByTestId('capture-open-photo')).toBeTruthy()
+    expect(screen.getByTestId('capture-open-video')).toBeTruthy()
+    cleanup()
+    renderApp('/app/new', api)
+    await screen.findByLabelText('Write a post')
+    expect(screen.queryByTestId('take-capture')).toBeNull()
+    cleanup()
+    api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: false })
+    renderApp(`/app/new?take=${id}`, api)
+    await screen.findByTestId('reaction-original')
+    expect(screen.queryByTestId('take-capture')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B camera switches: with live_camera off, and separately with take_capture off, no entry point asks for the camera; Library, Upload and Write stay, React to this opening straight into the first available way', async () => {
+    window.sessionStorage.clear()
+    const track = { stop: vi.fn() }
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [track, track] }))
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
+      follows.add(key('me', 'c1'))
+      const id = seedPost('c1', 'The original thought')
+      const features = api.features.bind(api)
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      api.createSequencedReaction = vi.fn(async () => 'take-1')
+      for (const off of [{ liveCamera: false, takeCapture: true }, { liveCamera: true, takeCapture: false }]) {
+        // Every other 004 switch on.
+        api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, ...off })
+        // React to this on a card: straight into Upload (no Record offered), Write one tap away.
+        renderApp('/app', api)
+        fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+        const modes = screen.getByTestId('reaction-modes')
+        expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+        fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
+        expect(screen.getByLabelText('Your reaction')).toBeTruthy()
+        cleanup()
+        // The repost button is one tap: React to this is never in a menu there (founder decision, Dec 17).
+        renderApp('/app', api)
+        const repost = () => document.querySelector(`[data-post-id="${id}"] [data-testid="repost-action"]`) as HTMLButtonElement | null
+        await waitFor(() => expect(repost()!.disabled).toBe(false))
+        expect(repost()!.getAttribute('aria-haspopup')).toBeNull()
+        expect(screen.queryByTestId('repost-menu')).toBeNull()
+        cleanup()
+        // A typed ?how=record: no recorder, the take screen with Library instead.
+        renderApp(`/app/new?take=${id}&how=record`, api)
+        await screen.findByTestId('take-yours-heading')
+        expect(screen.queryByTestId('reaction-recorder')).toBeNull()
+        cleanup()
+        // The 004A take screen: no take capture; Library stays.
+        renderApp(`/app/new?take=${id}`, api)
+        await screen.findByTestId('take-yours-heading')
+        await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+        expect(screen.queryByTestId('take-capture')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+        expect(picks).toHaveBeenCalled()
+        cleanup()
+        picks.mockClear()
+        if (off.liveCamera === false) {
+          // Create: no Camera at all; Library opens existing media. (With only take_capture off, Create's Camera is
+          // live_camera's to decide, so it is not part of this case.)
+          renderApp('/app/new', api)
+          await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+          expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
+          fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+          expect(picks).toHaveBeenCalled()
+          cleanup()
+          picks.mockClear()
+        }
+        expect(getUserMedia).not.toHaveBeenCalled()
+      }
+    } finally {
+      picks.mockRestore()
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
+  })
+
+  it('SP-PRODUCT-004 (live_camera off or absent): no Camera button and no recording anywhere; Library still opens existing media', async () => {
+    window.sessionStorage.clear()
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+      const id = seedPost('c1', 'The original thought')
+      const features = api.features.bind(api)
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      api.createSequencedReaction = vi.fn(async () => 'take-1')
+      for (const liveCamera of [false, undefined]) {
+        api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, takeV2: true, takeSequencing: true, liveCamera })
+        renderApp('/app/new', api)
+        await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+        expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+        expect(picks).toHaveBeenCalled()
+        cleanup()
+        // The take screen: no recording, even with take_capture on; Library stays.
+        renderApp(`/app/new?take=${id}`, api)
+        await screen.findByTestId('take-kind-quick')
+        await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+        expect(screen.queryByTestId('take-capture')).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
+        expect(screen.getByRole('button', { name: 'Library: upload a photo or video' })).toBeTruthy()
+        // A sequenced take: clips from files and lines of text, no recording.
+        fireEvent.click(screen.getByTestId('take-kind-sequence'))
+        await screen.findByTestId('sequence-editor')
+        expect(screen.queryByTestId('take-capture')).toBeNull()
+        expect(screen.getByTestId('seq-write-before')).toBeTruthy()
+        cleanup()
+        picks.mockClear()
+      }
+    } finally {
+      picks.mockRestore()
+    }
+  })
+
+  it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take is built from pieces, edited, previewed and published in one step; off, the take screen is as before', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true })
+    const publish = vi.fn(async () => 'take-1')
+    api.createSequencedReaction = publish
+    renderApp(`/app/new?take=${id}`, api)
+    // A quick take stays the default; the sequence is one tap away.
+    expect((await screen.findByTestId('take-kind-quick')).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByTestId('take-kind-sequence'))
+    expect(await screen.findByTestId('sequence-editor')).toBeTruthy()
+    // A text original: pauses and picture in picture need a video.
+    expect((screen.getByTestId('seq-mode-interactive') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('seq-mode-alongside') as HTMLButtonElement).disabled).toBe(true)
+    const write = (placement: string, text: string) => {
+      fireEvent.click(screen.getByTestId(`seq-write-${placement}`))
+      fireEvent.change(screen.getByTestId('seq-writing-text'), { target: { value: text } })
+      fireEvent.click(screen.getByTestId('seq-writing-save'))
+    }
+    // Before and after.
+    fireEvent.click(screen.getByTestId('seq-mode-both'))
+    write('before', 'First')
+    write('after', 'Last')
+    write('before', 'Second intro')
+    const texts = () => screen.getAllByTestId('seq-piece-text').map((e) => e.textContent)
+    expect(texts()).toEqual(['First', 'Second intro', 'Last'])
+    // Move the second intro first, edit the other, then delete the moved one.
+    fireEvent.click(within(screen.getAllByTestId('seq-piece')[1]).getByTestId('seq-piece-up'))
+    expect(texts()).toEqual(['Second intro', 'First', 'Last'])
+    fireEvent.click(within(screen.getAllByTestId('seq-piece')[1]).getByTestId('seq-piece-edit'))
+    fireEvent.change(screen.getByTestId('seq-writing-text'), { target: { value: 'First words' } })
+    fireEvent.click(screen.getByTestId('seq-writing-save'))
+    fireEvent.click(within(screen.getAllByTestId('seq-piece')[0]).getByTestId('seq-piece-delete'))
+    expect(texts()).toEqual(['First words', 'Last'])
+    // The whole take, as viewers will see it.
+    fireEvent.click(screen.getByTestId('seq-preview-open'))
+    expect(within(screen.getByTestId('seq-preview')).getByTestId('sequence-player').dataset.step).toBe('before')
+    // Publish needs words about the take, then sends the pieces in playback order in one call.
+    expect((screen.getByTestId('seq-publish') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
+    fireEvent.click(screen.getByTestId('seq-publish'))
+    await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
+    const [original, body, requestId, pieces] = publish.mock.calls[0] as unknown as [string, string, string, unknown]
+    expect([original, body, typeof requestId]).toEqual([id, 'My sequenced take', 'string'])
+    expect(pieces).toEqual([{ placement: 'before', text: 'First words' }, { placement: 'after', text: 'Last' }])
+    cleanup()
+    // Off: no choice of kind, the usual composer.
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: false })
+    renderApp(`/app/new?take=${id}`, api)
+    await screen.findByTestId('take-yours-heading')
+    expect(screen.queryByTestId('take-kind')).toBeNull()
+    expect(screen.queryByTestId('sequence-editor')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction shows the original as the main picture and the reaction in a corner before Play, and plays them in sync; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'My take on it')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    let pieces: TakePiece[] = [
+      { position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 },
+      { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
+    ]
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+    const links = vi.fn(async () => ({ [`${takeId}:1`]: { src: 'https://x.test/1.mp4', poster: 'https://x.test/1.jpg' }, [`${takeId}:2`]: { src: 'https://x.test/2.mp4', poster: null } }))
+    f.api.takeClipLinks = links
+    const videoLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: `https://x.test/${i}.jpg` }])))
+    f.api.videoLinks = videoLinks
+    // Preview impressions alone earn nothing: no viewing session, no report, no played view of the original.
+    const session = vi.fn(async () => null)
+    const report = vi.fn(async () => null)
+    f.api.videoSessionStart = session
+    f.api.videoSessionReport = report
+    const viewed = vi.spyOn(f.api, 'markViewed')
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => undefined)
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('recorded-reaction')
+    expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
+    expect(screen.getByTestId('reaction-attribution')).toBeTruthy()
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+    // Founder decision (Dec 16): both show in the feed before anyone presses Play. The links are signed when the
+    // reaction is shown (as an ordinary video post's are), and nothing plays.
+    const player = within(card).getByTestId('reaction-player')
+    expect(player.dataset.state).toBe('ready')
+    expect(player.dataset.primary).toBe('original')
+    expect(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ })).toBeTruthy()
+    await waitFor(() => expect(links).toHaveBeenCalledWith([takeId]))
+    await waitFor(() => expect(within(player).getByTestId('reaction-original-video').getAttribute('src')).toBe(`https://x.test/${originalId}.mp4`))
+    const orig = within(player).getByTestId('reaction-original-video')
+    expect(within(player).getByTestId('reaction-original').dataset.position).toBe('main')
+    expect(orig.getAttribute('poster')).toBe(`https://x.test/${originalId}.jpg`)
+    expect(orig.getAttribute('preload')).toBe('none')
+    expect(orig.className).toContain('object-contain')
+    await waitFor(() => expect(within(player).getAllByTestId('reaction-clip').map((v) => v.getAttribute('src'))).toEqual(['https://x.test/1.mp4', 'https://x.test/2.mp4']))
+    expect(within(player).getByTestId('reaction-own').dataset.position).toBe('small')
+    expect(within(player).getAllByTestId('reaction-clip')[0].getAttribute('poster')).toBe('https://x.test/1.jpg')
+    expect(within(player).getByTestId('reaction-original-credit').textContent).toBe('Original · Priya')
+    expect(playSpy.mock.contexts.filter((el) => player.contains(el as Node))).toEqual([])
+    // Playing it opens no session either (nothing inside a reaction earns), and never marks the original viewed.
+    fireEvent.click(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
+    expect(player.dataset.state).toBe('playing')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(session).not.toHaveBeenCalled()
+    expect(report).not.toHaveBeenCalled()
+    expect(viewed.mock.calls.filter(([ids, basis]) => basis === 'played' || ids.includes(originalId))).toEqual([])
+    expect(playSpy.mock.contexts.filter((el) => player.contains(el as Node)).length).toBeGreaterThan(0)
+    playSpy.mockRestore()
+    pauseSpy.mockRestore()
+    viewed.mockRestore()
+    cleanup()
+    clearLoadCache()
+    // Question 6: a reaction from the earlier editor (an intro first) keeps the earlier player.
+    pieces = [
+      { position: 1, placement: 'before', atMs: null, text: null, clip: true, durationMs: 3000 },
+      { position: 2, placement: 'alongside', atMs: 2000, text: null, clip: true, durationMs: 3000 },
+    ]
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    // take_v2 off: the earlier player for every sequenced reaction.
+    pieces = [{ position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 }]
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: false })
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004B: a written reaction shown at a moment of a video plays in the synced player (the original, the words over it at their moment); other text sequences and take_v2 off keep the earlier player', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'Look at the dimples here!')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    // As the Write screen stores it: one text piece alongside the original at 0:12 (app_create_sequenced_reaction).
+    let pieces: TakePiece[] = [{ position: 1, placement: 'alongside', atMs: 12000, text: 'Look at the dimples here!', clip: false, durationMs: null }]
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+    const clipLinks = vi.fn(async () => ({}))
+    f.api.takeClipLinks = clipLinks
+    const videoLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: null }])))
+    f.api.videoLinks = videoLinks
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('written-reaction')
+    expect(screen.getByTestId('watch-original').textContent).toBe("Watch Priya's original")
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+    expect(screen.queryByTestId('recorded-reaction')).toBeNull()
+    // The original is the picture from the start (its link signed when shown, as an ordinary video post's is); there
+    // are no clips to sign, and nothing plays until Play.
+    const player = within(card).getByTestId('written-reaction-player')
+    expect(player.dataset.state).toBe('ready')
+    await waitFor(() => expect(videoLinks.mock.calls.flat(2)).toContain(originalId))
+    await waitFor(() => expect(within(player).getByTestId('written-reaction-original').getAttribute('src')).toBe(`https://x.test/${originalId}.mp4`))
+    fireEvent.click(within(card).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
+    expect(player.dataset.state).toBe('playing')
+    expect(player.dataset.atMs).toBe('12000')
+    expect(within(player).getByTestId('written-reaction-frame').className).toContain('ring-sp-secondary')
+    expect(clipLinks).not.toHaveBeenCalled()
+    // In sync: the words show when the original itself reaches 0:12.
+    const video = within(player).getByTestId('written-reaction-original') as HTMLVideoElement
+    let t = 0
+    Object.defineProperty(video, 'currentTime', { get: () => t, set: (v: number) => (t = v), configurable: true })
+    expect(within(player).queryByTestId('written-reaction-words')).toBeNull()
+    t = 12.4
+    fireEvent.timeUpdate(video)
+    expect(within(player).getByTestId('written-reaction-words').textContent).toContain('Look at the dimples here!')
+    cleanup()
+    clearLoadCache()
+    // Several text pieces (the earlier editor) keep the earlier player.
+    pieces = [
+      { position: 1, placement: 'alongside', atMs: 12000, text: 'One', clip: false, durationMs: null },
+      { position: 2, placement: 'after', atMs: null, text: 'Two', clip: false, durationMs: null },
+    ]
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('written-reaction')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    // take_v2 off: the earlier player.
+    pieces = [{ position: 1, placement: 'alongside', atMs: 12000, text: 'Look at the dimples here!', clip: false, durationMs: null }]
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: false })
+    renderApp('/app', f.api)
+    expect(await screen.findByTestId('sequenced-take')).toBeTruthy()
+    expect(screen.queryByTestId('written-reaction')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 3.3 (take_sequencing on): a sequenced take in the feed offers Play reaction, signs its clips only when played, and plays as one sequence; off, it is an ordinary take', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'My take on it')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: null } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: [
+      { position: 1, placement: 'before', atMs: null, text: null, clip: true, durationMs: 3000 },
+      { position: 2, placement: 'after', atMs: null, text: 'That is my take.', clip: false, durationMs: null },
+    ] } : {})
+    const links = vi.fn(async () => ({ [`${takeId}:1`]: { src: 'https://x.test/clip.mp4', poster: null } }))
+    f.api.takeClipLinks = links
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('sequenced-take')
+    expect(card.textContent).toContain('2 parts')
+    expect(links).not.toHaveBeenCalled()
+    fireEvent.click(within(card).getByTestId('sequenced-take-play'))
+    await waitFor(() => expect(links).toHaveBeenCalledWith([takeId]))
+    const player = await screen.findByTestId('sequence-player')
+    expect(player.dataset.step).toBe('before')
+    expect(within(player).getByTestId('sequence-piece-clip').getAttribute('src')).toBe('https://x.test/clip.mp4')
+    cleanup()
+    clearLoadCache()
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: false })
+    renderApp('/app', f.api)
+    await screen.findByTestId('reaction-original')
+    expect(screen.queryByTestId('sequenced-take')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 2.7 (creator_styling on): a text post shows its creator\'s background, alignment and chosen emphasis; anything invalid, or the switch off, shows it as before', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Start over, quietly.')
+    const features = f.api.features.bind(f.api)
+    let stored: unknown = { v: 1, background: 'midnight', align: 'center', marks: [{ start: 0, end: 5, kind: 'bold' }, { start: 12, end: 19, kind: 'cobalt' }] }
+    const asked: string[][] = []
+    f.api.postStyles = async (ids: string[]) => {
+      asked.push(ids)
+      return Object.fromEntries(ids.filter((i) => i === id).map((i) => [i, stored]))
+    }
+    f.api.features = async () => ({ ...(await features())!, designV2: true, creatorStyling: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('post-editorial')
+    await waitFor(() => expect(card.dataset.surface).toBe('midnight'))
+    expect(card.dataset.align).toBe('center')
+    const marked = [...card.querySelectorAll('[data-marks]')].map((e) => [e.textContent, e.getAttribute('data-marks')])
+    expect(marked).toEqual([['Start', 'bold'], ['quietly', 'cobalt']])
+    expect(within(card).getByTestId('post-caption').textContent).toContain('Start over, quietly.')
+    cleanup()
+    clearLoadCache()
+    // A mark past the end of the text: shown plain, never guessed.
+    stored = { v: 1, background: 'seafoam', align: 'left', marks: [{ start: 0, end: 99, kind: 'bold' }] }
+    const f2 = fakeApi()
+    f2.follows.add(f2.key('me', 'c1'))
+    const id2 = f2.seedPost('c1', 'Start over, quietly.')
+    f2.api.postStyles = async (ids: string[]) => Object.fromEntries(ids.filter((i) => i === id2).map((i) => [i, stored]))
+    const features2 = f2.api.features.bind(f2.api)
+    f2.api.features = async () => ({ ...(await features2())!, designV2: true, creatorStyling: true })
+    renderApp('/app', f2.api)
+    const plain = await screen.findByTestId('post-flat')
+    await new Promise((r) => setTimeout(r, 80))
+    expect(plain.dataset.surface).toBeUndefined()
+    expect(plain.querySelector('[data-marks]')).toBeNull()
+    cleanup()
+    // Off: nothing is read.
+    const f3 = fakeApi()
+    f3.follows.add(f3.key('me', 'c1'))
+    f3.seedPost('c1', 'Start over, quietly.')
+    const read = vi.fn(async () => ({}))
+    f3.api.postStyles = read
+    const features3 = f3.api.features.bind(f3.api)
+    f3.api.features = async () => ({ ...(await features3())!, designV2: true, creatorStyling: false })
+    renderApp('/app', f3.api)
+    expect((await screen.findByTestId('post-flat')).dataset.surface).toBeUndefined()
+    await new Promise((r) => setTimeout(r, 80))
+    expect(read).not.toHaveBeenCalled()
+    expect(asked.length).toBeGreaterThan(0)
+  })
+
+  it('SP-PRODUCT-004 2.7 (creator_styling on): Aa styles a text post with a live preview, the marks follow edits, and the style is saved once the post is live; off or with a photo, no Aa', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, designV2: true, creatorStyling: true })
+    const saved: [string, unknown][] = []
+    api.postStyles = async () => ({})
+    api.setPostStyle = async (postId, style) => void saved.push([postId, style])
+    const created = vi.spyOn(api, 'createPost')
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
+    const aa = await screen.findByTestId('composer-style')
+    expect(screen.queryByTestId('composer-style-panel')).toBeNull()
+    fireEvent.click(aa)
+    expect(aa.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.change(text, { target: { value: 'Start over, quietly.' } })
+    // Bold on "Start", then the background and alignment.
+    text.setSelectionRange(0, 5)
+    fireEvent.click(screen.getByTestId('style-mark-bold'))
+    fireEvent.click(screen.getByTestId('style-bg-midnight'))
+    fireEvent.click(screen.getByTestId('style-align-center'))
+    const preview = screen.getByTestId('composer-style-preview')
+    expect(preview.dataset.surface).toBe('midnight')
+    expect(preview.dataset.align).toBe('center')
+    expect([...preview.querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
+    expect(screen.getByTestId('style-bg-midnight').getAttribute('aria-checked')).toBe('true')
+    // A photo makes it a photo post: no Aa while it is attached, and the style comes back when it is removed.
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    await screen.findByTestId('photo-attachment')
+    expect(screen.queryByTestId('composer-style')).toBeNull()
+    expect(screen.queryByTestId('composer-style-panel')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }))
+    await waitFor(() => expect(screen.getByTestId('composer-style-preview').dataset.surface).toBe('midnight'))
+    // Words written before the bold word move it along.
+    fireEvent.change(text, { target: { value: 'Now Start over, quietly.' } })
+    expect([...screen.getByTestId('composer-style-preview').querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
+    await screen.findByRole('button', { name: 'View post' })
+    expect(created).toHaveBeenCalledTimes(1)
+    expect(created.mock.calls[0][0]).toBe('Now Start over, quietly.')
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0][1]).toEqual({ v: 1, background: 'midnight', align: 'center', marks: [{ start: 4, end: 9, kind: 'bold' }] })
+    cleanup()
+    window.sessionStorage.clear()
+    // A refused save leaves the post published, as plain.
+    const f2 = fakeApi()
+    const features2 = f2.api.features.bind(f2.api)
+    f2.api.features = async () => ({ ...(await features2())!, composerV2: true, designV2: true, creatorStyling: true })
+    f2.api.postStyles = async () => ({})
+    f2.api.setPostStyle = async () => {
+      throw new AppApiError('not_available')
+    }
+    renderApp('/app/new', f2.api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    fireEvent.click(await screen.findByTestId('composer-style'))
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Still here.' } })
+    fireEvent.click(screen.getByTestId('style-bg-seafoam'))
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
+    await screen.findByRole('button', { name: 'View post' })
+    cleanup()
+    window.sessionStorage.clear()
+    // Off: no Aa, and nothing is saved.
+    const f3 = fakeApi()
+    const features3 = f3.api.features.bind(f3.api)
+    f3.api.features = async () => ({ ...(await features3())!, composerV2: true, designV2: true, creatorStyling: false })
+    const set3 = vi.fn(async () => undefined)
+    f3.api.setPostStyle = set3
+    renderApp('/app/new', f3.api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    expect(screen.queryByTestId('composer-style')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Plain again' } })
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
+    await screen.findByRole('button', { name: 'View post' })
+    expect(set3).not.toHaveBeenCalled()
+    window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 B1 (mentions on): comment boxes and the older composer offer people for @ too and write the handle; off, they never ask', async () => {
+    const { api, seedPost } = fakeApi()
+    const id = seedPost('c1', 'Discuss this')
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, mentions: true })
+    const suggest = vi.fn(async (q: string) =>
+      [{ id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true }].filter((m) => m.username.startsWith(q)),
+    )
+    api.mentionSuggestions = suggest
+    renderApp(`/app/post/${id}`, api)
+    await screen.findByText('No comments yet.')
+    const box = () => screen.getByLabelText('Write a comment') as HTMLTextAreaElement
+    fireEvent.change(box(), { target: { value: 'Agree with @mi', selectionStart: 14, selectionEnd: 14 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(box().value).toBe('Agree with @mia ')
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    cleanup()
+    // The older composer (composer_v2 off) offers the same people.
+    renderApp('/app/new', api)
+    const post = (await screen.findByLabelText('Write a post')) as HTMLTextAreaElement
+    expect(screen.getByTestId('post-composer').dataset.variant).not.toBe('simple')
+    fireEvent.change(post, { target: { value: 'Thanks @m', selectionStart: 9, selectionEnd: 9 } })
+    fireEvent.click(within(await screen.findByTestId('mention-suggestions')).getAllByTestId('mention-suggestion')[0])
+    expect(post.value).toBe('Thanks @mia ')
+    cleanup()
+    suggest.mockClear()
+    api.features = async () => ({ ...(await features())!, mentions: false })
+    renderApp(`/app/post/${id}`, api)
+    await screen.findByText('No comments yet.')
+    fireEvent.change(box(), { target: { value: 'Hi @mi', selectionStart: 6, selectionEnd: 6 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (composer_v2 on): Topic in the row opens the same picker in place; near the limit the count shows; off, the composer is as before', async () => {
+    const { api } = fakeApi()
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true })
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const topic = await screen.findByTestId('composer-topic')
+    expect(topic.getAttribute('aria-label')).toBe('Topic: add a topic')
+    expect(topic.getAttribute('aria-pressed')).toBe('false')
+    // No chip until a topic is chosen, and no panel until asked for.
+    expect(screen.queryByTestId('composer-topic-chip')).toBeNull()
+    expect(screen.queryByTestId('composer-topic-panel')).toBeNull()
+    fireEvent.click(topic)
+    expect(topic.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('composer-topic-panel')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'x'.repeat(LIMITS.post + 1) } })
+    expect(screen.getByTestId('composer-count').textContent).toBe(`${LIMITS.post + 1}/${LIMITS.post}`)
+    expect((within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }) as HTMLButtonElement).disabled).toBe(true)
+    cleanup()
+    api.features = features
+    renderApp('/app/new', api)
+    const form = await screen.findByTestId('post-composer')
+    expect(form.dataset.variant).toBeUndefined()
+    expect(screen.queryByTestId('composer-toolbar')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (Create, founder decision Dec 17): one row of round tools with short labels, Post at the top right, and no tips card while composing', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, designV2: true, creatorStyling: true, liveCamera: true })
+    api.postStyles = async () => ({})
+    api.myCreatorSetup = async () => ({ posts: 0 }) as Awaited<ReturnType<NonNullable<typeof api.myCreatorSetup>>>
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    const actions = within(screen.getByTestId('composer-actions')).getAllByRole('button')
+    expect(actions.map((b) => b.textContent)).toEqual(['Camera', 'Library', 'Mention', 'Style', 'Topic'])
+    // Each is named starting with what it shows (WCAG 2.5.3).
+    for (const b of actions) expect(b.getAttribute('aria-label')!.toLowerCase().startsWith(b.textContent!.toLowerCase())).toBe(true)
+    // Post, at the top right of the bar; nothing to submit in the tool row.
+    const head = screen.getByTestId('composer-bar')
+    expect(within(head).getByRole('button', { name: 'Post' }).getAttribute('type')).toBe('submit')
+    expect(head.lastElementChild?.getAttribute('data-testid')).toBe('composer-publish')
+    expect(within(screen.getByTestId('composer-toolbar')).queryByRole('button', { name: 'Post' })).toBeNull()
+    // No tips card under the simplified composer.
+    await new Promise((r) => setTimeout(r, 30))
+    expect(screen.queryByTestId('first-post-guide')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (Create, founder report Dec 17): while posting, the Splitpost badge shows right under Post, above the author and the photo', async () => {
+    window.sessionStorage.clear()
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, composerV2: true, designV2: true })
+    api.postStyles = async () => ({})
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const createPost = api.createPost.bind(api)
+    api.createPost = async (...args: Parameters<typeof createPost>) => {
+      await gate
+      return createPost(...args)
+    }
+    renderApp('/app/new', api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    fireEvent.change(screen.getByTestId('composer-text'), { target: { value: 'Badge check' } })
+    fireEvent.click(screen.getByTestId('composer-publish'))
+    const status = await screen.findByTestId('publishing-status')
+    expect(within(status).getByRole('progressbar').closest('[data-badge]') ?? status.querySelector('[data-badge]')).not.toBeNull()
+    const identity = screen.getByTestId('post-composer').querySelector('[data-composer-section="identity"]')!
+    // In the page's order: the bar with Post, then the status, then the author.
+    expect(screen.getByTestId('composer-bar').compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(status.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await act(async () => release())
+  })
+
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {
     const { api } = fakeApi()
     const ids: string[] = []
@@ -3415,8 +4329,17 @@ describe('feed and posting', () => {
     expect(own.textContent).toContain('My newest post')
     fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
     fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
-    fireEvent.click(within(own).getByRole('button', { name: 'Delete' }))
+    // SP-PRODUCT-004: the confirmation is a sheet (in view), not a panel below the post; Cancel keeps the post.
+    const sheet = await screen.findByRole('dialog', { name: 'Delete post?' })
+    expect(sheet.textContent).toContain('This action cannot be undone.')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete post?' })).toBeNull())
+    expect(screen.getByText('My newest post')).toBeTruthy()
+    fireEvent.click(within(own).getByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(within(own).getByRole('button', { name: 'Delete post' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete post?' })).getByRole('button', { name: 'Delete post' }))
     await waitFor(() => expect(screen.queryByText('My newest post')).toBeNull())
+    expect(await screen.findByText('Post deleted')).toBeTruthy()
   })
 
   it('likes update straight away, and roll back with a plain message if the server refuses', async () => {
@@ -3490,6 +4413,7 @@ describe('Following and My Clique', () => {
     expect(await screen.findByText('2 in your Clique')).toBeTruthy()
     expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 2 was added/)
     fireEvent.click(myClique().getByRole('button', { name: 'Remove from Clique (Creator 1, you keep following them)' }))
+    fireEvent.click(await screen.findByTestId('remove-clique-confirm'))
     expect(await screen.findByText('1 in your Clique')).toBeTruthy()
     expect(fake.follows.has(fake.key('me', 'c1'))).toBe(true)
     expect(following().getByRole('button', { name: 'Unfollow Creator 1' })).toBeTruthy()
@@ -3513,6 +4437,143 @@ describe('Following and My Clique', () => {
     expect(await screen.findByText('26 in your Clique')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(innerOf(fake)).toContain('me>c26')
+  })
+
+  // SP-PRODUCT-004 (20270128700000): the Clique holds 25 again; the fake refuses like social.clique_members_guard.
+  function limited(fake: ReturnType<typeof fakeApi>, limit = 25) {
+    const add = fake.api.cliqueAdd.bind(fake.api)
+    fake.api.cliqueLimit = async () => limit
+    fake.api.cliqueAdd = async (id) => {
+      if (!fake.clique.has(fake.key('me', id)) && innerOf(fake).length >= limit) throw new AppApiError('clique_full')
+      return add(id)
+    }
+    return fake
+  }
+
+  it('shows capacity, and a full Clique offers a replacement that keeps the follow (SP-PRODUCT-004)', async () => {
+    const fake = limited(setup(27, 25))
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('25 of 25 in your Clique')
+    expect(screen.getByTestId('clique-earning-note').textContent).toMatch(/Following has no limit/)
+    expect(screen.getByTestId('clique-earning-note').textContent).toMatch(/earning Connection Points are separate/)
+    expect(screen.getByTestId('clique-full-note')).toBeTruthy()
+    fireEvent.click(following().getByRole('button', { name: /^Join Clique \(Creator 26; your Clique is full/ }))
+    const sheet = within(await screen.findByTestId('clique-replace'))
+    expect(sheet.getAllByTestId('clique-replace-option')).toHaveLength(25)
+    expect((sheet.getByTestId('clique-replace-next') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(sheet.getByRole('radio', { name: /Creator 3$/ }))
+    fireEvent.click(sheet.getByTestId('clique-replace-next'))
+    // The confirmation, with the earning disclosure in view before anything changes.
+    const confirm = within(await screen.findByTestId('clique-replace'))
+    expect(confirm.getByRole('heading', { name: 'Replace this creator?' })).toBeTruthy()
+    expect(confirm.getByTestId('clique-replace-disclosure').textContent).toBe(
+      "You'll continue following Creator 3, but they'll leave your Clique. Creator 26 may not be eligible for Connection Points right away.",
+    )
+    expect(innerOf(fake)).toContain('me>c3')
+    expect(confirm.getByRole('button', { name: 'Cancel' })).toBeTruthy()
+    fireEvent.click(confirm.getByRole('button', { name: 'Confirm replacement' }))
+    await waitFor(() => expect(screen.queryByTestId('clique-replace')).toBeNull())
+    expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 26 replaced Creator 3 in your Clique. You still follow Creator 3/)
+    expect(screen.getByTestId('clique-capacity').textContent).toBe('25 of 25 in your Clique')
+    expect(innerOf(fake)).toContain('me>c26')
+    expect(innerOf(fake)).not.toContain('me>c3')
+    expect(fake.follows.has(fake.key('me', 'c3'))).toBe(true)
+  })
+
+  it('below the limit, joining adds directly and the capacity counts up', async () => {
+    const fake = limited(setup(14, 12))
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('12 of 25 in your Clique')
+    expect(screen.queryByTestId('clique-full-note')).toBeNull()
+    fireEvent.click(following().getByRole('button', { name: 'Join Clique (Creator 13)' }))
+    await waitFor(() => expect(screen.getByTestId('clique-capacity').textContent).toBe('13 of 25 in your Clique'))
+    expect(screen.queryByTestId('clique-replace')).toBeNull()
+  })
+
+  it('a server refusal (full from another device) opens the replacement instead of an error', async () => {
+    const fake = limited(setup(4, 2), 3)
+    const add = fake.api.cliqueAdd.bind(fake.api)
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('2 of 3 in your Clique')
+    fake.clique.add(fake.key('me', 'c4')) // added elsewhere; this page still shows 2
+    fake.api.cliqueAdd = add
+    fireEvent.click(following().getByRole('button', { name: 'Join Clique (Creator 3)' }))
+    expect(await screen.findByTestId('clique-replace')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('members over the limit from before it keep everyone and are told how adding works', async () => {
+    const fake = limited(setup(30, 28))
+    renderApp('/app/clique', fake.api)
+    expect((await screen.findByTestId('clique-capacity')).textContent).toBe('28 of 25 in your Clique')
+    expect(screen.getByTestId('clique-over-limit').textContent).toMatch(/You have 28 from before the limit and you keep them all/)
+    expect(myClique().getAllByRole('listitem')).toHaveLength(28)
+    expect(innerOf(fake)).toHaveLength(28)
+  })
+
+  it('the earning note uses the engine\'s own figures while Clique earning is on', async () => {
+    const fake = limited(setup(3, 1))
+    fake.api.earningRules = async () =>
+      ({ rewardsPaused: false, cliqueLoyalty: true, loyalty: { maxEarningCreators: 25, replacementCooldownHours: 336 } }) as unknown as EarningRules
+    renderApp('/app/clique', fake.api)
+    const note = await screen.findByTestId('clique-earning-note')
+    await waitFor(() => expect(note.textContent).toMatch(/Up to 25 Clique creators earn at a time/))
+    expect(note.textContent).toMatch(/cools down for 14 days/)
+  })
+
+  it('the replacement confirmation states the engine\'s cooldown, cancel changes nothing, and a server date is shown after', async () => {
+    const fake = limited(setup(27, 25))
+    fake.api.earningRules = async () =>
+      ({ rewardsPaused: false, cliqueLoyalty: true, loyalty: { maxEarningCreators: 25, replacementCooldownHours: 336 } }) as unknown as EarningRules
+    fake.api.loyaltySummary = async () =>
+      ({ creators: [{ creator: 'c26', earning: false, nextSlotAt: '2026-12-29T12:00:00Z' }] }) as unknown as LoyaltySummary
+    renderApp('/app/clique', fake.api)
+    await screen.findByTestId('clique-capacity')
+    const open = async () => {
+      fireEvent.click(following().getByRole('button', { name: /^Join Clique \(Creator 26; your Clique is full/ }))
+      const sheet = within(await screen.findByTestId('clique-replace'))
+      fireEvent.click(sheet.getByRole('radio', { name: /Creator 4$/ }))
+      fireEvent.click(sheet.getByTestId('clique-replace-next'))
+      return within(await screen.findByTestId('clique-replace'))
+    }
+    let confirm = await open()
+    await waitFor(() =>
+      expect(confirm.getByTestId('clique-replace-disclosure').textContent).toBe(
+        "You'll continue following Creator 4, but they'll leave your Clique. Creator 26 may take up to 14 days to become eligible for Connection Points.",
+      ),
+    )
+    fireEvent.click(confirm.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByTestId('clique-replace')).toBeNull())
+    expect(innerOf(fake)).toContain('me>c4')
+    expect(innerOf(fake)).not.toContain('me>c26')
+    confirm = await open()
+    fireEvent.click(confirm.getByRole('button', { name: 'Confirm replacement' }))
+    await waitFor(() => expect(screen.queryByTestId('clique-replace')).toBeNull())
+    expect((await screen.findByTestId('clique-status')).textContent).toMatch(/Creator 26 can start earning Connection Points when your next Clique slot opens on 29 December/)
+  })
+
+  it('above the earning limit from before, the confirmation says the new creator may wait longer', () => {
+    const rules = { rewardsPaused: false, cliqueLoyalty: true, loyalty: { maxEarningCreators: 25, replacementCooldownHours: 336 } } as unknown as EarningRules
+    expect(replaceDisclosure('A', 'B', rules, 28)).toBe(
+      "You'll continue following A, but they'll leave your Clique. B may take up to 14 days to become eligible for Connection Points. Only your earliest 25 Clique creators earn at a time, so B may wait longer while your Clique has more than 25.",
+    )
+    expect(replaceDisclosure('A', 'B', { ...rules, cliqueLoyalty: false } as EarningRules, 25)).toBe(
+      "You'll continue following A, but they'll leave your Clique. B may not be eligible for Connection Points right away.",
+    )
+  })
+
+  it('on a profile, Join Clique when full opens the replacement; the follow stays', async () => {
+    const fake = limited(setup(27, 25))
+    renderApp('/app/u/creator_26', fake.api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Join Clique (Creator 26)' }))
+    const sheet = within(await screen.findByTestId('clique-replace'))
+    fireEvent.click(await sheet.findByRole('radio', { name: /Creator 1$/ }))
+    fireEvent.click(sheet.getByTestId('clique-replace-next'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm replacement' }))
+    expect(await screen.findByRole('button', { name: 'In your Clique (Creator 26, tap to remove)' })).toBeTruthy()
+    expect(innerOf(fake)).toContain('me>c26')
+    expect(innerOf(fake)).not.toContain('me>c1')
+    expect(fake.follows.has(fake.key('me', 'c1'))).toBe(true)
   })
 
   it('muting hides a creator from Home only; the follow stays, and unmuting brings them back', async () => {
@@ -4050,6 +5111,7 @@ describe('posts, comments and profiles', () => {
     expect(await screen.findByText('Great point, thank you.')).toBeTruthy()
     expect(await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '1 comment' && el.querySelector('svg') !== null)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+    fireEvent.click(await screen.findByTestId('delete-comment-confirm'))
     await waitFor(() => expect(screen.queryByText('Great point, thank you.')).toBeNull())
   })
 
@@ -4199,7 +5261,8 @@ describe('the members area', () => {
     const { api } = fakeApi()
     renderApp('/app/discover', api)
     await screen.findByRole('heading', { level: 1 })
-    expect(screen.getByTestId('member-header').className).toContain('bg-brand-600')
+    // SP-PRODUCT-004A: the band is the semantic header surface (cobalt #2447A6 in light, deep navy in dark).
+    expect(screen.getByTestId('member-header').className).toContain('bg-surface-header')
     // The skip link comes first, then the header band.
     const shell = screen.getByTestId('member-shell')
     expect(shell.firstElementChild!.textContent).toBe('Skip to content')
@@ -4215,12 +5278,13 @@ describe('the members area', () => {
     }
     expect(screen.queryByTestId('header-create')).toBeNull()
     const [rail, bar] = screen.getAllByRole('navigation', { name: 'Main' })
-    const tint = { [rail.className]: 'bg-sp-secondary-tint', [bar.className]: 'bg-brand-50' }
+    // SP-PRODUCT-004A: the bar's active capsule is drawn with the semantic nav tokens (#EEF2FB and cobalt in light).
+    const tint = { [rail.className]: 'bg-sp-secondary-tint', [bar.className]: 'bg-nav-active-bg' }
     for (const nav of [rail, bar]) {
       const current = within(nav).getByRole('link', { current: 'page' })
       expect(current.getAttribute('href')).toBe('/app/discover')
       expect(current.classList.contains(tint[nav.className])).toBe(true)
-      expect(current.classList.contains('text-brand-600')).toBe(true)
+      expect(current.classList.contains('text-nav-active-fg')).toBe(true)
       for (const other of within(nav).getAllByRole('link').filter((l) => l !== current)) expect(other.classList.contains(tint[nav.className])).toBe(false)
       // Exactly the five destinations, as plain items (Create is not a filled pill).
       const links = within(nav).getAllByRole('link')
@@ -4238,6 +5302,14 @@ describe('the members area', () => {
     expect(screen.getByTestId('member-column').className).toContain('max-w-[600px]')
     expect(screen.getByRole('complementary', { name: 'Context' })).toBeTruthy()
     expect(screen.getByTestId('context-rail-slot')).toBeTruthy()
+    // SP-PRODUCT-004 backlog: both rails stick right below the header, which is 4rem plus the top safe area (an iPad
+    // with the app on its home screen), so neither slides under it.
+    expect(screen.getByTestId('member-header').className).toContain('pt-[env(safe-area-inset-top)]')
+    for (const r of [rail, screen.getByRole('complementary', { name: 'Context' })]) {
+      expect(r.className).toContain('desk:top-[calc(4rem_+_env(safe-area-inset-top))]')
+      expect(r.className).toContain('desk:h-[calc(100dvh_-_4rem_-_env(safe-area-inset-top))]')
+      expect(r.className).not.toMatch(/desk:top-16\b/)
+    }
   })
 
   it('names every phone tab by its purpose; Profile (the person icon, SP-UX-001 A2) is named "Profile" (WCAG 2.5.3, SP-UAT-001)', async () => {
@@ -4811,6 +5883,8 @@ describe('content (20261202000000): topics, saves, reposts, editing', () => {
     fireEvent.click(r)
     await waitFor(() => expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(true))
     fireEvent.click(await button())
+    // SP-PRODUCT-004: removing a repost by the action itself is confirmed in view (Undo in the toast is not).
+    fireEvent.click(await screen.findByTestId('remove-repost-confirm'))
     await waitFor(() => expect(fake.reposts.has(fake.key('me', 'p001'))).toBe(false))
     expect(calls).toEqual(['repost p001', 'unrepost p001', 'repost p001', 'unrepost p001'])
     // The Share sheet is for outside Splitpost only now.
@@ -6410,6 +7484,35 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     await screen.findByRole('heading', { name: 'Home', level: 1 })
   }
 
+  it('design_v2 (welcome tour concept): progress segments, a lighter card, Exit tour in the footer; Back only after the first stop; the same stops and words', async () => {
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    fake.gam.progress = PROGRESS
+    fake.gam.schedule = SCHEDULE
+    const features = fake.api.features.bind(fake.api)
+    fake.api.features = async () => ({ ...(await features())!, designV2: true })
+    await startFromHelp(fake.api)
+    const d = screen.getByTestId('app-tour')
+    expect(d.className).not.toMatch(/border-brand-600/)
+    const segments = within(d).getByTestId('tour-segments').children
+    expect(segments).toHaveLength(6)
+    expect([...segments].map((x) => x.className.includes('bg-brand-600'))).toEqual([true, false, false, false, false, false])
+    expect(within(d).getByTestId('tour-count').textContent).toBe('Tour · 1 of 6')
+    expect(within(d).queryByTestId('tour-back')).toBeNull()
+    const exit = within(d).getByTestId('tour-exit')
+    expect(exit.textContent).toBe('Exit tour')
+    // Exit sits in the footer, first, then Next.
+    expect(exit.compareDocumentPosition(within(d).getByTestId('tour-next')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(d).getByTestId('tour-message').compareDocumentPosition(exit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(d).getByTestId('tour-next'))
+    await waitFor(() => expect(stop()).toBe('discover'))
+    const d2 = screen.getByTestId('app-tour')
+    expect([...within(d2).getByTestId('tour-segments').children].filter((x) => x.className.includes('bg-brand-600'))).toHaveLength(2)
+    expect(within(d2).getByTestId('tour-back').textContent).toBe('Back')
+    expect(d2.textContent).not.toMatch(/Skip/)
+  })
+
   it('is not offered on Home (SP-ACT-001 R1.10); Take the tour in Help opens a labelled dialog that spotlights the real Home navigation and walks the six stops across the real screens with the same controls on each; Finish is recorded once', async () => {
     window.localStorage.clear()
     const fake = fakeApi()
@@ -7435,6 +8538,37 @@ describe('governance (20261206000000): blocking, notices, appeals and the enforc
     fireEvent.click(screen.getByRole('button', { name: 'Give a restriction' }))
     await waitFor(() => expect(f.governance.enforced).toEqual([{ memberId: 'c1', level: 'restriction', reason: 'spam', reportId: r, days: 7 }]))
     expect(await screen.findByText('Restriction recorded. @creator_1 has been notified.')).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004 (20270128400000): a reported sequenced take shows the moderator every piece, in order; an ordinary report shows none', async () => {
+    const f = fakeApi('me', { moderator: true })
+    const p1 = f.seedPost('c1', 'My take')
+    const snapshot = { body: 'My take', author_username: 'creator_1', author_display_name: 'Creator 1', segments: [{ position: 1 }, { position: 2 }, { position: 3 }] } as unknown as Record<string, string | null>
+    const r = f.seedReport({ reporter: 'c3', targetType: 'post', targetId: p1, owner: 'c1', reason: 'spam', details: null, snapshot })
+    const plain = f.seedReport({ reporter: 'c3', targetType: 'post', targetId: p1, owner: 'c1', reason: 'spam', details: null, snapshot: { body: 'My take', author_username: 'creator_1', author_display_name: 'Creator 1' } })
+    const asked: string[] = []
+    f.api.modReportTakePieces = async (id) => {
+      asked.push(id)
+      return [
+        { piece: 1, placement: 'before', atMs: null, durationMs: null, body: 'Hello first', video: null },
+        { piece: 2, placement: 'pause', atMs: 3000, durationMs: 4000, body: null, video: { src: 'https://videos.test/clip2.mp4', poster: null } },
+        { piece: 3, placement: 'after', atMs: null, durationMs: 2000, body: null, video: null },
+      ]
+    }
+    renderApp(`/app/moderation/${r}`, f.api)
+    const list = await screen.findByTestId('report-take-pieces')
+    const items = within(list).getAllByTestId('report-take-piece')
+    expect(items.map((x) => x.dataset.placement)).toEqual(['before', 'pause', 'after'])
+    expect(items[0].textContent).toContain('Hello first')
+    expect(items[1].textContent).toMatch(/At a pause at 0:03/)
+    expect(within(items[1]).getByLabelText('Piece 2').getAttribute('src')).toBe('https://videos.test/clip2.mp4')
+    expect(items[2].textContent).toContain('The clip is no longer kept.')
+    expect(asked).toEqual([r])
+    cleanup()
+    renderApp(`/app/moderation/${plain}`, f.api)
+    await screen.findByText('What was reported')
+    expect(screen.queryByTestId('report-take-pieces')).toBeNull()
+    expect(asked).toEqual([r])
   })
 
   it('appeals: a moderator is told when they took the original action, and can reverse or keep a decision', async () => {
@@ -9152,7 +10286,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     // Someone you follow: Join Clique.
     await ready('/app/u/creator_1', f.api)
     // Join Clique in seafoam with cobalt text (founder directive A, D).
-    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' }).className).toMatch(/bg-sp-secondary text-brand-600/)
+    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' }).className).toMatch(/bg-sp-secondary text-accent\b/)
     expect(screen.getByRole('button', { name: 'More options for Creator 1' })).toBeTruthy()
   })
 
@@ -9451,6 +10585,26 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(within(list).queryByRole('button')).toBeNull()
   })
 
+  it('UX-44: your own row never shows a Follow button, even while the app is still finding out who you are', async () => {
+    const f = profiled()
+    f.onb.features = { ...f.onb.features, followListsPublic: true }
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const me = f.api.me.bind(f.api)
+    const meSpy = vi.spyOn(f.api, 'me').mockImplementation(() => gate.then(me))
+    renderApp('/app/u/creator_1/following', f.api)
+    const list = await screen.findByRole('list', { name: 'Following' })
+    await waitFor(() => expect(within(list).getAllByTestId('follow-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Mia')]))
+    // The list is showing and who you are is not known yet: still no Follow on your own row.
+    expect(meSpy).toHaveBeenCalled()
+    expect(within(list).queryByRole('button')).toBeNull()
+    release()
+    await waitFor(() => expect(meSpy.mock.results.length).toBeGreaterThan(0))
+    await act(async () => { await gate })
+    expect(within(list).queryByRole('button')).toBeNull()
+    expect(within(list).queryByText(/Follow/)).toBeNull()
+  })
+
   it('UX-44: a long list loads more as you go (Show more where the browser can\u2019t tell)', async () => {
     const f = profiled()
     const page = (n: number, from: number) => Array.from({ length: n }, (_, i) => ({ id: `p${from + i}`, username: `person_${from + i}`, displayName: `Person ${from + i}`, followedAt: new Date(Date.UTC(2026, 10, 30) - (from + i) * 60_000).toISOString(), followedByMe: false }))
@@ -9508,6 +10662,87 @@ describe('one consolidated member profile (UX-004-04)', () => {
     await ready('/app/u/creator_1', fakeApiWith(f.api))
     expect(screen.queryByTestId('profile-tabs')).toBeNull()
   })
+
+  it('SP-PRODUCT-004 (profile_grid on): Posts and Reposts are tiles that open each post, marked and labelled, in the same order', async () => {
+    const f = profiled()
+    const mine = await f.api.memberPosts('me')
+    const at = new Date(Date.now() - 3600_000).toISOString()
+    const theirs = (await f.api.memberPosts('c1')).slice(0, 1)
+    f.api.memberShares = async (memberId: string, before?: PostCursor) => (memberId === 'me' && !before ? theirs.map((p) => ({ ...p, activityAt: at })) : [])
+    f.onb.features = { ...f.onb.features, profileGrid: true }
+    renderApp('/app/profile', fakeApiWith(f.api))
+    const grid = await screen.findByTestId('profile-grid')
+    const tiles = within(grid).getAllByTestId('grid-tile')
+    // The same posts in the same order as the list, each one link to its post, and no full cards.
+    expect(tiles.map((t) => t.dataset.postId)).toEqual(mine.map((p) => p.id))
+    expect(tiles.map((t) => t.getAttribute('href'))).toEqual(mine.map((p) => `/app/post/${p.id}`))
+    expect(within(screen.getByTestId('profile-posts')).queryAllByTestId('post')).toHaveLength(0)
+    const byKind = Object.fromEntries(tiles.map((t) => [t.dataset.kind, t]))
+    expect(byKind.photo.getAttribute('aria-label')).toBe('Photo by Mia: Photo from me')
+    expect(within(byKind.video).getByTestId('video-thumb-badge').textContent).toContain('0:11')
+    expect(within(byKind.text).getByTestId('grid-tile-text').textContent).toBe('Text from me')
+    expect(within(grid).queryByTestId('grid-tile-repost')).toBeNull()
+    // Reposts: the original by its creator, marked and labelled as your repost.
+    fireEvent.click(screen.getByRole('tab', { name: 'Reposts' }))
+    const shared = within(await screen.findByTestId('profile-shared'))
+    const repost = shared.getByTestId('grid-tile')
+    expect(repost.dataset.postId).toBe(theirs[0].id)
+    expect(within(repost).getByTestId('grid-tile-repost')).toBeTruthy()
+    expect(repost.getAttribute('aria-label')).toBe(`You reposted. ${theirs[0].media?.kind === 'photo' ? 'Photo' : theirs[0].media?.kind === 'video' ? 'Video' : 'Post'} by Creator 1: ${theirs[0].body}`)
+    expect(shared.getByTestId('profile-shared-private')).toBeTruthy()
+    // Opening a tile opens the post.
+    fireEvent.click(repost)
+    await screen.findByRole('heading', { name: 'Post by Creator 1' })
+  })
+
+  it('SP-PRODUCT-004 (profile_grid on): older pages load in the grid, and Back from a post keeps them', async () => {
+    const f = profiled()
+    for (let i = 0; i < 22; i++) f.seedPost('me', `Older text ${i}`, Date.now() - (i + 2) * 86_400_000)
+    // Pages of 20 on (time, id), newest first, as the server sends them.
+    const everything = f.api.memberPosts.bind(f.api)
+    const pages = vi.fn(async (memberId: string, before?: PostCursor) => {
+      const all = await everything(memberId)
+      const after = before ? all.filter((p) => p.createdAt < before.createdAt || (p.createdAt === before.createdAt && p.id < before.id)) : all
+      return after.slice(0, 20)
+    })
+    f.api.memberPosts = pages
+    f.onb.features = { ...f.onb.features, profileGrid: true, ux13Navigation: true }
+    renderApp('/app/profile', fakeApiWith(f.api))
+    const grid = await screen.findByTestId('profile-grid')
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(20))
+    fireEvent.click(within(grid).getByTestId('profile-grid-more'))
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(25))
+    expect(within(grid).queryByTestId('profile-grid-more')).toBeNull()
+    const last = within(grid).getAllByTestId('grid-tile')[24]
+    const calls = pages.mock.calls.length
+    fireEvent.click(last)
+    await screen.findByRole('heading', { name: 'Post by Mia' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+    const again = await screen.findByTestId('profile-grid')
+    await waitFor(() => expect(within(again).getAllByTestId('grid-tile')).toHaveLength(25))
+    // The older page came from the grid's kept pages, not from another request for it.
+    expect(pages.mock.calls.slice(calls).filter(([, before]) => before !== undefined)).toHaveLength(0)
+  })
+
+  it('SP-PRODUCT-004 (profile_grid on): with large text, tiles take two columns instead of three', async () => {
+    const f = profiled()
+    f.onb.features = { ...f.onb.features, profileGrid: true }
+    document.documentElement.style.fontSize = '20px'
+    try {
+      renderApp('/app/profile', fakeApiWith(f.api))
+      const grid = await screen.findByTestId('profile-grid')
+      expect(grid.dataset.columns).toBe('2')
+      expect(grid.querySelector('ul')!.className).toContain('grid-cols-2')
+      cleanup()
+      document.documentElement.style.fontSize = ''
+      renderApp('/app/profile', fakeApiWith(f.api))
+      const normal = await screen.findByTestId('profile-grid')
+      expect(normal.dataset.columns).toBeUndefined()
+      expect(normal.querySelector('ul')!.className).toContain('grid-cols-3')
+    } finally {
+      document.documentElement.style.fontSize = ''
+    }
+  })
 })
 
 describe('Home with reposts, one card per original post (SP-UX-002 M4, 20261231700000)', () => {
@@ -9563,6 +10798,53 @@ describe('Home with reposts, one card per original post (SP-UX-002 M4, 202612317
     await screen.findByText('A followed post')
     expect(screen.queryByText('My own post, reposted by Creator 1')).toBeNull()
     expect(screen.getAllByTestId('post')).toHaveLength(1)
+  })
+
+  it('SP-PRODUCT-004 (home_own_posts on): a slower answer from before the switches loaded never hides a just-published post', async () => {
+    window.sessionStorage.clear()
+    const f = setup()
+    const mine = f.seedPost('me', 'My just-published post')
+    const theirs = f.seedPost('c2', 'A followed post')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => {
+      await new Promise((r) => setTimeout(r, 10))
+      return { ...(await features())!, homeOwnPosts: true }
+    }
+    // The first Home request (made before the switches are known) answers last.
+    let calls = 0
+    f.api.homeFeed = async () => {
+      const k = ++calls
+      if (k === 1) await new Promise((r) => setTimeout(r, 300))
+      return [asPost(f, mine), asPost(f, theirs)]
+    }
+    rememberPublished('me', mine)
+    renderApp('/app', f.api)
+    await screen.findByText('My just-published post')
+    await new Promise((r) => setTimeout(r, 500))
+    expect(calls).toBe(2)
+    expect(screen.queryByText('My just-published post')).not.toBeNull()
+    expect(bodies().filter((b) => b.includes('My just-published post'))).toHaveLength(1)
+    window.sessionStorage.clear()
+  })
+
+  it('SP-PRODUCT-004 (home_own_posts on): Home shows the member’s own posts the server sends, once, in its order, and stops bridging them', async () => {
+    window.sessionStorage.clear()
+    const f = setup()
+    const mine = f.seedPost('me', 'My own post from another device')
+    const theirs = f.seedPost('c2', 'A followed post')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, homeOwnPosts: true })
+    f.api.homeFeed = async () => [asPost(f, mine), asPost(f, theirs)]
+    // This tab also remembered it as just published: the server's list holds it now, so it is shown once and settled.
+    rememberPublished('me', mine)
+    renderApp('/app', f.api)
+    await screen.findByText('My own post from another device')
+    const cards = screen.getAllByTestId('post').map((p) => p.textContent ?? '')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toContain('My own post from another device')
+    expect(cards[1]).toContain('A followed post')
+    await waitFor(() => expect(recentPublished('me')).toEqual([]))
+    window.sessionStorage.clear()
   })
 
   it('UX-43 without app_home_feed_page: the older feed and resurfaced shares drop the member’s own posts by author, and paging still continues', async () => {
@@ -9819,6 +11101,45 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     act(async () => {
       await new Promise((r) => setTimeout(r, 40))
     })
+
+  it('SP-PRODUCT-004 (design_v2 on, founder decision Dec 14): the original Connection Points card sits right below My Clique, with its figure, progress and sheet; the header carries no points and nothing folds', async () => {
+    const f = fakeApi()
+    live(f)
+    f.follows.add(f.key('me', 'c1'))
+    f.clique.add(f.key('me', 'c1'))
+    f.seedPost('c1', 'First')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true })
+    renderApp('/app', f.api)
+    const card = await screen.findByTestId('connection-card')
+    const band = await screen.findByTestId('clique-row')
+    const header = screen.getByTestId('member-header')
+    // Nothing about points in the header, and no strip or fold anywhere.
+    expect(header.contains(card)).toBe(false)
+    expect(within(header).queryByTestId('score-chip')).toBeNull()
+    expect(screen.queryByTestId('points-strip-fold')).toBeNull()
+    expect(screen.queryByTestId('points-strip-space')).toBeNull()
+    // Final Home decision (Dec 15, hybrid): the original Clique strip, not the cobalt band: Edit Clique, each member's
+    // picture over their first name, a seafoam ring and count for unseen posts.
+    expect(band.dataset.layout).toBe('ux13')
+    expect(within(band).getByRole('link', { name: 'Edit Clique' }).getAttribute('href')).toBe('/app/clique')
+    const ring = within(band).getAllByTestId('clique-ring')[0]
+    // SP-PRODUCT-004A: the seafoam ring is the semantic accent-2 token.
+    expect(ring.className).toMatch(/border-accent-2\b/)
+    expect(within(band).getByTestId('unseen-badge').textContent).toBe('1')
+    expect(band.querySelector('[data-unseen="true"] .truncate')!.textContent!.length).toBeGreaterThan(0)
+    // Right below My Clique and above the feed.
+    expect(band.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const posts = await screen.findAllByTestId('post')
+    expect(card.compareDocumentPosition(posts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The same card as before design_v2: figure, level, progress, and the details sheet.
+    const chip = within(card).getByTestId('score-chip')
+    expect(chip.dataset.variant).not.toBe('strip')
+    expect(within(chip).getByTestId('connection-score').textContent).toBe('1,234')
+    expect(within(chip).getByRole('progressbar', { name: 'Progress to Influencer' })).toBeTruthy()
+    fireEvent.click(chip)
+    expect(await screen.findByTestId('connection-card-body')).toBeTruthy()
+  })
 
   it('Home shows the Connection Score chip above the feed (UX-09): score, level, one labelled seam and points today; tapping opens the details and My Split', async () => {
     const f = fakeApi()
@@ -10730,6 +12051,33 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     expect(document.body.textContent).not.toMatch(/attention|proves? you watched/i)
   })
 
+  it('SP-PRODUCT-004 3.1: the original playing on the take screen opens no session and counts nothing', async () => {
+    visible()
+    const f = fakeApi('me', { video: true })
+    f.gam.progress = economy()
+    f.gam.schedule = SCHEDULE
+    const id = f.seedPost('c1', 'Morning routine')
+    f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true })
+    f.api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    renderApp(`/app/new?take=${id}`, f.api)
+    const hero = within(await screen.findByTestId('take-original-hero'))
+    const player = (await hero.findByTestId('post-video-player')) as HTMLVideoElement
+    const state = { currentTime: 0, paused: false, ended: false, seeking: false, playbackRate: 1 }
+    for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+    fireEvent.play(player)
+    for (let s = 0; s <= 19; s += 0.5) {
+      state.currentTime = s
+      fireEvent.timeUpdate(player)
+    }
+    state.ended = true
+    fireEvent.ended(player)
+    await settle()
+    expect(f.gam.videoStarts).toEqual([])
+    expect(f.gam.videoReports).toEqual([])
+  })
+
   it('PTS-2: playback before the server opens the session is never counted, and each part carries its speed', async () => {
     visible()
     const f = fakeApi('me', { video: true })
@@ -10773,6 +12121,257 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     fireEvent.pause(player)
     await settle()
     expect(f.gam.videoReports.map((r) => r.intervals).flat()).toEqual([[3000, 9000, 1.5]])
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): a video plays muted on screen and pauses away; autoplay alone never opens a session or reports, engaging does', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    const show = (el: Element, ratio: number) =>
+      act(() => watched.get(el)?.([{ target: el, intersectionRatio: ratio, isIntersecting: ratio > 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    try {
+      for (const switchOn of [true, false]) {
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.gam.schedule = SCHEDULE
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Morning routine')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 40, points: 0, clique: false }]
+        f.gam.videoStart = { eligible: true, session: 'sess-auto', durationMs: 20000, requiredMs: 18000, minSeconds: 10 }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: switchOn })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+        for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+        const play = vi.fn(() => {
+          state.paused = false
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        const pause = vi.fn(() => {
+          state.paused = true
+          fireEvent.pause(player)
+        })
+        player.play = play
+        player.pause = pause
+        await settle()
+        show(player, 0.75)
+        await settle()
+        if (!switchOn) {
+          // Off: exactly as before, nothing starts by itself.
+          expect(play).not.toHaveBeenCalled()
+          expect(player.dataset.autoplay).toBeUndefined()
+          cleanup()
+          continue
+        }
+        expect(play).toHaveBeenCalledTimes(1)
+        expect(player.muted).toBe(true)
+        await waitFor(() => expect(player.dataset.autoplay).toBe('played'))
+        // Fifteen seconds of autoplay, then scrolled away: nothing opened, nothing reported.
+        for (let t = 0; t <= 15; t += 0.5) {
+          state.currentTime = t
+          fireEvent.timeUpdate(player)
+        }
+        show(player, 0.1)
+        await settle()
+        expect(pause).toHaveBeenCalledTimes(1)
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // Back on screen it plays again by itself, still counting nothing.
+        show(player, 0.9)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(2)
+        expect(f.gam.videoStarts).toEqual([])
+        // Touches, swipes, taps, clicks and keyboard navigation that land on the player are not engagement.
+        fireEvent.pointerDown(player, { pointerType: 'touch' })
+        fireEvent.touchStart(player, { touches: [{ clientX: 100, clientY: 400 }] })
+        fireEvent.touchMove(player, { touches: [{ clientX: 102, clientY: 120 }] })
+        fireEvent.touchEnd(player)
+        fireEvent.pointerUp(player, { pointerType: 'touch' })
+        fireEvent.pointerDown(player, { pointerType: 'mouse' })
+        fireEvent.click(player)
+        fireEvent.focus(player)
+        for (const key of ['Tab', 'ArrowDown', 'ArrowUp', 'PageDown', 'Shift']) fireEvent.keyDown(player, { key })
+        fireEvent.scroll(window)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // A deliberate action, turning the sound on: from now on it is an ordinary play, with its session.
+        state.currentTime = 15
+        player.muted = false
+        fireEvent.volumeChange(player)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
+        // Only playback after engaging is reported: the fifteen autoplayed seconds never are.
+        for (let t = 15; t <= 18; t += 0.5) {
+          state.currentTime = t
+          fireEvent.timeUpdate(player)
+        }
+        // Scrolled away again: paused and reported; it does not start again by itself.
+        show(player, 0.1)
+        await settle()
+        const reported = f.gam.videoReports.map((r) => r.intervals).flat() as number[][]
+        expect(reported.length).toBeGreaterThan(0)
+        expect(Math.min(...reported.map((r) => r[0]))).toBeGreaterThanOrEqual(15000)
+        show(player, 0.9)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(2)
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+    }
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): only pressing play or moving the timeline also engage; the app resuming after a refreshed link does not', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    try {
+      for (const action of ['play', 'seek'] as const) {
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Clip')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const state = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1 }
+        for (const k of Object.keys(state) as Array<keyof typeof state>) Object.defineProperty(player, k, { get: () => state[k], configurable: true })
+        player.play = vi.fn(() => {
+          state.paused = false
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        player.pause = vi.fn(() => {
+          state.paused = true
+          fireEvent.pause(player)
+        })
+        await settle()
+        act(() => watched.get(player)?.([{ target: player, intersectionRatio: 0.8, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+        await settle()
+        expect(player.play).toHaveBeenCalledTimes(1)
+        expect(f.gam.videoStarts).toEqual([])
+        if (action === 'play') {
+          // The member pauses (nothing to count), then presses play: that play is theirs.
+          state.paused = true
+          fireEvent.pause(player)
+          await settle()
+          expect(f.gam.videoStarts).toEqual([])
+          state.paused = false
+          fireEvent.play(player)
+        } else {
+          // The member moves the timeline while it autoplays.
+          state.currentTime = 9
+          fireEvent.seeking(player)
+        }
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+    }
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay, decision 5): Settings offers sound at start, muted by default; hidden while the switch is off', async () => {
+    window.localStorage.removeItem('splitpost.video_sound')
+    const f = fakeApi('me')
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, videoAutoplay: false })
+    renderApp('/app/settings', f.api)
+    await screen.findByTestId('settings-list')
+    await settle()
+    expect(screen.queryByTestId('settings-video-sound')).toBeNull()
+    cleanup()
+    f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+    renderApp('/app/settings', f.api)
+    const toggle = (await screen.findByRole('switch', { name: /Start videos with sound/ })) as HTMLInputElement
+    expect(toggle.checked).toBe(false)
+    fireEvent.click(toggle)
+    expect(toggle.checked).toBe(true)
+    expect(window.localStorage.getItem('splitpost.video_sound')).toBe('on')
+    fireEvent.click(toggle)
+    expect(window.localStorage.getItem('splitpost.video_sound')).toBeNull()
+  })
+
+  it('SP-PRODUCT-004 (video_autoplay): no autoplay with reduced motion; the app turning the sound off is not the member engaging', async () => {
+    visible()
+    const watched = new Map<Element, IntersectionObserverCallback>()
+    const original = globalThis.IntersectionObserver
+    const originalMatch = window.matchMedia
+    class IO {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watched.set(el, this.cb)
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    try {
+      for (const reduced of [true, false]) {
+        window.matchMedia = ((q: string) => ({ matches: reduced && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+        const f = fakeApi('me', { video: true })
+        f.gam.progress = economy()
+        f.follows.add(f.key('me', 'c1'))
+        const id = f.seedPost('c1', 'Clip')
+        f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 20000, poster: true }
+        const features = f.api.features.bind(f.api)
+        f.api.features = async () => ({ ...(await features())!, videoAutoplay: true })
+        renderApp('/app', f.api)
+        const player = (await within(await screen.findByTestId('post')).findByTestId('post-video-player')) as HTMLVideoElement
+        const play = vi.fn(() => {
+          fireEvent.play(player)
+          return Promise.resolve()
+        })
+        player.play = play
+        player.muted = false
+        await settle()
+        act(() => watched.get(player)?.([{ target: player, intersectionRatio: 0.8, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+        await settle()
+        // The app mutes before it plays; that volume change is its own, never an engagement.
+        fireEvent.volumeChange(player)
+        await settle()
+        expect(play).toHaveBeenCalledTimes(reduced ? 0 : 1)
+        expect(f.gam.videoStarts).toEqual([])
+        cleanup()
+      }
+    } finally {
+      vi.stubGlobal('IntersectionObserver', original)
+      window.matchMedia = originalMatch
+    }
   })
 
   it('your own video, an ineligible one, or a database without sessions: nothing is tracked or said', async () => {
@@ -11186,9 +12785,14 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     renderApp('/app', f.api)
     await screen.findByText('First post')
     const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
+    // Let Home's other loads land and the cards' effects run first: the open card is held in a
+    // store the card subscribes to in an effect, so a click before that only shows once it runs.
+    await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
+    await settle()
+    const toggle = () => byText('First post').getByRole('button', { name: '4 comments' })
+    fireEvent.click(toggle())
+    await waitFor(() => expect(toggle().getAttribute('aria-expanded')).toBe('true'))
     const card = byText('First post')
-    fireEvent.click(card.getByRole('button', { name: '4 comments' }))
-    expect(card.getByRole('button', { name: '4 comments' }).getAttribute('aria-expanded')).toBe('true')
     // The latest three, and a way to all of them, without leaving Home.
     expect(await card.findByText('Earlier comment 4')).toBeTruthy()
     expect(card.queryByText('Earlier comment 1')).toBeNull()
@@ -11660,8 +13264,8 @@ describe('UX-46: after publishing from Create', () => {
     await waitFor(() => expect(where()).toBe('/app'))
     expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
     await screen.findByTestId('home-feed')
-    // Home never lists your own post (UX-43): the confirmation's View post is the way to it.
-    expect(screen.queryByText('Published from Create')).toBeNull()
+    // SP-PRODUCT-004 (supersedes UX-43 for a post just published): Home shows it, once.
+    await waitFor(() => expect(screen.getAllByText('Published from Create')).toHaveLength(1))
     // Any composer on Home starts empty: the completed post is not kept as a draft.
     for (const box of screen.queryAllByLabelText('Write a post')) expect((box as HTMLTextAreaElement).value).toBe('')
     // View post opens it; Back returns to Home, and Back again to where Create was opened from, never to Create.
@@ -11691,7 +13295,7 @@ describe('UX-46: after publishing from Create', () => {
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
-    // Home never lists your own post (UX-43): the newest confirmation's View post opens the second one.
+    // The newest confirmation's View post opens the second one.
     const actions = await screen.findAllByTestId('toast-action')
     fireEvent.click(actions[actions.length - 1])
     await waitFor(() => expect(where()).toMatch(/^\/app\/post\//))
@@ -12235,6 +13839,10 @@ describe('publishing refinement: Create publishes without holding the member', (
     expect(within(row).getByRole('status').textContent).toBe('Publishing your post…')
     expect(row.textContent).toMatch(/Keep Splitpost open until it's live\./)
     expect(screen.queryByText(POSTED_TOAST)).toBeNull()
+    // Founder report, Dec 17: the Splitpost badge shows the progress on Home too, on the post's thumbnail.
+    const badge = within(row).getByTestId('publishing-badge')
+    expect(within(badge).getByRole('progressbar', { name: 'Publishing your post…' }).getAttribute('aria-valuenow')).toBe('55')
+    expect(badge.querySelector('[data-badge]')).not.toBeNull()
     expect(f.video.calls.filter((c) => c.startsWith('publish'))).toHaveLength(0)
     h.release()
     await waitFor(() => expect(screen.getByTestId('publishing-row').getAttribute('data-phase')).toBe('live'))
@@ -13341,3 +14949,171 @@ describe('Package A: My Split tabs', () => {
     expect((await screen.findByTestId('split-tabs')).getAttribute('data-tab')).toBe('history')
   })
 })
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-004A refined minimalist feed (founder decision, Dec 16, 2026; the locked 004A visual baseline). With
+// design_v2 a post in a list sits flat on the page ground between fine dividers, its photo or video presented as on
+// Production; React to this is a full-width 44px cobalt pill directly beneath the action row. Regression tests for the
+// two Staging defects: the topic chip on an immersive video read ~1.6:1 in light mode, and media bled 2px past each
+// side of a 390px phone (the page 394px wide).
+
+describe('SP-PRODUCT-004A refined minimalist feed (Dec 16 founder decision)', () => {
+  const TAGS = [{ id: 'top.recipes', label: 'Home cooking & recipes', interest: 'int.food', interestLabel: 'Food & cooking' }]
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+  function setup() {
+    const f = fakeApi('me', { photos: true, video: true })
+    f.follows.add(f.key('me', 'c1'))
+    const text = f.seedPost('c1', 'A plain thought')
+    const photo = f.seedPost('c1', 'Sunday jollof')
+    f.posts.find((p) => p.id === photo)!.media = { kind: 'photo', width: 1600, height: 1200, description: 'A pot of jollof' }
+    const video = f.seedPost('c1', 'Market morning')
+    f.posts.find((p) => p.id === video)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 6000, poster: true }
+    f.onb.features = { ...f.onb.features, ux13PostLayout: true }
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true })
+    f.api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    f.api.postTopics = async (ids) => Object.fromEntries(ids.map((id) => [id, TAGS]))
+    return { f, text, photo, video }
+  }
+  const card = (t: string) => screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!
+
+  it('every post in the list is flat (no card, no immersive variant, no inset panel, body-size text) with a fine divider below it', async () => {
+    const { f } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const t of ['A plain thought', 'Sunday jollof', 'Market morning']) {
+      const article = card(t)
+      expect(article.getAttribute('data-variant'), t).toBeNull()
+      const frame = article.parentElement as HTMLElement
+      expect(frame.dataset.testid, t).toBe('post-flat')
+      expect(frame.className, t).toMatch(/\bborder-b\b/)
+      expect(frame.className, t).toMatch(/\bborder-hairline\b/)
+      expect(frame.className, t).not.toMatch(/shadow|rounded-card|bg-card/)
+    }
+    expect(screen.queryByTestId('post-immersive')).toBeNull()
+    expect(screen.queryByTestId('post-editorial')).toBeNull()
+    expect(document.querySelector('[data-variant="immersive"]')).toBeNull()
+    const panel = within(card('A plain thought')).getByTestId('post-text-panel')
+    expect(panel.className).not.toMatch(/bg-surface-inset|rounded-media|border-card-edge/)
+    const caption = within(card('A plain thought')).getByTestId('post-caption')
+    expect(caption.className).toMatch(/\btext-body\b/)
+    expect(caption.className).not.toMatch(/text-title|text-display|font-display/)
+    // Photos and videos as on Production: rounded media, the caption below it.
+    const photo = within(card('Sunday jollof')).getByTestId('post-photo')
+    expect(photo.matches('.rounded-media') || photo.querySelector('.rounded-media') !== null).toBe(true)
+    const v = within(card('Market morning')).getByTestId('post-video')
+    expect(v.matches('.rounded-media') || v.querySelector('.rounded-media') !== null).toBe(true)
+    const before = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(before(photo, within(card('Sunday jollof')).getByTestId('post-caption'))).toBe(true)
+  })
+
+  it('defect 1: a topic chip on a photo or video post in the list sits on the page ground with the readable chip token, never on the immersive dark media ground', async () => {
+    const { f } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const t of ['Sunday jollof', 'Market morning']) {
+      const tags = await within(card(t)).findByTestId('post-tags')
+      expect(tags.closest('[data-testid="immersive-below"]'), t).toBeNull()
+      expect(tags.closest('.bg-surface-media'), t).toBeNull()
+      for (const chip of within(tags).getAllByTestId('post-tag')) {
+        expect(chip.className).toMatch(/\bbg-sp-topic-chip\b/)
+        expect(chip.className).toMatch(/\btext-sp-secondary-text\b/)
+      }
+    }
+    expect(screen.queryByTestId('immersive-below')).toBeNull()
+    // No stylesheet rule turns the chip tokens into on-media (white on dark) values for a list post any more.
+    const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
+    expect(lightCss).not.toMatch(/immersive/)
+    // The readable chip pair: AA in light and dark.
+    const darkCss = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
+    const darkBlock = darkCss.slice(darkCss.indexOf(":root[data-design='v2'][data-theme='dark'] {"))
+    const val = (src: string, n: string, d = 0): string => {
+      const v = src.match(new RegExp(`--color-${n}:\\s*([^;]+);`))![1].trim().toLowerCase()
+      const ref = v.match(/^var\(--color-([a-z0-9-]+)\)$/)
+      return ref && d < 5 ? val(src, ref[1], d + 1) : v
+    }
+    for (const [mode, src] of [['light', lightCss], ['dark', darkBlock]] as const) {
+      expect(refinedContrast(val(src, 'sp-secondary-text'), val(src, 'sp-topic-chip')), `${mode} topic chip`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('defect 2: no media in the list bleeds past the column (no negative-margin or bleed classes), so a 390px phone has no horizontal overflow', async () => {
+    const { f } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const t of ['Sunday jollof', 'Market morning']) {
+      const article = card(t)
+      const media = within(article).queryByTestId('post-photo') ?? within(article).getByTestId('post-video')
+      // From the media up to the post's frame, nothing pulls it outside the column.
+      for (let el: HTMLElement | null = media; el && el !== article.parentElement!.parentElement; el = el.parentElement) {
+        expect(el.className, `${t}: ${el.dataset.testid ?? el.tagName}`).not.toMatch(/(^|\s)(sm:)?-m[xlr]-/)
+        expect(el.className, `${t}: ${el.dataset.testid ?? el.tagName}`).not.toMatch(/(^|\s)(w-screen|100vw)/)
+      }
+      // The media keeps its rounded frame (the bleed variant drops it).
+      expect(media.matches('.rounded-media') || media.querySelector('.rounded-media') !== null, t).toBe(true)
+    }
+  })
+
+  it('React to this: a full-width 44px bold cobalt pill with a 20px plus, directly beneath the action row on text, photo and video posts', async () => {
+    const { f, text, photo, video } = setup()
+    renderApp('/app', f.api)
+    await screen.findByText('Market morning')
+    await settle()
+    for (const [t, id] of [['A plain thought', text], ['Sunday jollof', photo], ['Market morning', video]] as const) {
+      const article = card(t)
+      const react = await within(article).findByRole('link', { name: 'React to this' })
+      expect(react.getAttribute('data-testid')).toBe('add-take')
+      expect(react.getAttribute('href')).toBe(`/app/new?take=${id}`)
+      for (const c of ['h-11', 'w-full', 'rounded-full', 'font-bold', 'text-on-accent', 'border-accent-edge', 'bg-accent-fill', 'hover:bg-accent-fill-hover', 'focus-visible:outline-[2.5px]', 'focus-visible:outline-offset-2', 'focus-visible:outline-accent-edge', 'mt-2'])
+        expect(react.className.split(/\s+/), `${t}: ${c}`).toContain(c)
+      expect(react.className).not.toMatch(/\bh-12\b|on-media/)
+      const icon = react.querySelector('svg')!
+      expect(icon.getAttribute('aria-hidden')).toBe('true')
+      expect(icon.getAttribute('class')).toMatch(/\bsize-5\b/)
+      // Directly beneath the row: the next element after Like, Comment, Repost, Share and Save, never inside it.
+      const row = within(article).getByTestId('post-actions')
+      expect(react.previousElementSibling).toBe(row)
+      expect(row.contains(react)).toBe(false)
+      expect(react.parentElement).toBe(row.parentElement)
+    }
+  })
+
+  it('React to this: the pill fill is a token per mode (official cobalt in light, the approved lifted cobalt in dark), AA for its text and 3:1 against the page', () => {
+    const indexCss = readFileSync(join(__dirname, '../index.css'), 'utf8')
+    const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
+    const darkCss = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
+    const lightBlock = lightCss.slice(lightCss.indexOf(":root[data-design='v2'] {"))
+    const darkBlock = darkCss.slice(darkCss.indexOf(":root[data-design='v2'][data-theme='dark'] {"))
+    const v = (src: string, n: string) => src.match(new RegExp(`--color-${n}:\\s*(#[0-9a-f]{6});`, 'i'))![1].toLowerCase()
+    // Utilities (bg-accent-fill, hover:bg-accent-fill-hover) exist in the token system.
+    expect(indexCss).toMatch(/--color-accent-fill:/)
+    expect(indexCss).toMatch(/--color-accent-fill-hover:/)
+    expect(v(lightBlock, 'accent-fill')).toBe('#2447a6')
+    expect(v(lightBlock, 'accent-fill-hover')).toBe('#3156b5')
+    expect(v(lightBlock, 'accent-edge')).toBe('#2447a6')
+    expect(v(darkBlock, 'accent-fill')).toBe('#4166c4')
+    expect(v(darkBlock, 'accent-fill-hover')).toBe('#4a6dc9')
+    expect(v(darkBlock, 'accent-edge')).toBe('#5a7dcb')
+    for (const [mode, block] of [['light', lightBlock], ['dark', darkBlock]] as const) {
+      for (const fill of ['accent-fill', 'accent-fill-hover'])
+        expect(refinedContrast('#ffffff', v(block, fill)), `${mode} white on ${fill}`).toBeGreaterThanOrEqual(4.5)
+      expect(refinedContrast(v(block, 'accent-edge'), v(block, 'surface-page')), `${mode} pill edge and focus ring on the page`).toBeGreaterThanOrEqual(3)
+      expect(refinedContrast(v(block, 'accent-fill'), v(block, 'surface-page')), `${mode} pill on the page`).toBeGreaterThanOrEqual(3)
+    }
+  })
+})
+
+function refinedContrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+  }
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}

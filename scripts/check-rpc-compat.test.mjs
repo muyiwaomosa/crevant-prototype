@@ -24,6 +24,7 @@ const laterHeld = (root) => [
     'scripts/fixtures/members-before-referral-auto-confirm-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'scripts/fixtures/members-before-ux13-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-product003-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp004a-release/members-held-migrations.txt',
     'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
     .map((l) => [l.slice(0, 14), l])).values()],
@@ -62,7 +63,11 @@ const BEFORE_UX13_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtur
 const BEFORE_PRODUCT003_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-product003-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
 const UX13_AHEAD = Object.fromEntries(Object.entries(BEFORE_UX13_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270125000000'))
 const PRODUCT003_AHEAD = Object.fromEntries(Object.entries(BEFORE_PRODUCT003_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270126600000'))
-const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD }
+// Entries for migrations written after the SP-PRODUCT-003 release (SP-PRODUCT-004, 20270127700000 onwards, held until
+// their own release): ahead of member Production in every scenario below too, read from the repository's allowlist.
+const PRODUCT003_APPLIED_THROUGH = '20270127600000'
+const AFTER_PRODUCT003 = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > PRODUCT003_APPLIED_THROUGH))
+const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003 }
 const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
 const BASE = Object.fromEntries(Object.entries(RELEASED).filter(([k]) => !(k in AFTER_SP_UX_003)))
@@ -389,12 +394,12 @@ test('recording the SP-PRODUCT-003 apply makes exactly its entries stale; Group 
   assert.equal(released.length, 27)
   assert.deepEqual([...new Set(Object.values(PRODUCT003_AHEAD).map((e) => e.migration.slice(0, 14)))].sort(),
     ['20270126900000', '20270127000000', '20270127100000', '20270127200000', '20270127300000', '20270127400000'])
-  assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(BEFORE_PRODUCT003_ALLOWLIST).filter((k) => !(k in PRODUCT003_AHEAD)).sort())
+  assert.deepEqual(Object.keys(realAllowlist).filter((k) => !(k in AFTER_PRODUCT003)).sort(), Object.keys(BEFORE_PRODUCT003_ALLOWLIST).filter((k) => !(k in PRODUCT003_AHEAD)).sort())
   for (const k of released) assert.ok(!(k in realAllowlist), `${k} is no longer listed`)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...PRODUCT003_AHEAD } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, released)
   assert.equal(r.problems.length, stale.length)
   assert.deepEqual(run(ROOT).problems, [])
-  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].sort(), ['20261224000000', '20270126400000', '20270126500000'])
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].filter((v) => v <= PRODUCT003_APPLIED_THROUGH).sort(), ['20261224000000', '20270126400000', '20270126500000'])
 })

@@ -654,20 +654,64 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     body: 'Lets you run the shadow engine: it records, in a separate founder-only ledger, what the proposed v3.1 economy would have issued for the same validated activity. Members never see it, no live rule, balance or ledger changes, and nothing is paid. Its money figures are research assumptions.',
   },
   reactions: {
-    title: 'Reactions (Add your take)',
-    body: "Members can share another member's post with their own take added (text, photo or video), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
+    title: 'Reactions (React to this)',
+    body: "Members can share another member's post with their own reaction added (text, photo or video), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
   },
   activity_centre: {
     title: 'Activity Centre',
-    body: "A bell in the header opens the Activity Centre: Notifications (likes, comments, replies, takes, follows, reposts and mentions, with today's points), Conversations (the discussions you follow, unread replies first) and My Activity (your own comments, takes, reposts, likes and saves). It reads what is already recorded, every 60 seconds at most; nothing is sent by email or push, and nothing is earned or paid.",
+    body: "A bell in the header opens the Activity Centre: Notifications (likes, comments, replies, reactions, follows, reposts and mentions, with today's points), Conversations (the discussions you follow, unread replies first) and My Activity (your own comments, reactions, reposts, likes and saves). It reads what is already recorded, every 60 seconds at most; nothing is sent by email or push, and nothing is earned or paid.",
   },
   pilot_split: {
     title: 'My Split pilot view',
     body: "A Pilot page in My Split shows each member what the proposed pilot economy (the shadow engine) holds for them, in points only: lifetime, available, pending and simulated redeemed points, progress to 2,500, the qualification checklist, their level with each creator, points per post and recognition milestones. No money value is shown, nothing can be redeemed, and nothing is earned or paid. It reads what the shadow engine has recorded, so it is empty until the founder runs it.",
   },
+  home_own_posts: {
+    title: 'Your posts on Home',
+    body: "Each member's own posts and reactions appear in their Home feed among the posts they follow, by publishing time, on every device and whatever their age. Never their reposts, and not in Following or My Clique. Viewing your own posts earns nothing, and Home's measurement leaves them out. Off: Home never shows the member's own posts.",
+  },
+  profile_grid: {
+    title: 'Profile grid',
+    body: "A profile's Posts and Reposts tabs show posts as a grid of tiles: a photo, a video's poster with its length, or the start of a text post, with reactions and reposts marked. Tapping a tile opens the post, and Back returns to the same place in the grid. The same posts, order and privacy as the list; Saved stays private. Off: full post cards, as before.",
+  },
+  composer_v2: {
+    title: 'Simplified composer',
+    body: "Create opens on \"What's on your mind?\" with your name and picture, Camera, Library, @ and Publish kept above the keyboard, and a compact topic chip that opens only when a topic is needed. Publishing, media limits and checks, and reaction attribution are unchanged. Off: the current composer.",
+  },
+  mentions: {
+    title: 'Recorded mentions',
+    body: "Notifications shows @mentions recorded when a post, reaction or comment was written, tied to the member rather than their handle, so a renamed member keeps theirs and nobody inherits an old handle's mentions. Typing @ in the simplified composer offers people you're connected to first. At most 10 people alerted per item; mentions earn nothing. Off: Notifications finds mentions in the text, as before.",
+  },
+  design_v2: {
+    title: 'New visual system',
+    body: "Members see the SP-PRODUCT-004 look: cobalt for identity, seafoam for relationships and a cool white reading surface, with Inter headings, softer cards and the new spacing. Screens change one milestone at a time behind this switch. Nothing a member does, earns or sees changes, only how it looks. Off: the current look.",
+  },
+  take_v2: {
+    title: 'Stronger reaction screen',
+    body: "React to this shows the original at the top, playable and credited to its creator, with the member's reaction in its own section and a distinct Share reaction button. SP-PRODUCT-004B: React to this then opens three choices, Record, Upload or Write a reaction (Record needs the camera switches; joining paused recordings and playing them in sync with the original need sequenced reactions). A reaction is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current reaction screen.",
+  },
+  take_capture: {
+    title: 'Record a reaction with the camera',
+    body: "On the reaction screen members can record a photo or video with their camera and microphone, with the original playing in a small window while they record. The recording goes through the usual upload checks and limits; the original is never copied into it. Members who refuse camera access can still pick a file. Off: files only, as before.",
+  },
+  creator_styling: {
+    title: 'Creator styling for text posts',
+    body: "An Aa button in the composer lets creators style a text post: bold, cobalt or seafoam-underlined words they choose, one of four backgrounds (white, soft seafoam, pale cobalt, midnight blue) and left or centred text, with a live preview. Nothing is emphasised automatically. Styling is stored as a small checked description, never markup. Publishing is unchanged and nothing earns. Off: every post shows as plain text.",
+  },
+  take_sequencing: {
+    title: 'Sequenced reactions',
+    body: "On the reaction screen members arrange up to ten pieces around the original: their own recorded clips or short lines of text, before it, after it, alongside it in a small window, or at moments where the original pauses for their comment and then carries on. Viewers see it play as one video. Every clip goes through the usual video checks and limits, the original is never copied, the creator's reaction setting applies, and nothing earns. Off: reactions show as ordinary reactions.",
+  },
+  live_camera: {
+    title: 'Live camera',
+    body: "Camera on Create Post, and recording on the reaction screen (including sequenced reaction clips), open the live viewfinder in the app. Recordings go through the usual upload checks and limits, and nothing earns. Off: there is no Camera button and no recording; Library always stays, so members still add photos and videos from their files. This is the quick way back if the camera misbehaves on a device.",
+  },
+  video_autoplay: {
+    title: 'Video autoplay (muted)',
+    body: "Videos start playing, muted, once most of the video is on screen, and pause when scrolled away; one plays at a time. Autoplay never counts towards Connection Points: nothing is recorded until the member taps the video, turns the sound on or presses play, and then every existing rule applies unchanged. No autoplay for members who ask for reduced motion or to save data. Members can choose in Settings to start videos with sound. It raises video delivery (links and bytes), which the video delivery estimate shows. Off: videos wait for the member to press play, as before.",
+  },
   conversations: {
     title: 'Conversations (threaded comments)',
-    body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a take. Comments are written exactly as before; nothing is earned or paid.",
+    body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a reaction. Comments are written exactly as before; nothing is earned or paid.",
   },
   repost_mutes: {
     title: 'Mute reposts',

@@ -40,11 +40,12 @@ import { REGISTRATION_CODE, storedRegistrationCode } from './registration'
 import { completePolicySet, type ApprovedPolicy } from '../public/policies/approved'
 import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, offeredVersions } from '../public/policies/served'
 import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
-import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, barItemClass, railItemClass } from './shell'
+import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, TAB_RAIL, barItemClass, railItemClass, tabRailItemClass } from './shell'
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell } from './activity'
+import { useDesignV2, useDesignV2On } from './designV2'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -200,6 +201,7 @@ function FirstTimeSetup({ memberId, children }: { memberId: string; children: Re
   const [done, setDone] = useState(false)
   const onAccount = useOnAccountPage()
   const features = useFeaturesState()
+  useDesignV2(features)
   const flow = preferencesFlowFor(features, api.memberPreferences)
   useEffect(() => {
     let live = true
@@ -758,6 +760,8 @@ function MemberLayout() {
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   // SP-UX-002 v1.3 S3: each behind its switch (absent means off, and the shell is exactly as before).
   const ux = useUx13()
+  // SP-PRODUCT-004 (design_v2 tablet concept): from 700px a narrow icon rail instead of the floating bar.
+  const v2 = useDesignV2On()
   return (
     <ToastProvider>
       <PublishingProvider>
@@ -778,7 +782,7 @@ function MemberLayout() {
           </a>
 
           {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. */}
-          <header data-testid="member-header" className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
+          <header data-testid="member-header" className="sticky top-0 z-40 border-b border-header-edge bg-surface-header pt-[env(safe-area-inset-top)] text-on-header">
             <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
               <Link to="/app" aria-label="Splitpost home" className="flex items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
                 <SplitpostLogo className="size-[30px]" />
@@ -786,6 +790,7 @@ function MemberLayout() {
                   {BRAND.wordmark}
                 </span>
               </Link>
+              <div className="flex min-w-0 items-center gap-1.5" data-testid="header-end">
               {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
               {ux.layout ? (
                 <HeaderActions />
@@ -821,14 +826,32 @@ function MemberLayout() {
                 ))}
               </div>
               )}
+              </div>
             </div>
           </header>
 
-          <div className={DESK_GRID}>
+          <div className={clsx(v2 && 'tab:grid tab:grid-cols-[88px_minmax(0,1fr)]', DESK_GRID)} data-testid="member-grid">
+            {v2 && (
+              <nav aria-label="Main" className={TAB_RAIL} data-testid="tablet-rail">
+                {NAV.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    title={item.label}
+                    data-tour={item.tour}
+                    className={({ isActive }) => tabRailItemClass(lit(item, isActive), item.to === '/app/new')}
+                  >
+                    <item.icon />
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </nav>
+            )}
             {/* The left rail (.rail): 16px 12px, a hairline on the right, the five destinations 4px apart. */}
             <nav
               aria-label="Main"
-              className="hidden desk:sticky desk:top-16 desk:grid desk:h-[calc(100dvh-4rem)] desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4"
+              className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4`}
             >
               {NAV.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} className={({ isActive }) => railItemClass(lit(item, isActive))}>
@@ -839,7 +862,7 @@ function MemberLayout() {
             </nav>
 
             {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
-            <main id="main" tabIndex={-1} className="min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12">
+            <main id="main" tabIndex={-1} className={clsx('min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12', v2 && 'tab:pb-12')}>
               <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
@@ -867,7 +890,7 @@ function MemberLayout() {
           <nav
             aria-label="Main"
             data-testid="member-bar"
-            className="fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden"
+            className={clsx('fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden', v2 && 'tab:hidden')}
           >
             {NAV.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => barItemClass(lit(item, isActive))}>

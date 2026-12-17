@@ -60,15 +60,19 @@ test('publishing a new text without keeping the one still required fails; archiv
   const now = required().rewards
   asRequired(root, 'REWARDS-RULES', now)
   const old = read(root, rewards)
-  write(root, rewards, withVersion(old, now, '1.4-interim'))
+  // A version the bundle doesn't carry yet (the archive keeps every later published one).
+  let n = 1
+  while (bundled(root).versions.rewards[`1.${n}-interim`]) n++
+  const next = `1.${n}-interim`
+  write(root, rewards, withVersion(old, now, next))
   const r = run(root)
   assert.equal(r.problems.length, 1)
   assert.match(r.problems[0], new RegExp(`rewards ${now.replace('.', '\\.')} is not in the app's bundle, but member Production requires it`))
   assert.match(r.problems[0], /REWARDS-RULES-/)
   write(root, `${ARCHIVE}/REWARDS-RULES-${now}.md`, old)
   assert.deepEqual(run(root).problems, [])
-  // Once the founder requires 1.4-interim and the record says so, it passes too (the requirement after the deploy).
-  record(root, { ...required(), rewards: '1.4-interim' })
+  // Once the founder requires the new version and the record says so, it passes too (the requirement after the deploy).
+  record(root, { ...required(), rewards: next })
   assert.deepEqual(run(root).problems, [])
 })
 

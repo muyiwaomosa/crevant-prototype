@@ -9,7 +9,8 @@ import { useLoad } from './components'
 import { useProgressContext } from './journey'
 import { HowPointsWork, useConnection } from './connection'
 import { HomeTourEntry, useLaunchTour } from './tour'
-import { SendFeedbackLink } from './feedback'
+import { ContactSupportCard, SendFeedbackLink } from './feedback'
+import { useDesignV2On } from './designV2'
 import { SampleCreatorsHelpLink } from './sampleCreators'
 import { NavBack } from './navigation'
 
@@ -272,6 +273,8 @@ export function HomeOnboarding() {
 
 /** Profile, Help & getting started: the checklist (kept after it leaves Home), the tour and the five welcome screens. */
 export function HelpPage() {
+  // SP-PRODUCT-004 (design_v2): Contact support at the foot of Help.
+  const v2 = useDesignV2On()
   const steps = useGettingStarted()
   const done = steps ? steps.filter((s) => s.done).length : 0
   return (
@@ -312,6 +315,7 @@ export function HelpPage() {
       <div className="mt-4">
         <GuideReplays feedback />
       </div>
+      {v2 && <ContactSupportCard />}
     </>
   )
 }

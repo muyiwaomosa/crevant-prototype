@@ -4,10 +4,15 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Clapperboard, Image as ImageIcon, PenLine, RefreshCw, X } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import { NO_LABELS, type AppApi, type PostLabels } from './api'
-import { useAppApi } from './AppApiContext'
+import { useAppApi, useMaybeMyProfile } from './AppApiContext'
 import { categorize } from './content'
 import { usePublishedRecognition } from './recognition'
 import { PublishJob, isActive, publishingCopy, type NewPost, type PublishDeps, type PublishInput, type PublishSnapshot, type VideoTask } from './publishing'
+import { forgetPostLists } from './loadCache'
+import { rememberPostStyle } from './postStyle'
+import { isPlain, type TextStyle } from './textStyle'
+import { rememberPublished } from './recentPosts'
+import { UploadBadge } from './uploadBadge'
 
 /**
  * Publishing that doesn't hold the member on the composer (SP-UX-002
@@ -38,7 +43,22 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
       ? api.createPhotoPost(post.text, post.requestId, post.photo.uploadId, post.photo.description)
       : api.createPost(post.text, post.requestId))
   await categorize(api, id, post.topic, post.labels)
+  if (post.style && !post.video && !post.photo) await saveStyle(api, id, post.style)
   return id
+}
+
+/**
+ * SP-PRODUCT-004 2.7: the creator's style is saved once the post exists. It is a look, not content: if it can't be
+ * saved (switched off, an older server), the post stands as published and shows plain.
+ */
+async function saveStyle(api: AppApi, postId: string, style: TextStyle) {
+  if (isPlain(style) || !api.setPostStyle) return
+  try {
+    await api.setPostStyle(postId, style)
+    rememberPostStyle(api, postId, style)
+  } catch {
+    // Plain is always a correct way to show a post.
+  }
 }
 
 /** What Edit post hands back to the composer. */
@@ -95,6 +115,8 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   const published = usePublishedRecognition()
   const publishedRef = useRef(published)
   publishedRef.current = published
+  const memberRef = useRef<string | undefined>(undefined)
+  memberRef.current = useMaybeMyProfile()?.profile.id
   const [entries, setEntries] = useState<Entry[]>([])
   const list = useRef<Entry[]>([])
   const draft = useRef<PublishDraft | null>(null)
@@ -120,6 +142,10 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
         const s = job.snapshot
         if (s.phase === 'live' && !wasLive) {
           wasLive = true
+          // SP-PRODUCT-004: confirmed by the server, so Home and the profile show it without a manual refresh,
+          // even when the member left Create while it finished.
+          if (s.postId && memberRef.current) rememberPublished(memberRef.current, s.postId)
+          forgetPostLists()
           // Verified creator progress, read back from the server (as Create always did).
           publishedRef.current()
         }
@@ -183,36 +209,6 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
 }
 
 // ---------------------------------------------------------------------------
-// The slim Cobalt line.
-
-/**
- * A 4px Cobalt line. With a measured value it fills to that value; without
- * one it is indeterminate (a soft travelling segment, or a still, faint line
- * with reduced motion). It never shows a number of its own.
- */
-export function ProgressLine({ value, label, className }: { value: number | null; label: string; className?: string }) {
-  const pct = value === null ? null : Math.round(Math.max(0, Math.min(1, value)) * 100)
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={pct === null ? undefined : 0}
-      aria-valuemax={pct === null ? undefined : 100}
-      aria-valuenow={pct ?? undefined}
-      data-testid="publishing-progress"
-      data-indeterminate={pct === null ? 'true' : 'false'}
-      className={clsx('relative h-1 w-full overflow-hidden rounded-full bg-brand-100', className)}
-    >
-      {pct === null ? (
-        <div className="absolute inset-y-0 left-0 w-full rounded-full bg-brand-600/35 motion-safe:w-2/5 motion-safe:bg-brand-600 motion-safe:animate-publish" />
-      ) : (
-        <div className="h-full rounded-full bg-brand-600 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out" style={{ width: `${pct}%` }} />
-      )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
 // The compact line under the header, on every page, for a publish the member walked away from.
 
 export function PublishingIndicator() {
@@ -249,7 +245,7 @@ function IndicatorRow({ entry, store }: { entry: Entry; store: Store }) {
       data-testid="publishing-row"
       data-phase={s.phase}
     >
-      <Thumb entry={entry} />
+      <Thumb entry={entry} busy={!live && !failed} progress={s.progress} label={copy.title} />
       <div className="min-w-0 flex-1">
         <p role={failed ? 'alert' : 'status'} className="flex items-center gap-1.5 text-sm font-semibold text-ink-900">
           {live && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />}
@@ -257,7 +253,6 @@ function IndicatorRow({ entry, store }: { entry: Entry; store: Store }) {
         </p>
         {copy.detail && <p className="mt-0.5 text-meta leading-snug text-ink-600">{copy.detail}</p>}
         {!copy.detail && caption && !live && <p className="mt-0.5 truncate text-meta text-ink-600">{caption}</p>}
-        {!live && !failed && <ProgressLine value={s.progress} label={copy.title} className="mt-2" />}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {live && s.postId && (
@@ -299,7 +294,24 @@ function IndicatorRow({ entry, store }: { entry: Entry; store: Store }) {
   )
 }
 
-function Thumb({ entry }: { entry: Entry }) {
+/**
+ * The post's thumbnail. While the post is publishing, the Splitpost badge sits on it
+ * and shows the progress (founder decision, Dec 17: the logo shows uploads everywhere).
+ */
+function Thumb({ entry, busy, progress, label }: { entry: Entry; busy: boolean; progress: number | null; label: string }) {
+  return (
+    <span className="relative grid size-11 shrink-0 place-items-center">
+      <ThumbImage entry={entry} />
+      {busy && (
+        <span className="absolute inset-0 grid place-items-center rounded-xl bg-ink-900/45" data-testid="publishing-badge">
+          <UploadBadge value={progress} label={label} size={36} tone="dark" />
+        </span>
+      )}
+    </span>
+  )
+}
+
+function ThumbImage({ entry }: { entry: Entry }) {
   const kind = entry.job.snapshot.kind
   const box = 'relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl'
   if (kind === 'photo' && entry.preview) return <img src={entry.preview} alt="" className={clsx(box, 'object-cover')} data-testid="publishing-thumb" />

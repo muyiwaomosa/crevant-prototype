@@ -6,12 +6,15 @@ import { messageFor, type Post, type PostReactionInfo, type ReactionOriginal, ty
 import { useAppApi } from './AppApiContext'
 import { useFeaturesState } from './onboarding'
 import { MemberLink, When } from './components'
-import { PhotoThumb } from './media'
-import { VideoThumb } from './video'
+import { PhotoThumb, PostPhoto } from './media'
+import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
+import { SequencedTake, useTakePieces } from './takeSequenceView'
+import { RecordedReaction, WrittenReaction } from './reactionPlayer'
+import { isRecordedReaction, isWrittenAtMoment } from './reactionTimeline'
 
 /**
- * SP-PRODUCT-003 v3.1 Package C: reactions ("Add your take"). A take is the member's own post with the post it reacts
+ * SP-PRODUCT-003 v3.1 Package C: reactions ("React to this", formerly "Add your take"). A take is the member's own post with the post it reacts
  * to embedded by reference: nothing of the original is copied, and it shows only while the original is live and
  * visible. Adding a take needs the switch (reactions); takes already made always show their original, or say it is
  * gone, whatever the switch says. Reactions earn nothing in the live economy.
@@ -34,12 +37,16 @@ type Store = {
   subscribe(fn: () => void): () => void
 }
 const TTL_MS = 60_000
+const RETRY_MS = [1500, 4000, 10_000]
 const stores = new WeakMap<object, Store>()
 function reactionStore(api: ReturnType<typeof useAppApi>): Store {
   const known = stores.get(api)
   if (known) return known
   const queue = new Set<string>()
   const listeners = new Set<() => void>()
+  // SP-PRODUCT-004: a failed read is tried again a few times (1.5, 4 and 10 seconds later), so one dropped request
+  // no longer hides React to this until the screen is reopened.
+  const failures = new Map<string, number>()
   let timer: ReturnType<typeof setTimeout> | null = null
   const store: Store = {
     info: new Map(),
@@ -64,9 +71,17 @@ function reactionStore(api: ReturnType<typeof useAppApi>): Store {
     try {
       const got = (await api.postReactions?.(ids)) ?? {}
       const at = Date.now()
-      for (const id of ids) store.info.set(id, { value: got[id] ?? null, at })
+      for (const id of ids) {
+        store.info.set(id, { value: got[id] ?? null, at })
+        failures.delete(id)
+      }
     } catch {
-      // An extra: the card still shows without it.
+      // An extra: the card still shows without it, and asks again shortly.
+      for (const id of ids) {
+        const n = (failures.get(id) ?? 0) + 1
+        failures.set(id, n)
+        if (n <= RETRY_MS.length) setTimeout(() => store.request(id), RETRY_MS[n - 1])
+      }
     }
     for (const fn of listeners) fn()
   }
@@ -119,9 +134,11 @@ export function OriginalCard({ original, linked = true }: { original: ReactionOr
     <Link
       to={`/app/post/${original.id}`}
       className="block rounded-media border border-card-edge bg-paper px-3.5 py-3 hover:bg-ink-50"
-      aria-label={`Original post by ${original.author.displayName}`}
       data-testid="reaction-original"
     >
+      {/* WCAG 2.5.3 Label in Name: the link is named by what it shows (author, time, text), with "Original post" read
+          first; an aria-label would hide the visible words from speech and voice control. */}
+      <span className="sr-only">Original post: </span>
       {inner}
     </Link>
   ) : (
@@ -131,9 +148,43 @@ export function OriginalCard({ original, linked = true }: { original: ReactionOr
   )
 }
 
+/**
+ * SP-PRODUCT-004 3.1 (take_v2): the original at the top of the take screen, full width and playable, credited to its
+ * creator. Shown by reference, never copied; its video plays without counting towards a qualified completion.
+ */
+export function TakeOriginalHero({ original }: { original: ReactionOriginal }) {
+  const post = { id: original.id, media: original.media, author: original.author, body: original.body } as Post
+  const kind = original.media?.kind
+  return (
+    <section
+      className="overflow-hidden rounded-media border border-card-edge bg-paper"
+      aria-label={`Original post by ${original.author.displayName}`}
+      data-testid="take-original-hero"
+    >
+      {kind === 'photo' && <PostPhoto post={post} bleed />}
+      {kind === 'video' && <PostVideo post={post} bleed counted={false} />}
+      <div className="px-3.5 py-3">
+        <p className="truncate text-meta text-sp-muted">
+          Original by <span className="font-semibold text-ink-900">{original.author.displayName}</span> · <When iso={original.createdAt} />
+        </p>
+        {original.body !== '' && (
+          <p className={`mt-1 whitespace-pre-wrap break-words text-sp-ink ${kind ? 'line-clamp-3 text-body' : 'line-clamp-6 text-subhead'}`}>{original.body}</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
 /** Under a post: for a take, the original it reacts to and who made it; for any post, how many takes it has. */
 export function PostReactionLines({ post }: { post: Post }) {
   const info = usePostReaction(post.id)
+  // SP-PRODUCT-004 3.3: a take with pieces plays as one video, with the original inside it.
+  const pieces = useTakePieces(post.id, Boolean(info?.reaction))
+  // SP-PRODUCT-004B (take_v2): a reaction recorded on the new screen plays with the original in sync in its corner.
+  const takeV2 = useFeaturesState()?.takeV2 === true
+  const recorded = takeV2 && pieces !== null && isRecordedReaction(pieces)
+  // A written reaction shown at a moment of a video plays in the same synced player (the original, the words over it).
+  const written = takeV2 && pieces !== null && isWrittenAtMoment(pieces) && (info?.reaction?.original == null || info.reaction.original.media?.kind === 'video')
   if (!info) return null
   const r = info.reaction
   return (
@@ -144,10 +195,28 @@ export function PostReactionLines({ post }: { post: Post }) {
           <TakeCommentLine postId={post.id} />
           {r.originalCreator && (
             <p className="flex flex-wrap items-center gap-1 text-meta text-sp-muted" data-testid="reaction-attribution">
-              <MessageSquareQuote className="size-4" aria-hidden="true" /> A take on a post by <MemberLink member={r.originalCreator} />
+              <MessageSquareQuote className="size-4" aria-hidden="true" /> A reaction to a post by <MemberLink member={r.originalCreator} />
             </p>
           )}
-          {r.original ? (
+          {recorded && pieces ? (
+            <RecordedReaction
+              takeId={post.id}
+              original={r.original}
+              pieces={pieces}
+              creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
+              reactorName={post.author.displayName}
+            />
+          ) : written && pieces ? (
+            <WrittenReaction
+              original={r.original}
+              text={pieces[0].text ?? ''}
+              atMs={pieces[0].atMs ?? 0}
+              creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
+              reactorName={post.author.displayName}
+            />
+          ) : pieces && pieces.length > 0 ? (
+            <SequencedTake takeId={post.id} original={r.original} pieces={pieces} creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'} />
+          ) : r.original ? (
             <OriginalCard original={r.original} />
           ) : (
             <p className="rounded-media border border-dashed border-card-edge px-3.5 py-3 text-meta text-sp-muted" data-testid="reaction-original-gone">
@@ -159,7 +228,7 @@ export function PostReactionLines({ post }: { post: Post }) {
       {info.takes > 0 && (
         <p className="mt-2 text-meta">
           <Link to={takesPath(post.id)} className="font-semibold text-brand-700 hover:underline" data-testid="post-takes-link">
-            {info.takes === 1 ? '1 take' : `${info.takes} takes`}
+            {info.takes === 1 ? '1 reaction' : `${info.takes} reactions`}
           </Link>
         </p>
       )}
@@ -185,7 +254,7 @@ export function useTakeOriginal(): { id: string | null; original: ReactionOrigin
         const allowed = info[id]?.takeAllowed === true
         setState({
           original: { id: p.id, author: p.author, body: p.body, createdAt: p.createdAt, media: p.media ?? null },
-          refusal: allowed ? null : p.isMine ? "You can't add a take on your own post." : "You can't add your take on this post.",
+          refusal: allowed ? null : p.isMine ? "You can't react to your own post." : "You can't react to this post.",
           loading: false,
         })
       },
@@ -238,9 +307,9 @@ export function ReactionSettingPanel() {
   return (
     <section className="mb-6 grid gap-2" aria-labelledby="reaction-setting-title" data-testid="reaction-setting">
       <h2 id="reaction-setting-title" className="font-display text-subhead font-extrabold text-ink-900">
-        Takes on your posts
+        Reactions to your posts
       </h2>
-      <p className="text-meta text-ink-700">Who can share your posts with their own take added. Takes already shared stay, and you're always credited as the original creator.</p>
+      <p className="text-meta text-ink-700">Who can share your posts with their own reaction added. Reactions already shared stay, and you're always credited as the original creator.</p>
       <div role="radiogroup" aria-labelledby="reaction-setting-title" className="grid gap-1.5">
         {SETTING_OPTIONS.map((o) => (
           <label key={o.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-ink-200 px-4 text-body" data-testid={`reaction-setting-${o.value}`}>

@@ -55,7 +55,7 @@ export function BoostStatusPill({ status, testId = 'boost-status' }: { status: B
     <span
       className={clsx(
         'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-caption font-bold',
-        status === 'boosted' ? 'bg-sp-accent text-ink-900' : status === 'introductory' ? 'bg-brand-50 text-brand-800' : 'bg-ink-100 text-ink-700',
+        status === 'boosted' ? 'bg-sp-accent text-on-accent-2' : status === 'introductory' ? 'bg-brand-50 text-brand-800' : 'bg-ink-100 text-ink-700',
       )}
       data-testid={testId}
       data-status={status}

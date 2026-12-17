@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { createSupabaseApi, type AppApi, type OwnProfile, type AccessState } from './api'
-import { clearSessionCaches } from './sessionCaches'
+import { claimSessionCaches, clearSessionCaches } from './sessionCaches'
 
 const ApiContext = createContext<AppApi | null>(null)
 
@@ -13,8 +13,13 @@ export function AppApiProvider({ children, api: given }: { children: ReactNode; 
   const { client, session } = useAuth()
   const userId = session?.user.id
   const api = useMemo(() => given ?? (client && userId ? createSupabaseApi(client, userId) : null), [given, client, userId])
-  // UX-39: whatever one account cached in this tab goes when it signs out or another signs in.
-  useEffect(() => () => clearSessionCaches(), [userId])
+  // UX-39: whatever one account cached in this tab goes when it signs out or another signs in. Not when the
+  // account first becomes known on page load: the tab's caches are then kept only if they are that account's.
+  useEffect(() => {
+    if (!userId) return
+    claimSessionCaches(userId)
+    return () => clearSessionCaches()
+  }, [userId])
   return <ApiContext.Provider value={api}>{children}</ApiContext.Provider>
 }
 

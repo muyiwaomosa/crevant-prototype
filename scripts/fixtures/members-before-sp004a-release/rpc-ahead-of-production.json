@@ -1,0 +1,61 @@
+{
+  "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
+  "rpcs": {
+    "app_champions": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off). champions returns null when missing (or not_available), so My Split shows no Champions entry and /app/split/champions is not found. Tests: src/app/champions.test.tsx."
+    },
+    "app_champions_set_show": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off); only called from the Champions page, which needs app_champions. setShowInChampions throws not_available when missing. Tests: src/app/champions.test.tsx."
+    },
+    "app_founder_waitlist_overview": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. founderWaitlist returns null and the Control Center waitlist panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_decide": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing (founderWaitlist null). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_forget": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_feedback_recognise": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderRecogniseFeedback throws not_available when missing; the founder's recognition form renders only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_recognition_reverse": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderReverseFeedbackRecognition throws not_available when missing; shown only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_my_feedback_recognition": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). myFeedbackRecognition returns null when missing or switched off, so My Split shows no recognition note. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_mention_suggestions": {
+      "migration": "20270127900000_sp004_mentions.sql",
+      "note": "SP-PRODUCT-004 v1.1 B1, behind mentions (off). Called while an @handle is being written in either composer and in the shared comment, reply and conversation box, and only when app_features names mentions and it is on (member Production names neither). mentionSuggestions returns null when missing and the box then offers nothing. Tests: src/app/api.sp004mentions.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 B1); src/app/mentionSuggest.test.ts."
+    },
+    "app_post_styles": {
+      "migration": "20270128200000_sp004_creator_styling.sql",
+      "note": "SP-PRODUCT-004 v1.1 2.7, behind creator_styling (off). Read only for editorial text posts while app_features names design_v2 and creator_styling and both are on (member Production names neither). postStyles returns {} when missing, and every post then shows as plain text. Tests: src/app/api.sp004styling.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 2.7)."
+    },
+    "app_set_post_style": {
+      "migration": "20270128200000_sp004_creator_styling.sql",
+      "note": "SP-PRODUCT-004 v1.1 2.7, behind creator_styling (off). Called only from the composer's Aa panel, which shows only while app_features names creator_styling and it is on (member Production shows no Aa). Tests: src/app/api.sp004styling.test.ts."
+    },
+    "app_create_sequenced_reaction": {
+      "migration": "20270128300000_sp004_take_sequence.sql",
+      "note": "SP-PRODUCT-004 v1.1 3.3, behind take_sequencing (off). Called only from the take screen's sequence editor, shown only while app_features names take_sequencing and it is on (member Production names neither). Tests: supabase/tests-local/960_sp004_take_sequence.sql; src/app/api.sp004sequence.test.ts."
+    },
+    "app_take_segments": {
+      "migration": "20270128300000_sp004_take_sequence.sql",
+      "note": "SP-PRODUCT-004 v1.1 3.3, behind take_sequencing (off). Read only for take cards while take_sequencing is on; takeSegments returns {} when missing, and takes then show as ordinary takes. Tests: src/app/api.sp004sequence.test.ts."
+    },
+    "app_clique_limit": {
+      "migration": "20270128700000_sp004_clique_limit.sql",
+      "note": "SP-PRODUCT-004, the 25-creator My Clique limit (founder decision, Dec 15). Read on the Clique page for \"n of 25 in your Clique\"; cliqueLimit returns null when missing, and the page then shows no limit, exactly as before (member Production). Tests: supabase/tests-local/991_sp004_clique_limit.sql; src/app/api.sp004cliqueLimit.test.ts; src/app/app.test.tsx (Following and My Clique)."
+    }
+  }
+}

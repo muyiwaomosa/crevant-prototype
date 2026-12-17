@@ -378,6 +378,19 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect(progressText()).toBe('Step 3 of 5: Your interests')
   })
 
+  it('design_v2 (onboarding concept): the interests step asks "What do you want to see more of?", Continue first and full width, Skip still there', async () => {
+    const { api } = makeApi({ features: { ...ALL_ON, designV2: true }, onboarded: false, prefs: fakePrefs([], { focus: { introduction: ['connect'] } }) })
+    renderAt('/app', api)
+    expect(await screen.findByTestId('first-run-interests')).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you want to see more of?'))
+    expect(screen.getByTestId('interests-intro').textContent).toBe('Pick a few.')
+    expect(screen.getByText('You can always change these later.')).toBeTruthy()
+    const go = screen.getByTestId('interests-continue')
+    expect(go.className).toMatch(/\bw-full\b/)
+    expect(go.className).toMatch(/\border-first\b/)
+    expect(screen.getByTestId('interests-skip-bottom')).toBeTruthy()
+  })
+
   it('interests have no limit and "You can always change these later."; what matters is optional, private, and saved with app_set_focus_areas only where consented', async () => {
     const calls: Call[] = []
     const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })

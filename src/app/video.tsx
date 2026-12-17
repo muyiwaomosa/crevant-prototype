@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { UploadBadge } from './uploadBadge'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Clapperboard, Copy, Play, RefreshCw, VideoOff, X } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
@@ -9,6 +10,7 @@ import {
   type DeviceKind,
   type FounderVideoStatus,
   type Post,
+  type ReportTakePiece,
   type VideoLinks,
   type VideoMedia,
   type VideoPurpose,
@@ -16,6 +18,8 @@ import {
 } from './api'
 import { useAppApi } from './AppApiContext'
 import { useVideoCompletion } from './videoSession'
+import { useVideoAutoplay } from './videoAutoplay'
+import { useFeaturesState } from './onboarding'
 import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
@@ -26,7 +30,8 @@ import { NavBack } from './navigation'
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
  * five minutes, prepared in the browser to 720p H.264 and checked again by the
  * server before it can be published. Videos play from short-lived signed
- * links, never autoplay, load nothing until the member presses play, and
+ * links, never autoplay (unless video_autoplay is on: then muted while on screen, counting nothing until the member
+ * engages; videoAutoplay.ts), load nothing until the member presses play, and
  * horizontal swipes over the player never change the screen. Everything here
  * appears only while the founder has video posts switched on (the founder and
  * testers also have the private device test page).
@@ -100,6 +105,17 @@ export function useVideoStatus(): VideoStatus | null {
   return useContext(Ctx).status
 }
 
+/** A post's signed video links from the shared cache (null until they arrive, or when it has none). Plays nothing. */
+export function useVideoLinks(id: string | null): VideoLinks | null {
+  const ctx = useContext(Ctx)
+  useEffect(() => {
+    if (id) ctx.request(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
+  const entry = id ? ctx.get(id) : undefined
+  return entry?.state === 'ok' ? entry.links : null
+}
+
 // ---------------------------------------------------------------------------
 // A post's video.
 
@@ -147,7 +163,7 @@ export function VideoThumb({ post }: { post: Post }) {
           data-testid="video-thumb-frame"
         />
       )}
-      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-caption font-semibold text-white" data-testid="video-thumb-badge">
+      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-scrim px-2 py-0.5 text-caption font-semibold text-on-media" data-testid="video-thumb-badge">
         <Play className="h-3 w-3 fill-current" aria-hidden="true" />
         {formatDuration(media.durationMs)}
       </span>
@@ -162,7 +178,11 @@ export function clampRatio(r: number): number {
 }
 
 /** The player: no autoplay, nothing loaded before play, standard controls, never swiped away. */
-export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
+/**
+ * counted = false: the video plays but is never reported for a qualified completion (SP-PRODUCT-004 3.1: the original
+ * shown on the take screen is a preview, not a new place to earn).
+ */
+export function PostVideo({ post, bleed = false, overlay, counted = true }: { post: Post; bleed?: boolean; overlay?: ReactNode; counted?: boolean }) {
   const media = post.media as VideoMedia
   const ctx = useContext(Ctx)
   const api = useAppApi()
@@ -171,7 +191,10 @@ export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?
   const announce = useAnnounceAward()
   // UX-41: the award is counted once in the shared store and shown on the player (the float), by the server's amount.
   const legacyRetired = useConnection()?.legacyRetired === true
-  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), true, legacyRetired)
+  const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), counted, legacyRetired)
+  // SP-PRODUCT-004 (video_autoplay): muted autoplay while on screen. Only playback after the member engages is passed
+  // to the completion tracker, so autoplay alone never opens a session or reports anything (videoAutoplay.ts).
+  const autoplayOn = useFeaturesState()?.videoAutoplay === true && counted
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -210,10 +233,19 @@ export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?
     }
   }, [posterUrl])
   const label = media.description ?? `Video by ${post.author.displayName}`
+  const auto = useVideoAutoplay(ref, autoplayOn, !!links && !broken)
+  // The member did something with the player: from now on it counts, as a member-started play always has.
+  // Seeks the app makes itself (carrying on after a refreshed link): never the member's.
+  const appSeek = useRef(false)
+  // Only deliberate playback actions engage: pressing play, turning the sound on, or moving the timeline. Touches,
+  // taps, swipes and keys that merely land on the player (scrolling past it, or Tab and arrow keys) never do.
+  const engage = () => {
+    if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended) completion.onPlay()
+  }
   return (
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-ink-900 ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
-        {links === undefined && <div className="absolute inset-0 animate-pulse bg-ink-800" aria-hidden="true" />}
+      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
+        {links === undefined && <div className="absolute inset-0 animate-pulse bg-on-media/10" aria-hidden="true" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-1/3 h-0" aria-hidden="true">
           <PointsFloat target={{ postId: post.id, action: 'video_completion' }} />
         </span>
@@ -261,17 +293,31 @@ export function PostVideo({ post, bleed = false, overlay }: { post: Post; bleed?
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
-            className="absolute inset-0 h-full w-full bg-ink-900 object-contain"
+            className="absolute inset-0 h-full w-full bg-surface-media object-contain"
             onError={failed}
-            onPlay={completion.onPlay}
-            onTimeUpdate={completion.onTimeUpdate}
-            onPause={completion.onPause}
-            onSeeking={completion.onSeeking}
-            onEnded={completion.onEnded}
+            data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
+            onPlay={() => {
+              if (auto.takeProgrammaticPlay()) return
+              auto.engage()
+              completion.onPlay()
+            }}
+            onTimeUpdate={() => auto.engaged() && completion.onTimeUpdate()}
+            onPause={() => auto.engaged() && completion.onPause()}
+            onSeeking={() => {
+              if (appSeek.current) appSeek.current = false
+              else if (!auto.engaged()) engage()
+              if (auto.engaged()) completion.onSeeking()
+            }}
+            onEnded={() => auto.engaged() && completion.onEnded()}
+            onVolumeChange={(e) => {
+              if (auto.takeAppVolumeChange()) return
+              if (!e.currentTarget.muted) engage()
+            }}
             onLoadedMetadata={(e) => {
               const v = e.currentTarget
               if (v.videoWidth > 0 && v.videoHeight > 0) setShown(v.videoWidth / v.videoHeight)
               if (resumeAt.current !== null) {
+                appSeek.current = true
                 e.currentTarget.currentTime = resumeAt.current
                 resumeAt.current = null
               }
@@ -377,16 +423,7 @@ export function VideoProgress({ job, onCancel, onRemove }: { job: VideoJob; onCa
             {(job.stage === 'converting' || job.stage === 'uploading') && ` ${pct}%`}
           </p>
           {(job.stage === 'converting' || job.stage === 'uploading') && (
-            <div
-              role="progressbar"
-              aria-label={job.stage === 'converting' ? 'Preparing' : 'Uploading'}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-              className="h-2 w-full overflow-hidden rounded-full bg-ink-100"
-            >
-              <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${pct}%` }} />
-            </div>
+            <UploadBadge value={job.progress} label={job.stage === 'converting' ? 'Preparing' : 'Uploading'} size={48} testId="video-progress" />
           )}
           {job.stage === 'converting' && <p className="text-meta text-ink-600">Please keep this page open until it's done.</p>}
           <button type="button" onClick={onCancel} className={buttonClass('secondary', 'sm') + ' h-11'}>
@@ -588,7 +625,7 @@ export function VideoTestPage() {
                   playsInline
                   preload="none"
                   aria-label="Your test video"
-                  className="max-h-[70vh] w-full rounded-2xl bg-ink-900"
+                  className="max-h-[70vh] w-full rounded-2xl bg-surface-media"
                   data-testid="video-test-player"
                 />
                 <p className="mt-1 text-meta text-ink-600">Press play. Did it play with sound?</p>
@@ -852,6 +889,56 @@ export function VideoReadinessPanel() {
 }
 
 /** Moderators: the reported video, while the report keeps it. */
+const PIECE_PLACE: Record<string, string> = { before: 'Before the original', after: 'After the original', alongside: 'Alongside the original', pause: 'At a pause' }
+
+/**
+ * SP-PRODUCT-004 (20270128400000): moderators see a reported sequenced take as it was reported: every piece, in
+ * order, clips playable while the report keeps them and lines of text as written.
+ */
+export function ReportTakePieces({ reportId }: { reportId: string }) {
+  const api = useAppApi()
+  const [pieces, setPieces] = useState<ReportTakePiece[] | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    if (!api.modReportTakePieces) {
+      setPieces(null)
+      return
+    }
+    api.modReportTakePieces(reportId).then(
+      (x) => live && setPieces(x),
+      () => live && setPieces(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, reportId])
+  if (pieces === undefined) return null
+  if (pieces === null || pieces.length === 0)
+    return <p className="mt-2 text-meta text-ink-500" data-testid="report-take-pieces-none">This reaction had pieces, but they could not be shown.</p>
+  return (
+    <section className="mt-3 space-y-2" aria-label="The reaction's pieces, in order" data-testid="report-take-pieces">
+      <p className="text-meta font-semibold text-ink-700">The reaction's pieces, in order</p>
+      <ol className="space-y-2">
+        {pieces.map((p) => (
+          <li key={p.piece} className="rounded-xl border border-hairline bg-card p-3" data-testid="report-take-piece" data-placement={p.placement}>
+            <p className="text-meta text-ink-500">
+              {p.piece}. {PIECE_PLACE[p.placement] ?? p.placement}
+              {p.atMs !== null && p.placement !== 'before' && p.placement !== 'after' ? ` at ${formatDuration(p.atMs)}` : ''}
+              {p.durationMs !== null ? ` · ${formatDuration(p.durationMs)}` : ''}
+            </p>
+            {p.body && <p className="mt-1 whitespace-pre-wrap break-words text-body text-ink-900">{p.body}</p>}
+            {p.video && (
+              <video src={p.video.src} poster={p.video.poster ?? undefined} controls playsInline preload="none" aria-label={`Piece ${p.piece}`} className="mt-1 max-h-72 w-full rounded-xl bg-surface-media" />
+            )}
+            {!p.body && !p.video && <p className="mt-1 text-meta text-ink-500">The clip is no longer kept.</p>}
+          </li>
+        ))}
+      </ol>
+      <p className="text-meta text-ink-500">Kept as evidence while this report is kept.</p>
+    </section>
+  )
+}
+
 export function ReportVideo({ reportId }: { reportId: string }) {
   const api = useAppApi()
   const [v, setV] = useState<VideoLinks | null | undefined>(undefined)
@@ -875,7 +962,7 @@ export function ReportVideo({ reportId }: { reportId: string }) {
         playsInline
         preload="none"
         aria-label="The reported video"
-        className="max-h-96 w-full rounded-xl bg-ink-900"
+        className="max-h-96 w-full rounded-xl bg-surface-media"
       />
       <figcaption className="text-meta text-ink-500">The reported video. Kept as evidence while this report is kept.</figcaption>
     </figure>
