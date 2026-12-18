@@ -31,6 +31,7 @@ import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
 import { ReactToThis } from './reactionChooser'
+import { ReactionIconButton, ReactionIconTip, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { useDesignV2On } from './designV2'
 import { formatTextPost } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
@@ -441,9 +442,20 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // React to this (founder decision, Dec 16): its own full-width cobalt pill directly beneath the action row, the same
   // on text, photo and video posts, on those terms. Since Dec 17 it is the only way in: the repost menu is gone.
   // 004B: with take_v2 on, the same pill opens the reaction chooser; off, it is the link to today's reaction screen.
-  const reactAction = takeAllowed && (
-    <ReactToThis postId={post.id} authorName={post.author.displayName} media={post.media} className={clsx(reactToThisClass(), 'mb-1 mt-2')} />
+  // SP-PRODUCT-005B (reaction_identity): with the switch on, the pill gives way to the Splitpost reaction icon in the
+  // action row (at its right end, so nothing in the row moves when it arrives), with a one-time tip beneath the row.
+  const identityOn = useReactionIdentityOn()
+  const markTipSeen = useMarkReactionTipSeen()
+  const reactAction = identityOn ? (
+    takeAllowed && <ReactionIconTip />
+  ) : (
+    takeAllowed && <ReactToThis postId={post.id} authorName={post.author.displayName} media={post.media} className={clsx(reactToThisClass(), 'mb-1 mt-2')} />
   )
+  const reactIcon = identityOn && takeAllowed && (
+    <ReactionIconButton postId={post.id} authorName={post.author.displayName} media={post.media} onUse={markTipSeen} className="ml-auto" />
+  )
+  // With the switch on the row is 44px tall from the start (no shift when the icon arrives), and Save gets a 44px target.
+  const actionRowClass = identityOn && identityRowClass
 
   if (editorial) {
     const f = formatTextPost(body)
@@ -525,12 +537,13 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             )}
           </div>
           {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
-          <footer className="-mx-2 mt-3 flex items-center gap-0.5" data-testid="post-actions">
+          <footer className={clsx('-mx-2 mt-3 flex items-center gap-0.5', actionRowClass)} data-testid="post-actions">
             {likeButton}
             {commentButton}
             <RepostButton post={post} />
             <ShareAction post={post} />
             <SaveButton post={post} />
+            {reactIcon}
           </footer>
           {reactAction}
           <LoyaltyCardLine post={post} />
@@ -679,7 +692,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           returnFocus={ownMenuButton}
           testId="delete-post"
         />
-        <footer className="-mx-2 mt-2 flex items-center gap-0.5" data-testid="post-actions">
+        <footer className={clsx('-mx-2 mt-2 flex items-center gap-0.5', actionRowClass)} data-testid="post-actions">
           {/* Like: unchanged in behaviour (it earns nothing). Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
           <button
             type="button"
@@ -734,6 +747,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           <SaveButton post={post} />
           {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
           {!layout && <PostViewsButton post={post} />}
+          {/* SP-PRODUCT-005B: React, never on your own post (where the eye sits at the right instead). */}
+          {reactIcon}
         </footer>
         {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
         {reactAction}
@@ -747,6 +762,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     </PostFrame>
   )
 }
+
+/** SP-PRODUCT-005B: the action row with reaction_identity on: 44px tall, and Save (content.tsx) given a 44px target. */
+const identityRowClass = 'min-h-11 [&_[data-testid=save-button]]:min-h-11 [&_[data-testid=save-button]]:min-w-11'
 
 /**
  * A post's frame: the card (no design_v2, or a post's own page), or with design_v2 in a list nothing but the page
