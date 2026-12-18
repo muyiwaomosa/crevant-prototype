@@ -128,3 +128,4 @@
 123_sp004_mention_recipient_acceptance.sql 20270128900000
 124_sp005_interface.sql 20270129000000
 125_sp005_waitlist_application.sql 20270129100000
+126_sp005_sequenced_mentions.sql 20270129800000

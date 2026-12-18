@@ -7,6 +7,7 @@ import { useAppApi } from './AppApiContext'
 import { useFeaturesState } from './onboarding'
 import { SequencePlayer, type PlayerOriginal } from './takePlayer'
 import { useVideoLinks } from './video'
+import { MentionText } from './mentionText'
 
 /**
  * SP-PRODUCT-004 3.3 (take_sequencing): a sequenced take in the feed. The pieces of the takes on screen are read in
@@ -83,6 +84,9 @@ export function SequencedTake({
   creditName: string
 }) {
   const api = useAppApi()
+  const features = useFeaturesState()
+  // SP-PRODUCT-005 B3.5: @handles in the lines link to the member while mentions and sequenced_mentions are on.
+  const mentionLinks = features?.mentions === true && features?.sequencedMentions === true
   const [open, setOpen] = useState(false)
   const [clips, setClips] = useState<Record<string, VideoLinks> | null>(null)
   const isVideo = original?.media?.kind === 'video'
@@ -127,6 +131,7 @@ export function SequencedTake({
       pieces={pieces.map((p) => ({ placement: p.placement, atMs: p.atMs, text: p.text, clipSrc: p.clip ? (clips?.[`${takeId}:${p.position}`]?.src ?? null) : null, durationMs: p.durationMs }))}
       creditName={creditName}
       autoStart
+      {...(mentionLinks ? { renderText: (text: string) => <MentionText text={text} /> } : {})}
     />
   )
 }

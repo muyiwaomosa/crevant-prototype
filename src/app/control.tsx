@@ -735,6 +735,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Unified Activity feed',
     body: 'Activity becomes one chronological feed (Today, Yesterday, Earlier) with unread markers, each item read when opened, and Mark all as read. A compact filter keeps Comments and replies, and the separate Conversations icon stays. Opening Activity never marks everything read. Off: the current Activity Centre.',
   },
+  sequenced_mentions: {
+    title: 'Mentions in sequenced reactions',
+    body: "Members can @mention people in the lines of text of a sequenced reaction, with the same suggestions as everywhere else, and the names show as links when it plays. A member named in the caption and the lines is alerted once per reaction, with every mention rule: only people the author can see, never across a block, only members who accepted the privacy notice that covers mentions, at most 10 per reaction. Needs Mentions and Sequenced reactions on. Nothing is earned or paid. Off: the lines of text are plain text and nobody named there is alerted.",
+  },
 }
 
 export function SwitchesPanel() {
