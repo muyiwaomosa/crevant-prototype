@@ -92,7 +92,10 @@ begin
                             -- SP-PRODUCT-004 D1 to D4 (20270128300000), once applied: the clips of a sequenced take
                             'take_segments',
                             -- SP-PRODUCT-005 (20270129000000), once applied: Activity read state
-                            'activity_read', 'activity_item_reads')
+                            'activity_read', 'activity_item_reads',
+                            -- SP-PRODUCT-005C (20270129500000), once applied: reaction permanence (the creator's opt-in, the
+                            -- author's acceptance, retained originals and permanent reactions)
+                            'reaction_persistence_settings', 'reaction_permanence_acceptances', 'retained_originals', 'reaction_permanence')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -303,6 +306,9 @@ declare
   -- SP-PRODUCT-005D (20270129400000, held from member Production): the Champions periods, and the member's own points by
   -- source and achievements on the split journey (checked in 128 and 999).
   sp005_split_journey text[] := array['app_champions_period', 'app_my_achievements', 'app_my_points_by_source'];
+  -- SP-PRODUCT-005C (20270129500000, held from member Production): the creator's opt-in and the author's acceptance of
+  -- reaction permanence (checked in 129 and 995).
+  sp005_permanence text[] := array['app_accept_reaction_permanence', 'app_reaction_persistence', 'app_set_reaction_persistence'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -509,6 +515,9 @@ begin
   if to_regprocedure('public.app_champions_period(text)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_split_journey) x);
   end if;
+  if to_regclass('social.retained_originals') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_permanence) x);
+  end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
   end if;
@@ -651,12 +660,21 @@ begin
   if (to_regprocedure('social.activity_item_key(text, timestamptz, uuid, uuid, uuid)') is null) <> (to_regclass('social.activity_read') is null) then
     raise exception 'FAIL: social.activity_item_key() must exist exactly when 20270129000000 is applied';
   end if;
+  -- SP-PRODUCT-005C (20270129500000) adds the reaction permanence helpers and triggers (not callable by members).
+  if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social'
+      and p.proname in ('reaction_original_state', 'reaction_permanence_offered', 'reaction_retention_sweep', 'retained_original_visible',
+                        'reaction_permanence_on_create', 'reactions_creator_removed', 'reaction_permanence_post_changed', 'reaction_permanence_removed'))
+     <> (case when to_regclass('social.retained_originals') is null then 0 else 8 end) then
+    raise exception 'FAIL: the 20270129500000 social helpers must exist exactly when that migration is applied';
+  end if;
   -- SP-PRODUCT-004 2.7 (20270128200000) adds the text post style validator (pure, not callable by members).
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
-             'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit'), 'activity_item_key')
+             'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit'), 'activity_item_key'),
+             'reaction_original_state'), 'reaction_permanence_offered'), 'reaction_retention_sweep'), 'retained_original_visible'),
+             'reaction_permanence_on_create'), 'reactions_creator_removed'), 'reaction_permanence_post_changed'), 'reaction_permanence_removed')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

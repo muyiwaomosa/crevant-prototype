@@ -88,6 +88,18 @@
     "app_my_achievements": {
       "migration": "20270129400000_sp005_split_journey.sql",
       "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myAchievements returns null when missing (or not_available) and the journey shows no achievements. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
+    },
+    "app_reaction_persistence": {
+      "migration": "20270129500000_sp005_reaction_permanence.sql",
+      "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). reactionPersistence returns null when missing, so no Keep reactions setting is shown (no screen calls it yet; copy pending founder approval). Tests: src/app/api.sp005permanence.test.ts."
+    },
+    "app_set_reaction_persistence": {
+      "migration": "20270129500000_sp005_reaction_permanence.sql",
+      "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). setReactionPersistence throws not_available when missing; it is offered only where reactionPersistence answered (no screen calls it yet). Tests: src/app/api.sp005permanence.test.ts."
+    },
+    "app_accept_reaction_permanence": {
+      "migration": "20270129500000_sp005_reaction_permanence.sql",
+      "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). acceptReactionPermanence throws not_available when missing; it is called only when app_post_reactions sends permanence_offered true, which member Production never does (no screen calls it yet). Tests: src/app/api.sp005permanence.test.ts."
     }
   }
 }

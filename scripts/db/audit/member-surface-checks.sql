@@ -621,6 +621,12 @@ begin
   if to_regprocedure('public.app_champions_period(text)') is not null then
     expected := expected || array['public.app_champions_period(text)', 'public.app_my_points_by_source()', 'public.app_my_achievements()'];
   end if;
+  -- SP-PRODUCT-005C (20270129500000): reaction permanence, the creator's opt-in (read and set, turning on only while
+  -- reaction_permanence is on) and the author's acceptance for one publication; tested in 995 and checked in 129.
+  if to_regprocedure('public.app_accept_reaction_permanence(uuid, uuid)') is not null then
+    expected := expected || array['public.app_reaction_persistence()', 'public.app_set_reaction_persistence(boolean)',
+                                  'public.app_accept_reaction_permanence(uuid,uuid)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
