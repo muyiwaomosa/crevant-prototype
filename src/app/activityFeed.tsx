@@ -246,6 +246,26 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   )
 }
 
+/**
+ * The avatar column of a row (defect fix, Dec 18, 2026: initials were clipped by the next avatar and by the kind
+ * badge). The column is always 40px tall: one actor fills it; a group shows up to three smaller avatars along its top,
+ * each overlapping the one before by only `overlap` px (plus its card-coloured ring), which stays inside the avatar's
+ * own padding around its initials. The kind badge sits outside the corner (`badgeOutset` px past the column's bottom
+ * right), below the group's avatars and past the single avatar's initials, so it never covers a letter. Kept in sync
+ * with the Tailwind classes below (static strings, so the classes are generated).
+ */
+export const AVATAR_STACK = {
+  single: 40,
+  many: 28,
+  column: 40,
+  overlap: 4,
+  ring: 2,
+  offsetClass: '-ml-1',
+  badge: 20,
+  badgeOutset: 8,
+  badgeClass: '-bottom-2 -right-2',
+} as const
+
 function FeedRowItem({ row, onOpen, reactionMark }: { row: FeedRow; onOpen: () => void; reactionMark: boolean }) {
   const k = KIND[row.kind]
   // With reaction_identity on (read once by the page), a reaction row carries the Splitpost reaction mark, the same
@@ -257,11 +277,20 @@ function FeedRowItem({ row, onOpen, reactionMark }: { row: FeedRow; onOpen: () =
   const verb = row.actors.length > 1 ? k.many : k.text
   const inner = (
     <>
-      <span className="relative flex h-fit shrink-0 items-center" aria-hidden="true">
+      <span className="relative flex h-10 shrink-0 items-start" aria-hidden="true" data-testid="activity-avatars">
         {row.actors.slice(0, 3).map((a, n) => (
-          <MemberAvatar key={a.id} member={a} size={row.actors.length > 1 ? 32 : 40} className={clsx(n > 0 && '-ml-3', 'rounded-full ring-2 ring-card')} />
+          <MemberAvatar
+            key={a.id}
+            member={a}
+            size={row.actors.length > 1 ? AVATAR_STACK.many : AVATAR_STACK.single}
+            className={clsx(n > 0 && AVATAR_STACK.offsetClass, 'rounded-full ring-2 ring-card')}
+          />
         ))}
-        <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-card text-brand-700 ring-2 ring-card" data-testid="activity-kind-icon" data-kind={row.kind}>
+        <span
+          className={clsx('absolute grid size-5 place-items-center rounded-full bg-card text-brand-700 ring-2 ring-card', AVATAR_STACK.badgeClass)}
+          data-testid="activity-kind-icon"
+          data-kind={row.kind}
+        >
           {mark ? <SplitpostReactionIcon className="size-3.5" /> : <k.icon className="size-3.5" />}
         </span>
       </span>

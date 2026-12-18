@@ -176,6 +176,54 @@ describe('switch on: one feed', () => {
     expect(within(rows[1]).getByTestId('activity-kind-icon').contains(within(rows[1]).getByTestId('splitpost-reaction-icon'))).toBe(true)
   })
 
+  it('avatar stack: initials are never covered by the next avatar or by the kind badge (single and grouped rows)', async () => {
+    show(ON, {
+      activityFeed: feed([
+        it_({ actor: { id: 'p1', username: 'priya', displayName: 'Priya Shah' } }),
+        it_({ actor: { id: 'n1', username: 'noah', displayName: 'Noah Kim' } }),
+        it_({ kind: 'follow', postId: null, actor: { id: 'm1', username: 'am', displayName: 'Ada Moss' } }),
+      ]),
+    })
+    const rows = await screen.findAllByTestId('activity-row')
+    expect(rows).toHaveLength(2)
+    // Tailwind spacing: one step is 4px; "-ml-1" is 4px of overlap, "-bottom-2" 8px past the edge.
+    const step = (cls: string, prefix: string) => {
+      const m = cls.split(/\s+/).find((c) => c.startsWith(prefix))
+      expect(m, `${prefix} in "${cls}"`).toBeTruthy()
+      return Number(m!.slice(prefix.length)) * 4
+    }
+    const fontOf = (size: number) => Math.max(10, Math.round(size * 0.36))
+    // Two initials at about 0.7em each, cap height about 0.75em, centred in the avatar.
+    const letters = (size: number) => ({ right: (size + 1.4 * fontOf(size)) / 2, bottom: (size + 0.75 * fontOf(size)) / 2 })
+    const RING = 2
+    for (const row of rows) {
+      const column = within(row).getByTestId('activity-avatars')
+      expect(column.className).toContain('h-10')
+      const column_px = 40
+      const avatars = Array.from(column.querySelectorAll<HTMLElement>('[data-avatar]'))
+      const size = parseInt(avatars[0].style.width, 10)
+      const badge = within(row).getByTestId('activity-kind-icon')
+      const outset = step(badge.className, '-bottom-')
+      expect(step(badge.className, '-right-')).toBe(outset)
+      const badgeSize = step(badge.className, 'size-')
+      // The badge (with its ring) starts here, from the column's top left, on both axes.
+      const badgeStart = column_px + outset - badgeSize - RING
+      if (avatars.length === 1) {
+        expect(size).toBe(40)
+        expect(letters(size).bottom).toBeLessThanOrEqual(badgeStart)
+      } else {
+        expect(avatars).toHaveLength(2)
+        for (const a of avatars) expect(parseInt(a.style.width, 10)).toBe(size)
+        const overlap = step(avatars[1].className, '-ml-')
+        // The next avatar (and its ring) starts after the first avatar's initials end.
+        expect(letters(size).right).toBeLessThanOrEqual(size - overlap - RING)
+        // The badge sits below the group's avatars' initials.
+        expect(letters(size).bottom).toBeLessThanOrEqual(badgeStart)
+        expect(avatars.map((a) => a.textContent)).toEqual(['PS', 'NK'])
+      }
+    }
+  })
+
   it('an unread row has a dot and says so; opening it marks all its keys read', async () => {
     const markActivityRead = vi.fn(async () => undefined)
     const a = it_({ actor: ana, unread: true })
@@ -298,6 +346,49 @@ describe('conversations behind their own icon', () => {
     expect(screen.getByTestId('messages-badge').textContent).toBe('2')
     // The bell's count is unchanged.
     expect(await screen.findByRole('link', { name: 'Activity, 3 new' })).toBeTruthy()
+  })
+
+  it('20270129400000: the icon counts conversations_unread (every unread reply in followed conversations), not the bell\'s part', async () => {
+    show(
+      { ...ON, conversations: true, conversationsAvailable: true },
+      { activitySummary: vi.fn(async () => ({ fresh: 1, unreadReplies: 0, conversationsUnread: 4 })) },
+      header,
+    )
+    expect(await screen.findByRole('link', { name: 'Conversations, 4 unread' })).toBeTruthy()
+    expect(screen.getByTestId('messages-badge').textContent).toBe('4')
+    // The bell still counts what Notifications lists plus its own unread replies, unchanged.
+    expect(await screen.findByRole('link', { name: 'Activity, 1 new' })).toBeTruthy()
+  })
+
+  it('20270129400000: opening Activity clears the bell but leaves the conversations count', async () => {
+    const markActivitySeen = vi.fn(async () => undefined)
+    show(
+      { ...ON, conversations: true, conversationsAvailable: true },
+      { activitySummary: vi.fn(async () => ({ fresh: 2, unreadReplies: 1, conversationsUnread: 3 })), activityFeed: feed([it_({ unread: true })]), markActivitySeen },
+      header,
+    )
+    expect(await screen.findByRole('link', { name: 'Conversations, 3 unread' })).toBeTruthy()
+    // Then Activity opens (a second screen in the same tab: the header stays).
+    show({ ...ON, conversations: true, conversationsAvailable: true }, { activityFeed: feed([it_({ unread: true })]), markActivitySeen })
+    await waitFor(() => expect(markActivitySeen).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('header-activity').getAttribute('aria-label')).toBe('Activity'))
+    expect(screen.getByRole('link', { name: 'Conversations, 3 unread' })).toBeTruthy()
+    expect(screen.getByTestId('messages-badge').textContent).toBe('3')
+  })
+
+  it('a server without conversations_unread: the icon shows the bell\'s unread replies, cleared when Activity opens (as before)', async () => {
+    const markActivitySeen = vi.fn(async () => undefined)
+    show(
+      { ...ON, conversations: true, conversationsAvailable: true },
+      { activitySummary: vi.fn(async () => ({ fresh: 2, unreadReplies: 1 })), activityFeed: feed([it_({ unread: true })]), markActivitySeen },
+      header,
+    )
+    expect(await screen.findByRole('link', { name: 'Conversations, 1 unread' })).toBeTruthy()
+    // Then Activity opens (a second screen in the same tab: the header stays).
+    show({ ...ON, conversations: true, conversationsAvailable: true }, { activityFeed: feed([it_({ unread: true })]), markActivitySeen })
+    await waitFor(() => expect(markActivitySeen).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('header-messages').getAttribute('aria-label')).toBe('Conversations'))
+    expect(screen.queryByTestId('messages-badge')).toBeNull()
   })
 
   it('no message icon with conversations off, or with activity_feed off', async () => {

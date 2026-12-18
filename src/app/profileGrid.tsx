@@ -101,6 +101,7 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
   const identity = useReactionIdentityOn()
   const kind = post.media?.kind
   const label = tileLabel(post, { take, repost, sharer })
+  const badged = take || !!repost
   return (
     <Link
       to={`/app/post/${post.id}`}
@@ -113,14 +114,20 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
       {kind === 'photo' && <PhotoThumb post={post} />}
       {kind === 'video' && <VideoThumb post={post} />}
       {!kind && (
-        <span className="absolute inset-0 rounded-media bg-card p-2 ring-1 ring-inset ring-hairline" aria-hidden="true">
-          <span className="line-clamp-5 whitespace-pre-line break-words text-caption leading-snug text-sp-ink" data-testid="grid-tile-text">
+        // A text tile with a corner badge (reaction, repost) keeps the badge's row free: the text starts below it
+        // (pt-8, 32px, under the badge's 6px inset and 24px size) and shows one line fewer, so no line sits under it.
+        <span
+          className={clsx('absolute inset-0 rounded-media bg-card p-2 ring-1 ring-inset ring-hairline', badged && 'pt-8')}
+          aria-hidden="true"
+          data-testid="grid-tile-text-box"
+        >
+          <span className={clsx(badged ? 'line-clamp-4' : 'line-clamp-5', 'whitespace-pre-line break-words text-caption leading-snug text-sp-ink')} data-testid="grid-tile-text">
             {post.body}
           </span>
         </span>
       )}
-      {(take || repost) && (
-        <span className="absolute right-1.5 top-1.5 flex gap-1" aria-hidden="true">
+      {badged && (
+        <span className="absolute right-1.5 top-1.5 flex gap-1" aria-hidden="true" data-testid="grid-tile-badges">
           {take &&
             (identity ? (
               <span className="grid size-6 place-items-center rounded-full bg-surface-card/90 shadow-sm" data-testid="grid-tile-reaction">

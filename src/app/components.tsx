@@ -1182,7 +1182,7 @@ export function RelationshipButtons({
   source?: FollowSource
   /** One small button for a recommendation row: Follow, then Join Clique, then In your Clique. */
   compact?: boolean
-  /** Join Clique's colour: the Clique's apricot (default), or seafoam with cobalt text on a profile (founder directive A, D). */
+  /** Join Clique's colour: the Clique's apricot (default), or seafoam with dark type on a profile (founder directive A, D). */
   cliqueTone?: 'apricot' | 'seafoam'
 }) {
   const api = useAppApi()
@@ -1371,11 +1371,12 @@ export function RelationshipButtons({
               <Check className="h-4 w-4" aria-hidden="true" /> In your Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
             </button>
           ) : (
-            // Approved design: Join Clique in the Clique's apricot; on a profile, seafoam with cobalt text.
+            // Approved design: Join Clique in the Clique's apricot; on a profile, seafoam with dark type (on-accent-2,
+            // AA in light and dark; the earlier text-accent lost to secondary's text-ink-800, soft white in dark).
             !prompt &&
             addToClique(
               cliqueTone === 'seafoam'
-                ? clsx(buttonClass('secondary', size), 'border-0 bg-sp-secondary text-accent hover:bg-sp-secondary hover:brightness-95')
+                ? buttonClass('seafoam', size)
                 : clsx(buttonClass('secondary', size), 'bg-sp-accent text-on-accent-2 ring-0 hover:bg-sp-accent'),
             )
           ))}

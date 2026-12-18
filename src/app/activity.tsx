@@ -156,13 +156,23 @@ export function MessagesPage({ fallback }: { fallback: ReactNode }) {
   )
 }
 
-/** The message icon beside the bell (activity_feed and conversations on), with the bell's existing unread replies count. */
+/**
+ * The message icon beside the bell (activity_feed and conversations on). Since 20270129400000 its count is the server's
+ * conversations_unread: every unread comment in the conversations the member follows, as Conversations shows them, which
+ * opening Activity does not clear (reading a conversation does). A server without that field gives the bell's unread
+ * replies, which opening Activity clears, as before.
+ */
 export function MessagesLink({ className }: { className?: (a: { isActive: boolean }) => string }) {
   const api = useAppApi()
   const on = useMessagesOn()
   const [unread, setUnread] = useState(0)
+  // Whether the last answer carried conversations_unread: then opening Activity leaves the count alone.
+  const own = useRef(false)
   useEffect(() => {
-    const l: (u: Update) => void = (u) => setUnread((n) => u({ fresh: 0, unreadReplies: n })?.unreadReplies ?? n)
+    const l: (u: Update) => void = (u) => {
+      if (own.current) return
+      setUnread((n) => u({ fresh: 0, unreadReplies: n })?.unreadReplies ?? n)
+    }
     listeners.add(l)
     return () => void listeners.delete(l)
   }, [])
@@ -170,7 +180,8 @@ export function MessagesLink({ className }: { className?: (a: { isActive: boolea
     if (!on || !api.activitySummary) return
     try {
       const next = await api.activitySummary()
-      setUnread(next?.unreadReplies ?? 0)
+      own.current = typeof next?.conversationsUnread === 'number'
+      setUnread(next?.conversationsUnread ?? next?.unreadReplies ?? 0)
     } catch {
       // A failed read keeps what was known.
     }

@@ -256,4 +256,26 @@ describe('005B: profile grid tiles', () => {
     expect(within(tiles[1]).queryByTestId('grid-tile-reaction')).toBeNull()
     expect(screen.queryByTestId('grid-tile-take')).toBeNull()
   })
+
+  // Tailwind spacing: one step is 4px ("top-1.5" 6px, "size-6" 24px, "pt-8" 32px).
+  const px = (cls: string, prefix: string) => {
+    const m = cls.split(/\s+/).filter((c) => c.startsWith(prefix)).pop()
+    return m ? Number(m.slice(prefix.length)) * 4 : null
+  }
+  for (const on of [false, true]) {
+    it(`switch ${on ? 'on' : 'off'}: a text reaction tile's first line starts below the corner badge, never under it`, async () => {
+      show(gridApi(on), <ProfileGrid posts={posts} loadOlder={async () => []} listKey="rosa:posts" />)
+      const badge = await screen.findByTestId(on ? 'grid-tile-reaction' : 'grid-tile-take')
+      const [reaction, plain] = screen.getAllByTestId('grid-tile')
+      const badges = within(reaction).getByTestId('grid-tile-badges')
+      const badgeBottom = px(badges.className, 'top-')! + px(badge.className, 'size-')!
+      const box = within(reaction).getByTestId('grid-tile-text-box')
+      expect(px(box.className, 'pt-') ?? px(box.className, 'p-')!).toBeGreaterThanOrEqual(badgeBottom)
+      expect(within(reaction).getByTestId('grid-tile-text').className).toContain('line-clamp-4')
+      // A tile without a badge keeps its full text area.
+      const plainBox = within(plain).getByTestId('grid-tile-text-box')
+      expect(px(plainBox.className, 'pt-')).toBeNull()
+      expect(within(plain).getByTestId('grid-tile-text').className).toContain('line-clamp-5')
+    })
+  }
 })

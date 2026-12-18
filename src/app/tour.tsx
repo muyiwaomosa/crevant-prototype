@@ -12,12 +12,14 @@ import {
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { useDesignV2On } from './designV2'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Bookmark, Check, Compass, Eye, Heart, MessageSquare, Repeat2, X } from 'lucide-react'
 import type { AppApi, BoostOverview, ConnectionProgress, PointsScheduleItem } from './api'
 import { AppApiProvider, useAppApi, useMyProfile } from './AppApiContext'
 import { useConnection } from './connection'
 import { prefersReducedMotion } from '../components/swipeDismiss'
+import { useFeaturesState } from './onboarding'
+import { GUIDE_COPY, GUIDE_TOUR_COPY } from './guideCopy'
 
 /**
  * The interactive tour (SP-UX-001 UX-21). It replaces the inline tour card:
@@ -60,6 +62,8 @@ export type TourFigures = {
   legacyRetired?: boolean
   /** The rewards consolidation (20270117000000): supporter qualification is retired, so My Split says no "qualifying". */
   rewardsConsolidated?: boolean
+  /** SP-PRODUCT-005I (live_points): the guide tour's points stop says the approved rules instead of today's. */
+  livePoints?: boolean
 }
 
 export type DemoKind = 'engage'
@@ -170,6 +174,33 @@ export const TOUR_STEPS: TourStepDef[] = [
   { key: 'split', title: S.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.rewardsConsolidated ? S.split.consolidated : S.split.body) },
 ]
 
+/**
+ * SP-PRODUCT-005E (guide_v2): the one simplified tour, four stops. Home and the Clique are one stop, Connection
+ * Points and My Split are one stop, and the practice post stays. Off: TOUR_STEPS, exactly as before.
+ */
+export const GUIDE_TOUR_VERSION = 'guide-1'
+const G = GUIDE_TOUR_COPY
+export const GUIDE_TOUR_STEPS: TourStepDef[] = [
+  { key: 'home', title: G.home.title, route: '/app', anchors: ['clique-row', 'home'], body: () => G.home.body },
+  { key: 'discover', title: G.discover.title, route: '/app/discover', anchors: ['discover'], body: () => G.discover.body },
+  { key: 'engage', title: G.engage.title, demo: 'engage', body: () => G.engage.body },
+  { key: 'split', title: G.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.livePoints ? G.split.live : G.split.off) },
+]
+/** Where a stop of the six-stop tour resumes in the guide tour. */
+export const GUIDE_FROM: Readonly<Record<string, string>> = { home: 'home', connect: 'home', discover: 'discover', engage: 'engage', points: 'split', split: 'split' }
+
+/** The tour's stops: the guide tour under guide_v2, else the six stops. */
+export const tourSteps = (guide: boolean): TourStepDef[] => (guide ? GUIDE_TOUR_STEPS : TOUR_STEPS)
+
+/** A saved (version, step) as a stop of the tour in force, or null. */
+export function currentStepFor(guide: boolean, version: string | null | undefined, step: string | null | undefined): string | null {
+  if (!guide) return currentStep(version, step)
+  if (!version || !step) return null
+  if (version === GUIDE_TOUR_VERSION) return GUIDE_TOUR_STEPS.some((s) => s.key === step) ? step : null
+  const six = currentStep(version, step)
+  return six ? (GUIDE_FROM[six] ?? null) : null
+}
+
 /** Where a stop saved by an earlier version of the tour resumes now (SP-UX-002: 12 stops became 6). */
 export const LEGACY_STEPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'interactive-1': {
@@ -195,7 +226,7 @@ export function currentStep(version: string | null | undefined, step: string | n
   return key && TOUR_STEPS.some((s) => s.key === key) ? key : null
 }
 
-const stepIndex = (key: string | null | undefined) => (key ? TOUR_STEPS.findIndex((s) => s.key === key) : -1)
+const stepIndex = (key: string | null | undefined, steps: TourStepDef[] = TOUR_STEPS) => (key ? steps.findIndex((s) => s.key === key) : -1)
 
 // ---------------------------------------------------------------------------
 // The sandbox: while the tour is open, nothing the app does reaches the server
@@ -290,20 +321,22 @@ export function markTourSeen(id: string) {
   }
 }
 
-function readLocalStep(id: string): string | null {
+type SavedStep = { version: string; step: string }
+
+function readLocalStep(id: string): SavedStep | null {
   try {
     const v = JSON.parse(window.localStorage.getItem(stepKey(id)) ?? 'null') as { version?: string; step?: string } | null
-    // A stop saved by an earlier version resumes at its place in this one.
-    return v && typeof v.version === 'string' && typeof v.step === 'string' ? currentStep(v.version, v.step) : null
+    // A stop saved by an earlier version resumes at its place in this one (decided when it is read: currentStepFor).
+    return v && typeof v.version === 'string' && typeof v.step === 'string' ? { version: v.version, step: v.step } : null
   } catch {
     return null
   }
 }
 
-function writeLocalStep(id: string, step: string | null) {
+function writeLocalStep(id: string, step: string | null, version: string = TOUR_VERSION) {
   try {
     if (step === null) window.localStorage.removeItem(stepKey(id))
-    else window.localStorage.setItem(stepKey(id), JSON.stringify({ version: TOUR_VERSION, step }))
+    else window.localStorage.setItem(stepKey(id), JSON.stringify({ version, step }))
   } catch {
     // Kept for this visit only.
   }
@@ -327,6 +360,12 @@ type Tour = {
   go: (step: number) => void
   /** Done (completed) or Skip (dismissed, resumable). */
   finish: (completed: boolean) => void
+  /** The stops in force (the guide tour under guide_v2, else the six stops). */
+  steps: TourStepDef[]
+  /** guide_v2 is on: the guide tour, offered once on Home. */
+  guide: boolean
+  /** The account completed a tour (the guide's first-use tips then never repeat what it said). Undefined while loading. */
+  completed: boolean | undefined
 }
 const TourCtx = createContext<Tour | null>(null)
 
@@ -351,8 +390,13 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { profile } = useMyProfile()
   const [step, setStep] = useState<number | null>(null)
   const [record, setRecord] = useState<Record_ | undefined>(undefined)
-  const [saved, setSaved] = useState<string | null>(() => readLocalStep(profile.id))
+  const [savedRaw, setSaved] = useState<SavedStep | null>(() => readLocalStep(profile.id))
   const launcher = useRef<HTMLElement | null>(null)
+  // SP-PRODUCT-005E: guide_v2 picks the guide tour (off, or while the switches load: the six stops, as before).
+  const guide = useFeaturesState()?.guideV2 === true
+  const steps = tourSteps(guide)
+  const version = guide ? GUIDE_TOUR_VERSION : TOUR_VERSION
+  const saved = savedRaw ? currentStepFor(guide, savedRaw.version, savedRaw.step) : null
 
   useEffect(() => {
     let live = true
@@ -363,8 +407,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
       const dismissed = !!(m?.tourDismissedAt || p?.tourDismissedAt)
       // An earlier tour seen on this device (the inline tour recorded "seen" on Start) counts as answered.
       setRecord({ completed, dismissed: dismissed || (local && !completed) })
-      const fromAccount = currentStep(p?.tourVersion, p?.tourStep)
-      if (fromAccount) setSaved(fromAccount)
+      // Kept as saved, so either tour can resume from it (currentStepFor). Only a stop one of them knows replaces this device's.
+      if (p?.tourVersion && p.tourStep && (currentStep(p.tourVersion, p.tourStep) || currentStepFor(true, p.tourVersion, p.tourStep)))
+        setSaved({ version: p.tourVersion, step: p.tourStep })
     })
     return () => {
       live = false
@@ -374,21 +419,21 @@ export function TourProvider({ children }: { children: ReactNode }) {
   // The sandbox is on exactly while a stop is open.
   if (sandbox) sandbox.current = step !== null
 
-  const resumeAt = record && !record.completed && stepIndex(saved) > 0 ? stepIndex(saved) : null
+  const resumeAt = record && !record.completed && stepIndex(saved, steps) > 0 ? stepIndex(saved, steps) : null
 
   const go = useCallback(
     (i: number) => {
-      const s = TOUR_STEPS[i]
+      const s = steps[i]
       if (!s) return
       setStep(i)
-      setSaved(s.key)
-      writeLocalStep(profile.id, s.key)
+      setSaved({ version, step: s.key })
+      writeLocalStep(profile.id, s.key, version)
       // Best effort: the device's record covers a database without tour progress.
       void Promise.resolve()
-        .then(() => api.markTourStep(TOUR_VERSION, s.key))
+        .then(() => api.markTourStep(version, s.key))
         .catch(() => undefined)
     },
-    [api, profile.id],
+    [api, profile.id, steps, version],
   )
 
   const start = useCallback(() => {
@@ -436,7 +481,11 @@ export function TourProvider({ children }: { children: ReactNode }) {
   )
 
   const answered = record === undefined ? undefined : record.completed || record.dismissed
-  const value = useMemo<Tour>(() => ({ answered, step, resumeAt, start, dismiss, go, finish }), [answered, step, resumeAt, start, dismiss, go, finish])
+  const completed = record?.completed
+  const value = useMemo<Tour>(
+    () => ({ answered, step, resumeAt, start, dismiss, go, finish, steps, guide, completed }),
+    [answered, step, resumeAt, start, dismiss, go, finish, steps, guide, completed],
+  )
   return (
     <TourCtx.Provider value={value}>
       {children}
@@ -468,6 +517,9 @@ function tourButton(kind: 'primary' | 'ghost' | 'quiet') {
 export function HomeTourEntry() {
   const tour = useTour()
   const launch = useLaunchTour()
+  // SP-PRODUCT-005E (guide_v2): the one tour is offered once on Home to a member who never answered it (Start,
+  // or X for Not now, recorded as before: it never comes back). Off: only "Resume the tour", as before.
+  if (tour && launch && tour.guide && tour.step === null && tour.answered === false && tour.resumeAt === null) return <GuideTourOffer onStart={launch} onDismiss={tour.dismiss} />
   if (!tour || !launch || tour.step !== null || tour.answered !== false || tour.resumeAt === null) return null
   const resume = tour.resumeAt
   return (
@@ -484,7 +536,7 @@ export function HomeTourEntry() {
         <h2 id="tour-offer-title" className="font-display text-body font-extrabold leading-tight text-ink-900">
           {TOUR_COPY.offer.resumeTitle}
         </h2>
-        <p className="truncate text-meta text-sp-muted">{TOUR_COPY.offer.resumeLine(resume + 1, TOUR_STEPS.length)}</p>
+        <p className="truncate text-meta text-sp-muted">{TOUR_COPY.offer.resumeLine(resume + 1, tour.steps.length)}</p>
       </div>
       <button type="button" onClick={launch} className={tourButton('primary')}>
         {TOUR_COPY.offer.resume}
@@ -502,10 +554,59 @@ export function HomeTourEntry() {
   )
 }
 
+/** guide_v2: the one-time offer of the guide tour on Home, the same compact card as Resume. */
+function GuideTourOffer({ onStart, onDismiss }: { onStart: () => void; onDismiss: () => void }) {
+  return (
+    <section
+      aria-labelledby="tour-offer-title"
+      className="my-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2.5 rounded-[18px] border border-hairline bg-card py-2 pl-3 pr-1.5 motion-safe:animate-fade"
+      data-testid="home-tour-entry"
+      data-state="offer"
+    >
+      <span className="grid size-9 place-items-center rounded-full bg-sp-secondary-tint text-brand-600" aria-hidden="true">
+        <Compass className="size-[18px]" />
+      </span>
+      <div className="min-w-0">
+        <h2 id="tour-offer-title" className="font-display text-body font-extrabold leading-tight text-ink-900">
+          {GUIDE_TOUR_COPY.offerTitle}
+        </h2>
+        <p className="truncate text-meta text-sp-muted">{GUIDE_TOUR_COPY.offerLine}</p>
+      </div>
+      <button type="button" onClick={onStart} className={tourButton('primary')} data-testid="home-tour-start">
+        {GUIDE_TOUR_COPY.offerStart}
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label={TOUR_COPY.offer.notNow}
+        title={TOUR_COPY.offer.notNow}
+        className="grid size-10 place-items-center rounded-full text-sp-muted transition-colors duration-150 ease-out hover:bg-ink-100"
+      >
+        <X className="size-4" aria-hidden="true" />
+      </button>
+    </section>
+  )
+}
+
 /** "Take the tour" as a row (Settings): the same launch as everywhere else. */
 export function TourReplayRow({ className }: { className?: string }) {
+  const tour = useTour()
   const launch = useLaunchTour()
   if (!launch) return null
+  // SP-PRODUCT-005E (guide_v2): the guide, which holds the tour replay (one way in, not two).
+  if (tour?.guide)
+    return (
+      <Link
+        to="/app/guide"
+        className={clsx('flex min-h-12 w-full items-center justify-between gap-3 px-5 text-left text-body font-semibold text-ink-800 hover:bg-ink-50', className)}
+        data-testid="settings-tour"
+      >
+        <span className="flex items-center gap-2">
+          <Compass className="size-4 text-brand-600" aria-hidden="true" /> {GUIDE_COPY.title}
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
+    )
   return (
     <button
       type="button"
@@ -560,7 +661,8 @@ function useTourFigures(): TourFigures {
       live = false
     }
   }, [api])
-  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true, rewardsConsolidated: connection?.rewardsConsolidated === true }
+  const livePoints = useFeaturesState()?.livePoints === true
+  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true, rewardsConsolidated: connection?.rewardsConsolidated === true, livePoints }
 }
 
 function TourOverlay({ step }: { step: number }) {
@@ -569,8 +671,9 @@ function TourOverlay({ step }: { step: number }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const figures = useTourFigures()
-  const def = TOUR_STEPS[step]
-  const last = step === TOUR_STEPS.length - 1
+  const steps = tour.steps
+  const def = steps[step]
+  const last = step === steps.length - 1
   // What the search found, for which stop on which screen: anything else is stale and reads as still searching.
   const [found, setFound] = useState<{ step: number; here: string; anchor: { key: string; el: HTMLElement } | null } | null>(null)
   const [box, setBox] = useState<{ el: HTMLElement; box: Box } | null>(null)
@@ -719,7 +822,7 @@ function TourOverlay({ step }: { step: number }) {
     else if (!placeTop && !fitsBelow && fitsAbove) placeTop = true
   }
   const body = def.body(figures)
-  const count = `${step + 1} of ${TOUR_STEPS.length}`
+  const count = `${step + 1} of ${steps.length}`
   const C = TOUR_COPY.controls
   // SP-PRODUCT-004 (welcome tour concept): under design_v2, progress segments, a lighter card, and Exit tour in the
   // footer beside Back and Next (the words stay as they were: Exit tour, never Skip). The stops, their words and what they point at are unchanged.
@@ -772,18 +875,18 @@ function TourOverlay({ step }: { step: number }) {
         {v2 ? (
           <div className="flex items-center gap-3">
             <span aria-hidden="true" className="flex flex-1 gap-1" data-testid="tour-segments">
-              {TOUR_STEPS.map((t, i) => (
+              {steps.map((t, i) => (
                 <span key={t.key} className={clsx('h-1 flex-1 rounded-full', i <= step ? 'bg-brand-600' : 'bg-ink-100')} />
               ))}
             </span>
             <p className="shrink-0 text-caption font-semibold text-ink-500" data-testid="tour-count">
-              {C.count(step + 1, TOUR_STEPS.length)}
+              {C.count(step + 1, steps.length)}
             </p>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
             <p className="text-caption font-bold uppercase tracking-[0.06em] text-brand-600" data-testid="tour-count">
-              {C.count(step + 1, TOUR_STEPS.length)}
+              {C.count(step + 1, steps.length)}
             </p>
             <button type="button" onClick={exit} className={tourButton('quiet')} data-testid="tour-exit">
               {C.exit}

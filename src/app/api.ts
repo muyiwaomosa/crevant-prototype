@@ -1176,15 +1176,36 @@ export type Features = {
   videoAutoplay?: boolean
   /** SP-PRODUCT-005 (reaction_identity, 20270129000000): the Splitpost reaction icon and "X reacted to Y" identity. */
   reactionIdentity?: boolean
-  /**
-   * SP-PRODUCT-005I (live_points): the live Connection Points engine with creator-side earning. Until it is on, creators
-   * and reaction authors earn nothing, so nothing in the app may imply a 50/50 split.
-   */
-  livePoints?: boolean
   /** SP-PRODUCT-005 (profile_reactions, 20270129000000): a profile's Posts and Reactions tabs list originals and reactions separately. */
   profileReactions?: boolean
   /** SP-PRODUCT-005 (activity_feed, 20270129000000): one chronological Activity feed with unread items and Mark all as read. */
   activityFeed?: boolean
+  /**
+   * SP-PRODUCT-005I (live_points, 20270129200000; created off, absent means off): the approved Connection Points rules
+   * (progression, creator-side allocation, 50/50 reaction attribution). Off: today's live rules. The guide explains whichever is active.
+   * Until it is on, creators and reaction authors earn nothing, so nothing in the app may imply a 50/50 split.
+   */
+  livePoints?: boolean
+  /** SP-PRODUCT-005C (reaction_permanence, 20270129200000): reactions survive a voluntary deletion of the original. */
+  reactionPermanence?: boolean
+  /**
+   * SP-PRODUCT-005D (split_journey, 20270129200000; absent means off): the redesigned My Split journey (src/app/splitJourney.tsx):
+   * the progress ring, the level journey, personalised next actions, points by source, milestones and the Champions
+   * preview. Off: My Split exactly as today.
+   */
+  splitJourney?: boolean
+  /**
+   * SP-PRODUCT-005D (champions_periods, 20270129200000; absent means off): the Champions board's Weekly, Monthly, All-time and My
+   * Clique views with position movement and rising members (app_champions_period). Off: the board exactly as today.
+   */
+  championsPeriods?: boolean
+  /**
+   * SP-PRODUCT-005E (guide_v2, 20270129200000; created off, absent means off): one short interactive tour, the replayable
+   * Splitpost guide, once-only first-use tips, personalized earning suggestions and milestone celebrations (src/app/guideV2.tsx).
+   */
+  guideV2?: boolean
+  /** SP-PRODUCT-005H (founder_intelligence, 20270129200000): the founder dashboard. */
+  founderIntelligence?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1246,7 +1267,16 @@ export type MemberPostCounts = { originals: number; reactions: number; reposts: 
 export type MentionSuggestion = { id: string; username: string; displayName: string; connected: boolean }
 
 /** The bell's counts (app_activity_summary). */
-export type ActivitySummary = { fresh: number; unreadReplies: number }
+export type ActivitySummary = {
+  fresh: number
+  unreadReplies: number
+  /**
+   * SP-PRODUCT-005D (20270129400000): every unread comment in the conversations the member follows, as Conversations
+   * shows them (the message icon's count; reading a conversation clears its part, opening Activity does not). Absent
+   * where the server does not send it (before that migration): the icon then falls back to unreadReplies.
+   */
+  conversationsUnread?: number
+}
 /** One thing the member did (app_my_activity), on the post it was on. */
 export type MyActivityKind = 'comment' | 'take' | 'repost' | 'like' | 'save'
 export type MyActivityItem = {
@@ -1311,6 +1341,43 @@ export type ChampionsBoard = {
   me: { position: number; points: number } | null
   rows: ChampionRow[]
 }
+
+/**
+ * SP-PRODUCT-005 005D (champions_periods): the Champions board in four views. 'clique' ranks the member among the
+ * opted-in creators in their own Clique only, never other members who share them (20270129400000; founder decision
+ * pending, the most private option). Founder, sample and test accounts are excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
+ */
+export type ChampionsScope = ChampionsPeriod | 'clique'
+/** movement: places gained since the previous period (positive up, negative down); null when new or unknown. */
+export type ChampionPeriodRow = ChampionRow & { movement: number | null; rising: boolean }
+export type ChampionsPeriodBoard = {
+  scope: ChampionsScope
+  showInChampions: boolean
+  me: { position: number; points: number; movement: number | null } | null
+  rows: ChampionPeriodRow[]
+  /** Members recognised as rising this period (display name and places gained only). */
+  rising: Array<{ displayName: string; gained: number }>
+}
+
+/**
+ * SP-PRODUCT-005 005D: the member's Connection Points by source (app_my_points_by_source). side says whether a source
+ * is the member's audience activity (reading, progression, boosts), their creator side (views of their posts, the
+ * reaction attribution) or neither (referrals, recognition, earlier rules). Points only, never money.
+ */
+export type PointsSourceSide = 'audience' | 'creator' | 'other'
+export type PointsBySource = {
+  total: number
+  audience: number
+  creator: number
+  other: number
+  sources: Array<{ key: string; label: string | null; side: PointsSourceSide; points: number }>
+}
+
+/**
+ * SP-PRODUCT-005 005D: one achievement or milestone of the member (app_my_achievements; app_my_milestones already
+ * names the welcome and tour milestones of onboarding, so it is not reused). Recognition only.
+ */
+export type MyMilestone = { key: string; title: string; kind: string; achievedAt: string | null; points: number | null }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
 export type FollowListKind = 'followers' | 'following'
@@ -2136,6 +2203,37 @@ export interface AppApi {
   champions?(period: ChampionsPeriod): Promise<ChampionsBoard | null>
   /** SP-UX-002 v1.3 S7: the member's own choice to appear in Community Champions (app_champions_set_show). */
   setShowInChampions?(show: boolean): Promise<boolean>
+  /**
+   * SP-PRODUCT-005 005D (champions_periods): one view of the Champions board with movement and rising members
+   * (app_champions_period, migration 20270129400000_sp005_split_journey.sql), read fresh on every call. Expected JSON:
+   *   { "scope": "week" | "month" | "all" | "clique", "show_in_champions": boolean,
+   *     "me": { "position": int, "points": number, "movement": int | null } | null,
+   *     "rows": [{ "position": int, "display_name": text, "points": number, "movement": int | null, "rising": boolean }],
+   *     "rising": [{ "display_name": text, "gained": int }] }
+   * movement = previous position minus current position (positive moved up). Founder, sample and test accounts are
+   * excluded server-side, opt-outs and blocks applied on every read. null where the function is missing (the board
+   * then falls back to app_champions) or while champions_periods is off (not_available).
+   */
+  championsPeriod?(scope: ChampionsScope): Promise<ChampionsPeriodBoard | null>
+  /**
+   * SP-PRODUCT-005 005D: the member's Connection Points by source (app_my_points_by_source, migration
+   * 20270129400000_sp005_split_journey.sql). Expected JSON:
+   *   { "sources": [{ "key": text, "label": text | null, "side": "audience" | "creator" | "other", "points": number }] }
+   * Keys the app names: clique_views, progression, boost, creator_views, reaction_attribution, qualified_referral,
+   * feedback_recognition, legacy. Confirmed points only (pending, reversed and held excluded). null where the function
+   * is missing or not_available: My Split then shows no source breakdown.
+   */
+  myPointsBySource?(): Promise<PointsBySource | null>
+  /**
+   * SP-PRODUCT-005 005D: the member's recent achievements and milestones (app_my_achievements, migration
+   * 20270129400000_sp005_split_journey.sql). Expected JSON (an array, or { "items": [...] }):
+   *   [{ "key": text, "title": text, "kind": "level" | "qualification" | "relationship" | "referral" | "creator" | text,
+   *      "achieved_at": timestamptz | null, "points": number | null }]
+   * achieved_at null = still ahead. Recognition only, never worth points by itself. (Not app_my_milestones: that name
+   * already holds onboarding's welcome and tour milestones, myMilestones.) null where the function is
+   * missing or not_available: My Split then shows no milestones.
+   */
+  myAchievements?(): Promise<MyMilestone[] | null>
   /**
    * SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" on a Home suggestion: that topic is not suggested
    * to the member for 30 days. false where the function is missing (member Production before that release; Home then
@@ -3503,6 +3601,84 @@ export function toChampionsBoard(data: unknown, period: ChampionsPeriod): Champi
   const m = r.me && typeof r.me === 'object' ? (r.me as Record<string, unknown>) : null
   const me = m && Number.isInteger(num(m.position)) && Number.isFinite(num(m.points)) ? { position: num(m.position), points: num(m.points) } : null
   return { period, showInChampions: r.show_in_champions === true, me, rows }
+}
+
+const finiteNum = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === '') return null
+  const x = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(x) ? x : null
+}
+const record = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
+
+/**
+ * app_champions_period's answer (SP-PRODUCT-005 005D), keeping only display name, position, points, movement and the
+ * rising mark of each row (anything else, such as a username or an id, is dropped). Null when it has no usable shape.
+ */
+export function toChampionsPeriodBoard(data: unknown, scope: ChampionsScope): ChampionsPeriodBoard | null {
+  const r = record(data)
+  if (!r || !Array.isArray(r.rows)) return null
+  const rows: ChampionPeriodRow[] = []
+  for (const raw of r.rows) {
+    const x = record(raw)
+    if (!x) continue
+    const position = finiteNum(x.position)
+    const points = finiteNum(x.points)
+    if (position === null || !Number.isInteger(position) || position < 1 || points === null || typeof x.display_name !== 'string') continue
+    const movement = finiteNum(x.movement)
+    rows.push({ position, displayName: x.display_name, points, movement: movement !== null && Number.isInteger(movement) ? movement : null, rising: x.rising === true })
+  }
+  rows.sort((a, b) => a.position - b.position)
+  const m = record(r.me)
+  const mePos = m ? finiteNum(m.position) : null
+  const mePts = m ? finiteNum(m.points) : null
+  const meMove = m ? finiteNum(m.movement) : null
+  const me =
+    m && mePos !== null && Number.isInteger(mePos) && mePos >= 1 && mePts !== null
+      ? { position: mePos, points: mePts, movement: meMove !== null && Number.isInteger(meMove) ? meMove : null }
+      : null
+  const rising: ChampionsPeriodBoard['rising'] = []
+  for (const raw of Array.isArray(r.rising) ? r.rising : []) {
+    const x = record(raw)
+    const gained = x ? finiteNum(x.gained) : null
+    if (x && typeof x.display_name === 'string' && gained !== null && Number.isInteger(gained) && gained > 0) rising.push({ displayName: x.display_name, gained })
+  }
+  return { scope, showInChampions: r.show_in_champions === true, me, rows, rising: rising.slice(0, 3) }
+}
+
+const POINTS_SIDES: ReadonlySet<string> = new Set(['audience', 'creator', 'other'])
+/** app_my_points_by_source's answer (SP-PRODUCT-005 005D). Null when it has no usable shape. */
+export function toPointsBySource(data: unknown): PointsBySource | null {
+  const r = record(data)
+  if (!r || !Array.isArray(r.sources)) return null
+  const sources: PointsBySource['sources'] = []
+  for (const raw of r.sources) {
+    const x = record(raw)
+    const points = x ? finiteNum(x.points) : null
+    if (!x || typeof x.key !== 'string' || x.key === '' || points === null || points < 0) continue
+    const side = typeof x.side === 'string' && POINTS_SIDES.has(x.side) ? (x.side as PointsSourceSide) : 'other'
+    sources.push({ key: x.key, label: typeof x.label === 'string' && x.label.trim() !== '' ? x.label : null, side, points })
+  }
+  const sum = (side: PointsSourceSide) => sources.filter((x) => x.side === side).reduce((n, x) => n + x.points, 0)
+  const audience = sum('audience')
+  const creator = sum('creator')
+  const other = sum('other')
+  return { total: audience + creator + other, audience, creator, other, sources: sources.sort((a, b) => b.points - a.points) }
+}
+
+/** app_my_achievements' answer (SP-PRODUCT-005 005D): achieved first, newest first, then the ones still ahead. */
+export function toMyMilestones(data: unknown): MyMilestone[] | null {
+  const list = Array.isArray(data) ? data : Array.isArray(record(data)?.items) ? (record(data)!.items as unknown[]) : null
+  if (!list) return null
+  const out: MyMilestone[] = []
+  for (const raw of list) {
+    const x = record(raw)
+    if (!x || typeof x.key !== 'string' || typeof x.title !== 'string' || x.title.trim() === '') continue
+    const at = typeof x.achieved_at === 'string' && Number.isFinite(Date.parse(x.achieved_at)) ? x.achieved_at : null
+    out.push({ key: x.key, title: x.title, kind: typeof x.kind === 'string' ? x.kind : 'other', achievedAt: at, points: finiteNum(x.points) })
+  }
+  const achieved = out.filter((m) => m.achievedAt).sort((a, b) => Date.parse(b.achievedAt!) - Date.parse(a.achievedAt!))
+  const ahead = out.filter((m) => !m.achievedAt)
+  return [...achieved, ...ahead]
 }
 
 export function toPostTopics(data: unknown): Record<string, PostTopicTag[]> {
@@ -5161,7 +5337,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+      const summary: ActivitySummary = { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+      if ('conversations_unread' in r && r.conversations_unread !== null) summary.conversationsUnread = num(r.conversations_unread as number)
+      return summary
     },
     async mentionSuggestions(query) {
       const { data, error } = await client.rpc('app_mention_suggestions', { p_query: query, p_limit: 8 })
@@ -5690,6 +5868,37 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return (data as { show_in_champions?: unknown } | null)?.show_in_champions === true
+    },
+    async championsPeriod(scope) {
+      // Never from a cache, like app_champions: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_champions_period', { p_period: scope })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_period')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toChampionsPeriodBoard(data, scope)
+    },
+    async myPointsBySource() {
+      const { data, error } = await client.rpc('app_my_points_by_source')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_points_by_source')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toPointsBySource(data)
+    },
+    async myAchievements() {
+      const { data, error } = await client.rpc('app_my_achievements')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_achievements')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyMilestones(data)
     },
     async postConnectionScores(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
@@ -6377,7 +6586,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, livePoints: r.live_points === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

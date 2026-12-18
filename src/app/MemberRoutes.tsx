@@ -19,6 +19,7 @@ import { PostInsightsPage } from './postInsights'
 import { TakesPage } from './takes'
 import { DiscoverSettingsPage } from './discoverSettings'
 import { MyInterestsRoute } from './myInterests'
+import { GuidePage } from './guideV2'
 import { DiscoverSearchPage, DiscoverSeeAllPage, TopicPage, Ux13DiscoverRoute } from './discover13'
 import { WhatYouSharePage } from './makeYours'
 import { BoostPage } from './boost'
@@ -65,6 +66,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="profile" element={<ProfilePage />} />
           <Route path="insights" element={<InsightsPage />} />
           <Route path="help" element={<HelpPage />} />
+          {/* SP-PRODUCT-005E (guide_v2): the Splitpost guide; off, not found as before. */}
+          <Route path="guide" element={<GuidePage fallback={<AppNotFound />} />} />
           {/* SP-ACT-001 R2.5: static, so it renders on every database. */}
           <Route path="about/sample-creators" element={<AboutSampleCreatorsPage />} />
           <Route path="moderation" element={<ModerationQueuePage />} />
