@@ -251,7 +251,8 @@ describe('switch on: one feed', () => {
     })
     const select = (await screen.findByRole('combobox', { name: 'Show' })) as HTMLSelectElement
     expect(select.value).toBe('all')
-    expect(screen.getAllByTestId('activity-row')).toHaveLength(6)
+    // The filter draws before the feed has loaded: wait for the rows themselves.
+    expect(await screen.findAllByTestId('activity-row')).toHaveLength(6)
     const kinds = () => screen.queryAllByTestId('activity-row').map((r) => r.getAttribute('data-kind'))
     fireEvent.change(select, { target: { value: 'mentions' } })
     expect(kinds()).toEqual(['mention'])

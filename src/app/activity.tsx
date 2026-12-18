@@ -110,7 +110,10 @@ const TABS: Array<{ key: Tab; label: string }> = [
 export function ActivityPage({ fallback }: { fallback: ReactNode }) {
   const on = useActivityCentreOn()
   const feed = useActivityFeedOn()
-  const known = useFeaturesState() !== undefined
+  const features = useFeaturesState()
+  const known = features !== undefined
+  // Read here, once the switches are known, so every row draws with the right mark from the start.
+  const reactionMark = features?.reactionIdentity === true
   const [params] = useSearchParams()
   const api = useAppApi()
   if (!known) return <Spinner label="Loading…" />
@@ -122,7 +125,7 @@ export function ActivityPage({ fallback }: { fallback: ReactNode }) {
     await api.markActivitySeen().catch(() => undefined)
     publish((s) => (s ? { ...s, fresh: 0, unreadReplies: 0 } : s))
   }
-  return <ActivityFeed legacy={<ActivityTabs />} onOpened={opened} mineLink="/app/activity?view=mine" />
+  return <ActivityFeed legacy={<ActivityTabs />} onOpened={opened} mineLink="/app/activity?view=mine" reactionMark={reactionMark} />
 }
 
 /** SP-PRODUCT-005F: the member's own history, one quiet link from the feed. */

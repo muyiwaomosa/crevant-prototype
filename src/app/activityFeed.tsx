@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
+import { SplitpostReactionIcon } from './reactionIcon'
 import { AtSign, Bell, Heart, MessageCircle, MessageSquareQuote, Repeat2, Reply, UserPlus, type LucideIcon } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
@@ -110,7 +110,7 @@ export function rowPath(row: FeedRow): string | null {
 }
 
 /** /app/activity with activity_feed on. `legacy` when the server doesn't have the feed; `onOpened` once it loaded. */
-export function ActivityFeed({ legacy, onOpened, mineLink }: { legacy: ReactNode; onOpened: () => void | Promise<void>; mineLink: string }) {
+export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false }: { legacy: ReactNode; onOpened: () => void | Promise<void>; mineLink: string; reactionMark?: boolean }) {
   const api = useAppApi()
   const id = useId()
   const [items, setItems] = useState<ActivityFeedItem[] | null | undefined>(undefined)
@@ -225,7 +225,7 @@ export function ActivityFeed({ legacy, onOpened, mineLink }: { legacy: ReactNode
             <Card className="overflow-hidden">
               <ul aria-label={`Notifications, ${d.label.toLowerCase()}`} className="divide-y divide-hairline">
                 {d.rows.map((r) => (
-                  <FeedRowItem key={r.id} row={r} onOpen={() => open(r)} />
+                  <FeedRowItem key={r.id} row={r} onOpen={() => open(r)} reactionMark={reactionMark} />
                 ))}
               </ul>
             </Card>
@@ -246,10 +246,11 @@ export function ActivityFeed({ legacy, onOpened, mineLink }: { legacy: ReactNode
   )
 }
 
-function FeedRowItem({ row, onOpen }: { row: FeedRow; onOpen: () => void }) {
+function FeedRowItem({ row, onOpen, reactionMark }: { row: FeedRow; onOpen: () => void; reactionMark: boolean }) {
   const k = KIND[row.kind]
-  // With reaction_identity on, a reaction row carries the Splitpost reaction mark, the same one as the action row.
-  const reactionMark = useReactionIdentityOn() && row.kind === 'take'
+  // With reaction_identity on (read once by the page), a reaction row carries the Splitpost reaction mark, the same
+  // one as the action row.
+  const mark = reactionMark && row.kind === 'take'
   const to = rowPath(row)
   const newest = row.items[0]
   const media = row.items.find((x) => x.media && x.postId && (x.media.kind === 'photo' || x.media.kind === 'video'))
@@ -261,7 +262,7 @@ function FeedRowItem({ row, onOpen }: { row: FeedRow; onOpen: () => void }) {
           <MemberAvatar key={a.id} member={a} size={row.actors.length > 1 ? 32 : 40} className={clsx(n > 0 && '-ml-3', 'rounded-full ring-2 ring-card')} />
         ))}
         <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-card text-brand-700 ring-2 ring-card" data-testid="activity-kind-icon" data-kind={row.kind}>
-          {reactionMark ? <SplitpostReactionIcon className="size-3.5" /> : <k.icon className="size-3.5" />}
+          {mark ? <SplitpostReactionIcon className="size-3.5" /> : <k.icon className="size-3.5" />}
         </span>
       </span>
       <span className="min-w-0 flex-1">
