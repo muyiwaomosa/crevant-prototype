@@ -7,7 +7,8 @@
 --   * no other function reads them yet (each package that does ships its own gated change and its own check; since
 --     20270129300000 the live engine's award path, legacy ledger guard and report read live_points, pinned by check 127;
 --     since 20270129400000 the Champions periods, the refresh, the points by source and the achievements read
---     champions_periods or split_journey, pinned by check 128).
+--     champions_periods or split_journey, pinned by check 128; since 20270130000000 whether the revised engine is in force
+--     reads live_points and the member's own connections and qualification read split_journey, pinned by check 129).
 -- Catalog reads only. Skipped until 20270129200000 is applied.
 
 \set ON_ERROR_STOP on
@@ -83,7 +84,15 @@ begin
                                   to_regprocedure('public.app_my_points_by_source()'), to_regprocedure('public.app_my_achievements()')])
                and to_regclass('sim.champions_previous_totals') is not null
                and p.prosrc !~ '''(live_points|reaction_permanence|guide_v2|founder_intelligence)'''
-               and (p.prosrc !~ '''split_journey''' or p.prosrc !~ '''champions_periods'''))) then
+               and (p.prosrc !~ '''split_journey''' or p.prosrc !~ '''champions_periods'''))
+      -- SP-PRODUCT-005I revised (20270130000000, check 129): whether the revised engine is in force reads live_points
+      -- (sim.loyalty_cp_in_force, nothing else of the program), and the member's own connections and qualification read
+      -- split_journey (and nothing else of the program).
+      and not (p.oid = any (array[to_regprocedure('sim.loyalty_cp_in_force()'), to_regprocedure('public.app_my_connections()'),
+                                  to_regprocedure('public.app_my_qualification()')])
+               and to_regclass('sim.loyalty_cp_awards') is not null
+               and p.prosrc !~ '''(reaction_permanence|champions_periods|guide_v2|founder_intelligence)'''
+               and (p.prosrc !~ '''live_points''' or p.prosrc !~ '''split_journey'''))) then
     bad := bad || 'another function reads an SP-PRODUCT-005 program switch'::text;
   end if;
   if cardinality(bad) > 0 then

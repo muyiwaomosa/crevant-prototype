@@ -303,6 +303,9 @@ declare
   -- SP-PRODUCT-005D (20270129400000, held from member Production): the Champions periods, and the member's own points by
   -- source and achievements on the split journey (checked in 128 and 999).
   sp005_split_journey text[] := array['app_champions_period', 'app_my_achievements', 'app_my_points_by_source'];
+  -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
+  -- qualification progress on the split journey (checked in 129 and 995).
+  sp005_revised_engine text[] := array['app_my_connections', 'app_my_qualification'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -508,6 +511,9 @@ begin
   end if;
   if to_regprocedure('public.app_champions_period(text)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_split_journey) x);
+  end if;
+  if to_regprocedure('public.app_my_qualification()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_revised_engine) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

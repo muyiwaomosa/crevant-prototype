@@ -7,7 +7,8 @@
 --     added (no public function reads the new objects);
 --   * the award path keeps every earlier safeguard (the switch and pause refusals, terms, qualification, one award
 --     per canonical post, own posts, eligibility, integrity, emergency controls, hold expiry) and reads live_points;
---     only it, the legacy ledger guard and the founder's report read that switch;
+--     only it, the legacy ledger guard and the founder's report read that switch (and, since 20270130000000, whether the
+--     revised engine is in force, sim.loyalty_cp_in_force: check 129);
 --   * the legacy ledger guard is in place; no live function knows a milestone or writes the shadow simulation;
 --   * a view ring hold is never released by its due date;
 --   * data: each creator side adds up, its ledger rows never exceed it, no bonus with a creator side, no creator side
@@ -107,7 +108,9 @@ begin
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
              where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_(toast_)?temp_' and p.prosrc ~ '''live_points'''
                and p.oid not in ('public.app_features()'::regprocedure, 'sim.loyalty_award(uuid, uuid)'::regprocedure,
-                                 'sim.loyalty_live_legacy_guard()'::regprocedure, 'sim.loyalty_live_report(integer)'::regprocedure)) then
+                                 'sim.loyalty_live_legacy_guard()'::regprocedure, 'sim.loyalty_live_report(integer)'::regprocedure)
+               -- SP-PRODUCT-005I revised (20270130000000, check 129): whether the revised engine is in force.
+               and p.oid is distinct from to_regprocedure('sim.loyalty_cp_in_force()')) then
     bad := bad || 'another function reads live_points'::text;
   end if;
 

@@ -108,6 +108,10 @@ update sim.reward_settings set paused = false where id;
 -- The live engine as on Staging: clique_loyalty on (the handover is recorded), loyalty-eb2-a in force, reading-v3.
 update ops.feature_switches set enabled = true where feature = 'clique_loyalty';
 select ops.set_loyalty_config('loyalty-eb2-a', 'founder', 'le test: the approved EB2 copy in force');
+-- 20270130000000 makes the revised engine the default under live_points; this test proves 20270129300000's weekly engine,
+-- kept selectable as engine = 'weekly_superseded' (the revised engine is proved by 995_sp005_revised_engine.sql).
+select ops.set_loyalty_cp_settings('founder', 'le test: the superseded weekly engine', '{"engine": "weekly_superseded"}')
+where to_regprocedure('ops.set_loyalty_cp_settings(text, text, jsonb)') is not null;
 create temp table le_before as select (select count(*) from sim.shadow_ledger) as shadow;
 
 \o
