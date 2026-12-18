@@ -1501,6 +1501,10 @@ function fakeApi(
       requireFounder()
       return { status: 'imported', imported: 0, skipped: 0 }
     },
+    async founderWaitlistRecruitment() {
+      requireFounder()
+      return { status: 'read', details_requested: 0, details_stored: 0, summary_stored: 1 }
+    },
     async founderWaitlistSend() {
       requireFounder()
       if (!wl.maySend) return { status: 'closed', sent: 0 }

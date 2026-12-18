@@ -51,8 +51,14 @@ async function open(page, query = '') {
   // The bot check (stand-in) hands the form its token right away.
   await page.waitForTimeout(150)
 }
-async function fillRequired(page, email) {
+// Every required answer of the SP-PRODUCT-005A application, as a supporter unless the participation is given first.
+async function fillRequired(page, email, { participation = 'Primarily discovering and supporting creators' } = {}) {
   await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Country').selectOption('CA')
+  if (participation) await page.getByLabel(participation).check()
+  if (!(await page.getByLabel('Music').isChecked())) await choose(page, 'Music')
+  await page.getByLabel('Why would you like to join the pilot?').fill('I want to be part of something new.')
+  await choose(page.getByTestId('waitlist-feedback'), 'Yes')
   await page.getByLabel("I'm 18 or older.").check()
   await page.getByLabel(/I agree that Splitpost can store these details/).check()
 }
@@ -94,18 +100,18 @@ async function axe(page) {
 
     // 1. Validation: nothing is sent until the required answers are given.
     await open(page)
-    check('the form offers email, the optional questions, the 18+ and consent boxes, and links the privacy notice',
-      (await page.getByLabel('Email address').count()) === 1 && (await page.getByTestId('waitlist-sharing').count()) === 1 &&
+    check('the form offers email, the application questions, the 18+ and consent boxes, and links the privacy notice',
+      (await page.getByLabel('Email address').count()) === 1 && (await page.getByTestId('waitlist-participation').count()) === 1 &&
       (await page.getByRole('link', { name: 'privacy notice' }).getAttribute('href')) === '/privacy')
     const formText = await page.getByTestId('waitlist-form').innerText()
-    check('one form for everyone: nobody is asked to choose creator or fan',
-      !/How do you plan to use Splitpost|Create content|Discover and support creators|account type|creator or (a )?fan/i.test(formText) &&
+    check('one membership for everyone: the participation question never offers an account type',
+      !/account type|creator account|fan account|sign up as a (creator|fan|supporter)/i.test(formText) && /Everyone who joins gets the same Splitpost\./.test(formText) &&
       (await page.locator('input[name="wl-intent"]').count()) === 0)
     let sent = 0
     page.on('request', (r) => r.method() === 'POST' && r.url().startsWith(env('ENDPOINT')) && !r.postData()?.includes('invite_preview') && sent++)
     await submit(page)
     const invalid = await page.locator('[aria-invalid="true"]').count()
-    check('submitting empty shows the email, 18+ and consent errors, and sends nothing', invalid >= 3 && sent === 0, `${invalid} marked invalid, ${sent} sent`)
+    check('submitting empty shows the required errors (email, country, answers, 18+, consent), and sends nothing', invalid >= 7 && sent === 0, `${invalid} marked invalid, ${sent} sent`)
     await page.getByLabel('Email address').fill('not-an-email')
     await submit(page)
     check('a malformed email is refused in the browser', (await page.locator('#wl-email-error').count()) === 1 && sent === 0)
@@ -115,43 +121,44 @@ async function axe(page) {
     check('without consent nothing is sent', sent === 0 && (await page.locator('[aria-invalid="true"]').count()) >= 1)
     check('nothing was stored by the refused attempts', count('creator@journey.test') === 0)
 
-    // 2. Someone who already shares content signs up, with every optional answer.
+    // 2. A creator applies, with every creator answer and the optional ones.
     await open(page)
-    await choose(page, 'Reaching the people who follow me')
-    await choose(page, 'Earning more sustainably from my work')
-    await choose(page.getByTestId('waitlist-sharing'), 'Yes')
-    await page.getByLabel(/Where\?/).selectOption('youtube')
-    await page.getByLabel(/Roughly how many followers\?/).selectOption('1k_10k')
-    await choose(page.getByTestId('waitlist-introduced'), 'Yes')
-    await fillRequired(page, 'Creator@Journey.test')
+    await page.getByLabel('Primarily creating content').check()
+    await page.getByLabel('Primary platform').selectOption('youtube')
+    await page.getByLabel('Audience size').selectOption('10k_50k')
+    await page.getByLabel('How often do you publish?').selectOption('weekly')
+    await page.getByLabel(/Public profile link/).fill('https://www.youtube.com/@journey')
+    await choose(page, 'Books & writing')
+    await page.getByLabel(/How did you hear about Splitpost\?/).selectOption('creator')
+    await fillRequired(page, 'Creator@Journey.test', { participation: null })
     await submit(page)
-    check('someone who shares content signs up and sees the success screen', (await outcome(page)) === 'ok')
+    check('a creator applies and sees the success screen', (await outcome(page)) === 'ok')
     const leave = page.getByTestId('waitlist-leave')
     check('the success screen says how to leave: email privacy@splitpost.ca',
       (await leave.innerText()).includes('privacy@splitpost.ca') && (await leave.getByRole('link').getAttribute('href')) === 'mailto:privacy@splitpost.ca')
-    const c = row('creator@journey.test', "concat_ws('|', coalesce(intent, 'none'), array_to_string(interests, ','), shares_content, platform, audience_band, introduced_by_creator, age_confirmed, waitlist_consent_version, email_verified_at is null, creator_link_id is null)")
-    check('stored as answered (no creator or fan choice), lower-cased, unverified, with the notice version shown', c === 'none|reach_followers,sustainable_income|yes|youtube|1k_10k|t|t|e2e-notice-1|t|t', c)
+    const c = row('creator@journey.test', "concat_ws('|', country, participation, array_to_string(content_interests, ','), platform, audience_size, publishing_frequency, creator_profile_url, heard_via, feedback_willing, age_confirmed, waitlist_consent_version, email_verified_at is null, creator_link_id is null)")
+    check('stored as answered, lower-cased, unverified, with the notice version shown', c === 'CA|creating|books,music|youtube|10k_50k|weekly|https://www.youtube.com/@journey|creator|yes|t|e2e-notice-1|t|t', c)
     check('one consent record, for the notice version shown',
       sql("select count(*) || '|' || string_agg(notice_version, ',') from ops.waitlist_consents k join ops.waitlist w on w.id = k.waitlist_id where w.email = 'creator@journey.test' and k.granted") === '1|e2e-notice-1')
 
-    // 3. Someone who mostly wants to discover and support creators signs up
-    // through the very same form, skipping the questions that don't apply.
+    // 3. Someone who mostly wants to discover and support creators applies through the very same form; the
+    // creator questions never appear.
     await open(page)
-    await choose(page, 'Supporting creators I care about')
     await fillRequired(page, 'fan@journey.test')
+    check('a supporter is never shown the creator questions', (await page.getByTestId('waitlist-creator').count()) === 0)
     await submit(page)
-    check('someone who skips the sharing questions signs up the same way', (await outcome(page)) === 'ok')
-    const f = row('fan@journey.test', "concat_ws('|', coalesce(intent, 'none'), array_to_string(interests, ','), coalesce(shares_content, 'none'), coalesce(platform, 'none'))")
-    check('stored as answered, with the skipped questions empty', f === 'none|support_creators|none|none', f)
+    check('a supporter applies the same way', (await outcome(page)) === 'ok')
+    const f = row('fan@journey.test', "concat_ws('|', participation, array_to_string(content_interests, ','), coalesce(platform, 'none'), coalesce(audience_size, 'none'), coalesce(heard_via, 'none'))")
+    check('stored as answered, with the creator and optional answers empty', f === 'supporting|music|none|none|none', f)
 
     // 4. The same address again: the visitor sees success; nothing changes.
-    const before = row('fan@journey.test', "concat_ws('|', id, array_to_string(interests, ','), joined_at)")
+    const before = row('fan@journey.test', "concat_ws('|', id, array_to_string(content_interests, ','), joined_at)")
     await open(page)
-    await choose(page, 'Discovering new creators')
+    await choose(page, 'Food & cooking')
     await fillRequired(page, 'fan@journey.test')
     await submit(page)
     check('a repeat signup shows the same success screen (nobody can tell who has joined)', (await outcome(page)) === 'ok')
-    check('a repeat signup changes nothing: one entry, the first answers kept', count('fan@journey.test') === 1 && row('fan@journey.test', "concat_ws('|', id, array_to_string(interests, ','), joined_at)") === before)
+    check('a repeat signup changes nothing: one entry, the first answers kept', count('fan@journey.test') === 1 && row('fan@journey.test', "concat_ws('|', id, array_to_string(content_interests, ','), joined_at)") === before)
 
     // 5. A failed bot check.
     await open(page, '?turnstile=fail')
@@ -247,7 +254,6 @@ async function axe(page) {
     })
     check('phone: no sideways scrolling', layout.over <= 0, `${layout.over}px`)
     check('phone: the button and email field are easy to tap (at least 44px tall)', layout.button >= 44 && layout.email >= 44, JSON.stringify(layout))
-    await choose(page.getByTestId('waitlist-sharing'), 'Not yet')
     await fillRequired(page, 'phone@journey.test')
     await submit(page)
     check('phone: a signup works and shows the success screen', (await outcome(page)) === 'ok' && count('phone@journey.test') === 1)

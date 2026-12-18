@@ -33,10 +33,15 @@ async function denied(fn) {
 
 const body = (over = {}) => ({
   email: 'maya@e2e.test',
-  interests: ['reach_followers'],
-  sharesContent: 'yes',
+  // The SP-PRODUCT-005A application (20270129100000): a creator, every required answer.
+  country: 'CA',
+  participation: 'creating',
+  contentInterests: ['music'],
+  motivation: 'Making music with my audience.',
+  feedbackWilling: 'yes',
   platform: 'youtube',
-  audienceBand: '1k_10k',
+  audienceSize: '10k_50k',
+  publishingFrequency: 'weekly',
   source: 'newsletter',
   ageConfirmed: true,
   waitlistConsent: true,
@@ -143,7 +148,7 @@ function postRawHeaders(payload, rawHeaders, url = EDGE_URL) {
     check('one consent record', consents[0].n === 1)
 
     // 8. A repeat submission changes nothing.
-    check('a repeat submission answers ok', (await post(body({ email: 'MAYA@e2e.test', sharesContent: 'not_yet', platform: null, audienceBand: null, source: 'tiktok', interests: [] }), { xff: '198.51.100.8' })).state === 'ok')
+    check('a repeat submission answers ok', (await post(body({ email: 'MAYA@e2e.test', participation: 'supporting', platform: null, audienceSize: null, publishingFrequency: null, source: 'tiktok', country: 'US' }), { xff: '198.51.100.8' })).state === 'ok')
     check('the existing entry is unchanged', JSON.stringify(await rowOf('maya@e2e.test')) === JSON.stringify(first))
 
     // 9. Rate limits use only the trusted hop of X-Forwarded-For.

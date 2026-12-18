@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
+import { parseApplicationAnswers, parseRecruitment, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
 // Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
 export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
@@ -1525,8 +1526,11 @@ export interface FeedbackEntry extends Omit<FeedbackItem, 'noteCount'> {
 }
 export type FeedbackFilters = { category?: FeedbackCategory; status?: FeedbackStatus; cohort?: Cohort }
 
-/** BL-009: a waitlist applicant under the founder's review (a temporary copy). */
-export interface WaitlistApplicant {
+/**
+ * BL-009: a waitlist applicant under the founder's review (a temporary copy). SP-PRODUCT-005A (20270129100000) adds
+ * the application answers (WaitlistApplicationAnswers) and the deferral.
+ */
+export interface WaitlistApplicant extends Partial<WaitlistApplicationAnswers> {
   waitlistId: string
   email: string
   joinedAt: string
@@ -1538,7 +1542,7 @@ export interface WaitlistApplicant {
   introducedByCreator: boolean | null
   source: string | null
   fromCreatorLink: boolean
-  decision: 'pending' | 'approved' | 'declined'
+  decision: 'pending' | 'approved' | 'deferred' | 'declined'
   cohort: 'creator' | 'fan' | 'tester' | null
   expiresAt: string
 }
@@ -1568,6 +1572,8 @@ export interface WaitlistOverview {
   pendingDeletions: number
   /** "Invited" outcomes the waitlist has not recorded yet (carried on the next import or send). */
   pendingOutcomes: number
+  /** SP-PRODUCT-005A recruitment aggregates; null before 20270129100000. */
+  recruitment?: WaitlistRecruitment | null
 }
 /** What an import or a send did (counts and a fixed status only). */
 export type WaitlistBridgeResult = Record<string, number | string>
@@ -2076,7 +2082,9 @@ export interface AppApi {
   founderRevokeInvitationLink(code: string): Promise<void>
   /** Waitlist review and invitations (BL-009, 20261224000000 and the waitlist-bridge function). */
   founderWaitlist(): Promise<WaitlistOverview | null>
-  founderWaitlistDecide(ids: string[], decision: 'approved' | 'declined' | 'pending', cohort?: 'creator' | 'fan' | 'tester'): Promise<number>
+  founderWaitlistDecide(ids: string[], decision: 'approved' | 'deferred' | 'declined' | 'pending', cohort?: 'creator' | 'fan' | 'tester'): Promise<number>
+  /** SP-PRODUCT-005A: reads the answers of review copies without them and the waitlist-wide counts (waitlist-bridge/recruitment). */
+  founderWaitlistRecruitment(): Promise<WaitlistBridgeResult>
   founderWaitlistForget(waitlistId: string): Promise<void>
   founderWaitlistImport(): Promise<WaitlistBridgeResult>
   founderWaitlistSend(): Promise<WaitlistBridgeResult>
@@ -6158,9 +6166,10 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
           introducedByCreator: typeof a.introduced_by_creator === 'boolean' ? a.introduced_by_creator : null,
           source: a.source ? String(a.source) : null,
           fromCreatorLink: a.from_creator_link === true,
-          decision: (['approved', 'declined'].includes(String(a.decision)) ? a.decision : 'pending') as WaitlistApplicant['decision'],
+          decision: (['approved', 'deferred', 'declined'].includes(String(a.decision)) ? a.decision : 'pending') as WaitlistApplicant['decision'],
           cohort: (['creator', 'fan', 'tester'].includes(String(a.cohort)) ? a.cohort : null) as WaitlistApplicant['cohort'],
           expiresAt: String(a.expires_at),
+          ...parseApplicationAnswers(a),
         })),
         invitations: { providerAccepted: n(inv.provider_accepted), delivered: n(inv.delivered), awaitingConfirmation: n(inv.awaiting_confirmation),
           sending: n(inv.sending), failed: n(inv.failed), bounced: n(inv.bounced), complained: n(inv.complained), replaced: n(inv.replaced),
@@ -6173,12 +6182,18 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         lastImportAt: d.last_import_at ? String(d.last_import_at) : null,
         pendingDeletions: n(d.pending_deletions),
         pendingOutcomes: n(d.pending_outcomes),
+        recruitment: parseRecruitment(d.recruitment),
       }
     },
     founderWaitlistDecide: (ids, decision, cohort) => rpc<number>('app_founder_waitlist_decide', { p_ids: ids, p_decision: decision, p_cohort: cohort ?? null }),
     founderWaitlistForget: (waitlistId) => rpc<void>('app_founder_waitlist_forget', { p_waitlist_id: waitlistId }),
     async founderWaitlistImport() {
       const { data, error } = await client.functions.invoke('waitlist-bridge/import', { body: {} })
+      if (error) throw new AppApiError('waitlist_bridge_failed')
+      return (data ?? {}) as WaitlistBridgeResult
+    },
+    async founderWaitlistRecruitment() {
+      const { data, error } = await client.functions.invoke('waitlist-bridge/recruitment', { body: {} })
       if (error) throw new AppApiError('waitlist_bridge_failed')
       return (data ?? {}) as WaitlistBridgeResult
     },

@@ -229,7 +229,7 @@ const OTHER_WRITES = new Set([
   'founderVideoEmergencyStop', 'founderReviewReferral', 'founderRecordSimRevenue', 'founderCloseMonth', 'founderSaveAdvertiser',
   'founderReviewAdvertiser', 'founderSaveCampaign', 'founderSetCampaignStatus', 'founderRecordConversions', 'founderAttributeCampaignRevenue',
   'founderSetRegistration', 'founderCreateInvitationLink', 'founderRevokeInvitationLink', 'founderWaitlistDecide', 'founderWaitlistForget',
-  'founderWaitlistImport', 'founderWaitlistSend', 'founderWaitlistForgetEmail', 'founderWaitlistReplace', 'founderOfficialPublish',
+  'founderWaitlistImport', 'founderWaitlistSend', 'founderWaitlistForgetEmail', 'founderWaitlistReplace', 'founderWaitlistRecruitment', 'founderOfficialPublish',
   'founderOfficialEdit', 'founderOfficialWithdraw', 'founderSetSwitch', 'founderSetGoals', 'founderSettleEligible', 'founderDecideQualification',
   'founderPlaceHold', 'founderReleaseHold', 'founderCorrectRevenue', 'founderCorrectAllocation', 'founderResolveMemberRequest', 'founderDeleteMember',
   // SP-UX-002 v1.3 S6: the duplicate link and feedback recognition.
