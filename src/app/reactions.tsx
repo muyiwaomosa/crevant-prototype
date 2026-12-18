@@ -91,9 +91,10 @@ function reactionStore(api: ReturnType<typeof useAppApi>): Store {
 }
 
 /** What the card needs about takes (null while loading, unknown or before the migration). */
-export function usePostReaction(postId: string): PostReactionInfo | null {
+export function usePostReaction(postId: string, active = true): PostReactionInfo | null {
   const api = useAppApi()
-  const enabled = useReactionsKnown()
+  // `active` false: nothing is read (a surface that only needs it while a switch is on).
+  const enabled = useReactionsKnown() && active
   const store = reactionStore(api)
   const [, bump] = useState(0)
   useEffect(() => (enabled ? store.subscribe(() => bump((v) => v + 1)) : undefined), [store, enabled])

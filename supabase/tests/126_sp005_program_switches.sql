@@ -13,7 +13,14 @@
 -- Catalog reads only. Skipped until 20270129200000 is applied.
 
 \set ON_ERROR_STOP on
+-- The switch table itself may be absent (a database before the membership activation, as the activation test runs
+-- every staging-safe check): probe it first, so this check skips there instead of failing.
+select to_regclass('ops.feature_switches') is not null as has_feature_switches \gset
+\if :has_feature_switches
 select exists (select 1 from ops.feature_switches where feature = 'founder_intelligence') as sp005_program_switches_applied \gset
+\else
+select false as sp005_program_switches_applied \gset
+\endif
 \if :sp005_program_switches_applied
 
 do $$

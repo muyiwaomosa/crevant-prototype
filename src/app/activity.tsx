@@ -12,6 +12,7 @@ import { useDesignV2On } from './designV2'
 import { commentPath, useConversationsOn } from './conversations'
 import { ActivityFeed } from './activityFeed'
 import { useFeaturesState } from './onboarding'
+import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
 
 /**
  * SP-PRODUCT-003 v3.1 Package E: the Activity Centre. While activity_centre is on (and the server has Package E), a
@@ -356,6 +357,8 @@ const rowKey = (i: ActivityItem) => `${i.kind}-${i.actor.id}-${i.at}-${i.comment
 /** One notification: who, what (linked to where it happened), when. With design_v2, their picture with the kind's icon on it. */
 function NotificationRow({ item: i, withPicture = false }: { item: ActivityItem; withPicture?: boolean }) {
   const k = KIND[i.kind]
+  // SP-PRODUCT-005B (reaction_identity): a reaction carries the branded Splitpost reaction mark, as everywhere else.
+  const mark = useReactionIdentityOn() && i.kind === 'take'
   const to = itemPath(i)
   return (
     <li data-testid="activity-item" data-kind={i.kind} className="flex gap-3 px-4 py-3">
@@ -363,9 +366,11 @@ function NotificationRow({ item: i, withPicture = false }: { item: ActivityItem;
         <span className="relative h-fit shrink-0">
           <MemberAvatarLink member={i.actor} size={40} />
           <span aria-hidden="true" className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-card text-brand-700 ring-2 ring-card">
-            <k.icon className="size-3.5" />
+            {mark ? <SplitpostReactionIcon className="size-3.5" /> : <k.icon className="size-3.5" />}
           </span>
         </span>
+      ) : mark ? (
+        <SplitpostReactionIcon className="mt-0.5 size-5" />
       ) : (
         <k.icon className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />
       )}
@@ -512,6 +517,7 @@ const MINE: Record<MyActivityItem['kind'], { icon: typeof Heart; text: string }>
 /** The member's own history, pages of 30. */
 function MyActivity() {
   const api = useAppApi()
+  const identity = useReactionIdentityOn()
   const [items, setItems] = useState<MyActivityItem[] | null | undefined>(undefined)
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -552,7 +558,7 @@ function MyActivity() {
               const k = MINE[i.kind]
               return (
                 <li key={`${i.kind}-${i.postId}-${i.commentId ?? ''}-${i.at}`} data-testid="my-activity-item" data-kind={i.kind} className="flex gap-3 px-4 py-3">
-                  <k.icon className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />
+                  {identity && i.kind === 'take' ? <SplitpostReactionIcon className="mt-0.5 size-5" /> : <k.icon className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />}
                   <div className="min-w-0 flex-1">
                     <p className="text-body text-ink-900">
                       {k.text}{' '}

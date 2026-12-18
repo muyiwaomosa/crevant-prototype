@@ -212,6 +212,23 @@
   --color-on-media: #ffffff;
   --color-on-media-secondary: rgb(255 255 255 / 0.85);
   --color-scrim: rgb(15 23 42 / 0.6);
+  /*
+   * SP-PRODUCT-005B (reaction_identity, approved reaction design Dec 18): the Signature Split Card and the branded
+   * reaction mark. Soft tints, never saturated blocks: the reaction creator's section is cobalt-tinted, the original
+   * creator's mint-tinted, separated by a fine diagonal divider with the reaction emblem on it. Mint is the mark's
+   * second colour (and the ORIGINAL badge's family); text on both tints keeps WCAG AA (designV2Dark.test.tsx). Dark
+   * values are in designV2Dark.css.
+   */
+  --color-reaction-tint: #dde5f8;
+  --color-original-tint: #dcf3ea;
+  --color-reaction-divider: #ffffff;
+  --color-reaction-emblem: #ffffff;
+  --color-mint: #3dbb8c;
+  --color-original-badge: #bde8d6;
+  --color-on-original-badge: #14503f;
+  /* "reacted to": a subtle cobalt-tinted pill with cobalt text. */
+  --color-reaction-pill: #e4eafa;
+  --color-on-reaction-pill: #2447a6;
 }
 
 @keyframes badge-spin {

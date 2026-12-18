@@ -1183,6 +1183,7 @@ export type Features = {
   /**
    * SP-PRODUCT-005I (live_points, 20270129200000; created off, absent means off): the approved Connection Points rules
    * (progression, creator-side allocation, 50/50 reaction attribution). Off: today's live rules. The guide explains whichever is active.
+   * Until it is on, creators and reaction authors earn nothing, so nothing in the app may imply a 50/50 split.
    */
   livePoints?: boolean
   /** SP-PRODUCT-005C (reaction_permanence, 20270129200000): reactions survive a voluntary deletion of the original. */

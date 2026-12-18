@@ -40,6 +40,7 @@ import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { TakeSequenceEditor } from './takeSequenceEditor'
+import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
 import { isReactionHow, reactionPath, reactionWays } from './reactionChooser'
 import { ReactionFlow } from './reactionFlow'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
@@ -748,6 +749,8 @@ export function ComposePage() {
   const universal = createFeatures?.ux13ThreeTopics === true || createFeatures?.composerV2 === true
   // SP-PRODUCT-003 Package C: Create with ?take=<post id> (while reactions is on) publishes a take on that post.
   const take = useTakeOriginal()
+  // SP-PRODUCT-005B: the branded reaction mark on the reaction composer (reaction_identity).
+  const reactionIdentity = useReactionIdentityOn()
   const forget = useForgetReaction()
   // SP-PRODUCT-003 Package D: ?comment=<id> as well shares that comment of the post as the take.
   const shared = useSharedComment(take.id)
@@ -835,10 +838,15 @@ export function ComposePage() {
                 <p className="text-caption text-sp-muted">On {take.original.author.displayName}'s post:</p>
               </>
             ) : (
-              <p className="text-meta font-semibold text-ink-700">Your reaction to {take.original.author.displayName}'s post</p>
+              <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-700">
+                {reactionIdentity && <SplitpostReactionIcon className="size-5" />}
+                Your reaction to {take.original.author.displayName}'s post
+              </p>
             )}
             {takeV2 ? <TakeOriginalHero original={take.original} /> : <OriginalCard original={take.original} linked={false} />}
             <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
+            {/* SP-PRODUCT-005B: how eligible creator points are shared, only while live_points and reaction_identity are on. */}
+            <ReactionPointsNote originalName={take.original.author.displayName} />
           </div>
         )}
         {takeV2 && (
@@ -1257,11 +1265,12 @@ function ReactionsList({
   loadOlder: (before: PostCursor) => Promise<Post[]>
   onDeleted: (id: string) => void
 }) {
+  const identity = useReactionIdentityOn()
   if (first.length === 0)
     return (
       <div className={clsx(cardClass, 'flex flex-col items-center px-6 py-9 text-center')} data-testid="profile-reactions-empty">
         <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-600" aria-hidden="true">
-          <MessageSquareQuote className="size-6" />
+          {identity ? <SplitpostReactionIcon className="size-7" /> : <MessageSquareQuote className="size-6" />}
         </span>
         <h3 className="mt-3 font-display text-subhead font-extrabold text-sp-identity-ink">No reactions yet</h3>
         <p className="mt-1 max-w-sm text-meta leading-relaxed text-sp-identity-muted">
