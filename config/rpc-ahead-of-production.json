@@ -76,6 +76,14 @@
     "app_mark_all_activity_read": {
       "migration": "20270129000000_sp005_interface.sql",
       "note": "SP-PRODUCT-005F, behind activity_feed (off). Called only from the feed's Mark all as read; markAllActivityRead does nothing when missing. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
+    },
+    "app_founder_waitlist_waves": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Read only by the Control Center waitlist panel, which member Production does not show at all while app_founder_waitlist_overview is missing; founderWaitlistWaves returns null when missing, and the panel then keeps its single send with no shortlist or wave tabs. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
+    },
+    "app_founder_waitlist_wave": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Called only from the shortlist and wave views, which appear only while app_founder_waitlist_waves answers; founderWaitlistWave throws not_available when missing. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
     }
   }
 }

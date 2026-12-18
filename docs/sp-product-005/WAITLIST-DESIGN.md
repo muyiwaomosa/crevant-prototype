@@ -134,3 +134,62 @@ deferral would be lost).
    or stay out until the founder asks?
 4. The waitlist admin workflow can expose the same counts (`admin_recruitment_summary` exists, no workflow action
    yet); wanted?
+
+## 9. Progress, shortlist and invitation waves (A12, A14, A15; migration `20270129700000`)
+
+Built, not activated. Member project only (the waitlist project needs nothing new); held from member Production
+(`supabase/members-held-migrations.txt`) like `20270129100000`.
+
+**Progress (A12).** Three funnels at the top of the panel, counts and rates only: *verification* (applied,
+verified email, pending verification), *qualification* (under review, shortlisted, deferred, declined) and
+*invitation* (in a wave, invited, delivery confirmed, accepted).
+
+**Shortlist (A14).** A tab listing the applicants shortlisted (decision `approved`) by cohort, with **Add to
+wave N** and **Back to review**. No new waitlist status: shortlisted is still the review copy's `approved`.
+
+**Waves (A15).** `ops.waitlist_waves`, `ops.waitlist_wave_members`, `ops.waitlist_wave_events`:
+
+* One draft wave at a time. The founder sets its size limit (1 to 50; 50 is the hard maximum and the bridge's
+  per-run limit, so a wave is always sent in one run) and adds shortlisted applicants. Adding is all or nothing:
+  someone not shortlisted, already in a wave, or a selection that would pass the limit refuses the whole action.
+* The wave card shows its composition by cohort: creators (emerging under 10,000, established 10,000 or more),
+  members and testers. Role is segmentation only; it is never copied to an account.
+* **Invite wave N** asks for confirmation ("Yes, invite"). Confirming records who and when, then sends through
+  the existing invitation path (`waitlist-bridge` `/send`, `svc_invitation_create`, verified email still
+  required). The database refuses if the wave changed since the founder looked (`wave_changed`) or invitations
+  are closed (`invitations_closed`). Nothing is ever sent automatically: `svc_waitlist_bridge_pending` now offers
+  only approved applicants in a **confirmed** wave, so any bridge version sends nothing else. A confirmed wave
+  keeps a **Send the rest** button for invitations that could not be created on the first run.
+* Per-wave progress: not invited, invited, accepted by the email provider, failed, expired, accepted.
+* A draft wave can be cancelled; a confirmed or cancelled wave never changes and is never deleted.
+* History is append-only (created, members added or removed, limit changed, confirmed, cancelled) with actor,
+  time and counts. It holds **no applicant id**, so a deletion request never needs to touch it.
+
+**Privacy.** No new personal data. A wave member is only the review copy's id: when the copy is deleted (decline,
+forget, 30-day expiry, withdrawal) the applicant leaves a draft wave; once invited, the invitation keeps the
+membership for the per-wave counts, and the copy's deletion still happens as before.
+
+Staging rollback: `scripts/db/staging-rollback-sp005-waitlist-waves.sql` (refuses once any wave or history
+exists; restores `svc_waitlist_bridge_pending` exactly).
+
+## 10. Verification emails on Staging only (A17)
+
+`join-waitlist` now sends the verification email only when the project is **staging** (or a local stack) and both
+`RESEND_API_KEY` and `WAITLIST_VERIFY_ORIGIN` are set. On the waitlist Production project it sends nothing until
+`PRODUCTION_VERIFICATION_EMAILS_APPROVED` in `supabase/functions/join-waitlist/verification.ts` is changed to
+`true` in a reviewed pull request with the founder's approval (`docs/WAITLIST-PRODUCTION-READINESS.md`). If the
+key or origin is set where sending is not allowed, the function logs a configuration problem and still answers
+`ok`. No verification token is issued unless the email may be sent. Tests use a stubbed sender; nothing in the
+tests reaches Resend.
+
+Founder steps to try it on Staging (from your own machine; nothing here was deployed or sent):
+
+1. Merge, so the staging database deploy applies `20270129700000`.
+2. Staging (`kpudeppgokpjhvaqrprn`), Edge Functions, Secrets: check that `RESEND_API_KEY` (a sending-only key
+   restricted to `mail.splitpost.ca`) and `WAITLIST_VERIFY_ORIGIN` (the staging site origin, which must be https
+   and in `WAITLIST_ALLOWED_ORIGINS`) exist. Set them yourself only if missing.
+3. `supabase functions deploy join-waitlist --no-verify-jwt --project-ref kpudeppgokpjhvaqrprn`, and
+   `waitlist-bridge` with `scripts/functions/deploy.mjs` as before.
+4. With the staging waitlist open, join with a test address you can read; the email arrives from
+   `noreply@mail.splitpost.ca` and the link verifies the entry.
+5. In Control Center: import, shortlist, create a wave, add the applicant, **Invite wave 1**, **Yes, invite**.

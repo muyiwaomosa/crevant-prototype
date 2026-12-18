@@ -8,12 +8,13 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { BadgeCheck, Check, Copy } from 'lucide-react'
 import { Avatar, Card, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type FounderMemberRequest, type MembershipInterestReport, type ShadowReport, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeMeasurementRow, type HomeMeasures, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview } from './api'
+import { messageFor, type FounderMemberRequest, type MembershipInterestReport, type ShadowReport, type FounderOfficial, type FounderOfficialPost, type OfficialAudience, type OfficialCohort, type FounderSwitches, type HomeMeasurementRow, type HomeMeasures, type HomeRecommendationsStatus, type InvitationLink, type RegistrationSettings, type SwitchFeature, type WaitlistBridgeResult, type WaitlistOverview, type WaitlistWaves } from './api'
 import { useAppApi } from './AppApiContext'
 import { PostComposer } from './media'
 import { OFFICIAL_AVATAR } from './officialContext'
 import { NO_FILTER, filterApplicants, type ApplicantFilter } from './waitlistRecruitment'
 import { ApplicantAnswers, ApplicantFilters, RecruitmentDashboard } from './waitlistRecruitmentView'
+import { ProgressFunnels, ShortlistView, WavesView } from './waitlistWavesView'
 
 /** Sent by the video readiness panel (video.tsx) when a device test or the cap is saved. */
 export const VIDEO_READINESS_EVENT = 'splitpost:video-readiness'
@@ -1013,11 +1014,20 @@ export function WaitlistPanel() {
   const [forgetting, setForgetting] = useState<string | null>(null)
   const [forgetEmail, setForgetEmail] = useState('')
   const [filter, setFilter] = useState<ApplicantFilter>(NO_FILTER)
+  // SP-PRODUCT-005A (20270129700000): the shortlist and invitation waves; null before it, and the panel keeps its single send.
+  const [waves, setWaves] = useState<WaitlistWaves | null>(null)
+  const [tab, setTab] = useState<'review' | 'shortlist' | 'waves'>('review')
   const load = () =>
-    api.founderWaitlist().then(
-      (x) => setO(x),
-      (e) => (setError(e), setO(null)),
-    )
+    Promise.all([
+      api.founderWaitlist().then(
+        (x) => setO(x),
+        (e) => (setError(e), setO(null)),
+      ),
+      api.founderWaitlistWaves().then(
+        (x) => setWaves(x),
+        () => setWaves(null),
+      ),
+    ])
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1047,11 +1057,18 @@ export function WaitlistPanel() {
   // SP-PRODUCT-005A: the founder filters and picks by hand; nothing is selected for them.
   const shown = filterApplicants(o.applicants, filter)
   const countries = [...new Set(o.applicants.map((a) => a.country).filter((c): c is string => !!c))].sort()
+  const shortlisted = o.applicants.filter((a) => a.decision === 'approved').length
+  const tabs: Array<['review' | 'shortlist' | 'waves', string]> = [
+    ['review', `Review (${o.applicants.length - shortlisted})`],
+    ['shortlist', `Shortlist (${shortlisted})`],
+    ['waves', `Waves (${waves?.waves.filter((w) => w.status !== 'cancelled').length ?? 0})`],
+  ]
   return (
     <Panel title="Waitlist and invitations" testId="waitlist-panel">
       <p className="text-body text-ink-700">
-        The waitlist stays the record of who applied. Import copies verified applicants who agreed to be contacted, for up to 30 days. Approve them into a cohort,
-        then send: each one is checked with the waitlist again and gets a personal link that works once and lasts 14 days.
+        {waves
+          ? 'The waitlist stays the record of who applied. Import copies verified applicants who agreed to be contacted, for up to 30 days. Shortlist them into a cohort, place them in a wave, then invite the wave: each one is checked with the waitlist again and gets a personal link that works once and lasts 14 days.'
+          : 'The waitlist stays the record of who applied. Import copies verified applicants who agreed to be contacted, for up to 30 days. Approve them into a cohort, then send: each one is checked with the waitlist again and gets a personal link that works once and lasts 14 days.'}
       </p>
       <p className="text-body font-semibold" data-testid="waitlist-may-send">
         {o.maySend ? 'Invitations can be sent.' : 'Invitations are closed: external access is not approved, or registration is paused. Nothing can be sent.'}
@@ -1065,7 +1082,7 @@ export function WaitlistPanel() {
             {busy === 'recruitment' ? 'Reading…' : 'Read answers and counts'}
           </button>
         )}
-        {!confirmSend ? (
+        {waves ? null : !confirmSend ? (
           <button type="button" disabled={busy !== null || !o.maySend || approved === 0} onClick={() => setConfirmSend(true)} className={buttonClass('primary', 'sm')}>
             Send approved invitations ({approved})
           </button>
@@ -1096,6 +1113,8 @@ export function WaitlistPanel() {
             ? Number(result.waitlist_deleted ?? 0) + Number(result.removed_here ?? 0) > 0 ? 'Deleted from the waitlist and from review.' : 'No one with that address was found.'
             : String(result.status) === 'read'
             ? `${Number(result.details_stored ?? 0)} application answer(s) read for ${Number(result.details_requested ?? 0)} applicant(s) under review · ${Number(result.summary_stored ?? 0) > 0 ? 'waitlist counts updated' : 'waitlist counts not available'}`
+            : typeof result.wave_id === 'string'
+            ? `Wave ${result.number}: ${result.members} of ${result.size_limit} places · ${result.status === 'draft' ? 'being assembled' : result.status === 'confirmed' ? 'confirmed' : 'cancelled'}`
             : String(result.status) === 'closed'
             ? 'Nothing was sent: invitations are closed.'
             : String(result.status) === 'email_not_configured'
@@ -1108,8 +1127,40 @@ export function WaitlistPanel() {
       )}
       {error !== null && <Message tone="error">{messageFor(error)}</Message>}
 
+      {waves && <ProgressFunnels recruitment={o.recruitment ?? null} waves={waves} invitations={inv} />}
       {o.recruitment && <RecruitmentDashboard recruitment={o.recruitment} invitations={inv} />}
 
+      {waves && (
+        <div role="tablist" aria-label="Applicants" className="flex gap-1 rounded-full bg-ink-100 p-1" data-testid="waitlist-tabs">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`min-h-[38px] flex-1 rounded-full text-sm font-semibold transition-colors motion-reduce:transition-none ${tab === id ? 'bg-white text-brand-900 shadow-sm' : 'text-ink-600 hover:text-ink-900'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {waves && tab === 'shortlist' && (
+        <ShortlistView
+          applicants={o.applicants}
+          waves={waves}
+          busy={busy}
+          act={act}
+          wave={(a, w, ids, v) => api.founderWaitlistWave(a, w, ids, v)}
+          decide={(ids) => api.founderWaitlistDecide(ids, 'pending')}
+        />
+      )}
+      {waves && tab === 'waves' && (
+        <WavesView waves={waves} applicants={o.applicants} busy={busy} act={act} wave={(a, w, ids, v) => api.founderWaitlistWave(a, w, ids, v)} send={() => api.founderWaitlistSend()} />
+      )}
+
+      {(!waves || tab === 'review') && <>
       <h3 className="pt-2 font-semibold text-ink-900">Applicants under review ({o.applicants.length})</h3>
       {o.applicants.length === 0 ? (
         <p className="text-body text-ink-600">No applicants to review. Import to copy newly verified ones.</p>
@@ -1125,7 +1176,7 @@ export function WaitlistPanel() {
               </select>
             </label>
             <button type="button" disabled={busy !== null || picked.length === 0} onClick={() => void act('approve', () => api.founderWaitlistDecide(picked, 'approved', cohort))} className={buttonClass('secondary', 'sm')}>
-              Approve selected ({picked.length})
+              {waves ? 'Shortlist selected' : 'Approve selected'} ({picked.length})
             </button>
             {o.recruitment && (
               <button type="button" disabled={busy !== null || picked.length === 0} onClick={() => void act('defer', () => api.founderWaitlistDecide(picked, 'deferred'))} className={buttonClass('ghost', 'sm')}>
@@ -1156,7 +1207,7 @@ export function WaitlistPanel() {
                   <ApplicantAnswers a={a} />
                   <p className="text-meta font-semibold text-ink-700">
                     {a.decision === 'approved'
-                      ? `Approved: ${a.cohort === 'fan' ? 'member' : a.cohort}${o.recruitment ? ' (shortlisted)' : ''}`
+                      ? waves ? `Shortlisted: ${a.cohort === 'fan' ? 'member' : a.cohort}` : `Approved: ${a.cohort === 'fan' ? 'member' : a.cohort}${o.recruitment ? ' (shortlisted)' : ''}`
                       : a.decision === 'declined'
                         ? 'Declined (recorded on the next import or send)'
                         : a.decision === 'deferred'
@@ -1185,6 +1236,7 @@ export function WaitlistPanel() {
           </ul>
         </>
       )}
+      </>}
 
       <form
         className="flex flex-wrap items-end gap-2"

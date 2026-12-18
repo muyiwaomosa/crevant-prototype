@@ -615,6 +615,11 @@ begin
                                   'public.app_member_post_counts(uuid)', 'public.app_activity_feed(timestamp with time zone,integer)',
                                   'public.app_mark_activity_read(text[])', 'public.app_mark_all_activity_read()'];
   end if;
+  -- SP-PRODUCT-005A (20270129700000): the founder's invitation waves (the founder only inside); tested in 997 and
+  -- checked in 126.
+  if to_regclass('ops.waitlist_waves') is not null then
+    expected := expected || array['public.app_founder_waitlist_waves()', 'public.app_founder_waitlist_wave(text,uuid,uuid[],integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

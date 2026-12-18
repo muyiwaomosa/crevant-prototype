@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270129700000', name: 'sp005_waitlist_waves', file: 'supabase/migrations/20270129700000_sp005_waitlist_waves.sql', rollback: 'scripts/db/staging-rollback-sp005-waitlist-waves.sql', phrase: 'REMOVE STAGING SP005 WAITLIST WAVES' },
   { version: '20270129100000', name: 'sp005_waitlist_application', file: 'supabase/migrations/20270129100000_sp005_waitlist_application.sql', rollback: 'scripts/db/staging-rollback-sp005-waitlist-application.sql', phrase: 'REMOVE STAGING SP005 WAITLIST APPLICATION' },
   { version: '20270129000000', name: 'sp005_interface', file: 'supabase/migrations/20270129000000_sp005_interface.sql', rollback: 'scripts/db/staging-rollback-sp005-interface.sql', phrase: 'REMOVE STAGING SP005 INTERFACE' },
   { version: '20270128900000', name: 'sp004_mention_recipient_acceptance', file: 'supabase/migrations/20270128900000_sp004_mention_recipient_acceptance.sql', rollback: 'scripts/db/staging-rollback-sp004-mention-recipient-acceptance.sql', phrase: 'REMOVE STAGING SP004 MENTION RECIPIENT ACCEPTANCE' },

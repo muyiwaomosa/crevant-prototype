@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
-import { parseApplicationAnswers, parseRecruitment, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
+import { parseApplicationAnswers, parseRecruitment, parseWaves, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
 // Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
 export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
@@ -1582,6 +1582,49 @@ export interface WaitlistOverview {
 /** What an import or a send did (counts and a fixed status only). */
 export type WaitlistBridgeResult = Record<string, number | string>
 
+/** SP-PRODUCT-005A (20270129700000): one controlled invitation wave and its progress (counts; ids only while under review). */
+export interface WaitlistWave {
+  id: string
+  number: number
+  status: 'draft' | 'confirmed' | 'cancelled'
+  sizeLimit: number
+  createdAt: string
+  confirmedAt: string | null
+  cancelledAt: string | null
+  /** The members still under review (their copies are listed in the overview); counts below cover every member. */
+  memberIds: string[]
+  progress: {
+    members: number
+    creators: number
+    emerging: number
+    established: number
+    membersCohort: number
+    testers: number
+    notInvited: number
+    invited: number
+    delivered: number
+    failed: number
+    expired: number
+    accepted: number
+  }
+}
+export interface WaitlistWaveEvent {
+  number: number
+  action: 'created' | 'members_added' | 'members_removed' | 'limit_changed' | 'confirmed' | 'cancelled'
+  at: string
+  changed: number
+  members: number
+  sizeLimit: number
+}
+export interface WaitlistWaves {
+  /** The most one wave may hold (the database's hard maximum). */
+  hardMax: number
+  maySend: boolean
+  waves: WaitlistWave[]
+  history: WaitlistWaveEvent[]
+}
+export type WaitlistWaveAction = 'create' | 'add' | 'remove' | 'limit' | 'confirm' | 'cancel'
+
 /**
  * An active Splitpost-managed sample creator (SP-ACT-001 R2.2, 20270121000000):
  * a fictional account run by Splitpost, badged wherever it appears (R2.5).
@@ -2092,6 +2135,10 @@ export interface AppApi {
   founderWaitlistForget(waitlistId: string): Promise<void>
   founderWaitlistImport(): Promise<WaitlistBridgeResult>
   founderWaitlistSend(): Promise<WaitlistBridgeResult>
+  /** SP-PRODUCT-005A invitation waves; null before 20270129700000 (the panel then keeps its single send). */
+  founderWaitlistWaves(): Promise<WaitlistWaves | null>
+  /** A founder action on a wave: create (value: size limit), add or remove (ids), limit (value), confirm (value: the count seen), cancel. */
+  founderWaitlistWave(action: WaitlistWaveAction, waveId: string | null, ids?: string[] | null, value?: number | null): Promise<WaitlistBridgeResult>
   /** A deletion request received by email: removed here and on the waitlist. */
   founderWaitlistForgetEmail(email: string): Promise<WaitlistBridgeResult>
   /** A replacement for an invitation that expired, failed or bounced (after a fresh waitlist check). */
@@ -2498,6 +2545,18 @@ const MESSAGES: Record<string, string> = {
   replace_invitations_closed: 'Invitations are closed, so nothing can be sent.',
   replace_not_found: "That invitation wasn't found.",
   invalid_selection: 'Select at least one applicant first.',
+  // SP-PRODUCT-005A invitation waves (20270129700000).
+  invalid_size: 'Choose a wave size from 1 to 50.',
+  draft_exists: 'A wave is already being assembled. Invite or cancel it first.',
+  not_shortlisted: 'Only shortlisted applicants who have not been invited can join a wave.',
+  already_in_wave: 'One of those applicants is already in another wave.',
+  wave_full: "That would go over the wave's size limit. Raise the limit or choose fewer people.",
+  below_members: 'The limit cannot be below the number of people already in the wave.',
+  wave_empty: 'Add at least one shortlisted applicant to the wave first.',
+  wave_changed: 'The wave changed since you looked at it. Check it again, then confirm.',
+  wave_not_draft: 'That wave was already invited or cancelled, so it cannot change.',
+  wave_not_found: "That wave wasn't found.",
+  invitations_closed: 'Invitations are closed, so nothing can be sent.',
   media_unsupported: "That file isn't a photo or a video Splitpost can use. Choose a photo (JPEG, PNG, HEIC) or a video (MP4 or MOV).",
   not_tester: 'Only the founder and testers can run the video device test.',
   video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
@@ -6204,6 +6263,22 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     async founderWaitlistSend() {
       const { data, error } = await client.functions.invoke('waitlist-bridge/send', { body: {} })
       if (error) throw new AppApiError('waitlist_bridge_failed')
+      return (data ?? {}) as WaitlistBridgeResult
+    },
+    async founderWaitlistWaves() {
+      const { data, error } = await client.rpc('app_founder_waitlist_waves')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_waitlist_waves')) return null
+        throw toAppError(error)
+      }
+      return parseWaves(data)
+    },
+    async founderWaitlistWave(action, waveId, ids, value) {
+      const { data, error } = await client.rpc('app_founder_waitlist_wave', { p_action: action, p_wave: waveId, p_ids: ids ?? null, p_value: value ?? null })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_waitlist_wave')) throw new AppApiError('not_available')
+        throw toAppError(error)
+      }
       return (data ?? {}) as WaitlistBridgeResult
     },
     async founderWaitlistReplace(invitationId) {

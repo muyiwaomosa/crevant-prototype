@@ -7,7 +7,7 @@
 //   waitlist-wide counts  read through the bridge from the waitlist project (counts only: no address, id or free text),
 //                         stored with the time they were read; covers every applicant, verified or not
 //   applicants under review  the temporary review copies (verified, consenting, at most 30 days), with their answers
-import type { WaitlistApplicant } from './api'
+import type { WaitlistApplicant, WaitlistWave, WaitlistWaveEvent, WaitlistWaves } from './api'
 
 /** Answers the SP-PRODUCT-005A application adds to a review copy. All empty for an entry made before it. */
 export interface WaitlistApplicationAnswers {
@@ -256,4 +256,118 @@ export function reviewComposition(list: ReviewApplicant[]): { status: Counts; pa
     for (const i of a.contentInterests ?? []) add(out.interests, i)
   }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-005A (20270129700000): the explicit shortlist and controlled invitation waves (rows A12, A14, A15).
+// Shortlisted = a review copy approved into a cohort (no new status). A wave is assembled by hand from the shortlist,
+// within a founder-set limit (hard maximum 50), and invited only when the founder confirms it.
+
+const WAVE_STATUS = ['draft', 'confirmed', 'cancelled'] as const
+const WAVE_ACTIONS = ['created', 'members_added', 'members_removed', 'limit_changed', 'confirmed', 'cancelled'] as const
+const UUID = /^[0-9a-f-]{36}$/
+
+/** app_founder_waitlist_waves, or null when it returned nothing usable. */
+export function parseWaves(v: unknown): WaitlistWaves | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const r = v as Record<string, unknown>
+  const waves = (Array.isArray(r.waves) ? r.waves : []).flatMap((x): WaitlistWave[] => {
+    if (!x || typeof x !== 'object') return []
+    const w = x as Record<string, unknown>
+    const status = String(w.status)
+    if (typeof w.id !== 'string' || !UUID.test(w.id) || !(WAVE_STATUS as readonly string[]).includes(status)) return []
+    const p = (w.progress ?? {}) as Record<string, unknown>
+    return [{
+      id: w.id, number: num(w.number), status: status as WaitlistWave['status'], sizeLimit: num(w.size_limit),
+      createdAt: String(w.created_at ?? ''), confirmedAt: text(w.confirmed_at), cancelledAt: text(w.cancelled_at),
+      memberIds: Array.isArray(w.member_ids) ? w.member_ids.filter((i): i is string => typeof i === 'string' && UUID.test(i)) : [],
+      progress: {
+        members: num(p.members), creators: num(p.creators), emerging: num(p.emerging), established: num(p.established),
+        membersCohort: num(p.members_cohort), testers: num(p.testers), notInvited: num(p.not_invited), invited: num(p.invited),
+        delivered: num(p.delivered), failed: num(p.failed), expired: num(p.expired), accepted: num(p.accepted),
+      },
+    }]
+  })
+  const history = (Array.isArray(r.history) ? r.history : []).flatMap((x): WaitlistWaveEvent[] => {
+    if (!x || typeof x !== 'object') return []
+    const h = x as Record<string, unknown>
+    const action = String(h.action)
+    if (!(WAVE_ACTIONS as readonly string[]).includes(action)) return []
+    return [{ number: num(h.number), action: action as WaitlistWaveEvent['action'], at: String(h.at ?? ''), changed: num(h.changed), members: num(h.members), sizeLimit: num(h.size_limit) }]
+  })
+  return { hardMax: num(r.hard_max) || 50, maySend: r.may_send === true, waves, history }
+}
+
+/** The wave being assembled (at most one), if any. */
+export const draftWave = (w: WaitlistWaves | null): WaitlistWave | null => w?.waves.find((x) => x.status === 'draft') ?? null
+
+/** Which wave (number) each applicant under review is in. */
+export function waveOf(w: WaitlistWaves | null): Map<string, WaitlistWave> {
+  const out = new Map<string, WaitlistWave>()
+  for (const wave of w?.waves ?? []) if (wave.status !== 'cancelled') for (const id of wave.memberIds) out.set(id, wave)
+  return out
+}
+
+export interface ShortlistGroup {
+  cohort: 'creator' | 'fan' | 'tester'
+  label: string
+  applicants: ReviewApplicant[]
+  /** Not yet placed in a wave. */
+  unplaced: number
+}
+
+/** The explicit shortlist (A14): shortlisted applicants by cohort, creators first, oldest decision order kept. */
+export function shortlistGroups<T extends ReviewApplicant>(list: T[], waves: WaitlistWaves | null): ShortlistGroup[] {
+  const placed = waveOf(waves)
+  const groups: Array<[ShortlistGroup['cohort'], string]> = [['creator', 'Creators'], ['fan', 'Members'], ['tester', 'Testers']]
+  return groups.map(([cohort, label]) => {
+    const applicants = list.filter((a) => a.decision === 'approved' && a.cohort === cohort)
+    return { cohort, label, applicants, unplaced: applicants.filter((a) => !placed.has(a.waitlistId)).length }
+  })
+}
+
+export const WAVE_ACTION_LABELS: Record<WaitlistWaveEvent['action'], string> = {
+  created: 'created', members_added: 'added', members_removed: 'removed', limit_changed: 'limit changed', confirmed: 'invited', cancelled: 'cancelled',
+}
+
+/** The three progress funnels of the founder's dashboard (A12): verification, qualification and invitation. */
+export interface ProgressStep {
+  label: string
+  value: number
+  /** Share of the step before it, when it has one. */
+  of: number | null
+}
+export function progressFunnels(r: WaitlistRecruitment | null, waves: WaitlistWaves | null, invitationsAccepted: number, invitationsDelivered: number): {
+  verification: ProgressStep[] | null
+  qualification: ProgressStep[]
+  invitation: ProgressStep[]
+} {
+  const w = r?.waitlist ?? null
+  const d = r?.review.decision ?? {}
+  const reviewed = sum(d)
+  const shortlisted = d.approved ?? 0
+  const invited = sum(r?.cohorts.invited ?? {})
+  const accepted = sum(r?.cohorts.accepted ?? {})
+  const waveMembers = (waves?.waves ?? []).filter((x) => x.status !== 'cancelled').reduce((s, x) => s + x.progress.members, 0)
+  return {
+    verification: w
+      ? [
+          { label: 'Applied', value: w.total, of: null },
+          { label: 'Verified email', value: w.verified, of: rate(w.verified, w.total) },
+          { label: 'Pending verification', value: w.pendingVerification, of: rate(w.pendingVerification, w.total) },
+        ]
+      : null,
+    qualification: [
+      { label: 'Under review', value: reviewed, of: null },
+      { label: 'Shortlisted', value: shortlisted, of: rate(shortlisted, reviewed) },
+      { label: 'Deferred', value: d.deferred ?? 0, of: rate(d.deferred ?? 0, reviewed) },
+      { label: 'Declined', value: d.declined ?? 0, of: rate(d.declined ?? 0, reviewed) },
+    ],
+    invitation: [
+      { label: 'In a wave', value: waveMembers, of: null },
+      { label: 'Invited', value: invited, of: rate(invited, waveMembers || invited) },
+      { label: 'Delivery confirmed', value: invitationsDelivered, of: rate(invitationsDelivered, invited) },
+      { label: 'Accepted', value: accepted || invitationsAccepted, of: rate(accepted || invitationsAccepted, invited) },
+    ],
+  }
 }

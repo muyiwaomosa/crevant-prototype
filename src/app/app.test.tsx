@@ -1513,6 +1513,12 @@ function fakeApi(
       wl.invitations = { ...wl.invitations, providerAccepted: wl.invitations.providerAccepted + sent, awaitingConfirmation: wl.invitations.awaitingConfirmation + sent, open: wl.invitations.open + sent }
       return { status: 'sent', sent }
     },
+    // SP-PRODUCT-005A invitation waves (20270129700000): absent in these journeys, so the panel keeps its single send
+    // (src/app/waitlistWaves.test.tsx covers the waves).
+    founderWaitlistWaves: async () => null,
+    async founderWaitlistWave() {
+      throw new AppApiError('not_available')
+    },
     async founderWaitlistReplace(id) {
       requireFounder()
       wl.recent = wl.recent.map((r) => (r.id === id ? { ...r, status: 'replaced', replaceable: false } : r))

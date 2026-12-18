@@ -93,6 +93,20 @@ export function waitlistProjectAllowed(supabaseUrl: string, refs: Refs = DEFAULT
   return (valid(refs.waitlist) && ref === refs.waitlist) || (valid(refs.staging) && ref === refs.staging)
 }
 
+/**
+ * Which waitlist project join-waitlist runs in (SP-PRODUCT-005A A17): 'staging', 'local', 'waitlist' (the waitlist
+ * project, which is Production) or null (anywhere else: it stays closed). The same projects waitlistProjectAllowed
+ * allows, named, so the verification email can be limited to staging and local Supabase.
+ */
+export function waitlistProjectRole(supabaseUrl: string, refs: Refs = DEFAULT_REFS): 'staging' | 'local' | 'waitlist' | null {
+  if (!waitlistProjectAllowed(supabaseUrl, refs)) return null
+  const url = supabaseUrl.trim().replace(/\/+$/, '')
+  if (LOCAL_URL.test(url)) return 'local'
+  const ref = hostedRef(url)
+  if (valid(refs.staging) && ref === refs.staging) return 'staging'
+  return 'waitlist'
+}
+
 // BL-009: where the member waitlist-bridge function reaches the waitlist's
 // handoff function, and where invitation links point, for each member role.
 // Member Production uses the waitlist project (only when its reference is

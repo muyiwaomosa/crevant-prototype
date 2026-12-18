@@ -129,7 +129,10 @@ begin
                               -- 20270127000000 (SP-PRODUCT-003 v3.1 Package B, held from member Production) adds the founder's
                               -- shadow engine; checked in 104.
                               'app_founder_shadow_run', 'app_founder_shadow_report', 'app_founder_shadow_redeem',
-                              'app_founder_shadow_config_propose', 'app_founder_shadow_config_activate'))
+                              'app_founder_shadow_config_propose', 'app_founder_shadow_config_activate',
+                              -- 20270129700000 (SP-PRODUCT-005A, held from member Production) adds the founder's invitation
+                              -- waves; checked in 126.
+                              'app_founder_waitlist_waves', 'app_founder_waitlist_wave'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;
