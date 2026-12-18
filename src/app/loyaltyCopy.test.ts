@@ -108,6 +108,10 @@ describe('the loyalty member experience, in words (08 screens 09a to 09d, 10a; 0
     expect(
       activityTitle({ source: 'clique_loyalty', component: 'bonus', explanationKey: 'weekly_points_boost', explanation: 'Points boost: you kept up with lena last week' } as PointsActivityEntry),
     ).toBe('Points boost: you kept up with lena last week')
+    // SP-PRODUCT-005I (live_points): creator-side entries are never titled base points.
+    expect(
+      activityTitle({ source: 'clique_loyalty', component: 'creator_share', explanationKey: 'creator_share_points', explanation: 'Connection Points from people enjoying your post' } as PointsActivityEntry),
+    ).toBe('Connection Points from people enjoying your post')
   })
 
   it('L4: after the handover the tour says no Clique multiplier and no per-action earning: R11 instead', () => {

@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270129300000', name: 'sp005_live_engine', file: 'supabase/migrations/20270129300000_sp005_live_engine.sql', rollback: 'scripts/db/staging-rollback-sp005-live-engine.sql', phrase: 'REMOVE STAGING SP005 LIVE ENGINE' },
   { version: '20270129200000', name: 'sp005_program_switches', file: 'supabase/migrations/20270129200000_sp005_program_switches.sql', rollback: 'scripts/db/staging-rollback-sp005-program-switches.sql', phrase: 'REMOVE STAGING SP005 PROGRAM SWITCHES' },
   { version: '20270129100000', name: 'sp005_waitlist_application', file: 'supabase/migrations/20270129100000_sp005_waitlist_application.sql', rollback: 'scripts/db/staging-rollback-sp005-waitlist-application.sql', phrase: 'REMOVE STAGING SP005 WAITLIST APPLICATION' },
   { version: '20270129000000', name: 'sp005_interface', file: 'supabase/migrations/20270129000000_sp005_interface.sql', rollback: 'scripts/db/staging-rollback-sp005-interface.sql', phrase: 'REMOVE STAGING SP005 INTERFACE' },

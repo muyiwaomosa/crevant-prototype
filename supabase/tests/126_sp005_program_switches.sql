@@ -4,7 +4,8 @@
 --     here with no recorded founder change fails);
 --   * app_features names them, keeping every switch it named before (every earlier switch in the switch list);
 --   * app_features is still owner-run with an empty search path, for members, and stable;
---   * no other function reads them yet (each package that does ships its own gated change and its own check).
+--   * no other function reads them yet (each package that does ships its own gated change and its own check; since
+--     20270129300000 the live engine's award path, legacy ledger guard and report read live_points, pinned by check 127).
 -- Catalog reads only. Skipped until 20270129200000 is applied.
 
 \set ON_ERROR_STOP on
@@ -60,7 +61,13 @@ begin
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname not in ('pg_catalog', 'information_schema')
       and p.oid <> 'public.app_features()'::regprocedure
-      and p.prosrc ~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2|founder_intelligence)''') then
+      and p.prosrc ~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2|founder_intelligence)'''
+      -- SP-PRODUCT-005I (20270129300000, check 127): the award path, the legacy ledger guard and the founder's report
+      -- read live_points, and only that switch.
+      and not (p.oid = any (array[to_regprocedure('sim.loyalty_award(uuid, uuid)'), to_regprocedure('sim.loyalty_live_legacy_guard()'),
+                                  to_regprocedure('sim.loyalty_live_report(integer)')])
+               and to_regclass('sim.loyalty_live_shares') is not null
+               and p.prosrc !~ '''(reaction_permanence|split_journey|champions_periods|guide_v2|founder_intelligence)''')) then
     bad := bad || 'another function reads an SP-PRODUCT-005 program switch'::text;
   end if;
   if cardinality(bad) > 0 then
