@@ -1,0 +1,191 @@
+import clsx from 'clsx'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { X } from 'lucide-react'
+import type { MemberSummary, Post, PostMedia, PostReaction } from './api'
+import { useMaybeMyProfile } from './AppApiContext'
+import { useFeaturesState } from './onboarding'
+import { MemberLink } from './components'
+import { originalNoun, reactionWays, useOpenReaction } from './reactionChooser'
+import { takePath } from './reactions'
+import { useVideoStatus } from './video'
+
+/**
+ * SP-PRODUCT-005B (reaction_identity, founder brief Dec 18): the Splitpost reaction mark and the identity a reaction
+ * carries. With the switch on, the card's "React to this" pill becomes this icon in the action row, every reaction
+ * says who reacted to whom, and a reaction's profile tile carries the mark. Off (or before the switch is known), none
+ * of this renders and the app is exactly as before.
+ *
+ * Nothing here says anything about points or earnings: the 50/50 split badge is held for a founder rewards decision.
+ */
+
+/** The switch as the app reads it (off while loading and before the migration). */
+export function useReactionIdentityOn(): boolean {
+  return useFeaturesState()?.reactionIdentity === true
+}
+
+/**
+ * The Splitpost reaction mark: two overlapping rounded media frames, the reaction (cobalt, with a play mark) in front
+ * of the original (seafoam). Drawn from the design tokens (accent-fill is the official cobalt in light and the lifted
+ * cobalt in dark; accent-2 is seafoam in both), so it reads in either mode. Decorative: the control names itself.
+ */
+export function SplitpostReactionIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={clsx('shrink-0', className)} aria-hidden="true" focusable="false" data-testid="splitpost-reaction-icon">
+      {/* The original, behind. */}
+      <rect x="2.5" y="2.5" width="12.5" height="15" rx="3.25" className="fill-accent-2" />
+      {/* The reaction, in front, cut from the original by a thin gap in the surface colour. */}
+      <rect x="8.25" y="6.75" width="13.25" height="15" rx="3.25" className="fill-accent-fill stroke-surface-card" strokeWidth="1.75" />
+      <path d="M13.4 11.35v5.3c0 .5.55.8.97.53l4.1-2.65a.63.63 0 0 0 0-1.06l-4.1-2.65a.63.63 0 0 0-.97.53Z" className="fill-on-accent" />
+    </svg>
+  )
+}
+
+/** The action-row control: 44x44, keyboard focusable, with a visible focus ring. */
+const iconButtonClass =
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 ease-out hover:bg-ink-100/70 focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
+
+/**
+ * React, in the post's action row: the same conditions as the pill it replaces (the caller decides), and the same tap.
+ * With take_v2 on it opens the reaction screen at once in its default way (Record, asking for the camera in this very
+ * tap, else Upload, else Write), with Record, Upload and Write inside it; off, it is the link to today's reaction
+ * screen. Exactly what ReactToThis does (reactionChooser.tsx).
+ */
+export function ReactionIconButton({ postId, authorName, media, onUse, className }: { postId: string; authorName: string; media: PostMedia | null | undefined; onUse?: () => void; className?: string }) {
+  const f = useFeaturesState()
+  const videos = useVideoStatus()?.enabled === true
+  const openReaction = useOpenReaction()
+  const icon = <SplitpostReactionIcon className="size-6" />
+  const title = `React to ${authorName}'s ${originalNoun(media)}`
+  if (f?.takeV2 !== true)
+    return (
+      <Link to={takePath(postId)} onClick={onUse} aria-label="React" title={title} className={clsx(iconButtonClass, className)} data-testid="react-icon">
+        {icon}
+      </Link>
+    )
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onUse?.()
+        openReaction(postId, reactionWays(f, videos))
+      }}
+      aria-label="React"
+      title={title}
+      className={clsx(iconButtonClass, className)}
+      data-testid="react-icon"
+    >
+      {icon}
+    </button>
+  )
+}
+
+export const REACTION_TIP_COPY = 'React with Splitpost: record, upload or write your take on this post.'
+const tipKey = (account: string | undefined) => `splitpost.tip.reaction_icon.${account ?? 'device'}`
+
+function tipSeen(account: string | undefined): boolean {
+  try {
+    return window.localStorage.getItem(tipKey(account)) === 'seen'
+  } catch {
+    return false
+  }
+}
+function markTipSeen(account: string | undefined) {
+  try {
+    window.localStorage.setItem(tipKey(account), 'seen')
+  } catch {
+    // Storage unavailable: the tip may show once more on a later visit.
+  }
+  for (const fn of tipListeners) fn()
+}
+
+// One card at a time shows the tip (a feed has many React icons): the first to ask holds it until it goes away.
+let tipHolder: symbol | null = null
+const tipListeners = new Set<() => void>()
+
+/** Remembers that the member has met the React icon (after its first tap), so the tip never shows again. */
+export function useMarkReactionTipSeen(): () => void {
+  const account = useMaybeMyProfile()?.profile.id
+  return () => markTipSeen(account)
+}
+
+/**
+ * The first-use explanation beside the React icon: shown once per account on this device (localStorage, as the
+ * education moments are), on one card only, until "Got it" or the first React tap. Non-modal, never moves focus.
+ */
+export function ReactionIconTip() {
+  const account = useMaybeMyProfile()?.profile.id
+  const [me] = useState(() => Symbol('reaction-tip'))
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const update = () => {
+      if (tipSeen(account)) {
+        if (tipHolder === me) tipHolder = null
+        setShow(false)
+        return
+      }
+      if (tipHolder === null) tipHolder = me
+      setShow(tipHolder === me)
+    }
+    update()
+    tipListeners.add(update)
+    return () => {
+      tipListeners.delete(update)
+      if (tipHolder === me) {
+        tipHolder = null
+        for (const fn of tipListeners) fn()
+      }
+    }
+  }, [account, me])
+  if (!show) return null
+  return (
+    <div className="mb-1 mt-1.5 flex items-start gap-2.5 rounded-2xl border border-border bg-surface-tint px-3 py-2.5" role="note" data-testid="reaction-icon-tip">
+      <SplitpostReactionIcon className="mt-0.5 size-5" />
+      <p className="min-w-0 flex-1 text-meta leading-snug text-text-primary">{REACTION_TIP_COPY}</p>
+      <button
+        type="button"
+        onClick={() => markTipSeen(account)}
+        className="-my-1.5 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-text-secondary hover:bg-ink-100/70 focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-accent-edge"
+        data-testid="reaction-icon-tip-dismiss"
+      >
+        <X className="size-4" aria-hidden="true" />
+        <span className="sr-only">Got it</span>
+      </button>
+    </div>
+  )
+}
+
+/** Test hook: lets another card hold the tip. */
+export function resetReactionTipForTests() {
+  tipHolder = null
+}
+
+/**
+ * The identity line every reaction carries, above its player or the original: "[mark] Rosa reacted to Grace", both
+ * names linking to their profiles, and a compact "Reaction" label. When the original is gone the original creator is
+ * still named (the server keeps them while they are visible); when even they can't be shown, "reacted to a post".
+ */
+export function ReactionIdentityLine({
+  post,
+  reaction,
+  splitBadge,
+}: {
+  post: Post
+  reaction: PostReaction
+  /** Held: the 50/50 reward split badge would sit here, pending the founder's rewards decision. Nothing passes it today. */
+  splitBadge?: ReactNode
+}) {
+  const original: MemberSummary | null = reaction.originalCreator ?? reaction.original?.author ?? null
+  return (
+    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-meta leading-snug text-sp-muted" data-testid="reaction-identity">
+      <SplitpostReactionIcon className="size-4" />
+      <span className="min-w-0">
+        <MemberLink member={post.author} /> reacted to {original ? <MemberLink member={original} /> : 'a post'}
+      </span>
+      <span className="rounded-full bg-chip-bg px-2 py-px text-caption font-bold text-accent-2-text" data-testid="reaction-label">
+        Reaction
+      </span>
+      {splitBadge}
+    </p>
+  )
+}

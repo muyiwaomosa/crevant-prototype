@@ -8,6 +8,7 @@ import { ErrorNote } from './components'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
 import { usePostReaction } from './reactions'
+import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
 
 /**
  * SP-PRODUCT-004 v1.1 (profile_grid): a profile's Posts or Reposts as a grid of tiles, the same list as the cards
@@ -96,6 +97,8 @@ const PAGE = 20
 function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?: string }) {
   const info = usePostReaction(post.id)
   const take = !!info?.reaction
+  // SP-PRODUCT-005B (reaction_identity): a reaction's tile carries the Splitpost reaction mark instead of the quote mark.
+  const identity = useReactionIdentityOn()
   const kind = post.media?.kind
   const label = tileLabel(post, { take, repost, sharer })
   return (
@@ -118,11 +121,16 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
       )}
       {(take || repost) && (
         <span className="absolute right-1.5 top-1.5 flex gap-1" aria-hidden="true">
-          {take && (
-            <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-take">
-              <MessageSquareQuote className="size-3.5" />
-            </span>
-          )}
+          {take &&
+            (identity ? (
+              <span className="grid size-6 place-items-center rounded-full bg-surface-card/90 shadow-sm" data-testid="grid-tile-reaction">
+                <SplitpostReactionIcon className="size-4" />
+              </span>
+            ) : (
+              <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-take">
+                <MessageSquareQuote className="size-3.5" />
+              </span>
+            ))}
           {repost && (
             <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-repost">
               <Repeat2 className="size-3.5" />
