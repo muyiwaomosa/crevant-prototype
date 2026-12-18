@@ -8,7 +8,7 @@ import { act, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDesignV2 } from './designV2'
 import { THEME_KEY, resetThemeForTests, resolvesDark, setThemeChoice } from './theme'
-import { Toast } from '../components/ui'
+import { Toast, buttonClass } from '../components/ui'
 
 const css = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
 const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
@@ -186,6 +186,20 @@ describe('Dark tokens (WCAG 2.2 AA)', () => {
       expect(contrast(token('brand-300'), token(g)), `focus ring on ${g}`).toBeGreaterThanOrEqual(3)
     }
     for (const g of ['surface-card', 'surface-elevated']) expect(contrast(token('field-edge'), token(g)), `field edge on ${g}`).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('Join Clique on a profile (seafoam button)', () => {
+  it('has one text colour and one fill, both semantic tokens, reading at 4.5:1 in light and dark', () => {
+    const cls = buttonClass('seafoam').split(/\s+/)
+    const fills = cls.filter((c) => /^bg-/.test(c))
+    const texts = cls.filter((c) => /^text-/.test(c) && !/^text-(xs|sm|base|lg|caption|meta)$/.test(c))
+    expect(fills).toEqual(['bg-accent-2'])
+    expect(texts).toEqual(['text-on-accent-2'])
+    const dark = contrast(token('on-accent-2'), token('accent-2'))
+    const light = contrast(resolve(lightBlock, 'on-accent-2'), resolve(lightBlock, 'accent-2'))
+    expect(dark, 'dark').toBeGreaterThanOrEqual(4.5)
+    expect(light, 'light').toBeGreaterThanOrEqual(4.5)
   })
 })
 

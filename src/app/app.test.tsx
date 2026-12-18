@@ -10326,8 +10326,11 @@ describe('one consolidated member profile (UX-004-04)', () => {
     cleanup()
     // Someone you follow: Join Clique.
     await ready('/app/u/creator_1', f.api)
-    // Join Clique in seafoam with cobalt text (founder directive A, D).
-    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' }).className).toMatch(/bg-sp-secondary text-accent\b/)
+    // Join Clique in seafoam (founder directive A, D), with dark type on it: the on-accent-2 on accent-2 token pair, AA in
+    // light and dark. Its only text colour: a second one (secondary's text-ink-800) won the cascade and was soft white in dark.
+    const join = within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' })
+    expect(join.classList.contains('bg-accent-2')).toBe(true)
+    expect(join.className.split(/\s+/).filter((c) => /^text-(?!xs|sm|base|lg|xl|caption|meta|body|micro|title|subhead|left|right|center)/.test(c))).toEqual(['text-on-accent-2'])
     expect(screen.getByRole('button', { name: 'More options for Creator 1' })).toBeTruthy()
   })
 
@@ -14210,6 +14213,13 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expect(chip.getAttribute('data-loyalty')).toBe('true'))
     expect(within(chip).getByText('Connection Points')).toBeTruthy()
     expect(within(chip).getByTestId('loyalty-simulated').textContent).toBe('Simulated')
+    // At 360px the label and the chip don't fit on one line: the chip wraps below; the label is never cut ("CONNECTION POIN…").
+    const label = within(chip).getByTestId('loyalty-label')
+    expect(label.textContent).toBe('Connection Points')
+    for (const c of ['truncate', 'text-ellipsis', 'whitespace-nowrap', 'overflow-hidden']) expect(label.classList.contains(c), c).toBe(false)
+    const labelRow = within(chip).getByTestId('loyalty-label-row')
+    expect(labelRow.classList.contains('flex-wrap')).toBe(true)
+    expect(labelRow.classList.contains('whitespace-nowrap')).toBe(false)
     await waitFor(() => expect(within(chip).getByTestId('loyalty-balance').textContent).toBe('1,256'))
     // Today: the server's entries of today that count in the balance (4 base + 10 Points boost; the pending one is apart).
     expect(within(chip).getByTestId('loyalty-today').textContent).toContain('+14')
