@@ -194,6 +194,15 @@ end $$;
 
 -- ===========================================================================
 -- 2. The privacy version (Q5, S12): nobody shown until a version newer than 1.4 is required and accepted.
+--    Since 20270129550000 (founder decision Dec 18, 2026) the version must also be exactly one the founder approved for
+--    the leaderboard (tested in 995): 1.5-interim is approved here, so the cases below read as written. Every total in
+--    this file is a multiple of 10, so the rounding of other members' points (also 20270129550000) changes none of them.
+do $$
+begin
+  if to_regprocedure('ops.set_champions_privacy_versions(text, text[], text)') is not null then
+    perform ops.set_champions_privacy_versions('founder:sp5d', array['1.5-interim'], 'sp5d test: the approved notice');
+  end if;
+end $$;
 do $$
 declare r jsonb;
 begin

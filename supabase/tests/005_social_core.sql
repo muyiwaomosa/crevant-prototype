@@ -860,6 +860,9 @@ begin
                      -- SP-PRODUCT-005D (20270129400000, check 128): the Champions period board and the member's own points by
                      -- source and achievements, each through its own owner-only sim function.
                      || case when to_regprocedure('sim.champions_period_board(uuid, text)') is not null then '|champions_period_board|split_journey_(sources|achievements)' else '' end
+                     -- SP-PRODUCT-005D leaderboard decisions (20270129550000, check 129): app_champions reads its board through
+                     -- its own owner-only sim function, which applies the approved privacy version and the rounding.
+                     || case when to_regprocedure('sim.champions_board(uuid, text)') is not null then '|champions_board' else '' end
                      || ')\M)')) then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;

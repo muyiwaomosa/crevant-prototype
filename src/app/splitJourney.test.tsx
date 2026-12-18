@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { AppApi, ChampionsBoard, ChampionsPeriodBoard, ChampionsScope, ConnectionProgress, Features, MyMilestone, PointsBySource } from './api'
 import type { LoyaltySummary, PointsBalance } from './api/loyalty'
 import { AppApiProvider } from './AppApiContext'
-import { ChampionsPage } from './champions'
+import { ChampionsPage, pointsText } from './champions'
 import { ConnectionProvider } from './connection'
 import { MySplitPage } from './split'
 import { clearSessionCaches } from './sessionCaches'
@@ -322,16 +322,16 @@ describe('005D: the Champions board periods', () => {
     fireEvent.keyDown(screen.getByTestId('champions-periods'), { key: 'ArrowRight' })
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Weekly' }).getAttribute('aria-selected')).toBe('true'))
     // Still opt-in and prize-free.
-    expect(screen.getByRole('switch', { name: 'Show me in Community Champions' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).getAttribute('aria-checked')).toBe('true')
     expect(page.textContent).not.toMatch(/\$|prize money|reward/i)
   })
 
-  it('copy pending founder approval: My Clique is the creators in your own Clique only, and the switch says what others see', async () => {
+  it('founder-approved copy (Dec 18): My Clique is the creators in your own Clique only, and the switch says what others see', async () => {
     const f = fakeApi({ features: { communityChampions: true, championsPeriods: true }, period: board })
     renderAt(f.api, '/app/split/champions')
     await screen.findByTestId('champions-me-movement')
     expect(screen.getByTestId('champions-show-detail').textContent).toBe(
-      'Other members see your display name, your position, your points and how your position changes. Turn this off any time.',
+      'Let other members see your display name, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime.',
     )
     fireEvent.click(screen.getByTestId('champions-how-toggle'))
     const how = screen.getByTestId('champions-how').textContent ?? ''
@@ -339,11 +339,14 @@ describe('005D: the Champions board periods', () => {
     expect(how).not.toMatch(/members who share them/)
   })
 
-  it('with champions_periods off the switch keeps today’s copy', async () => {
+  it('with champions_periods off the switch shows the same founder-approved copy, and no My Clique line', async () => {
     const f = fakeApi({ features: { communityChampions: true }, period: board })
     renderAt(f.api, '/app/split/champions')
     await screen.findByTestId('champions-me')
-    expect(screen.getByTestId('champions-show-detail').textContent).toBe('Only your display name and points are shown. Turn this off any time.')
+    expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })).toBeTruthy()
+    expect(screen.getByTestId('champions-show-detail').textContent).toBe(
+      'Let other members see your display name, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime.',
+    )
     fireEvent.click(screen.getByTestId('champions-how-toggle'))
     expect(screen.getByTestId('champions-how').textContent).not.toMatch(/My Clique/)
   })
@@ -371,5 +374,121 @@ describe('005D: the Champions board periods', () => {
     expect(within(screen.getByTestId('champions-periods')).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Weekly', 'Monthly', 'All-time'])
     expect(f.championsPeriod).not.toHaveBeenCalled()
     expect(f.champions).toHaveBeenCalledWith('week')
+  })
+})
+
+describe('005D founder decisions (Dec 18): approximate points and the empty states', () => {
+  const rounded = (scope: ChampionsScope): ChampionsPeriodBoard => ({
+    scope,
+    showInChampions: true,
+    me: { position: 2, points: 1237, movement: null },
+    rows: [
+      { position: 1, displayName: 'Adaeze N.', points: 1240, movement: null, rising: false },
+      { position: 2, displayName: 'You Me', points: 1237, movement: null, rising: false },
+      { position: 3, displayName: 'Marcus H.', points: 1230, movement: null, rising: false },
+      { position: 4, displayName: 'Priya S.', points: 0, movement: null, rising: false },
+    ],
+    rising: [],
+  })
+  const empty =
+    (show: boolean) =>
+    (scope: ChampionsScope): ChampionsPeriodBoard => ({ scope, showInChampions: show, me: null, rows: [], rising: [] })
+
+  it('words the points: exact, approximate and under 10', () => {
+    expect(pointsText(1237, true)).toEqual({ visible: '1,237 CP', spoken: '1,237 Connection Points' })
+    expect(pointsText(1230, false)).toEqual({ visible: '≈ 1,230 CP', spoken: 'about 1,230 Connection Points' })
+    expect(pointsText(0, false)).toEqual({ visible: 'Under 10 CP', spoken: 'under 10 Connection Points' })
+  })
+
+  it('other members’ points show as approximate, the member’s own row exact, with words for screen readers', async () => {
+    const f = fakeApi({ features: { communityChampions: true, championsPeriods: true }, period: rounded })
+    renderAt(f.api, '/app/split/champions')
+    const list = await screen.findByTestId('champions-list')
+    const points = within(list).getAllByTestId('champions-row-points')
+    expect(points.map((p) => [p.textContent, p.getAttribute('data-exact')])).toEqual([
+      ['≈ 1,240 CPabout 1,240 Connection Points', 'false'],
+      ['1,237 CP1,237 Connection Points', 'true'],
+      ['≈ 1,230 CPabout 1,230 Connection Points', 'false'],
+      ['Under 10 CPunder 10 Connection Points', 'false'],
+    ])
+    // The visible part is hidden from screen readers, which hear the words instead.
+    expect(points[0].querySelector('[aria-hidden="true"]')?.textContent).toBe('≈ 1,240 CP')
+    expect(points[0].querySelector('.sr-only')?.textContent).toBe('about 1,240 Connection Points')
+    expect(list.textContent).not.toMatch(/≈ 0/)
+    expect(screen.getByTestId('champions-me').textContent).toContain('1,237 verified points this week')
+    fireEvent.click(screen.getByTestId('champions-how-toggle'))
+    expect(screen.getByTestId('champions-how').textContent).toContain(
+      'Other members’ points are shown rounded to the nearest 10 (≈). Your own are exact. Places always use the exact points.',
+    )
+  })
+
+  it('a member who has not joined sees no own row marked exact, and the top three on My Split read as approximate', async () => {
+    const f = fakeApi({
+      features: { splitJourney: true, communityChampions: true, championsPeriods: true },
+      period: (scope) => ({ ...rounded(scope), showInChampions: false, me: null }),
+    })
+    renderAt(f.api)
+    const top = await screen.findByTestId('split-alongside-top')
+    expect(within(top).getAllByTestId('champions-row-points').map((p) => p.getAttribute('data-exact'))).toEqual(['false', 'false', 'false'])
+    expect(top.textContent).toContain('≈ 1,240 CP')
+    expect(top.textContent).toContain('≈ 1,237 CP')
+  })
+
+  it('empty board, not joined: explains how to take part, never why others are missing', async () => {
+    const f = fakeApi({ features: { communityChampions: true, championsPeriods: true }, period: empty(false) })
+    renderAt(f.api, '/app/split/champions')
+    const e = await screen.findByTestId('champions-empty')
+    expect(e.getAttribute('data-reason')).toBe('join')
+    expect(e.textContent).toBe(
+      'Your place is waiting' +
+        'Turn on “Show me on the Splitpost leaderboard” below, then earn Connection Points by viewing posts from your Clique and inviting friends who join. The board fills in as members join.',
+    )
+    expect(screen.queryByTestId('champions-list')).toBeNull()
+    expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('empty board, joined: not enough members yet; and My Clique explains its own minimum', async () => {
+    const f = fakeApi({ features: { communityChampions: true, championsPeriods: true }, period: empty(true) })
+    renderAt(f.api, '/app/split/champions')
+    const e = await screen.findByTestId('champions-empty')
+    expect(e.getAttribute('data-reason')).toBe('few')
+    expect(e.textContent).toBe('The board is warming upYou’re in. The ranking this week shows once enough members have joined. Keep earning Connection Points to start near the top.')
+    fireEvent.click(screen.getByRole('tab', { name: 'My Clique' }))
+    await waitFor(() => expect(screen.getByTestId('champions-empty').getAttribute('data-reason')).toBe('clique'))
+    expect(screen.getByTestId('champions-empty').textContent).toBe(
+      'Your Clique board is on its way' +
+        'My Clique ranks you with the creators in your own Clique who chose to appear. It shows once enough of them have joined. Keep earning Connection Points in the meantime.',
+    )
+    expect(screen.getByTestId('champions-empty').textContent).not.toMatch(/blocked|hidden|privacy|accepted/i)
+  })
+
+  it('today’s board (champions_periods off) words the points the same way', async () => {
+    const f = fakeApi({
+      features: { communityChampions: true },
+      today: (period) => ({
+        period,
+        showInChampions: true,
+        me: { position: 2, points: 36 },
+        rows: [
+          { position: 1, displayName: 'Adaeze N.', points: 210 },
+          { position: 2, displayName: 'You Me', points: 36 },
+          { position: 3, displayName: 'Marcus H.', points: 0 },
+        ],
+      }),
+    })
+    renderAt(f.api, '/app/split/champions')
+    const list = await screen.findByTestId('champions-list')
+    expect(within(list).getAllByTestId('champions-row-points').map((p) => p.textContent)).toEqual([
+      '≈ 210 CPabout 210 Connection Points',
+      '36 CP36 Connection Points',
+      'Under 10 CPunder 10 Connection Points',
+    ])
+  })
+
+  it('today’s board (champions_periods off) has the same empty state', async () => {
+    const f = fakeApi({ features: { communityChampions: true }, today: (period) => ({ period, showInChampions: false, me: null, rows: [] }) })
+    renderAt(f.api, '/app/split/champions')
+    const e = await screen.findByTestId('champions-empty')
+    expect(e.getAttribute('data-reason')).toBe('join')
   })
 })
