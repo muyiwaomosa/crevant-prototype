@@ -3,7 +3,7 @@ import { Check, ChevronDown, ChevronRight, Copy, Share2 } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { MySplitIcon } from '../components/MySplitIcon'
 import { Message } from '../public/auth/AuthUi'
-import { AppApiError, messageFor, type Audience, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
+import { AppApiError, messageFor, type Audience, type Features, type ConnectionProgress, type MyPoints, type ReferralReview, type RewardsOverview } from './api'
 import { Link, useLocation } from 'react-router-dom'
 import { useFeedbackAccess } from './feedback'
 import { MyFeedbackEntry, RecognitionNote, useFeedbackSwitches, useMyFeedbackRecognition } from './quickFeedback'
@@ -20,7 +20,8 @@ import { MONTH_CUTOFF_LINE } from './loyaltyCopy'
 import { PendingNote } from './points'
 import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enabled } from './journey'
 import { HowToEarn, useEarningRules } from './earningRules'
-import { useFeatures } from './onboarding'
+import { useFeatures, useFeaturesState } from './onboarding'
+import { SplitJourneyPage } from './splitJourney'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { useDesignV2On } from './designV2'
 import { GuideEntry, SplitFirstUseTip } from './guideV2'
@@ -43,6 +44,43 @@ import { GuideEntry, SplitFirstUseTip } from './guideV2'
  * Every value is the server's; no value per point and no conversion rate.
  */
 export function MySplitPage() {
+  // SP-PRODUCT-005 005D: the journey while split_journey is on. Until the switches are known, and whenever it is off,
+  // exactly today's My Split.
+  const features = useFeaturesState()
+  return features?.splitJourney === true ? <JourneySplitPage features={features} /> : <ClassicSplitPage />
+}
+
+/** SP-PRODUCT-005 005D: the My Split journey (splitJourney.tsx), with today's referral and footer pieces. */
+function JourneySplitPage({ features }: { features: Features }) {
+  const points = useMyPoints()
+  const history = usePointsHistory()
+  return (
+    <SplitJourneyPage
+      features={features}
+      points={points}
+      history={history}
+      referrals={
+        <div className="space-y-3" data-testid="split-referrals-section">
+          <ReferralStages />
+          <ReferralVisibilityCard />
+          <div id="invite" className="scroll-mt-20">
+            <Opportunities />
+          </div>
+        </div>
+      }
+      footer={
+        <>
+          <MyFeedbackEntry />
+          <PilotSplitEntry />
+          <Disclosure />
+          <FounderReviewLink />
+        </>
+      }
+    />
+  )
+}
+
+function ClassicSplitPage() {
   const points = useMyPoints()
   const progress = useSharedProgress()
   const connection = useConnection()
