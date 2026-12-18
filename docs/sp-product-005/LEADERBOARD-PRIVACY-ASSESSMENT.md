@@ -1,6 +1,9 @@
 # SP-PRODUCT-005D: Champions leaderboard privacy assessment
 
-Status: **assessment for founder review. Nothing here is approved, published or deployed.** It covers the 005D
+Status: **the founder decided the open questions on Dec 18, 2026 (§12); implemented on Staging by
+`20270129550000_sp005_leaderboard_decisions.sql`, held from member Production. No privacy notice version is approved
+for the leaderboard yet, so every view is empty until the founder records one (§12).** The original assessment
+follows, as written for founder review. It covers the 005D
 Champions views (Weekly, Monthly, All-time, My Clique, movement and rising members) served by the planned
 `public.app_champions_period(p_period)` in migration `20270129400000_sp005_split_journey.sql`, which does not exist
 yet. It must be settled before that migration is written and before anything reaches Production. Docs only: no
@@ -197,8 +200,9 @@ Applied to the 1.5-interim text approved in pack §5 (Q5 decides the version).
 **Replace pack §5.5, the Community Champions bullet, with:**
 
 > * **Community Champions** is off unless you turn it on. If you choose to appear, other eligible signed-in members
->   can see your display name, your ranking position, the points that count toward the ranking, and how your
->   position changed since the previous week or month, for this week, this month and all time. If your position rises
+>   can see your display name, your ranking position, your approximate Connection Points that count toward the
+>   ranking (rounded to the nearest 10; you see your own exactly), and how your position changed since the previous
+>   week or month, for this week, this month and all time. If your position rises
 >   a lot, you may be shown as rising (by places, never by points). In **My Clique**, you're ranked with the creators
 >   in your Clique who also chose to appear. They never see your earnings or any simulated financial amount, your
 >   individual referral activity, your viewing signals, your private interests or your private relationship
@@ -227,8 +231,12 @@ and remove "or who is in your Clique" from the list of what members never see.
 
 ## 11. Server implementation (20270129400000, Staging, switches off)
 
-`supabase/migrations/20270129400000_sp005_split_journey.sql` implements S1 to S14 with the **most private option for
-every open question, pending the founder's decisions** (each can be relaxed later by a migration):
+`supabase/migrations/20270129400000_sp005_split_journey.sql` implements S1 to S14 with the choices below, pending the
+founder's decisions (each can be changed later by a migration). **Correction (Dec 18):** its header, and this section
+as first written, said every choice was the most private option. That was not accurate: Q3 (members who have not
+opted in still see the board) and Q4 (exact points for everyone) kept the existing behaviour, which is not the most
+private option (participants-only viewing, and rounded or no points, would have been). The founder's decisions are in
+§12.
 
 | Question | Applied pending decision |
 |---|---|
@@ -245,3 +253,44 @@ refresh while `champions_periods` is on, removed with the account, closed to mem
 after the previous period began has no movement and takes no part in the previous ranking. Tests:
 `supabase/tests/128_sp005_split_journey.sql` (catalog) and `supabase/tests-local/999_sp005_split_journey.sql`
 (behaviour); rollback `scripts/db/staging-rollback-sp005-split-journey.sql`.
+
+## 12. Founder decisions (Dec 18, 2026) and their implementation
+
+Decided by the founder on Dec 18, 2026, for Staging. Implemented by
+`supabase/migrations/20270129550000_sp005_leaderboard_decisions.sql` (held from member Production; no switch changed)
+and `src/app/champions.tsx`. No Production activation is authorized by these decisions.
+
+| Question | Decision | Implementation |
+|---|---|---|
+| Q1 My Clique | The member and the opted-in creators in their own Clique only. Never other members who happen to support the same creators. | Unchanged from 20270129400000 (option A). |
+| Q2 Minimums | 5 other eligible members for My Clique, 10 for rising. | Unchanged. |
+| Q3 Viewing | Members who accepted the applicable (approved) privacy notice may view the leaderboard without opting in. | Unchanged, now behind the approved-version gate (Q5). |
+| Q4 Points | The member's own points exact; other members' points rounded to the nearest 10 CP. Rankings use the actual points. | Changed. The server rounds half up from the exact amount (`round(points / 10.0) * 10`, so it stays right if points become fixed precision), so other members' exact totals never leave the database (`app_champions_period` and `app_champions`); positions, movement and rising come from the exact points; the caller's own row and `me` are exact. The client shows "≈ 1,230 CP" (read as "about 1,230 Connection Points"), and "Under 10 CP" for a rounded 0. |
+| Q5 Notice | Fold the leaderboard disclosures into the upcoming privacy notice. Require an explicitly approved version covering these features; a generic "newer than 1.4" check is not enough. | Changed. `ops.champions_privacy_versions` lists the exact versions the founder approved as covering the leaderboard (empty everywhere). The caller and every listed member must have an `ops.policy_acceptances` row for `privacy` whose version is exactly one of them; no version is compared as a number (`sim.champions_privacy_minimum` and `sim.champions_privacy_accepted` are dropped). Empty list: every view answers an empty board. |
+| Q6 All-time movement | None initially. | Unchanged. |
+| Q7 Copy | **Show me on the Splitpost leaderboard**: "Let other members see your display name, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime." Plus a meaningful empty state. | Client: the switch label and text in both boards; "How rankings work" says other members' points are rounded; the empty state says how to take part, using only the member's own choice (not joined, or not enough members yet, or My Clique not yet filled), never why any other member is missing. |
+
+**One leaderboard behind one notice.** The same approved-version gate and rounding apply to the older
+`app_champions` board (Weekly, Monthly, All-time; 20270126500000), which the client uses while `champions_periods` is
+off. On Staging, where `community_champions` was turned on for acceptance (Dec 9), that board is therefore **empty
+until the founder approves a privacy version and members accept it**.
+
+**How the founder approves a version** (SQL Editor, after the notice text is approved and published):
+
+```sql
+select ops.set_champions_privacy_versions('founder:<label>', array['1.6-interim'], '<why this version covers the leaderboard>');
+```
+
+An empty or null list withdraws every approval. Each change is recorded in `ops.champions_privacy_version_events`
+(append-only). Members must then accept that exact version (registration or in-app re-acceptance) to appear or to
+read the board.
+
+**Still to do before any release:** the notice text in §10 (now with approximate points) must be folded into the
+upcoming privacy notice and approved; the founder records that version with the setter; then `champions_periods` can
+be considered. The founder has since approved the structure Overall, Top Creators, Top Supporters, Rising Members and
+My Clique under these same safeguards; its implementation plan is `docs/sp-product-005/TOP-CREATORS-SUPPORTERS-ASSESSMENT.md`
+(not built yet; a follow-up held migration).
+
+Tests: `supabase/tests/129_sp005_leaderboard_decisions.sql` (catalog), `supabase/tests-local/995_sp005_leaderboard_decisions.sql`
+(behaviour), `src/app/splitJourney.test.tsx` and `src/app/champions.test.tsx` (client); rollback
+`scripts/db/staging-rollback-sp005-leaderboard-decisions.sql` (tested by `scripts/db/rollback-sp005-leaderboard-decisions-test.sh`).

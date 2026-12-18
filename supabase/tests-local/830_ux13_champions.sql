@@ -121,6 +121,19 @@ insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(n), 'adult-v1', 'test' from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15']) n
 on conflict do nothing;
 select ops.set_policy_requirements(c, null, null, null, null, 'ux13 champions test: none required') from unnest(array['fan', 'founder', 'tester']) c;
+-- Since 20270129550000 (founder decision Dec 18, 2026) Champions shows, and answers, only members who accepted a privacy
+-- notice version the founder approved for the leaderboard (tested in 995). Every member here accepted the version
+-- approved for this test, so every case below reads as before; every total below is a multiple of 10, so the rounding
+-- of other members' points (also 20270129550000) changes none of them.
+do $$
+begin
+  if to_regprocedure('ops.set_champions_privacy_versions(text, text[], text)') is not null then
+    perform ops.set_champions_privacy_versions('founder:ux13c', array['1.6-interim'], 'ux13 champions test: the approved notice');
+    insert into ops.policy_acceptances (user_id, document, version, wording_version, accepted_at, source)
+    select pg_temp.u(n), 'privacy', '1.6-interim', 'ux13c-test', now(), 'in_app'
+    from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15']) n;
+  end if;
+end $$;
 
 -- ===========================================================================
 -- Points, all confirmed now (this Toronto week and month) unless stated.

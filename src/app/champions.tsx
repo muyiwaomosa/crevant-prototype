@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Sparkles, Trophy } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Sparkles, Trophy, Users } from 'lucide-react'
 import { Spinner, Message } from '../public/auth/AuthUi'
 import type { AppApi, ChampionsBoard, ChampionsPeriod, ChampionsPeriodBoard, ChampionsScope } from './api'
 import { useAppApi } from './AppApiContext'
@@ -21,6 +21,12 @@ import { AppNotFound } from './pages'
  * cleared under 'champions' on opt-out, block and unblock, and the server marks
  * each answer Cache-Control: no-store. The server applies the member's choice
  * and blocks on every read, so what shows here is always the current state.
+ *
+ * Founder decisions (Dec 18, 2026; 20270129550000): other members' points
+ * arrive rounded to the nearest 10 and show as approximate; the member's own
+ * are exact. The board stays empty until the founder approves a privacy notice
+ * version for the leaderboard and members accept it; the empty state then
+ * explains, from the member's own choice only, how to take part.
  */
 
 /** Cleared on opt-out, block and unblock (nothing is stored under it today: every Champions load uses cache: false). */
@@ -47,6 +53,56 @@ const initials = (name: string) =>
     .map((w) => w[0])
     .join('')
     .toUpperCase()
+
+/**
+ * Founder decision (Dec 18, 2026, Q4): the server rounds every other member's points to the nearest 10 CP and sends the
+ * member's own exact. Shown as approximate ("≈ 1,230 CP", read as "about 1,230 Connection Points"); a rounded 0 reads
+ * "Under 10 CP". The member's own row is exact.
+ */
+export function pointsText(points: number, exact: boolean): { visible: string; spoken: string } {
+  if (exact) return { visible: `${fmt(points)} CP`, spoken: `${fmt(points)} Connection Points` }
+  if (points <= 0) return { visible: 'Under 10 CP', spoken: 'under 10 Connection Points' }
+  return { visible: `≈ ${fmt(points)} CP`, spoken: `about ${fmt(points)} Connection Points` }
+}
+
+/** A row's points: approximate for other members, exact for the member's own row. */
+export function RowPoints({ points, exact, className }: { points: number; exact: boolean; className?: string }) {
+  const t = pointsText(points, exact)
+  return (
+    <span className={clsx('whitespace-nowrap tabular-nums', className)} data-testid="champions-row-points" data-exact={exact ? 'true' : 'false'}>
+      <span aria-hidden="true">{t.visible}</span>
+      <span className="sr-only">{t.spoken}</span>
+    </span>
+  )
+}
+
+/** The founder-approved opt-in copy (Dec 18, 2026, Q7). */
+export const SHOW_ME_LABEL = 'Show me on the Splitpost leaderboard'
+export const SHOW_ME_DETAIL =
+  'Let other members see your display name, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime.'
+
+/**
+ * The empty board (gate not met, too few members, or My Clique under its minimum). Only the caller's own choice decides
+ * which words show: never why any other member is missing.
+ */
+export function EmptyBoard({ joined, clique, when }: { joined: boolean; clique: boolean; when: string }) {
+  const reason = !joined ? 'join' : clique ? 'clique' : 'few'
+  const title = !joined ? 'Your place is waiting' : clique ? 'Your Clique board is on its way' : 'The board is warming up'
+  const body = !joined
+    ? `Turn on “${SHOW_ME_LABEL}” below, then earn Connection Points by viewing posts from your Clique and inviting friends who join. The board fills in as members join.`
+    : clique
+      ? 'My Clique ranks you with the creators in your own Clique who chose to appear. It shows once enough of them have joined. Keep earning Connection Points in the meantime.'
+      : `You’re in. The ranking ${when} shows once enough members have joined. Keep earning Connection Points to start near the top.`
+  return (
+    <div className="grid justify-items-center gap-2 rounded-card border border-card-edge bg-card px-5 py-6 text-center" data-testid="champions-empty" data-reason={reason}>
+      <span className="grid size-12 place-items-center rounded-full bg-spark-100 text-spark-700" aria-hidden="true">
+        {clique && joined ? <Users className="size-6" /> : <Trophy className="size-6" />}
+      </span>
+      <p className="font-display text-base font-extrabold text-ink-900">{title}</p>
+      <p className="max-w-[34ch] text-meta leading-normal text-ink-600">{body}</p>
+    </div>
+  )
+}
 
 /** Whether Community Champions is on here (undefined while loading). */
 export function useChampionsOn(): boolean | undefined {
@@ -283,16 +339,18 @@ function ChampionsPeriodsView() {
                     )}
                   </span>
                   <Movement movement={r.movement} since={p.since} />
-                  <span className="text-sm font-semibold tabular-nums text-brand-900">{fmt(r.points)}</span>
+                  <RowPoints
+                    points={r.points}
+                    exact={board.showInChampions && board.me?.position === r.position}
+                    className="text-sm font-semibold text-brand-900"
+                  />
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="rounded-card border border-card-edge bg-card px-3.5 py-4 text-meta text-ink-600" data-testid="champions-empty">
-              No one is ranked {p.when} yet.
-            </p>
+            <EmptyBoard joined={board.showInChampions} clique={scope === 'clique'} when={p.when} />
           )}
-          <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} periods={live} />
+          <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} />
           {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
         </>
       ) : (
@@ -381,14 +439,12 @@ function ChampionsView() {
                     {initials(r.displayName)}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink-900">{r.displayName}</span>
-                  <span className="text-sm font-semibold text-brand-900">{fmt(r.points)}</span>
+                  <RowPoints points={r.points} exact={data.showInChampions && data.me?.position === r.position} className="text-sm font-semibold text-brand-900" />
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="rounded-card border border-card-edge bg-card px-3.5 py-4 text-meta text-ink-600" data-testid="champions-empty">
-              No one is ranked {p.when} yet.
-            </p>
+            <EmptyBoard joined={data.showInChampions} clique={false} when={p.when} />
           )}
           <ShowToggle show={data.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} />
           {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
@@ -401,20 +457,17 @@ function ChampionsView() {
   )
 }
 
-/** The member's own choice to appear (the same switch in both boards). */
-function ShowToggle({ show, disabled, onToggle, periods = false }: { show: boolean; disabled: boolean; onToggle: () => void; periods?: boolean }) {
+/** The member's own choice to appear (the same switch and the founder-approved copy in both boards). */
+function ShowToggle({ show, disabled, onToggle }: { show: boolean; disabled: boolean; onToggle: () => void }) {
   const labelId = useId()
   return (
     <div className="flex items-center gap-3 rounded-[18px] border border-card-edge bg-card px-3.5 py-3">
       <span className="grid flex-1 gap-0.5">
         <span id={labelId} className="text-body font-semibold text-ink-900">
-          Show me in Community Champions
+          {SHOW_ME_LABEL}
         </span>
-        {/* COPY PENDING FOUNDER APPROVAL (LEADERBOARD-PRIVACY-ASSESSMENT.md Q7): with the period views, what other members see. */}
         <span className="text-meta leading-snug text-muted" data-testid="champions-show-detail">
-          {periods
-            ? 'Other members see your display name, your position, your points and how your position changes. Turn this off any time.'
-            : 'Only your display name and points are shown. Turn this off any time.'}
+          {SHOW_ME_DETAIL}
         </span>
       </span>
       <button
@@ -464,8 +517,8 @@ function HowRankings({ periods = false }: { periods?: boolean }) {
           <li>Weekly runs Monday to Sunday, Toronto time. Monthly runs by calendar month.</li>
           <li>Accounts under review for unusual activity are held back until the review ends.</li>
           <li>Members who switch this off are skipped, and the ranks close up.</li>
+          <li>Other members’ points are shown rounded to the nearest 10 (≈). Your own are exact. Places always use the exact points.</li>
           {periods && <li>Movement compares your place with the previous week or month. Rising marks members who climbed the most.</li>}
-          {/* COPY PENDING FOUNDER APPROVAL (LEADERBOARD-PRIVACY-ASSESSMENT.md Q1, option A, the most private): My Clique never lists other fans. */}
           {periods && <li>My Clique ranks you with the creators in your own Clique only, and only those who chose to appear.</li>}
         </ul>
       )}
@@ -534,7 +587,7 @@ function AlongsideCard({ periods }: { periods: boolean }) {
                 {initials(r.displayName)}
               </span>
               <span className="min-w-0 flex-1 truncate font-semibold text-ink-900">{r.displayName}</span>
-              <span className="tabular-nums text-ink-700">{fmt(r.points)}</span>
+              <RowPoints points={r.points} exact={board.showInChampions && board.me?.position === r.position} className="text-ink-700" />
             </li>
           ))}
         </ol>

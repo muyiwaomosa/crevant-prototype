@@ -13,6 +13,8 @@
 --   * the helpers are owner-only (no client role can run them) and write nothing;
 --   * app_activity_summary keeps new and unread_replies and adds conversations_unread only while conversations is on;
 --   * app_champions, app_champions_set_show and app_my_milestones are unchanged by this migration.
+-- Since 20270129550000 (the founder's leaderboard decisions, check 129) the privacy check is the approved version
+-- (sim.champions_privacy_approved) in place of the numeric one, which is dropped; every other pin here is unchanged.
 -- Catalog and table reads only. Skipped until 20270129400000 is applied.
 
 \set ON_ERROR_STOP on
@@ -25,6 +27,9 @@ declare
   f regprocedure;
   src text;
   w text;
+  -- 20270129550000 replaced the numeric privacy check with the approved version (check 129).
+  decided boolean := to_regclass('ops.champions_privacy_versions') is not null;
+  helpers regprocedure[];
 begin
   -- The switches.
   foreach w in array array['split_journey', 'champions_periods'] loop
@@ -86,9 +91,12 @@ begin
   -- The board: every check live, the caller's own Clique only, exactly the agreed keys.
   src := (select prosrc from pg_proc where oid = 'sim.champions_period_board(uuid, text)'::regprocedure);
   foreach w in array array['c.show_in_champions', 'ops.member_access_active(t.member_id)', 'not ops.champions_excluded(t.member_id)',
-                           'ops.adult_attested(t.member_id)', 'sim.champions_privacy_accepted(t.member_id, v_min)',
+                           'ops.adult_attested(t.member_id)',
+                           case when decided then 'sim.champions_privacy_approved(t.member_id)' else 'sim.champions_privacy_accepted(t.member_id, v_min)' end,
                            '(b.blocker_id = p_uid and b.blocked_id = t.member_id)', '(b.blocker_id = t.member_id and b.blocked_id = p_uid)',
-                           'ops.champions_excluded(p_uid)', 'sim.champions_privacy_accepted(p_uid, v_min)', 'm.fan_id = p_uid and m.creator_id = t.member_id',
+                           'ops.champions_excluded(p_uid)',
+                           case when decided then 'sim.champions_privacy_approved(p_uid)' else 'sim.champions_privacy_accepted(p_uid, v_min)' end,
+                           'm.fan_id = p_uid and m.creator_id = t.member_id',
                            'n.everyone >= 10', 'm.movement >= 3', 'limit 3', '(select n.others from counts n) < 5', 'm.position <= 50',
                            'v.chosen_at <= v_prev_from', 'sim.champions_previous_totals'] loop
     if position(w in src) = 0 then
@@ -108,9 +116,14 @@ begin
   end if;
 
   -- The helpers: owner-only, write nothing.
-  foreach f in array array['sim.champions_period_board(uuid, text)'::regprocedure, 'sim.champions_privacy_minimum()'::regprocedure,
-                           'sim.champions_privacy_accepted(uuid, integer)'::regprocedure, 'sim.split_journey_entries(uuid)'::regprocedure,
-                           'sim.split_journey_sources(uuid)'::regprocedure, 'sim.split_journey_achievements(uuid)'::regprocedure] loop
+  helpers := array['sim.champions_period_board(uuid, text)'::regprocedure, 'sim.split_journey_entries(uuid)'::regprocedure,
+                    'sim.split_journey_sources(uuid)'::regprocedure, 'sim.split_journey_achievements(uuid)'::regprocedure]
+             || case when decided then array[to_regprocedure('sim.champions_privacy_approved(uuid)')]
+                     else array[to_regprocedure('sim.champions_privacy_minimum()'), to_regprocedure('sim.champions_privacy_accepted(uuid, integer)')] end;
+  if array_position(helpers, null) is not null then
+    bad := bad || 'a privacy helper of the Champions board is missing'::text;
+  end if;
+  foreach f in array array_remove(helpers, null) loop
     if has_function_privilege('authenticated', f, 'EXECUTE') or has_function_privilege('anon', f, 'EXECUTE')
        or has_function_privilege('service_role', f, 'EXECUTE')
        or not (select coalesce(proconfig, '{}') @> array['search_path=""'] and provolatile = 's' from pg_proc where oid = f)

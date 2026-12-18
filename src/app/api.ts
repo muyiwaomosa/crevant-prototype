@@ -1331,7 +1331,10 @@ export type PostTopicTag = { id: string; label: string; interest: string; intere
 
 /**
  * SP-UX-002 v1.3 S7: Community Champions (app_champions). Only display name, position and counted points for each
- * row; `me` is the caller's own position over the rows they may see, null while they are not shown.
+ * row; `me` is the caller's own position over the rows they may see, null while they are not shown. Since
+ * 20270129550000 (founder decisions, Dec 18, 2026) every other member's points arrive rounded to the nearest 10 and the
+ * member's own exact (positions from the exact points); the board is empty until the member, and each listed member,
+ * accepted a privacy notice version the founder approved for the leaderboard.
  */
 export type ChampionsPeriod = 'week' | 'month' | 'all'
 export type ChampionRow = { position: number; displayName: string; points: number }
@@ -1344,8 +1347,9 @@ export type ChampionsBoard = {
 
 /**
  * SP-PRODUCT-005 005D (champions_periods): the Champions board in four views. 'clique' ranks the member among the
- * opted-in creators in their own Clique only, never other members who share them (20270129400000; founder decision
- * pending, the most private option). Founder, sample and test accounts are excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
+ * opted-in creators in their own Clique only, never other members who share them (20270129400000; founder decision of
+ * Dec 18, 2026). Other members' points rounded to the nearest 10, the member's own exact, and the same approved privacy
+ * notice gate as app_champions (20270129550000). Founder, sample and test accounts are excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
  */
 export type ChampionsScope = ChampionsPeriod | 'clique'
 /** movement: places gained since the previous period (positive up, negative down); null when new or unknown. */
