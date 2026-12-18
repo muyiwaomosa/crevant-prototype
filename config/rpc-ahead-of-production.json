@@ -56,6 +56,26 @@
     "app_clique_limit": {
       "migration": "20270128700000_sp004_clique_limit.sql",
       "note": "SP-PRODUCT-004, the 25-creator My Clique limit (founder decision, Dec 15). Read on the Clique page for \"n of 25 in your Clique\"; cliqueLimit returns null when missing, and the page then shows no limit, exactly as before (member Production). Tests: supabase/tests-local/991_sp004_clique_limit.sql; src/app/api.sp004cliqueLimit.test.ts; src/app/app.test.tsx (Following and My Clique)."
+    },
+    "app_member_posts_kind_page": {
+      "migration": "20270129000000_sp005_interface.sql",
+      "note": "SP-PRODUCT-005F, behind profile_reactions (off). Called for the profile Posts and Reactions tabs only while app_features names profile_reactions and it is on (member Production names neither). memberPostsOfKind returns null when missing, and the profile then shows its grid exactly as today. Tests: src/app/api.sp005interface.test.ts; src/app/profileReactions.test.tsx; supabase/tests-local/994_sp005_interface.sql."
+    },
+    "app_member_post_counts": {
+      "migration": "20270129000000_sp005_interface.sql",
+      "note": "SP-PRODUCT-005F, behind profile_reactions (off). Read for the profile tab counts only while profile_reactions is on; memberPostCounts returns null when missing, and the stats row shows today's post count. Tests: src/app/api.sp005interface.test.ts; src/app/profileReactions.test.tsx."
+    },
+    "app_activity_feed": {
+      "migration": "20270129000000_sp005_interface.sql",
+      "note": "SP-PRODUCT-005F, behind activity_centre and activity_feed (both needed; activity_feed off). Read only while app_features names activity_feed and it is on (member Production names neither). activityFeed returns null when missing, and Activity then shows its tabs exactly as today. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
+    },
+    "app_mark_activity_read": {
+      "migration": "20270129000000_sp005_interface.sql",
+      "note": "SP-PRODUCT-005F, behind activity_feed (off). Called only from the feed, which needs app_activity_feed; markActivityRead does nothing when missing. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
+    },
+    "app_mark_all_activity_read": {
+      "migration": "20270129000000_sp005_interface.sql",
+      "note": "SP-PRODUCT-005F, behind activity_feed (off). Called only from the feed's Mark all as read; markAllActivityRead does nothing when missing. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
     }
   }
 }
