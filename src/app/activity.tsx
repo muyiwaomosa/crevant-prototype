@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { Link, NavLink } from 'react-router-dom'
-import { Bell, Bookmark, Heart, MessageCircle, MessageSquareQuote, Repeat2, Reply, AtSign, UserPlus, Sparkles } from 'lucide-react'
+import { Link, NavLink, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Bell, Bookmark, Heart, MessageCircle, MessagesSquare, MessageSquareQuote, Repeat2, Reply, AtSign, UserPlus, Sparkles } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, type ActivityItem, type ActivitySummary, type MyActivityItem, type MyConversation } from './api'
@@ -9,7 +9,8 @@ import { useAppApi } from './AppApiContext'
 import { useConnection, useBackgroundRefresh } from './connection'
 import { MemberAvatarLink, MemberLink, When, profilePath } from './components'
 import { useDesignV2On } from './designV2'
-import { commentPath } from './conversations'
+import { commentPath, useConversationsOn } from './conversations'
+import { ActivityFeed } from './activityFeed'
 import { useFeaturesState } from './onboarding'
 
 /**
@@ -37,6 +38,19 @@ type Update = (s: ActivitySummary | null) => ActivitySummary | null
 const listeners = new Set<(u: Update) => void>()
 function publish(u: Update) {
   for (const l of listeners) l(u)
+}
+
+/** SP-PRODUCT-005F (activity_feed): the unified feed replaces the tabs, on top of the Activity Centre. */
+export function useActivityFeedOn(): boolean {
+  const f = useFeaturesState()
+  return f?.activityCentre === true && f?.activityCentreAvailable === true && f?.activityFeed === true
+}
+
+/** With the feed on, conversations have their own icon and page (/app/messages) instead of a tab. */
+export function useMessagesOn(): boolean {
+  const feed = useActivityFeedOn()
+  const conversations = useConversationsOn()
+  return feed && conversations
 }
 
 /** The bell in the header: a link to the Activity Centre with what is new since Notifications was last opened. */
@@ -89,15 +103,103 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'mine', label: 'My Activity' },
 ]
 
-/** /app/activity: the three tabs. Not found while the Activity Centre is off. */
+/**
+ * /app/activity. Not found while the Activity Centre is off. With activity_feed on (SP-PRODUCT-005F), one feed and no
+ * tabs (the tabs again if the server doesn't have the feed); ?view=mine is the member's own history.
+ */
 export function ActivityPage({ fallback }: { fallback: ReactNode }) {
   const on = useActivityCentreOn()
+  const feed = useActivityFeedOn()
   const known = useFeaturesState() !== undefined
+  const [params] = useSearchParams()
+  const api = useAppApi()
+  if (!known) return <Spinner label="Loading…" />
+  if (!on) return <>{fallback}</>
+  if (!feed) return <ActivityTabs />
+  if (params.get('view') === 'mine') return <YourActivityPage />
+  const opened = async () => {
+    if (!api.markActivitySeen) return
+    await api.markActivitySeen().catch(() => undefined)
+    publish((s) => (s ? { ...s, fresh: 0, unreadReplies: 0 } : s))
+  }
+  return <ActivityFeed legacy={<ActivityTabs />} onOpened={opened} mineLink="/app/activity?view=mine" />
+}
+
+/** SP-PRODUCT-005F: the member's own history, one quiet link from the feed. */
+function YourActivityPage() {
+  return (
+    <>
+      <Link to="/app/activity" className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full text-meta font-semibold text-sp-muted hover:text-ink-900" data-testid="your-activity-back">
+        <ArrowLeft className="size-4" aria-hidden="true" /> Activity
+      </Link>
+      <PageHeader title="Your activity" subtitle="Your comments, reactions, reposts, likes and saves." />
+      <MyActivity />
+    </>
+  )
+}
+
+/** /app/messages (activity_feed and conversations on): the discussions you follow, as the Conversations tab showed them. */
+export function MessagesPage({ fallback }: { fallback: ReactNode }) {
+  const on = useMessagesOn()
+  const known = useFeaturesState() !== undefined
+  if (!known) return <Spinner label="Loading…" />
+  if (!on) return <>{fallback}</>
+  return (
+    <div data-testid="messages-page">
+      <PageHeader title="Conversations" subtitle="The discussions you follow, with their unread replies." />
+      <Conversations />
+    </div>
+  )
+}
+
+/** The message icon beside the bell (activity_feed and conversations on), with the bell's existing unread replies count. */
+export function MessagesLink({ className }: { className?: (a: { isActive: boolean }) => string }) {
+  const api = useAppApi()
+  const on = useMessagesOn()
+  const [unread, setUnread] = useState(0)
+  useEffect(() => {
+    const l: (u: Update) => void = (u) => setUnread((n) => u({ fresh: 0, unreadReplies: n })?.unreadReplies ?? n)
+    listeners.add(l)
+    return () => void listeners.delete(l)
+  }, [])
+  const read = useCallback(async () => {
+    if (!on || !api.activitySummary) return
+    try {
+      const next = await api.activitySummary()
+      setUnread(next?.unreadReplies ?? 0)
+    } catch {
+      // A failed read keeps what was known.
+    }
+  }, [api, on])
+  useEffect(() => {
+    void read()
+  }, [read])
+  useBackgroundRefresh(read)
+  if (!on) return null
+  const label = unread > 0 ? `Conversations, ${countLabel(unread)} unread` : 'Conversations'
+  return (
+    <NavLink to="/app/messages" aria-label={label} title="Conversations" data-testid="header-messages" className={className}>
+      <span className="relative">
+        <MessagesSquare aria-hidden="true" />
+        {unread > 0 && (
+          <span
+            aria-hidden="true"
+            data-testid="messages-badge"
+            className="absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-surface-header bg-on-header px-1 text-center text-micro font-bold leading-[14px] text-accent"
+          >
+            {countLabel(unread)}
+          </span>
+        )}
+      </span>
+    </NavLink>
+  )
+}
+
+/** The three tabs of the Activity Centre (Package E), as before the feed. */
+function ActivityTabs() {
   const [tab, setTab] = useState<Tab>('notifications')
   const id = useId()
   const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
-  if (!known) return <Spinner label="Loading…" />
-  if (!on) return <>{fallback}</>
   const move = (e: KeyboardEvent) => {
     const i = TABS.findIndex((t) => t.key === tab)
     const next = e.key === 'ArrowRight' ? (i + 1) % TABS.length : e.key === 'ArrowLeft' ? (i + TABS.length - 1) % TABS.length : -1

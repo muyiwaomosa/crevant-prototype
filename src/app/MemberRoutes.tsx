@@ -5,7 +5,7 @@ import { MySplitPage, RewardsReviewPage } from './split'
 import { PilotSplitPage } from './pilotSplit'
 import { ChampionsPage } from './champions'
 import { NoticesPage } from './governance'
-import { ActivityPage } from './activity'
+import { ActivityPage, MessagesPage } from './activity'
 import { AdsManagePage } from './ads'
 import { ControlCenterPage, InsightsPage } from './insights'
 import { GuideReplays, HelpPage } from './guide'
@@ -73,6 +73,8 @@ export default function MemberRoutes({ api }: { api?: AppApi } = {}) {
           <Route path="notices" element={<NoticesPage />} />
           {/* SP-PRODUCT-003 v3.1 Package E: the Activity Centre (not found while activity_centre is off). */}
           <Route path="activity" element={<ActivityPage fallback={<AppNotFound />} />} />
+          {/* SP-PRODUCT-005F: conversations on their own page (not found unless activity_feed and conversations are on). */}
+          <Route path="messages" element={<MessagesPage fallback={<AppNotFound />} />} />
           <Route path="ads" element={<AdsManagePage />} />
           <Route path="control" element={<ControlCenterPage />} />
           <Route path="advertise" element={<AdvertisePage />} />
