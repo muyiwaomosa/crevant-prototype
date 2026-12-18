@@ -1,0 +1,76 @@
+-- Staging-safe, read-only: SP-PRODUCT-005 program switches (20270129200000).
+--   * live_points, reaction_permanence, split_journey, champions_periods, guide_v2 and founder_intelligence exist and
+--     are off (until a founder decision turns one on in Operational switches, which records the change; a switch on
+--     here with no recorded founder change fails);
+--   * app_features names them, keeping every switch it named before (every earlier switch in the switch list);
+--   * app_features is still owner-run with an empty search path, for members, and stable;
+--   * no other function reads them yet (each package that does ships its own gated change and its own check).
+-- Catalog reads only. Skipped until 20270129200000 is applied.
+
+\set ON_ERROR_STOP on
+select exists (select 1 from ops.feature_switches where feature = 'founder_intelligence') as sp005_program_switches_applied \gset
+\if :sp005_program_switches_applied
+
+do $$
+declare
+  bad text[] := '{}';
+  d text := pg_get_functiondef('public.app_features()'::regprocedure);
+  sw text[] := array['live_points', 'reaction_permanence', 'split_journey', 'champions_periods', 'guide_v2', 'founder_intelligence'];
+  w text;
+  earlier text[];
+begin
+  foreach w in array sw loop
+    if not exists (select 1 from ops.feature_switches where feature = w) then
+      bad := bad || format('the %s switch is missing', w);
+    elsif (select enabled from ops.feature_switches where feature = w)
+          and not exists (select 1 from ops.feature_switch_events e where e.feature = w and e.enabled and e.changed_by like 'founder:%') then
+      bad := bad || format('the %s switch is on with no recorded founder change', w);
+    end if;
+    if position(format('''%s'', ops.feature_on(''%s'')', w, w) in d) = 0 then
+      bad := bad || format('app_features does not name %s', w);
+    end if;
+  end loop;
+  -- Every earlier switch in the switch list that app_features named through 20270129000000 is still named.
+  earlier := array['ads', 'sharing', 'video_posts', 'video_playback', 'progression', 'profile_reposts', 'follow_lists_public',
+                   'focus_areas', 'creator_profiles', 'content_classification', 'reading_sessions', 'member_preferences',
+                   'observed_summary_consent', 'label_proposals', 'classification_outcomes', 'classification_real_provider',
+                   'clique_loyalty', 'goal_discover', 'taxonomy_delegated_review',
+                   'ux13_navigation', 'ux13_post_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
+                   'ux13_home_suggestions', 'ux13_layout', 'ux13_feedback', 'feedback_recognition', 'community_champions',
+                   'my_split_tabs', 'membership_interest', 'repost_mutes', 'reactions', 'conversations', 'activity_centre',
+                   'pilot_split', 'home_own_posts', 'profile_grid', 'composer_v2', 'mentions', 'design_v2', 'take_v2',
+                   'take_capture', 'creator_styling', 'take_sequencing', 'live_camera', 'video_autoplay',
+                   'reaction_identity', 'profile_reactions', 'activity_feed'];
+  foreach w in array earlier loop
+    if position(format('''%s'', ops.feature_on(''%s'')', w, w) in d) = 0 then
+      bad := bad || format('app_features no longer names %s', w);
+    end if;
+  end loop;
+  foreach w in array array['photos', 'legacy_content_retired', 'rewards_consolidated', 'rewards'] loop
+    if position(format('''%s'',', w) in d) = 0 then
+      bad := bad || format('app_features no longer names %s', w);
+    end if;
+  end loop;
+  if not (select prosecdef and provolatile = 's' and coalesce(proconfig, '{}') @> array['search_path=""'] from pg_proc
+          where oid = 'public.app_features()'::regprocedure)
+     or not has_function_privilege('authenticated', 'public.app_features()', 'EXECUTE') then
+    bad := bad || 'app_features is not a stable owner-run read with an empty search path for members'::text;
+  end if;
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname not in ('pg_catalog', 'information_schema')
+      and p.oid <> 'public.app_features()'::regprocedure
+      and p.prosrc ~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2|founder_intelligence)''') then
+    bad := bad || 'another function reads an SP-PRODUCT-005 program switch'::text;
+  end if;
+  if cardinality(bad) > 0 then
+    raise exception 'FAIL: SP-PRODUCT-005 program switches: %', array_to_string(bad, '; ');
+  end if;
+  raise notice 'PASS: SP-PRODUCT-005 program switches: %; named by app_features with every earlier switch; read by no other function',
+    (select string_agg(feature || ' ' || case when enabled then 'on' else 'off' end, ', ' order by array_position(sw, feature))
+     from ops.feature_switches where feature = any (sw));
+end $$;
+
+\else
+\echo 'SKIP: 126_sp005_program_switches.sql (20270129200000 not applied)'
+\endif
