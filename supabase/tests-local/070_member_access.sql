@@ -97,7 +97,9 @@ create function pg_temp.member_function_count() returns integer language sql sta
              + case when to_regprocedure('public.app_create_sequenced_reaction(uuid, text, uuid, jsonb)') is not null then 3 else 0 end
              -- SP-PRODUCT-004 (20270128400000): moderators read the pieces of a reported take.
              + case when to_regprocedure('public.app_mod_report_segments(uuid)') is not null then 1 else 0 end
-             + case when to_regprocedure('public.app_clique_limit()') is not null then 1 else 0 end $$;
+             + case when to_regprocedure('public.app_clique_limit()') is not null then 1 else 0 end
+             -- SP-PRODUCT-005 (20270129000000): a profile's originals and reactions, and the unified Activity feed.
+             + case when to_regprocedure('public.app_activity_feed(timestamptz, integer)') is not null then 5 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

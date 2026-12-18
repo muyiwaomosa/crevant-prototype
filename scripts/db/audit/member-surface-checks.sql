@@ -607,6 +607,14 @@ begin
   if to_regprocedure('public.app_clique_limit()') is not null then
     expected := expected || array['public.app_clique_limit()'];
   end if;
+  -- SP-PRODUCT-005 (20270129000000): a profile's originals and reactions with their counts (visible members and posts
+  -- only, while profile_reactions is on), and the unified Activity feed with its read marks (the member's own, while
+  -- activity_centre and activity_feed are on); tested in 994 and checked in 124.
+  if to_regprocedure('public.app_activity_feed(timestamptz, integer)') is not null then
+    expected := expected || array['public.app_member_posts_kind_page(uuid,text,timestamp with time zone,uuid,integer)',
+                                  'public.app_member_post_counts(uuid)', 'public.app_activity_feed(timestamp with time zone,integer)',
+                                  'public.app_mark_activity_read(text[])', 'public.app_mark_all_activity_read()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

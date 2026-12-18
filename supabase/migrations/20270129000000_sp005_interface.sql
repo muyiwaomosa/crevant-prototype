@@ -210,11 +210,13 @@ stable
 security definer
 set search_path = ''
 as $$
+declare
+  v_uid uuid := social.current_member();
 begin
   if not ops.feature_on('profile_reactions') then
     raise exception 'not_available' using errcode = 'P0001';
   end if;
-  if p_member is null then
+  if v_uid is null or p_member is null then
     raise exception 'invalid_request' using errcode = 'P0001';
   end if;
   if not exists (select 1 from social.visible_members v where v.id = p_member) then

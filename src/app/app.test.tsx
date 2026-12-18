@@ -3504,6 +3504,43 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
+  it('SP-PRODUCT-005 B3 (mentions on): editing a published post offers people for @ and saves the chosen handle; off, nothing is asked', async () => {
+    const fake = fakeApi()
+    const { api } = fake
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, mentions: true })
+    const suggest = vi.fn(async (q: string) => [{ id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true }].filter((m) => m.username.startsWith(q)))
+    api.mentionSuggestions = suggest
+    const edited = vi.spyOn(api, 'editPost')
+    const id = fake.seedPost('me', 'My reaction to the bread')
+    renderApp(`/app/post/${id}`, api)
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const box = () => within(screen.getByTestId('post-editor')).getByLabelText('Edit your post') as HTMLTextAreaElement
+    await waitFor(() => expect(box().value).toBe('My reaction to the bread'))
+    fireEvent.change(box(), { target: { value: 'My reaction to the bread with @mi', selectionStart: 33, selectionEnd: 33 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(box().value).toBe('My reaction to the bread with @mia ')
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
+    expect(edited.mock.calls[0]?.[1]).toBe('My reaction to the bread with @mia ')
+    cleanup()
+    // Off: the editor never asks.
+    suggest.mockClear()
+    api.features = async () => ({ ...(await features())!, mentions: false })
+    renderApp(`/app/post/${id}`, api)
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    await waitFor(() => expect(box()).toBeTruthy())
+    fireEvent.change(box(), { target: { value: 'Hi @mi', selectionStart: 6, selectionEnd: 6 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, the same Share reaction wording', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'The original thought')

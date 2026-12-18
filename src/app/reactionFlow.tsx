@@ -18,6 +18,8 @@ import { MAX_SECONDS, prepareAndUpload } from './videoPrep'
 import { useVideoLinks } from './video'
 import { useKeyboardInset } from './media'
 import { useDesignV2On } from './designV2'
+import { useMentionField } from './mentionSuggest'
+import { useFeaturesState } from './onboarding'
 
 /**
  * SP-PRODUCT-004B (take_v2): the reaction screens behind the chooser. Record (camera, then the preview), Upload (the
@@ -108,6 +110,8 @@ function Progress({ phase }: { phase: Phase }) {
 
 function Caption({ value, onChange, required, rows = 2 }: { value: string; onChange: (v: string) => void; required: boolean; rows?: number }) {
   const id = useId()
+  // SP-PRODUCT-005 B3: the caption becomes the reaction's text, so @ offers people as in the composer.
+  const mention = useMentionField(value, onChange, useFeaturesState()?.mentions === true)
   return (
     <div className="grid gap-1">
       <label htmlFor={id} className="text-meta font-semibold text-text-primary">
@@ -115,8 +119,13 @@ function Caption({ value, onChange, required, rows = 2 }: { value: string; onCha
       </label>
       <textarea
         id={id}
+        ref={mention.ref}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          onChange(e.target.value)
+          mention.track(e.target)
+        }}
+        onSelect={(e) => mention.track(e.currentTarget)}
         rows={rows}
         maxLength={2000}
         placeholder="Say something about your reaction…"
@@ -124,6 +133,7 @@ function Caption({ value, onChange, required, rows = 2 }: { value: string; onCha
         className="w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary"
         data-testid="reaction-caption"
       />
+      {mention.suggestions}
       {required && (
         <p id={`${id}-need`} className="text-caption text-text-secondary">
           A few words are needed to share a reaction that plays with the original.
@@ -560,6 +570,8 @@ export function WriteReaction({
   const atId = useId()
   const [text, setText] = useState('')
   const [showAt, setShowAt] = useState<number | null>(null)
+  // SP-PRODUCT-005 B3: a written reaction's words are its text, so @ offers people as in the composer.
+  const writeMention = useMentionField(text, setText, useFeaturesState()?.mentions === true)
   const keyboard = useKeyboardInset()
   const v2 = useDesignV2On()
   const atRef = useRef<HTMLDivElement>(null)
@@ -602,13 +614,19 @@ export function WriteReaction({
         </label>
         <textarea
           id={textId}
+          ref={writeMention.ref}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value)
+            writeMention.track(e.target)
+          }}
+          onSelect={(e) => writeMention.track(e.currentTarget)}
           rows={4}
           className={clsx('w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary', CLEAR_OF_SHARE)}
           aria-describedby={`${textId}-count`}
           data-testid="reaction-write-text"
         />
+        {writeMention.suggestions}
         <p id={`${textId}-count`} className={clsx('text-right text-caption tabular-nums', left < 0 ? 'font-semibold text-danger' : 'text-text-secondary')} data-testid="reaction-write-count">
           {length} / {MAX_TEXT}
         </p>
