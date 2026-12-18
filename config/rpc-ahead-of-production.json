@@ -88,6 +88,10 @@
     "app_my_achievements": {
       "migration": "20270129400000_sp005_split_journey.sql",
       "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myAchievements returns null when missing (or not_available) and the journey shows no achievements. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
+    },
+    "app_founder_intelligence": {
+      "migration": "20270129600000_sp005_founder_intelligence.sql",
+      "note": "SP-PRODUCT-005H, founder only, behind founder_intelligence (off). Read only by the founder dashboard in Control Center. founderIntelligence returns null when missing and the panel renders nothing (member Production); 'off' on not_available, and the panel then says how to turn it on. Tests: src/app/api.sp005founderIntelligence.test.ts; src/app/founderIntelligence.test.tsx."
     }
   }
 }

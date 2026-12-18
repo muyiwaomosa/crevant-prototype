@@ -735,6 +735,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Unified Activity feed',
     body: 'Activity becomes one chronological feed (Today, Yesterday, Earlier) with unread markers, each item read when opened, and Mark all as read. A compact filter keeps Comments and replies, and the separate Conversations icon stays. Opening Activity never marks everything read. Off: the current Activity Centre.',
   },
+  founder_intelligence: {
+    title: 'Founder intelligence',
+    body: "A founder-only dashboard in Control Center: points issued and their cumulative total, audience and creator allocations, reaction attribution with withheld shares, qualification against 2,500 CP, weekly connections, retention and levels, concentration, holds, referrals and a simulated money exposure, for 7, 28, 90 days or 12 months. Aggregates only, never a member's name; genuine pilot activity apart from founder, tester and sample accounts; live and simulated figures labelled. Reading it changes nothing and members never see it. Off: no dashboard.",
+  },
 }
 
 export function SwitchesPanel() {
