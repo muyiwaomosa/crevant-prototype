@@ -56,6 +56,17 @@
   --color-scrim: rgb(15 23 42 / 0.6);
   /* Input and control edges: 3:1 against cards and elevated surfaces. */
   --color-field-edge: #6b7a96;
+  /* SP-PRODUCT-005B (reaction_identity): the Signature Split Card's tints in dark: navy carrying a little cobalt and a
+     little mint (no light blocks), a soft light divider, the emblem on elevated navy, and a lifted mint for the mark. */
+  --color-reaction-tint: #1b2a4b;
+  --color-original-tint: #132f2d;
+  --color-reaction-divider: #cdd7ea;
+  --color-reaction-emblem: #1e2b45;
+  --color-mint: #5ccfa4;
+  --color-original-badge: #1e4a40;
+  --color-on-original-badge: #b4ecd8;
+  --color-reaction-pill: #22335a;
+  --color-on-reaction-pill: #c9d6f5;
 
   /* 2. The classic palette, by role. */
   --color-paper: var(--color-surface-page);
