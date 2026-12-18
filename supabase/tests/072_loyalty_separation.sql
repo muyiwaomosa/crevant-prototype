@@ -128,6 +128,11 @@ begin
                or (n.nspname = 'sim' and p.proname = 'champions_counted_entries'
                    and p.prosrc !~* '(insert\s+into|update|delete\s+from)\s+sim\.'
                    and not has_function_privilege('authenticated', p.oid, 'EXECUTE') and not has_function_privilege('anon', p.oid, 'EXECUTE'))
+               -- SP-PRODUCT-005D (20270129400000, check 128): the one owner-only reader of a member's own confirmed entries by
+               -- source for the split journey (points by source and achievements); never written, pinned like the above.
+               or (n.nspname = 'sim' and p.proname = 'split_journey_entries'
+                   and p.prosrc !~* '(insert\s+into|update|delete\s+from)\s+sim\.'
+                   and not has_function_privilege('authenticated', p.oid, 'EXECUTE') and not has_function_privilege('anon', p.oid, 'EXECUTE'))
                -- SP-PRODUCT-003 v3.1 Package B (20270127000000, checks 104 and 860): the founder-only shadow engine reads
                -- the live engine's own decisions (awards) and confirmed points so that every live eligibility, duplicate and
                -- integrity check applies unchanged to the proposed economy; owner-only, never written (pinned here).

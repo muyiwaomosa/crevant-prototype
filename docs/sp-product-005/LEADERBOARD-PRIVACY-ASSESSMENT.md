@@ -224,3 +224,24 @@ and remove "or who is in your Clique" from the list of what members never see.
 
 > * **Community Champions:** if you choose to appear, other members see your display name, position, points and how
 >   your position changes, including in My Clique. If you don't, nothing changes (section 5).
+
+## 11. Server implementation (20270129400000, Staging, switches off)
+
+`supabase/migrations/20270129400000_sp005_split_journey.sql` implements S1 to S14 with the **most private option for
+every open question, pending the founder's decisions** (each can be relaxed later by a migration):
+
+| Question | Applied pending decision |
+|---|---|
+| Q1 My Clique | Option A: the caller and the opted-in creators in the caller's own Clique only, the set fixed at the start of the Toronto week (Clique rows current then). Never other fans. |
+| Q2 Minimums | My Clique: at least 5 other visible members, else no rows (and no `me`). Rising: at least 10 visible members, at least 3 places, at most 3 names. |
+| Q3 Reciprocity | Unchanged: a member who has not opted in still sees the board. |
+| Q4 Rounding | None: exact points. |
+| Q5 Notice | No privacy version describes 005D yet (1.4-interim is in force; 1.5-interim does not describe movement, rising or My Clique). The period views are **empty** unless the newest required privacy version is newer than 1.4 and both the caller and each listed member accepted at least that version. The founder must require a version that describes 005D (§10) before turning `champions_periods` on. |
+| Q6 All-time movement | None (`movement` null), so no rising on All-time. |
+| Q7 Client copy | Switch and "How rankings work" copy updated in `src/app/champions.tsx`, marked as pending founder approval. |
+
+Movement (S6, S7) uses `sim.champions_previous_totals` (previous week and month points only, replaced at each
+refresh while `champions_periods` is on, removed with the account, closed to members). A member whose choice changed
+after the previous period began has no movement and takes no part in the previous ranking. Tests:
+`supabase/tests/128_sp005_split_journey.sql` (catalog) and `supabase/tests-local/999_sp005_split_journey.sql`
+(behaviour); rollback `scripts/db/staging-rollback-sp005-split-journey.sql`.

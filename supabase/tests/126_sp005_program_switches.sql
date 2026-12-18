@@ -5,7 +5,9 @@
 --   * app_features names them, keeping every switch it named before (every earlier switch in the switch list);
 --   * app_features is still owner-run with an empty search path, for members, and stable;
 --   * no other function reads them yet (each package that does ships its own gated change and its own check; since
---     20270129300000 the live engine's award path, legacy ledger guard and report read live_points, pinned by check 127).
+--     20270129300000 the live engine's award path, legacy ledger guard and report read live_points, pinned by check 127;
+--     since 20270129400000 the Champions periods, the refresh, the points by source and the achievements read
+--     champions_periods or split_journey, pinned by check 128).
 -- Catalog reads only. Skipped until 20270129200000 is applied.
 
 \set ON_ERROR_STOP on
@@ -67,7 +69,14 @@ begin
       and not (p.oid = any (array[to_regprocedure('sim.loyalty_award(uuid, uuid)'), to_regprocedure('sim.loyalty_live_legacy_guard()'),
                                   to_regprocedure('sim.loyalty_live_report(integer)')])
                and to_regclass('sim.loyalty_live_shares') is not null
-               and p.prosrc !~ '''(reaction_permanence|split_journey|champions_periods|guide_v2|founder_intelligence)''')) then
+               and p.prosrc !~ '''(reaction_permanence|split_journey|champions_periods|guide_v2|founder_intelligence)''')
+      -- SP-PRODUCT-005D (20270129400000, check 128): the Champions periods and the refresh read champions_periods, the
+      -- points by source and achievements split_journey, and nothing else of the program.
+      and not (p.oid = any (array[to_regprocedure('public.app_champions_period(text)'), to_regprocedure('sim.champions_refresh()'),
+                                  to_regprocedure('public.app_my_points_by_source()'), to_regprocedure('public.app_my_achievements()')])
+               and to_regclass('sim.champions_previous_totals') is not null
+               and p.prosrc !~ '''(live_points|reaction_permanence|guide_v2|founder_intelligence)'''
+               and (p.prosrc !~ '''split_journey''' or p.prosrc !~ '''champions_periods'''))) then
     bad := bad || 'another function reads an SP-PRODUCT-005 program switch'::text;
   end if;
   if cardinality(bad) > 0 then

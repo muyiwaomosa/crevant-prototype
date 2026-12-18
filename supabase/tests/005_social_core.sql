@@ -300,6 +300,9 @@ declare
   -- SP-PRODUCT-005 (20270129000000, held from member Production): a profile's originals and reactions, and the unified
   -- Activity feed with its read state (checked in 124 and 994).
   sp005_interface text[] := array['app_activity_feed', 'app_mark_activity_read', 'app_mark_all_activity_read', 'app_member_post_counts', 'app_member_posts_kind_page'];
+  -- SP-PRODUCT-005D (20270129400000, held from member Production): the Champions periods, and the member's own points by
+  -- source and achievements on the split journey (checked in 128 and 999).
+  sp005_split_journey text[] := array['app_champions_period', 'app_my_achievements', 'app_my_points_by_source'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -502,6 +505,9 @@ begin
   end if;
   if to_regclass('social.activity_read') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_interface) x);
+  end if;
+  if to_regprocedure('public.app_champions_period(text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_split_journey) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
@@ -851,6 +857,9 @@ begin
                   ~* ('\m(ops|waitlist_api|analytics)\.|\mintent\.(?!(support_intents|support_amount)\M)|\msim\.(?!(points_ledger|award_state|outstanding|open_pool_cents|split|revenue_entries|settlements|settlement_lines|reward_settings|reverse|restore_hidden|goal_metrics|goal_versions|goal_values|goal_steps|qualifications|in_good_standing|check_qualification|creator_share_states|allocation_states|release_qualified|earnings_summary|eligible_member|utc_week|meaningful_engagements|goals_met|qualification_decisions|financial_holds|financial_hold_releases|allocation_corrections|allocation_correction_states|account_held|entry_held|allocation_held|qualification_status|released|member_notices|balance_closures|review_concerns|point_rules|connection_rules|connection_levels|connection_settings|connection_score|connection_level|day_start|member_accounting|award_held|award_holds|award_hold_releases|in_pool|unrewarded|integrity_flags|integrity_scan|video_sessions|video_attention_policy|merge_intervals|share_links|share_opens|connection_qualification|award|share_verification|qualifying_score|check_connection_qualification|reverse_repost|pilot_window|pilot_meta|pilot_shadow|pilot_counted|pilot_events|concentration|counts_toward_qualification|derived_award_points|normalized_text|reading_rules|reading_rules_current|reading_required_ms|reading_sessions|reading_session_json|reading_session_apply|reading_qualifications|reading_rejections|loyalty_[a-z_]+|legacy_content_stopped|legacy_content_retired|consolidated_points|founder_points_mix|close_month_consolidated|settlement_candidates|settlement_cutoff|settlement_entries|settlement_periods|settlement_reversals|review_referral|referral_escalations|referral_founder_related|referral_auto_confirm_concerns|referral_points|shadow_[a-z_]+'
                      -- SP-UX-002 v1.3 S6 (20270126400000): feedback recognition through its own sim functions only (check 810).
                      || case when to_regprocedure('sim.feedback_recognition_points(uuid)') is not null then '|feedback_recognition_(award|reverse|points)' else '' end
+                     -- SP-PRODUCT-005D (20270129400000, check 128): the Champions period board and the member's own points by
+                     -- source and achievements, each through its own owner-only sim function.
+                     || case when to_regprocedure('sim.champions_period_board(uuid, text)') is not null then '|champions_period_board|split_journey_(sources|achievements)' else '' end
                      || ')\M)')) then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;

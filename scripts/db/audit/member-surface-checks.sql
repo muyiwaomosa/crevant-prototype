@@ -615,6 +615,12 @@ begin
                                   'public.app_member_post_counts(uuid)', 'public.app_activity_feed(timestamp with time zone,integer)',
                                   'public.app_mark_activity_read(text[])', 'public.app_mark_all_activity_read()'];
   end if;
+  -- SP-PRODUCT-005D (20270129400000): the Champions periods (every privacy check live on every read, while
+  -- community_champions and champions_periods are on) and the member's own points by source and achievements (while
+  -- split_journey is on); tested in 999 and checked in 128.
+  if to_regprocedure('public.app_champions_period(text)') is not null then
+    expected := expected || array['public.app_champions_period(text)', 'public.app_my_points_by_source()', 'public.app_my_achievements()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
