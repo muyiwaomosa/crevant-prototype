@@ -40,6 +40,7 @@ import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { TakeSequenceEditor } from './takeSequenceEditor'
+import { ReactionPointsNote } from './reactionIcon'
 import { isReactionHow, reactionPath, reactionWays } from './reactionChooser'
 import { ReactionFlow } from './reactionFlow'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
@@ -839,6 +840,8 @@ export function ComposePage() {
             )}
             {takeV2 ? <TakeOriginalHero original={take.original} /> : <OriginalCard original={take.original} linked={false} />}
             <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
+            {/* SP-PRODUCT-005B2: how eligible creator points are shared, as the active engine has it (reaction_identity). */}
+            <ReactionPointsNote originalName={take.original.author.displayName} />
           </div>
         )}
         {takeV2 && (

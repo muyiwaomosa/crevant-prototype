@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import clsx from 'clsx'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MessageSquareQuote } from 'lucide-react'
 import { useToast } from '../components/ui'
@@ -12,7 +13,7 @@ import { TakeCommentLine } from './conversations'
 import { SequencedTake, useTakePieces } from './takeSequenceView'
 import { RecordedReaction, WrittenReaction } from './reactionPlayer'
 import { isRecordedReaction, isWrittenAtMoment } from './reactionTimeline'
-import { ReactionIdentityLine, useReactionIdentityOn } from './reactionIcon'
+import { ReactionHeaderLine, ReactionSignatureFrame, useReactionIdentityOn } from './reactionIcon'
 
 /**
  * SP-PRODUCT-003 v3.1 Package C: reactions ("React to this", formerly "Add your take"). A take is the member's own post with the post it reacts
@@ -91,9 +92,10 @@ function reactionStore(api: ReturnType<typeof useAppApi>): Store {
 }
 
 /** What the card needs about takes (null while loading, unknown or before the migration). */
-export function usePostReaction(postId: string): PostReactionInfo | null {
+export function usePostReaction(postId: string, active = true): PostReactionInfo | null {
   const api = useAppApi()
-  const enabled = useReactionsKnown()
+  // `active` false: nothing is read (a surface that only needs it while a switch is on).
+  const enabled = useReactionsKnown() && active
   const store = reactionStore(api)
   const [, bump] = useState(0)
   useEffect(() => (enabled ? store.subscribe(() => bump((v) => v + 1)) : undefined), [store, enabled])
@@ -113,13 +115,21 @@ export const takePath = (postId: string) => `/app/new?take=${encodeURIComponent(
 export const takesPath = (postId: string) => `/app/post/${encodeURIComponent(postId)}/takes`
 
 /** The original, embedded in a take or above the composer. Opens the original's own page. */
-export function OriginalCard({ original, linked = true }: { original: ReactionOriginal; linked?: boolean }) {
+export function OriginalCard({ original, linked = true, framed = false }: { original: ReactionOriginal; linked?: boolean; framed?: boolean }) {
   const thumbPost = { id: original.id, media: original.media } as Post
   const media = original.media?.kind === 'photo' || original.media?.kind === 'video'
+  // SP-PRODUCT-005B2 (reaction_identity): inside the signature frame the card drops its own edge and carries a seafoam
+  // "Original" label, so the original creator reads apart from the reaction's author at a glance.
+  const box = framed ? 'block rounded-xl px-2.5 py-2' : 'block rounded-media border border-card-edge bg-paper px-3.5 py-3'
   const inner = (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
       <div className="min-w-0">
         <p className="truncate text-meta text-sp-muted">
+          {framed && (
+            <span className="mr-1.5 rounded-full bg-chip-bg px-2 py-px text-caption font-bold text-accent-2-text" data-testid="reaction-original-label">
+              Original
+            </span>
+          )}
           <span className="font-semibold text-ink-900">{original.author.displayName}</span> · <When iso={original.createdAt} />
         </p>
         {original.body !== '' && <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-body text-sp-ink">{original.body}</p>}
@@ -132,18 +142,14 @@ export function OriginalCard({ original, linked = true }: { original: ReactionOr
     </div>
   )
   return linked ? (
-    <Link
-      to={`/app/post/${original.id}`}
-      className="block rounded-media border border-card-edge bg-paper px-3.5 py-3 hover:bg-ink-50"
-      data-testid="reaction-original"
-    >
+    <Link to={`/app/post/${original.id}`} className={clsx(box, 'hover:bg-ink-50')} data-testid="reaction-original" data-framed={framed || undefined}>
       {/* WCAG 2.5.3 Label in Name: the link is named by what it shows (author, time, text), with "Original post" read
           first; an aria-label would hide the visible words from speech and voice control. */}
       <span className="sr-only">Original post: </span>
       {inner}
     </Link>
   ) : (
-    <div className="rounded-media border border-card-edge bg-paper px-3.5 py-3" data-testid="reaction-original">
+    <div className={box.replace('block ', '')} data-testid="reaction-original" data-framed={framed || undefined}>
       {inner}
     </div>
   )
@@ -176,8 +182,12 @@ export function TakeOriginalHero({ original }: { original: ReactionOriginal }) {
   )
 }
 
-/** Under a post: for a take, the original it reacts to and who made it; for any post, how many takes it has. */
-export function PostReactionLines({ post }: { post: Post }) {
+/**
+ * Under a post: for a take, the original it reacts to and who made it; for any post, how many takes it has.
+ * `headerShown`: the card already shows the reaction's identity line at its top (reaction_identity), so it isn't
+ * repeated here.
+ */
+export function PostReactionLines({ post, headerShown = false }: { post: Post; headerShown?: boolean }) {
   const info = usePostReaction(post.id)
   // SP-PRODUCT-004 3.3: a take with pieces plays as one video, with the original inside it.
   const pieces = useTakePieces(post.id, Boolean(info?.reaction))
@@ -186,15 +196,18 @@ export function PostReactionLines({ post }: { post: Post }) {
   const recorded = takeV2 && pieces !== null && isRecordedReaction(pieces)
   // A written reaction shown at a moment of a video plays in the same synced player (the original, the words over it).
   const written = takeV2 && pieces !== null && isWrittenAtMoment(pieces) && (info?.reaction?.original == null || info.reaction.original.media?.kind === 'video')
-  // SP-PRODUCT-005B (reaction_identity): "[mark] Rosa reacted to Grace" and a "Reaction" label replace the attribution line.
+  // SP-PRODUCT-005B (reaction_identity): "[mark] Rosa reacted to Grace" and a "Reaction" label replace the attribution
+  // line; 005B2: the original (or the synced player) sits in the signature frame, the same for every kind of reaction.
   const identity = useReactionIdentityOn()
   if (!info) return null
   const r = info.reaction
+  const frame = (node: ReactNode) => (identity ? <ReactionSignatureFrame>{node}</ReactionSignatureFrame> : node)
+  const creditName = r ? (r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator') : ''
   return (
     <>
       {r && (
         <div className="mt-2.5 grid gap-1.5" data-testid="reaction-embed" data-state={r.state}>
-          {identity && <ReactionIdentityLine post={post} reaction={r} />}
+          {identity && !headerShown && <ReactionHeaderLine post={post} reaction={r} />}
           {/* SP-PRODUCT-003 Package D: a shared comment, quoted above the post it was written on. */}
           <TakeCommentLine postId={post.id} />
           {!identity && r.originalCreator && (
@@ -202,30 +215,30 @@ export function PostReactionLines({ post }: { post: Post }) {
               <MessageSquareQuote className="size-4" aria-hidden="true" /> A reaction to a post by <MemberLink member={r.originalCreator} />
             </p>
           )}
-          {recorded && pieces ? (
-            <RecordedReaction
-              takeId={post.id}
-              original={r.original}
-              pieces={pieces}
-              creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
-              reactorName={post.author.displayName}
-            />
-          ) : written && pieces ? (
-            <WrittenReaction
-              original={r.original}
-              text={pieces[0].text ?? ''}
-              atMs={pieces[0].atMs ?? 0}
-              creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
-              reactorName={post.author.displayName}
-            />
-          ) : pieces && pieces.length > 0 ? (
-            <SequencedTake takeId={post.id} original={r.original} pieces={pieces} creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'} />
-          ) : r.original ? (
-            <OriginalCard original={r.original} />
-          ) : (
-            <p className="rounded-media border border-dashed border-card-edge px-3.5 py-3 text-meta text-sp-muted" data-testid="reaction-original-gone">
-              {r.state === 'removed' ? 'The original post is no longer available.' : "The original post isn't available."}
-            </p>
+          {frame(
+            recorded && pieces ? (
+              <RecordedReaction takeId={post.id} original={r.original} pieces={pieces} creditName={creditName} reactorName={post.author.displayName} identity={identity} />
+            ) : written && pieces ? (
+              <WrittenReaction
+                original={r.original}
+                text={pieces[0].text ?? ''}
+                atMs={pieces[0].atMs ?? 0}
+                creditName={creditName}
+                reactorName={post.author.displayName}
+                identity={identity}
+              />
+            ) : pieces && pieces.length > 0 ? (
+              <SequencedTake takeId={post.id} original={r.original} pieces={pieces} creditName={creditName} framed={identity} />
+            ) : r.original ? (
+              <OriginalCard original={r.original} framed={identity} />
+            ) : (
+              <p
+                className={clsx('px-3.5 py-3 text-meta text-sp-muted', identity ? 'rounded-xl' : 'rounded-media border border-dashed border-card-edge')}
+                data-testid="reaction-original-gone"
+              >
+                {r.state === 'removed' ? 'The original post is no longer available.' : "The original post isn't available."}
+              </p>
+            ),
           )}
         </div>
       )}

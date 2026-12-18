@@ -76,11 +76,14 @@ export function SequencedTake({
   original,
   pieces,
   creditName,
+  framed = false,
 }: {
   takeId: string
   original: ReactionOriginal | null
   pieces: TakePiece[]
   creditName: string
+  /** SP-PRODUCT-005B2 (reaction_identity): inside the reaction's signature frame, so no edge of its own. */
+  framed?: boolean
 }) {
   const api = useAppApi()
   const [open, setOpen] = useState(false)
@@ -102,7 +105,10 @@ export function SequencedTake({
 
   if (!open) {
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-media border border-card-edge bg-paper px-3.5 py-3" data-testid="sequenced-take">
+      <div
+        className={clsx('flex flex-wrap items-center gap-2', framed ? 'rounded-xl px-2.5 py-2' : 'rounded-media border border-card-edge bg-paper px-3.5 py-3')}
+        data-testid="sequenced-take"
+      >
         <Clapperboard className="size-5 text-brand-700" aria-hidden="true" />
         <p className="min-w-0 flex-1 text-meta text-sp-ink">
           A reaction in {pieces.length} {pieces.length === 1 ? 'part' : 'parts'} with the original by <span className="font-semibold">{creditName}</span>
@@ -115,7 +121,11 @@ export function SequencedTake({
   }
   // Wait for the clips' links (or the answer that there are none) before starting, so it plays through.
   if (needsClips && clips === null) {
-    return <p className="rounded-media border border-card-edge bg-paper px-3.5 py-3 text-meta text-sp-muted" data-testid="sequenced-take">Loading the reaction…</p>
+    return (
+      <p className={clsx('text-meta text-sp-muted', framed ? 'rounded-xl px-2.5 py-2' : 'rounded-media border border-card-edge bg-paper px-3.5 py-3')} data-testid="sequenced-take">
+        Loading the reaction…
+      </p>
+    )
   }
   const playerOriginal: PlayerOriginal =
     original?.media?.kind === 'video'

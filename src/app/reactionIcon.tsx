@@ -6,7 +6,7 @@ import type { MemberSummary, Post, PostMedia, PostReaction } from './api'
 import { useMaybeMyProfile } from './AppApiContext'
 import { useFeaturesState } from './onboarding'
 import { MemberLink } from './components'
-import { originalNoun, reactionWays, useOpenReaction } from './reactionChooser'
+import { firstName, originalNoun, reactionWays, useOpenReaction } from './reactionChooser'
 import { takePath } from './reactions'
 import { useVideoStatus } from './video'
 
@@ -16,12 +16,24 @@ import { useVideoStatus } from './video'
  * says who reacted to whom, and a reaction's profile tile carries the mark. Off (or before the switch is known), none
  * of this renders and the app is exactly as before.
  *
- * Nothing here says anything about points or earnings: the 50/50 split badge is held for a founder rewards decision.
+ * SP-PRODUCT-005B2 (same switch): a reaction is recognisable without opening it. The colours say who is who everywhere
+ * a reaction shows: seafoam is the original and its creator, cobalt is the reaction and its author (the two frames of
+ * the mark). The identity line heads the card, the original sits in the signature frame (a fine seafoam-to-cobalt
+ * edge), and the players label both pictures in those colours.
+ *
+ * Points: the 50/50 split badge and the split explanation at publishing follow the ACTIVE engine. Only while live_points
+ * is on (creator-side earning) do they mention a split; under today's engine creators and reaction authors earn
+ * nothing from a reaction, so nothing here implies one.
  */
 
 /** The switch as the app reads it (off while loading and before the migration). */
 export function useReactionIdentityOn(): boolean {
   return useFeaturesState()?.reactionIdentity === true
+}
+
+/** SP-PRODUCT-005I (live_points): creator-side earning is live (off while loading, before the migration, and today). */
+export function useLivePointsOn(): boolean {
+  return useFeaturesState()?.livePoints === true
 }
 
 /**
@@ -161,31 +173,104 @@ export function resetReactionTipForTests() {
 }
 
 /**
- * The identity line every reaction carries, above its player or the original: "[mark] Rosa reacted to Grace", both
- * names linking to their profiles, and a compact "Reaction" label. When the original is gone the original creator is
- * still named (the server keeps them while they are visible); when even they can't be shown, "reacted to a post".
+ * The identity line every reaction carries, at the top of its card: "[mark] Rosa reacted to Grace", both names linking
+ * to their profiles, and a compact cobalt "Reaction" label. When the original is gone the original creator is still
+ * named (the server keeps them while they are visible); when even they can't be shown, "reacted to a post".
  */
 export function ReactionIdentityLine({
   post,
   reaction,
   splitBadge,
+  className,
 }: {
   post: Post
   reaction: PostReaction
-  /** Held: the 50/50 reward split badge would sit here, pending the founder's rewards decision. Nothing passes it today. */
+  /** The 50/50 split badge (ReactionSplitBadge), only while live_points is on. */
   splitBadge?: ReactNode
+  className?: string
 }) {
   const original: MemberSummary | null = reaction.originalCreator ?? reaction.original?.author ?? null
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-meta leading-snug text-sp-muted" data-testid="reaction-identity">
+    <p className={clsx('flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-meta leading-snug text-sp-muted', className)} data-testid="reaction-identity">
       <SplitpostReactionIcon className="size-4" />
       <span className="min-w-0">
         <MemberLink member={post.author} /> reacted to {original ? <MemberLink member={original} /> : 'a post'}
       </span>
-      <span className="rounded-full bg-chip-bg px-2 py-px text-caption font-bold text-accent-2-text" data-testid="reaction-label">
+      <span className="rounded-full bg-nav-active-bg px-2 py-px text-caption font-bold text-nav-active-fg" data-testid="reaction-label">
         Reaction
       </span>
       {splitBadge}
+    </p>
+  )
+}
+
+/**
+ * The subtle 50/50 Split indicator (live_points only): a two-tone dot (seafoam original, cobalt reaction) and "50/50",
+ * named in full for screen readers. Only while the original is live: once it is gone the split no longer applies
+ * (a voluntary deletion sends the creator share to the reaction author).
+ */
+export function ReactionSplitBadge({ reactor, original }: { reactor: string; original: string }) {
+  const full = `Split 50/50: eligible creator points from this reaction are shared between ${reactor} and ${original}`
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full border border-border px-1.5 py-px text-caption font-semibold tabular-nums text-text-secondary"
+      title={full}
+      data-testid="reaction-split-badge"
+    >
+      <span aria-hidden="true" className="size-2 rounded-full bg-[linear-gradient(90deg,var(--color-accent-2)_50%,var(--color-accent-fill)_50%)]" />
+      <span aria-hidden="true">50/50</span>
+      <span className="sr-only">{full}</span>
+    </span>
+  )
+}
+
+/** The identity line with the split badge where it applies (live_points on and the original live). */
+export function ReactionHeaderLine({ post, reaction, className }: { post: Post; reaction: PostReaction; className?: string }) {
+  const live = useLivePointsOn()
+  const original = reaction.originalCreator ?? reaction.original?.author ?? null
+  const badge = live && reaction.state === 'available' && original ? <ReactionSplitBadge reactor={post.author.displayName} original={original.displayName} /> : undefined
+  return <ReactionIdentityLine post={post} reaction={reaction} splitBadge={badge} className={className} />
+}
+
+/**
+ * The signature frame a reaction's original (or its synced player) sits in: a fine seafoam-to-cobalt edge, the two
+ * colours of the mark, the same for video, written, photo and sequenced reactions.
+ */
+export function ReactionSignatureFrame({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className="rounded-[calc(var(--radius-media)+2px)] bg-[linear-gradient(135deg,var(--color-accent-2),var(--color-accent-fill))] p-[2px]"
+      data-testid="reaction-signature-frame"
+    >
+      <div className="grid gap-1 rounded-media bg-surface-card p-1.5">{children}</div>
+    </div>
+  )
+}
+
+export const POINTS_NOTE_PILOT = "During the pilot, reactions don't earn creator points. Viewers earn Connection Points for qualified views of their Clique creators' new posts."
+export const pointsNoteLive = (originalName: string) => {
+  const name = firstName(originalName)
+  return `Future eligible creator points from this reaction are shared 50/50 between you and ${name}, or 100% to you if the original or ${name}'s account is voluntarily deleted.`
+}
+
+/**
+ * Before publishing a reaction: how eligible creator points are shared, in one or two short lines, as the ACTIVE engine
+ * has it. live_points on: 50/50 with the original creator (all of it to the reaction author once the original or its
+ * creator's account is voluntarily deleted). Off (today): reactions earn no creator points; viewers earn for qualified
+ * views of their Clique creators' new posts. Only with reaction_identity on.
+ */
+export function ReactionPointsNote({ originalName, id, className }: { originalName: string; id?: string; className?: string }) {
+  const f = useFeaturesState()
+  if (f?.reactionIdentity !== true) return null
+  const live = f.livePoints === true
+  return (
+    <p id={id} className={clsx('flex items-start gap-2 text-caption leading-snug text-text-secondary', className)} data-testid="reaction-points-note" data-engine={live ? 'live_points' : 'pilot'}>
+      {live ? (
+        <span aria-hidden="true" className="mt-[3px] size-2.5 shrink-0 rounded-full bg-[linear-gradient(90deg,var(--color-accent-2)_50%,var(--color-accent-fill)_50%)]" />
+      ) : (
+        <SplitpostReactionIcon className="mt-px size-4" />
+      )}
+      <span>{live ? pointsNoteLive(originalName) : POINTS_NOTE_PILOT}</span>
     </p>
   )
 }

@@ -20,6 +20,7 @@ import { useKeyboardInset } from './media'
 import { useDesignV2On } from './designV2'
 import { useMentionField } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
+import { ReactionPointsNote, useReactionIdentityOn } from './reactionIcon'
 
 /**
  * SP-PRODUCT-004B (take_v2): the reaction screens behind the chooser. Record (camera, then the preview), Upload (the
@@ -278,6 +279,8 @@ function RecordPreview({
 }) {
   const pub = usePublisher(original)
   const titleId = useId()
+  const noteId = useId()
+  const identity = useReactionIdentityOn()
   const heading = useRef<HTMLHeadingElement>(null)
   // A full-screen dialog: focus starts on its heading (the camera's Done that opened it is gone).
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
@@ -337,6 +340,7 @@ function RecordPreview({
           label={`Your reaction to ${original.author.displayName}'s ${originalNoun(original.media)}`}
           corner={corner}
           fill
+          identity={identity}
         />
       ) : (
         <>
@@ -351,8 +355,10 @@ function RecordPreview({
       )}
       <div className="grid shrink-0 gap-2.5">
       <Caption value={caption} onChange={setCaption} required={required} rows={1} />
+      {/* SP-PRODUCT-005B2: how eligible creator points are shared, as the active engine has it (reaction_identity). */}
+      <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
       <Progress phase={pub.phase} />
-      <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
+      <button type="button" onClick={share} disabled={!ready} className={shareClass} aria-describedby={identity ? noteId : undefined} data-testid="reaction-share">
         Share reaction
       </button>
       <div className="grid grid-cols-2 gap-2">
@@ -430,6 +436,8 @@ export function UploadReaction({
   const pub = usePublisher(original)
   const input = useRef<HTMLInputElement>(null)
   const sliderId = useId()
+  const noteId = useId()
+  const identity = useReactionIdentityOn()
   const [chosen, setChosen] = useState<{ file: File; url: string; durationMs: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [startAt, setStartAt] = useState(0)
@@ -504,6 +512,7 @@ export function UploadReaction({
               original={playerOriginal}
               creditName={original.author.displayName}
               label={`Your reaction to ${original.author.displayName}'s video`}
+              identity={identity}
             />
           ) : (
             <>
@@ -535,8 +544,9 @@ export function UploadReaction({
             </div>
           )}
           <Caption value={caption} onChange={setCaption} required={required} />
+          <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
           <Progress phase={pub.phase} />
-          <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
+          <button type="button" onClick={share} disabled={!ready} className={shareClass} aria-describedby={identity ? noteId : undefined} data-testid="reaction-share">
             Share reaction
           </button>
           <button type="button" onClick={() => input.current?.click()} disabled={pub.busy} className={clsx(buttonClass('ghost', 'lg'), 'min-h-12 w-full')} data-testid="reaction-upload-again">
@@ -568,6 +578,8 @@ export function WriteReaction({
   const pub = usePublisher(original)
   const textId = useId()
   const atId = useId()
+  const noteId = useId()
+  const identity = useReactionIdentityOn()
   const [text, setText] = useState('')
   const [showAt, setShowAt] = useState<number | null>(null)
   // SP-PRODUCT-005 B3: a written reaction's words are its text, so @ offers people as in the composer.
@@ -663,6 +675,7 @@ export function WriteReaction({
           )}
         </div>
       )}
+      <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
       <Progress phase={pub.phase} />
       {/* Share reaction stays in reach: above the app's floating bar on phones (as Create's toolbar), at the bottom on
           wider screens, and just above the on-screen keyboard while typing. Fields scroll clear of it (CLEAR_OF_SHARE). */}
@@ -671,7 +684,7 @@ export function WriteReaction({
         style={keyboard > 0 ? { bottom: keyboard } : undefined}
         data-testid="reaction-write-bar"
       >
-        <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
+        <button type="button" onClick={share} disabled={!ready} className={shareClass} aria-describedby={identity ? noteId : undefined} data-testid="reaction-share">
           Share reaction
         </button>
       </div>

@@ -31,7 +31,7 @@ import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
 import { ReactToThis } from './reactionChooser'
-import { ReactionIconButton, ReactionIconTip, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
+import { ReactionHeaderLine, ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { useDesignV2On } from './designV2'
 import { formatTextPost } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
@@ -456,6 +456,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   )
   // With the switch on the row is 44px tall from the start (no shift when the icon arrives), and Save gets a 44px target.
   const actionRowClass = identityOn && identityRowClass
+  // SP-PRODUCT-005B2: a reaction says so at the top of its card ("[mark] Rosa reacted to Grace"), before its byline,
+  // so it is recognised without opening it; PostReactionLines then doesn't repeat it.
+  const reactionHeader = identityOn && reaction?.reaction ? <ReactionHeaderLine post={post} reaction={reaction.reaction} className="mb-2.5" /> : null
 
   if (editorial) {
     const f = formatTextPost(body)
@@ -478,6 +481,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         )}
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
           {repostLine}
+          {reactionHeader}
           {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
           <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
             <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'none'} />
@@ -547,7 +551,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           </footer>
           {reactAction}
           <LoyaltyCardLine post={post} />
-          <PostReactionLines post={post} />
+          <PostReactionLines post={post} headerShown={reactionHeader !== null} />
           {error !== null && (
             <div className="mt-2">
               <ErrorNote error={error} />
@@ -570,6 +574,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           ) : (
             <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
           ))}
+        {reactionHeader}
         {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
         <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
@@ -679,7 +684,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
         <LoyaltyCardLine post={post} />
         {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
-        <PostReactionLines post={post} />
+        <PostReactionLines post={post} headerShown={reactionHeader !== null} />
         {/* SP-PRODUCT-004: the confirmation opens in view (sheet or centred dialog), however long the post. */}
         <ConfirmSheet
           open={confirming}
@@ -801,6 +806,15 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
   const tags = usePostTopics(post.id, true)
   const kind = post.media?.kind
   const first = tags[0]?.label
+  // SP-PRODUCT-005B2 (reaction_identity): a reaction's preview carries the Splitpost reaction mark, as its profile tile
+  // does, and the card's name says it is a reaction.
+  const identity = useReactionIdentityOn()
+  const isReaction = Boolean(usePostReaction(post.id, identity)?.reaction)
+  const mark = isReaction && (
+    <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-surface-card/90 shadow-sm" aria-hidden="true" data-testid="preview-reaction-mark">
+      <SplitpostReactionIcon className="size-[18px]" />
+    </span>
+  )
   return (
     <article
       aria-label={`Post by ${post.author.displayName}`}
@@ -813,6 +827,7 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
           <div className="absolute bottom-2 left-2">
             <PostViewsButton post={post} placement="preview" />
           </div>
+          {mark}
         </div>
       ) : (
         <div className="relative h-[200px] overflow-hidden bg-paper px-3.5 pb-11 pt-3.5" data-testid="preview-media">
@@ -820,6 +835,7 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
           <div className="absolute bottom-2 left-2">
             <PostViewsButton post={post} placement="preview-text" />
           </div>
+          {mark}
         </div>
       )}
       {/* FA-02 (founder acceptance, Dec 10): every preview the same size, text, photo or video, with or without a caption
@@ -840,7 +856,7 @@ function PostPreview({ post, linkState }: { post: Post; linkState?: unknown }) {
       <Link
         to={`/app/post/${post.id}`}
         state={linkState}
-        aria-label={`Open post by ${post.author.displayName}`}
+        aria-label={isReaction ? `Open reaction by ${post.author.displayName}` : `Open post by ${post.author.displayName}`}
         className="absolute inset-0 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
         data-testid="post-preview-link"
       />
