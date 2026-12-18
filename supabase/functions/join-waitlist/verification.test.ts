@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join as joinPath } from 'node:path'
 import {
-  PRODUCTION_VERIFICATION_EMAILS_APPROVED,
   makeAfterJoin,
   verificationEmailProblem,
   verificationEmailsAllowed,
@@ -107,15 +106,17 @@ describe('verification emails on Staging only (SP-PRODUCT-005A A17)', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it('the waitlist project (Production) sends nothing without the founder approval, even with a key and an origin, and issues no token', async () => {
-    expect(PRODUCTION_VERIFICATION_EMAILS_APPROVED).toBe(false)
+  it('the waitlist project (Production) behaves exactly as before: it sends with a key and an allowed origin, and without either issues no token and sends nothing', async () => {
     const { afterJoin, issue, send } = stub({ project: 'waitlist' })
-    expect(await afterJoin('maya@example.com')).toBe('skipped')
-    expect(issue).not.toHaveBeenCalled()
-    expect(send).not.toHaveBeenCalled()
-    // The approval is the only thing that would change it (a reviewed pull request, not done here).
-    const approved = stub({ project: 'waitlist', productionApproved: true })
-    expect(await approved.afterJoin('maya@example.com')).toBe('sent')
+    expect(await afterJoin('maya@example.com')).toBe('sent')
+    expect(issue).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledTimes(1)
+    for (const over of [{ resendKey: '' }, { verifyOrigin: null }] as Array<Partial<AfterJoinDeps>>) {
+      const none = stub({ project: 'waitlist', ...over })
+      expect(await none.afterJoin('maya@example.com')).toBe('skipped')
+      expect(none.issue).not.toHaveBeenCalled()
+      expect(none.send).not.toHaveBeenCalled()
+    }
   })
 
   it('any other project, a missing key or origin, or no token sends nothing', async () => {
@@ -137,9 +138,10 @@ describe('verification emails on Staging only (SP-PRODUCT-005A A17)', () => {
 
   it('names why nothing is sent, for the function log, never a secret', () => {
     expect(verificationEmailsAllowed('staging')).toBe(true)
-    expect(verificationEmailsAllowed('waitlist')).toBe(false)
-    expect(verificationEmailsAllowed(null, true)).toBe(false)
-    expect(verificationEmailProblem('waitlist', true, STAGING_ORIGIN)).toMatch(/not approved on the waitlist project/)
+    expect(verificationEmailsAllowed('waitlist')).toBe(true)
+    expect(verificationEmailsAllowed(null)).toBe(false)
+    expect(verificationEmailProblem(null, true, STAGING_ORIGIN)).toMatch(/not a waitlist project/)
+    expect(verificationEmailProblem('waitlist', true, STAGING_ORIGIN)).toBeNull()
     expect(verificationEmailProblem('staging', false, STAGING_ORIGIN)).toMatch(/RESEND_API_KEY is not set/)
     expect(verificationEmailProblem('staging', true, null)).toMatch(/WAITLIST_VERIFY_ORIGIN/)
     expect(verificationEmailProblem('staging', true, STAGING_ORIGIN)).toBeNull()

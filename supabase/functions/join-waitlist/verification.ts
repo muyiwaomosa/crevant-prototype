@@ -39,33 +39,24 @@ ${f.html}
 }
 
 // ---------------------------------------------------------------------------
-// SP-PRODUCT-005A A17: verification emails are tested on Staging only.
+// SP-PRODUCT-005A A17: verification emails can be tested on Staging; the waitlist project (Production) keeps its
+// existing BL-009 behaviour unchanged (founder decision, Dec 18, 2026: "Keep Production as today").
 //
-// The email goes out only when every one of these holds: the function runs on staging or local Supabase (the waitlist
-// project, which is Production, needs the separate founder approval below), a usable sending key (RESEND_API_KEY) and
-// an allowed https verification origin (WAITLIST_VERIFY_ORIGIN) are set, the database login works, and the database
-// issued a token (the address is on the list and unverified). Otherwise nothing is sent and the visitor gets the same
-// answer.
-
-/**
- * The founder's approval for verification emails on the waitlist project (Production). It changes only by a reviewed
- * pull request, after the privacy notice that describes the email is approved and published; until then the waitlist
- * project sends no verification email even with a key set. (Staging and local Supabase need no approval.)
- */
-export const PRODUCTION_VERIFICATION_EMAILS_APPROVED: boolean = false
+// The email goes out only when every one of these holds: the function runs on a waitlist project (staging, local
+// Supabase or the waitlist project), a usable sending key (RESEND_API_KEY) and an allowed https verification origin
+// (WAITLIST_VERIFY_ORIGIN) are set, the database login works, and the database issued a token (the address is on the
+// list and unverified). Otherwise nothing is sent, no token is issued, and the visitor gets the same answer.
 
 export type WaitlistProject = 'staging' | 'local' | 'waitlist' | null
 
 /** Whether this project may send verification emails at all. */
-export function verificationEmailsAllowed(project: WaitlistProject, productionApproved: boolean = PRODUCTION_VERIFICATION_EMAILS_APPROVED): boolean {
-  return project === 'staging' || project === 'local' || (project === 'waitlist' && productionApproved === true)
+export function verificationEmailsAllowed(project: WaitlistProject): boolean {
+  return project === 'staging' || project === 'local' || project === 'waitlist'
 }
 
 /** Why no verification email can be sent here, for the function's log (fixed text, never a secret), or null. */
-export function verificationEmailProblem(project: WaitlistProject, keySet: boolean, verifyOrigin: string | null, productionApproved: boolean = PRODUCTION_VERIFICATION_EMAILS_APPROVED): string | null {
-  if (!verificationEmailsAllowed(project, productionApproved)) {
-    return project === 'waitlist' ? 'verification emails are not approved on the waitlist project (Production); none is sent' : 'not a waitlist project; no verification email is sent'
-  }
+export function verificationEmailProblem(project: WaitlistProject, keySet: boolean, verifyOrigin: string | null): string | null {
+  if (!verificationEmailsAllowed(project)) return 'not a waitlist project; no verification email is sent'
   if (!keySet) return 'RESEND_API_KEY is not set; no verification email is sent and entries stay unverified'
   if (!verifyOrigin) return 'WAITLIST_VERIFY_ORIGIN is not an https origin in WAITLIST_ALLOWED_ORIGINS; no verification email is sent'
   return null
@@ -73,7 +64,6 @@ export function verificationEmailProblem(project: WaitlistProject, keySet: boole
 
 export interface AfterJoinDeps {
   project: WaitlistProject
-  productionApproved?: boolean
   verifyOrigin: string | null
   resendKey: string
   /** The database's single-use 48-hour token for this address, or null (not on the list, already verified). */
@@ -81,10 +71,10 @@ export interface AfterJoinDeps {
   send(mail: Mail, key: string): Promise<SendResult>
 }
 
-/** join-waitlist's step after an accepted submission (BL-009), behind the A17 gate. Throws only when the provider refused. */
+/** join-waitlist's step after an accepted submission (BL-009), behind the project, key and origin checks. Throws only when the provider refused. */
 export function makeAfterJoin(d: AfterJoinDeps): (email: string) => Promise<'sent' | 'skipped'> {
   return async (email) => {
-    if (!verificationEmailsAllowed(d.project, d.productionApproved ?? PRODUCTION_VERIFICATION_EMAILS_APPROVED) || !d.verifyOrigin || !d.resendKey) return 'skipped'
+    if (!verificationEmailsAllowed(d.project) || !d.verifyOrigin || !d.resendKey) return 'skipped'
     const token = await d.issue(email)
     if (!token) return 'skipped'
     const sent = await d.send(verificationMail(email, d.verifyOrigin, token), d.resendKey)

@@ -33,11 +33,9 @@
 //                               mail.splitpost.ca. Optional: without it (or
 //                               without WAITLIST_VERIFY_ORIGIN) no verification
 //                               email is sent and entries stay unverified.
-//                               SP-PRODUCT-005A A17: used on staging and local
-//                               Supabase only; on the waitlist project
-//                               (Production) no verification email is sent
-//                               until PRODUCTION_VERIFICATION_EMAILS_APPROVED
-//                               (verification.ts) is set by a reviewed PR.
+//                               SP-PRODUCT-005A A17: the same on every waitlist
+//                               project (staging, local, the waitlist project);
+//                               Production behaviour is unchanged.
 //   WAITLIST_VERIFY_ORIGIN      BL-009: the site the verification link opens,
 //                               e.g. https://www.splitpost.ca. Must be one of
 //                               WAITLIST_ALLOWED_ORIGINS.
@@ -106,9 +104,8 @@ const enabled =
   env('WAITLIST_RATE_SALT').length >= 32 &&
   env('TURNSTILE_SECRET_KEY') !== ''
 
-// BL-009: verification emails, only with a key and an allowed https origin. SP-PRODUCT-005A A17: and only on staging
-// or local Supabase; the waitlist project (Production) needs PRODUCTION_VERIFICATION_EMAILS_APPROVED (verification.ts),
-// a separate founder approval by reviewed pull request.
+// BL-009: verification emails, only with a key and an allowed https origin, on a waitlist project. SP-PRODUCT-005A
+// A17 moved this into a tested gate (verification.ts) without changing what the waitlist project (Production) does.
 const project = waitlistProjectRole(Deno.env.get('SUPABASE_URL') ?? '')
 const verifyOrigin = verifyOriginFor(env('WAITLIST_VERIFY_ORIGIN'), list('WAITLIST_ALLOWED_ORIGINS'))
 const resendKey = env('RESEND_API_KEY')

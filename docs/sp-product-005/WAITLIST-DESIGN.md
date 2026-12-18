@@ -174,13 +174,13 @@ exists; restores `svc_waitlist_bridge_pending` exactly).
 
 ## 10. Verification emails on Staging only (A17)
 
-`join-waitlist` now sends the verification email only when the project is **staging** (or a local stack) and both
-`RESEND_API_KEY` and `WAITLIST_VERIFY_ORIGIN` are set. On the waitlist Production project it sends nothing until
-`PRODUCTION_VERIFICATION_EMAILS_APPROVED` in `supabase/functions/join-waitlist/verification.ts` is changed to
-`true` in a reviewed pull request with the founder's approval (`docs/WAITLIST-PRODUCTION-READINESS.md`). If the
-key or origin is set where sending is not allowed, the function logs a configuration problem and still answers
-`ok`. No verification token is issued unless the email may be sent. Tests use a stubbed sender; nothing in the
-tests reaches Resend.
+`join-waitlist` sends the verification email on a waitlist project (staging, a local stack, or the waitlist
+Production project) only when both `RESEND_API_KEY` and `WAITLIST_VERIFY_ORIGIN` are set. The waitlist Production
+project keeps exactly its existing BL-009 behaviour (founder decision, Dec 18, 2026: "Keep Production as today"); A17
+only moved the rule into a tested gate (`supabase/functions/join-waitlist/verification.ts`) and made it usable on
+Staging. If the key or origin is set but unusable, the function logs a configuration problem and still answers `ok`.
+No verification token is issued unless the email may be sent. Tests use a stubbed sender; nothing in the tests
+reaches Resend.
 
 Founder steps to try it on Staging (from your own machine; nothing here was deployed or sent):
 
