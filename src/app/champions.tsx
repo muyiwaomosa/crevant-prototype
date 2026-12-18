@@ -468,14 +468,18 @@ function HowRankings({ periods = false }: { periods?: boolean }) {
  * quiet link to the board. Only while community_champions is on; nothing at all otherwise. Never cached.
  */
 export function ChampionsAlongside() {
-  const on = useChampionsOn()
+  const api = useAppApi()
+  // Read the switches once, here, and hand them down: a second read in the card starts out unknown, which would fetch
+  // (and briefly show) the old board before switching to the period board.
+  const f = useFeaturesState()
+  const on = f?.communityChampions === true && typeof api.champions === 'function'
+  const periods = f?.championsPeriods === true
   if (!on) return null
-  return <AlongsideCard />
+  return <AlongsideCard periods={periods} />
 }
 
-function AlongsideCard() {
+function AlongsideCard({ periods }: { periods: boolean }) {
   const api = useAppApi()
-  const periods = useFeaturesState()?.championsPeriods === true
   const { data } = useLoad<PeriodBoardAnswer | null>(
     async () => {
       if (periods) return readPeriodBoard(api, 'week')
