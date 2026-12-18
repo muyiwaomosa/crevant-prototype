@@ -63,6 +63,8 @@ Deno.serve(async (req: Request) => {
       withdrawals: (since) => one(sql!`select waitlist_api.handoff_withdrawals(${since}::timestamptz) as result`),
       forget: (ids) => one(sql!`select waitlist_api.handoff_forget(${ids}::uuid[]) as result`),
       forgetEmail: (email) => one(sql!`select waitlist_api.handoff_forget_email(${email}) as result`),
+      details: (ids) => one(sql!`select waitlist_api.handoff_application_details(${ids}::uuid[]) as result`),
+      summary: () => one(sql!`select waitlist_api.handoff_recruitment_summary() as result`),
     },
   )
   // The status and a fixed note only: never an address, id list or key.
