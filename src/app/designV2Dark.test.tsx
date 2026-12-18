@@ -242,3 +242,33 @@ describe('Theme choice', () => {
     expect(root()).toBeNull()
   })
 })
+
+describe('SP-PRODUCT-005B reaction tokens (Signature Split Card, badges and the "reacted to" pill)', () => {
+  // Light: the tints live in index.css; text and the cobalt fill come from design_v2 (designV2.css) where it sets them.
+  const light = (t: string) => {
+    try {
+      return resolve(lightBlock, t)
+    } catch {
+      return resolve(indexCss, t)
+    }
+  }
+  it('text on both tints, the badges and the pill read at AA (4.5:1) in light and dark', () => {
+    for (const [mode, get] of [['light', light], ['dark', token]] as const) {
+      for (const ground of ['reaction-tint', 'original-tint']) {
+        expect(contrast(get('text-primary'), get(ground)), `${mode} text-primary on ${ground}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(get('text-secondary'), get(ground)), `${mode} text-secondary on ${ground}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contrast(get('on-original-badge'), get('original-badge')), `${mode} ORIGINAL badge`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('on-reaction-pill'), get('reaction-pill')), `${mode} reacted to pill`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('on-accent'), get('accent-fill')), `${mode} REACTION badge`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('the two tints are soft (light: near white; dark: near the card) and distinct from each other', () => {
+    for (const t of ['reaction-tint', 'original-tint']) {
+      expect(luminance(light(t)), `light ${t}`).toBeGreaterThan(0.7)
+      expect(luminance(token(t)), `dark ${t}`).toBeLessThan(0.05)
+    }
+    expect(light('reaction-tint')).not.toBe(light('original-tint'))
+    expect(token('reaction-tint')).not.toBe(token('original-tint'))
+  })
+})

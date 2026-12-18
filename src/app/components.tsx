@@ -31,7 +31,8 @@ import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
 import { ReactToThis } from './reactionChooser'
-import { ReactionHeaderLine, ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
+import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
+import { ReactionPostView } from './reactionCard'
 import { useDesignV2On } from './designV2'
 import { formatTextPost } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
@@ -443,7 +444,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // on text, photo and video posts, on those terms. Since Dec 17 it is the only way in: the repost menu is gone.
   // 004B: with take_v2 on, the same pill opens the reaction chooser; off, it is the link to today's reaction screen.
   // SP-PRODUCT-005B (reaction_identity): with the switch on, the pill gives way to the Splitpost reaction icon in the
-  // action row (at its right end, so nothing in the row moves when it arrives), with a one-time tip beneath the row.
+  // action row, with a one-time tip beneath the row. Approved reaction design (Dec 18): the row reads Like, Comment,
+  // React, Repost, Share, Save, spread evenly across the width; React keeps its cobalt and mint, the others stay neutral.
   const identityOn = useReactionIdentityOn()
   const markTipSeen = useMarkReactionTipSeen()
   const reactAction = identityOn ? (
@@ -452,13 +454,73 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     takeAllowed && <ReactToThis postId={post.id} authorName={post.author.displayName} media={post.media} className={clsx(reactToThisClass(), 'mb-1 mt-2')} />
   )
   const reactIcon = identityOn && takeAllowed && (
-    <ReactionIconButton postId={post.id} authorName={post.author.displayName} media={post.media} onUse={markTipSeen} className="ml-auto" />
+    <ReactionIconButton postId={post.id} authorName={post.author.displayName} media={post.media} onUse={markTipSeen} />
   )
-  // With the switch on the row is 44px tall from the start (no shift when the icon arrives), and Save gets a 44px target.
+  // With the switch on the row is 44px tall from the start (no shift when the icon arrives), and every control in it
+  // has a 44px target.
   const actionRowClass = identityOn && identityRowClass
-  // SP-PRODUCT-005B2: a reaction says so at the top of its card ("[mark] Rosa reacted to Grace"), before its byline,
-  // so it is recognised without opening it; PostReactionLines then doesn't repeat it.
-  const reactionHeader = identityOn && reaction?.reaction ? <ReactionHeaderLine post={post} reaction={reaction.reaction} className="mb-2.5" /> : null
+  // SP-PRODUCT-005B (approved reaction design): a reaction post is the Signature Split Card or the immersive
+  // presentation (reactionCard.tsx), so it is recognised at a glance; ordinary posts keep their neutral card.
+  const identityReaction = identityOn ? (reaction?.reaction ?? null) : null
+  const permalink = linkToPost ? (
+    <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+      <When iso={post.createdAt} />
+    </Link>
+  ) : (
+    <When iso={post.createdAt} />
+  )
+  const commentControl = linkToPost ? (
+    commentButton
+  ) : (
+    // The post's own page: the comments are below, so the count is a label, not a button.
+    <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
+      <MessageSquare className="size-5" aria-hidden="true" />
+      <span className="tabular-nums">{comments}</span>
+      <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
+    </span>
+  )
+
+  if (identityReaction) {
+    return (
+      <PostFrame flat={flat}>
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="reaction">
+          {repostLine}
+          {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+          <ReactionPostView
+            post={post}
+            reaction={identityReaction}
+            body={body}
+            editing={editing}
+            menu={menus('below')}
+            when={permalink}
+            views={layout ? <PostViewsButton post={post} placement="panel" /> : undefined}
+            inClique={post.authorInMyClique}
+          />
+          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+          {layout && <PostTags tags={tags} className="mt-2.5" />}
+          <LoyaltyCardLine post={post} />
+          {deleteSheet}
+          {/* One shared interaction row beneath the whole reaction. */}
+          <footer className={clsx('-mx-2 mt-2 flex items-center gap-0.5', actionRowClass)} data-testid="post-actions">
+            {likeButton}
+            {commentControl}
+            {reactIcon}
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
+            {!layout && <PostViewsButton post={post} />}
+          </footer>
+          {reactAction}
+          {error !== null && (
+            <div className="mt-2">
+              <ErrorNote error={error} />
+            </div>
+          )}
+          {linkToPost && commentsOpen && commentsView}
+        </article>
+      </PostFrame>
+    )
+  }
 
   if (editorial) {
     const f = formatTextPost(body)
@@ -481,7 +543,6 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         )}
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
           {repostLine}
-          {reactionHeader}
           {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
           <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
             <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'none'} />
@@ -544,14 +605,14 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           <footer className={clsx('-mx-2 mt-3 flex items-center gap-0.5', actionRowClass)} data-testid="post-actions">
             {likeButton}
             {commentButton}
+            {reactIcon}
             <RepostButton post={post} />
             <ShareAction post={post} />
             <SaveButton post={post} />
-            {reactIcon}
           </footer>
           {reactAction}
           <LoyaltyCardLine post={post} />
-          <PostReactionLines post={post} headerShown={reactionHeader !== null} />
+          <PostReactionLines post={post} />
           {error !== null && (
             <div className="mt-2">
               <ErrorNote error={error} />
@@ -574,7 +635,6 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           ) : (
             <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
           ))}
-        {reactionHeader}
         {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
         <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
@@ -684,7 +744,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
         <LoyaltyCardLine post={post} />
         {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
-        <PostReactionLines post={post} headerShown={reactionHeader !== null} />
+        <PostReactionLines post={post} />
         {/* SP-PRODUCT-004: the confirmation opens in view (sheet or centred dialog), however long the post. */}
         <ConfirmSheet
           open={confirming}
@@ -747,13 +807,13 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
             </span>
           )}
+          {/* SP-PRODUCT-005B: React, third (approved design), never on your own post nor where it isn't allowed. */}
+          {reactIcon}
           <RepostButton post={post} />
           <ShareAction post={post} />
           <SaveButton post={post} />
           {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
           {!layout && <PostViewsButton post={post} />}
-          {/* SP-PRODUCT-005B: React, never on your own post (where the eye sits at the right instead). */}
-          {reactIcon}
         </footer>
         {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
         {reactAction}
@@ -768,8 +828,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   )
 }
 
-/** SP-PRODUCT-005B: the action row with reaction_identity on: 44px tall, and Save (content.tsx) given a 44px target. */
-const identityRowClass = 'min-h-11 [&_[data-testid=save-button]]:min-h-11 [&_[data-testid=save-button]]:min-w-11'
+/**
+ * SP-PRODUCT-005B: the action row with reaction_identity on: 44px tall, its controls spread evenly across the width
+ * (Like, Comment, React, Repost, Share, Save), each with a 44px target (Save's is in content.tsx).
+ */
+const identityRowClass =
+  'min-h-11 justify-between [&_[data-testid=save-button]]:min-h-11 [&_[data-testid=save-button]]:min-w-11 [&>a]:min-h-11 [&>a]:min-w-11 [&>button]:min-h-11 [&>button]:min-w-11 [&>span]:min-h-11 [&>span]:min-w-11 [&_[data-testid=repost-action]]:min-h-11 [&_[data-testid=repost-action]]:min-w-11 [&_[data-testid=share-action]]:min-h-11 [&_[data-testid=share-action]]:min-w-11'
 
 /**
  * A post's frame: the card (no design_v2, or a post's own page), or with design_v2 in a list nothing but the page

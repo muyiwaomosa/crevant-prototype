@@ -2,10 +2,11 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeftRight, Maximize2, Minimize2, Move, Pause, Play, RotateCcw } from 'lucide-react'
-import type { ReactionOriginal, TakePiece, VideoLinks } from './api'
+import type { Post, ReactionOriginal, TakePiece, VideoLinks } from './api'
 import { useAppApi } from './AppApiContext'
 import { clock, originalAt, reactionTimeline, segmentAt, spokenTime, type Timeline } from './reactionTimeline'
 import { useVideoLinks } from './video'
+import { PhotoThumb } from './media'
 import { TEXT_SHOW_MS } from './takeSequence'
 
 /**
@@ -38,12 +39,33 @@ export const CORNER_NAME: Record<Corner, string> = { 'top-left': 'top left', 'to
  */
 const FRAME_MAX_H = 'max-h-[min(68dvh,calc(100dvh-240px-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]'
 
-/** 005B2: the focus ring on the player's own controls (reaction_identity). */
-const FOCUS = 'focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
+
+/**
+ * SP-PRODUCT-005B (approved reaction design, reaction_identity): the immersive presentation. The original fills the
+ * frame in its own shape (held between 3:4 and 16:9), the reaction floats in a picture-in-picture window with rounded
+ * corners and a thin white border, both carry translucent name labels ("Original · Mia", "Jordan"), and the one
+ * synchronized timeline (play and pause, scrubber, time, full screen) runs across the bottom of the picture on a
+ * translucent bar, with the window kept clear above it.
+ */
+const ON_MEDIA_FOCUS = 'focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
+const IMMERSIVE_CORNER: Record<Corner, string> = {
+  'top-left': 'left-3 top-3',
+  'top-right': 'right-3 top-3',
+  'bottom-left': 'bottom-16 left-3',
+  'bottom-right': 'bottom-16 right-3',
+}
+const IMMERSIVE_LABEL = 'truncate rounded-full bg-scrim py-1 text-caption font-semibold leading-none text-on-media backdrop-blur-sm'
+const IMMERSIVE_BAR = 'absolute inset-x-2 bottom-2 z-30 flex items-center gap-1 rounded-full bg-scrim px-1 text-on-media backdrop-blur-md'
+/** The original's shape for the frame, held between 3:4 and 16:9 (a missing size reads as 4:3). */
+export function immersiveAspect(width: number | null | undefined, height: number | null | undefined): number {
+  const r = width && height && width > 0 && height > 0 ? width / height : 4 / 3
+  return Math.min(16 / 9, Math.max(3 / 4, r))
+}
+const first = (name: string) => name.trim().split(/\s+/)[0] || name
 
 export type PlayerOriginal004B =
-  | { kind: 'video'; src: string | null; poster: string | null; durationMs: number }
-  | { kind: 'still'; node: ReactNode }
+  | { kind: 'video'; src: string | null; poster: string | null; durationMs: number; aspect?: number }
+  | { kind: 'still'; node: ReactNode; aspect?: number; bare?: boolean }
   | { kind: 'gone' }
 
 function play(el: HTMLMediaElement | null) {
@@ -316,8 +338,11 @@ export function ReactionPlayer({
   // centre Play button at every width from 360 (at 40% its top edge reached into Play at 360 px; the reaction journey
   // measures it at 360, 390, 430 and 1280).
   const MAIN = 'absolute inset-0'
-  const PIP_BOX = clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
-  const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden rounded-xl shadow-lg')
+  // 005B: a larger floating window, rounded with a thin white border, clear of the timeline bar.
+  const PIP_BOX = identity
+    ? clsx('absolute aspect-[4/5] h-[64%] max-w-[42%]', IMMERSIVE_CORNER[pos])
+    : clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
+  const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden shadow-lg', identity ? 'rounded-2xl border-2 border-on-media' : 'rounded-xl')
   const pipStyle = drag && dragged.current ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined
   // The original's frame at the moment the reaction begins (its poster when that is the very start): a media fragment
   // the browser seeks to when it reads the video's header, so nothing plays and nothing beyond the header is read.
@@ -334,6 +359,56 @@ export function ReactionPlayer({
   const swapLabel = swapped ? `Show ${creditName}'s ${noun} larger` : `Show ${reactorName}'s reaction larger`
   const smallName = swapped ? `${creditName}'s ${noun}` : `${reactorName}'s reaction`
   const onMedia = expanded
+  const aspect = identity && original.kind !== 'gone' ? (original.aspect ?? 4 / 3) : null
+  const originalFirst = first(creditName)
+  const reactorFirst = reactorNameGiven === undefined ? reactorChip : first(reactorChip)
+  const controls = (
+    <div className={identity ? IMMERSIVE_BAR : 'flex shrink-0 items-center gap-2'} data-testid={identity ? 'reaction-controls' : undefined}>
+      <button
+        type="button"
+        onClick={() => (!started || ended ? start() : setPlaying((p) => !p))}
+        className={clsx(
+          'grid size-11 shrink-0 place-items-center rounded-full',
+          identity ? clsx('text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS) : onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary',
+        )}
+        aria-label={playing ? 'Pause reaction' : started && !ended ? 'Resume reaction' : 'Play reaction'}
+        title={identity ? (playing ? 'Pause' : 'Play') : undefined}
+        data-testid="reaction-toggle"
+      >
+        {playing ? <Pause className={clsx('size-5', identity && 'fill-current')} aria-hidden="true" /> : <Play className={clsx('size-5', identity && 'fill-current')} aria-hidden="true" />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(1, timeline.totalMs)}
+        step={1000}
+        value={Math.min(t, timeline.totalMs)}
+        onChange={(e) => scrub(Number(e.currentTarget.value))}
+        aria-label="Reaction timeline"
+        aria-valuetext={`${spokenTime(t)} of ${totalLabel}`}
+        className={clsx('h-11 min-w-0 flex-1', identity ? clsx('accent-on-media', ON_MEDIA_FOCUS) : 'accent-accent')}
+        data-testid="reaction-scrubber"
+      />
+      <span className={clsx('shrink-0 text-caption tabular-nums', identity || onMedia ? 'text-on-media' : 'text-text-secondary', identity && 'px-1')} aria-hidden="true">
+        {clock(t)} / {clock(timeline.totalMs)}
+      </span>
+      <button
+        ref={expandRef}
+        type="button"
+        onClick={() => setExpanded((x) => !x)}
+        className={clsx(
+          'grid size-11 shrink-0 place-items-center rounded-full',
+          identity ? clsx('text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS) : onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary',
+        )}
+        aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+        title={identity ? (expanded ? 'Exit full screen' : 'Full screen') : undefined}
+        aria-pressed={expanded}
+        data-testid="reaction-expand"
+      >
+        {expanded ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
+      </button>
+    </div>
+  )
   return (
     <section
       className={clsx(
@@ -356,14 +431,15 @@ export function ReactionPlayer({
       <div
         className={clsx(
           'relative w-full overflow-hidden rounded-media bg-surface-media',
-          expanded || fill ? 'min-h-[180px] flex-1' : clsx('aspect-[3/4]', FRAME_MAX_H),
+          expanded || fill ? 'min-h-[180px] flex-1' : clsx(aspect === null && 'aspect-[3/4]', FRAME_MAX_H),
         )}
+        style={aspect !== null && !expanded && !fill ? { aspectRatio: String(aspect) } : undefined}
         ref={frameRef}
         data-testid="reaction-frame"
       >
         {/* The original: the main picture by default, credited wherever it is. */}
         <div
-          className={clsx(originalSmall ? clsx(PIP, 'ring-2 ring-sp-secondary') : MAIN, 'bg-surface-media')}
+          className={clsx(originalSmall ? clsx(PIP, !identity && 'ring-2 ring-sp-secondary') : MAIN, 'bg-surface-media')}
           style={originalSmall ? pipStyle : undefined}
           data-testid="reaction-original"
           data-position={originalSmall ? 'small' : 'main'}
@@ -385,29 +461,40 @@ export function ReactionPlayer({
               data-testid="reaction-original-video"
             />
           ) : original.kind === 'still' ? (
-            <div className="absolute inset-0 overflow-hidden bg-surface-card p-4 text-body text-text-primary">{original.node}</div>
+            <div className={clsx('absolute inset-0 overflow-hidden', original.bare ? 'bg-surface-media' : 'bg-surface-card p-4 text-body text-text-primary')}>{original.node}</div>
           ) : (
             <p className="absolute inset-0 grid place-items-center bg-surface-card p-3 text-center text-meta text-text-secondary" data-testid="reaction-original-gone">
               The original is no longer available
             </p>
           )}
-          <p
-            className={clsx(
-              'absolute top-2 truncate rounded-full px-2.5 py-0.5 font-semibold',
-              identity ? 'bg-accent-2 text-on-accent-2' : 'bg-scrim text-on-media',
-              originalSmall
-                ? clsx('left-2 text-caption', identity ? 'max-w-[calc(100%-3rem)]' : 'max-w-[calc(100%-1rem)]')
-                : clsx('max-w-[calc(56%-1.5rem)] text-caption', creditRight ? 'right-2' : 'left-2'),
-            )}
-            data-testid="reaction-original-credit"
-            data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
-          >
-            Original · {creditName}
-          </p>
+          {identity ? (
+            <p
+              className={clsx(
+                'absolute',
+                IMMERSIVE_LABEL,
+                originalSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', creditRight ? 'right-3' : 'left-3'),
+              )}
+              data-testid="reaction-original-credit"
+              data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
+            >
+              {originalSmall ? originalFirst : `Original · ${originalFirst}`}
+            </p>
+          ) : (
+            <p
+              className={clsx(
+                'absolute top-2 truncate rounded-full bg-scrim px-2.5 py-0.5 font-semibold text-on-media',
+                originalSmall ? 'left-2 max-w-[calc(100%-1rem)] text-caption' : clsx('max-w-[calc(56%-1.5rem)] text-caption', creditRight ? 'right-2' : 'left-2'),
+              )}
+              data-testid="reaction-original-credit"
+              data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
+            >
+              Original · {creditName}
+            </p>
+          )}
         </div>
         {/* The reaction: the small window by default. */}
         <div
-          className={clsx(reactionSmall ? clsx(PIP, 'ring-2 ring-on-media/90') : MAIN, 'bg-surface-media')}
+          className={clsx(reactionSmall ? clsx(PIP, !identity && 'ring-2 ring-on-media/90') : MAIN, 'bg-surface-media')}
           style={reactionSmall ? pipStyle : undefined}
           data-testid="reaction-own"
           data-position={reactionSmall ? 'small' : 'main'}
@@ -447,14 +534,15 @@ export function ReactionPlayer({
           {identity && (
             <p
               className={clsx(
-                'absolute truncate rounded-full bg-accent-fill px-2.5 py-0.5 text-caption font-semibold text-on-accent',
-                reactionSmall ? 'bottom-2 left-2 max-w-[calc(100%-3rem)]' : clsx('top-2 max-w-[calc(56%-1.5rem)]', ownRight ? 'right-2' : 'left-2'),
+                'absolute',
+                IMMERSIVE_LABEL,
+                reactionSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', ownRight ? 'right-3' : 'left-3'),
               )}
               aria-hidden="true"
               data-testid="reaction-own-credit"
               data-side={reactionSmall ? 'small' : ownRight ? 'right' : 'left'}
             >
-              {reactionSmall || reactorNameGiven === undefined ? reactorChip : `Reaction · ${reactorChip}`}
+              {reactionSmall || reactorNameGiven === undefined ? reactorFirst : `Reaction · ${reactorFirst}`}
             </p>
           )}
         </div>
@@ -473,7 +561,7 @@ export function ReactionPlayer({
             onPointerMove={onDragMove}
             onPointerUp={onDragEnd}
             onPointerCancel={() => setDrag(null)}
-            className="absolute inset-0 touch-none rounded-xl bg-transparent focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            className={clsx('absolute inset-0 touch-none bg-transparent focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media', identity ? 'rounded-2xl' : 'rounded-xl')}
             aria-label={swapLabel}
             title={identity ? swapLabel : undefined}
             data-testid="reaction-swap"
@@ -481,7 +569,7 @@ export function ReactionPlayer({
           {/* 005B2: a visible swap mark, so a tap on the small window is discoverable (the button above names it). */}
           {identity && (
             <span
-              className="pointer-events-none absolute bottom-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-scrim text-on-media"
+              className="pointer-events-none absolute left-2 top-2 grid size-7 place-items-center rounded-full bg-scrim text-on-media backdrop-blur-sm"
               aria-hidden="true"
               data-testid="reaction-swap-mark"
             >
@@ -556,50 +644,13 @@ export function ReactionPlayer({
             {ended ? <RotateCcw className="size-7" aria-hidden="true" /> : <Play className="ml-1 size-8" aria-hidden="true" />}
           </button>
         )}
+        {identity && controls}
       </div>
       <p className="sr-only" aria-live="polite" data-testid="reaction-announce">
         {said}
       </p>
-      {/* One control for both: play and pause, one timeline, and full screen. */}
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={() => (!started || ended ? start() : setPlaying((p) => !p))}
-          className={clsx('grid size-11 shrink-0 place-items-center rounded-full', onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary', identity && FOCUS)}
-          aria-label={playing ? 'Pause reaction' : started && !ended ? 'Resume reaction' : 'Play reaction'}
-          title={identity ? (playing ? 'Pause' : 'Play') : undefined}
-          data-testid="reaction-toggle"
-        >
-          {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(1, timeline.totalMs)}
-          step={1000}
-          value={Math.min(t, timeline.totalMs)}
-          onChange={(e) => scrub(Number(e.currentTarget.value))}
-          aria-label="Reaction timeline"
-          aria-valuetext={`${spokenTime(t)} of ${totalLabel}`}
-          className="h-11 min-w-0 flex-1 accent-accent"
-          data-testid="reaction-scrubber"
-        />
-        <span className={clsx('shrink-0 text-caption tabular-nums', onMedia ? 'text-on-media' : 'text-text-secondary')} aria-hidden="true">
-          {clock(t)} / {clock(timeline.totalMs)}
-        </span>
-        <button
-          ref={expandRef}
-          type="button"
-          onClick={() => setExpanded((x) => !x)}
-          className={clsx('grid size-11 shrink-0 place-items-center rounded-full', onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary', identity && FOCUS)}
-          aria-label={expanded ? 'Exit full screen' : 'Full screen'}
-          title={identity ? (expanded ? 'Exit full screen' : 'Full screen') : undefined}
-          aria-pressed={expanded}
-          data-testid="reaction-expand"
-        >
-          {expanded ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
-        </button>
-      </div>
+      {/* One control for both: play and pause, one timeline, and full screen (on the picture itself with 005B). */}
+      {!identity && controls}
     </section>
   )
 }
@@ -646,11 +697,16 @@ export function RecordedReaction({
   }, [api, takeId])
   const noun = original?.media?.kind === 'video' ? 'video' : original?.media?.kind === 'photo' ? 'photo' : 'post'
   const label = `${reactorName}'s reaction to ${creditName}'s ${noun}`
+  const media = original?.media
+  // 005B (reaction_identity): the frame takes the original's shape, and a photo original is shown as the picture.
+  const aspect = identity && media && (media.kind === 'video' || media.kind === 'photo') ? immersiveAspect(media.width, media.height) : undefined
   const playerOriginal: PlayerOriginal004B = !original
     ? { kind: 'gone' }
     : isVideo
-      ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: originalMs ?? 0 }
-      : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p> }
+      ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: originalMs ?? 0, aspect }
+      : identity && media?.kind === 'photo'
+        ? { kind: 'still', node: <PhotoThumb post={{ id: original.id, media } as Post} />, aspect, bare: true }
+        : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p>, aspect }
   const linksFor = (s: Timeline['segments'][number]) => clips?.[`${takeId}:${pieces[s.index].position}`] ?? null
   return (
     <div className="grid gap-1" data-testid="recorded-reaction">
@@ -752,6 +808,65 @@ export function WrittenReactionPlayer({
     seek(ref.current, ms)
   }
 
+  const writtenControls = (
+      <div className={identity ? IMMERSIVE_BAR : 'flex items-center gap-2'} data-testid={identity ? 'reaction-controls' : undefined}>
+        {started && !ended && (
+          <button
+            type="button"
+            onClick={() => setPlaying((p) => !p)}
+            className={clsx(
+              'grid size-11 shrink-0 place-items-center rounded-full',
+              identity ? clsx('text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS) : expanded ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary',
+            )}
+            aria-label={playing ? 'Pause reaction' : 'Resume reaction'}
+            title={identity ? (playing ? 'Pause' : 'Play') : undefined}
+            data-testid="reaction-toggle"
+          >
+            {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
+          </button>
+        )}
+        <div className="relative min-w-0 flex-1">
+          {/* Where the words are, on the timeline. */}
+          {durationMs > 0 && (
+            <span
+              className={clsx('pointer-events-none absolute top-0.5 h-2 w-1 -translate-x-1/2 rounded-full', identity ? 'bg-mint' : 'bg-sp-secondary')}
+              style={{ left: `${(at / durationMs) * 100}%` }}
+              aria-hidden="true"
+              data-testid="written-reaction-mark"
+            />
+          )}
+          <input
+            type="range"
+            min={0}
+            max={Math.max(1, durationMs)}
+            step={1000}
+            value={Math.min(t, durationMs)}
+            onChange={(e) => scrub(Number(e.currentTarget.value))}
+            aria-label="Reaction timeline"
+            aria-valuetext={`${spokenTime(t)} of ${spokenTime(durationMs)}, ${reactorName}'s words at ${spokenTime(at)}`}
+            className={clsx('h-11 w-full', identity ? clsx('accent-on-media', ON_MEDIA_FOCUS) : 'accent-accent')}
+            data-testid="reaction-scrubber"
+          />
+        </div>
+        <span className={clsx('shrink-0 text-caption tabular-nums', identity || expanded ? 'text-on-media' : 'text-text-secondary', identity && 'px-1')} aria-hidden="true">
+          {clock(t)} / {clock(durationMs)}
+        </span>
+        {identity && (
+          <button
+            ref={expandRef}
+            type="button"
+            onClick={() => setExpanded((x) => !x)}
+            className={clsx('grid size-11 shrink-0 place-items-center rounded-full text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS)}
+            aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+            aria-pressed={expanded}
+            title={expanded ? 'Exit full screen' : 'Full screen'}
+            data-testid="reaction-expand"
+          >
+            {expanded ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+  )
   if (original.kind !== 'video')
     return (
       <section className="grid gap-2 rounded-media bg-surface-inset p-3" aria-label={label} data-testid="written-reaction-player" data-state="gone">
@@ -780,9 +895,11 @@ export function WrittenReactionPlayer({
     >
       <div
         className={clsx(
-          'relative w-full overflow-hidden rounded-media bg-surface-media ring-2 ring-inset ring-sp-secondary',
-          expanded ? 'min-h-[180px] flex-1' : clsx('aspect-[9/16]', FRAME_MAX_H),
+          'relative w-full overflow-hidden rounded-media bg-surface-media',
+          !identity && 'ring-2 ring-inset ring-sp-secondary',
+          expanded ? 'min-h-[180px] flex-1' : clsx(!(identity && original.aspect) && 'aspect-[9/16]', FRAME_MAX_H),
         )}
+        style={identity && original.aspect && !expanded ? { aspectRatio: String(original.aspect) } : undefined}
         data-testid="written-reaction-frame"
       >
         <video
@@ -802,16 +919,13 @@ export function WrittenReactionPlayer({
           data-testid="written-reaction-original"
         />
         <p
-          className={clsx(
-            'absolute left-2 top-2 max-w-[70%] truncate rounded-full px-2.5 py-0.5 text-caption font-semibold',
-            identity ? 'bg-accent-2 text-on-accent-2' : 'bg-scrim text-on-media',
-          )}
+          className={clsx('absolute max-w-[70%]', identity ? clsx('left-3 top-3 px-2.5', IMMERSIVE_LABEL) : 'left-2 top-2 truncate rounded-full bg-scrim px-2.5 py-0.5 text-caption font-semibold text-on-media')}
           data-testid="written-reaction-credit"
         >
-          Original · {creditName}
+          Original · {identity ? first(creditName) : creditName}
         </p>
         {showing && (
-          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-surface-media/85 p-3 text-on-media" data-testid="written-reaction-words">
+          <div className={clsx('absolute inset-x-3 rounded-xl bg-surface-media/85 p-3 text-on-media', identity ? 'bottom-16 backdrop-blur-sm' : 'bottom-3')} data-testid="written-reaction-words">
             {identity ? (
               <p className="flex min-w-0 items-center gap-1.5 text-caption font-semibold text-on-media-secondary">
                 <span className="truncate rounded-full bg-accent-fill px-2 py-px text-on-accent" data-testid="written-reaction-author">
@@ -838,69 +952,13 @@ export function WrittenReactionPlayer({
             {ended ? <RotateCcw className="size-7" aria-hidden="true" /> : <Play className="ml-1 size-8" aria-hidden="true" />}
           </button>
         )}
+        {identity && writtenControls}
       </div>
       {/* Said once as the words appear. */}
       <p className="sr-only" aria-live="polite" data-testid="written-reaction-announce">
         {showing ? `${reactorName} at ${spokenTime(at)}: ${text}` : ''}
       </p>
-      <div className="flex items-center gap-2">
-        {started && !ended && (
-          <button
-            type="button"
-            onClick={() => setPlaying((p) => !p)}
-            className={clsx(
-              'grid size-11 shrink-0 place-items-center rounded-full',
-              expanded ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary',
-              identity && FOCUS,
-            )}
-            aria-label={playing ? 'Pause reaction' : 'Resume reaction'}
-            title={identity ? (playing ? 'Pause' : 'Play') : undefined}
-            data-testid="reaction-toggle"
-          >
-            {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
-          </button>
-        )}
-        <div className="relative min-w-0 flex-1">
-          {/* Where the words are, on the timeline. */}
-          {durationMs > 0 && (
-            <span
-              className="pointer-events-none absolute top-0.5 h-2 w-1 -translate-x-1/2 rounded-full bg-sp-secondary"
-              style={{ left: `${(at / durationMs) * 100}%` }}
-              aria-hidden="true"
-              data-testid="written-reaction-mark"
-            />
-          )}
-          <input
-            type="range"
-            min={0}
-            max={Math.max(1, durationMs)}
-            step={1000}
-            value={Math.min(t, durationMs)}
-            onChange={(e) => scrub(Number(e.currentTarget.value))}
-            aria-label="Reaction timeline"
-            aria-valuetext={`${spokenTime(t)} of ${spokenTime(durationMs)}, ${reactorName}'s words at ${spokenTime(at)}`}
-            className="h-11 w-full accent-accent"
-            data-testid="reaction-scrubber"
-          />
-        </div>
-        <span className={clsx('shrink-0 text-caption tabular-nums', expanded ? 'text-on-media' : 'text-text-secondary')} aria-hidden="true">
-          {clock(t)} / {clock(durationMs)}
-        </span>
-        {identity && (
-          <button
-            ref={expandRef}
-            type="button"
-            onClick={() => setExpanded((x) => !x)}
-            className={clsx('grid size-11 shrink-0 place-items-center rounded-full', expanded ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary', FOCUS)}
-            aria-label={expanded ? 'Exit full screen' : 'Full screen'}
-            aria-pressed={expanded}
-            title={expanded ? 'Exit full screen' : 'Full screen'}
-            data-testid="reaction-expand"
-          >
-            {expanded ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
-          </button>
-        )}
-      </div>
+      {!identity && writtenControls}
     </section>
   )
 }
@@ -930,7 +988,9 @@ export function WrittenReaction({
   const links = useVideoLinks(isVideo ? original!.id : null)
   const label = `${reactorName}'s reaction to ${creditName}'s video`
   const playerOriginal: PlayerOriginal004B =
-    original?.media?.kind === 'video' ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs } : { kind: 'gone' }
+    original?.media?.kind === 'video'
+      ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs, aspect: identity ? immersiveAspect(original.media.width, original.media.height) : undefined }
+      : { kind: 'gone' }
   return (
     <div className="grid gap-1" data-testid="written-reaction">
       <WrittenReactionPlayer original={playerOriginal} text={text} atMs={atMs} reactorName={reactorName} creditName={creditName} label={label} identity={identity} />

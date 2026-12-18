@@ -3567,7 +3567,7 @@ describe('feed and posting', () => {
     expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
   })
 
-  it('SP-PRODUCT-005B2 (reaction_identity): the reaction composer says how creator points are shared under the active engine; off, no note', async () => {
+  it('SP-PRODUCT-005B (reaction_identity): the reaction composer carries the reaction mark; the points note only while live_points is on; off, no note', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'The original thought')
     const features = api.features.bind(api)
@@ -3575,9 +3575,11 @@ describe('feed and posting', () => {
     api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, reactionIdentity: true })
     renderApp(`/app/new?take=${id}`, api)
     const block = await screen.findByTestId('take-original')
-    const note = await within(block).findByTestId('reaction-points-note')
-    expect(note.dataset.engine).toBe('pilot')
-    expect(note.textContent).not.toMatch(/50/)
+    // Today (live_points off): the branded mark on the composer, and nothing about points or earning.
+    expect(await within(block).findByTestId('splitpost-reaction-icon')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(within(block).queryByTestId('reaction-points-note')).toBeNull()
+    expect(block.textContent ?? '').not.toMatch(/50|points|earn/i)
     cleanup()
     api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, reactionIdentity: true, livePoints: true })
     renderApp(`/app/new?take=${id}`, api)
