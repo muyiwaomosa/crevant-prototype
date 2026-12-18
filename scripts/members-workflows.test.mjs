@@ -1363,8 +1363,13 @@ test('the SP-PRODUCT-004A member Production release: thirteen migrations release
   // Newer than the held PTS-2 (20270126800000), so each is a reviewed independent migration, appended in order.
   assert.deepEqual(lines(`${BEFORE_SP004A_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP004A_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-SP004A_RELEASE.length).map((l) => l.slice(0, 14)), SP004A_RELEASE)
-  // The app's calls ahead of member Production are unchanged by the release itself: they leave in the apply records PR.
-  assert.deepEqual(JSON.parse(read(`${BEFORE_SP004A_RELEASE}/rpc-ahead-of-production.json`)), JSON.parse(read('config/rpc-ahead-of-production.json')))
+  // The app's calls ahead of member Production were unchanged by the release itself; the apply records PR (#360)
+  // removed exactly the entries of the released migrations, and nothing else.
+  const aheadBefore = JSON.parse(read(`${BEFORE_SP004A_RELEASE}/rpc-ahead-of-production.json`))
+  const aheadNow = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  const releasedCalls = Object.keys(aheadBefore.rpcs).filter((k) => SP004A_RELEASE.includes(aheadBefore.rpcs[k].migration.slice(0, 14)))
+  assert.deepEqual(releasedCalls.sort(), ['app_clique_limit', 'app_create_sequenced_reaction', 'app_mention_suggestions', 'app_post_styles', 'app_set_post_style', 'app_take_segments'])
+  assert.deepEqual(aheadNow, { ...aheadBefore, rpcs: Object.fromEntries(Object.entries(aheadBefore.rpcs).filter(([k]) => !releasedCalls.includes(k))) })
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value uses: without them the guard raises exactly those nine pairs (the switch name
   // feedback_recognition in app_features), nothing else.
