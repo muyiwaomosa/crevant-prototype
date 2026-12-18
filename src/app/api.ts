@@ -1266,7 +1266,16 @@ export type MemberPostCounts = { originals: number; reactions: number; reposts: 
 export type MentionSuggestion = { id: string; username: string; displayName: string; connected: boolean }
 
 /** The bell's counts (app_activity_summary). */
-export type ActivitySummary = { fresh: number; unreadReplies: number }
+export type ActivitySummary = {
+  fresh: number
+  unreadReplies: number
+  /**
+   * SP-PRODUCT-005D (20270129400000): every unread comment in the conversations the member follows, as Conversations
+   * shows them (the message icon's count; reading a conversation clears its part, opening Activity does not). Absent
+   * where the server does not send it (before that migration): the icon then falls back to unreadReplies.
+   */
+  conversationsUnread?: number
+}
 /** One thing the member did (app_my_activity), on the post it was on. */
 export type MyActivityKind = 'comment' | 'take' | 'repost' | 'like' | 'save'
 export type MyActivityItem = {
@@ -1334,8 +1343,8 @@ export type ChampionsBoard = {
 
 /**
  * SP-PRODUCT-005 005D (champions_periods): the Champions board in four views. 'clique' ranks the member among the
- * creators in their Clique and the members who share them (server-defined). Founder, sample and test accounts are
- * excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
+ * opted-in creators in their own Clique only, never other members who share them (20270129400000; founder decision
+ * pending, the most private option). Founder, sample and test accounts are excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
  */
 export type ChampionsScope = ChampionsPeriod | 'clique'
 /** movement: places gained since the previous period (positive up, negative down); null when new or unknown. */
@@ -5327,7 +5336,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+      const summary: ActivitySummary = { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+      if ('conversations_unread' in r && r.conversations_unread !== null) summary.conversationsUnread = num(r.conversations_unread as number)
+      return summary
     },
     async mentionSuggestions(query) {
       const { data, error } = await client.rpc('app_mention_suggestions', { p_query: query, p_limit: 8 })

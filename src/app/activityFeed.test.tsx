@@ -348,6 +348,49 @@ describe('conversations behind their own icon', () => {
     expect(await screen.findByRole('link', { name: 'Activity, 3 new' })).toBeTruthy()
   })
 
+  it('20270129400000: the icon counts conversations_unread (every unread reply in followed conversations), not the bell\'s part', async () => {
+    show(
+      { ...ON, conversations: true, conversationsAvailable: true },
+      { activitySummary: vi.fn(async () => ({ fresh: 1, unreadReplies: 0, conversationsUnread: 4 })) },
+      header,
+    )
+    expect(await screen.findByRole('link', { name: 'Conversations, 4 unread' })).toBeTruthy()
+    expect(screen.getByTestId('messages-badge').textContent).toBe('4')
+    // The bell still counts what Notifications lists plus its own unread replies, unchanged.
+    expect(await screen.findByRole('link', { name: 'Activity, 1 new' })).toBeTruthy()
+  })
+
+  it('20270129400000: opening Activity clears the bell but leaves the conversations count', async () => {
+    const markActivitySeen = vi.fn(async () => undefined)
+    show(
+      { ...ON, conversations: true, conversationsAvailable: true },
+      { activitySummary: vi.fn(async () => ({ fresh: 2, unreadReplies: 1, conversationsUnread: 3 })), activityFeed: feed([it_({ unread: true })]), markActivitySeen },
+      header,
+    )
+    expect(await screen.findByRole('link', { name: 'Conversations, 3 unread' })).toBeTruthy()
+    // Then Activity opens (a second screen in the same tab: the header stays).
+    show({ ...ON, conversations: true, conversationsAvailable: true }, { activityFeed: feed([it_({ unread: true })]), markActivitySeen })
+    await waitFor(() => expect(markActivitySeen).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('header-activity').getAttribute('aria-label')).toBe('Activity'))
+    expect(screen.getByRole('link', { name: 'Conversations, 3 unread' })).toBeTruthy()
+    expect(screen.getByTestId('messages-badge').textContent).toBe('3')
+  })
+
+  it('a server without conversations_unread: the icon shows the bell\'s unread replies, cleared when Activity opens (as before)', async () => {
+    const markActivitySeen = vi.fn(async () => undefined)
+    show(
+      { ...ON, conversations: true, conversationsAvailable: true },
+      { activitySummary: vi.fn(async () => ({ fresh: 2, unreadReplies: 1 })), activityFeed: feed([it_({ unread: true })]), markActivitySeen },
+      header,
+    )
+    expect(await screen.findByRole('link', { name: 'Conversations, 1 unread' })).toBeTruthy()
+    // Then Activity opens (a second screen in the same tab: the header stays).
+    show({ ...ON, conversations: true, conversationsAvailable: true }, { activityFeed: feed([it_({ unread: true })]), markActivitySeen })
+    await waitFor(() => expect(markActivitySeen).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('header-messages').getAttribute('aria-label')).toBe('Conversations'))
+    expect(screen.queryByTestId('messages-badge')).toBeNull()
+  })
+
   it('no message icon with conversations off, or with activity_feed off', async () => {
     show(ON, {}, header)
     expect(await screen.findByTestId('header-activity')).toBeTruthy()

@@ -64,6 +64,15 @@ describe('Package E: the Activity Centre', () => {
     ])
   })
 
+  it('SP-PRODUCT-005D (20270129400000): conversations_unread is read when the server sends it, and stays absent otherwise', async () => {
+    const { api } = fakeClient([{ data: { new: 1, unread_replies: 0, conversations_unread: '5' } }, { data: { new: 1, unread_replies: 2 } }, { data: { new: 0, unread_replies: 0, conversations_unread: 0 } }])
+    expect(await api.activitySummary!()).toEqual({ fresh: 1, unreadReplies: 0, conversationsUnread: 5 })
+    const old = await api.activitySummary!()
+    expect(old).toEqual({ fresh: 1, unreadReplies: 2 })
+    expect(old && 'conversationsUnread' in old).toBe(false)
+    expect(await api.activitySummary!()).toEqual({ fresh: 0, unreadReplies: 0, conversationsUnread: 0 })
+  })
+
   it('degrades on a database without Package E: nothing to show, nothing thrown', async () => {
     const { api } = fakeClient([
       { error: missing('app_activity', 'p_before, p_limit') },

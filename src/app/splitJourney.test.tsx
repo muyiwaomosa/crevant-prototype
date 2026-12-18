@@ -326,6 +326,28 @@ describe('005D: the Champions board periods', () => {
     expect(page.textContent).not.toMatch(/\$|prize money|reward/i)
   })
 
+  it('copy pending founder approval: My Clique is the creators in your own Clique only, and the switch says what others see', async () => {
+    const f = fakeApi({ features: { communityChampions: true, championsPeriods: true }, period: board })
+    renderAt(f.api, '/app/split/champions')
+    await screen.findByTestId('champions-me-movement')
+    expect(screen.getByTestId('champions-show-detail').textContent).toBe(
+      'Other members see your display name, your position, your points and how your position changes. Turn this off any time.',
+    )
+    fireEvent.click(screen.getByTestId('champions-how-toggle'))
+    const how = screen.getByTestId('champions-how').textContent ?? ''
+    expect(how).toContain('My Clique ranks you with the creators in your own Clique only, and only those who chose to appear.')
+    expect(how).not.toMatch(/members who share them/)
+  })
+
+  it('with champions_periods off the switch keeps today’s copy', async () => {
+    const f = fakeApi({ features: { communityChampions: true }, period: board })
+    renderAt(f.api, '/app/split/champions')
+    await screen.findByTestId('champions-me')
+    expect(screen.getByTestId('champions-show-detail').textContent).toBe('Only your display name and points are shown. Turn this off any time.')
+    fireEvent.click(screen.getByTestId('champions-how-toggle'))
+    expect(screen.getByTestId('champions-how').textContent).not.toMatch(/My Clique/)
+  })
+
   it('falls back to today’s board where app_champions_period is missing, without My Clique', async () => {
     const f = fakeApi({
       features: { communityChampions: true, championsPeriods: true },

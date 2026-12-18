@@ -287,7 +287,7 @@ function ChampionsPeriodsView() {
               No one is ranked {p.when} yet.
             </p>
           )}
-          <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} />
+          <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} periods={periodsLive} />
           {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
         </>
       ) : (
@@ -397,7 +397,7 @@ function ChampionsView() {
 }
 
 /** The member's own choice to appear (the same switch in both boards). */
-function ShowToggle({ show, disabled, onToggle }: { show: boolean; disabled: boolean; onToggle: () => void }) {
+function ShowToggle({ show, disabled, onToggle, periods = false }: { show: boolean; disabled: boolean; onToggle: () => void; periods?: boolean }) {
   const labelId = useId()
   return (
     <div className="flex items-center gap-3 rounded-[18px] border border-card-edge bg-card px-3.5 py-3">
@@ -405,7 +405,12 @@ function ShowToggle({ show, disabled, onToggle }: { show: boolean; disabled: boo
         <span id={labelId} className="text-body font-semibold text-ink-900">
           Show me in Community Champions
         </span>
-        <span className="text-meta leading-snug text-muted">Only your display name and points are shown. Turn this off any time.</span>
+        {/* COPY PENDING FOUNDER APPROVAL (LEADERBOARD-PRIVACY-ASSESSMENT.md Q7): with the period views, what other members see. */}
+        <span className="text-meta leading-snug text-muted" data-testid="champions-show-detail">
+          {periods
+            ? 'Other members see your display name, your position, your points and how your position changes. Turn this off any time.'
+            : 'Only your display name and points are shown. Turn this off any time.'}
+        </span>
       </span>
       <button
         type="button"
@@ -455,7 +460,8 @@ function HowRankings({ periods = false }: { periods?: boolean }) {
           <li>Accounts under review for unusual activity are held back until the review ends.</li>
           <li>Members who switch this off are skipped, and the ranks close up.</li>
           {periods && <li>Movement compares your place with the previous week or month. Rising marks members who climbed the most.</li>}
-          {periods && <li>My Clique ranks you with the creators in your Clique and the members who share them.</li>}
+          {/* COPY PENDING FOUNDER APPROVAL (LEADERBOARD-PRIVACY-ASSESSMENT.md Q1, option A, the most private): My Clique never lists other fans. */}
+          {periods && <li>My Clique ranks you with the creators in your own Clique only, and only those who chose to appear.</li>}
         </ul>
       )}
     </>
