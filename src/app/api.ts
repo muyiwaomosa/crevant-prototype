@@ -1369,6 +1369,10 @@ export type SwitchFeature =
   | 'live_camera'
   /** SP-PRODUCT-004 (20270128600000): muted autoplay of videos on screen (created off). */
   | 'video_autoplay'
+  /** SP-PRODUCT-005 (20270129000000): reaction identity, profile Reactions tab, unified Activity feed (each created off). */
+  | 'reaction_identity'
+  | 'profile_reactions'
+  | 'activity_feed'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean

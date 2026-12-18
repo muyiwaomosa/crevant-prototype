@@ -723,6 +723,18 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Automatic referral confirmation',
     body: 'Qualified referrals that pass every eligibility and integrity check are confirmed at once (10 points), through the same decision as your approval. A referral with a concern still waits for you in Referrals and rewards, with the reason. Keep it off until the Rewards Rules that describe it are published and required.',
   },
+  reaction_identity: {
+    title: 'Reaction identity',
+    body: 'The Splitpost reaction icon in every post action row (Home, Discover, Profile and the post), with a first-use explanation, and reaction posts headed "X reacted to Y" with the original and the reaction creator told apart. One-tap Repost is unchanged. Nothing is earned or paid. Off: the current React pill and reaction card.',
+  },
+  profile_reactions: {
+    title: 'Profile Reactions tab',
+    body: "A profile shows Posts, Reactions, Reposts and Saved (Saved to its owner only), with originals and reactions counted and listed separately and the counts aligned. Saved content is kept whatever the setting. Off: Posts, Reposts and Saved as before.",
+  },
+  activity_feed: {
+    title: 'Unified Activity feed',
+    body: 'Activity becomes one chronological feed (Today, Yesterday, Earlier) with unread markers, each item read when opened, and Mark all as read. A compact filter keeps Comments and replies, and the separate Conversations icon stays. Opening Activity never marks everything read. Off: the current Activity Centre.',
+  },
 }
 
 export function SwitchesPanel() {

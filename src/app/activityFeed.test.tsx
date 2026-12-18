@@ -176,6 +176,54 @@ describe('switch on: one feed', () => {
     expect(within(rows[1]).getByTestId('activity-kind-icon').contains(within(rows[1]).getByTestId('splitpost-reaction-icon'))).toBe(true)
   })
 
+  it('avatar stack: initials are never covered by the next avatar or by the kind badge (single and grouped rows)', async () => {
+    show(ON, {
+      activityFeed: feed([
+        it_({ actor: { id: 'p1', username: 'priya', displayName: 'Priya Shah' } }),
+        it_({ actor: { id: 'n1', username: 'noah', displayName: 'Noah Kim' } }),
+        it_({ kind: 'follow', postId: null, actor: { id: 'm1', username: 'am', displayName: 'Ada Moss' } }),
+      ]),
+    })
+    const rows = await screen.findAllByTestId('activity-row')
+    expect(rows).toHaveLength(2)
+    // Tailwind spacing: one step is 4px; "-ml-1" is 4px of overlap, "-bottom-2" 8px past the edge.
+    const step = (cls: string, prefix: string) => {
+      const m = cls.split(/\s+/).find((c) => c.startsWith(prefix))
+      expect(m, `${prefix} in "${cls}"`).toBeTruthy()
+      return Number(m!.slice(prefix.length)) * 4
+    }
+    const fontOf = (size: number) => Math.max(10, Math.round(size * 0.36))
+    // Two initials at about 0.7em each, cap height about 0.75em, centred in the avatar.
+    const letters = (size: number) => ({ right: (size + 1.4 * fontOf(size)) / 2, bottom: (size + 0.75 * fontOf(size)) / 2 })
+    const RING = 2
+    for (const row of rows) {
+      const column = within(row).getByTestId('activity-avatars')
+      expect(column.className).toContain('h-10')
+      const column_px = 40
+      const avatars = Array.from(column.querySelectorAll<HTMLElement>('[data-avatar]'))
+      const size = parseInt(avatars[0].style.width, 10)
+      const badge = within(row).getByTestId('activity-kind-icon')
+      const outset = step(badge.className, '-bottom-')
+      expect(step(badge.className, '-right-')).toBe(outset)
+      const badgeSize = step(badge.className, 'size-')
+      // The badge (with its ring) starts here, from the column's top left, on both axes.
+      const badgeStart = column_px + outset - badgeSize - RING
+      if (avatars.length === 1) {
+        expect(size).toBe(40)
+        expect(letters(size).bottom).toBeLessThanOrEqual(badgeStart)
+      } else {
+        expect(avatars).toHaveLength(2)
+        for (const a of avatars) expect(parseInt(a.style.width, 10)).toBe(size)
+        const overlap = step(avatars[1].className, '-ml-')
+        // The next avatar (and its ring) starts after the first avatar's initials end.
+        expect(letters(size).right).toBeLessThanOrEqual(size - overlap - RING)
+        // The badge sits below the group's avatars' initials.
+        expect(letters(size).bottom).toBeLessThanOrEqual(badgeStart)
+        expect(avatars.map((a) => a.textContent)).toEqual(['PS', 'NK'])
+      }
+    }
+  })
+
   it('an unread row has a dot and says so; opening it marks all its keys read', async () => {
     const markActivityRead = vi.fn(async () => undefined)
     const a = it_({ actor: ana, unread: true })
