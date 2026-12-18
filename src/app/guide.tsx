@@ -13,6 +13,7 @@ import { ContactSupportCard, SendFeedbackLink } from './feedback'
 import { useDesignV2On } from './designV2'
 import { SampleCreatorsHelpLink } from './sampleCreators'
 import { NavBack } from './navigation'
+import { GuideRow, useGuideV2On } from './guideV2'
 
 /**
  * Getting started and your goals (unified guidance, Nov 28).
@@ -379,6 +380,16 @@ export function HomeAndDiscover() {
  */
 export function GuideReplays({ feedback = false }: { feedback?: boolean }) {
   const launch = useLaunchTour()
+  // SP-PRODUCT-005E (guide_v2): one row to the guide, which holds the tour replay and the welcome cards.
+  const guide = useGuideV2On()
+  if (guide)
+    return (
+      <Card className="divide-y divide-ink-100 p-0">
+        <GuideRow testId="help-guide" />
+        {feedback && <SampleCreatorsHelpLink />}
+        {feedback && <SendFeedbackLink />}
+      </Card>
+    )
   return (
     <Card className="divide-y divide-ink-100 p-0">
       {launch && (

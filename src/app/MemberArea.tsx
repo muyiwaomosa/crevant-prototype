@@ -31,6 +31,7 @@ import { ConnectionProvider } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { EducationMoments, EducationProvider } from './education'
+import { GuideMoments } from './guideV2'
 import { OfficialProvider } from './officialContext'
 import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
@@ -880,6 +881,8 @@ function MemberLayout() {
                 <Outlet />
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
+                {/* SP-PRODUCT-005E (guide_v2): milestone celebrations, once each, in the polite toast. Nothing while off. */}
+                <GuideMoments />
               </div>
             </main>
 

@@ -1180,7 +1180,10 @@ export type Features = {
   profileReactions?: boolean
   /** SP-PRODUCT-005 (activity_feed, 20270129000000): one chronological Activity feed with unread items and Mark all as read. */
   activityFeed?: boolean
-  /** SP-PRODUCT-005I (live_points, 20270129200000): the live Connection Points engine extension. */
+  /**
+   * SP-PRODUCT-005I (live_points, 20270129200000; created off, absent means off): the approved Connection Points rules
+   * (progression, creator-side allocation, 50/50 reaction attribution). Off: today's live rules. The guide explains whichever is active.
+   */
   livePoints?: boolean
   /** SP-PRODUCT-005C (reaction_permanence, 20270129200000): reactions survive a voluntary deletion of the original. */
   reactionPermanence?: boolean
@@ -1188,7 +1191,10 @@ export type Features = {
   splitJourney?: boolean
   /** SP-PRODUCT-005D (champions_periods, 20270129200000): the Champions board's weekly, monthly, all-time and My Clique periods. */
   championsPeriods?: boolean
-  /** SP-PRODUCT-005E (guide_v2, 20270129200000): the interactive guide. */
+  /**
+   * SP-PRODUCT-005E (guide_v2, 20270129200000; created off, absent means off): one short interactive tour, the replayable
+   * Splitpost guide, once-only first-use tips, personalized earning suggestions and milestone celebrations (src/app/guideV2.tsx).
+   */
   guideV2?: boolean
   /** SP-PRODUCT-005H (founder_intelligence, 20270129200000): the founder dashboard. */
   founderIntelligence?: boolean

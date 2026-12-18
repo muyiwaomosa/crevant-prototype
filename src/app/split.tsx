@@ -23,6 +23,7 @@ import { HowToEarn, useEarningRules } from './earningRules'
 import { useFeatures } from './onboarding'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { useDesignV2On } from './designV2'
+import { GuideEntry, SplitFirstUseTip } from './guideV2'
 
 /**
  * My Split (SP-UX-001 UX-12, simplified in r2). The page answers four
@@ -99,6 +100,9 @@ export function MySplitPage() {
             Your Connection Points, how to earn them, and where they came from.
           </p>
         </div>
+        {/* SP-PRODUCT-005E (guide_v2): the guide's entry with the next step, and My Split explained once. Nothing while off. */}
+        <SplitFirstUseTip />
+        <GuideEntry />
         {!ready ? (
           <HeroSkeleton />
         ) : (
@@ -199,6 +203,9 @@ export function MySplitPage() {
             : "Your points, how close you are to qualifying, and what you've earned."}
         </p>
       </div>
+      {/* SP-PRODUCT-005E (guide_v2): as above. */}
+      <SplitFirstUseTip />
+      <GuideEntry />
       {!ready ? (
         <HeroSkeleton />
       ) : (
