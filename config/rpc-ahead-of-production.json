@@ -76,6 +76,18 @@
     "app_mark_all_activity_read": {
       "migration": "20270129000000_sp005_interface.sql",
       "note": "SP-PRODUCT-005F, behind activity_feed (off). Called only from the feed's Mark all as read; markAllActivityRead does nothing when missing. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
+    },
+    "app_champions_period": {
+      "migration": "20270129400000_sp005_split_journey.sql",
+      "note": "SP-PRODUCT-005 005D, behind champions_periods (off) and community_champions. championsPeriod returns null when missing (or not_available); the Champions board then falls back to app_champions for Weekly, Monthly and All-time and offers no My Clique view. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx (Champions periods)."
+    },
+    "app_my_points_by_source": {
+      "migration": "20270129400000_sp005_split_journey.sql",
+      "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myPointsBySource returns null when missing (or not_available) and the journey shows no source breakdown. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
+    },
+    "app_my_achievements": {
+      "migration": "20270129400000_sp005_split_journey.sql",
+      "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myAchievements returns null when missing (or not_available) and the journey shows no achievements. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
     }
   }
 }
