@@ -78,6 +78,11 @@ $$;
 create function pg_temp.attr(viewer text, creator text, p uuid) returns text language sql as $$
   select sim.loyalty_live_attribution(sim.loyalty_live_settings_current(), pg_temp.u(viewer), pg_temp.u(creator), p, 8) ->> 'attribution';
 $$;
+-- The allocation as exact ratios (reaction / original / withheld), compared as numerics: never rounded.
+create function pg_temp.shares(viewer text, creator text, p uuid) returns numeric[] language sql as $$
+  select array[(a ->> 'reaction_share')::numeric, (a ->> 'original_share')::numeric, (a ->> 'withheld_share')::numeric]
+  from sim.loyalty_live_attribution(sim.loyalty_live_settings_current(), pg_temp.u(viewer), pg_temp.u(creator), p, 8) a;
+$$;
 create function pg_temp.hide(p uuid) returns void language sql as $$
   update social.posts set hidden_at = now(), deleted_at = now() where id = p;
   insert into ops.moderation_actions (actor_label, action, target_type, target_id) values ('moderator', 'hide', 'post', p);
@@ -207,7 +212,8 @@ begin
   r := pg_temp.reaction('05', t1);
   perform pg_temp.ok(r ->> 'original_state' = 'active' and (r ->> 'permanent')::boolean and r -> 'original' ->> 'body' = 'Original caption v2',
                      'while active the live original shows: ' || r::text);
-  perform pg_temp.ok(pg_temp.attr('05', '03', t1) = 'reaction_active', 'the engine: active');
+  perform pg_temp.ok(pg_temp.attr('05', '03', t1) = 'reaction_active' and pg_temp.shares('05', '03', t1) = array[0.5, 0.5, 0]::numeric[],
+                     'the engine: active, 0.5 / 0.5 exactly');
   -- Engagement on the take is its own.
   perform pg_temp.q('05', pg_catalog.format('select to_jsonb(public.app_like(%L::uuid))', t1));
   -- Voluntary deletion.
@@ -220,7 +226,8 @@ begin
                      'deleted: the snapshot and the photo stay: ' || r::text);
   perform pg_temp.ok(pg_temp.reaction('05', t2) ->> 'state' = 'removed' and pg_temp.reaction('05', t2) ->> 'original_state' = 'deleted_by_creator',
                      'S''s take (not permanent) shows the original removed, as before');
-  perform pg_temp.ok(pg_temp.attr('05', '03', t1) = 'original_deleted' and pg_temp.attr('05', '04', t2) = 'original_deleted',
+  perform pg_temp.ok(pg_temp.attr('05', '03', t1) = 'original_deleted' and pg_temp.attr('05', '04', t2) = 'original_deleted'
+                     and pg_temp.shares('05', '03', t1) = array[1, 0, 0]::numeric[],
                      'the engine reads the same state (0 / 100)');
   v := pg_temp.q('05', pg_catalog.format('select jsonb_agg(to_jsonb(x)) from public.app_post_photos(array[%L::uuid]) x', a1));
   perform pg_temp.ok(jsonb_array_length(v) = 1 and v -> 0 ->> 'full_path' = (pg_temp.paths(a1))[1], 'the photo''s links for the original''s id: ' || v::text);
@@ -269,7 +276,8 @@ begin
                      and r -> 'original' ->> 'body' = 'D''s video caption'
                      and r -> 'original' -> 'media' ->> 'kind' = 'video' and (r -> 'original' -> 'media' ->> 'duration_ms')::integer = 15000,
                      'account deleted: the snapshot and the video, no author: ' || r::text);
-  perform pg_temp.ok(pg_temp.attr('05', '03', t4) = 'original_account_deleted', 'the engine: account deleted (0 / 100)');
+  perform pg_temp.ok(pg_temp.attr('05', '03', t4) = 'original_account_deleted' and pg_temp.shares('05', '03', t4) = array[1, 0, 0]::numeric[],
+                     'the engine: account deleted (0 / 100)');
   v := pg_temp.q('05', pg_catalog.format('select jsonb_agg(to_jsonb(x)) from public.app_post_videos(array[%L::uuid]) x', d1));
   perform pg_temp.ok(jsonb_array_length(v) = 1 and v -> 0 ->> 'video_path' = p[1] and (v -> 0 ->> 'has_poster')::boolean, 'the video''s links: ' || v::text);
   perform pg_temp.ok(exists (select 1 from ops.media_deletions where path = p[1] and reason = 'account deleted') and not pg_temp.claimable(p),
@@ -341,12 +349,14 @@ begin
                      and (select moderation_hidden_at is not null and state = 'retained' from social.retained_originals where original_post_id = h)
                      and (select body_snapshot is not null from social.reaction_permanence where post_id = th),
                      'hidden: removed from the take, kept for a reversal: ' || r::text);
-  perform pg_temp.ok(pg_temp.attr('05', '04', th) = 'original_removed_by_moderation', 'hidden: the engine withholds');
+  perform pg_temp.ok(pg_temp.attr('05', '04', th) = 'original_removed_by_moderation' and pg_temp.shares('05', '04', th) = array[0.5, 0, 0.5]::numeric[],
+                     'hidden: the engine withholds the original''s 0.5');
   perform pg_temp.restore(h);
   r := pg_temp.reaction('05', th);
   perform pg_temp.ok(r ->> 'state' = 'available' and r ->> 'original_state' = 'removal_reversed' and r -> 'original' ->> 'body' = 'T''s original',
                      'reversed: the original is back: ' || r::text);
-  perform pg_temp.ok(pg_temp.attr('05', '04', th) = 'reaction_active', 'reversed: the engine shares again');
+  perform pg_temp.ok(pg_temp.attr('05', '04', th) = 'reaction_active' and pg_temp.shares('05', '04', th) = array[0.5, 0.5, 0]::numeric[],
+                     'reversed: the engine shares again');
   -- Hidden, then the creator deletes the account: the removal is final.
   perform pg_temp.hide(h);
   p := pg_temp.paths(h);

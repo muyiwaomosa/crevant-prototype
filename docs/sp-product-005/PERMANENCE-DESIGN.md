@@ -58,6 +58,16 @@ The 50/50 explanation reads `originalState`: `deleted_by_creator` and `removed_o
 receives 100%, `account_deleted` 100%, `removed_by_moderation` the original creator's 50% is withheld, `active` and
 `removal_reversed` 50/50.
 
+Fractional amounts (revised economy, Dec 18): permanence decides only the state and the ratio, never an amount.
+`sim.loyalty_live_attribution` now also returns the allocation as exact numeric ratios of the creator side,
+`reaction_share` / `original_share` / `withheld_share` (0.5/0.5/0 active or reversed, 1/0/0 deleted, erased, account
+deleted or privacy request, 0.5/0/0.5 moderation or integrity withholding; they always sum to 1). Nothing here halves
+or rounds an amount. The integer `creator_points` / `original_points` / `withheld_points` it still returns are the
+20270129300000 arithmetic (`floor(points x creator_share)`, `/ 2`, the odd point to the reaction author), kept
+unchanged because award amounts belong to the separate economy package. That package plugs in at
+`sim.loyalty_live_attribution` (multiply its fixed-precision creator-side amount by these ratios) and at the ledger
+writes in `sim.loyalty_award`, which today read the integer fields.
+
 ## 4. Overrides that always win
 
 - **Moderation removal:** a moderator's hide of the original (existing `app_mod_hide`) removes it from reactions at
