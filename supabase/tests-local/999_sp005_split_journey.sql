@@ -132,9 +132,10 @@ select ops.set_policy_requirements('founder:sp5d', null, null, null, null, 'sp5d
 select ops.grant_member_access(pg_temp.u('01'), 'founder', 'sp5d-test');
 select ops.grant_member_access(pg_temp.u(lpad(n::text, 2, '0')), 'fan', 'sp5d-test') from generate_series(2, 23) n where n <> 15;
 select ops.grant_member_access(pg_temp.u('15'), 'tester', 'sp5d-test');
--- Adults, all but U.
+-- Adults, all but U (the local test setup's automatic confirmation, 006, is removed for U).
 insert into ops.age_attestations (user_id, wording_version, source)
 select pg_temp.u(lpad(n::text, 2, '0')), 'adult-v1', 'test' from generate_series(1, 23) n where n <> 16 on conflict do nothing;
+delete from ops.age_attestations where user_id = pg_temp.u('16');
 -- Everyone accepted the documents and privacy 1.4 (1.5 follows in section 2).
 select pg_temp.accept(lpad(n::text, 2, '0'), d, '1.0-interim') from generate_series(1, 23) n, unnest(array['terms', 'standards', 'rewards']) d;
 select pg_temp.accept(lpad(n::text, 2, '0'), 'privacy', '1.4-interim') from generate_series(1, 23) n;

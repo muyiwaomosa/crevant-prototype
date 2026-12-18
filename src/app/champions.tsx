@@ -99,8 +99,11 @@ function ChampionsEntryCard() {
 
 /** /app/split/champions (m07, d06). With champions_periods on, the four views with movement (SP-PRODUCT-005 005D). */
 export function ChampionsPage() {
-  const on = useChampionsOn()
-  const periods = useFeaturesState()?.championsPeriods === true
+  const api = useAppApi()
+  // One read of the switches for both answers, so the page never draws today's board first and then the periods.
+  const f = useFeaturesState()
+  const on = f === undefined ? undefined : f?.communityChampions === true && typeof api.champions === 'function'
+  const periods = f?.championsPeriods === true
   if (on === undefined) return <Spinner label="Loading Community Champions…" />
   if (!on) return <AppNotFound />
   return periods ? <ChampionsPeriodsView /> : <ChampionsView />
@@ -179,7 +182,9 @@ function ChampionsPeriodsView() {
   useEffect(() => {
     if (data && !data.fallback) setPeriodsLive(true)
   }, [data])
-  const scopes = periodsLive ? SCOPES : SCOPES.filter((x) => x.id !== 'clique')
+  // Also true in the very render the period board first answers, before the effect above runs.
+  const live = periodsLive || (data != null && !data.fallback)
+  const scopes = live ? SCOPES : SCOPES.filter((x) => x.id !== 'clique')
   const p = SCOPES.find((x) => x.id === scope)!
   const board = data?.board ?? null
 
@@ -287,13 +292,13 @@ function ChampionsPeriodsView() {
               No one is ranked {p.when} yet.
             </p>
           )}
-          <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} periods={periodsLive} />
+          <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} periods={live} />
           {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
         </>
       ) : (
         <Message tone="error">Community Champions isn’t available right now.</Message>
       )}
-      <HowRankings periods={periodsLive} />
+      <HowRankings periods={live} />
     </div>
   )
 }
