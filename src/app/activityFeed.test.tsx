@@ -162,6 +162,18 @@ describe('switch on: one feed', () => {
       expect.stringContaining('Cy Lee reacted to your post'),
     ])
     expect(rows.map((r) => within(r).getByTestId('activity-kind-icon').getAttribute('data-kind'))).toEqual(['like', 'follow', 'take'])
+    // reaction_identity off: no Splitpost reaction mark anywhere in the feed.
+    expect(screen.queryByTestId('splitpost-reaction-icon')).toBeNull()
+  })
+
+  it('with reaction_identity on, a reaction row carries the Splitpost reaction mark and other rows do not', async () => {
+    show({ ...ON, reactionIdentity: true }, {
+      activityFeed: feed([it_({ actor: ana }), it_({ kind: 'take', postId: 't1', actor: cy })]),
+    })
+    const rows = await screen.findAllByTestId('activity-row')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).queryByTestId('splitpost-reaction-icon')).toBeNull()
+    expect(within(rows[1]).getByTestId('activity-kind-icon').contains(within(rows[1]).getByTestId('splitpost-reaction-icon'))).toBe(true)
   })
 
   it('an unread row has a dot and says so; opening it marks all its keys read', async () => {
