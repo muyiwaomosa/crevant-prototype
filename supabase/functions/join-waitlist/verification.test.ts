@@ -33,7 +33,9 @@ const base = (over: Partial<JoinDeps> = {}): JoinDeps => ({
   ...over,
 })
 const post = (body: unknown) => ({ method: 'POST', origin: ORIGIN, contentType: 'application/json', body: JSON.stringify(body), ip: null })
-const join = { email: 'maya@example.com', interests: [], ageConfirmed: true, waitlistConsent: true, noticeVersion: 'notice-2026-11', turnstileToken: 'tok', website: '' }
+// A complete SP-PRODUCT-005A application (a supporter: no creator answers).
+const join = { email: 'maya@example.com', country: 'CA', participation: 'supporting', contentInterests: ['music'], motivation: 'Supporting the creators I love.',
+  feedbackWilling: 'maybe', ageConfirmed: true, waitlistConsent: true, noticeVersion: 'notice-2026-11', turnstileToken: 'tok', website: '' }
 
 describe('the join function with verification (BL-009)', () => {
   it('asks for a verification email after an accepted submission, and answers the same whatever happens to it', async () => {

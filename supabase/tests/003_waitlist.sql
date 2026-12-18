@@ -123,9 +123,15 @@ begin
       when 'waitlist_writer' then array['waitlist_api.submit', 'waitlist_api.submit_v2', 'waitlist_api.invite_preview']
         || case when to_regprocedure('waitlist_api.verify_email(text)') is not null
                 then array['waitlist_api.verification_issue', 'waitlist_api.verify_email'] else '{}'::text[] end
+        -- SP-PRODUCT-005A (20270129100000): submit_v3 carries the pilot application's answers.
+        || case when to_regprocedure('waitlist_api.admin_recruitment_summary()') is not null
+                then array['waitlist_api.submit_v3'] else '{}'::text[] end
       -- BL-009: the handoff login runs exactly the seven handoff functions.
       when 'waitlist_handoff' then array['waitlist_api.handoff_export', 'waitlist_api.handoff_confirm', 'waitlist_api.handoff_recheck', 'waitlist_api.handoff_record',
                                          'waitlist_api.handoff_withdrawals', 'waitlist_api.handoff_forget', 'waitlist_api.handoff_forget_email']
+        -- SP-PRODUCT-005A (20270129100000): recruitment counts, and the answers of entries already handed off.
+        || case when to_regprocedure('waitlist_api.admin_recruitment_summary()') is not null
+                then array['waitlist_api.handoff_recruitment_summary', 'waitlist_api.handoff_application_details'] else '{}'::text[] end
       else array['waitlist_api.admin_summary', 'waitlist_api.admin_status', 'waitlist_api.admin_delete', 'waitlist_api.admin_purge',
                  'waitlist_api.admin_set_notice_version', 'waitlist_api.admin_open', 'waitlist_api.admin_close',
                  'waitlist_api.admin_wave_preview', 'waitlist_api.admin_wave_select', 'waitlist_api.admin_wave_summary',
@@ -134,6 +140,9 @@ begin
                  'waitlist_api.admin_accept_creator', 'waitlist_api.admin_set_creator_status',
                  'waitlist_api.admin_set_creator_public_name', 'waitlist_api.admin_issue_creator_link',
                  'waitlist_api.admin_revoke_creator_link', 'waitlist_api.admin_purge_acquisition_events']
+        -- SP-PRODUCT-005A (20270129100000): recruitment counts only.
+        || case when to_regprocedure('waitlist_api.admin_recruitment_summary()') is not null
+                then array['waitlist_api.admin_recruitment_summary'] else '{}'::text[] end
     end;
 
     select string_agg(n.nspname || '.' || c.relname, ', ') into bad
@@ -249,6 +258,11 @@ begin
       -- introduced someone (yes / no, naming nobody) and a server-resolved
       -- invitation link. Exactly these two; a typed creator name is NOT allowed.
       and attname not in ('introduced_by_creator', 'creator_link_id')
+      -- Approved for the pilot application (SP-PRODUCT-005A, founder, 2026-12-18): an optional public creator
+      -- profile link the applicant chose to share. Exactly this one, and only while its https-only check is in place.
+      and not (attname = 'creator_profile_url' and exists (
+        select 1 from pg_constraint where conrelid = 'ops.waitlist'::regclass and conname = 'waitlist_creator_profile_url_format'
+          and pg_get_constraintdef(oid) like '%waitlist_profile_url_ok(creator_profile_url)%'))
   ) then
     raise exception 'FAIL: ops.waitlist has a column it should not (role, IP, link, campaign, marketing or other personal data)';
   end if;

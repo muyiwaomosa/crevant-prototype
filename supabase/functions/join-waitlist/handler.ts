@@ -9,12 +9,14 @@
 //      and store nothing, so bots learn nothing.
 //   4. Cloudflare Turnstile, verified server side: success, an allowed
 //      hostname and the expected action ('join').
-//   5. Basic shape checks, then waitlist_api.submit_v2 as the restricted
+//   5. Shape checks of the application (application.ts: the fixed lists, the
+//      motivation as plain text, an https profile link, creator answers by
+//      participation), then waitlist_api.submit_v3 as the restricted
 //      waitlist_writer login, which repeats every check, applies the database
 //      switch, the approved notice version and the rate limits, and stores
-//      new addresses only. (submit_v2 adds the optional creator-acquisition
-//      answers; it needs the 20261116 migration applied before this code is
-//      deployed.)
+//      new addresses only. (submit_v3 takes the SP-PRODUCT-005A application;
+//      it needs the 20270129100000 migration applied before this code is
+//      deployed, as submit_v2 needed 20261116000000.)
 //
 // An invitation preview is a POST of {"action":"invite_preview","code":"..."}
 // from the same allowed origins, behind the same function switch. It needs
@@ -30,25 +32,19 @@
 //
 // Responses never include the email address, and nothing here logs it.
 
+import { readApplication, type ApplicationAnswers } from './application.ts'
+
 export type SubmitResult = 'ok' | 'closed' | 'invalid' | 'notice_changed' | 'rate_limited'
 
 /** The Turnstile action the form renders with and the server requires. */
 export const TURNSTILE_ACTION = 'join'
 
-export interface SubmitPayload {
+export interface SubmitPayload extends ApplicationAnswers {
   email: string
-  interests: string[]
-  sharesContent: string | null
-  platform: string | null
-  audienceBand: string | null
   source: string | null
   ageConfirmed: boolean
   waitlistConsent: boolean
   noticeVersion: string
-  /** How they plan to use Splitpost: create, discover or both. Recruitment only. */
-  intent: string | null
-  /** Their answer to "Did a creator introduce you?" (null: skipped). */
-  introducedByCreator: boolean | null
   /** A creator invitation code from ?ref=, resolved (or ignored) by the database. */
   creatorRef: string | null
   /** HMAC of the normalised email with the secret salt. */
@@ -164,42 +160,33 @@ const bool = (v: unknown): boolean => {
   if (typeof v !== 'boolean') throw new Error('shape')
   return v
 }
-const optionalBool = (v: unknown): boolean | null => {
-  if (v === undefined || v === null) return null
-  if (typeof v !== 'boolean') throw new Error('shape')
-  return v
-}
 
 /** Normalises an email the same way the database does. */
 export const normaliseEmail = (email: string) => email.trim().toLowerCase()
 
 /**
  * Turns the browser's JSON into the submission. Throws on a wrong shape.
- * Only the expected fields are read; anything else (a link, a campaign,
- * marketing consent, a typed creator name) is ignored and never stored.
+ * Only the expected fields are read; anything else (a campaign, marketing
+ * consent, a typed creator name, the old acquisition answers) is ignored and
+ * never stored. The application answers are checked by readApplication.
  */
 export function toPayload(input: Record<string, unknown>, keys: RateKeys): SubmitPayload {
   const email = str(input.email, 254)
   if (!email) throw new Error('shape')
-  const interests = input.interests ?? []
-  if (!Array.isArray(interests) || interests.length > 6 || interests.some((i) => typeof i !== 'string' || i.length > 40)) {
-    throw new Error('shape')
-  }
   const noticeVersion = str(input.noticeVersion, 40)
   if (!noticeVersion) throw new Error('shape')
+  const ageConfirmed = bool(input.ageConfirmed)
+  const waitlistConsent = bool(input.waitlistConsent)
+  const source = str(input.source, 40)
+  const creatorRef = str(input.creatorRef, 40)?.toLowerCase() ?? null
   return {
     email: normaliseEmail(email),
-    interests: interests as string[],
-    sharesContent: str(input.sharesContent, 20),
-    platform: str(input.platform, 20),
-    audienceBand: str(input.audienceBand, 20),
-    source: str(input.source, 40),
-    ageConfirmed: bool(input.ageConfirmed),
-    waitlistConsent: bool(input.waitlistConsent),
+    ...readApplication(input),
+    source,
+    ageConfirmed,
+    waitlistConsent,
     noticeVersion,
-    intent: str(input.intent, 20),
-    introducedByCreator: optionalBool(input.introducedByCreator),
-    creatorRef: str(input.creatorRef, 40)?.toLowerCase() ?? null,
+    creatorRef,
     emailKey: keys.emailKey,
     clientKey: keys.clientKey,
   }

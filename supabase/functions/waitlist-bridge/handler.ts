@@ -15,6 +15,14 @@
 //                                 received by email, carried out here and on
 //                                 the waitlist (whether or not the person was
 //                                 ever imported)
+//   POST /waitlist-bridge/recruitment  SP-PRODUCT-005A: read the application
+//                                 answers of copies that have none yet (by id,
+//                                 never the address) and the waitlist-wide
+//                                 recruitment counts (counts only), and store
+//                                 both for the founder's overview. Separate from
+//                                 import, so an older waitlist-handoff that
+//                                 doesn't know these actions leaves import as it
+//                                 was (this route then answers waitlist_unreachable)
 //   POST /waitlist-bridge/send    the same first steps, then for each approved
 //                                 applicant: recheck with the waitlist, create
 //                                 the single-use invitation, email it, record
@@ -179,6 +187,18 @@ export async function handleBridge(req: BridgeRequest, deps: BridgeDeps): Promis
       // Confirm what was stored or deliberately skipped; anything unconfirmed is offered again in an hour.
       if (rows.length) await handoff(deps, { action: 'confirm', ids: rows.map((x) => String(x.waitlist_id)) })
       return r(200, { status: 'imported', ...summary, imported: Number(stored.imported ?? 0), skipped: Number(stored.skipped ?? 0) })
+    }
+    if (action === 'recruitment') {
+      const needed = arr(await svc(deps, 'svc_waitlist_details_needed', {})).slice(0, 500)
+      let stored = 0
+      if (needed.length) {
+        const answer = await handoff(deps, { action: 'details', ids: needed })
+        const rows = Array.isArray(answer.details) ? answer.details : []
+        stored = Number(await svc(deps, 'svc_waitlist_application_details', { p_ids: needed, p_rows: rows })) || 0
+      }
+      const counts = (await handoff(deps, { action: 'summary' })).summary
+      const summary = counts && typeof counts === 'object' && !Array.isArray(counts) ? (await svc(deps, 'svc_waitlist_recruitment_summary', { p_summary: counts })) === true : false
+      return r(200, { status: 'read', details_requested: needed.length, details_stored: stored, summary_stored: summary ? 1 : 0 })
     }
     if (action === 'send') {
       const { pending, summary } = await sync(deps)

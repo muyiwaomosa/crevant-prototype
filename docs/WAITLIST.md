@@ -19,6 +19,15 @@ Creator acquisition (intent, "did a creator introduce you?", accepted-creator in
 
 ## What is stored, and what isn't
 
+> **SP-PRODUCT-005A (founder decisions of Dec 18, 2026; migration 20270129100000, not yet activated):** the pilot
+> application replaces the optional questions below with required answers (self-declared country, how the person
+> sees themselves using Splitpost, content interests, a 280-character plain-text motivation, feedback willingness;
+> for creators the platform, audience band, publishing frequency and an optional https public profile link) and an
+> optional "how did you hear about us" from a fixed list. That is a deliberate change to the "not stored" list
+> below: one optional public profile link and one short free-text motivation are now stored, read only by the
+> founder. The table below describes the entries made with the earlier form. Design, data flow, dashboard and activation steps:
+> `docs/sp-product-005/WAITLIST-DESIGN.md`; draft notice: `docs/sp-product-005/PRIVACY-NOTICE-WAITLIST-V1.2-DRAFT.md`.
+
 | Field | Why |
 |---|---|
 | Email | **Required.** The only contact detail |
