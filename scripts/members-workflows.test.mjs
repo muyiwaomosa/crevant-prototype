@@ -527,7 +527,23 @@ test('an independent migration redefines nothing and uses nothing that only a he
   // independent migration here, only held migrations older than 20270125000000 constrain it. Its rollback restores
   // 20270125000000's claim exactly: scripts/db/rollback-sp004-take-report-evidence-test.sh.)
   assert.ok(!heldNamesBefore('20270125000000').has('public.svc_media_drain_claim') && !heldBeforeM2.has('public.svc_media_drain_claim'))
-  assert.deepEqual(held.filter((h) => definedObjects(read(`supabase/migrations/${file(h)}`)).some((o) => o.name === 'public.svc_media_drain_claim')), ['20270128400000'])
+  // (SP-PRODUCT-005C's held 20270129500000 replaces it again after 20270128400000: that claim word for word plus exactly two
+  // additions, the hold for files of originals kept by permanent reactions and the expiry of unused permanence notices.
+  // Its rollback restores 20270128400000's claim exactly: scripts/db/rollback-sp005-reaction-permanence-test.sh.)
+  assert.deepEqual(held.filter((h) => definedObjects(read(`supabase/migrations/${file(h)}`)).some((o) => o.name === 'public.svc_media_drain_claim')), ['20270128400000', '20270129500000'])
+  {
+    const claim = (v) => read(`supabase/migrations/${file(v)}`).match(/create or replace function public\.svc_media_drain_claim[\s\S]*?\n\$\$;/)[0].split('\n')
+    const before = claim('20270128400000')
+    const after = claim('20270129500000')
+    const added = after.filter((l, i, all) => all.slice(0, i).filter((x) => x === l).length >= before.filter((x) => x === l).length)
+    assert.deepEqual(after.filter((l) => !added.includes(l)), before, '20270129500000 keeps 20270128400000\'s claim word for word, in order')
+    assert.deepEqual(added.map((l) => l.trim()), [
+      '-- SP-PRODUCT-005C (20270129500000): acceptances of the permanence notice never used within 24 hours.',
+      "delete from social.reaction_permanence_acceptances a where a.accepted_at < pg_catalog.now() - interval '24 hours';",
+      '-- SP-PRODUCT-005C (20270129500000): never a file of an original kept by permanent reactions.',
+      "and not exists (select 1 from social.retained_originals h where h.state = 'retained' and (h.full_path = q.path or h.feed_path = q.path))",
+    ])
+  }
   assert.ok(definedObjects(read(`supabase/migrations/${file('20270125000000')}`)).some((o) => o.replace && o.name === 'public.svc_media_drain_claim'))
   assert.ok(!/app_feed_items_page|app_set_profile_details|app_founder_overview|app_founder_activation|app_ad_for|app_my_campaign_report/.test(read(`supabase/migrations/${file('20261231500000')}`).replace(/--.*$/gm, '')))
   // M3 (the viewer counts switch) replaces only M2's app_post_viewer_counts (same signature), creates nothing, and
