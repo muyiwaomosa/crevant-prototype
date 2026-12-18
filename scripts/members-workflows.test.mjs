@@ -1252,7 +1252,7 @@ test('the SP-PRODUCT-003 member Production release: nine migrations released, PT
   // until their own release: every one of them, and they stay held in every copy below (held migrations must be the newest).
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > lastReleased)
   assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > lastReleased))
-  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), ['20270127700000', '20270127800000', '20270127900000', '20270128000000', '20270128100000', '20270128200000', '20270128300000', '20270128400000', '20270128500000', '20270128600000', '20270128700000', '20270128800000', '20270128900000'])
+  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), ['20270127700000', '20270127800000', '20270127900000', '20270128000000', '20270128100000', '20270128200000', '20270128300000', '20270128400000', '20270128500000', '20270128600000', '20270128700000', '20270128800000', '20270128900000', '20270129000000'])
   // The hold right after this release: the repository's list without the migrations written later.
   const heldNow = lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l))
   assert.deepEqual(before.filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14))), heldNow)
