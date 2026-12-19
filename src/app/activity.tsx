@@ -240,7 +240,7 @@ function ActivityTabs() {
             onClick={() => setTab(t.key)}
             data-testid={`activity-tab-${t.key}`}
             className={clsx(
-              'flex h-10 flex-1 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm font-semibold transition',
+              'flex h-10 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full px-2 text-sm font-semibold transition sm:px-3',
               tab === t.key ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800',
             )}
           >
