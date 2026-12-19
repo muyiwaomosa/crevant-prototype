@@ -200,6 +200,13 @@ out=$(rd sign-in-close media) || fail "sign-in-close media: $out"
   || fail "closing the media sign-in touched the hosted or the founder's"
 out=$(rd sign-in-close all) || fail "sign-in-close all: $out"
 [ "$(q "select count(*) from auth.users u join ops.review_accounts r on r.user_id = u.id where coalesce(u.encrypted_password, '') <> ''")" = 0 ] || fail "a password is left"
+# With neither the hosted run nor the founder open, the media run's group is every review account (so each gets a picture).
+out=$(rd sign-in-open media "$F" "$PW-media") || fail "sign-in-open media alone: $out"
+[ "$(q "select count(*) from auth.users u join ops.review_accounts r on r.user_id = u.id where u.encrypted_password like '\$2%' and u.encrypted_password = extensions.crypt('$PW-media', u.encrypted_password)")" = 15 ] \
+  || fail "the media password is not on all 15 accounts when no other group is open"
+grep -q "^SP005 REVIEW MEDIA: absent$" <<<"$out" || fail "the media state is not reported absent before any upload: $out"
+out=$(rd sign-in-close media) || fail "sign-in-close media: $out"
+[ "$(q "select count(*) from auth.users u join ops.review_accounts r on r.user_id = u.id where coalesce(u.encrypted_password, '') <> ''")" = 0 ] || fail "a media password is left"
 echo "PASS: sign-in-open gives the run's password to exactly the designated accounts (never printed); sign-in-close clears its own group, or all"
 
 # 5. Remove: nothing left, every table as before the seed apart from what an account deletion always keeps.

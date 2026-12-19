@@ -422,7 +422,8 @@ test('the sp005 hosted script records the switches, never changes one, and names
     'champions_periods', 'live_points', 'reaction_permanence', 'founder_intelligence', 'sequenced_mentions'])
   assert.deepEqual(Object.keys(plan.screens), ['home', 'reaction-card', 'reaction-pip', 'action-row', 'profile', 'profile-grid', 'activity',
     'activity-conversation', 'my-split', 'my-split-qualification', 'my-split-connections', 'guide', 'champions', 'champions-creators',
-    'champions-supporters', 'permanence-setting', 'reaction-original-state'])
+    'champions-supporters', 'permanence-setting', 'reaction-original-state', 'review-champions', 'review-my-split-qualification',
+    'review-my-split-connections', 'review-reaction-pip', 'review-reaction-original-state', 'review-sequenced-mention'])
   for (const [area, s] of Object.entries(plan.screens)) {
     assert.ok(plan.switches.includes(s.switch), `${area} is named by an SP-PRODUCT-005 switch`)
     for (const k of s.also ?? []) assert.ok(plan.switches.includes(k), `${area} also names an SP-PRODUCT-005 switch`)
@@ -435,10 +436,19 @@ test('the sp005 hosted script records the switches, never changes one, and names
   }
   for (const area of ['champions', 'champions-creators', 'champions-supporters']) assert.equal(plan.screens[area].switch, 'champions_periods')
   for (const area of ['permanence-setting', 'reaction-original-state']) assert.equal(plan.screens[area].switch, 'reaction_permanence')
-  // The plan: 17 screens at two widths in two themes, 68 screenshots.
+  // The review member's screens are named by their switches too (My Split revised by live_points with split_journey).
+  for (const area of ['review-my-split-qualification', 'review-my-split-connections']) {
+    assert.equal(plan.screens[area].switch, 'live_points')
+    assert.deepEqual(plan.screens[area].also, ['split_journey'])
+  }
+  assert.equal(plan.screens['review-champions'].switch, 'champions_periods')
+  assert.equal(plan.screens['review-reaction-original-state'].switch, 'reaction_permanence')
+  assert.equal(plan.screens['review-sequenced-mention'].switch, 'sequenced_mentions')
+  assert.deepEqual(Object.keys(plan.screens).filter((a) => plan.screens[a].review), Object.keys(plan.screens).filter((a) => a.startsWith('review-')))
+  // The plan: 23 screens (17, and the review member's 6) at two widths in two themes, 92 screenshots.
   assert.equal(plan.files.length, 2 * 2 * Object.keys(plan.screens).length)
-  assert.equal(plan.files.length, 68)
-  assert.equal(plan.planned, 68)
+  assert.equal(plan.files.length, 92)
+  assert.equal(plan.planned, 92)
   assert.match(h, /const PLANNED_SCREENSHOTS = Object\.keys\(WIDTHS\)\.length \* THEMES\.length \* Object\.keys\(SCREENS\)\.length/)
   assert.ok(plan.files.includes('home-360-dark-{before|after}.png'))
   assert.ok(plan.files.includes('my-split-connections-390-light-{before|after}.png'))
@@ -513,6 +523,186 @@ test('the sp005 hosted script records the switches, never changes one, and names
   // Read only: it publishes, follows, likes, reposts and comments nothing.
   assert.doesNotMatch(h, /name: \/\^\(Publish\|Post\)\$\/|comment-reply|add-take'\)\.click|repost-action'\)\.click|like-action'\)\.click/)
   assert.match(h, /process\.exit\(failed \? 1 : 0\)/)
+})
+
+const REVIEW_SQL = 'scripts/db/staging-review-data.sql'
+const REVIEW_WORKFLOW = '.github/workflows/staging-review-data.yml'
+const REVIEW_MEDIA = 'scripts/media/staging-review-media.mjs'
+
+test('the sp005 run reads the review data without changing it, and gives the review member this run\'s password only while it is present, cleared whatever happens', () => {
+  const t = noComments(read(WORKFLOW))
+  const s = stepsOf(jobText(t, 'browser'))
+  const ready = s.findIndex((x) => /^ {8}id: ready$/m.test(x.text))
+  const open = s.findIndex((x) => /^ {8}id: review_sign_in$/m.test(x.text))
+  const run = s.findIndex((x) => /node e2e\/hosted\/sp-product-005\.hosted\.cjs/.test(x.text))
+  const close = s.findIndex((x) => /-v mode=sign-in-close -v who=hosted -f scripts\/db\/staging-review-data\.sql/.test(x.text))
+  const remove = s.findIndex((x, i) => i > run && /-v mode=remove -f scripts\/db\/staging-acceptance-accounts\.sql/.test(x.text))
+  assert.ok(ready >= 0 && open > ready && run > open && close > run, 'read, open, run, then close')
+  // The readiness check: the review data's own check mode (read only), for sp005 only, after the ready check, its
+  // outcome reduced to the three states; any refusal (no registry) counts as absent and never fails the run.
+  const r = s[ready].text
+  assert.match(r, /if \[ "\$SUITE" = sp005 \]; then\n\s*review="\$\(psql "\$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -f scripts\/db\/staging-review-data\.sql 2>&1 \|\| true\)"/)
+  assert.match(r, /data="\$\(grep -oE '\^SP005 REVIEW DATA: \(present\|partial\|absent\)\$' <<<"\$review" \| head -1 \| cut -d' ' -f4 \|\| true\)"/)
+  assert.match(r, /media="\$\(grep -oE '\^SP005 REVIEW MEDIA: \(present\|partial\|absent\)\$' <<<"\$review" \| head -1 \| cut -d' ' -f4 \|\| true\)"/)
+  assert.match(r, /\{ echo "review_data=\$\{data:-absent\}"; echo "review_media=\$\{media:-absent\}"; \} >> "\$GITHUB_OUTPUT"/)
+  assert.ok(r.indexOf('exit 1') < r.indexOf('review_data='), 'only after a ready check')
+  assert.equal((t.match(/-f scripts\/db\/staging-review-data\.sql/g) ?? []).length, 3, 'check, open and close only (never seed or remove)')
+  assert.doesNotMatch(t, /staging-review-data\.sql[^\n]*-v mode=(seed|remove)|-v mode=(seed|remove)[^\n]*staging-review-data\.sql/)
+  // Open: Gita only (who=hosted), with this run's per-run password, nothing printed; only while the data is present.
+  assert.match(s[open].text, /^ {8}if: inputs\.suite == 'sp005' && steps\.ready\.outputs\.review_data == 'present'$/m)
+  assert.match(s[open].text, /STAGING_REVIEW_SIGN_IN_PASSWORD="\$STAGING_ACCEPTANCE_PASSWORD" psql "\$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=sign-in-open -v who=hosted -f scripts\/db\/staging-review-data\.sql > \/dev\/null/)
+  assert.doesNotMatch(s[open].text, /secrets\.STAGING_REVIEW_PASSWORD|STAGING_VERCEL_BYPASS_SECRET/)
+  // The run takes the review screens only when the sign-in was opened in this run.
+  assert.match(s[run].text, /^ {10}SP005_REVIEW_DATA: \$\{\{ steps\.review_sign_in\.outcome == 'success' && steps\.ready\.outputs\.review_data \|\| 'absent' \}\}$/m)
+  assert.match(s[run].text, /^ {10}SP005_REVIEW_MEDIA: \$\{\{ steps\.ready\.outputs\.review_media \}\}$/m)
+  // Close: always, and the run fails if Gita still has a password from this run.
+  assert.match(s[close].text, /^ {8}if: always\(\) && inputs\.suite == 'sp005' && steps\.ready\.outputs\.review_data == 'present' && steps\.target\.outcome == 'success'$/m)
+  assert.match(s[close].text, /raw_app_meta_data ->> 'sp005_review_sign_in' = 'hosted'/)
+  assert.match(s[close].text, /exit 1/)
+  assert.doesNotMatch(s[close].text, /continue-on-error/)
+  assert.ok(remove > 0, 'the acceptance accounts are still removed')
+  // The SQL gives the hosted password to Gita (review-07) alone, as a bcrypt hash, and forgets it.
+  const sql = read(REVIEW_SQL)
+  assert.match(sql, /case v_who when 'hosted' then r\.label = 'review-07'/)
+  assert.match(sql, /extensions\.crypt\(:'rd_password', extensions\.gen_salt\('bf', 10\)\)/)
+  assert.match(sql, /\\unset rd_password/)
+  assert.doesNotMatch(sql, /\\echo[^\n]*rd_password|raise notice[^\n]*password/i)
+})
+
+test('the sp005 hosted script takes the review member\'s screens only while the review data is present, as Gita, looking only', () => {
+  const h = read(SP005_HOSTED)
+  assert.match(h, /const REVIEW_DATA = REVIEW_STATES\.includes\(process\.env\.SP005_REVIEW_DATA\) \? process\.env\.SP005_REVIEW_DATA : null/)
+  assert.match(h, /const REVIEW_STATES = \['present', 'partial', 'absent'\]/)
+  assert.match(h, /^const REVIEW_ACCOUNT = 'review-07@sp005-review\.invalid'$/m)
+  // Absent (or anything but present): exactly the run as before, and each review screen one SKIP row saying so.
+  assert.match(h, /if \(REVIEW_DATA !== 'present'\) continue\n\s*try \{\n\s*await runReview\(browser, w, theme\)/)
+  assert.match(h, /if \(REVIEW_DATA !== 'present'\) \{\n\s*record\('sequenced-mentions', 'all', 'skip', `not covered: sequenced_mentions /)
+  assert.match(h, /for \(const area of Object\.keys\(SCREENS\)\.filter\(\(a\) => SCREENS\[a\]\.review\)\) \{\n\s*record\(area, 'all', 'skip', `not covered: the SP-PRODUCT-005 review data is /)
+  // Every review screen is captured through the same screen helper, with the same checks.
+  const review = h.slice(h.indexOf('async function runReview('), h.indexOf(';(async () => {'))
+  for (const area of ['review-champions', 'review-my-split-qualification', 'review-my-split-connections', 'review-reaction-pip', 'review-reaction-original-state', 'review-sequenced-mention']) {
+    assert.match(review, new RegExp(`await screen\\('${area}',`), area)
+  }
+  assert.match(review, /await signIn\(page, REVIEW_ACCOUNT\)/)
+  assert.match(review, /const screen = makeScreen\(\{ page, w, theme, sw, errors, vp, dark \}\)/)
+  // What it asserts as a member: never a member who did not opt in; a populated board once the notice is recorded;
+  // five relationships at different multipliers; the original-state label and the mention link by their switches.
+  assert.match(review, /if \(shownAnyway\.length\) problems\.push\(`members who did not opt in show on the board: /)
+  assert.match(review, /if \(sw\.community_champions && CHAMPIONS_NOTICE === 'recorded' && rows === 0\) problems\.push/)
+  assert.match(review, /r\.answer\.rows < 5\) problems\.push/)
+  assert.match(review, /if \(r\.inForce && tiers\.length < 2\) problems\.push/)
+  assert.match(review, /if \(sw\.reaction_permanence && !n\) problems\.push/)
+  assert.match(review, /if \(!sw\.reaction_permanence && n\) problems\.push/)
+  assert.match(review, /if \(linking && line && !links\) problems\.push/)
+  assert.match(review, /if \(!linking && links\) problems\.push/)
+  // Looking only: the one click opens a sequenced reaction's player; nothing is published, followed, liked or chosen.
+  assert.deepEqual(review.match(/\.click\(\)/g), ['.click()'])
+  assert.match(review, /const play = post\.getByTestId\('sequenced-take-play'\)\.first\(\)\n\s*if \(await play\.count\(\)\) await play\.click\(\)/)
+  assert.doesNotMatch(review, /\.fill\(|selectOption|setChecked|\.check\(|\.rpc\(|fetch\(/)
+  for (const n of ['Femi Cole', 'Kemi Adeyemi', 'Musa Ibrahim', 'Omar Tahir', 'Pia Laine']) assert.ok(h.includes(`'${n}'`), `${n} is checked absent`)
+})
+
+test('the review data workflow: by hand, staging only, owner only, the release gate and the typed target before any secret, one queue', () => {
+  const t = noComments(read(REVIEW_WORKFLOW))
+  assert.match(t, /^on:\n {2}workflow_dispatch:$/m)
+  assert.doesNotMatch(t, /^ {2}(push|pull_request|pull_request_target|schedule|workflow_run|repository_dispatch|workflow_call):/m)
+  const jobs = [...t.matchAll(/^ {2}([a-z][a-z-]*):\n {4}name:/gm)].map((m) => m[1])
+  assert.deepEqual(jobs, ['release-commit', 'secret-scope', 'review-data'])
+  const ifs = t.match(/^ {4}if:.*$/gm) ?? []
+  assert.equal(ifs.length, jobs.length)
+  for (const l of ifs) assert.equal(l, OWNER_IF)
+  assert.match(t, /^ {6}mode:\n[\s\S]*?options:\n {10}- check\n {10}- seed\n {10}- remove\n {10}- founder-sign-in-open\n {10}- founder-sign-in-close\n {8}default: check$/m)
+  assert.match(t, /^ {6}confirm_project_ref:$/m)
+  assert.match(t, /^permissions:\n {2}contents: read$/m)
+  assert.match(t, /^concurrency:\n {2}group: deploy-database-staging\n {2}cancel-in-progress: false$/m)
+  assert.match(t, new RegExp(`^ {2}EXPECTED_PROJECT_REF: ${STAGING_REF}$`, 'm'))
+  assert.deepEqual(t.match(/^ {4}environment: .*$/gm), ['    environment: staging'])
+  assert.equal((t.match(/CONFIRM_PROJECT_REF: \$\{\{ inputs\.confirm_project_ref \}\}/g) ?? []).length, 1)
+  for (const sname of t.match(/secrets\.[A-Z_]+/g) ?? []) assert.match(sname, /^secrets\.STAGING_/)
+  assert.doesNotMatch(t, /MEMBERS_|PRODUCTION|members-production|refs\/heads\/main|STAGING_VERCEL_BYPASS_SECRET|upload-artifact/i)
+  const s = stepsOf(jobText(t, 'review-data'))
+  const gate = s.findIndex((x) => x.name === 'The run is on the protected staging branch at a verified, reviewed commit')
+  const target = s.findIndex((x) => /run: scripts\/db\/verify-staging-target\.sh/.test(x.text))
+  const firstSecret = s.findIndex((x) => /secrets\./.test(x.text))
+  assert.ok(gate >= 0 && target > gate && firstSecret >= target)
+  assert.doesNotMatch(s[gate].text, /^ {8}if:/m)
+  // The founder's review password exists only in the staging environment.
+  const scope = jobText(t, 'secret-scope')
+  assert.doesNotMatch(scope, /environment:/)
+  assert.match(scope, /OUTSIDE_ENVIRONMENT: \$\{\{ secrets\.STAGING_REVIEW_PASSWORD \}\}/)
+  assert.match(scope, /exit 1/)
+})
+
+test('the review data workflow: the founder\'s password only for founder-sign-in-open, masked; the media run\'s password per run, masked, cleared whatever happens', () => {
+  const t = noComments(read(REVIEW_WORKFLOW))
+  const s = stepsOf(jobText(t, 'review-data'))
+  const main = s.findIndex((x) => /-f scripts\/db\/staging-review-data\.sql 2>&1\)" \|\| \{/.test(x.text) && /case "\$MODE" in/.test(x.text))
+  assert.ok(main > 0)
+  assert.match(s[main].text, /founder-sign-in-open\) args=\(-v mode=sign-in-open -v who=founder\); export STAGING_REVIEW_SIGN_IN_PASSWORD="\$STAGING_REVIEW_PASSWORD" ;;/)
+  assert.match(s[main].text, /founder-sign-in-close\) args=\(-v mode=sign-in-close -v who=founder\) ;;/)
+  assert.match(s[main].text, /unset STAGING_REVIEW_PASSWORD/)
+  const secrets = s.findIndex((x) => x.name === 'The staging secrets are set (values never printed)')
+  assert.ok(secrets > 0 && secrets < main)
+  assert.match(s[secrets].text, /if \[ "\$MODE" = founder-sign-in-open \]; then\n\s*\[ "\$\{#STAGING_REVIEW_PASSWORD\}" -ge 16 \][^\n]*\n\s*echo "::add-mask::\$STAGING_REVIEW_PASSWORD"/)
+  const pw = s.findIndex((x) => x.name.startsWith('Make this run\'s media password'))
+  const media = s.findIndex((x) => /node scripts\/media\/staging-review-media\.mjs/.test(x.text))
+  const close = s.findIndex((x) => /-v mode=sign-in-close -v who=media -f scripts\/db\/staging-review-data\.sql/.test(x.text))
+  assert.ok(main < pw && pw < media && media < close, 'seed, password, media, close')
+  assert.match(s[pw].text, /password="\$\(openssl rand -hex 24\)"\n\s*echo "::add-mask::\$password"\n\s*echo "REVIEW_MEDIA_PASSWORD=\$password" >> "\$GITHUB_ENV"/)
+  for (const i of [pw, media]) assert.match(s[i].text, /^ {8}if: inputs\.mode == 'seed'$/m)
+  // The publishable key: masked before use; without it, a warning and nothing uploaded (the rest stands).
+  assert.match(s[media].text, /if \[ -z "\$STAGING_SUPABASE_PUBLISHABLE_KEY" \]; then\n\s*echo "::warning::[^\n]*"\n\s*exit 0\n\s*fi\n\s*echo "::add-mask::\$STAGING_SUPABASE_PUBLISHABLE_KEY"/)
+  assert.ok(s[media].text.indexOf('-v mode=sign-in-open -v who=media') < s[media].text.indexOf('node scripts/media/staging-review-media.mjs'))
+  assert.match(s[close].text, /^ {8}if: always\(\) && inputs\.mode == 'seed' && steps\.target\.outcome == 'success'$/m)
+  assert.match(s[close].text, /exit 1/)
+  const shown = t.split('\n').filter((l) => /(echo|printf|cat).*\$\{?(password|REVIEW_MEDIA_PASSWORD|STAGING_REVIEW_PASSWORD|STAGING_REVIEW_SIGN_IN_PASSWORD|STAGING_SUPABASE_PUBLISHABLE_KEY)\b/.test(l)
+    && !l.includes('::add-mask::') && !l.includes('>> "$GITHUB_ENV"'))
+  assert.deepEqual(shown, [], 'no password or key is echoed')
+})
+
+test('the review media script: the staging project only, no redirect, nothing printed or kept, a founder setting never worked around', () => {
+  const m = read(REVIEW_MEDIA)
+  for (const x of m.matchAll(/^import .* from '([^']+)'$/gm)) assert.match(x[1], /^node:/, `${x[1]} is not a built-in`)
+  assert.match(m, /const ref = projects\.staging\?\.ref/)
+  assert.match(m, /\[projects\.production\?\.ref, projects\.memberProduction\?\.ref\]\.includes\(ref\)/)
+  assert.match(m, /if \(url\.protocol !== 'https:' \|\| url\.host !== HOST\) throw new Error/)
+  assert.match(m, /fetch\(url, \{ \.\.\.init, redirect: 'error' \}\)/)
+  assert.equal((m.match(/fetch\(/g) ?? []).length, 1, 'one fetch, behind the host check')
+  assert.match(m, /if \(!location \|\| new URL\(location, BASE\)\.host !== HOST\)/)
+  assert.match(m, /delete process\.env\.STAGING_SUPABASE_PUBLISHABLE_KEY\n\s*delete process\.env\.STAGING_REVIEW_SIGN_IN_PASSWORD/)
+  assert.doesNotMatch(m, /console\.(log|error)\([^)]*\b(KEY|PASSWORD|token|access_token)\b/)
+  // The generated files live in a temporary folder that is always deleted; nothing is written anywhere else.
+  assert.match(m, /const dir = mkdtempSync\(join\(tmpdir\(\), 'sp005-review-media-'\)\)/)
+  assert.match(m, /\} finally \{\n\s*rmSync\(dir, \{ recursive: true, force: true \}\)/)
+  assert.doesNotMatch(m, /writeFileSync|appendFileSync/)
+  // Only the app's own member routes, as the member (the key and the member's token), never a service or sample key.
+  assert.doesNotMatch(m, /service_role|x-sample-media-key|x-media-drain-key|SERVICE_ROLE/i)
+  for (const route of m.matchAll(/fn\(\w+, '([a-z/-]+)'/g)) assert.match(route[1], /^(avatar\/(urls|upload)|post-media\/video-(begin|verify|poster))$/)
+  for (const r of m.matchAll(/rpc\(\w+, '([a-z_]+)'/g)) assert.match(r[1], /^(app_member_posts|app_create_post|app_create_sequenced_reaction)$/)
+  // The review accounts only, on the reserved .invalid domain.
+  assert.match(m, /export const EMAIL = \(slot\) => `review-\$\{String\(slot\)\.padStart\(2, '0'\)\}@sp005-review\.invalid`/)
+  // No generated picture or video is committed.
+  const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n')
+  assert.deepEqual(tracked.filter((f) => /^scripts\/(media|db)\/.*\.(jpe?g|png|mp4|webm|mov)$/i.test(f)), [])
+})
+
+test('the review data changes no switch, rule, notice, exclusion or threshold, and sends no invitation', () => {
+  const body = read(REVIEW_SQL).replace(/^\s*--.*$/gm, '')
+  assert.doesNotMatch(body, /(update|insert into|delete from) ops\.feature_switches|app_founder_set_switch/i)
+  assert.doesNotMatch(body, /set_champions_privacy_versions|(insert into|update|delete from) ops\.champions_privacy_versions/i)
+  assert.doesNotMatch(body, /set_policy_requirements|(insert into|update|delete from) ops\.policy_requirements/i)
+  assert.doesNotMatch(body, /(insert into|update|delete from) ops\.champions_excluded|(insert into|update|delete from) sim\.loyalty_cp_settings/i)
+  assert.doesNotMatch(body, /bridge_invitation_create|svc_invitation|(insert into) ops\.(invitations|wave_members)/i)
+  assert.doesNotMatch(body, /(insert into|update) sim\.(loyalty_ledger|points_ledger|loyalty_cp_cluster_flags)/i)
+  assert.doesNotMatch(body, /disable\s+trigger|session_replication_role/i)
+  // Production refuses it, and only the two staging workflows run it.
+  assert.match(body, /to_regclass\('env_identity\.marker'\) is not null then\n\s*raise exception 'refused: this is the member Production database/)
+  for (const p of walk('.github/workflows')) {
+    if (p.endsWith('staging-review-data.yml') || p.endsWith('staging-acceptance.yml')) continue
+    assert.doesNotMatch(read(p), /staging-review-data|staging-review-media|STAGING_REVIEW_PASSWORD|STAGING_SUPABASE_PUBLISHABLE_KEY|sp005-review/, p)
+  }
+  const production = [...walk('.github/workflows').filter((p) => /members-|production/.test(p)), ...walk('config').filter((p) => /\.(json|txt)$/.test(p))]
+  for (const p of production) assert.doesNotMatch(read(p), /staging-review-data|sp005-review|STAGING_REVIEW_PASSWORD|STAGING_SUPABASE_PUBLISHABLE_KEY/, p)
 })
 
 test('the visual comparison puts baseline and Staging side by side, locally, with no new dependency', () => {

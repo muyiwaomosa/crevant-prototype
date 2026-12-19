@@ -15,9 +15,9 @@
 --   -v mode=sign-in-open   -v who=hosted|founder|media: give the designated review accounts the password in
 --                          STAGING_REVIEW_SIGN_IN_PASSWORD (bcrypt only; never printed): hosted = Gita (the hosted
 --                          screenshot run, a password made for that run), founder = Hana (the founder's own review
---                          sign-in, the staging environment secret STAGING_REVIEW_PASSWORD), media = every other review
---                          account (the run that uploads the generated pictures and videos through the app's own
---                          functions, a password made for that run).
+--                          sign-in, the staging environment secret STAGING_REVIEW_PASSWORD), media = every review
+--                          account not open for the other two at that moment (the run that uploads the generated
+--                          pictures and videos through the app's own functions, a password made for that run).
 --   -v mode=sign-in-close  -v who=hosted|founder|media|all: clear those passwords again (no password: no sign-in).
 --
 -- Who they are. Ordinary members: cohort creator or fan (never sample, synthetic, managed, official, tester, founder or
@@ -32,8 +32,7 @@
 --   both       Dayo (fitness: creates, and supports Ada and Bola), Femi (comedy: creates a little, supports Chidi;
 --              does not opt in to Champions)
 --   supporters Gita (very active, five creators in her Clique, the hosted run's account), Hana (active, the founder's
---              review sign-in), Ike (moderate), Jide (light; has not accepted the required documents, so he earns
---              nothing and Champions never shows him although he opted in), Kemi (lapsed three months ago; does not
+--              review sign-in), Ike (moderate), Jide (light: a few readings of two creators), Kemi (lapsed three months ago; does not
 --              opt in), Lola (joined this week through Gita's referral link and followed a creator: a qualified
 --              referral waiting for the founder's review), Musa (joined today through Hana's link, has not followed
 --              anyone yet: a referral still pending; does not opt in)
@@ -60,8 +59,8 @@
 --
 -- Waitlist: eight fictional applications imported through the waitlist bridge's own import step
 -- (svc_waitlist_import, then svc_waitlist_application_details), pending the founder's decision, each registered in
--- ops.review_waitlist_entries. No invitation is created: an invitation is the step the waitlist bridge emails, so it
--- is left to the founder (see the workflow's notes).
+-- ops.review_waitlist_entries. No invitation is created, and none can be (20270130400000 refuses a wave place or an
+-- invitation for a registered application, so the waitlist bridge can never email one).
 --
 -- Environment: STAGING_FOUNDER_ACCOUNT_ID (the staging launch founder: the database's own proof that this is staging)
 -- and, for sign-in-open, STAGING_REVIEW_SIGN_IN_PASSWORD.
@@ -172,7 +171,8 @@ insert into rd_reads values
   (8, 1, 200, 70), (8, 2, 150, 70), (8, 4, 50, 80), (8, 5, 14, 60), (8, 3, 90, 40),
   -- Ike, moderate.
   (9, 2, 120, 45), (9, 3, 110, 45),
-  -- Jide: reads, but has not accepted the required documents (nothing is awarded).
+  -- Jide: light. (A member who has not accepted the required documents cannot be a member at all: the membership
+  -- trigger ops.member_access_requires_policies refuses one, so every review member accepts them.)
   (10, 1, 60, 20), (10, 5, 14, 20),
   -- Kemi: lapsed 90 days ago.
   (11, 1, 300, 60), (11, 3, 130, 60),
@@ -474,8 +474,8 @@ begin
     end loop;
   end loop;
 
-  -- 5. Documents and Champions, as each member: the documents now required (if the member has not accepted them and
-  -- is not Jide), then the Champions choice.
+  -- 5. Documents and Champions, as each member: the documents now required (every review member accepts them), then the
+  -- Champions choice.
   for c in select * from rd_cast order by slot loop
     v_id := pg_temp.rd_id(c.slot);
     if c.accepts and exists (select 1 from ops.policy_requirements) then
@@ -603,8 +603,7 @@ begin
     where r.user_id = u.id
       and case v_who when 'hosted' then r.label = 'review-07'
                      when 'founder' then r.label = 'review-08'
-                     else r.label not in ('review-07', 'review-08')
-                          and coalesce(u.raw_app_meta_data ->> 'sp005_review_sign_in', '') in ('', 'media') end;
+                     else coalesce(u.raw_app_meta_data ->> 'sp005_review_sign_in', '') in ('', 'media') end;
   else
     update auth.users u
     set encrypted_password = '',
@@ -732,7 +731,12 @@ select (select count(*) from ops.review_accounts) as rd_accounts,
        (select count(*) from ops.review_accounts r where sim.champions_privacy_approved(r.user_id)) as rd_notice_accepted,
        (select coalesce(string_agg(x.document || ' ' || x.version, ', ' order by x.document), 'none') from ops.policy_requirements x) as rd_required,
        (select coalesce(string_agg(v.version, ', ' order by v.version), 'none') from ops.champions_privacy_versions v) as rd_notice_versions,
-       (select count(*) from auth.users u join ops.review_accounts r on r.user_id = u.id where coalesce(u.encrypted_password, '') <> '') as rd_sign_in_open
+       (select count(*) from auth.users u join ops.review_accounts r on r.user_id = u.id where coalesce(u.encrypted_password, '') <> '') as rd_sign_in_open,
+       (select count(*) from social.avatars a join ops.review_accounts r on r.user_id = a.user_id) as rd_avatars,
+       (select count(*) from social.post_media m join social.media_uploads u on u.id = m.upload_id join social.posts s on s.id = m.post_id
+          join ops.review_accounts r on r.user_id = s.author_id where u.kind = 'video' and s.deleted_at is null) as rd_videos,
+       (select count(distinct g.take_id) from social.take_segments g join social.posts s on s.id = g.take_id join ops.review_accounts r on r.user_id = s.author_id
+          where g.upload_id is not null and s.deleted_at is null) as rd_clip_reactions
 \gset
 select case when :rd_accounts::integer = 15 and :rd_applications::integer = 8 then 'present'
             when :rd_accounts::integer = 0 and :rd_applications::integer = 0 then 'absent' else 'partial' end as rd_state \gset
@@ -741,6 +745,12 @@ select case when :rd_accounts::integer = 15 and :rd_applications::integer = 8 th
 \echo 'Champions: opted in' :rd_opted_in '| accepted an approved notice version' :rd_notice_accepted '| approved notice versions:' :rd_notice_versions
 \echo 'required documents:' :rd_required
 \echo 'accounts with a sign-in password now:' :rd_sign_in_open
+-- The generated pictures and videos (uploaded by the workflow's media step through the app's own functions, never by
+-- this file): present once every account has a picture, a video post and a recorded video reaction exist.
+select case when :rd_avatars::integer >= 15 and :rd_videos::integer >= 1 and :rd_clip_reactions::integer >= 1 then 'present'
+            when :rd_avatars::integer = 0 and :rd_videos::integer = 0 and :rd_clip_reactions::integer = 0 then 'absent' else 'partial' end as rd_media \gset
+\echo 'SP005 REVIEW MEDIA:' :rd_media
+\echo 'pictures' :rd_avatars '| live video posts' :rd_videos '| live recorded video reactions' :rd_clip_reactions
 select string_agg(f.feature || '=' || f.enabled, ' ' order by f.feature) as rd_switches
 from ops.feature_switches f
 where f.feature in ('reaction_identity', 'profile_reactions', 'activity_feed', 'split_journey', 'guide_v2', 'champions_periods', 'live_points',

@@ -1,0 +1,217 @@
+name: Staging review data
+run-name: SP-PRODUCT-005 review data on staging (${{ inputs.mode }})
+
+# Staging only (founder decision Dec 19, 2026, Option A): the SP-PRODUCT-005 review data. Fifteen fictional members who
+# use Splitpost as ordinary members do, so the founder can review the complete experience in one sitting: populated
+# Champions boards, Connection Points progress and multipliers, reactions (a deleted original, a sequenced mention, a
+# recorded video reaction with its picture in picture), a referral waiting for review, a flagged reciprocal pattern,
+# pending waitlist applications and the founder dashboard. scripts/db/staging-review-data.sql (tested on every pull
+# request by scripts/db/staging-review-data-test.sh) explains who they are and how their history is made.
+#
+# Modes:
+#   check                 read only: whether the review data and its pictures and videos are present, the counts, the
+#                         Champions and notice state, the required documents and the switches. Changes nothing.
+#   seed                  create or top up the review data, then (with STAGING_SUPABASE_PUBLISHABLE_KEY set) upload the
+#                         generated pictures and videos through the app's own functions as the review members
+#                         (scripts/media/staging-review-media.mjs), with a password made for the run and cleared again
+#                         whatever happens. Run again each week to move the weekly boards, Rising and the multipliers on.
+#   remove                delete every registered review account and application through the registry and prove
+#                         nothing is left.
+#   founder-sign-in-open  give Hana Kim (review-08@sp005-review.invalid, an ordinary review member) the password in the
+#                         staging environment secret STAGING_REVIEW_PASSWORD, so the founder can sign in as a member.
+#   founder-sign-in-close clear it again.
+#
+# Safeguards:
+#   * Started by hand only, from the protected staging branch at a verified, reviewed commit, by the repository owner
+#     (actor and triggering actor); the staging environment and its secrets only. Nothing here exists for member
+#     Production, and no Production workflow, secret or configuration refers to it.
+#   * The connection must be the hard-coded staging project, typed again to confirm, with full TLS certificate
+#     verification (scripts/db/verify-staging-target.sh). The SQL refuses any database marked as member Production,
+#     any whose launch founder isn't STAGING_FOUNDER_ACCOUNT_ID, and any without the review registry (20270130300000).
+#   * Every review account and application is registered (ops.review_accounts, ops.review_waitlist_entries): the
+#     founder's reports count them as test data, they are never a settlement candidate, and the removal goes through
+#     the registry. Addresses are on the reserved .invalid domain; no invitation or email is ever sent.
+#   * Passwords are stored only as bcrypt hashes and never printed. The media run's password is made for the run,
+#     masked, and cleared again in an always-run step. STAGING_REVIEW_PASSWORD must not exist outside the staging
+#     environment (a first job with no environment refuses if it is visible there).
+#   * No switch, limit, threshold, exclusion, policy or notice version is changed; the member launch gate ends exactly
+#     as it began, with its openings and closings paired.
+#   * Shares the staging database queue, so it never overlaps a deploy, rollback, acceptance or fixture run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = read only; seed = create or top up, with pictures and videos; remove = delete everything through the registry; founder-sign-in-open / founder-sign-in-close = the founder's own review sign-in"
+        type: choice
+        options:
+          - check
+          - seed
+          - remove
+          - founder-sign-in-open
+          - founder-sign-in-close
+        default: check
+        required: true
+      confirm_project_ref:
+        description: "Type the staging project reference to confirm: kpudeppgokpjhvaqrprn"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-database-staging
+  cancel-in-progress: false
+
+env:
+  # The one project this workflow may ever touch. Changing it requires a reviewed PR.
+  EXPECTED_PROJECT_REF: kpudeppgokpjhvaqrprn
+
+jobs:
+  # No environment and no secret: refuses at once a run that is not on a verified, reviewed staging commit.
+  release-commit:
+    name: The run is on a verified, reviewed staging commit
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+  # No environment on purpose: this job sees only repository and organization secrets, never the staging environment's.
+  secret-scope:
+    name: Refuse a review password stored outside the staging environment
+    needs: release-commit
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Refuse if STAGING_REVIEW_PASSWORD exists at repository or organization level
+        env:
+          OUTSIDE_ENVIRONMENT: ${{ secrets.STAGING_REVIEW_PASSWORD }}
+        run: |
+          if [ -n "$OUTSIDE_ENVIRONMENT" ]; then
+            echo "::error::STAGING_REVIEW_PASSWORD is set at repository or organization level. Only the staging environment may hold it. Delete that secret. Nothing was done."
+            exit 1
+          fi
+
+  review-data:
+    name: SP-PRODUCT-005 review data (${{ inputs.mode }})
+    needs: [release-commit, secret-scope]
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+      - name: Verify the target is the approved staging project, with full TLS verification
+        id: target
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-staging-target.sh
+
+      - name: The staging secrets are set (values never printed)
+        env:
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          STAGING_REVIEW_PASSWORD: ${{ secrets.STAGING_REVIEW_PASSWORD }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          [ -n "$STAGING_FOUNDER_ACCOUNT_ID" ] || { echo "::error::The staging environment secret STAGING_FOUNDER_ACCOUNT_ID is not set. Nothing was done."; exit 1; }
+          if [ "$MODE" = founder-sign-in-open ]; then
+            [ "${#STAGING_REVIEW_PASSWORD}" -ge 16 ] || { echo "::error::The staging environment secret STAGING_REVIEW_PASSWORD is not set (at least 16 characters). Nothing was done."; exit 1; }
+            echo "::add-mask::$STAGING_REVIEW_PASSWORD"
+          fi
+          echo "Secrets are set (values not shown)."
+
+      - name: Run the review data (${{ inputs.mode }})
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          STAGING_REVIEW_PASSWORD: ${{ secrets.STAGING_REVIEW_PASSWORD }}
+          MODE: ${{ inputs.mode }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            check|seed|remove) args=(-v mode="$MODE") ;;
+            founder-sign-in-open) args=(-v mode=sign-in-open -v who=founder); export STAGING_REVIEW_SIGN_IN_PASSWORD="$STAGING_REVIEW_PASSWORD" ;;
+            founder-sign-in-close) args=(-v mode=sign-in-close -v who=founder) ;;
+            *) echo "::error::Unknown mode. Nothing was done."; exit 1 ;;
+          esac
+          unset STAGING_REVIEW_PASSWORD
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 "${args[@]}" -f scripts/db/staging-review-data.sql 2>&1)" || { echo "$out"; echo "::error::$(grep -o 'refused: .*' <<<"$out" | head -1 || echo 'The review data run failed; nothing was committed.')"; exit 1; }
+          echo "$out"
+          { echo "### SP-PRODUCT-005 review data ($MODE)"; echo; echo '```'; grep -E '^(SP005 REVIEW|review accounts|Champions:|required documents:|accounts with a sign-in|pictures|switches:|balances|NOTICE:)' <<<"$out" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v4
+        if: inputs.mode == 'seed'
+        with:
+          node-version: 22
+
+      - name: Make this run's media password (masked, never printed)
+        id: media_password
+        if: inputs.mode == 'seed'
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "REVIEW_MEDIA_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Upload the generated pictures and videos as the review members (through the app's own functions)
+        id: media
+        if: inputs.mode == 'seed'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          if [ -z "$STAGING_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::warning::The staging environment secret STAGING_SUPABASE_PUBLISHABLE_KEY is not set, so the pictures, Ada's video post and Dayo's recorded video reaction were not uploaded. The rest of the review data is in place. Add Staging's publishable key (sb_publishable_...) to the staging environment and run seed again."
+            exit 0
+          fi
+          echo "::add-mask::$STAGING_SUPABASE_PUBLISHABLE_KEY"
+          if ! command -v ffmpeg >/dev/null; then
+            sudo timeout 240 sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg'
+          fi
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+          out="$(STAGING_REVIEW_SIGN_IN_PASSWORD="$REVIEW_MEDIA_PASSWORD" psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=sign-in-open -v who=media -f scripts/db/staging-review-data.sql 2>&1)" \
+            || { echo "::error::$(grep -o 'refused: .*' <<<"$out" | head -1 || echo 'The media sign-in could not be opened.') Nothing was uploaded."; exit 1; }
+          grep -E '^accounts with a sign-in' <<<"$out" || true
+          STAGING_REVIEW_SIGN_IN_PASSWORD="$REVIEW_MEDIA_PASSWORD" node scripts/media/staging-review-media.mjs
+
+      - name: Close the media run's sign-in (always)
+        if: always() && inputs.mode == 'seed' && steps.target.outcome == 'success'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=sign-in-close -v who=media -f scripts/db/staging-review-data.sql 2>&1)" || { echo "$out"; exit 1; }
+          grep -E '^(SP005 REVIEW MEDIA|pictures|accounts with a sign-in)' <<<"$out" || true
+          { echo; echo '```'; grep -E '^(SP005 REVIEW MEDIA|pictures)' <<<"$out" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          left="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select count(*) from auth.users u join ops.review_accounts r on r.user_id = u.id where u.raw_app_meta_data ->> 'sp005_review_sign_in' = 'media' or (coalesce(u.encrypted_password, '') <> '' and u.raw_app_meta_data ->> 'sp005_review_sign_in' is null)")"
+          if [ "$left" != 0 ]; then
+            echo "::error::$left review account(s) still have the media run's sign-in. Run this workflow again (seed), or scripts/db/staging-review-data.sql with -v mode=sign-in-close -v who=media."
+            exit 1
+          fi
+          echo "The media run's sign-in is closed."

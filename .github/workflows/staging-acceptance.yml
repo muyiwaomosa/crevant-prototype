@@ -44,7 +44,11 @@ name: Staging acceptance
 #            the run reports Champions as awaiting the founder's notice version. As the v1.3 test accounts and content
 #            (the same seed, run with -v purpose=sp005, after it has checked that the SP-PRODUCT-005 migrations are
 #            applied; no SP-PRODUCT-005 switch is required), always removed at its end with the others. The browser
-#            run itself writes nothing.
+#            run itself writes nothing. While the SP-PRODUCT-005 review data is present (the workflow "Staging review
+#            data"; read without change by its check mode), the run also signs in as the review member Gita Raman,
+#            given this run's password and cleared again whatever happens, for the review screens: populated Champions,
+#            My Split's qualification and multipliers, a recorded video reaction, a deleted original and a sequenced
+#            mention. Without it the run is as before.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
@@ -235,6 +239,15 @@ jobs:
             notice="$(grep -oE '^SP005 CHAMPIONS NOTICE: (awaiting|recorded|not-applied)$' <<<"$out" | head -1 | cut -d' ' -f4 || true)"
             echo "champions_notice=$notice" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$SUITE" = sp005 ]; then
+            # Read only: whether the SP-PRODUCT-005 review data and its pictures and videos are present (its check mode
+            # commits nothing). Without the review registry, or on any refusal, it counts as absent.
+            review="$(psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=check -f scripts/db/staging-review-data.sql 2>&1 || true)"
+            data="$(grep -oE '^SP005 REVIEW DATA: (present|partial|absent)$' <<<"$review" | head -1 | cut -d' ' -f4 || true)"
+            media="$(grep -oE '^SP005 REVIEW MEDIA: (present|partial|absent)$' <<<"$review" | head -1 | cut -d' ' -f4 || true)"
+            echo "SP-PRODUCT-005 review data: ${data:-absent}; its pictures and videos: ${media:-absent}"
+            { echo "review_data=${data:-absent}"; echo "review_media=${media:-absent}"; } >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Seed the v1.3 test accounts and content (any acceptance accounts left from an earlier run removed first)
         id: seed_ux13
@@ -248,6 +261,18 @@ jobs:
           set -euo pipefail
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=remove -f scripts/db/staging-acceptance-accounts.sql
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -v purpose="$SUITE" -f scripts/db/staging-acceptance-ux13-accounts.sql
+
+      - name: Give the review member Gita this run's password (sp005, only while the review data is present; cleared at the end)
+        id: review_sign_in
+        if: inputs.suite == 'sp005' && steps.ready.outputs.review_data == 'present'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          STAGING_REVIEW_SIGN_IN_PASSWORD="$STAGING_ACCEPTANCE_PASSWORD" psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=sign-in-open -v who=hosted -f scripts/db/staging-review-data.sql > /dev/null
+          echo "The review member's sign-in is open for this run."
 
       - name: Read the run's inputs (the creator's referral link, required documents, a sample creator, the seeded one first)
         id: inputs
@@ -278,6 +303,8 @@ jobs:
           REQUIRED_POLICIES: ${{ steps.inputs.outputs.required_policies }}
           SAMPLE: ${{ steps.inputs.outputs.sample }}
           SP005_CHAMPIONS_NOTICE: ${{ steps.ready.outputs.champions_notice }}
+          SP005_REVIEW_DATA: ${{ steps.review_sign_in.outcome == 'success' && steps.ready.outputs.review_data || 'absent' }}
+          SP005_REVIEW_MEDIA: ${{ steps.ready.outputs.review_media }}
           SUITE: ${{ inputs.suite }}
         run: |
           if [ -z "$STAGING_VERCEL_BYPASS_SECRET" ]; then
@@ -318,6 +345,22 @@ jobs:
             exit 1
           fi
           echo "No acceptance account remains on staging."
+
+      - name: Clear the review member's password (always, when it was given)
+        if: always() && inputs.suite == 'sp005' && steps.ready.outputs.review_data == 'present' && steps.target.outcome == 'success'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_FOUNDER_ACCOUNT_ID: ${{ secrets.STAGING_FOUNDER_ACCOUNT_ID }}
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=sign-in-close -v who=hosted -f scripts/db/staging-review-data.sql > /dev/null
+          left="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select count(*) from auth.users u join ops.review_accounts r on r.user_id = u.id where u.raw_app_meta_data ->> 'sp005_review_sign_in' = 'hosted'")"
+          if [ "$left" != 0 ]; then
+            echo "::error::The review member still has this run's password. Run scripts/db/staging-review-data.sql with -v mode=sign-in-close -v who=hosted."
+            exit 1
+          fi
+          echo "The review member's password from this run is cleared."
 
       - name: Write the results to the run summary
         if: always() && inputs.suite != 'sql'

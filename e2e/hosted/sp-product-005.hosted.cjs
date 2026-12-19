@@ -51,6 +51,17 @@
  * and @mentions in sequenced reactions (sequenced_mentions: the seed writes no sequenced reaction and the run publishes
  * nothing). Those are on the founder's own checklist.
  *
+ * The review member's screens (review-*: Champions, My Split's qualification and connections, a recorded video reaction's
+ * picture in picture, a reaction whose original was deleted, and a sequenced reaction's line with an @mention), only
+ * while the SP-PRODUCT-005 review data is present on Staging (scripts/db/staging-review-data.sql, the workflow "Staging
+ * review data"): the readiness check reads it without changing it (SP005_REVIEW_DATA, SP005_REVIEW_MEDIA), and the
+ * workflow gives the review member Gita Raman (review-07@sp005-review.invalid, an ordinary member, not a tester) this
+ * run's password for the run only. Signed in as her, the boards are populated by the review members who opted in
+ * (and never show one who did not), My Split shows her relationships at different multipliers and her progress toward
+ * qualification, and the reactions show as a member sees them. When the review data is absent the run is as before,
+ * and each review screen is one SKIP row saying so; with it present, sequenced mentions are covered by
+ * review-sequenced-mention. The founder dashboard is reviewed by the founder himself (founder-only; never a test account).
+ *
  * Optional: RESULTS_DIR (default e2e-hosted-results: screens/ one screenshot per screen, width and theme,
  * results.json and results.md, nothing else), SP005_TIMEOUT_MS (default 20000, each wait), SP005_CHAMPIONS_NOTICE
  * (awaiting, recorded or not-applied, as the readiness check read ops.champions_privacy_versions; set by the workflow).
@@ -66,7 +77,7 @@
  *   - nothing is recorded but screenshots: no HAR file and no video, and no request headers, bodies or console output
  *     are printed or saved (console errors are counted by screen, never kept; the switch answer is reduced to on or off).
  *
- * Changes on staging: none of its own. It only signs in as the run's accounts and looks: it publishes, follows, likes
+ * Changes on staging: none of its own (the review member's password is given and cleared by the workflow). It only signs in as the run's accounts and looks: it publishes, follows, likes
  * and comments nothing; choosing Activity's filter or a tab happens in the page. What the app itself records when a
  * member looks (views, Activity seen, a tour or tip closed) is on the run's accounts and removed with them. The funnel
  * recording call is answered locally, so no funnel row is written.
@@ -90,7 +101,7 @@ const THEMES = ['light', 'dark']
 const SP005_SWITCHES = ['reaction_identity', 'profile_reactions', 'activity_feed', 'split_journey', 'guide_v2', 'community_champions',
   'champions_periods', 'live_points', 'reaction_permanence', 'founder_intelligence', 'sequenced_mentions']
 // Read too, to explain what is shown (never required): dark mode needs design_v2; the Activity feed needs activity_centre.
-const CONTEXT_SWITCHES = ['design_v2', 'activity_centre', 'reactions', 'conversations']
+const CONTEXT_SWITCHES = ['design_v2', 'activity_centre', 'reactions', 'conversations', 'mentions']
 // Each screen, the switch whose state names its screenshot (before off, after on), and what it shows.
 const SCREENS = {
   home: { switch: 'reaction_identity', shows: 'Home feed, a reaction post near the top' },
@@ -110,6 +121,13 @@ const SCREENS = {
   'champions-supporters': { switch: 'champions_periods', shows: 'Community Champions: Top Supporters, or its empty state' },
   'permanence-setting': { switch: 'reaction_permanence', shows: 'the creator\'s privacy settings: "Keep reactions if you delete a post"' },
   'reaction-original-state': { switch: 'reaction_permanence', shows: 'a reaction card\'s original-state label (only if Home shows one)' },
+  // As the review member Gita Raman (scripts/db/staging-review-data.sql), only while the review data is present.
+  'review-champions': { switch: 'champions_periods', review: true, shows: 'as the review member Gita: Community Champions, Overall, with the review members who opted in' },
+  'review-my-split-qualification': { switch: 'live_points', also: ['split_journey'], review: true, shows: 'as Gita: qualification progress, partway to the threshold' },
+  'review-my-split-connections': { switch: 'live_points', also: ['split_journey'], review: true, shows: 'as Gita: Your connections, one relationship at each multiplier tier' },
+  'review-reaction-pip': { switch: 'reaction_identity', review: true, shows: 'as Gita: Dayo\'s recorded video reaction to Ada\'s video post, its picture in picture' },
+  'review-reaction-original-state': { switch: 'reaction_permanence', review: true, shows: 'as Gita: Bola\'s reaction whose original Dayo deleted' },
+  'review-sequenced-mention': { switch: 'sequenced_mentions', review: true, shows: 'as Gita: Bola\'s sequenced reaction, its line mentioning @gita_reads' },
 }
 const shotName = (area, w, theme, label) => `${area}-${w}-${theme}-${label}.png`
 // A screen is "after" only while its switch and every switch it also names are on.
@@ -125,6 +143,22 @@ const PERMANENCE_NOTICE_VERSION = 'permanence-draft-1'
 const ORIGINAL_STATE_MARKS = '[data-testid="reaction-permanence-note"], [data-testid="reaction-original-gone"], [data-testid="reaction-kept-original"]'
 // The founder's notice version for the leaderboard, as the readiness check read it (never the versions themselves).
 const CHAMPIONS_NOTICE = ['awaiting', 'recorded', 'not-applied'].includes(process.env.SP005_CHAMPIONS_NOTICE) ? process.env.SP005_CHAMPIONS_NOTICE : null
+// The review data (scripts/db/staging-review-data.sql), as its read-only check reported it (set by the workflow):
+// present (every review account and application), partial or absent; and its pictures and videos.
+const REVIEW_STATES = ['present', 'partial', 'absent']
+const REVIEW_DATA = REVIEW_STATES.includes(process.env.SP005_REVIEW_DATA) ? process.env.SP005_REVIEW_DATA : null
+const REVIEW_MEDIA = REVIEW_STATES.includes(process.env.SP005_REVIEW_MEDIA) ? process.env.SP005_REVIEW_MEDIA : null
+// Gita Raman, the review member the hosted run signs in as (the workflow gives her this run's password and clears it).
+const REVIEW_ACCOUNT = 'review-07@sp005-review.invalid'
+// What the review data writes, found on Gita's Home by its words.
+const REVIEW_TEXT = {
+  recorded: 'That stir at 0:03 is the whole secret.',
+  deleted: 'Did this between sessions and my legs are still shaking. Respect.',
+  sequenced: 'Cooking-session soundtrack, take two.',
+  mention: '@gita_reads',
+}
+// The review members who do not opt in to Champions: never on a board.
+const REVIEW_NOT_SHOWN = ['Femi Cole', 'Kemi Adeyemi', 'Musa Ibrahim', 'Omar Tahir', 'Pia Laine']
 // While live_points is off nothing may claim a 50/50 split or earning on a reaction or the creator side.
 const LIVE_ONLY_TEXT = [/\b50\s*\/\s*50\b/, /\b50\s*[-\u2013]\s*50\b/, /\bfifty[- ]fifty\b/i, /\bcreator side\b/i,
   /\bpoints from this reaction\b/i, /\breaction (?:authors?|creators?) earns?\b/i, /\bearn(?:s|ed|ings)?\b[^.]{0,40}\bfrom (?:this |your |a |each )?reactions?\b/i]
@@ -342,6 +376,164 @@ async function screenChecks(page, w, sw, errors, screen, notes) {
   return ok
 }
 
+// One screen, for one signed-in page at one width and theme.
+function makeScreen({ page, w, theme, sw, errors, vp, dark }) {
+  // One screen: open it, look, check, capture. prepare returns a skip reason, or nothing once the screen is ready;
+  // what it finds wrong it adds to problems (the screen is still captured, and its row fails).
+  return async (area, open, prepare) => {
+    const label = screenOn(area, sw) ? 'after' : 'before'
+    const file = shotName(area, w, theme, label)
+    const notes = [[SCREENS[area].switch, ...(SCREENS[area].also || [])].map((k) => `${k} ${sw[k] ? 'on' : 'off'}`).join(', ')]
+    if (theme === 'dark') notes.push(dark ? 'dark applied' : 'dark not applied by the app (design_v2 off): shown as the app shows it')
+    errors.screen = area
+    const problems = []
+    try {
+      if (open) await open()
+      const skip = prepare ? await prepare(notes, problems) : null
+      if (skip) {
+        record(area, vp, 'skip', [...notes, skip].join('; '))
+        return
+      }
+      planned.add(file)
+      const ok = (await screenChecks(page, w, sw, errors, area, notes)) && problems.length === 0
+      await page.screenshot({ path: path.join(SHOT_DIR, file), fullPage: false }).then(() => captured.add(file), () => {})
+      record(area, vp, ok ? 'pass' : 'fail', [`${file}`, ...notes, ...problems.map((p) => `FAIL: ${p}`)].join('; '))
+    } catch (e) {
+      planned.add(file)
+      await page.screenshot({ path: path.join(SHOT_DIR, file), fullPage: false }).then(() => captured.add(file), () => {})
+      record(area, vp, 'fail', [...notes, ...problems.map((p) => `FAIL: ${p}`), String(e && e.message ? e.message : e).split('\n')[0]].join('; '))
+    }
+  }
+}
+// My Split revised (live_points with split_journey) for one page: opening it while reading the app's own answers,
+// and what it shows of the revised engine. Used by the run's member and by the review member.
+function splitTools(page, sw) {
+  // My Split revised (live_points with split_journey): qualification progress and Your connections, read as the app
+  // itself reads app_my_connections and app_my_qualification (reduced at once to a shape; nothing kept).
+  const revisedOn = sw.live_points && sw.split_journey
+  const answers = { connections: 'not read', qualification: 'not read' }
+  const openSplit = async () => {
+    const off = Promise.resolve('not asked (split_journey off)')
+    const c = sw.split_journey
+      ? answerOf(page, 'app_my_connections', (j) => (j && typeof j === 'object' && Array.isArray(j.relationships)
+        ? { rows: j.relationships.length, inForce: j.in_force === true } : 'no relationships (null)'))
+      : off
+    const q = sw.split_journey
+      ? answerOf(page, 'app_my_qualification', (j) => (j && typeof j === 'object' && finite(j.threshold) !== null && finite(j.threshold) > 0
+        ? { threshold: finite(j.threshold), provisional: j.provisional === true } : 'no threshold (null)'))
+      : off
+    await page.goto(appUrl('/app/split'))
+    await settle(page)
+    answers.connections = await c
+    answers.qualification = await q
+    if (sw.split_journey) await visible(page.getByTestId('split-journey'), TIMEOUT / 2)
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
+  const shape = (a) => (typeof a === 'string' ? a : JSON.stringify(a))
+  // What My Split shows of the revised engine, and what must not show: the same in both screens.
+  const splitRevised = async (notes, problems) => {
+    const count = (id) => page.getByTestId(id).count()
+    const journey = page.getByTestId('split-journey').first()
+    const hasJourney = (await journey.count()) > 0
+    const live = hasJourney ? await journey.getAttribute('data-live-points') : null
+    const revised = hasJourney ? await journey.getAttribute('data-revised') : null
+    const conn = page.getByTestId('split-connections').first()
+    const hasConn = (await conn.count()) > 0
+    const connInForce = hasConn ? await conn.getAttribute('data-in-force') : null
+    const c = {
+      rows: await count('split-connection'), empty: await count('split-connections-empty'), multipliers: await count('split-connection-multiplier'),
+      earn: await count('split-connection-earn'), promise: await count('split-promise'), rules: await count('split-revised-rules'),
+      activeDays: await count('split-journey-active-days'),
+    }
+    const goal = hasJourney ? flat(await page.getByTestId('split-journey-goal').first().innerText().catch(() => '')) : ''
+    notes.push(`journey ${hasJourney ? `live points ${live}, revised ${revised}` : 'absent'}; Your connections ${hasConn ? `in force ${connInForce}, rows ${c.rows}${c.empty ? ' (empty state)' : ''}, multipliers ${c.multipliers}, earn rates ${c.earn}` : 'absent'}; ` +
+      `promise ${c.promise > 0}, revised rules ${c.rules > 0}, active-day line ${c.activeDays > 0}; goal "${goal.slice(0, 80)}"; app_my_connections ${shape(answers.connections)}; app_my_qualification ${shape(answers.qualification)}`)
+    if (!sw.split_journey && (hasJourney || hasConn)) problems.push('split_journey is off but the journey or Your connections shows')
+    if (!sw.live_points) {
+      const shown = [live === 'on' && 'the journey reads live points', revised === 'in-force' && 'the revised engine in force', connInForce === 'true' && 'Your connections in force',
+        c.multipliers && 'multipliers', c.earn && 'earn rates', c.promise && 'the member promise', c.rules && 'the revised rules', c.activeDays && 'the qualification active-day line'].filter(Boolean)
+      if (shown.length) problems.push(`live_points is off but My Split shows ${shown.join(', ')}`)
+    }
+    if (!revisedOn) return { hasConn, c, inForce: false, answer: answers.connections }
+    if (!hasJourney) problems.push('live_points and split_journey are on but My Split shows no journey')
+    else if (live !== 'on') problems.push(`the journey does not read live points (data-live-points ${live})`)
+    const a = answers.connections
+    const inForce = typeof a === 'object' && a.inForce
+    if (typeof a !== 'object') problems.push(`app_my_connections gave no relationships (${a})`)
+    else if (!hasConn) problems.push('app_my_connections answered but Your connections does not show')
+    else if (a.rows === 0 ? c.empty !== 1 : c.rows !== Math.min(a.rows, 5)) problems.push(`Your connections shows ${c.rows} row(s)${c.empty ? ' and its empty state' : ''} for ${a.rows} relationship(s)`)
+    if (inForce && (revised !== 'in-force' || connInForce !== 'true' || c.multipliers !== c.rows || c.earn !== c.rows)) {
+      problems.push(`the server says the revised engine is in force but My Split shows revised ${revised}, multipliers ${c.multipliers} and earn rates ${c.earn} for ${c.rows} row(s)`)
+    }
+    if (typeof a === 'object' && !inForce && (c.multipliers || c.earn)) problems.push('the server says the revised engine is not in force but multipliers show')
+    const q = answers.qualification
+    if (typeof q !== 'object') problems.push(`app_my_qualification gave no qualification progress (${q})`)
+    else if (!/\bqualify\b/.test(goal) || !(goal.match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => Number(n.replace(/,/g, ''))).includes(q.threshold)) {
+      problems.push(`the goal is not qualification toward app_my_qualification's ${q.threshold} CP ("${goal.slice(0, 80)}")`)
+    }
+    return { hasConn, c, inForce, answer: answers.connections }
+  }
+  return { revisedOn, openSplit, splitRevised }
+}
+// Community Champions for one page: opening it, and one category's board checked.
+function championsTools(page, sw) {
+  // Community Champions, Overall (as before) and by category (champions_periods): the control, each board or its
+  // empty state, and never referral points. Choosing a tab happens in the page; the opt-in is never touched.
+  const openChampions = async () => {
+    await page.goto(appUrl('/app/split/champions'))
+    await settle(page)
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
+  const noticeNote = CHAMPIONS_NOTICE === 'awaiting' ? 'notice: AWAITING THE FOUNDER\'S NOTICE VERSION (nobody can read a board yet)'
+    : CHAMPIONS_NOTICE ? `notice: ${CHAMPIONS_NOTICE}` : 'notice: not read'
+  const championsBoard = (category) => async (notes, problems) => {
+    const p = page.getByTestId('champions-page').first()
+    const shown = await visible(p, TIMEOUT / 2)
+    if (!shown) {
+      if (category !== 'overall') return `not covered: no Champions page (community_champions ${sw.community_champions ? 'on, but the page did not show' : 'off'})`
+      notes.push('no Champions board (community_champions off): as the app shows it')
+      if (sw.community_champions) problems.push('community_champions is on but the Champions page did not show')
+      return null
+    }
+    notes.push(`the board${(await p.getAttribute('data-periods')) === 'true' ? ', with periods' : ''}`)
+    const control = page.getByTestId('champions-categories')
+    const hasControl = await visible(control, sw.champions_periods ? TIMEOUT / 2 : TIMEOUT / 8)
+    const tabs = hasControl ? (await control.getByRole('tab').allInnerTexts()).map(flat) : []
+    notes.push(`category control ${hasControl ? tabs.map((t) => `"${t}"`).join(' | ') : 'absent'}`)
+    if (!sw.champions_periods) {
+      if (hasControl) problems.push('champions_periods is off but the Overall / Top Creators / Top Supporters control shows')
+      if (category !== 'overall') notes.push('champions_periods off: no categories, the board as today')
+    } else if (!hasControl) {
+      problems.push('champions_periods is on but there is no Overall / Top Creators / Top Supporters control (app_champions_category missing, or the period board fell back)')
+    } else {
+      if (JSON.stringify(tabs) !== JSON.stringify(Object.values(CHAMPIONS_CATEGORIES))) problems.push(`the control offers ${tabs.join(' | ')}, not ${Object.values(CHAMPIONS_CATEGORIES).join(' | ')}`)
+      const tab = control.getByRole('tab', { name: CHAMPIONS_CATEGORIES[category], exact: true })
+      if (category !== 'overall') await tab.click()
+      const board = page.locator(`[data-testid="champions-board"][data-category="${category}"]`)
+      if (!(await visible(board, TIMEOUT / 2))) problems.push(`${CHAMPIONS_CATEGORIES[category]} did not open (its board is unavailable here)`)
+      else {
+        if ((await tab.getAttribute('aria-selected')) !== 'true') problems.push(`${CHAMPIONS_CATEGORIES[category]} is not the chosen tab`)
+        const list = board.getByTestId('champions-list')
+        const empty = board.getByTestId('champions-empty')
+        if (!(await visible(list.or(empty), TIMEOUT / 2))) problems.push(`${CHAMPIONS_CATEGORIES[category]} shows neither its board nor its empty state`)
+        else if (await empty.count()) {
+          notes.push(`${CHAMPIONS_CATEGORIES[category]}: the empty state "${flat(await empty.locator('p').first().innerText())}" (${await empty.getAttribute('data-reason')})`)
+          if ((await empty.getAttribute('data-category')) !== category) problems.push(`the empty state is ${await empty.getAttribute('data-category')}'s, not ${category}'s`)
+        } else notes.push(`${CHAMPIONS_CATEGORIES[category]}: ${await list.locator('li').count()} row(s)`)
+      }
+    }
+    // Referral points count on no board (founder decision Dec 18): nothing on the board names them.
+    const boardText = flat(await page.getByTestId('champions-board').first().innerText().catch(() => ''))
+    const referral = (boardText.match(/[^.]{0,40}\breferr\w*[^.]{0,40}/i) || [])[0]
+    notes.push(`referral points on the board: ${referral ? `"${referral}"` : 'none'}`)
+    if (referral) problems.push('the board mentions referrals')
+    if (sw.champions_periods) notes.push(noticeNote)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    return null
+  }
+  return { openChampions, championsBoard }
+}
+
 // ---------------------------------------------------------------------------
 async function run(browser, w, theme) {
   const vp = `${w}-${theme}`
@@ -366,32 +558,7 @@ async function run(browser, w, theme) {
       `also design_v2 ${sw.design_v2 ? 'on' : 'off'}, activity_centre ${sw.activity_centre ? 'on' : 'off'}, reactions ${sw.reactions ? 'on' : 'off'}, conversations ${sw.conversations ? 'on' : 'off'} (as the app reads them; never changed)`)
     const dark = theme === 'dark' ? await page.evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark') : false
 
-    // One screen: open it, look, check, capture. prepare returns a skip reason, or nothing once the screen is ready;
-    // what it finds wrong it adds to problems (the screen is still captured, and its row fails).
-    const screen = async (area, open, prepare) => {
-      const label = screenOn(area, sw) ? 'after' : 'before'
-      const file = shotName(area, w, theme, label)
-      const notes = [[SCREENS[area].switch, ...(SCREENS[area].also || [])].map((k) => `${k} ${sw[k] ? 'on' : 'off'}`).join(', ')]
-      if (theme === 'dark') notes.push(dark ? 'dark applied' : 'dark not applied by the app (design_v2 off): shown as the app shows it')
-      errors.screen = area
-      const problems = []
-      try {
-        if (open) await open()
-        const skip = prepare ? await prepare(notes, problems) : null
-        if (skip) {
-          record(area, vp, 'skip', [...notes, skip].join('; '))
-          return
-        }
-        planned.add(file)
-        const ok = (await screenChecks(page, w, sw, errors, area, notes)) && problems.length === 0
-        await page.screenshot({ path: path.join(SHOT_DIR, file), fullPage: false }).then(() => captured.add(file), () => {})
-        record(area, vp, ok ? 'pass' : 'fail', [`${file}`, ...notes, ...problems.map((p) => `FAIL: ${p}`)].join('; '))
-      } catch (e) {
-        planned.add(file)
-        await page.screenshot({ path: path.join(SHOT_DIR, file), fullPage: false }).then(() => captured.add(file), () => {})
-        record(area, vp, 'fail', [...notes, ...problems.map((p) => `FAIL: ${p}`), String(e && e.message ? e.message : e).split('\n')[0]].join('; '))
-      }
-    }
+    const screen = makeScreen({ page, w, theme, sw, errors, vp, dark })
 
     // Home and the reaction.
     const openHome = async () => {
@@ -504,71 +671,8 @@ async function run(browser, w, theme) {
       await page.evaluate(() => window.scrollTo(0, 0))
     })
 
-    // My Split revised (live_points with split_journey): qualification progress and Your connections, read as the app
-    // itself reads app_my_connections and app_my_qualification (reduced at once to a shape; nothing kept).
-    const revisedOn = sw.live_points && sw.split_journey
-    const answers = { connections: 'not read', qualification: 'not read' }
-    const openSplit = async () => {
-      const off = Promise.resolve('not asked (split_journey off)')
-      const c = sw.split_journey
-        ? answerOf(page, 'app_my_connections', (j) => (j && typeof j === 'object' && Array.isArray(j.relationships)
-          ? { rows: j.relationships.length, inForce: j.in_force === true } : 'no relationships (null)'))
-        : off
-      const q = sw.split_journey
-        ? answerOf(page, 'app_my_qualification', (j) => (j && typeof j === 'object' && finite(j.threshold) !== null && finite(j.threshold) > 0
-          ? { threshold: finite(j.threshold), provisional: j.provisional === true } : 'no threshold (null)'))
-        : off
-      await page.goto(appUrl('/app/split'))
-      await settle(page)
-      answers.connections = await c
-      answers.qualification = await q
-      if (sw.split_journey) await visible(page.getByTestId('split-journey'), TIMEOUT / 2)
-      await page.evaluate(() => window.scrollTo(0, 0))
-    }
-    const shape = (a) => (typeof a === 'string' ? a : JSON.stringify(a))
-    // What My Split shows of the revised engine, and what must not show: the same in both screens.
-    const splitRevised = async (notes, problems) => {
-      const count = (id) => page.getByTestId(id).count()
-      const journey = page.getByTestId('split-journey').first()
-      const hasJourney = (await journey.count()) > 0
-      const live = hasJourney ? await journey.getAttribute('data-live-points') : null
-      const revised = hasJourney ? await journey.getAttribute('data-revised') : null
-      const conn = page.getByTestId('split-connections').first()
-      const hasConn = (await conn.count()) > 0
-      const connInForce = hasConn ? await conn.getAttribute('data-in-force') : null
-      const c = {
-        rows: await count('split-connection'), empty: await count('split-connections-empty'), multipliers: await count('split-connection-multiplier'),
-        earn: await count('split-connection-earn'), promise: await count('split-promise'), rules: await count('split-revised-rules'),
-        activeDays: await count('split-journey-active-days'),
-      }
-      const goal = hasJourney ? flat(await page.getByTestId('split-journey-goal').first().innerText().catch(() => '')) : ''
-      notes.push(`journey ${hasJourney ? `live points ${live}, revised ${revised}` : 'absent'}; Your connections ${hasConn ? `in force ${connInForce}, rows ${c.rows}${c.empty ? ' (empty state)' : ''}, multipliers ${c.multipliers}, earn rates ${c.earn}` : 'absent'}; ` +
-        `promise ${c.promise > 0}, revised rules ${c.rules > 0}, active-day line ${c.activeDays > 0}; goal "${goal.slice(0, 80)}"; app_my_connections ${shape(answers.connections)}; app_my_qualification ${shape(answers.qualification)}`)
-      if (!sw.split_journey && (hasJourney || hasConn)) problems.push('split_journey is off but the journey or Your connections shows')
-      if (!sw.live_points) {
-        const shown = [live === 'on' && 'the journey reads live points', revised === 'in-force' && 'the revised engine in force', connInForce === 'true' && 'Your connections in force',
-          c.multipliers && 'multipliers', c.earn && 'earn rates', c.promise && 'the member promise', c.rules && 'the revised rules', c.activeDays && 'the qualification active-day line'].filter(Boolean)
-        if (shown.length) problems.push(`live_points is off but My Split shows ${shown.join(', ')}`)
-      }
-      if (!revisedOn) return { hasConn, c, inForce: false }
-      if (!hasJourney) problems.push('live_points and split_journey are on but My Split shows no journey')
-      else if (live !== 'on') problems.push(`the journey does not read live points (data-live-points ${live})`)
-      const a = answers.connections
-      const inForce = typeof a === 'object' && a.inForce
-      if (typeof a !== 'object') problems.push(`app_my_connections gave no relationships (${a})`)
-      else if (!hasConn) problems.push('app_my_connections answered but Your connections does not show')
-      else if (a.rows === 0 ? c.empty !== 1 : c.rows !== Math.min(a.rows, 5)) problems.push(`Your connections shows ${c.rows} row(s)${c.empty ? ' and its empty state' : ''} for ${a.rows} relationship(s)`)
-      if (inForce && (revised !== 'in-force' || connInForce !== 'true' || c.multipliers !== c.rows || c.earn !== c.rows)) {
-        problems.push(`the server says the revised engine is in force but My Split shows revised ${revised}, multipliers ${c.multipliers} and earn rates ${c.earn} for ${c.rows} row(s)`)
-      }
-      if (typeof a === 'object' && !inForce && (c.multipliers || c.earn)) problems.push('the server says the revised engine is not in force but multipliers show')
-      const q = answers.qualification
-      if (typeof q !== 'object') problems.push(`app_my_qualification gave no qualification progress (${q})`)
-      else if (!/\bqualify\b/.test(goal) || !(goal.match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => Number(n.replace(/,/g, ''))).includes(q.threshold)) {
-        problems.push(`the goal is not qualification toward app_my_qualification's ${q.threshold} CP ("${goal.slice(0, 80)}")`)
-      }
-      return { hasConn, c, inForce }
-    }
+    // My Split revised (live_points with split_journey), shared with the review member's screens (splitTools).
+    const { revisedOn, openSplit, splitRevised } = splitTools(page, sw)
     await screen('my-split-qualification', openSplit, async (notes, problems) => {
       await splitRevised(notes, problems)
       const hero = page.getByTestId('split-journey-hero').first()
@@ -595,60 +699,7 @@ async function run(browser, w, theme) {
       notes.push(sw.guide_v2 ? `the guide page ${await page.getByTestId('guide-page').count() > 0}` : 'guide_v2 off: Help and getting started, where the guidance is today')
       return null
     })
-    // Community Champions, Overall (as before) and by category (champions_periods): the control, each board or its
-    // empty state, and never referral points. Choosing a tab happens in the page; the opt-in is never touched.
-    const openChampions = async () => {
-      await page.goto(appUrl('/app/split/champions'))
-      await settle(page)
-      await page.evaluate(() => window.scrollTo(0, 0))
-    }
-    const noticeNote = CHAMPIONS_NOTICE === 'awaiting' ? 'notice: AWAITING THE FOUNDER\'S NOTICE VERSION (nobody can read a board yet)'
-      : CHAMPIONS_NOTICE ? `notice: ${CHAMPIONS_NOTICE}` : 'notice: not read'
-    const championsBoard = (category) => async (notes, problems) => {
-      const p = page.getByTestId('champions-page').first()
-      const shown = await visible(p, TIMEOUT / 2)
-      if (!shown) {
-        if (category !== 'overall') return `not covered: no Champions page (community_champions ${sw.community_champions ? 'on, but the page did not show' : 'off'})`
-        notes.push('no Champions board (community_champions off): as the app shows it')
-        if (sw.community_champions) problems.push('community_champions is on but the Champions page did not show')
-        return null
-      }
-      notes.push(`the board${(await p.getAttribute('data-periods')) === 'true' ? ', with periods' : ''}`)
-      const control = page.getByTestId('champions-categories')
-      const hasControl = await visible(control, sw.champions_periods ? TIMEOUT / 2 : TIMEOUT / 8)
-      const tabs = hasControl ? (await control.getByRole('tab').allInnerTexts()).map(flat) : []
-      notes.push(`category control ${hasControl ? tabs.map((t) => `"${t}"`).join(' | ') : 'absent'}`)
-      if (!sw.champions_periods) {
-        if (hasControl) problems.push('champions_periods is off but the Overall / Top Creators / Top Supporters control shows')
-        if (category !== 'overall') notes.push('champions_periods off: no categories, the board as today')
-      } else if (!hasControl) {
-        problems.push('champions_periods is on but there is no Overall / Top Creators / Top Supporters control (app_champions_category missing, or the period board fell back)')
-      } else {
-        if (JSON.stringify(tabs) !== JSON.stringify(Object.values(CHAMPIONS_CATEGORIES))) problems.push(`the control offers ${tabs.join(' | ')}, not ${Object.values(CHAMPIONS_CATEGORIES).join(' | ')}`)
-        const tab = control.getByRole('tab', { name: CHAMPIONS_CATEGORIES[category], exact: true })
-        if (category !== 'overall') await tab.click()
-        const board = page.locator(`[data-testid="champions-board"][data-category="${category}"]`)
-        if (!(await visible(board, TIMEOUT / 2))) problems.push(`${CHAMPIONS_CATEGORIES[category]} did not open (its board is unavailable here)`)
-        else {
-          if ((await tab.getAttribute('aria-selected')) !== 'true') problems.push(`${CHAMPIONS_CATEGORIES[category]} is not the chosen tab`)
-          const list = board.getByTestId('champions-list')
-          const empty = board.getByTestId('champions-empty')
-          if (!(await visible(list.or(empty), TIMEOUT / 2))) problems.push(`${CHAMPIONS_CATEGORIES[category]} shows neither its board nor its empty state`)
-          else if (await empty.count()) {
-            notes.push(`${CHAMPIONS_CATEGORIES[category]}: the empty state "${flat(await empty.locator('p').first().innerText())}" (${await empty.getAttribute('data-reason')})`)
-            if ((await empty.getAttribute('data-category')) !== category) problems.push(`the empty state is ${await empty.getAttribute('data-category')}'s, not ${category}'s`)
-          } else notes.push(`${CHAMPIONS_CATEGORIES[category]}: ${await list.locator('li').count()} row(s)`)
-        }
-      }
-      // Referral points count on no board (founder decision Dec 18): nothing on the board names them.
-      const boardText = flat(await page.getByTestId('champions-board').first().innerText().catch(() => ''))
-      const referral = (boardText.match(/[^.]{0,40}\breferr\w*[^.]{0,40}/i) || [])[0]
-      notes.push(`referral points on the board: ${referral ? `"${referral}"` : 'none'}`)
-      if (referral) problems.push('the board mentions referrals')
-      if (sw.champions_periods) notes.push(noticeNote)
-      await page.evaluate(() => window.scrollTo(0, 0))
-      return null
-    }
+    const { openChampions, championsBoard } = championsTools(page, sw)
     await screen('champions', openChampions, championsBoard('overall'))
     await screen('champions-creators', openChampions, championsBoard('creators'))
     await screen('champions-supporters', openChampions, championsBoard('supporters'))
@@ -703,6 +754,128 @@ async function run(browser, w, theme) {
 }
 
 // ---------------------------------------------------------------------------
+// The review member's screens (only while the review data is present): signed in as Gita Raman, an ordinary member
+// of the review data, so the boards, the qualification progress, the relationships and the reactions show as a real
+// member sees them. Looks only: it opens a sequenced reaction's player, as reading it does, and changes nothing.
+async function findOnHome(page, text) {
+  const post = page.locator('[data-testid="home-feed"] article[data-testid="post"]').filter({ hasText: text }).first()
+  for (let i = 0; i < 8 && !(await post.count()); i++) {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await sleep(1200)
+  }
+  return (await post.count()) ? post : null
+}
+async function runReview(browser, w, theme) {
+  const vp = `${w}-${theme}`
+  const ctx = await guardedContext(browser, w, theme)
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(TIMEOUT)
+  const errors = []
+  errors.screen = 'review-sign-in'
+  watchPage(page, errors)
+  try {
+    await signIn(page, REVIEW_ACCOUNT)
+    const sw = await readSwitches(page)
+    if (!sw) {
+      record('review-sign-in', vp, 'fail', 'signed in as the review member, but the app did not read its switches (app_features); no review screen was taken here')
+      return
+    }
+    switchesRead[`review-${vp}`] = sw
+    const signInErrors = errors.filter((e) => e.screen === 'review-sign-in').length
+    record('review-sign-in', vp, signInErrors ? 'fail' : 'pass', `signed in as the review member Gita Raman; app console errors ${signInErrors}`)
+    const dark = theme === 'dark' ? await page.evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark') : false
+    const screen = makeScreen({ page, w, theme, sw, errors, vp, dark })
+
+    // Champions: the Overall board, populated by the review members who opted in, and never one who did not.
+    const { openChampions, championsBoard } = championsTools(page, sw)
+    await screen('review-champions', openChampions, async (notes, problems) => {
+      const skip = await championsBoard('overall')(notes, problems)
+      if (skip) return skip
+      const rows = await page.getByTestId('champions-list').first().locator('li').count()
+      const text = flat(await page.getByTestId('champions-page').first().innerText().catch(() => ''))
+      const shownAnyway = REVIEW_NOT_SHOWN.filter((n) => text.includes(n))
+      notes.push(`review board rows ${rows}; members who did not opt in shown: ${shownAnyway.join(', ') || 'none'}`)
+      if (shownAnyway.length) problems.push(`members who did not opt in show on the board: ${shownAnyway.join(', ')}`)
+      if (sw.community_champions && CHAMPIONS_NOTICE === 'recorded' && rows === 0) problems.push('the review data is present and the notice version is recorded, but the Overall board is empty')
+      if (CHAMPIONS_NOTICE !== 'recorded') notes.push('not asserted populated: no notice version covering the leaderboard is recorded, so nobody can read a board yet')
+      return null
+    })
+
+    // My Split revised: Gita has five relationships, one at each multiplier tier, and is partway to qualification.
+    const { revisedOn, openSplit, splitRevised } = splitTools(page, sw)
+    const reviewSplit = async (notes, problems) => {
+      const r = await splitRevised(notes, problems)
+      if (!revisedOn) return r
+      if (typeof r.answer === 'object' && r.answer.rows < 5) problems.push(`the review data gives Gita five relationships, but app_my_connections answered ${r.answer.rows}`)
+      const tiers = [...new Set((await page.getByTestId('split-connection-multiplier').allInnerTexts().catch(() => [])).map(flat))]
+      notes.push(`multipliers shown: ${tiers.join(', ') || 'none'}`)
+      if (r.inForce && tiers.length < 2) problems.push('the revised engine is in force but Gita\'s relationships do not show different multipliers')
+      return r
+    }
+    await screen('review-my-split-qualification', openSplit, async (notes, problems) => {
+      await reviewSplit(notes, problems)
+      const hero = page.getByTestId('split-journey-hero').first()
+      if (await hero.count()) await toTop(hero)
+      return null
+    })
+    await screen('review-my-split-connections', openSplit, async (notes, problems) => {
+      const r = await reviewSplit(notes, problems)
+      if (r.hasConn) await toTop(page.getByTestId('split-connections').first())
+      return null
+    })
+
+    // The reactions, found on Gita's Home by their words.
+    const openHome = async () => {
+      await page.goto(appUrl('/app'))
+      await homeLoaded(page)
+      await settle(page)
+      await page.evaluate(() => window.scrollTo(0, 0))
+    }
+    await screen('review-reaction-pip', openHome, async (notes, problems) => {
+      const post = await findOnHome(page, REVIEW_TEXT.recorded)
+      if (!post) {
+        if (REVIEW_MEDIA !== 'present') return `not covered: the review data's pictures and videos are ${REVIEW_MEDIA || 'not reported'} (the workflow "Staging review data" uploads them with seed, once Staging's publishable key is in the staging environment and videos are open), so there is no recorded video reaction`
+        return 'not covered: Dayo\'s recorded video reaction is not on Gita\'s Home within eight pages'
+      }
+      await toTop(post)
+      const immersive = post.getByTestId('reaction-immersive')
+      const layout = (await immersive.count()) ? await immersive.first().getAttribute('data-layout') : null
+      notes.push(`Dayo's recorded reaction found; ${layout ? `immersive, layout ${layout}` : 'not immersive'}`)
+      if (sw.reaction_identity && !layout) problems.push('reaction_identity is on but the video reaction is not shown immersive (picture in picture)')
+      return null
+    })
+    await screen('review-reaction-original-state', openHome, async (notes, problems) => {
+      const post = await findOnHome(page, REVIEW_TEXT.deleted)
+      if (!post) return 'not covered: Bola\'s reaction to Dayo\'s deleted post is not on Gita\'s Home within eight pages (the seed reports a refusal if reactions were off when it first ran)'
+      await toTop(post)
+      const marks = post.locator(ORIGINAL_STATE_MARKS)
+      const n = await marks.count()
+      notes.push(`Bola's reaction found; original-state labels ${n}${n ? ` (${await marks.first().getAttribute('data-testid')}, ${await marks.first().getAttribute('data-permanence')})` : ''}`)
+      if (sw.reaction_permanence && !n) problems.push('reaction_permanence is on but the reaction to a deleted original shows no original-state label')
+      if (!sw.reaction_permanence && n) problems.push(`reaction_permanence is off but ${n} original-state label(s) show`)
+      return null
+    })
+    await screen('review-sequenced-mention', openHome, async (notes, problems) => {
+      const post = await findOnHome(page, REVIEW_TEXT.sequenced)
+      if (!post) return 'not covered: Bola\'s sequenced reaction is not on Gita\'s Home within eight pages (the seed reports a refusal if reactions or take sequencing were off when it first ran)'
+      await toTop(post)
+      const play = post.getByTestId('sequenced-take-play').first()
+      if (await play.count()) await play.click()
+      const line = await visible(post.getByText(REVIEW_TEXT.mention, { exact: false }), TIMEOUT / 2)
+      const links = await post.locator('[data-testid="mention-link"][href="/app/u/gita_reads"]').count()
+      const linking = sw.mentions && sw.sequenced_mentions
+      notes.push(`Bola's sequenced reaction found; the line with ${REVIEW_TEXT.mention} ${line ? 'shown' : 'not shown within the wait'}; mention links to Gita ${links} (mentions ${sw.mentions ? 'on' : 'off'})`)
+      if (linking && line && !links) problems.push('mentions and sequenced_mentions are on but @gita_reads in the line is not a link to her profile')
+      if (!linking && links) problems.push('sequenced_mentions (or mentions) is off but the line links @gita_reads')
+      if (linking && !line) problems.push('the line with @gita_reads did not show when the reaction played')
+      return null
+    })
+  } finally {
+    await ctx.close()
+  }
+}
+
+// ---------------------------------------------------------------------------
 ;(async () => {
   let browser
   try {
@@ -716,6 +889,12 @@ async function run(browser, w, theme) {
           await run(browser, w, theme)
         } catch (e) {
           record('run', `${w}-${theme}`, 'fail', String(e && e.message ? e.message : e).split('\n')[0])
+        }
+        if (REVIEW_DATA !== 'present') continue
+        try {
+          await runReview(browser, w, theme)
+        } catch (e) {
+          record('review-run', `${w}-${theme}`, 'fail', String(e && e.message ? e.message : e).split('\n')[0])
         }
       }
     }
@@ -739,7 +918,13 @@ async function run(browser, w, theme) {
   } else record('champions-notice', 'all', 'skip', 'not covered: the readiness check gave no notice state (SP005_CHAMPIONS_NOTICE), so whether the board awaits the founder\'s notice version is not known')
   // Not reachable by the run's accounts: on the founder's own checklist.
   record('founder-dashboard', 'all', 'skip', `not covered: founder_intelligence ${state('founder_intelligence')}; the founder dashboard is in the founder's own Insights (Operations) and app_founder_intelligence answers the founder only, so the run's tester-cohort member accounts cannot reach it; on the founder's checklist`)
-  record('sequenced-mentions', 'all', 'skip', `not covered: sequenced_mentions ${state('sequenced_mentions')}; it needs a sequenced reaction with an @mention in a line of text, which the seed does not write and this read-only run cannot publish; on the founder's checklist`)
+  if (REVIEW_DATA !== 'present') {
+    record('sequenced-mentions', 'all', 'skip', `not covered: sequenced_mentions ${state('sequenced_mentions')}; it needs a sequenced reaction with an @mention in a line of text, which the seed does not write and this read-only run cannot publish; on the founder's checklist`)
+    // The review member's screens: only with the review data (the workflow "Staging review data", seed).
+    for (const area of Object.keys(SCREENS).filter((a) => SCREENS[a].review)) {
+      record(area, 'all', 'skip', `not covered: the SP-PRODUCT-005 review data is ${REVIEW_DATA || 'not reported'} on Staging (run the workflow "Staging review data" with seed), so the review member's screens were not taken`)
+    }
+  }
   const missing = [...planned].filter((n) => !captured.has(n))
   record('screens', 'all', missing.length || !planned.size ? 'fail' : 'pass', missing.length ? `not captured: ${missing.join(', ')}`
     : `all ${planned.size} planned screenshots captured in screens/ (of ${PLANNED_SCREENSHOTS} in the plan; the rest are the SKIP rows, not covered)`)
@@ -750,8 +935,9 @@ async function run(browser, w, theme) {
 
   const areas = Object.keys(SCREENS)
   // Rows that belong beside a screen.
-  const BESIDE = { 'comments-filter': 'activity', 'split-multipliers': 'my-split-connections', 'champions-notice': 'champions-supporters', 'permanence-labels': 'reaction-original-state' }
-  const order = (r) => (r === 'bypass' ? -3 : r === 'switches' ? -2 : r === 'sign-in' ? -1 : areas.includes(r) ? areas.indexOf(r) : BESIDE[r] ? areas.indexOf(BESIDE[r]) + 0.5 : 99)
+  const BESIDE = { 'comments-filter': 'activity', 'split-multipliers': 'my-split-connections', 'champions-notice': 'champions-supporters', 'permanence-labels': 'reaction-original-state',
+    'review-sign-in': 'review-champions', 'review-run': 'review-champions', 'sequenced-mentions': 'review-sequenced-mention' }
+  const order = (r) => (r === 'bypass' ? -3 : r === 'switches' ? -2 : r === 'sign-in' ? -1 : areas.includes(r) ? areas.indexOf(r) : BESIDE[r] ? areas.indexOf(BESIDE[r]) - (/^review-(sign-in|run)$/.test(r) ? 0.5 : -0.5) : 99)
   results.sort((a, b) => order(a.row) - order(b.row) || a.viewport.localeCompare(b.viewport, 'en', { numeric: true }))
   const failed = results.filter((r) => r.outcome === 'fail').length
   const skipped = results.filter((r) => r.outcome === 'skip').length
@@ -762,7 +948,7 @@ async function run(browser, w, theme) {
     : 'The switches could not be read.'
   const md = ['| Check | Width and theme | Result | What was checked and seen |', '|---|---|---|---|',
     ...results.map((r) => `| ${r.row}${SCREENS[r.row] ? `: ${SCREENS[r.row].shows}` : ''} | ${r.viewport} | ${r.outcome.toUpperCase()} | ${r.detail.replace(/\|/g, '\\|')} |`)].join('\n')
-  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ switches: first || null, championsNotice: CHAMPIONS_NOTICE, planned: PLANNED_SCREENSHOTS, screenshots: [...captured].sort(), results }, null, 2))
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ switches: first || null, championsNotice: CHAMPIONS_NOTICE, reviewData: REVIEW_DATA, reviewMedia: REVIEW_MEDIA, planned: PLANNED_SCREENSHOTS, screenshots: [...captured].sort(), results }, null, 2))
   fs.writeFileSync(path.join(OUT, 'results.md'), `#### SP-PRODUCT-005 switches (read only; only the founder changes them)\n\n${switchMd}\n\n#### Checks and screenshots\n\n${md}\n`)
   console.log(`\n${switchMd}\n\n${md}\n`)
   console.log(failed ? `SP-PRODUCT-005 HOSTED SCREENSHOTS AND CHECKS: FAIL (${failed} failed${skipped ? `, ${skipped} not covered` : ''})`
