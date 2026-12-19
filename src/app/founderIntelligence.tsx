@@ -66,8 +66,13 @@ const ATTRIBUTION_LABEL: Record<string, string> = {
   original_removed_by_moderation: 'Original removed by moderation (half withheld)',
   viewer_is_original_creator: 'Viewer is the original creator (half withheld)',
   original_integrity_confirmed: 'Confirmed finding about the original (half withheld)',
+  original_state_unknown: 'Original state unknown (half withheld)',
 }
-const HOLD_LABEL: Record<string, string> = { view_ring: 'View ring' }
+const HOLD_LABEL: Record<string, string> = { view_ring: 'View ring', closed_cluster: 'Closed cluster' }
+const ENGINE_LABEL: Record<string, string> = {
+  revised: 'the revised Connection Points engine',
+  weekly_superseded: 'the superseded weekly engine',
+}
 const BUCKET_LABEL = { day: 'per day', week: 'per week', month: 'per month' } as const
 
 /** A source badge: what the figures below it are. */
@@ -233,7 +238,7 @@ function Report({ r }: { r: FounderIntelligence }) {
         {r.sources.shadowEntries > 0
           ? `${fmt(r.sources.shadowEntries)} entries of the superseded v3.1 proposal, configuration ${r.sources.shadowConfig}${r.sources.shadowLastRun ? `, last run ${new Date(r.sources.shadowLastRun).toLocaleDateString('en-CA')}` : ''}`
           : 'not run yet'}
-        .
+        .{ENGINE_LABEL[r.economy.engine] ? ` Engine selected: ${ENGINE_LABEL[r.economy.engine]}${r.economy.engineInForce ? ' (in force)' : ''}.` : ''}
       </p>
 
       <Section id="issuance" title="Connection Points issued" sources={['live']}>
@@ -286,9 +291,13 @@ function Report({ r }: { r: FounderIntelligence }) {
         </p>
         <div className="grid gap-1.5 rounded-xl bg-paper px-3 py-2" data-testid="fi-multipliers">
           <p className="text-meta font-semibold text-ink-800">Relationship multipliers (1×, 1.5×, 2×, 2.5×, 3.75×)</p>
-          {ec.averageMultiplier === null || ec.multiplierDistribution === null ? (
+          {ec.multiplierDistribution === null ? (
             <p className="text-meta text-ink-600" data-testid="fi-multipliers-pending">
               Average multiplier and distribution: {PENDING}
+            </p>
+          ) : ec.averageMultiplier === null ? (
+            <p className="text-meta text-ink-600" data-testid="fi-multipliers-none">
+              No revised awards behind this period's qualified engagements yet.
             </p>
           ) : (
             <>
@@ -387,6 +396,10 @@ function Report({ r }: { r: FounderIntelligence }) {
         {r.retention.multipliers === null ? (
           <p className="text-meta text-ink-600" data-testid="fi-retention-multipliers">
             Relationships by multiplier and active months: {PENDING}
+          </p>
+        ) : r.retention.multipliers.length === 0 ? (
+          <p className="text-meta text-ink-600" data-testid="fi-retention-multipliers">
+            Relationships by multiplier: no relationship had a revised award this period.
           </p>
         ) : (
           <Bars testId="fi-retention-multipliers" unit=" relationships" rows={r.retention.multipliers.map((m) => ({ label: `${fmt(m.multiplier)}×`, value: m.count }))} />

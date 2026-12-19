@@ -85,24 +85,59 @@ describe('SP-PRODUCT-005H: the founder intelligence panel', () => {
       ...r.allocations.live,
       bySource: {
         view: 4, boost: 4, creator_share: 4, reaction_share: 2, referral: 10, feedback_recognition: 0, legacy: 5,
-        supporter: 3.75, creator: 1.5, reaction_author_share: 0.75, reaction_original_share: 0.75,
+        supporter: 7, creator: 3.5, reaction_author_share: 1.75, reaction_original_share: 0.75,
       },
       audienceMembers: 4,
       creatorMembers: 3,
       bothMembers: 1,
     }
     show({ founderIntelligence: vi.fn(async () => ({ ...r, allocations: { ...r.allocations, live } })) })
-    // Supporters 4 + 4 + 3.75 + 10 = 21.75; creators 4 + 2 + 1.5 + 0.75 + 0.75 = 9; legacy points on neither side.
-    expect((await screen.findByTestId('fi-split')).textContent).toContain('Supporters 21.75 CP (71%) to 4 members')
-    expect(screen.getByTestId('fi-split').textContent).toContain('creators 9 CP (29%) to 3 members')
+    // Supporters 4 + 4 + 7 + 10 = 25; creators 4 + 2 + 3.5 + 1.75 + 0.75 = 12; legacy points on neither side.
+    expect((await screen.findByTestId('fi-split')).textContent).toContain('Supporters 25 CP (68%) to 4 members')
+    expect(screen.getByTestId('fi-split').textContent).toContain('creators 12 CP (32%) to 3 members')
     expect(screen.getByTestId('fi-split').textContent).toContain('1 earned both ways')
     const bars = screen.getByTestId('fi-sources-bars').textContent ?? ''
-    expect(bars).toContain('Supporter points (revised engine)3.75 CP')
-    expect(bars).toContain('Creator points (revised engine)1.5 CP')
-    expect(bars).toContain('Reaction author share (revised engine)0.75 CP')
+    expect(bars).toContain('Supporter points (revised engine)7 CP')
+    expect(bars).toContain('Creator points (revised engine)3.5 CP')
+    expect(bars).toContain('Reaction author share (revised engine)1.75 CP')
     expect(bars).toContain('Reaction original share (revised engine)0.75 CP')
     expect(bars).toContain('Creator share4 CP')
     expect(bars).not.toMatch(/reaction_author_share|reaction_original_share/)
+  })
+
+  it('names the selected engine and says when the revised engine is in force (20270130200000)', async () => {
+    const base = report()
+    show({ founderIntelligence: vi.fn(async () => report({ economy: { ...base.economy, engine: 'revised', engineInForce: true } })) })
+    expect((await screen.findByTestId('fi-sources')).textContent).toContain('Engine selected: the revised Connection Points engine (in force).')
+    cleanup()
+    show({ founderIntelligence: vi.fn(async () => report({ economy: { ...base.economy, engine: 'weekly_superseded', engineInForce: false } })) })
+    const text = (await screen.findByTestId('fi-sources')).textContent ?? ''
+    expect(text).toContain('Engine selected: the superseded weekly engine.')
+    expect(text).not.toContain('(in force)')
+    cleanup()
+    // The answer before 20270130200000 ('pending'): no engine line.
+    show({ founderIntelligence: vi.fn(async () => report()) })
+    expect((await screen.findByTestId('fi-sources')).textContent).not.toContain('Engine selected')
+  })
+
+  it('says when revised awards exist but none is behind this period, and labels the revised attribution and holds', async () => {
+    const base = report()
+    show({
+      founderIntelligence: vi.fn(async () =>
+        report({
+          economy: { ...base.economy, engine: 'revised', averageMultiplier: null, multiplierDistribution: [], pending: [] },
+          retention: { ...base.retention, multipliers: [], multipliersPending: false },
+          reactions: {
+            ...base.reactions,
+            live: { ...base.reactions.live, awards: 1, authorPoints: 0.5, originalPoints: 0, withheldPoints: 0.5, byAttribution: { original_state_unknown: 1 }, withheldByReason: { original_state_unknown: 0.5 } },
+          },
+        }),
+      ),
+    })
+    expect((await screen.findByTestId('fi-multipliers-none')).textContent).toBe("No revised awards behind this period's qualified engagements yet.")
+    expect(screen.queryByTestId('fi-multipliers-pending')).toBeNull()
+    expect(screen.getByTestId('fi-retention-multipliers').textContent).toBe('Relationships by multiplier: no relationship had a revised award this period.')
+    expect(screen.getByTestId('fi-attribution').textContent).toContain('Original state unknown (half withheld)')
   })
 
   it('shows the multipliers once the revised engine supplies them', async () => {

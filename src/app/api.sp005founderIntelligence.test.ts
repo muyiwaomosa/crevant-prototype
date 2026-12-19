@@ -24,6 +24,27 @@ function fakeClient(answers: Answer[]) {
 const missing = (fn: string, params = '') => ({ code: 'PGRST202', message: `Could not find the function public.${fn}(${params}) in the schema cache`, details: '', hint: null })
 
 describe('SP-PRODUCT-005H: app_founder_intelligence', () => {
+  it('maps the selected engine, whether it is in force, and the revised multipliers (20270130200000)', async () => {
+    const row = {
+      ...FOUNDER_INTELLIGENCE_ROW,
+      economy: { ...FOUNDER_INTELLIGENCE_ROW.economy, engine: 'revised', engine_in_force: true, average_multiplier: 1.75,
+                 multiplier_distribution: [{ multiplier: 1.5, count: 2 }, { multiplier: 2, count: 2 }], pending: [] },
+      retention: { ...FOUNDER_INTELLIGENCE_ROW.retention, multipliers: [{ multiplier: 1.5, count: 1 }, { multiplier: 2, count: 2 }], multipliers_pending: false },
+    }
+    const { api } = fakeClient([{ data: row }])
+    const r = await api.founderIntelligence!(28)
+    if (!r || r === 'off') throw new Error('expected a report')
+    expect(r.economy).toMatchObject({ engine: 'revised', engineInForce: true, averageMultiplier: 1.75, pending: [] })
+    expect(r.economy.multiplierDistribution).toEqual([{ multiplier: 1.5, count: 2 }, { multiplier: 2, count: 2 }])
+    expect(r.retention.multipliers).toEqual([{ multiplier: 1.5, count: 1 }, { multiplier: 2, count: 2 }])
+    expect(r.retention.multipliersPending).toBe(false)
+    // An answer without engine_in_force (before 20270130200000): not in force.
+    const { api: older } = fakeClient([{ data: FOUNDER_INTELLIGENCE_ROW }])
+    const o = await older.founderIntelligence!(28)
+    if (!o || o === 'off') throw new Error('expected a report')
+    expect(o.economy.engineInForce).toBe(false)
+  })
+
   it('asks for the chosen period and maps every section', async () => {
     const { api, calls } = fakeClient([{ data: FOUNDER_INTELLIGENCE_ROW }])
     const r = await api.founderIntelligence!(90)

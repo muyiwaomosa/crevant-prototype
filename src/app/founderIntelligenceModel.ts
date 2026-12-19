@@ -29,8 +29,13 @@ export interface FounderIntelligence {
   groups: Record<IntelligenceGroup, { accounts: number; pointsPeriod: number }>
   economy: {
     model: string
-    /** 'pending' until the revised engine lands: averageMultiplier and multiplierDistribution are null until then. */
+    /**
+     * The engine the award path selects ('revised' or 'weekly_superseded', since 20270130200000; 'pending' before).
+     * averageMultiplier and multiplierDistribution are null while the revised engine has recorded no award.
+     */
     engine: string
+    /** Whether the revised engine is in force (live_points on and revised selected; 20270130200000). */
+    engineInForce: boolean
     qualifiedEngagementsPeriod: number
     qualifiedEngagementsAllTime: number
     engagementsSeries: Array<{ start: string; engagements: number }>
@@ -177,6 +182,7 @@ export function toFounderIntelligence(r: Row): FounderIntelligence {
     economy: {
       model: String(ec.model ?? ''),
       engine: typeof ec.engine === 'string' ? ec.engine : 'pending',
+      engineInForce: ec.engine_in_force === true,
       qualifiedEngagementsPeriod: n(ec.qualified_engagements_period),
       qualifiedEngagementsAllTime: n(ec.qualified_engagements_all_time),
       engagementsSeries: list(ec.engagements_series).map((x) => ({ start: String(x.start ?? ''), engagements: n(x.engagements) })),

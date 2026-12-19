@@ -10,7 +10,7 @@
 -- side; allocations by source did not list them at all.
 --
 -- This redefines sim.loyalty_founder_intelligence only (its answer keeps every key; allocations by source adds the four
--- revised components), and adds one owner-only helper, sim.loyalty_founder_side(source), the side of a dashboard
+-- revised components, and economy.engine_in_force and sources.revised_awards are new), and adds one owner-only helper, sim.loyalty_founder_side(source), the side of a dashboard
 -- source, from the engine's own category map (sim.loyalty_cp_source_category, the map check 130 mirrors):
 --   * supporter -> supporter side: view, boost (earlier components) and supporter (revised);
 --   * creator   -> creator side: creator_share, reaction_share (earlier) and creator, reaction_author_share and
@@ -22,6 +22,19 @@
 --   * any other excluded source, and an unknown one (the engine's fail closed), counts on no side and not in the side
 --     total (points per engagement). It stays in issuance, balances and qualification, as excluded points stay in the
 --     member's balance under the engine.
+-- With the revised engine (also 20270130200000):
+--   * reaction attribution and withheld shares (H3, reactions.live) read the revised engine's record of each award
+--     (sim.loyalty_cp_awards: creator_milli, original_milli, withheld_milli, withheld_reason) as well as the earlier
+--     engine's (sim.loyalty_live_shares), each award once (an award has one or the other);
+--   * economy.engine is the engine the award path selects (sim.loyalty_cp_settings.engine: revised or
+--     weekly_superseded), and economy.engine_in_force (new) says whether the revised engine is in force (live_points on,
+--     as sim.loyalty_live_report reports it, and revised selected); sources.revised_awards (new) counts its records;
+--   * the average multiplier and the multiplier distribution (awards behind the period's qualified engagements) and the
+--     retention multipliers (genuine relationships active in the period, by their latest award's multiplier) come from
+--     sim.loyalty_cp_awards once it holds any award; economy.pending and retention.multipliers_pending stay as before
+--     only while it holds none.
+--   Issuance, balances, qualification, points by side and the pool read the ledgers, where each creator side row is
+--   written once, so no total counts a creator side twice.
 -- No other function changes: sim.loyalty_founder_entries still reports each loyalty component under its own name;
 -- public.app_founder_intelligence, the groups and the concentration calculation are unchanged. Nothing is stored; no
 -- switch, ledger, award, balance, earning rule or analytics id changes.
@@ -74,6 +87,10 @@ declare
   v_candidates constant numeric[] := array[250, 500, 1000, 1500, 2500];
   v_live jsonb := sim.loyalty_live_report(p_days);
   v_groups constant text[] := array['genuine', 'founder', 'test', 'sample', 'other'];
+  -- 20270130200000: the engine the award path selects (sim.loyalty_cp_settings.engine, read by sim.loyalty_award while
+  -- live_points is on), and whether the revised engine has recorded any award (its multipliers are then reported).
+  v_engine text := (select s.engine from sim.loyalty_cp_settings s where s.id);
+  v_has_cp boolean := exists (select 1 from sim.loyalty_cp_awards);
 begin
   if p_days is null or p_days not in (7, 28, 90, 365) then
     raise exception 'invalid_request' using errcode = 'P0001';
@@ -110,9 +127,27 @@ begin
              coalesce(sum(x.points) filter (where x.state in ('recognized', 'approved')), 0)::numeric as outstanding
       from g gm left join e x on x.member_id = gm.member_id
       where gm.grp = 'genuine' group by gm.member_id),
+    -- Reaction attribution of both live engines, each award once: the 20270129300000 engine's creator side
+    -- (sim.loyalty_live_shares, whole CP) and the revised engine's (sim.loyalty_cp_awards, thousandths). An award has
+    -- one record or the other; a share record of an award the revised engine also recorded is not counted again.
     rs as materialized (
-      select s.* from sim.loyalty_live_shares s join g on g.member_id = s.viewer_id
-      where g.grp = 'genuine' and s.attribution <> 'post' and s.created_at >= v_since),
+      select s.attribution, s.creator_points::numeric as creator_points, s.original_points::numeric as original_points,
+             s.withheld_points::numeric as withheld_points, s.withheld_reason
+      from sim.loyalty_live_shares s join g on g.member_id = s.viewer_id
+      where g.grp = 'genuine' and s.attribution <> 'post' and s.created_at >= v_since
+        and not exists (select 1 from sim.loyalty_cp_awards c where c.award_id = s.award_id)
+      union all
+      select c.attribution, sim.loyalty_cp_points(c.creator_milli), sim.loyalty_cp_points(c.original_milli),
+             sim.loyalty_cp_points(c.withheld_milli), c.withheld_reason
+      from sim.loyalty_cp_awards c join g on g.member_id = c.viewer_id
+      where g.grp = 'genuine' and c.attribution <> 'post' and c.created_at >= v_since),
+    -- The revised engine's awards in the period behind the qualified engagements (issued, unreversed, genuine pairs),
+    -- with the relationship multiplier each was decided at.
+    cp as materialized (
+      select c.award_id, c.viewer_id, c.creator_id, c.qualified_at, pg_catalog.trim_scale(c.multiplier) as multiplier
+      from sim.loyalty_cp_awards c join aw a on a.id = c.award_id
+      where a.vg = 'genuine' and a.cg = 'genuine' and a.outcome = 'issued' and sim.loyalty_award_state(a.id) = 'issued'
+        and c.qualified_at >= v_since),
     sl as materialized (
       select l.* from sim.shadow_ledger l join g on g.member_id = l.member_id where g.grp = 'genuine'),
     reg as materialized (
@@ -142,6 +177,7 @@ begin
       'sources', pg_catalog.jsonb_build_object(
         'live_points_on', coalesce((v_live ->> 'switch_on')::boolean, false),
         'live_shares', (select count(*) from sim.loyalty_live_shares),
+        'revised_awards', (select count(*) from sim.loyalty_cp_awards),
         'shadow_engine_on', ops.feature_on('shadow_engine'),
         'shadow_config', v_sc.version,
         'shadow_last_run', (select max(r.finished_at) from sim.shadow_runs r),
@@ -172,7 +208,8 @@ begin
       -- H2 and the revised economy: qualified engagements and points by side against the 50/50 split (live, genuine).
       'economy', (select pg_catalog.jsonb_build_object(
         'model', 'SP-PRODUCT-005I revised economy (founder, Dec 18, 2026): 1 CP per participant per qualified engagement, monthly relationship multipliers, 50/50 creator and supporter split',
-        'engine', 'pending',
+        'engine', coalesce(v_engine, 'pending'),
+        'engine_in_force', coalesce((v_live ->> 'switch_on')::boolean, false) and v_engine = 'revised',
         'qualified_engagements_period', t.qe_period,
         'qualified_engagements_all_time', t.qe_all,
         'engagements_series', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -184,9 +221,11 @@ begin
         'target_creator_share', 0.5,
         'creator_share', case when sd.supporter + sd.creator > 0 then pg_catalog.round(sd.creator / (sd.supporter + sd.creator), 4) end,
         'points_per_engagement', case when t.qe_period > 0 then pg_catalog.round(sd.total / t.qe_period, 4) end,
-        'average_multiplier', null,
-        'multiplier_distribution', null,
-        'pending', pg_catalog.jsonb_build_array('average_multiplier', 'multiplier_distribution'))
+        'average_multiplier', case when v_has_cp then (select pg_catalog.round(avg(c.multiplier), 4) from cp c) end,
+        'multiplier_distribution', case when v_has_cp then (
+                                     select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('multiplier', y.m, 'count', y.n) order by y.m), '[]'::jsonb)
+                                     from (select c.multiplier as m, count(*) as n from cp c group by 1) y) end,
+        'pending', case when v_has_cp then '[]'::jsonb else pg_catalog.jsonb_build_array('average_multiplier', 'multiplier_distribution') end)
         from tot t cross join side sd),
 
       -- H2: audience and creator allocations (live, and the shadow simulation), genuine receivers.
@@ -265,8 +304,14 @@ begin
                      where a.vg = 'genuine' and a.outcome <> 'not_awarded' and a.qualified_at >= v_prev and a.qualified_at < v_since
                        and exists (select 1 from aw b where b.member_id = a.member_id and b.outcome <> 'not_awarded' and b.qualified_at >= v_since)),
         'active_period', (select count(distinct a.member_id) from aw a where a.vg = 'genuine' and a.outcome <> 'not_awarded' and a.qualified_at >= v_since),
-        'multipliers', null,
-        'multipliers_pending', true),
+        -- 20270130200000: once the revised engine has recorded awards, the genuine relationships active in the period
+        -- by the multiplier of their latest award.
+        'multipliers', case when v_has_cp then (
+                         select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('multiplier', y.m, 'count', y.n) order by y.m), '[]'::jsonb)
+                         from (select z.m, count(*) as n from (
+                                 select distinct on (c.viewer_id, c.creator_id) c.multiplier as m from cp c
+                                 order by c.viewer_id, c.creator_id, c.qualified_at desc, c.award_id desc) z group by 1) y) end,
+        'multipliers_pending', not v_has_cp),
 
       -- H7: concentration of confirmed points issued in the period (live), and of shadow points in the period.
       'concentration', pg_catalog.jsonb_build_object(
@@ -347,4 +392,4 @@ begin
 end;
 $$;
 revoke all on function sim.loyalty_founder_intelligence(integer) from public, anon, authenticated, service_role;
-comment on function sim.loyalty_founder_intelligence(integer) is 'SP-PRODUCT-005H (20270129600000), owner only: the founder dashboard''s aggregates over the last p_days (7, 28, 90 or 365): issuance with its cumulative total, allocations, reaction attribution and withheld shares, qualification (provisional and candidate thresholds), weekly connections, retention, concentration, holds and integrity, referrals, qualified engagements and points by side, the revised economy''s simulated pool (CA$3 per 1,000 qualified engagements), by account group. Amounts numeric; multiplier figures pending the revised engine. Genuine accounts only unless a figure says otherwise; counts and sums, no member identity. Read only. 20270130200000: sides from the engine''s category map (sim.loyalty_founder_side): the revised components supporter (supporter side), creator, reaction_author_share and reaction_original_share (creator side) count with the earlier view and boost (supporter) and creator_share and reaction_share (creator); referral points stay on the supporter side; feedback recognition and legacy are other; an excluded or unknown source counts on no side and not in the side total; allocations list the revised components too.';
+comment on function sim.loyalty_founder_intelligence(integer) is 'SP-PRODUCT-005H (20270129600000), owner only: the founder dashboard''s aggregates over the last p_days (7, 28, 90 or 365): issuance with its cumulative total, allocations, reaction attribution and withheld shares, qualification (provisional and candidate thresholds), weekly connections, retention, concentration, holds and integrity, referrals, qualified engagements and points by side, the revised economy''s simulated pool (CA$3 per 1,000 qualified engagements), by account group. Amounts numeric; multiplier figures pending the revised engine. Genuine accounts only unless a figure says otherwise; counts and sums, no member identity. Read only. 20270130200000: sides from the engine''s category map (sim.loyalty_founder_side): the revised components supporter (supporter side), creator, reaction_author_share and reaction_original_share (creator side) count with the earlier view and boost (supporter) and creator_share and reaction_share (creator); referral points stay on the supporter side; feedback recognition and legacy are other; an excluded or unknown source counts on no side and not in the side total; allocations list the revised components too; reaction attribution reads sim.loyalty_cp_awards as well as sim.loyalty_live_shares, each award once; economy.engine is the selected engine (economy.engine_in_force, sources.revised_awards new); multipliers from sim.loyalty_cp_awards once it holds an award.';

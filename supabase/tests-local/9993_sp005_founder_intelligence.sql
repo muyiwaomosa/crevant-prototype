@@ -270,8 +270,9 @@ begin
   -- The revised economy: qualified engagements (genuine pairs, issued and not reversed: 06 -> A, 07 -> A and 07 -> B
   -- this period, two more before it; the reversed, held, not awarded, sample-creator, founder and tester views are not),
   -- points by side (A's referral on the supporter side, the adopted founder default) and the creator share of them; the
-  -- multiplier figures are pending the revised engine.
-  perform pg_temp.ok(r #>> '{economy,engine}' = 'pending' and pg_temp.d('{economy,qualified_engagements_period}') = 3
+  -- multiplier figures are pending the revised engine. Since 20270130200000 the engine is the one the award path selects
+  -- (revised by default) and the multipliers stay pending while the revised engine has recorded no award (tested in 9997).
+  perform pg_temp.ok(r #>> '{economy,engine}' = case when to_regprocedure('sim.loyalty_founder_side(text)') is null then 'pending' else 'revised' end and pg_temp.d('{economy,qualified_engagements_period}') = 3
                      and pg_temp.d('{economy,qualified_engagements_all_time}') = 5
                      and pg_temp.d('{economy,points_by_side,supporter}') = 30 and pg_temp.d('{economy,points_by_side,creator}') = 2
                      and pg_temp.d('{economy,points_by_side,other}') = 0 and (r #>> '{economy,target_creator_share}')::numeric = 0.5

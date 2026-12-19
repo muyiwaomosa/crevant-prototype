@@ -12,11 +12,18 @@
 --   * the side total (points per engagement) is supporter + creator + other, and a source mapped to excluded counts on
 --     no side and not in that total while issuance still counts it (shown by mapping legacy to excluded inside the
 --     transaction);
+--   * reaction attribution and withheld shares read the revised engine's record (sim.loyalty_cp_awards) as well as the
+--     earlier engine's (sim.loyalty_live_shares), each award once (a share record of a revised award is not counted);
+--   * economy.engine is the selected engine (revised by default, weekly_superseded once the founder selects it) and
+--     economy.engine_in_force follows live_points with it; with no revised award recorded the multipliers stay pending,
+--     and once there are revised awards the average multiplier, the distribution and the retention multipliers (each
+--     relationship at its latest award's multiplier) come from them;
 --   * the answer keeps its keys (points by side: supporter, creator, other) and reading writes nothing.
 --
 --   F 01 founder  A 04 earlier creator (creator_share, reaction_share)  B 05 revised creator who also supports
---   (creator, reaction_author_share, supporter)  06 earlier viewer (base, bonus)  07 revised viewer (supporter)
---   O 08 original creator (reaction_original_share)  R 09 referrer  L 10 legacy points
+--   (creator, reaction_author_share, supporter)  06 earlier viewer (base, bonus) who also supports under the revised
+--   engine  07 revised viewer (supporter)  O 08 original creator (reaction_original_share)  R 09 referrer
+--   L 10 legacy points
 \set ON_ERROR_STOP on
 \o /dev/null
 begin;
@@ -54,11 +61,32 @@ create temp table after_seed (r jsonb);
 create function pg_temp.d(path text[]) returns numeric language sql as $$
   select pg_temp.n((select x.r from after_seed x), path) - pg_temp.n((select x.r from baseline x), path);
 $$;
-create function pg_temp.award(m text, c text) returns bigint language sql as $$
+create function pg_temp.award(m text, c text, at timestamptz default now()) returns bigint language sql as $$
   insert into sim.loyalty_awards (member_id, canonical_post_id, post_id, creator_id, qualified_at, outcome, base_points, bonus_points,
                                   config_version, integrity_class, hold_reasons, created_at)
-  values (pg_temp.u(m), gen_random_uuid(), gen_random_uuid(), pg_temp.u(c), now(), 'issued', 4, 0, 'loyalty-eb2', 'legitimate_high_volume', '{}', now())
+  values (pg_temp.u(m), gen_random_uuid(), gen_random_uuid(), pg_temp.u(c), at, 'issued', 4, 0, 'loyalty-eb2', 'legitimate_high_volume', '{}', at)
   returning id;
+$$;
+-- The revised engine's record of an award (thousandths): base 1 CP times the multiplier, the creator side split.
+create function pg_temp.cp(a bigint, mult numeric, attr text, creator_milli bigint, original_milli bigint, withheld_milli bigint,
+                           p_reason text default null, original text default null) returns void language sql as $$
+  insert into sim.loyalty_cp_awards (award_id, viewer_id, post_id, creator_id, qualified_at, relationship_start, period_index, credited_months,
+                                     active_months, tier, tier_name, multiplier, base_points, viewer_milli, creator_side_milli, attribution,
+                                     original_creator_id, original_post_id, creator_milli, original_milli, withheld_milli, withheld_reason,
+                                     viewer_class, creator_class, original_class, settings_version, rows_written)
+  select w.id, w.member_id, w.post_id, w.creator_id, w.qualified_at, w.qualified_at - interval '60 days', 1, 1, 2, 2, 'Growing', mult, 1,
+         (mult * 1000)::bigint, (mult * 1000)::bigint, attr, case when original is not null then pg_temp.u(original) end,
+         case when original is not null then gen_random_uuid() end, creator_milli, original_milli, withheld_milli, p_reason,
+         'actual', 'actual', case when original is not null then 'actual' end, 1, 2
+  from sim.loyalty_awards w where w.id = a;
+$$;
+-- The earlier engine's creator side record of an award (whole CP).
+create function pg_temp.share(a bigint, attr text, creator_points int, original_points int, withheld_points int, p_reason text default null) returns void language sql as $$
+  insert into sim.loyalty_live_shares (award_id, viewer_id, post_id, creator_id, level, level_name, view_points, creator_side, attribution,
+                                       original_creator_id, creator_points, original_points, withheld_points, withheld_reason, viewer_class, settings_version)
+  select w.id, w.member_id, w.post_id, w.creator_id, 1, 'New', 4, creator_points + original_points + withheld_points, attr,
+         case when attr <> 'post' then pg_temp.u('08') end, creator_points, original_points, withheld_points, p_reason, 'actual', 1
+  from sim.loyalty_awards w where w.id = a;
 $$;
 create function pg_temp.led(m text, a bigint, p_component text, p_points numeric) returns bigint language sql as $$
   insert into sim.loyalty_ledger (member_id, award_id, component, status, points, config_version, source_key, created_at)
@@ -126,24 +154,50 @@ end $$;
 -- 2. Seeded data, compared with the report just before it.
 insert into baseline select pg_temp.report('01', 28);
 do $$
-declare a bigint;
+declare a bigint; b jsonb := (select r from baseline);
 begin
-  perform pg_temp.ok(not ((select r from baseline) ? 'error'), 'the founder reads the report: ' || left((select r from baseline)::text, 200));
-  -- Earlier components: 06 -> A with a Boost (base 4, bonus 4); A's creator side (creator_share 4) and a reaction (reaction_share 2).
+  perform pg_temp.ok(not (b ? 'error'), 'the founder reads the report: ' || left(b::text, 200));
+  -- Nothing recorded by the revised engine yet: the selected engine, not in force, the multipliers pending.
+  perform pg_temp.ok(not exists (select 1 from sim.loyalty_cp_awards), 'no revised award is recorded before this test');
+  perform pg_temp.ok(b #>> '{economy,engine}' = 'revised' and b #> '{economy,engine_in_force}' = 'false'::jsonb
+                     and b #> '{economy,average_multiplier}' = 'null'::jsonb and b #> '{economy,multiplier_distribution}' = 'null'::jsonb
+                     and b #> '{economy,pending}' = '["average_multiplier", "multiplier_distribution"]'::jsonb
+                     and b #> '{retention,multipliers}' = 'null'::jsonb and b #> '{retention,multipliers_pending}' = 'true'::jsonb
+                     and b #> '{sources,revised_awards}' = '0'::jsonb,
+                     'no revised award: engine revised, not in force, multipliers pending: ' || ((b -> 'economy') - 'engagements_series')::text);
+  -- Earlier components: A1 06 -> A with a Boost (base 4, bonus 4) and A's creator side (creator_share 4); A2 06 -> A's
+  -- reaction, the original removed (reaction_share 2, 2 withheld, the earlier engine's share record).
   a := pg_temp.award('06', '04');
   perform pg_temp.led('06', a, 'base', 4);
   perform pg_temp.led('06', a, 'bonus', 4);
   perform pg_temp.led('04', a, 'creator_share', 4);
-  perform pg_temp.led('04', pg_temp.award('06', '04'), 'reaction_share', 2);
-  -- Revised components: 07 -> B's post (supporter 1.5, creator 1.5); 05 -> a reaction to O's original by B
-  -- (supporter 2.25; reaction_author_share 0.75 to B, reaction_original_share 0.75 to O).
-  a := pg_temp.award('07', '05');
+  a := pg_temp.award('06', '04');
+  perform pg_temp.led('04', a, 'reaction_share', 2);
+  perform pg_temp.share(a, 'original_removed_by_moderation', 2, 0, 2, 'original_removed_by_moderation');
+  -- Revised components (sim.loyalty_cp_awards records each):
+  --   R1 07 -> B's post an hour ago at 1.5x (supporter 1.5, creator 1.5);
+  --   R2 05 -> a reaction to O's original by B at 1.5x (supporter 1.5; reaction_author_share 0.75 to B,
+  --      reaction_original_share 0.75 to O), with a stray earlier-engine share record that must not count again;
+  --   R3 06 -> B's reaction, the original removed, at 2x (supporter 2; reaction_author_share 1 to B, 1 withheld);
+  --   R4 07 -> B's post now at 2x (supporter 2, creator 2): the pair's latest multiplier.
+  a := pg_temp.award('07', '05', now() - interval '1 hour');
   perform pg_temp.led('07', a, 'supporter', 1.5);
   perform pg_temp.led('05', a, 'creator', 1.5);
+  perform pg_temp.cp(a, 1.5, 'post', 1500, 0, 0);
   a := pg_temp.award('05', '08');
-  perform pg_temp.led('05', a, 'supporter', 2.25);
+  perform pg_temp.led('05', a, 'supporter', 1.5);
   perform pg_temp.led('05', a, 'reaction_author_share', 0.75);
   perform pg_temp.led('08', a, 'reaction_original_share', 0.75);
+  perform pg_temp.cp(a, 1.5, 'reaction_active', 750, 750, 0, null, '08');
+  perform pg_temp.share(a, 'reaction_active', 9, 9, 0);
+  a := pg_temp.award('06', '05');
+  perform pg_temp.led('06', a, 'supporter', 2);
+  perform pg_temp.led('05', a, 'reaction_author_share', 1);
+  perform pg_temp.cp(a, 2, 'original_removed_by_moderation', 1000, 0, 1000, 'original_removed_by_moderation', '08');
+  a := pg_temp.award('07', '05');
+  perform pg_temp.led('07', a, 'supporter', 2);
+  perform pg_temp.led('05', a, 'creator', 2);
+  perform pg_temp.cp(a, 2, 'post', 2000, 0, 0);
   -- Legacy ledger: R's referral (10) and L's earlier legacy points (5).
   perform pg_temp.pts('09', 'qualified_referral', 10);
   perform pg_temp.pts('10', 'like', 5);
@@ -153,8 +207,8 @@ insert into after_seed select pg_temp.report('01', 28);
 do $$
 declare r jsonb := (select x.r from after_seed x);
 begin
-  -- Points by side: supporter 4 + 4 + 1.5 + 2.25 + 10; creator 4 + 2 + 1.5 + 0.75 + 0.75; other 5.
-  perform pg_temp.ok(pg_temp.d('{economy,points_by_side,supporter}') = 21.75 and pg_temp.d('{economy,points_by_side,creator}') = 9
+  -- Points by side: supporter 4 + 4 + 1.5 + 1.5 + 2 + 2 + 10; creator 4 + 2 + 1.5 + 0.75 + 0.75 + 1 + 2; other 5.
+  perform pg_temp.ok(pg_temp.d('{economy,points_by_side,supporter}') = 25 and pg_temp.d('{economy,points_by_side,creator}') = 12
                      and pg_temp.d('{economy,points_by_side,other}') = 5,
                      'points by side: ' || (r #> '{economy,points_by_side}')::text);
   perform pg_temp.ok((select array_agg(k order by k) from jsonb_object_keys(r #> '{economy,points_by_side}') k) = array['creator', 'other', 'supporter'],
@@ -169,8 +223,8 @@ begin
   -- Allocations by source: every component under its own name, fractions exact.
   perform pg_temp.ok(pg_temp.d('{allocations,live,by_source,view}') = 4 and pg_temp.d('{allocations,live,by_source,boost}') = 4
                      and pg_temp.d('{allocations,live,by_source,creator_share}') = 4 and pg_temp.d('{allocations,live,by_source,reaction_share}') = 2
-                     and pg_temp.d('{allocations,live,by_source,supporter}') = 3.75 and pg_temp.d('{allocations,live,by_source,creator}') = 1.5
-                     and pg_temp.d('{allocations,live,by_source,reaction_author_share}') = 0.75
+                     and pg_temp.d('{allocations,live,by_source,supporter}') = 7 and pg_temp.d('{allocations,live,by_source,creator}') = 3.5
+                     and pg_temp.d('{allocations,live,by_source,reaction_author_share}') = 1.75
                      and pg_temp.d('{allocations,live,by_source,reaction_original_share}') = 0.75
                      and pg_temp.d('{allocations,live,by_source,referral}') = 10 and pg_temp.d('{allocations,live,by_source,legacy}') = 5
                      and pg_temp.d('{allocations,live,by_source,feedback_recognition}') = 0,
@@ -182,10 +236,46 @@ begin
   perform pg_temp.ok(pg_temp.d('{allocations,live,audience_members}') = 4 and pg_temp.d('{allocations,live,creator_members}') = 3
                      and pg_temp.d('{allocations,live,both_members}') = 1, 'allocation members: ' || (r #> '{allocations,live}')::text);
   perform pg_temp.ok(pg_temp.d('{concentration,audience,members}') = 4 and pg_temp.d('{concentration,creator,members}') = 3
-                     and pg_temp.d('{concentration,audience,points}') = 21.75 and pg_temp.d('{concentration,creator,points}') = 9,
+                     and pg_temp.d('{concentration,audience,points}') = 25 and pg_temp.d('{concentration,creator,points}') = 12,
                      'concentration by side: ' || (r #> '{concentration}')::text);
-  perform pg_temp.ok(pg_temp.d('{issuance,confirmed_period}') = 35.75, 'issuance counts every confirmed point: ' || (r #> '{issuance}')::text);
-  raise notice 'PASS: sp005 dashboard components: revised components on their side (supporter 21.75, creator 9 incl. both reaction halves), earlier ones as before, referral supporter, legacy other; allocations and concentration by side';
+  perform pg_temp.ok(pg_temp.d('{issuance,confirmed_period}') = 42, 'issuance counts every confirmed point once: ' || (r #> '{issuance}')::text);
+  -- Reaction attribution: A2 (earlier engine: 2 to the author, 2 withheld), R2 (revised: 0.75 and 0.75) and R3 (revised:
+  -- 1 to the author, 1 withheld); R2's stray share record (9 and 9) is not counted.
+  perform pg_temp.ok(pg_temp.d('{reactions,live,awards}') = 3 and pg_temp.d('{reactions,live,author_points}') = 3.75
+                     and pg_temp.d('{reactions,live,original_points}') = 0.75 and pg_temp.d('{reactions,live,withheld_points}') = 3
+                     and pg_temp.d('{reactions,live,by_attribution,original_removed_by_moderation}') = 2
+                     and pg_temp.d('{reactions,live,by_attribution,reaction_active}') = 1
+                     and pg_temp.d('{reactions,live,withheld_by_reason,original_removed_by_moderation}') = 3,
+                     'reaction attribution from both engines, each award once: ' || (r #> '{reactions,live}')::text);
+  -- Multipliers from the revised awards behind the period's qualified engagements: 1.5, 1.5, 2, 2.
+  perform pg_temp.ok(r #>> '{economy,engine}' = 'revised' and r #> '{economy,engine_in_force}' = 'false'::jsonb
+                     and (r #>> '{economy,average_multiplier}')::numeric = 1.75
+                     and r #> '{economy,multiplier_distribution}' = '[{"multiplier": 1.5, "count": 2}, {"multiplier": 2, "count": 2}]'::jsonb
+                     and r #> '{economy,pending}' = '[]'::jsonb and pg_temp.d('{sources,revised_awards}') = 4,
+                     'the multipliers from the revised awards: ' || ((r -> 'economy') - 'engagements_series')::text);
+  -- Retention: three relationships, each at its latest award's multiplier (07 -> B at 2, not R1's 1.5).
+  perform pg_temp.ok(r #> '{retention,multipliers}' = '[{"multiplier": 1.5, "count": 1}, {"multiplier": 2, "count": 2}]'::jsonb
+                     and r #> '{retention,multipliers_pending}' = 'false'::jsonb,
+                     'retention multipliers: ' || (r -> 'retention')::text);
+  raise notice 'PASS: sp005 dashboard components: revised components on their side (supporter 25, creator 12 incl. both reaction halves), earlier ones as before, referral supporter, legacy other; allocations and concentration by side; reaction attribution from both engines once each; multipliers from the revised awards';
+end $$;
+
+-- The engine reported is the one the award path selects, in force only with live_points on.
+do $$
+declare r jsonb;
+begin
+  update ops.feature_switches set enabled = true where feature = 'live_points';
+  r := pg_temp.report('01', 28);
+  perform pg_temp.ok(r #>> '{economy,engine}' = 'revised' and r #> '{economy,engine_in_force}' = 'true'::jsonb, 'live_points on: revised in force');
+  perform ops.set_loyalty_cp_settings('founder', 'dashboard test', '{"engine": "weekly_superseded"}');
+  r := pg_temp.report('01', 28);
+  perform pg_temp.ok(r #>> '{economy,engine}' = 'weekly_superseded' and r #> '{economy,engine_in_force}' = 'false'::jsonb,
+                     'the weekly engine selected: reported, the revised engine not in force: ' || (r #>> '{economy,engine}'));
+  perform pg_temp.ok(r #> '{economy,multiplier_distribution}' = (select x.r from after_seed x) #> '{economy,multiplier_distribution}',
+                     'recorded revised awards are still reported');
+  perform ops.set_loyalty_cp_settings('founder', 'dashboard test', '{"engine": "revised"}');
+  update ops.feature_switches set enabled = false where feature = 'live_points';
+  raise notice 'PASS: sp005 dashboard components: economy.engine is the selected engine, in force only with live_points on';
 end $$;
 
 -- ===========================================================================
