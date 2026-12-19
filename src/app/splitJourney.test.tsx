@@ -246,7 +246,12 @@ describe('005D switch on: the My Split journey', () => {
     renderAt(on.api)
     const sources = await screen.findByTestId('split-journey-sources')
     // SP-PRODUCT-005I revised hard rule: with live_points off no label says 50/50 (the reaction source is named plainly).
-    expect(within(sources).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Qualified views of your Clique120', 'Reactions70', 'Referrals10'])
+    expect(within(sources).getAllByTestId('split-sources-group').map((g) => `${g.getAttribute('data-group')}:${g.firstElementChild!.textContent}`)).toEqual([
+      'supporter:Your Clique engagement120 CP',
+      'reactions:Reactions70 CP',
+      'referral:Referrals10 CP',
+    ])
+    expect(within(sources).getByTestId('split-sources-confirmed').textContent).toBe('200 CP confirmed')
     expect(sources.textContent).not.toMatch(/50\/50/)
     expect(within(sources).getByTestId('split-sources-sides').textContent).toBe('As audience120 CPAs creator70 CPOther10 CP')
     const ach = await screen.findByTestId('split-journey-achievements')

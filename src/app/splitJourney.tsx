@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, useLocation } from 'react-router-dom'
 import { Award, Check, ChevronRight, Handshake, Megaphone, MessageCircleHeart, PenLine, UserPlus } from 'lucide-react'
-import type { AppApi, Features, MyConnection, MyConnections, MyMilestone, MyPoints, MyQualification, PointsBySource, PointsSourceSide } from './api'
+import type { AppApi, Features, MyConnection, MyConnections, MyMilestone, MyPoints, MyQualification } from './api'
 import { useAppApi } from './AppApiContext'
 import { ChampionsAlongside } from './champions'
 import { fmt, prefersReducedMotion, qualifyingScore, useConnection } from './connection'
@@ -17,6 +17,8 @@ import { splitExample, type SplitExampleKey } from './splitJourneyFixtures'
 import { fmtMultiplier, fmtPoints, useRevisedEngine } from './revisedEngine'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { ActivityHistory, HeroSkeleton, LoyaltyActivity, type PointsHistory } from './splitNarrative'
+import { JourneyFraming, PointsBySourceSection, SplitPointsAnnouncer } from './splitSources'
+import { returnReported } from './splitSourcesModel'
 import {
   LIVE_PROGRESSION,
   LIVE_REFERRAL_POINTS,
@@ -29,8 +31,6 @@ import {
   QUALIFICATION_GOAL_PENDING,
   journeyLevels,
   nextActions,
-  sideLabels,
-  sourceLabel,
   type EarnCard,
   type EarnCardKey,
   type EarnEngine,
@@ -76,19 +76,23 @@ export function SplitJourneyPage({
   history,
   referrals,
   footer,
+  refreshKey = 0,
 }: {
   features: Features
   points: MyPoints | null | undefined
   history: PointsHistory
   referrals: ReactNode
   footer: ReactNode
+  /** Moves when My Split should read again (useSplitRefreshKey): the qualification and the points by source. */
+  refreshKey?: number
 }) {
   const connection = useConnection()
   const livePoints = features.livePoints === true
   const rules = useEarningRules(true)
   const { hash, search } = useLocation()
   const revisedState = useRevisedEngine(true)
-  const qualification = useOptionalRead('myQualification')
+  const qualification = useOptionalRead('myQualification', refreshKey)
+  const sources = useOptionalRead('myPointsBySource', refreshKey)
   // With live_points on, wait for the revised engine's answers so the ring and the steps never show the superseded rules first.
   const ready = (connection === null || connection.progress !== undefined) && (!livePoints || (revisedState !== undefined && qualification !== undefined))
   const connections = revisedState?.connections ?? null
@@ -98,6 +102,9 @@ export function SplitJourneyPage({
   const consolidated = connection?.rewardsConsolidated === true
   const paused = connection?.paused === true
   const balance = journeyBalance(loyalty, p, points)
+  const pending = loyalty?.pending ?? p?.onHold ?? 0
+  // The creator return award is described only when the server reports it, with the revised engine in force.
+  const returnLine = inForce && returnReported(sources)
   const counted = balance === null ? 0 : loyalty ? balance : p ? qualifyingScore(p) : balance
   const levels = journeyLevels(p?.levels, balance)
   const goal = balance === null ? null : journeyGoal({ p, balance, counted, livePoints, consolidated, levels, qualification: qualification ?? null })
@@ -156,7 +163,7 @@ export function SplitJourneyPage({
               balance={balance}
               levels={levels}
               today={loyalty ? loyalty.today : (p?.today ?? null)}
-              pending={loyalty?.pending ?? p?.onHold ?? 0}
+              pending={pending}
               paused={paused}
               activeDays={livePoints ? (qualification?.activeDays ?? null) : null}
             />
@@ -166,12 +173,15 @@ export function SplitJourneyPage({
             </p>
           )}
           {inForce && <MemberPromise />}
+          <JourneyFraming returnLine={returnLine} />
           <EarnMore cards={cards} paused={paused} livePoints={livePoints} inForce={inForce} />
           {connections && <ConnectionsSection data={connections} inForce={inForce} />}
           {STAGING_PREVIEW_BUILD && !inForce && <SplitPreviewLink />}
           {levels && <LevelJourney levels={levels} />}
           <ChampionsAlongside />
-          <SourcesSection livePoints={livePoints} inForce={inForce} />
+          {sources && (sources.total > 0 || returnReported(sources)) && (
+            <PointsBySourceSection data={sources} pending={pending} livePoints={livePoints} inForce={inForce} relationships={inForce ? (connections?.relationships ?? null) : null} />
+          )}
           <div data-testid="split-journey-creators">
             <CreatorBreakdownPanel rows={history.rows} />
           </div>
@@ -190,6 +200,7 @@ export function SplitJourneyPage({
           {footer}
         </div>
       )}
+      <SplitPointsAnnouncer balance={ready ? balance : null} confirmed={sources?.total ?? null} pending={pending} />
     </>
   )
 }
@@ -534,10 +545,12 @@ function SplitSamplePreview({ example, footer }: { example: SplitExampleKey; foo
       <SplitHeader />
       <div className="grid gap-3" data-testid="split-journey" data-live-points="preview" data-revised="preview" data-example={example}>
         <SplitPreviewBanner current={example} />
-        <JourneyHero goal={goal} balance={x.balance} levels={null} today={x.today} pending={0} paused={false} activeDays={x.qualification.activeDays} />
+        <JourneyHero goal={goal} balance={x.balance} levels={null} today={x.today} pending={x.pending} paused={false} activeDays={x.qualification.activeDays} />
         <MemberPromise />
+        <JourneyFraming />
         <EarnMore cards={cards} paused={false} livePoints inForce />
         <ConnectionsSection data={x.connections} inForce />
+        {x.sources.total > 0 && <PointsBySourceSection data={x.sources} pending={x.pending} livePoints inForce relationships={rows} reactionSplit={false} />}
         <div className="divide-y divide-hairline overflow-hidden rounded-[18px] border border-hairline bg-card" data-testid="split-journey-more">
           <Fold id="how-points-work" title="How points work" testId="split-journey-how">
             <RevisedRules data={x.connections} reactions={false} />
@@ -573,7 +586,7 @@ function LiveRules() {
  * One read of an optional method on mount: undefined until it answers, null when it is absent (an older server or
  * member Production), answers null or fails.
  */
-function useOptionalRead<K extends 'myPointsBySource' | 'myAchievements' | 'myQualification'>(key: K): Awaited<ReturnType<NonNullable<AppApi[K]>>> | null | undefined {
+function useOptionalRead<K extends 'myPointsBySource' | 'myAchievements' | 'myQualification'>(key: K, refreshKey = 0): Awaited<ReturnType<NonNullable<AppApi[K]>>> | null | undefined {
   const api = useAppApi()
   const [value, setValue] = useState<Awaited<ReturnType<NonNullable<AppApi[K]>>> | null | undefined>(undefined)
   useEffect(() => {
@@ -583,56 +596,19 @@ function useOptionalRead<K extends 'myPointsBySource' | 'myAchievements' | 'myQu
       setValue(null)
       return
     }
+    // A refresh keeps what is shown until the new answer arrives, and a failed refresh keeps the last answer.
+    const again = refreshKey > 0
     Promise.resolve()
       .then(() => read.call(api))
       .then(
-        (v) => live && setValue(v ?? null),
-        () => live && setValue(null),
+        (v) => live && (!again || v != null) && setValue(v ?? null),
+        () => live && !again && setValue(null),
       )
     return () => {
       live = false
     }
-  }, [api, key])
+  }, [api, key, refreshKey])
   return value
-}
-
-const SIDE_TONE: Record<PointsSourceSide, string> = { audience: 'bg-brand-600', creator: 'bg-sp-secondary-text', other: 'bg-ink-300' }
-
-function SourcesSection({ livePoints, inForce }: { livePoints: boolean; inForce: boolean }) {
-  const data: PointsBySource | null | undefined = useOptionalRead('myPointsBySource')
-  if (!data || data.total <= 0) return null
-  const o = { livePoints, inForce }
-  const labels = sideLabels(o)
-  const sides = (['audience', 'creator', 'other'] as const).filter((s) => data[s] > 0)
-  return (
-    <section aria-labelledby="split-sources-title" className="grid gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5" data-testid="split-journey-sources">
-      <h2 id="split-sources-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
-        Where your points came from
-      </h2>
-      <div className="flex h-2.5 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
-        {sides.map((s) => (
-          <span key={s} className={SIDE_TONE[s]} style={{ width: `${(data[s] / data.total) * 100}%` }} />
-        ))}
-      </div>
-      <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-meta" data-testid="split-sources-sides">
-        {sides.map((s) => (
-          <div key={s} className="flex items-center gap-1.5" data-side={s}>
-            <span aria-hidden="true" className={clsx('size-2.5 rounded-full', SIDE_TONE[s])} />
-            <dt className="text-ink-600">{labels[s]}</dt>
-            <dd className="m-0 font-semibold tabular-nums text-ink-900">{fmtPoints(data[s])} CP</dd>
-          </div>
-        ))}
-      </dl>
-      <ul className="m-0 grid list-none gap-1 p-0" data-testid="split-sources-list">
-        {data.sources.map((x) => (
-          <li key={`${x.side}:${x.key}`} className="flex items-center justify-between gap-3 text-meta" data-source={x.key} data-side={x.side}>
-            <span className="min-w-0 text-ink-700">{sourceLabel(x.key, x.label, o)}</span>
-            <span className="shrink-0 font-semibold tabular-nums text-ink-900">{fmtPoints(x.points)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
 }
 
 // ---------------------------------------------------------------------------

@@ -404,6 +404,15 @@ export const GUIDE_TOUR_COPY = {
     off: 'View new posts from creators in your Clique to earn. Likes, comments and reposts don’t earn. Find the guide in My Split.',
     live: 'View new posts from your Clique to earn, more each week you stay connected. Creators earn the same. Likes, comments and reposts don’t.',
     revised: 'Engage with new posts from your Clique to earn, more as your connections deepen. Creators earn the same. Likes, comments and reposts don’t.',
+    /**
+     * SP-PRODUCT-005 (founder, Dec 19): Discover, Connect, Deepen, shown under this stop and on My Split. Connect
+     * promises no points to anyone (the creator return award is not in force).
+     */
+    framing: [
+      { key: 'discover', title: 'Discover', body: 'Find creators you enjoy.' },
+      { key: 'connect', title: 'Connect', body: 'Return to their content and build a relationship.' },
+      { key: 'deepen', title: 'Deepen', body: 'Add them to your Clique and earn more through consistent engagement.' },
+    ],
   },
   offerTitle: 'New here?',
   offerLine: 'A four-stop tour. Nothing is posted.',

@@ -230,8 +230,17 @@ describe('the Staging-only sample preview', () => {
     expect(within(journey).getAllByTestId('split-connection-multiplier').map((m) => m.textContent)).toEqual(['2x multiplier', '1.5x multiplier', '1x multiplier'])
     expect(within(journey).getByTestId('split-journey-balance').getAttribute('data-value')).toBe('186.5')
     expect(screen.getByTestId('split-promise')).toBeTruthy()
+    // SP-PRODUCT-005: the new sections with the sample's sources (no creator return award: it is not in force).
+    expect(within(journey).getByTestId('journey-framing')).toBeTruthy()
+    const sources = within(journey).getByTestId('split-journey-sources')
+    expect(within(sources).getByTestId('split-sources-confirmed').textContent).toBe('186.5 CP confirmed')
+    expect(within(sources).getByTestId('split-sources-pending').textContent).toBe('6.5 CP being checked')
+    expect(within(sources).getAllByTestId('split-sources-group').map((g) => g.getAttribute('data-group'))).toEqual(['supporter', 'creator', 'reactions', 'referral'])
+    expect(within(sources).getByTestId('split-sources-multipliers').textContent).toContain('From 1x to 2x across your 3 creators. Highest: Maya Chen.')
+    expect(screen.queryByTestId('journey-framing-return')).toBeNull()
+    expect(journey.textContent).not.toMatch(/different post|people returning/i)
     // The reaction split is pending: the preview never states it.
-    expect(journey.textContent).not.toMatch(/50\s*\/\s*50/)
+    expect(journey.textContent).not.toMatch(/50\s*\/\s*50|Shared between the original creator/)
     expect(journey.textContent).not.toMatch(/\$|CA\$/)
   })
 

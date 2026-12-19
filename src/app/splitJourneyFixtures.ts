@@ -1,4 +1,4 @@
-import { toMyConnections, toMyQualification, type MyConnections, type MyQualification } from './api'
+import { toMyConnections, toPointsBySource, toMyQualification, type MyConnections, type MyQualification, type PointsBySource } from './api'
 
 /**
  * SP-PRODUCT-005 UI corrections (founder review, Dec 19): three populated My Split examples, as the server would
@@ -18,6 +18,10 @@ export type SplitExample = {
   today: number
   connections: MyConnections
   qualification: MyQualification
+  /** Confirmed points by source (app_my_points_by_source under the revised engine; no creator return award). */
+  sources: PointsBySource
+  /** Points still being checked (the balance's pending part). */
+  pending: number
 }
 
 export const SPLIT_EXAMPLE_KEYS: SplitExampleKey[] = ['new', 'progressing', 'established']
@@ -87,6 +91,15 @@ function qualification(points: number, activeDays: number, age: number): MyQuali
   })!
 }
 
+/**
+ * app_my_points_by_source's answer under the revised engine: the revised keys only (supporter, creator, the two
+ * reaction shares, referral). No creator_return source: that award is not in force anywhere.
+ */
+function sources(parts: Partial<Record<'supporter' | 'creator' | 'reaction_author_share' | 'reaction_original_share' | 'qualified_referral', number>>): PointsBySource {
+  const side: Record<string, string> = { supporter: 'audience', creator: 'creator', reaction_author_share: 'creator', reaction_original_share: 'creator', qualified_referral: 'other' }
+  return toPointsBySource({ sources: Object.entries(parts).map(([key, points]) => ({ key, label: null, side: side[key], points })) })!
+}
+
 /** The examples' names (plain data: nothing is built until an example is asked for). */
 export const SPLIT_EXAMPLE_LABELS: Record<SplitExampleKey, string> = { new: 'New member', progressing: 'Progressing member', established: 'Established member' }
 
@@ -107,6 +120,8 @@ const build = (): Record<SplitExampleKey, SplitExample> => ({
     today: 0,
     connections: connections([]),
     qualification: qualification(0, 0, 2),
+    sources: sources({}),
+    pending: 0,
   },
   progressing: {
     key: 'progressing',
@@ -119,6 +134,9 @@ const build = (): Record<SplitExampleKey, SplitExample> => ({
       rel(3, 'Priya Nair', 'sample_priya', 1, 1),
     ]),
     qualification: qualification(186.5, 5, 41),
+    // 186.5 confirmed: 141.5 supporting, 32 on their posts, 3 from their reaction (the author share), 10 referral.
+    sources: sources({ supporter: 141.5, creator: 32, reaction_author_share: 3, qualified_referral: 10 }),
+    pending: 6.5,
   },
   established: {
     key: 'established',
@@ -136,5 +154,8 @@ const build = (): Record<SplitExampleKey, SplitExample> => ({
       rel(18, 'Grace Ade', 'sample_grace', 1, 0),
     ]),
     qualification: qualification(1268.25, 19, 220),
+    // 1,268.25 confirmed, exact to the thousandth across the revised sources.
+    sources: sources({ supporter: 802.125, creator: 341.5, reaction_original_share: 42.375, reaction_author_share: 32.25, qualified_referral: 50 }),
+    pending: 12.75,
   },
 })

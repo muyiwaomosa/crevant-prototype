@@ -1410,6 +1410,12 @@ export type PointsBySource = {
   creator: number
   other: number
   sources: Array<{ key: string; label: string | null; side: PointsSourceSide; points: number }>
+  /**
+   * SP-PRODUCT-005 (founder revision under economic design): whether the server reports the creator return award
+   * (creators earn when a member outside their Clique returns to a different post). True only when the server sends
+   * the creator_return source or capabilities.creator_return; absent everywhere today, and then nothing describes it.
+   */
+  returnAward?: boolean
 }
 
 /**
@@ -3877,7 +3883,8 @@ export function toPointsBySource(data: unknown): PointsBySource | null {
   const audience = sum('audience')
   const creator = sum('creator')
   const other = sum('other')
-  return { total: audience + creator + other, audience, creator, other, sources: sources.sort((a, b) => b.points - a.points) }
+  const returnAward = record(r.capabilities)?.creator_return === true || sources.some((x) => x.key === 'creator_return')
+  return { total: audience + creator + other, audience, creator, other, sources: sources.sort((a, b) => b.points - a.points), returnAward }
 }
 
 /** app_my_achievements' answer (SP-PRODUCT-005 005D): achieved first, newest first, then the ones still ahead. */

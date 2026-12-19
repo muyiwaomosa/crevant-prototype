@@ -22,6 +22,7 @@ import { rankedNext, remainingText, useSharedProgress, whyItMatters, type Enable
 import { HowToEarn, useEarningRules } from './earningRules'
 import { useFeatures, useFeaturesState } from './onboarding'
 import { SplitJourneyPage } from './splitJourney'
+import { useSplitRefreshKey } from './splitSources'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { useDesignV2On } from './designV2'
 import { GuideEntry, SplitFirstUseTip } from './guideV2'
@@ -52,11 +53,14 @@ export function MySplitPage() {
 
 /** SP-PRODUCT-005 005D: the My Split journey (splitJourney.tsx), with today's referral and footer pieces. */
 function JourneySplitPage({ features }: { features: Features }) {
-  const points = useMyPoints()
+  // SP-PRODUCT-005: My Split refreshes itself while open (back to the tab or window, and every minute while visible).
+  const refreshKey = useSplitRefreshKey()
+  const points = useMyPoints(refreshKey)
   const history = usePointsHistory()
   return (
     <SplitJourneyPage
       features={features}
+      refreshKey={refreshKey}
       points={points}
       history={history}
       referrals={
@@ -619,7 +623,7 @@ function SimulatedTag() {
   return <span className="ml-1.5 rounded-full bg-sp-secondary-tint px-2 py-0.5 text-caption font-bold text-sp-secondary-text">Simulated</span>
 }
 
-function useMyPoints() {
+function useMyPoints(refreshKey = 0) {
   const api = useAppApi()
   const [points, setPoints] = useState<MyPoints | null | undefined>(undefined)
   // UX-41: one balance everywhere: read again whenever the shared score moves.
@@ -630,12 +634,13 @@ function useMyPoints() {
     let live = true
     api.myPoints().then(
       (p) => live && setPoints(p),
-      () => live && setPoints(null),
+      // A failed refresh keeps the balance already shown.
+      () => live && setPoints((v) => (refreshKey > 0 && v ? v : null)),
     )
     return () => {
       live = false
     }
-  }, [api, score, today])
+  }, [api, score, today, refreshKey])
   return points
 }
 

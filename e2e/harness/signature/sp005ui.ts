@@ -1,6 +1,10 @@
 // TEST ONLY (never deployed): the SP-PRODUCT-005 UI corrections scenario (?sp=sp005ui) for local screenshots.
 //   &ex=new|progressing|established   My Split's member (the three examples in src/app/splitJourneyFixtures.ts)
 //   &engine=revised|off               revised: live_points on with the revised engine in force; off: live_points off
+//   &sources=1                        My Split's points by source: the example's sources, and its pending points through
+//                                     the one balance (clique_loyalty on, as on Staging)
+//   &ret=1                            with &sources=1: the server also reports the creator return award (a creator_return
+//                                     source). A future server state only: that award is not in force anywhere.
 // Home shows a recorded video reaction (Priya reacting to Lena's video; the video files are served by the screenshot
 // script under /sp005-fixture/, from e2e/fixtures/video) and a written reaction (the split card, with 50/50 while
 // live_points is on). Sample people and points only; nothing is sent anywhere.
@@ -14,6 +18,8 @@ export function sp005uiOverrides(o: { me: Person; priya: Person; lena: Person; m
   const ex = (['new', 'progressing', 'established'].includes(q.get('ex') ?? '') ? q.get('ex') : 'progressing') as SplitExampleKey
   const revised = q.get('engine') !== 'off'
   const x = splitExample(ex)
+  const withSources = q.get('sources') === '1'
+  const withReturn = withSources && q.get('ret') === '1'
   const features: Features = {
     ads: false,
     sharing: true,
@@ -29,6 +35,7 @@ export function sp005uiOverrides(o: { me: Person; priya: Person; lena: Person; m
     splitJourney: true,
     livePoints: revised,
     designV2: true,
+    ...(withSources ? { cliqueLoyalty: true } : {}),
   } as Features
   const ORIGINAL = '00000000-0000-4000-a000-000000000101'
   const RECORDED = '00000000-0000-4000-a000-000000000102'
@@ -84,7 +91,19 @@ export function sp005uiOverrides(o: { me: Person; priya: Person; lena: Person; m
     myQualification: async () => ({ ...x.qualification, inForce: revised }),
     myPoints: async () => ({ recognized: x.balance, redeemablePending: 0, redeemableApproved: 0, settled: 0, simulatedPointValueCents: 0, simulatedValueCents: 0 }),
     connectionProgress: async () => null,
-    myPointsBySource: async () => null,
+    myPointsBySource: async () =>
+      withSources
+        ? withReturn
+          ? { ...x.sources, sources: [{ key: 'creator_return', label: null, side: 'creator', points: 3 }, ...x.sources.sources], creator: x.sources.creator + 3, total: x.sources.total + 3, returnAward: true }
+          : x.sources
+        : null,
+    ...(withSources
+      ? {
+          pointsBalance: async () => ({ balance: x.balance, pending: x.pending, redeemable: false, lifetime: null, periodEligible: null, simulatedEarningsCents: null, supporterQualificationRetired: false }),
+          loyaltySummary: async () => null,
+          pointsActivity: async () => [],
+        }
+      : {}),
     myAchievements: async () => null,
     pointsSchedule: async () => [{ action: 'qualified_referral', label: 'Qualified referral', general: 10, clique: null, dailyLimit: null }],
   } as unknown as Partial<AppApi>

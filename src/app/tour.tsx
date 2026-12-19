@@ -21,6 +21,7 @@ import { prefersReducedMotion } from '../components/swipeDismiss'
 import { useFeaturesState } from './onboarding'
 import { GUIDE_COPY, GUIDE_TOUR_COPY } from './guideCopy'
 import { useRevisedEngine } from './revisedEngine'
+import { JourneyFraming } from './splitSources'
 
 /**
  * The interactive tour (SP-UX-001 UX-21). It replaces the inline tour card:
@@ -85,6 +86,8 @@ export type TourStepDef = {
   demo?: DemoKind
   /** Tapping the spotlight goes here and on to the next stop (navigation only, never a write). */
   tryIt?: { label: string; go: string }
+  /** SP-PRODUCT-005: the Discover, Connect, Deepen steps under the stop's text (the My Split stop of the guide tour). */
+  framing?: boolean
 }
 
 const n = (x: number) => x.toLocaleString('en-US')
@@ -187,7 +190,14 @@ export const GUIDE_TOUR_STEPS: TourStepDef[] = [
   { key: 'home', title: G.home.title, route: '/app', anchors: ['clique-row', 'home'], body: () => G.home.body },
   { key: 'discover', title: G.discover.title, route: '/app/discover', anchors: ['discover'], body: () => G.discover.body },
   { key: 'engage', title: G.engage.title, demo: 'engage', body: () => G.engage.body },
-  { key: 'split', title: G.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.livePoints ? (f.revisedInForce ? G.split.revised : G.split.live) : G.split.off) },
+  {
+    key: 'split',
+    title: G.split.title,
+    route: '/app/split',
+    anchors: ['split'],
+    framing: true,
+    body: (f) => (f.livePoints ? (f.revisedInForce ? G.split.revised : G.split.live) : G.split.off),
+  },
 ]
 /** Where a stop of the six-stop tour resumes in the guide tour. */
 export const GUIDE_FROM: Readonly<Record<string, string>> = { home: 'home', connect: 'home', discover: 'discover', engage: 'engage', points: 'split', split: 'split' }
@@ -903,6 +913,7 @@ function TourOverlay({ step }: { step: number }) {
         <p id="tour-message" className="text-body leading-normal text-ink-900" data-testid="tour-message">
           {body}
         </p>
+        {def.framing && <JourneyFraming compact />}
         {practice && <PracticePost practised={practised} onPractise={(a) => setPractised((s) => new Set(s).add(a))} />}
         {mode === 'missing' && !def.centredWithout && (
           <p className="text-meta text-sp-muted" data-testid="tour-missing">

@@ -154,6 +154,9 @@ function renderAt(api: AppApi, path = '/app/split') {
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 30))
+// SP-PRODUCT-005: the points by source breakdown, as group rows and the sub-rows of a group with several sources.
+const groupRows = (el: HTMLElement) => within(el).getAllByTestId('split-sources-group').map((g) => `${g.getAttribute('data-group')}:${g.firstElementChild!.textContent}`)
+const subRows = (el: HTMLElement) => Array.from(el.querySelectorAll('[data-testid="split-sources-group"] [data-source]')).map((d) => `${d.getAttribute('data-source')}:${d.textContent}`)
 // SP-PRODUCT-005 UI corrections: "Earn more points" replaces the next-steps list (the cards, in order).
 const earnCards = () => within(screen.getByTestId('split-earn-more')).getAllByTestId('split-earn-card')
 const cardKeys = () => earnCards().map((c) => c.getAttribute('data-card'))
@@ -226,13 +229,14 @@ describe('SP-PRODUCT-005I revised in force: the My Split relationship display', 
     renderAt(on().api)
     const sources = await screen.findByTestId('split-journey-sources')
     expect(within(sources).getByTestId('split-sources-sides').textContent).toBe('As a supporter100.5 CPAs a creator50 CPOther10 CP')
-    expect(within(sources).getAllByRole('listitem').map((li) => `${li.getAttribute('data-side')}:${li.textContent}`)).toEqual([
-      'audience:Supporting creators100.5',
-      'creator:Engagement with your posts30',
-      'creator:Your reactions (50/50 Split)12.5',
-      'creator:Reactions to your posts (50/50 Split)7.5',
-      'other:Referrals10',
+    // SP-PRODUCT-005: grouped in the breakdown; the reaction shares keep their 50/50 names as sub-rows.
+    expect(groupRows(sources)).toEqual([
+      'supporter:Your Clique engagement100.5 CP',
+      'creator:Your audience’s Clique engagement30 CP',
+      'reactions:Reaction shares20 CP',
+      'referral:Referrals10 CP',
     ])
+    expect(subRows(sources)).toEqual(['reaction_author_share:Your reactions (50/50 Split)12.5', 'reaction_original_share:Reactions to your posts (50/50 Split)7.5'])
   })
 
   it('Earn more points and How points work say the revised rules: 1 CP, multipliers by months, referral 10 once, never a weekly Boost', async () => {
@@ -373,12 +377,8 @@ describe('SP-PRODUCT-005I revised not in force: the earlier wording, no multipli
     expect(screen.queryByTestId('split-promise')).toBeNull()
     expect(within(section).queryAllByTestId('split-connection-multiplier')).toHaveLength(0)
     expect(within(section).queryAllByTestId('split-connection-earn')).toHaveLength(0)
-    expect(within(sources).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Qualified views of your Clique120',
-      'Your reactions12',
-      'Reactions to your posts4',
-      'Something4',
-    ])
+    expect(groupRows(sources)).toEqual(['supporter:Your Clique engagement120 CP', 'creator:Your audience’s Clique engagement4 CP', 'reactions:Reactions16 CP'])
+    expect(subRows(sources)).toEqual(['reaction_author_share:Your reactions12', 'reaction_original_share:Reactions to your posts4'])
     // Today's labels for the sides.
     expect(within(sources).getByTestId('split-sources-sides').textContent).toBe('As audience120 CPAs creator20 CP')
     fireEvent.click(screen.getByText('How points work'))
