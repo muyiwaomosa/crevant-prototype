@@ -105,6 +105,10 @@ begin
       -- of the program.
       and not (p.oid = coalesce(to_regprocedure('public.app_founder_intelligence(integer)')::oid, 0::oid)
                and p.prosrc !~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2)''')
+      -- SP-PRODUCT-005H dashboard glance (20270130300000, check 137): the founder's glance reads founder_intelligence,
+      -- and nothing else of the program.
+      and not (p.oid = coalesce(to_regprocedure('public.app_founder_glance(integer)')::oid, 0::oid)
+               and p.prosrc !~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2)''')
       -- SP-PRODUCT-005I revised (20270130000000, check 135): whether the revised engine is in force reads live_points
       -- (sim.loyalty_cp_in_force, nothing else of the program), and the member's own connections and qualification read
       -- split_journey (and nothing else of the program).

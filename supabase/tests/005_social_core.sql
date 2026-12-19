@@ -312,6 +312,9 @@ declare
   -- SP-PRODUCT-005H (20270129600000, held from member Production): the founder dashboard (founder only, aggregates; checked
   -- in 132 and 9993).
   sp005_founder_intelligence text[] := array['app_founder_intelligence'];
+  -- SP-PRODUCT-005H dashboard glance (20270130300000, held from member Production): the founder dashboard's verdicts and
+  -- overview figures (founder only, aggregates; checked in 138 and 99990).
+  sp005_dashboard_glance text[] := array['app_founder_glance'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
@@ -531,6 +534,9 @@ begin
   end if;
   if to_regprocedure('public.app_founder_intelligence(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_founder_intelligence) x);
+  end if;
+  if to_regprocedure('public.app_founder_glance(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_dashboard_glance) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);

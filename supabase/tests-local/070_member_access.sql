@@ -106,6 +106,8 @@ create function pg_temp.member_function_count() returns integer language sql sta
              + case when to_regprocedure('public.app_accept_reaction_permanence(uuid, uuid)') is not null then 3 else 0 end
              -- SP-PRODUCT-005H (20270129600000): the founder dashboard (founder-checked inside).
              + case when to_regprocedure('public.app_founder_intelligence(integer)') is not null then 1 else 0 end
+             -- SP-PRODUCT-005H dashboard glance (20270130300000): the founder dashboard's verdicts (founder-checked inside).
+             + case when to_regprocedure('public.app_founder_glance(integer)') is not null then 1 else 0 end
              -- SP-PRODUCT-005A (20270129700000): the founder's invitation waves (read and act).
              + case when to_regprocedure('public.app_founder_waitlist_waves()') is not null then 2 else 0 end
              -- SP-PRODUCT-005I revised (20270130000000): the member's own relationships and qualification progress.
