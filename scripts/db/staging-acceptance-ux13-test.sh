@@ -254,7 +254,7 @@ echo "PASS: the pkgbf seed adds one comment by Grace on each member's post (a ne
 # 3c. The sp005 seed (SP-PRODUCT-005 screenshots): ready with every SP-PRODUCT-005 switch off (the before set), refused
 # only for what the seed itself needs; it changes no switch. Maya's reaction and Grace's comments only while reactions
 # and conversations are on; the Champions opt-in only while community_champions is on; all removed with the accounts.
-SP005="'reaction_identity','profile_reactions','activity_feed','split_journey','guide_v2','champions_periods','live_points','reaction_permanence','founder_intelligence'"
+SP005="'reaction_identity','profile_reactions','activity_feed','split_journey','guide_v2','champions_periods','live_points','reaction_permanence','founder_intelligence','sequenced_mentions'"
 q "update ops.feature_switches set enabled = false where feature in ($SP005)" >/dev/null
 sp() { STAGING_FOUNDER_ACCOUNT_ID="$F" STAGING_ACCEPTANCE_PASSWORD="$PW" psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode="$1" -v purpose=sp005 \
        -f scripts/db/staging-acceptance-ux13-accounts.sql 2>&1; }
@@ -262,6 +262,16 @@ switches() { q "select md5(string_agg(row(f.*)::text, '|' order by f.feature)) f
 sw0=$(switches)
 out=$(sp check) || fail "sp005 check refused with every SP-PRODUCT-005 switch off: $out"
 grep -q "STAGING ACCEPTANCE SP-PRODUCT-005: READY" <<<"$out" || fail "sp005 check did not report ready: $out"
+# The leaderboard's notice state for the hosted run, read only: awaiting until the founder records a version, then recorded.
+[ "$(q "select count(*) from ops.champions_privacy_versions")" = 0 ] || fail "a leaderboard notice version is recorded before the test records one"
+grep -qx "SP005 CHAMPIONS NOTICE: awaiting" <<<"$out" || fail "sp005 check did not report the notice as awaiting the founder: $out"
+q "select ops.set_champions_privacy_versions('staging-acceptance-ux13-test', array['1.6-interim'], 'test')" >/dev/null
+cpv=$(q "select md5(string_agg(row(v.*)::text, '|' order by v.version)) from ops.champions_privacy_versions v")
+out=$(sp check) || fail "sp005 check refused with a notice version recorded: $out"
+grep -qx "SP005 CHAMPIONS NOTICE: recorded" <<<"$out" || fail "sp005 check did not report the notice as recorded: $out"
+! grep -q "1.6-interim" <<<"$out" || fail "sp005 check printed the recorded notice version"
+[ "$(q "select md5(string_agg(row(v.*)::text, '|' order by v.version)) from ops.champions_privacy_versions v")" = "$cpv" ] || fail "sp005 check changed the notice versions"
+q "select ops.set_champions_privacy_versions('staging-acceptance-ux13-test', array[]::text[], 'test')" >/dev/null
 q "update ops.feature_switches set enabled = false where feature = 'ux13_feedback'" >/dev/null
 out=$(sp check || true)
 grep -q "refused: not ready for the SP-PRODUCT-005 hosted screenshots: switches the seed needs are off: ux13_feedback" <<<"$out" || fail "sp005 check did not name the seed's switch: $out"
@@ -300,7 +310,7 @@ grep -q "STAGING ACCEPTANCE ACCOUNTS: REMOVED; acceptance accounts left: 0" <<<"
   || fail "the sp005 reaction or comments are left after remove"
 q "update ops.feature_switches set enabled = false where feature in ('reactions', 'conversations')" >/dev/null
 [ "$(switches)" = "$sw0" ] || fail "the switches are not as the sp005 section found them"
-echo "PASS: the sp005 seed is ready with every SP-PRODUCT-005 switch off and changes no switch; Maya's reaction and Grace's comments only while reactions and conversations are on; the existing removal takes them"
+echo "PASS: the sp005 seed is ready with every SP-PRODUCT-005 switch off and changes no switch; its check reports the leaderboard notice as awaiting the founder, then recorded, never printing or changing a version; Maya's reaction and Grace's comments only while reactions and conversations are on; the existing removal takes them"
 
 # 4. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null
