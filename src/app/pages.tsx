@@ -39,6 +39,7 @@ import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, 
 import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
+import { PermanenceSettingPanel } from './reactionPermanence'
 import { TakeSequenceEditor } from './takeSequenceEditor'
 import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
 import { isReactionHow, reactionPath, reactionWays } from './reactionChooser'
@@ -805,7 +806,7 @@ export function ComposePage() {
           key={flowHow}
           how={flowHow}
           original={take.original}
-          options={{ joining: createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined }}
+          options={{ joining: createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined, permanenceOffered: take.permanenceOffered }}
           canUpload={ways.upload}
           ways={ways}
           onShared={reactionShared}
@@ -2277,6 +2278,8 @@ export function PrivacySettingsPage() {
       <PublicPreviewsSetting />
       {/* SP-PRODUCT-003 Package C: who may add their take on your posts (while reactions is on). */}
       <ReactionSettingPanel />
+      {/* SP-PRODUCT-005C: "Keep reactions if you delete a post" (reaction_permanence only; nothing before the migration). */}
+      <PermanenceSettingPanel />
       <AdPreferences />
       <BlockedMembers />
     </>

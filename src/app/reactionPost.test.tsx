@@ -430,6 +430,25 @@ describe('005B: the 50/50 Split indicator (only with reaction_identity and live_
     expect(article()).not.toMatch(/50\s*\/\s*50|split|points|earn/i)
   })
 
+  it('005C: reaction_permanence on, live_points off: no indicator and no split or points wording for any original state', async () => {
+    const states: Array<PostReactionInfo['reaction']> = [
+      { state: 'available', originalCreator: grace, original: textOriginal, originalState: 'active' },
+      { state: 'available', originalCreator: grace, original: { ...textOriginal, retained: true }, originalState: 'deleted_by_creator', permanent: true },
+      { state: 'removed', originalCreator: null, original: null, originalState: 'account_deleted', permanent: true, formerOriginal: { id: O, body: 'Kept', createdAt: '2026-12-11T10:00:00Z', media: null } },
+      { state: 'removed', originalCreator: grace, original: null, originalState: 'removed_by_moderation' },
+      { state: 'removed', originalCreator: grace, original: null, originalState: 'removed_on_request', permanent: true },
+      { state: 'available', originalCreator: grace, original: textOriginal, originalState: 'removal_reversed' },
+    ]
+    for (const reaction of states) {
+      show(cardApi({ reactionIdentity: true, reactionPermanence: true }, reaction), <PostItem post={post(T)} />)
+      await screen.findByTestId('reaction-split-card')
+      await new Promise((r) => setTimeout(r, 20))
+      expect(screen.queryByTestId('reaction-split-badge')).toBeNull()
+      expect(article()).not.toMatch(/50\s*\/\s*50|100%|split|points|earn|withheld/i)
+      cleanup()
+    }
+  })
+
   it('live_points on but reaction_identity off: nothing changes', async () => {
     show(cardApi({ livePoints: true }), <PostItem post={post(T)} />)
     await screen.findByTestId('reaction-attribution')

@@ -13,6 +13,7 @@ import { SequencedTake, useTakePieces } from './takeSequenceView'
 import { RecordedReaction, WrittenReaction, immersiveAspect } from './reactionPlayer'
 import { isRecordedReaction, isWrittenAtMoment } from './reactionTimeline'
 import { SplitpostReactionIcon, useReactionSplit } from './reactionIcon'
+import { KeptCaption, KeptMedia, PermanenceNote, PermanenceOriginalBlock, originalCreatorFor, usePermanenceDisplay } from './reactionPermanence'
 
 /**
  * SP-PRODUCT-005B (approved reaction design, founder screenshot Dec 18; reaction_identity): how a reaction post is
@@ -72,13 +73,13 @@ function Meta({ member, when, extra }: { member: MemberSummary; when: ReactNode;
 }
 
 /** The Signature Split Card's section byline: avatar, name and badge, the meta line, and the menu (reaction only). */
-function SectionByline({ member, badge, when, menu, extra, ring }: { member: MemberSummary | null; badge: ReactNode; when: ReactNode; menu?: ReactNode; extra?: ReactNode; ring?: boolean }) {
+function SectionByline({ member, badge, when, menu, extra, ring, anonLabel = 'Original post' }: { member: MemberSummary | null; badge: ReactNode; when: ReactNode; menu?: ReactNode; extra?: ReactNode; ring?: boolean; anonLabel?: string }) {
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
       {member ? <MemberAvatarLink member={member} size={44} ring={ring ? 'clique' : 'none'} /> : <span className="size-11 rounded-full bg-surface-card/70" aria-hidden="true" />}
       <div className="min-w-0">
         <p className="flex min-w-0 items-center gap-2 text-subhead leading-tight">
-          {member ? <Name member={member} /> : <span className="min-w-0 truncate font-bold text-text-secondary">Original post</span>}
+          {member ? <Name member={member} /> : <span className="min-w-0 truncate font-bold text-text-secondary">{anonLabel}</span>}
           {badge}
         </p>
         {member ? <Meta member={member} when={when} extra={extra} /> : <p className="text-meta text-text-secondary">{when}</p>}
@@ -151,6 +152,23 @@ function OriginalMedia({ original }: { original: ReactionOriginal }) {
   )
 }
 
+/**
+ * SP-PRODUCT-005C: the mint section's body when the original is no longer live: the kept original (unlinked: its page
+ * is gone), the authorless snapshot, or the neutral removed line.
+ */
+function PermanenceSection({ perm }: { perm: NonNullable<ReturnType<typeof usePermanenceDisplay>> }) {
+  if (perm.kind === 'removed') return <PermanenceNote display={perm} className="mt-3" />
+  const kept = perm.kind === 'kept'
+  const snap = kept ? perm.original : perm.former
+  return (
+    <>
+      <KeptCaption body={snap.body} />
+      <KeptMedia id={snap.id} media={snap.media} creditName={kept ? perm.original.author.displayName : 'a former member'} />
+      <PermanenceNote display={perm} className="mt-3" />
+    </>
+  )
+}
+
 type CardProps = {
   post: Post
   reaction: PostReaction
@@ -187,10 +205,12 @@ function ReactionWords({ post, body, editing }: { post: Post; body: string; edit
 /** The Signature Split Card: the reaction first (cobalt tint), the original second (mint tint), one card. */
 export function ReactionSplitCard({ post, reaction, body, editing, menu, when, views, inClique }: CardProps) {
   const split = useReactionSplit(post, reaction)
-  const original = reaction.original
-  const creator: MemberSummary | null = original?.author ?? reaction.originalCreator ?? null
+  // SP-PRODUCT-005C (reaction_permanence): the original's state when it is no longer live (null: as today).
+  const perm = usePermanenceDisplay(reaction)
+  const original = perm ? null : reaction.original
+  const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (original?.author ?? reaction.originalCreator ?? null)
   return (
-    <div className="-mx-2 mt-1" data-testid="reaction-split-card" data-state={reaction.state}>
+    <div className="-mx-2 mt-1" data-testid="reaction-split-card" data-state={reaction.state} data-permanence={perm?.kind}>
       <section className="rounded-t-card bg-reaction-tint px-4 pb-8 pt-3.5" aria-label={`Reaction by ${post.author.displayName}`} data-testid="reaction-split-reaction">
         <SectionByline member={post.author} badge={<ReactionBadge />} when={when} menu={menu} extra={split?.chip} ring={inClique} />
         {split?.panel}
@@ -201,21 +221,27 @@ export function ReactionSplitCard({ post, reaction, body, editing, menu, when, v
       <SplitDivider />
       <section
         className="rounded-b-card bg-original-tint px-4 pb-4 pt-5"
-        aria-label={creator ? `Original by ${creator.displayName}` : 'Original post'}
+        aria-label={creator ? `Original by ${creator.displayName}` : perm?.kind === 'former' ? 'Original by a former member' : 'Original post'}
         data-testid="reaction-split-original"
       >
         <SectionByline
           member={creator}
           badge={<OriginalBadge />}
           when={
-            original ? (
+            perm?.kind === 'kept' ? (
+              <When iso={perm.original.createdAt} />
+            ) : perm?.kind === 'former' ? (
+              perm.former.createdAt ? <When iso={perm.former.createdAt} /> : null
+            ) : original ? (
               <Link to={`/app/post/${original.id}`} className="hover:underline" data-testid="reaction-original-permalink">
                 <When iso={original.createdAt} />
               </Link>
             ) : null
           }
         />
-        {original ? (
+        {perm ? (
+          <PermanenceSection perm={perm} />
+        ) : original ? (
           <>
             {original.body !== '' && (
               <Link
@@ -243,7 +269,8 @@ export function ReactionSplitCard({ post, reaction, body, editing, menu, when, v
 /** "Jordan Lee [reacted to] Mia Chen", with the two avatars overlapping (the reaction creator over the original's). */
 export function ReactionAttribution({ post, reaction, when, menu, inClique }: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
   const split = useReactionSplit(post, reaction)
-  const creator: MemberSummary | null = reaction.original?.author ?? reaction.originalCreator ?? null
+  const perm = usePermanenceDisplay(reaction)
+  const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (reaction.original?.author ?? reaction.originalCreator ?? null)
   return (
     <>
       <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5" data-testid="reaction-attribution-header">
@@ -276,7 +303,7 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
 }
 
 /** Photo on photo: the original as the main picture, the reaction's photo in a floating window; a tap swaps them. */
-export function ReactionPhotoPair({ post, original }: { post: Post; original: ReactionOriginal }) {
+export function ReactionPhotoPair({ post, original, kept = false }: { post: Post; original: ReactionOriginal; kept?: boolean }) {
   const [swapped, setSwapped] = useState(false)
   const media = original.media!
   const ownPost = { id: post.id, media: post.media } as Post
@@ -317,9 +344,12 @@ export function ReactionPhotoPair({ post, original }: { post: Post; original: Re
           </button>
         </div>
       </div>
-      <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">
-        View {original.author.displayName}&apos;s original
-      </Link>
+      {/* SP-PRODUCT-005C: a kept original has no page of its own any more. */}
+      {!kept && (
+        <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">
+          View {original.author.displayName}&apos;s original
+        </Link>
+      )}
     </div>
   )
 }
@@ -333,11 +363,13 @@ export function ReactionPostView(props: CardProps) {
   const pieces = useTakePieces(post.id, true)
   const takeV2 = useFeaturesState()?.takeV2 === true
   const layout = reactionLayout(post, reaction, pieces, takeV2)
+  // SP-PRODUCT-005C: the original's state when it is no longer live (null: as today, whatever the switch).
+  const perm = usePermanenceDisplay(reaction)
   if (layout === 'split') return <ReactionSplitCard {...props} />
-  const original = reaction.original
-  const creditName = original?.author.displayName ?? reaction.originalCreator?.displayName ?? 'its creator'
+  const original = perm && perm.kind !== 'kept' ? null : reaction.original
+  const creditName = perm && perm.kind !== 'kept' ? 'its creator' : (original?.author.displayName ?? reaction.originalCreator?.displayName ?? 'its creator')
   return (
-    <div data-testid="reaction-immersive" data-layout={layout} data-state={reaction.state}>
+    <div data-testid="reaction-immersive" data-layout={layout} data-state={reaction.state} data-permanence={perm?.kind}>
       <ReactionAttribution post={post} reaction={reaction} when={when} menu={menu} inClique={inClique} />
       <TakeCommentLine postId={post.id} />
       {body !== '' && !editing && (
@@ -353,9 +385,10 @@ export function ReactionPostView(props: CardProps) {
         ) : layout === 'sequenced' && pieces ? (
           <SequencedTake takeId={post.id} original={original} pieces={pieces} creditName={creditName} immersive />
         ) : original ? (
-          <ReactionPhotoPair post={post} original={original} />
+          <ReactionPhotoPair post={post} original={original} kept={perm?.kind === 'kept'} />
         ) : null}
       </div>
+      {perm && (perm.kind === 'former' ? <div className="mt-3"><PermanenceOriginalBlock display={perm} /></div> : <PermanenceNote display={perm} className="mt-3" />)}
       {props.views && <div className="mt-1 flex">{props.views}</div>}
     </div>
   )
