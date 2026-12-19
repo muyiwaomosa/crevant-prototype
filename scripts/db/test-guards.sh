@@ -441,7 +441,7 @@ rm -rf "$adir"
 # (committed only once the gate is as it began), and the SP-UX-002 v1.3 hosted acceptance accounts
 # (scripts/db/staging-acceptance-ux13-accounts.sql, the same pattern). The guard after next pins them to it.
 guard "no workflow or non-test script opens external member access" \
-  "[ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" .github scripts supabase/migrations supabase/tests supabase/tests-members | grep -vxE 'scripts/db/(local-open-launch-gate\\.sh|rollback-member-launch-gate-test\\.sh|members-workflow-test\\.sh|staging-review-fixture-test\\.sh|staging-review-fixture\\.sql|staging-acceptance/accounts-lib\\.sql)' )\" ]"
+  "[ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" .github scripts supabase/migrations supabase/tests supabase/tests-members | grep -vxE 'scripts/db/(local-open-launch-gate\\.sh|rollback-member-launch-gate-test\\.sh|members-workflow-test\\.sh|staging-review-fixture-test\\.sh|staging-review-fixture\\.sql|staging-review-data\\.sql|staging-acceptance/accounts-lib\\.sql)' )\" ]"
 guard "the staging review fixture opens the gate only in fx_grant, closes it there, and checks it before commit" \
   "f=scripts/db/staging-review-fixture.sql; [ \"\$(grep -c \"set_external_access('staging-review-fixture', tru[e]\" \$f)\" = 1 ] && [ \"\$(grep -c \"set_external_access('staging-review-fixture', false)\" \$f)\" = 1 ] && [ \"\$(grep -cF \"set_external_access('\" \$f)\" = 2 ] && awk '/create function pg_temp.fx_grant/{g=1} /create function pg_temp.fx_account/{g=0} g && /set_external_access/{n++} END{exit n!=2}' \$f && grep -q 'the launch gate is not as it began' \$f && ! grep -qE 'staging-review-fixture|staging_review_fixture' scripts/db/members-*.sh scripts/db/members-*.sql scripts/db/production-* .github/workflows/*production*"
 
@@ -465,6 +465,12 @@ sa_gate_pinned() {
 # inside its uncommitted transaction, and it refuses to commit unless the gate is as it began.
 guard "the v1.3 Staging review seed opens the gate once, closes it at once, and checks it before commit" \
   "f=docs/sp-ux-002/v1.3/staging/02-staging-v13-review-seed.sql; [ \"\$(grep -c \"set_external_access('staging-review-fixture', tru[e]\" \$f)\" = 1 ] && [ \"\$(grep -c \"set_external_access('staging-review-fixture', false)\" \$f)\" = 1 ] && [ \"\$(grep -cF \"set_external_access('\" \$f)\" = 2 ] && grep -q 'the launch gate is not as it began' \$f && [ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" docs/sp-ux-002/v1.3/staging | grep -vx \$f)\" ]"
+# The SP-PRODUCT-005 Staging review data (founder decision Dec 19, 2026: Option A, unmarked review members on Staging)
+# gives its registered review accounts membership with the fixture's own pattern: opened and closed once, by
+# 'staging-review-data', inside pg_temp.rd_admit, in its uncommitted transaction; it refuses to commit unless the gate
+# is as it began with its openings and closings paired, and no Production script or workflow refers to it.
+guard "the staging review data opens the gate only in rd_admit, closes it there, and checks it before commit" \
+  "f=scripts/db/staging-review-data.sql; [ \"\$(grep -c \"set_external_access('staging-review-data', tru[e]\" \$f)\" = 1 ] && [ \"\$(grep -c \"set_external_access('staging-review-data', false)\" \$f)\" = 1 ] && [ \"\$(grep -cF \"set_external_access('\" \$f)\" = 2 ] && awk '/create function pg_temp.rd_admit/{g=1} /create function pg_temp.rd_member/{g=0} g && /set_external_access/{n++} END{exit n!=2}' \$f && grep -q 'the launch gate is not as it began' \$f && grep -qF \"count(*) filter (where e.action = 'external_access_opened')\" \$f && ! grep -qE 'staging-review-data|staging_review_data' scripts/db/members-*.sh scripts/db/members-*.sql scripts/db/production-* .github/workflows/*production*"
 guard "the staging acceptance opens the gate only in sa_gate, closes it there, and its five callers check it before their end" sa_gate_pinned
 
 guard "the member deploy refuses membership recorded without the launch gate" \

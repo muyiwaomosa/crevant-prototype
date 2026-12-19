@@ -178,4 +178,8 @@ scripts/db/staging-loyalty-acceptance-test.sh
 scripts/db/staging-acceptance-test.sh
 # The SP-UX-002 v1.3 hosted acceptance accounts (suite ux13): readiness refusals, the seed, and the existing removal.
 scripts/db/staging-acceptance-ux13-test.sh
+# The SP-PRODUCT-005 Staging review data (scripts/db/staging-review-data.sql): refusals, the seed seen as a review
+# member (boards, multipliers, qualification, reactions, referrals, the flagged pattern, the founder dashboard),
+# idempotence, sign-in, and removal through the registry.
+scripts/db/staging-review-data-test.sh
 echo "Database checks passed"
