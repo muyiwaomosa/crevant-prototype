@@ -270,7 +270,7 @@ function JourneyHero({
               Simulated
             </span>
           </div>
-          <p className="break-words font-display text-display font-extrabold max-[359px]:text-[1.75rem] leading-none tabular-nums" data-testid="split-journey-balance" data-value={balance}>
+          <p className="break-words font-display text-display font-extrabold max-[359px]:text-title-lg leading-none tabular-nums" data-testid="split-journey-balance" data-value={balance}>
             {fmt(shown)}
           </p>
           {levels && (
