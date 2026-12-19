@@ -88,6 +88,14 @@
     "app_my_achievements": {
       "migration": "20270129400000_sp005_split_journey.sql",
       "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myAchievements returns null when missing (or not_available) and the journey shows no achievements. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
+    },
+    "app_my_connections": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myConnections returns null when missing (or not_available) and My Split shows no relationships or multipliers. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_my_qualification": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
     }
   }
 }

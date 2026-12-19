@@ -35,16 +35,25 @@
 --      multiplied; no milestone.
 --   6. Separate earning sources on one ledger and one balance: supporter, creator, reaction_original_share,
 --      reaction_author_share (new components), referral and the earlier rules, reported by app_my_points_by_source;
---      the member's relationships (app_my_relationships) and qualification progress (app_my_qualification) for My Split.
---   7. Issuance controls: risk-review thresholds (hold the award, viewer and creator sides together, for the founder)
---      apart from emergency ceilings (refuse; off by default), per member, per creator and in aggregate per day; the
---      extended ring signal (directed cycles within a few hops, groups up to ring_max_group accounts, even with outside
---      creators viewed) holds the award for the founder; neither releases on its due date by itself.
+--      the member's relationships (app_my_connections) and qualification progress (app_my_qualification) for My Split.
+--   7. Issuance controls counted in qualified ENGAGEMENTS a day (never CP, so multipliers never trip them): emergency
+--      ceilings refuse the award (150 a viewer, 50 a viewer to one creator, the platform 3 times its trailing 28-day
+--      daily average); review alerts record a founder alert and hold nothing (40 a viewer, 12 a pair, a creator
+--      receiving 3 times its own trailing average). Fraud: 20270129300000's view ring rule, unchanged, and the closed
+--      cluster rule (an account whose engagement is mostly reciprocal within a group that is mostly closed: every
+--      further award of the account, both sides, held for the founder); neither releases on its due date by itself.
 --   8. Founder only (owner, SQL editor): the shadow reconciliation (sim.loyalty_cp_reconcile), the risk and false
 --      positive report (sim.loyalty_cp_risk_report), the leaderboard category totals (sim.loyalty_cp_category_totals),
 --      the simulated pool (sim.loyalty_cp_pool_simulation: CA$3 per 1,000 qualified engagements, 50/50; research only).
---   9. Qualification: one framework for creators and supporters, 500 CP by default (configurable), each member's own
---      first 60 days measured individually, with account age, active days, verification, policies and integrity.
+--      Every source has exactly one leaderboard category (sim.loyalty_cp_source_category: supporter, creator, other or
+--      excluded: referral points count on no board, Overall included, founder decision Dec 18, 2026), fail closed: an
+--      unknown source counts in no category and no total. Champions' counted entries are exact and
+--      explicitly classified (no component falls into Boost by default); Champions totals stay whole CP, rounded down
+--      at each member's total, never per entry (identical while every entry is a whole number).
+--   9. Qualification: one framework for creators and supporters, 500 CP by default (configurable), measured over the
+--      whole membership (each member's own first 60 days reported for analytics), with account age, active days,
+--      verification, policies and integrity. Eligibility is not expanded: only qualified views of posts by the viewer's
+--      own Clique creators earn (as before).
 --  10. Diminishing rewards stay simulation only. Redemption, settlement and payouts stay disabled.
 --
 -- engine = 'weekly_superseded' keeps 20270129300000's engine reachable behind the switch, for comparison and its tests;
@@ -119,19 +128,22 @@ create table sim.loyalty_cp_settings (
   qualify_account_age_days  integer not null default 30 check (qualify_account_age_days between 0 and 3650),
   qualify_active_days       integer not null default 8 check (qualify_active_days between 0 and 366),
   qualify_active_window_days integer not null default 30 check (qualify_active_window_days between 1 and 366),
-  ring_lookback_days        integer not null default 14 check (ring_lookback_days between 1 and 90),
-  ring_min_views            integer not null default 6 check (ring_min_views between 2 and 1000),
-  ring_min_return_views     integer not null default 3 check (ring_min_return_views between 1 and 1000),
-  ring_max_hops             integer not null default 3 check (ring_max_hops between 1 and 6),
-  ring_max_group            integer not null default 8 check (ring_max_group between 2 and 50),
-  ring_min_share            numeric(4, 3) not null default 0.5 check (ring_min_share > 0 and ring_min_share <= 1),
-  ring_pair_min_share       numeric(4, 3) not null default 1 check (ring_pair_min_share > 0 and ring_pair_min_share <= 1),
-  review_member_daily       integer default 150 check (review_member_daily > 0),
-  review_creator_daily      integer default 1500 check (review_creator_daily > 0),
-  review_aggregate_daily    integer check (review_aggregate_daily > 0),
-  ceiling_member_daily      integer check (ceiling_member_daily > 0),
-  ceiling_creator_daily     integer check (ceiling_creator_daily > 0),
-  ceiling_aggregate_daily   integer check (ceiling_aggregate_daily > 0),
+  adaptive_infrequent       boolean not null default true,
+  cluster_enabled           boolean not null default true,
+  cluster_lookback_days     integer not null default 14 check (cluster_lookback_days between 1 and 90),
+  cluster_min_engagements   integer not null default 20 check (cluster_min_engagements between 1 and 100000),
+  cluster_min_return        integer not null default 3 check (cluster_min_return between 1 and 1000),
+  cluster_min_reciprocal    numeric(4, 3) not null default 0.6 check (cluster_min_reciprocal > 0 and cluster_min_reciprocal <= 1),
+  cluster_min_closure       numeric(4, 3) not null default 0.6 check (cluster_min_closure > 0 and cluster_min_closure <= 1),
+  ceiling_viewer_daily      integer default 150 check (ceiling_viewer_daily > 0),
+  ceiling_pair_daily        integer default 50 check (ceiling_pair_daily > 0),
+  ceiling_platform_multiple numeric(6, 2) default 3 check (ceiling_platform_multiple > 0),
+  ceiling_platform_floor    integer not null default 1000 check (ceiling_platform_floor > 0),
+  review_viewer_daily       integer default 40 check (review_viewer_daily > 0),
+  review_pair_daily         integer default 12 check (review_pair_daily > 0),
+  review_creator_multiple   numeric(6, 2) default 3 check (review_creator_multiple > 0),
+  review_creator_floor      integer not null default 20 check (review_creator_floor > 0),
+  baseline_days             integer not null default 28 check (baseline_days between 7 and 90),
   updated_at                timestamptz not null default pg_catalog.now(),
   updated_by                text not null default 'migration',
   constraint loyalty_cp_settings_tiers check (
@@ -142,7 +154,7 @@ create table sim.loyalty_cp_settings (
     and 1 <= all (tier_multipliers) and 10 >= all (tier_multipliers)),
   constraint loyalty_cp_settings_time_zone check (time_zone in ('America/Toronto', 'UTC'))
 );
-comment on table sim.loyalty_cp_settings is 'SP-PRODUCT-005I revised (20270130000000): the revised Connection Points configuration, one row, founder only (ops.set_loyalty_cp_settings, recorded in sim.loyalty_cp_setting_events; no member, delegate or client role can read or set it). Defaults: engine revised; base 1 CP per participant per qualified engagement; New connection / Growing / Connected / Loyal / Deep connection at 1 / 2 / 4 / 8 / 12 active months, 1 / 1.5 / 2 / 2.5 / 3.75x; an active month needs qualified engagement on 3 distinct days (America/Toronto) in a rolling 30-day period from the relationship''s start; 14 days after rejoining a Clique count toward no active month; all earlier relationship history counted; qualification 500 CP, each member''s own first 60 days, 30 days account age, 8 active days in 30; the ring: 14 days, 6 views, 3 return views per edge, 3 hops, 8 accounts, half of the viewer''s engagement (all of it for a lone pair); risk review at 150 CP a member and 1,500 CP a creator per day (aggregate off); emergency ceilings off.';
+comment on table sim.loyalty_cp_settings is 'SP-PRODUCT-005I revised (20270130000000): the revised Connection Points configuration, one row, founder only (ops.set_loyalty_cp_settings, recorded in sim.loyalty_cp_setting_events; no member, delegate or client role can read or set it). Defaults (founder-adopted Staging defaults, Dec 18, 2026): engine revised; base 1 CP per participant per qualified engagement; New connection / Growing / Connected / Loyal / Deep connection at 1 / 2 / 4 / 8 / 12 active months, 1 / 1.5 / 2 / 2.5 / 3.75x; an active month needs qualified engagement on 3 distinct days (America/Toronto) in a rolling 30-day period from the pair''s first qualified engagement (never re-anchored), or, for a creator who published on 1 or 2 days of the period, engagement on as many days (adaptive rule for infrequent posters); inactivity pauses, never resets; 14 days after rejoining a Clique count toward no active month; all earlier relationship history counted by the same rule; qualification 500 CP over the whole membership (the first 60 days reported), 30 days account age, 8 active days in 30; the closed cluster rule on (14 days, 20 engagements given, partners engaging back 3 times, reciprocal share and closure 60%); emergency ceilings in qualified engagements a day: 150 a viewer, 50 a viewer to one creator, the platform 3 times its trailing 28-day daily average (at least 1,000); review alerts (no hold): 40 a viewer, 12 a pair, a creator receiving 3 times its own trailing 28-day daily average (at least 20). Every value configurable; null turns a ceiling or alert off.';
 insert into sim.loyalty_cp_settings (id) values (true);
 
 create table sim.loyalty_cp_setting_events (
@@ -194,30 +206,19 @@ begin
      or exists (select 1 from unnest(v_after.tier_multipliers) m where m <> pg_catalog.trunc(m, 3)) then
     raise exception 'invalid_request' using errcode = 'P0001', detail = 'Tiers start on rising months and never earn less than the tier before.';
   end if;
-  update sim.loyalty_cp_settings s
-  set (engine, base_points, tier_names, tier_start_months, tier_multipliers, active_day_minimum, period_basis, period_days, time_zone,
-       rejoin_cooldown_days, history_since, qualification_threshold, qualification_window_days, qualify_within_window_only,
-       qualify_account_age_days, qualify_active_days, qualify_active_window_days, ring_lookback_days, ring_min_views,
-       ring_min_return_views, ring_max_hops, ring_max_group, ring_min_share, ring_pair_min_share, review_member_daily,
-       review_creator_daily, review_aggregate_daily, ceiling_member_daily, ceiling_creator_daily, ceiling_aggregate_daily,
-       version, updated_at, updated_by)
-    = (v_after.engine, v_after.base_points, v_after.tier_names, v_after.tier_start_months, v_after.tier_multipliers,
-       v_after.active_day_minimum, v_after.period_basis, v_after.period_days, v_after.time_zone, v_after.rejoin_cooldown_days,
-       v_after.history_since, v_after.qualification_threshold, v_after.qualification_window_days, v_after.qualify_within_window_only,
-       v_after.qualify_account_age_days, v_after.qualify_active_days, v_after.qualify_active_window_days, v_after.ring_lookback_days,
-       v_after.ring_min_views, v_after.ring_min_return_views, v_after.ring_max_hops, v_after.ring_max_group, v_after.ring_min_share,
-       v_after.ring_pair_min_share, v_after.review_member_daily, v_after.review_creator_daily, v_after.review_aggregate_daily,
-       v_after.ceiling_member_daily, v_after.ceiling_creator_daily, v_after.ceiling_aggregate_daily,
-       v_before.version + 1, pg_catalog.now(), p_actor)
-  where s.id
-  returning * into v_after;
+  v_after.version := v_before.version + 1;
+  v_after.updated_at := pg_catalog.now();
+  v_after.updated_by := p_actor;
+  -- One row: replaced whole (every column, so a column added later can never be left out).
+  delete from sim.loyalty_cp_settings s where s.id;
+  insert into sim.loyalty_cp_settings select (v_after).*;
   insert into sim.loyalty_cp_setting_events (version, before, after, actor, reason)
   values (v_after.version, pg_catalog.to_jsonb(v_before), pg_catalog.to_jsonb(v_after), p_actor, v_reason);
   return pg_catalog.to_jsonb(v_after);
 end;
 $$;
 revoke all on function ops.set_loyalty_cp_settings(text, text, jsonb) from public, anon, authenticated, service_role;
-comment on function ops.set_loyalty_cp_settings(text, text, jsonb) is 'SQL editor, the founder''s actor only (sim.loyalty_actor_authority: founder, never a delegate): changes the revised Connection Points configuration (engine, base, tiers and multipliers, the active month rule and period basis, rejoin cooldown, history mapping, qualification, the ring, risk-review thresholds and emergency ceilings), with a reason; a new version, recorded with before and after in sim.loyalty_cp_setting_events. 20270130000000.';
+comment on function ops.set_loyalty_cp_settings(text, text, jsonb) is 'SQL editor, the founder''s actor only (sim.loyalty_actor_authority: founder, never a delegate): changes the revised Connection Points configuration (engine, base, tiers and multipliers, the active month rule, period basis and the adaptive rule for infrequent posters, rejoin cooldown, history mapping, qualification, the closed cluster rule, review alerts and emergency ceilings), with a reason; a new version, recorded with before and after in sim.loyalty_cp_setting_events. 20270130000000.';
 
 create function sim.loyalty_cp_settings_current()
 returns sim.loyalty_cp_settings
@@ -310,11 +311,51 @@ create index loyalty_awards_member_time on sim.loyalty_awards (member_id, qualif
 create trigger loyalty_cp_awards_append_only before update or delete on sim.loyalty_cp_awards
 for each row when (pg_trigger_depth() = 0) execute function sim.ledger_is_append_only();
 
+-- The closed cluster rule's flags: an account flagged holds every further award it takes part in (as viewer or creator)
+-- for the founder until the founder clears the flag (ops.clear_loyalty_cp_cluster_flag); held awards are decided one by
+-- one (release or decline), never reversed automatically. Flags are never deleted.
+create table sim.loyalty_cp_cluster_flags (
+  id           bigint generated always as identity primary key,
+  account_id   uuid not null references auth.users (id) on delete cascade,
+  flagged_at   timestamptz not null,
+  evidence     jsonb not null,
+  settings_version integer not null,
+  cleared_at   timestamptz,
+  cleared_by   text,
+  clear_reason text,
+  created_at   timestamptz not null default pg_catalog.now(),
+  constraint loyalty_cp_cluster_flags_cleared check ((cleared_at is null) = (cleared_by is null) and (cleared_at is null) = (clear_reason is null))
+);
+comment on table sim.loyalty_cp_cluster_flags is 'SP-PRODUCT-005I revised (20270130000000): accounts flagged by the closed cluster rule (sim.loyalty_cp_cluster_eval) with the evidence then (partners, reciprocal share, closure, the window); while a flag is open every further revised award the account takes part in is held (closed_cluster) for the founder. Cleared only by the founder, with a reason (ops.clear_loyalty_cp_cluster_flag); never deleted, never an automatic reversal. Founder only.';
+create unique index loyalty_cp_cluster_flags_open on sim.loyalty_cp_cluster_flags (account_id) where cleared_at is null;
+create index loyalty_cp_cluster_flags_account on sim.loyalty_cp_cluster_flags (account_id, cleared_at);
+create trigger loyalty_cp_cluster_flags_no_delete before delete on sim.loyalty_cp_cluster_flags
+for each row when (pg_trigger_depth() = 0) execute function sim.ledger_is_append_only();
+
+-- Review alerts (no hold): the first time a day a viewer, a pair or a creator passes its review threshold.
+create table sim.loyalty_cp_alerts (
+  id          bigint generated always as identity primary key,
+  kind        text not null check (kind in ('viewer_daily', 'pair_daily', 'creator_received')),
+  day         date not null,
+  account_id  uuid not null references auth.users (id) on delete cascade,
+  creator_id  uuid references auth.users (id) on delete cascade,
+  award_id    bigint references sim.loyalty_awards (id) on delete set null,
+  engagements integer not null,
+  threshold   numeric not null,
+  settings_version integer not null,
+  created_at  timestamptz not null default pg_catalog.now()
+);
+comment on table sim.loyalty_cp_alerts is 'SP-PRODUCT-005I revised (20270130000000): review alerts for the founder, in qualified engagements a day (America/Toronto by default): a viewer above review_viewer_daily, one viewer to one creator above review_pair_daily, a creator receiving above review_creator_multiple times its own trailing daily average (at least review_creator_floor). One per kind, account (and creator) and day. An alert holds nothing. Append-only. Founder only.';
+create unique index loyalty_cp_alerts_once on sim.loyalty_cp_alerts (kind, day, account_id, coalesce(creator_id, '00000000-0000-0000-0000-000000000000'::uuid));
+create trigger loyalty_cp_alerts_append_only before update or delete on sim.loyalty_cp_alerts
+for each row when (pg_trigger_depth() = 0) execute function sim.ledger_is_append_only();
+
 do $$
 declare
   t text;
 begin
-  foreach t in array array['sim.loyalty_cp_settings', 'sim.loyalty_cp_setting_events', 'sim.loyalty_cp_awards'] loop
+  foreach t in array array['sim.loyalty_cp_settings', 'sim.loyalty_cp_setting_events', 'sim.loyalty_cp_awards',
+                         'sim.loyalty_cp_cluster_flags', 'sim.loyalty_cp_alerts'] loop
     execute pg_catalog.format('alter table %s enable row level security', t);
     execute pg_catalog.format('revoke all on table %s from public, anon, authenticated, service_role', t);
   end loop;
@@ -379,6 +420,20 @@ $$;
 revoke all on function sim.loyalty_cp_engagements(sim.loyalty_cp_settings, uuid, uuid, timestamptz) from public, anon, authenticated, service_role;
 comment on function sim.loyalty_cp_engagements(sim.loyalty_cp_settings, uuid, uuid, timestamptz) is 'SP-PRODUCT-005I revised (20270130000000): the viewer and creator pair''s counted qualified engagements before p_at, for active months: awards issued or held (not refused, declined or reversed), since history_since (all history by default), never within rejoin_cooldown_days after re-adding the creator to the Clique.';
 
+-- The adaptive rule for infrequent posters: on how many distinct local days the creator published (any post, a reaction
+-- included, whatever happened to it later) in [p_from, p_to).
+create function sim.loyalty_cp_creator_days(p_cs sim.loyalty_cp_settings, p_creator uuid, p_from timestamptz, p_to timestamptz)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(distinct (s.created_at at time zone p_cs.time_zone)::date)::integer
+  from social.posts s where s.author_id = p_creator and s.created_at >= p_from and s.created_at < p_to;
+$$;
+revoke all on function sim.loyalty_cp_creator_days(sim.loyalty_cp_settings, uuid, timestamptz, timestamptz) from public, anon, authenticated, service_role;
+
 -- The relationship of a viewer and a creator at p_at (before the engagement at p_at): its start, the current period,
 -- the credited (earlier active) months, the active months (credited + the month in progress), the tier and multiplier,
 -- and what the next tier needs.
@@ -397,12 +452,16 @@ declare
   v_months integer;
   v_tier integer;
   v_last integer := null;
+  v_adaptive integer := 0;
+  v_pub integer;
   r record;
 begin
   select min(e.at) into v_start from sim.loyalty_cp_engagements(p_cs, p_member, p_creator, p_at) e;
   v_start := coalesce(v_start, p_at);
   v_cur := sim.loyalty_cp_period(p_cs, v_start, p_at);
-  -- Each earlier period is active with engagement on at least active_day_minimum distinct local days.
+  -- Each earlier period is active with engagement on at least active_day_minimum distinct local days, or (the adaptive
+  -- rule, when on) when the creator published on fewer days than that in the period (at least one) and the viewer
+  -- engaged on at least as many days as the creator published.
   for r in
     select sim.loyalty_cp_period(p_cs, v_start, e.at) as k, count(distinct (e.at at time zone p_cs.time_zone)::date) as d,
            max(e.at) as last_at
@@ -413,6 +472,14 @@ begin
       if r.d >= p_cs.active_day_minimum then
         v_credited := v_credited + 1;
         v_last := r.k;
+      elsif p_cs.adaptive_infrequent then
+        v_pub := sim.loyalty_cp_creator_days(p_cs, p_creator, sim.loyalty_cp_period_start(p_cs, v_start, r.k),
+                                             sim.loyalty_cp_period_start(p_cs, v_start, r.k + 1));
+        if v_pub between 1 and p_cs.active_day_minimum - 1 and r.d >= v_pub then
+          v_credited := v_credited + 1;
+          v_adaptive := v_adaptive + 1;
+          v_last := r.k;
+        end if;
       end if;
     elsif r.k = v_cur then
       v_days := r.d;
@@ -424,7 +491,7 @@ begin
     'start', v_start, 'period_basis', p_cs.period_basis, 'period_index', v_cur,
     'period_started_at', sim.loyalty_cp_period_start(p_cs, v_start, v_cur), 'period_ends_at', sim.loyalty_cp_period_start(p_cs, v_start, v_cur + 1),
     'period_active_days', v_days, 'days_needed', greatest(0, p_cs.active_day_minimum - v_days),
-    'credited_months', v_credited, 'active_months', v_months, 'last_active_period', v_last,
+    'credited_months', v_credited, 'adaptive_months', v_adaptive, 'active_months', v_months, 'last_active_period', v_last,
     'tier', v_tier, 'name', p_cs.tier_names[v_tier],
     'multiplier', pg_catalog.trim_scale(p_cs.tier_multipliers[v_tier]),
     'multiplier_milli', (p_cs.tier_multipliers[v_tier] * 1000)::bigint,
@@ -469,15 +536,14 @@ end;
 $$;
 revoke all on function sim.loyalty_cp_split(jsonb, bigint) from public, anon, authenticated, service_role;
 
--- The extended ring signal. In the lookback window, a strong edge is x having viewed y at least ring_min_return_views
--- times (earning views). A creator the viewer viewed is IN THE RING when a path of strong edges leads from that creator
--- back to the viewer within ring_max_hops (a direct return, or a loop through others). The award is held when its
--- creator is in the ring, the viewer has at least ring_min_views earning views (this one included), the ring is at most
--- ring_max_group accounts, and the ring's share of the viewer's views is at least ring_min_share (ring_pair_min_share
--- for a lone reciprocal pair: by default only a pair that is all of the viewer's engagement, as before). This keeps
--- every pattern 20270129300000 held and closes its two gaps: a group of five that all view each other, and a loop of
--- three that also views an outside creator. Null when there is no ring. Evidence for the founder only.
-create function sim.loyalty_cp_ring(p_cs sim.loyalty_cp_settings, p_member uuid, p_creator uuid, p_at timestamptz)
+-- The closed cluster rule (the economic analysis, section 8.2), for one account at p_at over the last
+-- cluster_lookback_days of qualified engagements (issued or held): with at least cluster_min_engagements given, its
+-- PARTNERS are the creators it engaged with who engaged with its own posts at least cluster_min_return times; its
+-- reciprocal share is its engagement given to partners over all it gave; the group's closure is, of all engagement
+-- received by the account and its partners, the share that came from inside that group. Both at least their minimum:
+-- the evidence (else null). Genuine creators receive mostly from outside (low closure); genuine members engage mostly
+-- with creators who do not engage back (low reciprocal share).
+create function sim.loyalty_cp_cluster_eval(p_cs sim.loyalty_cp_settings, p_account uuid, p_at timestamptz)
 returns jsonb
 language plpgsql
 stable
@@ -485,69 +551,50 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_from timestamptz := p_at - pg_catalog.make_interval(days => p_cs.ring_lookback_days);
+  v_from timestamptz := p_at - pg_catalog.make_interval(days => p_cs.cluster_lookback_days);
   v_total integer;
-  v_ring uuid[];
+  v_partners uuid[];
+  v_to_partners integer;
   v_group uuid[];
-  v_ring_views integer;
-  v_share numeric;
+  v_recv_all integer;
+  v_recv_in integer;
 begin
-  select coalesce(count(*), 0) + 1 into v_total
-  from sim.loyalty_awards a
-  where a.member_id = p_member and a.outcome <> 'not_awarded' and a.creator_id is not null
-    and a.qualified_at > v_from and a.qualified_at <= p_at;
-  if v_total < p_cs.ring_min_views then
+  select count(*)::integer into v_total from sim.loyalty_awards a
+  where a.member_id = p_account and a.creator_id is not null and a.outcome <> 'not_awarded' and a.qualified_at > v_from and a.qualified_at <= p_at;
+  if v_total < p_cs.cluster_min_engagements then
     return null;
   end if;
-  with recursive viewed as (
-    select a.creator_id as c, count(*)::integer as n
-    from sim.loyalty_awards a
-    where a.member_id = p_member and a.outcome <> 'not_awarded' and a.creator_id is not null
-      and a.qualified_at > v_from and a.qualified_at <= p_at
-    group by a.creator_id
-  ), starts as (
-    select v.c from viewed v union select p_creator
-  ), walk (start, node, depth, path) as (
-    select s.c, s.c, 0, array[s.c] from starts s
-    union all
-    select w.start, b.y, w.depth + 1, w.path || b.y
-    from walk w
-    cross join lateral (
-      select a.creator_id as y from sim.loyalty_awards a
-      where a.member_id = w.node and a.outcome <> 'not_awarded' and a.creator_id is not null
-        and a.qualified_at > v_from and a.qualified_at <= p_at
-      group by a.creator_id having count(*) >= p_cs.ring_min_return_views) b
-    where w.depth < p_cs.ring_max_hops and w.node <> p_member and not (b.y = any (w.path))
-  )
-  select pg_catalog.array_agg(distinct w.start), (select pg_catalog.array_agg(distinct x) from walk w2, unnest(w2.path) x where w2.node = p_member)
-  into v_ring, v_group
-  from walk w where w.node = p_member;
-  if v_ring is null or not (p_creator = any (v_ring)) then
+  select pg_catalog.array_agg(o.c), coalesce(sum(o.n), 0)::integer into v_partners, v_to_partners
+  from (select a.creator_id as c, count(*) as n from sim.loyalty_awards a
+        where a.member_id = p_account and a.creator_id is not null and a.outcome <> 'not_awarded'
+          and a.qualified_at > v_from and a.qualified_at <= p_at
+        group by a.creator_id) o
+  where (select count(*) from sim.loyalty_awards b
+         where b.member_id = o.c and b.creator_id = p_account and b.outcome <> 'not_awarded'
+           and b.qualified_at > v_from and b.qualified_at <= p_at) >= p_cs.cluster_min_return;
+  if v_partners is null or v_to_partners::numeric / v_total < p_cs.cluster_min_reciprocal then
     return null;
   end if;
-  select coalesce(sum(case when a.creator_id = any (v_ring) then 1 else 0 end), 0) + 1 into v_ring_views
+  v_group := v_partners || p_account;
+  select count(*)::integer, (count(*) filter (where a.member_id = any (v_group)))::integer into v_recv_all, v_recv_in
   from sim.loyalty_awards a
-  where a.member_id = p_member and a.outcome <> 'not_awarded' and a.creator_id is not null
-    and a.qualified_at > v_from and a.qualified_at <= p_at;
-  v_share := v_ring_views::numeric / v_total;
-  if pg_catalog.cardinality(v_group) > p_cs.ring_max_group
-     or v_share < (case when pg_catalog.cardinality(v_group) <= 2 then p_cs.ring_pair_min_share else p_cs.ring_min_share end) then
+  where a.creator_id = any (v_group) and a.outcome <> 'not_awarded' and a.qualified_at > v_from and a.qualified_at <= p_at;
+  if v_recv_all = 0 or v_recv_in::numeric / v_recv_all < p_cs.cluster_min_closure then
     return null;
   end if;
   return pg_catalog.jsonb_build_object(
-    'kind', case when pg_catalog.cardinality(v_group) <= 2 then 'reciprocal' else 'cluster' end,
-    'accounts', pg_catalog.cardinality(v_group), 'members', pg_catalog.to_jsonb(v_group), 'views', v_total, 'ring_views', v_ring_views,
-    'share', pg_catalog.round(v_share, 3), 'from', v_from, 'to', p_at, 'settings_version', p_cs.version);
+    'account', p_account, 'partners', pg_catalog.to_jsonb(v_partners), 'accounts', pg_catalog.cardinality(v_group),
+    'given', v_total, 'given_to_partners', v_to_partners, 'reciprocal_share', pg_catalog.round(v_to_partners::numeric / v_total, 3),
+    'received', v_recv_all, 'received_inside', v_recv_in, 'closure', pg_catalog.round(v_recv_in::numeric / v_recv_all, 3),
+    'from', v_from, 'to', p_at, 'settings_version', p_cs.version);
 end;
 $$;
-revoke all on function sim.loyalty_cp_ring(sim.loyalty_cp_settings, uuid, uuid, timestamptz) from public, anon, authenticated, service_role;
-comment on function sim.loyalty_cp_ring(sim.loyalty_cp_settings, uuid, uuid, timestamptz) is 'SP-PRODUCT-005I revised (20270130000000): the extended view ring signal: the award''s creator leads back to the viewer through strong edges (at least ring_min_return_views earning views each) within ring_max_hops in the lookback window, the ring has at most ring_max_group accounts and is at least ring_min_share of the viewer''s earning views (ring_pair_min_share for a lone pair), with at least ring_min_views views. Catches reciprocal pairs and clusters as 20270129300000 did, groups of five or more, and loops that also view outside creators. Null when there is none.';
+revoke all on function sim.loyalty_cp_cluster_eval(sim.loyalty_cp_settings, uuid, timestamptz) from public, anon, authenticated, service_role;
 
--- The issuance controls for one award (thousandths): the member's (viewer side), the creator's (creator side received)
--- and the aggregate issuance of the day (the loyalty configuration's time zone) with this award. A ceiling refuses the
--- award (emergency, off by default); a review threshold holds it for the founder. Evidence for the founder only.
-create function sim.loyalty_cp_issuance(p_cs sim.loyalty_cp_settings, p_cfg sim.loyalty_configs, p_member uuid, p_creator uuid,
-                                        p_at timestamptz, p_viewer bigint, p_side bigint)
+-- For one engagement: the open closed cluster flags of the viewer and the creator, flagging either first when the rule
+-- now holds for it (not within cluster_lookback_days of the founder clearing its last flag: that window was reviewed).
+-- Null when neither is flagged (or the rule is off). Evidence for the founder only.
+create function sim.loyalty_cp_cluster_check(p_cs sim.loyalty_cp_settings, p_member uuid, p_creator uuid, p_at timestamptz)
 returns jsonb
 language plpgsql
 volatile
@@ -555,49 +602,131 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_day timestamptz := (pg_catalog.date_trunc('day', p_at at time zone p_cfg.time_zone)) at time zone p_cfg.time_zone;
-  v_member bigint;
-  v_creator bigint;
-  v_all bigint := 0;
-  v_holds text[] := '{}';
-  v_ceiling text;
+  v_account uuid;
+  v_ev jsonb;
+  v_out jsonb := '[]'::jsonb;
 begin
-  if p_cs.review_aggregate_daily is not null or p_cs.ceiling_aggregate_daily is not null then
-    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('sim.loyalty:cp_aggregate', 0));
-    select coalesce(sum(x.viewer_milli + x.creator_milli + x.original_milli), 0) into v_all from sim.loyalty_cp_awards x
-    where x.qualified_at >= v_day and x.qualified_at < v_day + interval '1 day';
+  if not p_cs.cluster_enabled then
+    return null;
   end if;
-  select coalesce(sum(x.viewer_milli), 0) into v_member from sim.loyalty_cp_awards x
-  where x.viewer_id = p_member and x.qualified_at >= v_day and x.qualified_at < v_day + interval '1 day';
-  select coalesce((select sum(x.creator_milli) from sim.loyalty_cp_awards x
-                   where x.creator_id = p_creator and x.qualified_at >= v_day and x.qualified_at < v_day + interval '1 day'), 0)
-       + coalesce((select sum(x.original_milli) from sim.loyalty_cp_awards x
-                   where x.original_creator_id = p_creator and x.qualified_at >= v_day and x.qualified_at < v_day + interval '1 day'), 0)
-  into v_creator;
-  if p_cs.ceiling_member_daily is not null and v_member + p_viewer > p_cs.ceiling_member_daily::bigint * 1000 then
-    v_ceiling := 'member_daily';
-  elsif p_cs.ceiling_creator_daily is not null and v_creator + p_side > p_cs.ceiling_creator_daily::bigint * 1000 then
-    v_ceiling := 'creator_daily';
-  elsif p_cs.ceiling_aggregate_daily is not null and v_all + p_viewer + p_side > p_cs.ceiling_aggregate_daily::bigint * 1000 then
-    v_ceiling := 'aggregate_daily';
-  end if;
-  if p_cs.review_member_daily is not null and v_member + p_viewer > p_cs.review_member_daily::bigint * 1000 then
-    v_holds := v_holds || 'risk_member_daily'::text;
-  end if;
-  if p_cs.review_creator_daily is not null and v_creator + p_side > p_cs.review_creator_daily::bigint * 1000 then
-    v_holds := v_holds || 'risk_creator_daily'::text;
-  end if;
-  if p_cs.review_aggregate_daily is not null and v_all + p_viewer + p_side > p_cs.review_aggregate_daily::bigint * 1000 then
-    v_holds := v_holds || 'risk_aggregate_daily'::text;
-  end if;
-  return pg_catalog.jsonb_build_object('day', v_day, 'member_milli', v_member + p_viewer, 'creator_milli', v_creator + p_side,
-                                       'aggregate_milli', case when p_cs.review_aggregate_daily is not null or p_cs.ceiling_aggregate_daily is not null
-                                                               then v_all + p_viewer + p_side end,
-                                       'holds', pg_catalog.to_jsonb(v_holds), 'ceiling', v_ceiling, 'settings_version', p_cs.version);
+  foreach v_account in array array[p_member, p_creator] loop
+    continue when v_account is null;
+    if not exists (select 1 from sim.loyalty_cp_cluster_flags f where f.account_id = v_account and f.cleared_at is null)
+       and not exists (select 1 from sim.loyalty_cp_cluster_flags f where f.account_id = v_account
+                       and f.cleared_at > pg_catalog.now() - pg_catalog.make_interval(days => p_cs.cluster_lookback_days)) then
+      v_ev := sim.loyalty_cp_cluster_eval(p_cs, v_account, p_at);
+      if v_ev is not null then
+        insert into sim.loyalty_cp_cluster_flags (account_id, flagged_at, evidence, settings_version)
+        values (v_account, p_at, v_ev, p_cs.version)
+        on conflict do nothing;
+      end if;
+    end if;
+    v_out := v_out || coalesce((
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('account', f.account_id, 'flag', f.id, 'flagged_at', f.flagged_at,
+                                                                'accounts', f.evidence -> 'accounts', 'reciprocal_share', f.evidence -> 'reciprocal_share',
+                                                                'closure', f.evidence -> 'closure'))
+      from sim.loyalty_cp_cluster_flags f where f.account_id = v_account and f.cleared_at is null), '[]'::jsonb);
+  end loop;
+  return case when pg_catalog.jsonb_array_length(v_out) > 0 then v_out end;
 end;
 $$;
-revoke all on function sim.loyalty_cp_issuance(sim.loyalty_cp_settings, sim.loyalty_configs, uuid, uuid, timestamptz, bigint, bigint) from public, anon, authenticated, service_role;
-comment on function sim.loyalty_cp_issuance(sim.loyalty_cp_settings, sim.loyalty_configs, uuid, uuid, timestamptz, bigint, bigint) is 'SP-PRODUCT-005I revised (20270130000000): the day''s issuance with one award, per member (viewer side), per creator (creator side received, as post creator or original creator) and in aggregate, in thousandths, against the risk-review thresholds (holds: risk_member_daily, risk_creator_daily, risk_aggregate_daily) and the emergency ceilings (ceiling: member_daily, creator_daily, aggregate_daily; all off by default). Genuine unlimited publishing and engagement is never capped except by a ceiling the founder sets.';
+revoke all on function sim.loyalty_cp_cluster_check(sim.loyalty_cp_settings, uuid, uuid, timestamptz) from public, anon, authenticated, service_role;
+
+-- The founder clears a closed cluster flag (a reviewed false positive, or a finding dealt with): later awards are no
+-- longer held by it; the awards it held stay for the founder to release or decline one by one.
+create function ops.clear_loyalty_cp_cluster_flag(p_actor text, p_account uuid, p_reason text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_reason text := pg_catalog.btrim(coalesce(p_reason, ''));
+  v_flag sim.loyalty_cp_cluster_flags;
+begin
+  if sim.loyalty_actor_authority(p_actor, 'config') is distinct from 'founder' then
+    raise exception 'not_authorized' using errcode = 'P0001';
+  end if;
+  if char_length(v_reason) not between 3 and 300 then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  update sim.loyalty_cp_cluster_flags f set cleared_at = pg_catalog.now(), cleared_by = p_actor, clear_reason = v_reason
+  where f.account_id = p_account and f.cleared_at is null
+  returning * into v_flag;
+  if v_flag.id is null then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  return pg_catalog.to_jsonb(v_flag);
+end;
+$$;
+revoke all on function ops.clear_loyalty_cp_cluster_flag(text, uuid, text) from public, anon, authenticated, service_role;
+comment on function ops.clear_loyalty_cp_cluster_flag(text, uuid, text) is 'SQL editor, the founder''s actor only: clears an open closed cluster flag with a reason (recorded on the flag). Awards it held are not released by this: the founder decides each (app_founder_loyalty_resolve_hold). 20270130000000.';
+
+-- The issuance controls for one engagement, counted in qualified ENGAGEMENTS of the day (the configuration's time zone),
+-- this one included, never in CP (so multipliers never trip them): an emergency ceiling refuses the award (a viewer,
+-- one viewer to one creator, the platform above ceiling_platform_multiple times its trailing baseline_days daily average
+-- and at least ceiling_platform_floor); a review threshold only records a founder alert (a viewer, a pair, a creator
+-- receiving above review_creator_multiple times its own trailing daily average and at least review_creator_floor).
+-- Null values turn a control off. Counts are of revised awards made (issued or held). Evidence for the founder only.
+create function sim.loyalty_cp_issuance(p_cs sim.loyalty_cp_settings, p_member uuid, p_creator uuid, p_at timestamptz)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_day date := (p_at at time zone p_cs.time_zone)::date;
+  v_from timestamptz := (v_day::timestamp) at time zone p_cs.time_zone;
+  v_to timestamptz := ((v_day + 1)::timestamp) at time zone p_cs.time_zone;
+  v_base_from timestamptz := ((v_day - p_cs.baseline_days)::timestamp) at time zone p_cs.time_zone;
+  v_viewer integer;
+  v_pair integer;
+  v_creator integer;
+  v_platform integer;
+  v_platform_limit numeric;
+  v_creator_limit numeric;
+  v_ceiling text;
+  v_alerts jsonb := '[]'::jsonb;
+begin
+  select count(*) + 1, count(*) filter (where x.creator_id = p_creator) + 1 into v_viewer, v_pair
+  from sim.loyalty_cp_awards x where x.viewer_id = p_member and x.qualified_at >= v_from and x.qualified_at < v_to;
+  if p_cs.ceiling_platform_multiple is not null then
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('sim.loyalty:cp_platform', 0));
+    select count(*) + 1 into v_platform from sim.loyalty_cp_awards x where x.qualified_at >= v_from and x.qualified_at < v_to;
+    select greatest(p_cs.ceiling_platform_floor, p_cs.ceiling_platform_multiple * count(*) / p_cs.baseline_days) into v_platform_limit
+    from sim.loyalty_cp_awards x where x.qualified_at >= v_base_from and x.qualified_at < v_from;
+  end if;
+  if p_cs.ceiling_viewer_daily is not null and v_viewer > p_cs.ceiling_viewer_daily then
+    v_ceiling := 'viewer_daily';
+  elsif p_cs.ceiling_pair_daily is not null and v_pair > p_cs.ceiling_pair_daily then
+    v_ceiling := 'pair_daily';
+  elsif v_platform_limit is not null and v_platform > v_platform_limit then
+    v_ceiling := 'platform_daily';
+  end if;
+  if v_ceiling is null then
+    if p_cs.review_viewer_daily is not null and v_viewer > p_cs.review_viewer_daily then
+      v_alerts := v_alerts || pg_catalog.jsonb_build_object('kind', 'viewer_daily', 'engagements', v_viewer, 'threshold', p_cs.review_viewer_daily);
+    end if;
+    if p_cs.review_pair_daily is not null and v_pair > p_cs.review_pair_daily then
+      v_alerts := v_alerts || pg_catalog.jsonb_build_object('kind', 'pair_daily', 'engagements', v_pair, 'threshold', p_cs.review_pair_daily);
+    end if;
+    if p_cs.review_creator_multiple is not null and p_creator is not null then
+      select count(*) + 1 into v_creator from sim.loyalty_cp_awards x
+      where x.creator_id = p_creator and x.qualified_at >= v_from and x.qualified_at < v_to;
+      select greatest(p_cs.review_creator_floor, p_cs.review_creator_multiple * count(*) / p_cs.baseline_days) into v_creator_limit
+      from sim.loyalty_cp_awards x where x.creator_id = p_creator and x.qualified_at >= v_base_from and x.qualified_at < v_from;
+      if v_creator > v_creator_limit then
+        v_alerts := v_alerts || pg_catalog.jsonb_build_object('kind', 'creator_received', 'engagements', v_creator, 'threshold', pg_catalog.round(v_creator_limit, 2));
+      end if;
+    end if;
+  end if;
+  return pg_catalog.jsonb_build_object('day', v_day, 'viewer', v_viewer, 'pair', v_pair, 'creator', v_creator, 'platform', v_platform,
+                                       'platform_limit', pg_catalog.round(v_platform_limit, 2), 'ceiling', v_ceiling, 'alerts', v_alerts,
+                                       'settings_version', p_cs.version);
+end;
+$$;
+revoke all on function sim.loyalty_cp_issuance(sim.loyalty_cp_settings, uuid, uuid, timestamptz) from public, anon, authenticated, service_role;
 
 -- Writes the creator side of one revised award (in the award's own state: recognized, or pending_review with it) and
 -- its record.
@@ -642,6 +771,14 @@ begin
       v_rows := v_rows + 1;
     end if;
   end if;
+  -- Review alerts (no hold): the first of each kind for the account (and creator) on the day.
+  insert into sim.loyalty_cp_alerts (kind, day, account_id, creator_id, award_id, engagements, threshold, settings_version)
+  select x ->> 'kind', (p_issuance ->> 'day')::date, case when x ->> 'kind' = 'creator_received' then p_award.creator_id else p_award.member_id end,
+         case when x ->> 'kind' = 'pair_daily' then p_award.creator_id end, p_award.id, (x ->> 'engagements')::integer, (x ->> 'threshold')::numeric,
+         p_cs.version
+  from pg_catalog.jsonb_array_elements(coalesce(p_issuance -> 'alerts', '[]'::jsonb)) x
+  where x ->> 'kind' <> 'creator_received' or p_award.creator_id is not null
+  on conflict do nothing;
   insert into sim.loyalty_cp_awards (award_id, viewer_id, post_id, creator_id, qualified_at, relationship_start, period_index, credited_months,
                                      active_months, tier, tier_name, multiplier, base_points, viewer_milli, creator_side_milli, attribution,
                                      original_creator_id, original_post_id, creator_milli, original_milli, withheld_milli, withheld_reason,
@@ -659,7 +796,7 @@ comment on function sim.loyalty_cp_record(sim.loyalty_awards, sim.loyalty_cp_set
 
 -- ---------------------------------------------------------------------------
 -- 5. The award path (20270129300000's, with every safeguard) with the revised engine's branches; the hold expiry that
---    leaves revised ring and risk holds to the founder; the reconciliation and Points activity with the revised
+--    leaves closed cluster holds to the founder; the reconciliation and Points activity with the revised
 --    sources. Off: each answers exactly as before.
 
 create or replace function sim.loyalty_award(p_member uuid, p_post uuid)
@@ -718,6 +855,7 @@ declare
   v_side_milli bigint := 0;
   v_split jsonb;
   v_issuance jsonb;
+  v_cluster jsonb;
   v_extra text[];
 begin
   if p_member is null or p_post is null then
@@ -946,21 +1084,24 @@ begin
   -- SP-PRODUCT-005I: a view ring (reciprocal or clustered viewing among a small set of accounts) holds the award for
   -- the founder's review, on top of every check above (never instead of one).
   if v_live and v_revised and v_reason is null then
-    -- 20270130000000: the issuance controls (an emergency ceiling refuses; a risk-review threshold holds) and the
-    -- extended ring (holds), on top of every check above. A hold covers the viewer and the creator side together.
-    v_issuance := sim.loyalty_cp_issuance(v_cps, v_cfg, p_member, v_creator, v_q.qualified_at, v_viewer_milli, v_side_milli);
+    -- 20270130000000: the issuance controls in qualified engagements (an emergency ceiling refuses; a review threshold
+    -- only alerts the founder, recorded with the award), then the view ring (the rule of 20270129300000, unchanged) and
+    -- the closed cluster rule (the viewer or the creator flagged), on top of every check above. A hold covers the viewer
+    -- and the creator side together and is never released by its due date.
+    v_issuance := sim.loyalty_cp_issuance(v_cps, p_member, v_creator, v_q.qualified_at);
     if v_issuance ->> 'ceiling' is not null then
       v_reason := 'emergency_limit';
       v_integrity := v_integrity || pg_catalog.jsonb_build_object('issuance', v_issuance);
     else
-      v_ring := sim.loyalty_cp_ring(v_cps, p_member, v_creator, v_q.qualified_at);
-      v_extra := array(select pg_catalog.jsonb_array_elements_text(v_issuance -> 'holds'))
-                 || case when v_ring is not null then array['cp_ring'] else '{}'::text[] end;
+      v_ring := sim.loyalty_live_ring(v_ls, p_member, v_creator, v_q.qualified_at);
+      v_cluster := sim.loyalty_cp_cluster_check(v_cps, p_member, v_creator, v_q.qualified_at);
+      v_extra := case when v_ring is not null then array['view_ring'] else '{}'::text[] end
+                 || case when v_cluster is not null then array['closed_cluster'] else '{}'::text[] end;
       if pg_catalog.cardinality(v_extra) > 0 then
         v_holds := v_holds || v_extra;
         v_integrity := v_integrity || pg_catalog.jsonb_build_object(
           'class', 'suspicious', 'rule', case when v_class = 'suspicious' then v_integrity ->> 'rule' else v_extra[1] end,
-          'ring', v_ring, 'issuance', v_issuance, 'hold_kinds', coalesce(v_integrity -> 'hold_kinds', '[]'::jsonb) || pg_catalog.to_jsonb(v_extra));
+          'ring', v_ring, 'cluster', v_cluster, 'hold_kinds', coalesce(v_integrity -> 'hold_kinds', '[]'::jsonb) || pg_catalog.to_jsonb(v_extra));
         v_class := 'suspicious';
       end if;
     end if;
@@ -1037,14 +1178,16 @@ begin
     end if;
   end if;
   if v_live and v_revised and v_outcome <> 'not_awarded' then
-    perform sim.loyalty_cp_record(v_award, v_cps, v_rel, v_split, v_ring, v_issuance, v_viewer_milli, v_side_milli);
+    perform sim.loyalty_cp_record(v_award, v_cps, v_rel, v_split,
+                                 pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object('view_ring', v_ring, 'closed_cluster', v_cluster)),
+                                 v_issuance, v_viewer_milli, v_side_milli);
   elsif v_live and v_outcome <> 'not_awarded' then
     perform sim.loyalty_live_record(v_award, v_ls, v_level, v_attr, v_ring);
   end if;
   return sim.loyalty_award_answer(v_award, false);
 end;
 $$;
-comment on function sim.loyalty_award(uuid, uuid) is 'SP-MVP-EXT-001 C2: awards loyalty points for one server-confirmed qualified view (stream C) once per member and canonical post, under the configuration in force. Refuses (records nothing) while clique_loyalty is off, rewards are paused or terms are outstanding. Never reads intel, taxonomy or focus. Since 20270113000000: the weekly bonus rests only on consistency established by earlier qualified readings, the emergency controls apply until their review date, and the member''s overdue review holds are resolved first. SP-PRODUCT-005I (20270129300000): with live_points on, the relationship level''s points (sim.loyalty_live_level) replace base and bonus, a view ring holds the award for the founder''s review, and the creator side is recorded with the award. 20270130000000: with live_points on and the revised engine selected (the default), base_points times the relationship multiplier by active months (sim.loyalty_cp_relationship) for the viewer (component supporter) and the same creator side (creator, or reaction_author_share and reaction_original_share 50/50 on a reaction, sim.loyalty_cp_split), exact in thousandths; the issuance controls and the extended ring hold or refuse (sim.loyalty_cp_issuance, sim.loyalty_cp_ring); recorded in sim.loyalty_cp_awards (sim.loyalty_cp_record). Off: exactly as before.';
+comment on function sim.loyalty_award(uuid, uuid) is 'SP-MVP-EXT-001 C2: awards loyalty points for one server-confirmed qualified view (stream C) once per member and canonical post, under the configuration in force. Refuses (records nothing) while clique_loyalty is off, rewards are paused or terms are outstanding. Never reads intel, taxonomy or focus. Since 20270113000000: the weekly bonus rests only on consistency established by earlier qualified readings, the emergency controls apply until their review date, and the member''s overdue review holds are resolved first. SP-PRODUCT-005I (20270129300000): with live_points on, the relationship level''s points (sim.loyalty_live_level) replace base and bonus, a view ring holds the award for the founder''s review, and the creator side is recorded with the award. 20270130000000: with live_points on and the revised engine selected (the default), base_points times the relationship multiplier by active months (sim.loyalty_cp_relationship) for the viewer (component supporter) and the same creator side (creator, or reaction_author_share and reaction_original_share 50/50 on a reaction, sim.loyalty_cp_split), exact in thousandths; emergency ceilings in qualified engagements refuse and review thresholds alert (sim.loyalty_cp_issuance), the view ring and the closed cluster rule hold (sim.loyalty_live_ring, sim.loyalty_cp_cluster_check); recorded in sim.loyalty_cp_awards (sim.loyalty_cp_record). Off: exactly as before.';
 create or replace function sim.loyalty_expire_holds(p_member uuid)
 returns integer
 language plpgsql
@@ -1061,8 +1204,8 @@ begin
            where a.outcome = 'pending_review' and a.review_due_at <= pg_catalog.now() and (p_member is null or a.member_id = p_member)
              -- SP-PRODUCT-005I (20270129300000): a view ring hold waits for the founder's own decision.
              and not ('view_ring' = any (a.hold_reasons))
-             -- 20270130000000: nor does a revised engine ring or risk-review hold.
-             and not (a.hold_reasons && array['cp_ring', 'risk_member_daily', 'risk_creator_daily', 'risk_aggregate_daily']::text[])
+             -- 20270130000000: nor does a closed cluster hold.
+             and not ('closed_cluster' = any (a.hold_reasons))
            order by a.id loop
     if sim.loyalty_award_state(r.id) <> 'pending_review' then
       continue;
@@ -1088,7 +1231,7 @@ begin
   return n;
 end;
 $$;
-comment on function sim.loyalty_expire_holds(uuid) is 'Server step (a member''s awards, or every member''s with null): a review hold past its due date that nobody decided is released when no finding was confirmed and declined when one was, as ledger rows with the engine as actor (the same source key as a founder decision, so it happens once). Runs on each award for the member and from the scheduled step. Since 20270129300000 a view ring hold, and since 20270130000000 a revised engine ring (cp_ring) or risk-review hold (risk_member_daily, risk_creator_daily, risk_aggregate_daily), is never released or declined by its due date: only the founder decides it (app_founder_loyalty_resolve_hold).';
+comment on function sim.loyalty_expire_holds(uuid) is 'Server step (a member''s awards, or every member''s with null): a review hold past its due date that nobody decided is released when no finding was confirmed and declined when one was, as ledger rows with the engine as actor (the same source key as a founder decision, so it happens once). Runs on each award for the member and from the scheduled step. Since 20270129300000 a view ring hold, and since 20270130000000 a closed cluster hold (closed_cluster), is never released or declined by its due date: only the founder decides it (app_founder_loyalty_resolve_hold).';
 
 create or replace function sim.loyalty_reconcile()
 returns jsonb
@@ -1235,10 +1378,181 @@ $$;
 
 
 -- ---------------------------------------------------------------------------
+-- 5b. Leaderboard categories, explicit and fail closed. Every source key (the ledger's earning_source, the split
+--     journey's source keys and the Champions counted categories) maps to exactly one category: supporter, creator,
+--     other (Overall only) or excluded (no board: referral points, founder decision Dec 18, 2026). An unknown source maps to none and counts in no category and no total, never in a
+--     supporter or Boost bucket. Champions' counted entries are exact and classified explicitly; the Champions totals
+--     stay whole CP, rounded down at each member's total (never per entry).
+
+create function sim.loyalty_cp_source_category(p_source text)
+returns text
+language sql
+immutable
+security definer
+set search_path = ''
+as $$
+  select case p_source
+    -- Supporter: the member's own qualified engagement with creators in their Clique.
+    when 'view' then 'supporter' when 'clique' then 'supporter' when 'clique_views' then 'supporter'
+    when 'progression' then 'supporter' when 'boost' then 'supporter' when 'supporter' then 'supporter'
+    -- Creator: engagement received on the member's posts and reactions.
+    when 'creator_share' then 'creator' when 'reaction_share' then 'creator' when 'creator_views' then 'creator'
+    when 'reaction_attribution' then 'creator' when 'creator' then 'creator'
+    when 'reaction_author_share' then 'creator' when 'reaction_original_share' then 'creator'
+    -- Other (Overall only): recognition and earlier rules.
+    when 'feedback_recognition' then 'other' when 'legacy' then 'other'
+    -- Excluded (no board at all, Overall included; founder decision Dec 18, 2026): referral points. They stay in the
+    -- member's own balance and history.
+    when 'qualified_referral' then 'excluded' when 'own_audience_referral' then 'excluded' when 'referral' then 'excluded'
+    else null end;
+$$;
+revoke all on function sim.loyalty_cp_source_category(text) from public, anon, authenticated, service_role;
+comment on function sim.loyalty_cp_source_category(text) is 'SP-PRODUCT-005I revised (20270130000000), owner only: the one leaderboard category of a source key (an earning_source, a split journey source key or a Champions counted category): supporter (view, clique, clique_views, progression, boost, supporter), creator (creator_share, reaction_share, creator_views, reaction_attribution, creator, reaction_author_share, reaction_original_share) other, counted in Overall only (feedback_recognition, legacy), or excluded, counted on no board at all, Overall included (qualified_referral, own_audience_referral, referral: founder decision Dec 18, 2026; they stay in the member''s own balance and history). Null for anything else: fail closed, an unknown source counts in no category and no total. Check 129 proves every earning_source the schema can produce maps to exactly one category. 20270130100000 (sim.champions_source_categories) holds the same map as data for the Champions boards.';
+
+drop function sim.champions_counted_entries(timestamptz);
+create or replace function sim.champions_counted_entries(p_since timestamptz)
+returns table (member_id uuid, category text, points numeric, confirmed_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select x.member_id, x.category, x.points, x.confirmed_at
+  from (
+    -- Loyalty points, confirmed: recognized at issue, or approved after review (or restored after a reversal). Pending,
+    -- rejected and reversed entries never count. Each component is classified explicitly; a component not listed here
+    -- counts nowhere (fail closed). 20270130000000: exact amounts (thousandths).
+    select l.member_id,
+           case l.component when 'base' then 'clique' when 'bonus' then 'boost'
+                            when 'creator_share' then 'creator_share' when 'reaction_share' then 'reaction_share'
+                            when 'supporter' then 'supporter' when 'creator' then 'creator'
+                            when 'reaction_original_share' then 'reaction_original_share'
+                            when 'reaction_author_share' then 'reaction_author_share' end as category,
+           l.points, sim.loyalty_confirmed_at(l.id) as confirmed_at
+    from sim.loyalty_ledger l
+    where l.reverses is null and l.points > 0
+      and sim.loyalty_entry_state(l.id) in ('recognized', 'approved')
+      and l.source_key not like 'loyalty:rehearsal:%'
+    union all
+    -- Approved referral points under the current rules (qualified and own-audience; economy rows), not on hold.
+    -- Referral rows from earlier rule versions (economy false) and the retired engagement actions never count.
+    -- feedback_recognition: issued recognition points, read when that action exists (another stream adds it).
+    select l.member_id,
+           case l.action when 'qualified_referral' then 'qualified_referral' when 'own_audience_referral' then 'own_audience_referral'
+                         when 'feedback_recognition' then 'feedback_recognition' end,
+           l.points::numeric, sim.award_confirmed_at(l.id)
+    from sim.points_ledger l
+    where l.member_id is not null and l.reverses is null and l.points > 0
+      and ((l.action in ('qualified_referral', 'own_audience_referral') and l.economy) or l.action = 'feedback_recognition')
+      and coalesce((select y.status from sim.points_ledger y where y.reverses = l.id and y.status <> 'settled' order by y.id desc limit 1),
+                   l.status) in ('recognized', 'approved')
+      and not sim.award_held(l.id)
+  ) x
+  where x.confirmed_at >= p_since
+    and sim.loyalty_cp_source_category(x.category) is not null
+    -- Under review for unusual activity: an open loyalty review signal about the member holds all their points back
+    -- until it is resolved.
+    and not exists (select 1 from sim.loyalty_review_signals s
+                    where s.member_id = x.member_id
+                      and not exists (select 1 from sim.loyalty_signal_resolutions r where r.signal_id = s.id));
+$$;
+comment on function sim.champions_counted_entries(timestamptz) is 'Community Champions (20270126500000; 20270130000000: exact and explicitly classified): every counted entry confirmed since p_since (pack §3): confirmed loyalty points by component (clique, boost, creator_share, reaction_share, supporter, creator, reaction_original_share, reaction_author_share), approved current-rule referral points, issued feedback recognition points; with its confirmation time; none for a member with an open loyalty review signal. Each category has exactly one leaderboard category (sim.loyalty_cp_source_category); an unknown one counts nowhere. Referral entries are still returned here (the result is unchanged for every earlier source); 20270130100000 removes the excluded sources from every board by filtering this function''s rows. Reads the ledgers only; never writes, never changes redeemable or fan pool participation. Server use only.';
+revoke all on function sim.champions_counted_entries(timestamptz) from public, anon, authenticated, service_role;
+
+create or replace function sim.champions_refresh()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_set sim.champions_settings%rowtype;
+  v_today date := (pg_catalog.now() at time zone 'America/Toronto')::date;
+  v_week date := sim.champions_week_of(pg_catalog.now());
+  v_month date := sim.champions_month_of(pg_catalog.now());
+  v_held integer;
+  v_rows integer;
+  v_previous integer := 0;
+begin
+  if not ops.feature_on('community_champions') then
+    return pg_catalog.jsonb_build_object('refreshed', false, 'reason', 'switch_off');
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('splitpost:champions_refresh', 0));
+  update sim.champions_settings set launched_on = v_today, updated_by = 'refresh', updated_at = pg_catalog.now()
+  where id and launched_on is null;
+  select * into v_set from sim.champions_settings where id;
+
+  drop table if exists pg_temp.champions_entries;
+  create temporary table champions_entries on commit drop as
+  select e.member_id, e.points, e.confirmed_at, sim.champions_week_of(e.confirmed_at) as week_start
+  from sim.champions_counted_entries((v_set.launched_on::timestamp) at time zone 'America/Toronto') e
+  where not ops.champions_excluded(e.member_id);
+
+  -- The fraud safeguard: a week above the multiple of the member's median week (their up to 12 earlier weeks with
+  -- points, weeks kept hidden left out, at least week_hold_min_weeks of them) is held until the founder decides.
+  with w as (
+    select c.member_id, c.week_start, pg_catalog.floor(sum(c.points))::bigint as pts from pg_temp.champions_entries c group by 1, 2
+  ), m as (
+    select w.member_id, w.week_start, w.pts, h.n, h.med
+    from w
+    cross join lateral (
+      select count(*) as n, pg_catalog.percentile_cont(0.5) within group (order by p.pts) as med
+      from (select w2.pts from w w2
+            where w2.member_id = w.member_id and w2.week_start < w.week_start
+              and not exists (select 1 from sim.champions_week_holds k
+                              where k.member_id = w2.member_id and k.week_start = w2.week_start and k.decision = 'kept_hidden')
+            order by w2.week_start desc limit 12) p
+    ) h
+  )
+  insert into sim.champions_week_holds (member_id, week_start, points, median_points, multiple)
+  select m.member_id, m.week_start, m.pts, m.med, v_set.week_hold_multiple
+  from m
+  where m.n >= v_set.week_hold_min_weeks and m.pts > v_set.week_hold_multiple * m.med
+  on conflict (member_id, week_start) do nothing;
+  get diagnostics v_held = row_count;
+
+  delete from pg_temp.champions_entries c
+  where exists (select 1 from sim.champions_week_holds k
+                where k.member_id = c.member_id and k.week_start = c.week_start and k.decision is distinct from 'released');
+
+  -- Replace the totals: this week, this month and all time (from launch). Reversed rows have dropped out above.
+  -- 20270130000000: entries are exact (thousandths); each member's period total is whole CP, rounded down at the total,
+  -- never per entry, and a total below 1 CP gives no row. With whole-number entries (the revised engine off) this is
+  -- exactly as before.
+  delete from sim.champions_totals;
+  insert into sim.champions_totals (period, period_start, member_id, points)
+  select 'week', v_week, c.member_id, pg_catalog.floor(sum(c.points))::bigint from pg_temp.champions_entries c where c.week_start = v_week group by c.member_id having sum(c.points) >= 1
+  union all
+  select 'month', v_month, c.member_id, pg_catalog.floor(sum(c.points))::bigint from pg_temp.champions_entries c
+  where sim.champions_month_of(c.confirmed_at) = v_month group by c.member_id having sum(c.points) >= 1
+  union all
+  select 'all', v_set.launched_on, c.member_id, pg_catalog.floor(sum(c.points))::bigint from pg_temp.champions_entries c group by c.member_id having sum(c.points) >= 1;
+  get diagnostics v_rows = row_count;
+
+  -- 20270129400000: the previous week's and month's points, for movement only, replaced each run (points only), and
+  -- only while champions_periods is on; otherwise none are kept.
+  delete from sim.champions_previous_totals;
+  if ops.feature_on('champions_periods') then
+    insert into sim.champions_previous_totals (period, period_start, member_id, points)
+    select 'week', v_week - 7, c.member_id, pg_catalog.floor(sum(c.points))::bigint from pg_temp.champions_entries c where c.week_start = v_week - 7 group by c.member_id having sum(c.points) >= 1
+    union all
+    select 'month', (v_month - interval '1 month')::date, c.member_id, pg_catalog.floor(sum(c.points))::bigint from pg_temp.champions_entries c
+    where sim.champions_month_of(c.confirmed_at) = (v_month - interval '1 month')::date group by c.member_id having sum(c.points) >= 1;
+    get diagnostics v_previous = row_count;
+  end if;
+  return pg_catalog.jsonb_build_object('refreshed', true, 'week', v_week, 'month', v_month, 'launched_on', v_set.launched_on,
+                                       'rows', v_rows, 'weeks_held', v_held, 'previous_rows', v_previous);
+end;
+$$;
+comment on function sim.champions_refresh() is 'Community Champions (20270126500000; previous periods 20270129400000; exact entries, whole totals rounded down 20270130000000): recomputes this week''s, this month''s and the all-time totals (Toronto; from launch) from the counted entries, holding any week above the configured multiple of the member''s median week for founder review; while champions_periods is on also the previous week''s and month''s points (sim.champions_previous_totals, movement only). Numbers only: who is shown is decided live by public.app_champions and public.app_champions_period. Does nothing while community_champions is off. Owner only; scheduling (nightly) is an operator step.';
+revoke all on function sim.champions_refresh() from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- 6. One balance, exact: the loyalty part and the balance in exact numbers (whole numbers print as before).
 
+-- Replaces 20270110000000's function (dropped first because the result columns change type).
 drop function sim.loyalty_points(uuid);
-create function sim.loyalty_points(p_member uuid, out available numeric, out pending numeric, out base numeric, out bonus numeric)
+create or replace function sim.loyalty_points(p_member uuid, out available numeric, out pending numeric, out base numeric, out bonus numeric)
 language sql
 stable
 set search_path = ''
@@ -1365,7 +1679,7 @@ begin
 end;
 $$;
 revoke all on function sim.loyalty_cp_qualification(uuid) from public, anon, authenticated, service_role;
-comment on function sim.loyalty_cp_qualification(uuid) is 'SP-PRODUCT-005I revised (20270130000000): one qualification framework for creators and supporters: the member''s confirmed Connection Points (every source, the same entries the one balance confirms) against the threshold (500 CP by default, provisional), measured over the member''s own first qualification_window_days (60) from joining, whatever their wave (points keep accumulating after it; counting only the window is a setting), with account age, active days, a verified email, current policies, good standing and no confirmed integrity finding. Computed live, nothing recorded; never redeemable, no valuation.';
+comment on function sim.loyalty_cp_qualification(uuid) is 'SP-PRODUCT-005I revised (20270130000000): one qualification framework for creators and supporters: the member''s confirmed Connection Points (every source, the same entries the one balance confirms) against the threshold (500 CP by default, provisional), measured over the whole membership (founder-adopted Staging default, Dec 18, 2026; counting only the window is the setting qualify_within_window_only), with the member''s own first qualification_window_days (60) from joining reported for analytics whatever their wave, with account age, active days, a verified email, current policies, good standing and no confirmed integrity finding. Computed live, nothing recorded; never redeemable, no valuation.';
 
 -- ---------------------------------------------------------------------------
 -- 8. My Split: the member's own relationships and qualification (split_journey).
@@ -1451,20 +1765,20 @@ security definer
 set search_path = ''
 as $$
   with e as (
-    select case when x.source in ('clique_views', 'progression', 'boost', 'supporter') then 'supporters'
-                when x.source in ('creator_views', 'reaction_attribution', 'creator', 'reaction_author_share', 'reaction_original_share') then 'creators'
-                else 'other' end as category, x.points
+    -- One mapping (sim.loyalty_cp_source_category); an excluded source (referrals) or an unknown one counts in no
+    -- category and not in overall.
+    select sim.loyalty_cp_source_category(x.source) as category, x.points
     from sim.split_journey_entries(p_member) x
-    where p_since is null or x.confirmed_at >= p_since)
+    where (p_since is null or x.confirmed_at >= p_since) and sim.loyalty_cp_source_category(x.source) in ('supporter', 'creator', 'other'))
   select pg_catalog.jsonb_build_object(
     'overall', pg_catalog.trim_scale(coalesce(sum(e.points), 0)),
-    'supporters', pg_catalog.trim_scale(coalesce(sum(e.points) filter (where e.category = 'supporters'), 0)),
-    'creators', pg_catalog.trim_scale(coalesce(sum(e.points) filter (where e.category = 'creators'), 0)),
+    'supporters', pg_catalog.trim_scale(coalesce(sum(e.points) filter (where e.category = 'supporter'), 0)),
+    'creators', pg_catalog.trim_scale(coalesce(sum(e.points) filter (where e.category = 'creator'), 0)),
     'other', pg_catalog.trim_scale(coalesce(sum(e.points) filter (where e.category = 'other'), 0)))
   from e;
 $$;
 revoke all on function sim.loyalty_cp_category_totals(uuid, timestamptz) from public, anon, authenticated, service_role;
-comment on function sim.loyalty_cp_category_totals(uuid, timestamptz) is 'SP-PRODUCT-005I revised (20270130000000), owner only: a member''s confirmed points (since p_since, or all) by leaderboard category: overall (combined eligible points), creators (creator-side sources), supporters (supporter sources), other (referrals, recognition, earlier rules: in overall only). Exact. Data only: the board applies opt-in, privacy and minimum group sizes.';
+comment on function sim.loyalty_cp_category_totals(uuid, timestamptz) is 'SP-PRODUCT-005I revised (20270130000000), owner only: a member''s confirmed points (since p_since, or all) by leaderboard category: overall (combined eligible points), creators (creator-side sources), supporters (supporter sources), other (recognition, earlier rules: in overall only), each source by sim.loyalty_cp_source_category; referral points count nowhere here (excluded from every board, founder decision Dec 18, 2026; they stay in the member''s balance) and an unknown source counts nowhere (fail closed). Exact. Data only: the board applies opt-in, privacy and minimum group sizes.';
 
 create function sim.loyalty_cp_leaderboard_totals(p_since timestamptz default null)
 returns table (member_id uuid, overall numeric, creators numeric, supporters numeric)
@@ -1548,7 +1862,21 @@ begin
                         else pg_catalog.floor(pg_catalog.date_part('epoch', c.qualified_at - s.start) / 86400 / cs.period_days)::integer end as idx,
                    s.start from s)
     select cur.start, cur.idx,
-           (select count(*) from (select k.idx from k where k.idx < cur.idx group by k.idx having count(distinct k.d) >= cs.active_day_minimum) z)::integer
+           (select count(*) from (select k.idx, count(distinct k.d) as d from k where k.idx < cur.idx group by k.idx) z
+            where z.d >= cs.active_day_minimum
+               -- The adaptive rule for infrequent posters: the creator published on 1 to active_day_minimum - 1 local
+               -- days of the period, and the viewer engaged on at least as many days.
+               or (cs.adaptive_infrequent and exists (
+                     select 1 from (select count(distinct (p.created_at at time zone cs.time_zone)::date) as n
+                                    from social.posts p
+                                    where p.author_id = c.creator_id
+                                      and p.created_at >= case when cs.period_basis = 'calendar_month'
+                                                               then (pg_catalog.date_trunc('month', cur.start at time zone cs.time_zone) + pg_catalog.make_interval(months => z.idx)) at time zone cs.time_zone
+                                                               else cur.start + pg_catalog.make_interval(days => cs.period_days * z.idx) end
+                                      and p.created_at < case when cs.period_basis = 'calendar_month'
+                                                              then (pg_catalog.date_trunc('month', cur.start at time zone cs.time_zone) + pg_catalog.make_interval(months => z.idx + 1)) at time zone cs.time_zone
+                                                              else cur.start + pg_catalog.make_interval(days => cs.period_days * (z.idx + 1)) end) q
+                     where q.n between 1 and cs.active_day_minimum - 1 and z.d >= q.n)))::integer
     into v_start, v_cur, v_credited
     from cur;
     v_months := v_credited + 1;
@@ -1599,9 +1927,9 @@ $$;
 revoke all on function sim.loyalty_cp_reconcile(timestamptz, timestamptz) from public, anon, authenticated, service_role;
 comment on function sim.loyalty_cp_reconcile(timestamptz, timestamptz) is 'SP-PRODUCT-005I revised (20270130000000), owner only: the shadow reconciliation of the revised engine: every revised award in the window recomputed independently from the pair''s qualified engagements as they stood then and the configuration version it ran under (start, period, credited months, tier, viewer points, creator side split), compared with the award record, the award''s points and the ledger rows written. ok, the differences (first 100) and the totals in thousandths.';
 
--- Risk holds and their outcomes: how many awards each hold kind held, how many the founder released (a false
--- positive), declined or later reversed, and those still open; genuine members (account class actual) apart; the
--- open queue; emergency ceiling refusals.
+-- Holds and their outcomes: how many awards each hold kind held (view_ring, closed_cluster and the earlier kinds), how
+-- many the founder released (a false positive), declined or later reversed, and those still open; genuine members
+-- (account class actual) apart; the open queue; the closed cluster flags; the review alerts; emergency ceiling refusals.
 create function sim.loyalty_cp_risk_report(p_days integer default 28)
 returns jsonb
 language sql
@@ -1609,12 +1937,12 @@ stable
 security definer
 set search_path = ''
 as $$
-  with h as (
+  with w as (select pg_catalog.now() - pg_catalog.make_interval(days => greatest(1, least(coalesce(p_days, 28), 3660))) as since),
+  h as (
     select a.id, k.kind, sim.loyalty_award_state(a.id) as state, c.viewer_class, c.creator_class, c.ring
     from sim.loyalty_cp_awards c join sim.loyalty_awards a on a.id = c.award_id
     cross join lateral unnest(a.hold_reasons) k(kind)
-    where a.outcome = 'pending_review'
-      and c.qualified_at > pg_catalog.now() - pg_catalog.make_interval(days => greatest(1, least(coalesce(p_days, 28), 3660)))),
+    where a.outcome = 'pending_review' and c.qualified_at > (select since from w)),
   g as (
     select h.kind, h.viewer_class = 'actual' as genuine, count(*) as held,
            count(*) filter (where h.state = 'pending_review') as open,
@@ -1635,22 +1963,38 @@ as $$
                                                 then pg_catalog.round(sum(g.released) / sum(g.released + g.declined + g.reversed), 3) end
                                     from g where g.genuine),
     'open', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('award', o.id, 'kinds', o.kinds, 'viewer_class', o.viewer_class,
-                                                                                 'creator_class', o.creator_class, 'ring_accounts', o.ring -> 'accounts'))
+                                                                                 'creator_class', o.creator_class, 'evidence', o.ring) order by o.id)
                       from (select h.id, pg_catalog.array_agg(h.kind order by h.kind) as kinds, min(h.viewer_class) as viewer_class,
                                    min(h.creator_class) as creator_class, (pg_catalog.array_agg(h.ring))[1] as ring
                             from h where h.state = 'pending_review' group by h.id order by h.id limit 50) o), '[]'::jsonb),
-    'ceiling_refusals', (select count(*) from sim.loyalty_awards a
-                         where a.outcome = 'not_awarded' and a.reason = 'emergency_limit' and a.integrity ? 'issuance'
-                           and a.qualified_at > pg_catalog.now() - pg_catalog.make_interval(days => greatest(1, least(coalesce(p_days, 28), 3660)))),
-    'settings', (select pg_catalog.jsonb_build_object('review_member_daily', s.review_member_daily, 'review_creator_daily', s.review_creator_daily,
-                                                      'review_aggregate_daily', s.review_aggregate_daily, 'ceiling_member_daily', s.ceiling_member_daily,
-                                                      'ceiling_creator_daily', s.ceiling_creator_daily, 'ceiling_aggregate_daily', s.ceiling_aggregate_daily,
-                                                      'ring_max_group', s.ring_max_group, 'ring_max_hops', s.ring_max_hops)
+    'cluster_flags', pg_catalog.jsonb_build_object(
+      'open', (select count(*) from sim.loyalty_cp_cluster_flags f where f.cleared_at is null),
+      'cleared', (select count(*) from sim.loyalty_cp_cluster_flags f where f.cleared_at is not null),
+      'open_list', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                               'account', f.account_id, 'flagged_at', f.flagged_at, 'class', analytics.class_for(f.account_id),
+                               'accounts', f.evidence -> 'accounts', 'reciprocal_share', f.evidence -> 'reciprocal_share',
+                               'closure', f.evidence -> 'closure') order by f.flagged_at)
+                             from sim.loyalty_cp_cluster_flags f where f.cleared_at is null), '[]'::jsonb)),
+    'alerts', pg_catalog.jsonb_build_object(
+      'by_kind', coalesce((select pg_catalog.jsonb_object_agg(z.kind, z.n) from (
+                             select l.kind, count(*) as n from sim.loyalty_cp_alerts l where l.created_at > (select since from w) group by l.kind) z), '{}'::jsonb),
+      'latest', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('kind', l.kind, 'day', l.day, 'account', l.account_id,
+                                                                                    'creator', l.creator_id, 'engagements', l.engagements,
+                                                                                    'threshold', l.threshold) order by l.id desc)
+                          from (select * from sim.loyalty_cp_alerts l where l.created_at > (select since from w) order by l.id desc limit 50) l), '[]'::jsonb)),
+    'ceiling_refusals', coalesce((select pg_catalog.jsonb_object_agg(z.k, z.n) from (
+                           select a.integrity #>> '{issuance,ceiling}' as k, count(*) as n from sim.loyalty_awards a
+                           where a.outcome = 'not_awarded' and a.reason = 'emergency_limit' and a.integrity ? 'issuance'
+                             and a.qualified_at > (select since from w) group by 1) z), '{}'::jsonb),
+    'settings', (select pg_catalog.jsonb_build_object(
+                   'cluster_enabled', s.cluster_enabled, 'ceiling_viewer_daily', s.ceiling_viewer_daily, 'ceiling_pair_daily', s.ceiling_pair_daily,
+                   'ceiling_platform_multiple', s.ceiling_platform_multiple, 'review_viewer_daily', s.review_viewer_daily,
+                   'review_pair_daily', s.review_pair_daily, 'review_creator_multiple', s.review_creator_multiple)
                  from sim.loyalty_cp_settings s where s.id),
-    'note', 'A released hold is counted as a false positive; declined and reversed holds as confirmed. Simulated points only.');
+    'note', 'A released hold is counted as a false positive; declined and reversed holds as confirmed. Alerts hold nothing. Simulated points only.');
 $$;
 revoke all on function sim.loyalty_cp_risk_report(integer) from public, anon, authenticated, service_role;
-comment on function sim.loyalty_cp_risk_report(integer) is 'SP-PRODUCT-005I revised (20270130000000), owner only: the revised engine''s holds over the last p_days by kind (cp_ring, risk_member_daily, risk_creator_daily, risk_aggregate_daily and the earlier integrity kinds): held, open, released (false positives), declined, reversed, the false positive rate, genuine members (account class actual) apart; the open queue (50); emergency ceiling refusals; the thresholds.';
+comment on function sim.loyalty_cp_risk_report(integer) is 'SP-PRODUCT-005I revised (20270130000000), owner only: the revised engine''s holds over the last p_days by kind (view_ring, closed_cluster and the earlier kinds) with released, declined, reversed and open, the false-positive rate (released over decided), genuine members apart, the open queue with its evidence, the closed cluster flags, the review alerts (no hold) and the emergency ceiling refusals by ceiling. Never a member''s view.';
 
 -- The simulated reward pool (research, founder only): CA$3 per 1,000 qualified engagements (both participants
 -- together), allocated 50/50 to the supporter and creator sides; each side's CP share it in proportion. Multipliers
