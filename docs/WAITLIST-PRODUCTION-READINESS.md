@@ -56,8 +56,12 @@ Status: **Exists** (done, with evidence), **Founder** (needs the founder),
    session).
 4. **Notice 1.1:** counsel's review, then your approval, then the version PR,
    the Vercel variable and set-notice-version.
-5. **Approve the Production database deploy of `20261223000000`** (plan,
+5. **Verification emails on Production are unchanged by SP-PRODUCT-005A:**
+   `join-waitlist` still sends them on the waitlist Production project exactly
+   when both secrets are set, as BL-009 does today (founder decision,
+   Dec 18, 2026). A17 only made the same path testable on Staging.
+6. **Approve the Production database deploy of `20261223000000`** (plan,
    apply, check), and redeploy `join-waitlist` to the waitlist project if
    step 1 shows a pre-BL-009 deployment.
-6. **Then, as a separate release decision:** open the Production waitlist
+7. **Then, as a separate release decision:** open the Production waitlist
    (and switch the site form on), with the website already published.

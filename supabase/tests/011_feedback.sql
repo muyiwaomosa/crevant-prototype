@@ -132,7 +132,10 @@ begin
                               'app_founder_shadow_config_propose', 'app_founder_shadow_config_activate',
                               -- 20270129600000 (SP-PRODUCT-005H, held from member Production) adds the founder dashboard,
                               -- behind founder_intelligence; checked in 132.
-                              'app_founder_intelligence'))
+                              'app_founder_intelligence',
+                              -- 20270129700000 (SP-PRODUCT-005A, held from member Production) adds the founder's invitation
+                              -- waves; checked in 133.
+                              'app_founder_waitlist_waves', 'app_founder_waitlist_wave'))
      is distinct from array['app_founder_feedback', 'app_founder_feedback_add_note', 'app_founder_feedback_list', 'app_founder_feedback_set_status'] then
     bad := bad || 'the set of app_founder_* functions'::text;
   end if;

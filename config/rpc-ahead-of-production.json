@@ -104,6 +104,14 @@
     "app_founder_intelligence": {
       "migration": "20270129600000_sp005_founder_intelligence.sql",
       "note": "SP-PRODUCT-005H, founder only, behind founder_intelligence (off). Read only by the founder dashboard in Control Center. founderIntelligence returns null when missing and the panel renders nothing (member Production); 'off' on not_available, and the panel then says how to turn it on. Tests: src/app/api.sp005founderIntelligence.test.ts; src/app/founderIntelligence.test.tsx."
+    },
+    "app_founder_waitlist_waves": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Read only by the Control Center waitlist panel, which member Production does not show at all while app_founder_waitlist_overview is missing; founderWaitlistWaves returns null when missing, and the panel then keeps its single send with no shortlist or wave tabs. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
+    },
+    "app_founder_waitlist_wave": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Called only from the shortlist and wave views, which appear only while app_founder_waitlist_waves answers; founderWaitlistWave throws not_available when missing. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
     }
   }
 }

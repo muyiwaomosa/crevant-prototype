@@ -143,7 +143,8 @@ describe('the Control Center waitlist panel with the application (SP-PRODUCT-005
       return ids.length
     })
     const recruitment = vi.fn(async () => ({ status: 'read', details_requested: 2, details_stored: 2, summary_stored: 1 }))
-    const api = { founderWaitlist: vi.fn(async () => o), founderWaitlistDecide: decide, founderWaitlistRecruitment: recruitment } as unknown as AppApi
+    // No invitation waves here (before 20270129700000): src/app/waitlistWaves.test.tsx covers them.
+    const api = { founderWaitlist: vi.fn(async () => o), founderWaitlistWaves: vi.fn(async () => null), founderWaitlistDecide: decide, founderWaitlistRecruitment: recruitment } as unknown as AppApi
     render(
       <AppApiProvider api={api}>
         <WaitlistPanel />
