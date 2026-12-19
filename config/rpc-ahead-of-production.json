@@ -112,6 +112,14 @@
     "app_founder_waitlist_wave": {
       "migration": "20270129700000_sp005_waitlist_waves.sql",
       "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Called only from the shortlist and wave views, which appear only while app_founder_waitlist_waves answers; founderWaitlistWave throws not_available when missing. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
+    },
+    "app_my_connections": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myConnections returns null when missing (or not_available) and My Split shows no relationships or multipliers. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_my_qualification": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
     }
   }
 }

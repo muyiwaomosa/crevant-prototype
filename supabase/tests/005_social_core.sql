@@ -314,6 +314,9 @@ declare
   sp005_founder_intelligence text[] := array['app_founder_intelligence'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
+  -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
+  -- qualification progress on the split journey (checked in 135 and 9996).
+  sp005_revised_engine text[] := array['app_my_connections', 'app_my_qualification'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -528,6 +531,9 @@ begin
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
+  end if;
+  if to_regprocedure('public.app_my_qualification()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_revised_engine) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

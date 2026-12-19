@@ -1410,6 +1410,55 @@ export type PointsBySource = {
  */
 export type MyMilestone = { key: string; title: string; kind: string; achievedAt: string | null; points: number | null }
 
+/**
+ * SP-PRODUCT-005I revised (20270130000000): one relationship tier (New connection, Growing, Connected, Loyal, Deep
+ * connection by default) and the active months it starts at, and the member's relationship with each creator in their
+ * Clique (app_my_connections). Points only, never money; inForce is false while the revised engine is off (the
+ * multipliers then describe the rules to come, not today's earning).
+ */
+export type ConnectionTier = { tier: number; name: string; startMonths: number; multiplier: number }
+export type MyConnection = {
+  creatorId: string
+  username: string | null
+  displayName: string | null
+  name: string
+  tier: number
+  multiplier: number
+  activeMonths: number
+  creditedMonths: number
+  earnPerEngagement: number
+  period: { startedAt: string | null; endsAt: string | null; activeDays: number; daysNeeded: number }
+  next: { name: string; multiplier: number; monthsToNext: number } | null
+}
+export type MyConnections = {
+  inForce: boolean
+  periodBasis: string
+  periodDays: number
+  activeDayMinimum: number
+  basePoints: number
+  tiers: ConnectionTier[]
+  relationships: MyConnection[]
+}
+
+/**
+ * SP-PRODUCT-005I revised (20270130000000): the member's progress toward the provisional qualification threshold
+ * (app_my_qualification). Points are exact (thousandths). Never redeemable, no valuation.
+ */
+export type MyQualification = {
+  threshold: number
+  provisional: boolean
+  points: number
+  remaining: number
+  progress: number
+  reachedAt: string | null
+  window: { days: number; start: string | null; end: string | null; daysLeft: number; points: number; withinWindowOnly: boolean }
+  activeDays: { have: number; need: number; inDays: number }
+  accountAgeDays: number
+  checks: Record<string, boolean>
+  qualified: boolean
+  inForce: boolean
+}
+
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
 export type FollowListKind = 'followers' | 'following'
 export type FollowListEntry = MemberSummary & { followedAt: string; followedByMe: boolean }
@@ -2331,6 +2380,29 @@ export interface AppApi {
    * missing or not_available: My Split then shows no milestones.
    */
   myAchievements?(): Promise<MyMilestone[] | null>
+  /**
+   * SP-PRODUCT-005I revised: the member's relationships with the creators in their Clique (app_my_connections,
+   * migration 20270130000000_sp005_revised_engine.sql). Expected JSON:
+   *   { "in_force": bool, "period_basis": "rolling_30_days" | "calendar_month", "period_days": int, "active_day_minimum": int,
+   *     "base_points": int, "tiers": [{ "tier": int, "name": text, "start_months": int, "multiplier": number }],
+   *     "relationships": [{ "creator_id": uuid, "username": text, "display_name": text, "name": text, "tier": int,
+   *       "multiplier": number, "multiplier_milli": int, "active_months": int, "credited_months": int,
+   *       "earn_per_engagement": number, "period": { "started_at", "ends_at", "active_days": int, "days_needed": int },
+   *       "next": { "name": text, "multiplier": number, "months_to_next": int } | null }], "redeemable": false }
+   * null where the function is missing or not_available (split_journey off): My Split then shows no relationships.
+   */
+  myConnections?(): Promise<MyConnections | null>
+  /**
+   * SP-PRODUCT-005I revised: the member's qualification progress (app_my_qualification, migration
+   * 20270130000000_sp005_revised_engine.sql). Expected JSON:
+   *   { "threshold": int, "provisional": true, "points": number, "points_milli": int, "remaining": number, "progress": number (0..1),
+   *     "reached_at": timestamptz | null, "window": { "days", "start", "end", "days_left", "points", "within_window_only" },
+   *     "active_days": { "have", "need", "in_days" }, "account_age_days": int,
+   *     "checks": { "points", "account_age", "active_days", "verified", "policies", "good_standing", "integrity": bool },
+   *     "qualified": bool, "in_force": bool, "redeemable": false, "valuation": "none" }
+   * null where the function is missing or not_available (split_journey off): My Split then shows no qualification.
+   */
+  myQualification?(): Promise<MyQualification | null>
   /**
    * SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" on a Home suggestion: that topic is not suggested
    * to the member for 30 days. false where the function is missing (member Production before that release; Home then
@@ -3799,6 +3871,90 @@ export function toMyMilestones(data: unknown): MyMilestone[] | null {
   const achieved = out.filter((m) => m.achievedAt).sort((a, b) => Date.parse(b.achievedAt!) - Date.parse(a.achievedAt!))
   const ahead = out.filter((m) => !m.achievedAt)
   return [...achieved, ...ahead]
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
+const intOr = (v: unknown, d: number): number => {
+  const x = finiteNum(v)
+  return x !== null && Number.isInteger(x) ? x : d
+}
+
+/** app_my_connections' answer (SP-PRODUCT-005I revised). Null when it has no usable shape; unusable rows are dropped. */
+export function toMyConnections(data: unknown): MyConnections | null {
+  const r = record(data)
+  if (!r || !Array.isArray(r.relationships) || !Array.isArray(r.tiers)) return null
+  const tiers: ConnectionTier[] = []
+  for (const raw of r.tiers) {
+    const x = record(raw)
+    const multiplier = x ? finiteNum(x.multiplier) : null
+    if (!x || typeof x.name !== 'string' || multiplier === null || multiplier < 1) continue
+    tiers.push({ tier: intOr(x.tier, tiers.length + 1), name: x.name, startMonths: intOr(x.start_months, 1), multiplier })
+  }
+  const relationships: MyConnection[] = []
+  for (const raw of r.relationships) {
+    const x = record(raw)
+    const multiplier = x ? finiteNum(x.multiplier) : null
+    if (!x || typeof x.creator_id !== 'string' || typeof x.name !== 'string' || multiplier === null || multiplier < 1) continue
+    const p = record(x.period) ?? {}
+    const n = record(x.next)
+    const nextMultiplier = n ? finiteNum(n.multiplier) : null
+    relationships.push({
+      creatorId: x.creator_id,
+      username: str(x.username),
+      displayName: str(x.display_name),
+      name: x.name,
+      tier: intOr(x.tier, 1),
+      multiplier,
+      activeMonths: intOr(x.active_months, 1),
+      creditedMonths: intOr(x.credited_months, 0),
+      earnPerEngagement: finiteNum(x.earn_per_engagement) ?? multiplier,
+      period: { startedAt: str(p.started_at), endsAt: str(p.ends_at), activeDays: intOr(p.active_days, 0), daysNeeded: intOr(p.days_needed, 0) },
+      next: n && typeof n.name === 'string' && nextMultiplier !== null ? { name: n.name, multiplier: nextMultiplier, monthsToNext: intOr(n.months_to_next, 0) } : null,
+    })
+  }
+  return {
+    inForce: r.in_force === true,
+    periodBasis: typeof r.period_basis === 'string' ? r.period_basis : 'rolling_30_days',
+    periodDays: intOr(r.period_days, 30),
+    activeDayMinimum: intOr(r.active_day_minimum, 3),
+    basePoints: intOr(r.base_points, 1),
+    tiers: tiers.sort((a, b) => a.tier - b.tier),
+    relationships,
+  }
+}
+
+/** app_my_qualification's answer (SP-PRODUCT-005I revised). Null without a threshold and points. */
+export function toMyQualification(data: unknown): MyQualification | null {
+  const r = record(data)
+  const threshold = r ? finiteNum(r.threshold) : null
+  const points = r ? finiteNum(r.points) : null
+  if (!r || threshold === null || threshold <= 0 || points === null) return null
+  const w = record(r.window) ?? {}
+  const a = record(r.active_days) ?? {}
+  const checks: Record<string, boolean> = {}
+  for (const [k, v] of Object.entries(record(r.checks) ?? {})) if (typeof v === 'boolean') checks[k] = v
+  const progress = finiteNum(r.progress) ?? Math.min(1, points / threshold)
+  return {
+    threshold,
+    provisional: r.provisional !== false,
+    points,
+    remaining: finiteNum(r.remaining) ?? Math.max(0, threshold - points),
+    progress: Math.max(0, Math.min(1, progress)),
+    reachedAt: typeof r.reached_at === 'string' && Number.isFinite(Date.parse(r.reached_at)) ? r.reached_at : null,
+    window: {
+      days: intOr(w.days, 60),
+      start: str(w.start),
+      end: str(w.end),
+      daysLeft: intOr(w.days_left, 0),
+      points: finiteNum(w.points) ?? 0,
+      withinWindowOnly: w.within_window_only === true,
+    },
+    activeDays: { have: intOr(a.have, 0), need: intOr(a.need, 0), inDays: intOr(a.in_days, 30) },
+    accountAgeDays: intOr(r.account_age_days, 0),
+    checks,
+    qualified: r.qualified === true,
+    inForce: r.in_force === true,
+  }
 }
 
 export function toPostTopics(data: unknown): Record<string, PostTopicTag[]> {
@@ -6048,6 +6204,26 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw e
       }
       return toMyMilestones(data)
+    },
+    async myConnections() {
+      const { data, error } = await client.rpc('app_my_connections')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_connections')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyConnections(data)
+    },
+    async myQualification() {
+      const { data, error } = await client.rpc('app_my_qualification')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_qualification')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyQualification(data)
     },
     async postConnectionScores(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.

@@ -637,6 +637,11 @@ begin
   if to_regclass('ops.waitlist_waves') is not null then
     expected := expected || array['public.app_founder_waitlist_waves()', 'public.app_founder_waitlist_wave(text,uuid,uuid[],integer)'];
   end if;
+  -- SP-PRODUCT-005I revised (20270130000000): the member's own relationships (multipliers by active months) and
+  -- qualification progress (while split_journey is on); tested in 9996 and checked in 135.
+  if to_regprocedure('public.app_my_qualification()') is not null then
+    expected := expected || array['public.app_my_connections()', 'public.app_my_qualification()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

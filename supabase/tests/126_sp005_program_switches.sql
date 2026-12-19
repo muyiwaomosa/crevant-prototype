@@ -10,7 +10,8 @@
 --     champions_periods or split_journey, pinned by check 128; since 20270129580000 the reaction cards, post media
 --     links, the opt-in, the acceptance and the permanence offer read reaction_permanence, and the reaction cards also
 --     live_points, pinned by check 131; since 20270129600000 the founder dashboard reads founder_intelligence, pinned
---     by check 132).
+--     by check 132; since 20270130000000 whether the revised engine is in force reads live_points and the member's own
+--     connections and qualification read split_journey, pinned by check 135).
 -- Catalog reads only. Skipped until 20270129200000 is applied.
 
 \set ON_ERROR_STOP on
@@ -102,7 +103,15 @@ begin
       -- SP-PRODUCT-005H (20270129600000, check 132): the founder dashboard reads founder_intelligence, and nothing else
       -- of the program.
       and not (p.oid = coalesce(to_regprocedure('public.app_founder_intelligence(integer)')::oid, 0::oid)
-               and p.prosrc !~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2)''')) then
+               and p.prosrc !~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2)''')
+      -- SP-PRODUCT-005I revised (20270130000000, check 135): whether the revised engine is in force reads live_points
+      -- (sim.loyalty_cp_in_force, nothing else of the program), and the member's own connections and qualification read
+      -- split_journey (and nothing else of the program).
+      and not (p.oid = any (array[to_regprocedure('sim.loyalty_cp_in_force()'), to_regprocedure('public.app_my_connections()'),
+                                  to_regprocedure('public.app_my_qualification()')])
+               and to_regclass('sim.loyalty_cp_awards') is not null
+               and p.prosrc !~ '''(reaction_permanence|champions_periods|guide_v2|founder_intelligence)'''
+               and (p.prosrc !~ '''live_points''' or p.prosrc !~ '''split_journey'''))) then
     bad := bad || 'another function reads an SP-PRODUCT-005 program switch'::text;
   end if;
   if cardinality(bad) > 0 then
