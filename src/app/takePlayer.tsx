@@ -45,12 +45,16 @@ export function SequencePlayer({
   pieces,
   creditName,
   autoStart = false,
+  renderText,
 }: {
   original: PlayerOriginal
   pieces: PlayerPiece[]
   creditName: string
   autoStart?: boolean
+  /** SP-PRODUCT-005 B3.5: how a line of text shows (with @mention links in the feed); plain text otherwise. */
+  renderText?: (text: string) => ReactNode
 }) {
+  const shown = (text: string) => (renderText ? renderText(text) : text)
   const originalMs = original.kind === 'video' ? original.durationMs : STILL_MS
   const steps = useMemo(() => {
     const asPieces: Piece[] = pieces.map((p, i) => ({
@@ -214,7 +218,7 @@ export function SequencePlayer({
               )}
               data-testid="sequence-piece-text"
             >
-              <p className="whitespace-pre-wrap break-words text-subhead font-semibold">{piece.text ?? "This clip isn't available right now."}</p>
+              <p className="whitespace-pre-wrap break-words text-subhead font-semibold">{piece.text !== null ? shown(piece.text) : "This clip isn't available right now."}</p>
             </div>
           ))}
         {sidePiece && step?.kind === 'original' && (
@@ -231,7 +235,7 @@ export function SequencePlayer({
             />
           ) : (
             <p className="absolute inset-x-3 bottom-3 rounded-xl bg-surface-media/85 p-3 text-body font-semibold text-on-media" data-testid="sequence-alongside">
-              {sidePiece.text}
+              {sidePiece.text !== null ? shown(sidePiece.text) : null}
             </p>
           )
         )}

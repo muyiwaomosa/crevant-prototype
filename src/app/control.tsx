@@ -740,6 +740,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Founder intelligence',
     body: "A founder-only dashboard in Control Center: points issued and their cumulative total, audience and creator allocations, reaction attribution with withheld shares, qualification against 2,500 CP, weekly connections, retention and levels, concentration, holds, referrals and a simulated money exposure, for 7, 28, 90 days or 12 months. Aggregates only, never a member's name; genuine pilot activity apart from founder, tester and sample accounts; live and simulated figures labelled. Reading it changes nothing and members never see it. Off: no dashboard.",
   },
+  sequenced_mentions: {
+    title: 'Mentions in sequenced reactions',
+    body: "Members can @mention people in the lines of text of a sequenced reaction, with the same suggestions as everywhere else, and the names show as links when it plays. A member named in the caption and the lines is alerted once per reaction, with every mention rule: only people the author can see, never across a block, only members who accepted the privacy notice that covers mentions, at most 10 per reaction. Needs Mentions and Sequenced reactions on. Nothing is earned or paid. Off: the lines of text are plain text and nobody named there is alerted.",
+  },
 }
 
 export function SwitchesPanel() {
