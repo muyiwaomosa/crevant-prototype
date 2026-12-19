@@ -1,10 +1,23 @@
 // SP-PRODUCT-005 005D: the plain logic of the My Split journey: the balance, the level from Member to Champion, what
 // the ring measures, its text equivalent, and the next actions under today's live rules and under live_points.
 import { describe, expect, it } from 'vitest'
-import type { EarningRules, PointsScheduleItem } from './api'
+import type { EarningRules, MyQualification, PointsScheduleItem } from './api'
 import { LEVELS, loyaltyAccount, progress } from '../test/splitJourneySample'
 import type { BoostView } from './boostStatus'
-import { PROVISIONAL_QUALIFICATION_TARGET, goalSentence, journeyBalance, journeyGoal, journeyLevels, nextActions, type ActionInputs } from './splitJourneyModel'
+import {
+  PROVISIONAL_QUALIFICATION_TARGET,
+  REVISED_SIDE_LABELS,
+  REVISED_SOURCE_LABELS,
+  SIDE_LABELS,
+  goalSentence,
+  journeyBalance,
+  journeyGoal,
+  journeyLevels,
+  nextActions,
+  sideLabels,
+  sourceLabel,
+  type ActionInputs,
+} from './splitJourneyModel'
 
 const RULES: EarningRules = {
   rewardsPaused: false,
@@ -151,5 +164,108 @@ describe('How do I get there? Next actions only from the rules in force', () => 
 
   it('nothing while rewards are paused', () => {
     expect(nextActions(inputs({ paused: true }))).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-005I revised (20270130000000): the revised engine's qualification, steps and source labels.
+
+describe('005I revised: qualification from app_my_qualification, progress only', () => {
+  const q = (over: Partial<MyQualification> = {}): MyQualification => ({
+    threshold: 500,
+    provisional: true,
+    points: 120.5,
+    remaining: 379.5,
+    progress: 0.241,
+    reachedAt: null,
+    window: { days: 60, start: null, end: null, daysLeft: 42, points: 120.5, withinWindowOnly: false },
+    activeDays: { have: 5, need: 8, inDays: 30 },
+    accountAgeDays: 18,
+    checks: {},
+    qualified: false,
+    inForce: true,
+    ...over,
+  })
+  const base = { p: progress(), balance: 1200, counted: 1200, consolidated: false, levels: journeyLevels(LEVELS, 1200) }
+
+  it('live_points on: the server’s threshold, exact points, remaining and provisional label win over the 2,500', () => {
+    expect(journeyGoal({ ...base, livePoints: true, qualification: q() })).toEqual({ kind: 'qualify', value: 120.5, target: 500, remaining: 379.5, pct: 24, qualified: false, provisional: true })
+    expect(journeyGoal({ ...base, livePoints: true, qualification: q({ provisional: false }) })).toMatchObject({ provisional: false })
+  })
+
+  it('reached: 100% and nothing remaining, whatever the other checks say', () => {
+    expect(journeyGoal({ ...base, livePoints: true, qualification: q({ points: 500, remaining: 0, progress: 1 }) })).toMatchObject({ pct: 100, remaining: 0, qualified: true })
+    expect(journeyGoal({ ...base, livePoints: true, qualification: q({ reachedAt: '2026-12-18T00:00:00Z' }) })).toMatchObject({ pct: 100, qualified: true })
+    // Never 100% before it is reached.
+    expect(journeyGoal({ ...base, livePoints: true, qualification: q({ progress: 0.999, points: 499.5, remaining: 0.5 }) })).toMatchObject({ pct: 99, qualified: false })
+  })
+
+  it('live_points off: the qualification never drives the ring (today’s next level), and null keeps today’s goal', () => {
+    expect(journeyGoal({ ...base, livePoints: false, qualification: q() })).toMatchObject({ kind: 'level', name: 'Influencer' })
+    expect(journeyGoal({ ...base, livePoints: true, qualification: null })).toMatchObject({ kind: 'qualify', target: PROVISIONAL_QUALIFICATION_TARGET })
+  })
+
+  it('the text equivalent never names money', () => {
+    const s = goalSentence(journeyGoal({ ...base, livePoints: true, qualification: q() }))
+    expect(s).toBe('120.5 of 500 Connection Points toward qualifying, 24%. 379.5 to go.')
+    expect(s).not.toMatch(/\$|CA\$|value|redeem/i)
+  })
+})
+
+describe('005I revised: next steps while the revised engine is in force', () => {
+  const revised = { basePoints: 1, next: { name: 'Jordan Lee', monthsToNext: 4, multiplier: 3.75 } }
+
+  it('1 CP per qualified engagement, the closest next tier, then creating; never the weekly progression or a Boost', () => {
+    const a = nextActions(inputs({ livePoints: true, revised }))
+    expect(a.map((x) => x.key)).toEqual(['engage', 'deepen', 'create'])
+    expect(a[0]).toMatchObject({ value: '+1 CP', detail: '1 CP for each qualified engagement, multiplied by your connection with each creator.' })
+    expect(a[1]).toMatchObject({ title: 'Deepen your connection with Jordan Lee', detail: '4 more active months to reach 3.75x.', value: '3.75x', to: '#connections' })
+    expect(a[2].detail).toBe('You earn points too when people meaningfully engage with your posts.')
+    expect(a.map((x) => `${x.title} ${x.detail} ${x.value ?? ''}`).join(' ')).not.toMatch(/Boost|week|4, 6|6, 8|15 CP/)
+  })
+
+  it('every relationship at the top: the reaction step follows; an empty Clique comes first', () => {
+    expect(nextActions(inputs({ livePoints: true, revised: { basePoints: 1, next: null } })).map((x) => x.key)).toEqual(['engage', 'create', 'react'])
+    expect(nextActions(inputs({ livePoints: true, cliqueSize: 0, revised })).map((x) => x.key)).toEqual(['build_clique', 'engage', 'deepen'])
+    expect(nextActions(inputs({ livePoints: true, revised: { ...revised, next: { ...revised.next, monthsToNext: 1 } } }))[1].detail).toBe('1 more active month to reach 3.75x.')
+  })
+
+  it('the revised steps need live_points: with it off, today’s steps and nothing for creators or reactions', () => {
+    const a = nextActions(inputs({ livePoints: false, revised }))
+    expect(a.map((x) => x.key)).toEqual(nextActions(inputs({ livePoints: false })).map((x) => x.key))
+    expect(a.some((x) => x.key === 'create' || x.key === 'react' || x.key === 'deepen' || x.key === 'engage')).toBe(false)
+    expect(a.map((x) => x.detail).join(' ')).not.toMatch(/50\/50/)
+  })
+
+  it('null keeps the earlier live_points wording', () => {
+    expect(nextActions(inputs({ livePoints: true, revised: null })).map((x) => x.key)).toEqual(['progression', 'react', 'create'])
+  })
+})
+
+describe('005I revised: points by source labels', () => {
+  it('names the revised keys; the reaction shares say 50/50 only with live_points on', () => {
+    expect(sourceLabel('supporter', null, { livePoints: true, inForce: true })).toBe('Supporting creators')
+    expect(sourceLabel('creator', null, { livePoints: true, inForce: true })).toBe('Engagement with your posts')
+    expect(sourceLabel('reaction_author_share', null, { livePoints: true, inForce: true })).toBe('Your reactions (50/50 Split)')
+    expect(sourceLabel('reaction_original_share', null, { livePoints: true, inForce: true })).toBe('Reactions to your posts (50/50 Split)')
+    expect(sourceLabel('reaction_author_share', null, { livePoints: false })).toBe('Your reactions')
+    expect(sourceLabel('reaction_original_share', null, { livePoints: false })).toBe('Reactions to your posts')
+    expect(sourceLabel('reaction_attribution', null, { livePoints: false })).toBe('Reactions')
+    expect(sourceLabel('reaction_attribution', null, { livePoints: true })).toBe('Reactions (50/50 Split)')
+    expect(sourceLabel('new_key', 'Shared (50/50 Split) points', { livePoints: false })).toBe('Shared points')
+    expect(sourceLabel('new_key', '50/50', { livePoints: false })).toBe('Other')
+    // Without options: the label the app has always shown.
+    expect(sourceLabel('reaction_attribution', null)).toBe('Reactions (50/50 Split)')
+  })
+
+  it('in force: no Boost or weekly wording for earlier sources, and the sides as supporter and creator', () => {
+    expect(sourceLabel('boost', null, { livePoints: true, inForce: true })).toBe('Earlier bonuses')
+    expect(sourceLabel('progression', null, { livePoints: true, inForce: true })).toBe('Earlier progression')
+    expect(sourceLabel('boost', null, { livePoints: true, inForce: false })).toBe('Weekly Boost')
+    expect(sideLabels({ livePoints: true, inForce: true })).toEqual(REVISED_SIDE_LABELS)
+    expect(REVISED_SIDE_LABELS).toEqual({ audience: 'As a supporter', creator: 'As a creator', other: 'Other' })
+    expect(sideLabels({ livePoints: false, inForce: true })).toEqual(SIDE_LABELS)
+    expect(sideLabels()).toEqual(SIDE_LABELS)
+    expect(Object.keys(REVISED_SOURCE_LABELS)).toEqual(['supporter', 'creator', 'reaction_author_share', 'reaction_original_share'])
   })
 })
