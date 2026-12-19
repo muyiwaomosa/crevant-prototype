@@ -1,37 +1,53 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, useLocation } from 'react-router-dom'
-import { Award, Check, ChevronRight } from 'lucide-react'
+import { Award, Check, ChevronRight, Handshake, Megaphone, MessageCircleHeart, PenLine, UserPlus } from 'lucide-react'
 import type { AppApi, Features, MyConnection, MyConnections, MyMilestone, MyPoints, MyQualification, PointsBySource, PointsSourceSide } from './api'
 import { useAppApi } from './AppApiContext'
 import { ChampionsAlongside } from './champions'
 import { fmt, prefersReducedMotion, qualifyingScore, useConnection } from './connection'
 import { HowToEarn, useEarningRules } from './earningRules'
 import { PausedNote, useCountUp } from './points'
-import { MEMBER_PROMISE, multiplierList, revisedValues } from './guideCopy'
+import { MEMBER_PROMISE, earnValues, multiplierList, revisedValues } from './guideCopy'
+import { PictureAvatar } from './avatars'
+import { profilePath } from './components'
+import { STAGING_PREVIEW_BUILD } from '../build-flags'
+import { SplitPreviewBanner, SplitPreviewLink, previewExampleFrom } from './splitPreview'
+import { splitExample, type SplitExampleKey } from './splitJourneyFixtures'
 import { fmtMultiplier, fmtPoints, useRevisedEngine } from './revisedEngine'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { ActivityHistory, HeroSkeleton, LoyaltyActivity, type PointsHistory } from './splitNarrative'
 import {
   LIVE_PROGRESSION,
   LIVE_REFERRAL_POINTS,
+  cliqueMilestone,
+  earnMoreCards,
+  firstOf,
   goalSentence,
   journeyBalance,
   journeyGoal,
+  QUALIFICATION_GOAL_PENDING,
   journeyLevels,
   nextActions,
   sideLabels,
   sourceLabel,
+  type EarnCard,
+  type EarnCardKey,
+  type EarnEngine,
   type JourneyGoal,
   type JourneyLevels,
-  type NextAction,
 } from './splitJourneyModel'
+
+/** SP-PRODUCT-005 UI corrections (founder, Dec 19): My Split's central message. */
+export const SPLIT_CENTRAL_MESSAGE = 'The stronger your connections, the more you earn.'
+/** Every point on My Split is simulated during the pilot. */
+export const SPLIT_SIMULATED_LINE = 'Simulated points. No cash value.'
 
 /**
  * SP-PRODUCT-005 005D: My Split, redesigned as a journey (switch split_journey; off: My Split exactly as today). One
  * calm scroll, no tabs, that answers within seconds:
  *   Where am I?                       the ring, the Connection Points balance and the membership level;
- *   Where am I going?                 qualification (the server's target, else 2,500 provisionally) or the next level,
+ *   Where am I going?                 qualification (the server's target; no number when it sends none) or the next level,
  *                                     and the journey from Member to Champion;
  *   How do I get there?               personalised next steps, only what the rules in force would award;
  *   Who is progressing alongside me?  the Champions board in brief (opt-in, prize-free).
@@ -41,9 +57,18 @@ import {
  * SP-PRODUCT-005I revised (app_my_connections, app_my_qualification; both null where missing or off, and My Split is
  * then exactly the journey above): "Your connections", each Clique creator's relationship tier, multiplier, active
  * months and this period's active days; the founder's member promise; qualification toward the server's threshold
- * (500 CP provisionally), as progress only; the supporter and creator sides of the points. Multipliers, the promise
+ * (whatever the server sends, provisional; no number when it sends none), as progress only; the supporter and creator sides of the points. Multipliers, the promise
  * and the revised wording show only while the revised engine is in force (live_points on and in_force true): with
  * live_points off nothing implies a 50/50 split or that creators or reaction authors are earning.
+ *
+ * SP-PRODUCT-005 UI corrections (founder review, Dec 19): simplified into a personal progress dashboard under one
+ * message, "The stronger your connections, the more you earn." From the top: points and progress (balance, the next
+ * goal, a progress bar, how many to go, marked simulated); "Earn more points", five simple cards (Connect, Engage, Stay
+ * connected, Create, Invite), each with one direct action and only what the engine in force awards
+ * (splitJourneyModel.earnMoreCards); "Your Clique", each relationship with its picture, multiplier (in force only),
+ * active months, next milestone and a link to their posts; then the levels, Champions, sources, achievements and the
+ * detail folded away. On a Staging build, while the revised engine is not in force, a sample preview of the revised
+ * layout (splitPreview.tsx) is offered; never in Production.
  */
 export function SplitJourneyPage({
   features,
@@ -61,7 +86,7 @@ export function SplitJourneyPage({
   const connection = useConnection()
   const livePoints = features.livePoints === true
   const rules = useEarningRules(true)
-  const { hash } = useLocation()
+  const { hash, search } = useLocation()
   const revisedState = useRevisedEngine(true)
   const qualification = useOptionalRead('myQualification')
   // With live_points on, wait for the revised engine's answers so the ring and the steps never show the superseded rules first.
@@ -77,6 +102,7 @@ export function SplitJourneyPage({
   const levels = journeyLevels(p?.levels, balance)
   const goal = balance === null ? null : journeyGoal({ p, balance, counted, livePoints, consolidated, levels, qualification: qualification ?? null })
   const closest = inForce && connections ? closestNext(connections.relationships) : null
+  const cliqueSize = inForce && connections ? connections.relationships.length : connection?.boost ? connection.boost.creators.length : connections ? connections.relationships.length : null
   const actions = goal
     ? nextActions({
         livePoints,
@@ -91,6 +117,21 @@ export function SplitJourneyPage({
         revised: inForce && connections ? { basePoints: revisedValues(connections).basePoints, next: closest } : null,
       })
     : []
+  const cliqueLoyalty = loyalty !== null || rules?.cliqueLoyalty === true || features.cliqueLoyalty === true
+  const engine: EarnEngine = inForce && connections ? 'revised' : livePoints ? 'live' : cliqueLoyalty ? 'today' : 'legacy'
+  const referralAward = connection?.schedule?.find((x) => x.action === 'qualified_referral')?.general ?? null
+  const cards = earnMoreCards({
+    engine,
+    paused,
+    cliqueSize,
+    revised: engine === 'revised' && connections ? { ...revisedValues(connections), next: closest } : null,
+    today: engine === 'today' ? earnValues({ rules, basePoints: loyalty?.basePoints ?? null, referral: referralAward }) : null,
+    boostNear: actions.find((a) => a.key === 'boost') ?? null,
+    schedule: connection?.schedule,
+  })
+  // SP-PRODUCT-005: the Staging-only sample preview (?preview=…), never while the revised engine is in force; in a
+  // Production build previewExampleFrom always answers null and this branch is removed.
+  const previewKey = STAGING_PREVIEW_BUILD && ready && !inForce ? previewExampleFrom(search) : null
   const target = hash.replace('#', '')
   useEffect(() => {
     if (!ready || !target) return
@@ -100,14 +141,11 @@ export function SplitJourneyPage({
     el?.scrollIntoView?.({ block: 'start' })
   }, [ready, target])
 
+  if (STAGING_PREVIEW_BUILD && previewKey) return <SplitSamplePreview example={previewKey} footer={footer} />
+
   return (
     <>
-      <div className="grid gap-1 pb-1.5">
-        <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">My Split</h1>
-        <p className="text-sm text-ink-500" data-testid="split-subtitle">
-          Where you are, where you’re heading, and how to get there.
-        </p>
-      </div>
+      <SplitHeader />
       {!ready ? (
         <HeroSkeleton />
       ) : (
@@ -128,9 +166,10 @@ export function SplitJourneyPage({
             </p>
           )}
           {inForce && <MemberPromise />}
+          <EarnMore cards={cards} paused={paused} livePoints={livePoints} inForce={inForce} />
           {connections && <ConnectionsSection data={connections} inForce={inForce} />}
+          {STAGING_PREVIEW_BUILD && !inForce && <SplitPreviewLink />}
           {levels && <LevelJourney levels={levels} />}
-          <NextSteps actions={actions} paused={paused} livePoints={livePoints} inForce={inForce} />
           <ChampionsAlongside />
           <SourcesSection livePoints={livePoints} inForce={inForce} />
           <div data-testid="split-journey-creators">
@@ -209,7 +248,7 @@ function JourneyHero({
   activeDays?: MyQualification['activeDays'] | null
 }) {
   const shown = useCountUp(balance)
-  const pct = goal.kind === 'none' ? 0 : goal.pct
+  const pct = goal.kind === 'none' || goal.kind === 'qualify-pending' ? 0 : goal.pct
   const sentence = goalSentence(goal)
   return (
     <section id="connection" aria-labelledby="split-journey-hero-title" className="relative grid scroll-mt-20 gap-3 overflow-hidden rounded-[22px] bg-brand-600 p-4 text-paper" data-testid="split-journey-hero">
@@ -218,15 +257,20 @@ function JourneyHero({
           <ProgressRing pct={pct} />
           <span className="absolute grid place-items-center text-center" aria-hidden="true">
             <span className="font-display text-xl font-extrabold leading-none tabular-nums" data-testid="split-ring-pct">
-              {goal.kind === 'none' ? '' : goal.kind === 'qualify' && goal.qualified ? <Check className="size-7" /> : `${pct}%`}
+              {goal.kind === 'none' || goal.kind === 'qualify-pending' ? '' : goal.kind === 'qualify' && goal.qualified ? <Check className="size-7" /> : `${pct}%`}
             </span>
           </span>
         </div>
         <div className="grid min-w-0 flex-1 gap-1">
-          <h2 id="split-journey-hero-title" className="text-caption font-bold uppercase tracking-[0.06em] opacity-85">
-            Connection Points
-          </h2>
-          <p className="break-words font-display text-display font-extrabold leading-none tabular-nums" data-testid="split-journey-balance" data-value={balance}>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 id="split-journey-hero-title" className="text-caption font-bold uppercase tracking-[0.06em] opacity-85">
+              Connection Points
+            </h2>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-white/15 px-2 py-px text-caption font-semibold" data-testid="split-journey-simulated-chip">
+              Simulated
+            </span>
+          </div>
+          <p className="break-words font-display text-display font-extrabold max-[359px]:text-title-lg leading-none tabular-nums" data-testid="split-journey-balance" data-value={balance}>
             {fmt(shown)}
           </p>
           {levels && (
@@ -255,6 +299,8 @@ function JourneyHero({
           <>
             <b className="font-semibold">{fmt(goal.remaining)} CP</b> to {goal.name}
           </>
+        ) : goal.kind === 'qualify-pending' ? (
+          <span data-testid="split-journey-goal-pending">{QUALIFICATION_GOAL_PENDING}.</span>
         ) : (
           'Every confirmed point adds up here. It never resets.'
         )}
@@ -263,6 +309,21 @@ function JourneyHero({
           {sentence}
         </span>
       </p>
+      {/* SP-PRODUCT-005 UI corrections: how far to the next goal, as a bar (the ring says the same; this reads at a glance). */}
+      {(goal.kind === 'qualify' || goal.kind === 'level') && (
+        <div
+          role="progressbar"
+          aria-label={goal.kind === 'qualify' ? 'Progress toward qualifying' : `Progress to ${goal.name}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={goal.pct}
+          aria-valuetext={sentence}
+          className="h-2 overflow-hidden rounded-full bg-white/20"
+          data-testid="split-journey-progress"
+        >
+          <div className="h-full rounded-full bg-current transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${goal.pct}%` }} />
+        </div>
+      )}
       {goal.kind === 'qualify' && goal.provisional && !goal.qualified && (
         <p className="m-0 text-caption opacity-85" data-testid="split-journey-provisional">
           The {fmt(goal.target)} threshold is provisional during the pilot.
@@ -279,6 +340,9 @@ function JourneyHero({
         </p>
       )}
       {paused && <PausedNote tone="dark" className="relative" />}
+      <p className="m-0 text-caption opacity-85" data-testid="split-simulated">
+        {SPLIT_SIMULATED_LINE}
+      </p>
     </section>
   )
 }
@@ -354,30 +418,50 @@ function LevelJourney({ levels }: { levels: JourneyLevels }) {
 // ---------------------------------------------------------------------------
 // How do I get there?
 
-function NextSteps({ actions, paused, livePoints, inForce = false }: { actions: NextAction[]; paused: boolean; livePoints: boolean; inForce?: boolean }) {
+/** The page's title and its central message. */
+function SplitHeader() {
+  return (
+    <div className="grid gap-1 pb-1.5">
+      <h1 className="font-display text-title-lg font-extrabold leading-[1.05] tracking-[-0.01em] text-ink-900">My Split</h1>
+      <p className="text-sm font-semibold text-ink-700" data-testid="split-subtitle">
+        {SPLIT_CENTRAL_MESSAGE}
+      </p>
+    </div>
+  )
+}
+
+const EARN_ICON: Record<EarnCardKey, typeof UserPlus> = { connect: UserPlus, engage: MessageCircleHeart, stay: Handshake, create: PenLine, invite: Megaphone }
+
+/**
+ * SP-PRODUCT-005 UI corrections: "Earn more points", what the member can do right now, as simple cards, each with one
+ * direct action. The primary card (Connect while the Clique is empty, else Engage) leads in the brand colour. Only what
+ * the engine in force awards (earnMoreCards); nothing while rewards are paused.
+ */
+function EarnMore({ cards, paused, livePoints, inForce = false }: { cards: EarnCard[]; paused: boolean; livePoints: boolean; inForce?: boolean }) {
   if (paused)
     return (
       <p className="rounded-[18px] border border-hairline bg-card p-3.5 text-sm text-ink-700" data-testid="split-next-paused">
         Earning is paused right now. Points you already have are never touched by a pause.
       </p>
     )
-  if (actions.length === 0) return null
-  const [first, ...rest] = actions
+  if (cards.length === 0) return null
   return (
-    <section aria-labelledby="split-next-title" className="grid gap-2.5 rounded-[18px] bg-sp-secondary-tint p-3.5" data-testid="split-next">
-      <h2 id="split-next-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
-        Your next steps
-      </h2>
-      <ActionLink action={first} primary />
-      {rest.length > 0 && (
-        <ul className="m-0 grid list-none gap-0 divide-y divide-hairline overflow-hidden rounded-[14px] bg-card p-0">
-          {rest.map((a) => (
-            <li key={a.key}>
-              <ActionLink action={a} />
-            </li>
-          ))}
-        </ul>
-      )}
+    <section aria-labelledby="split-earn-more-title" className="grid gap-2.5 rounded-[18px] bg-sp-secondary-tint p-3.5" data-testid="split-earn-more">
+      <div className="grid gap-0.5">
+        <h2 id="split-earn-more-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
+          Earn more points
+        </h2>
+        <p className="m-0 text-meta text-ink-700" data-testid="split-earn-more-lead">
+          What you can do right now.
+        </p>
+      </div>
+      <ul className="m-0 grid list-none gap-2 p-0">
+        {cards.map((c) => (
+          <li key={c.key}>
+            <EarnCardView card={c} />
+          </li>
+        ))}
+      </ul>
       {livePoints && (
         <p className="m-0 text-caption text-ink-600" data-testid="split-next-zero">
           {inForce
@@ -389,27 +473,79 @@ function NextSteps({ actions, paused, livePoints, inForce = false }: { actions: 
   )
 }
 
-function ActionLink({ action, primary = false }: { action: NextAction; primary?: boolean }) {
+function EarnCardView({ card }: { card: EarnCard }) {
+  const Icon = EARN_ICON[card.key]
+  const primary = card.primary
+  // Icon, title and figure on one line; the explanation and the action use the card's full width below, so a card
+  // stays short and readable at 320px.
   return (
     <Link
-      to={action.to}
+      to={card.to}
       className={clsx(
-        'flex min-h-12 items-center gap-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500',
-        primary ? 'rounded-[14px] bg-brand-600 px-3.5 py-3 text-paper hover:bg-brand-700' : 'px-3.5 py-2.5 hover:bg-ink-50',
+        'grid min-h-12 gap-1 rounded-[14px] px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500',
+        primary ? 'bg-brand-600 text-paper hover:bg-brand-700' : 'bg-card hover:bg-ink-50',
       )}
-      data-testid="split-next-action"
-      data-action={action.key}
+      data-testid="split-earn-card"
+      data-card={card.key}
       data-primary={primary ? 'true' : undefined}
     >
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className={clsx('text-body font-semibold', primary ? 'text-paper' : 'text-ink-900')}>{action.title}</span>
-        <span className={clsx('text-meta', primary ? 'text-paper opacity-90' : 'text-ink-600')}>{action.detail}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className={clsx('grid size-8 shrink-0 place-items-center rounded-full', primary ? 'bg-white/15' : 'bg-brand-50 text-brand-700')} aria-hidden="true">
+          <Icon className="size-4" />
+        </span>
+        <span className={clsx('text-body font-semibold', primary ? 'text-paper' : 'text-ink-900')} data-testid="split-earn-title">
+          {card.title}
+        </span>
+        {card.value && (
+          <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-bold tabular-nums', primary ? 'bg-white/15 text-paper' : 'bg-brand-50 text-brand-700')} data-testid="split-earn-value">
+            {card.value}
+          </span>
+        )}
       </span>
-      {action.value && (
-        <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-bold tabular-nums', primary ? 'bg-white/15 text-paper' : 'bg-brand-50 text-brand-700')}>{action.value}</span>
-      )}
-      <ChevronRight className={clsx('size-4 shrink-0', primary ? 'text-paper' : 'text-ink-400')} aria-hidden="true" />
+      <span className={clsx('text-meta', primary ? 'text-paper opacity-90' : 'text-ink-600')} data-testid="split-earn-detail">
+        {card.detail}
+      </span>
+      <span className={clsx('inline-flex items-center gap-0.5 text-meta font-semibold', primary ? 'text-paper' : 'text-brand-700')} data-testid="split-earn-action">
+        {card.action}
+        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+      </span>
     </Link>
+  )
+}
+
+/**
+ * SP-PRODUCT-005 (Staging build only): the revised My Split from one of the three sample examples, under the
+ * persistent preview banner. The same parts as the live page (hero, promise, Earn more points, Your Clique, the
+ * rules), drawn as the revised engine would draw them; the reaction split is left out while it is pending.
+ */
+function SplitSamplePreview({ example, footer }: { example: SplitExampleKey; footer: ReactNode }) {
+  if (!STAGING_PREVIEW_BUILD) return null
+  const x = splitExample(example)
+  const goal = journeyGoal({ p: null, balance: x.balance, counted: x.balance, livePoints: true, consolidated: false, levels: null, qualification: x.qualification })
+  const rows = x.connections.relationships
+  const cards = earnMoreCards({
+    engine: 'revised',
+    paused: false,
+    cliqueSize: rows.length,
+    revised: { ...revisedValues(x.connections), next: closestNext(rows) },
+  })
+  return (
+    <>
+      <SplitHeader />
+      <div className="grid gap-3" data-testid="split-journey" data-live-points="preview" data-revised="preview" data-example={example}>
+        <SplitPreviewBanner current={example} />
+        <JourneyHero goal={goal} balance={x.balance} levels={null} today={x.today} pending={0} paused={false} activeDays={x.qualification.activeDays} />
+        <MemberPromise />
+        <EarnMore cards={cards} paused={false} livePoints inForce />
+        <ConnectionsSection data={x.connections} inForce />
+        <div className="divide-y divide-hairline overflow-hidden rounded-[18px] border border-hairline bg-card" data-testid="split-journey-more">
+          <Fold id="how-points-work" title="How points work" testId="split-journey-how">
+            <RevisedRules data={x.connections} reactions={false} />
+          </Fold>
+        </div>
+        {footer}
+      </div>
+    </>
   )
 }
 
@@ -534,7 +670,7 @@ function ConnectionsSection({ data, inForce }: { data: MyConnections; inForce: b
     >
       <div className="grid gap-0.5">
         <h2 id="split-connections-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
-          Your connections
+          Your Clique
         </h2>
         <p className="m-0 text-meta text-ink-600" data-testid="split-connections-sub">
           {inForce ? 'The deeper your connection with a creator, the more each qualified engagement earns.' : 'Connection multipliers aren’t in effect yet.'}
@@ -548,7 +684,7 @@ function ConnectionsSection({ data, inForce }: { data: MyConnections; inForce: b
       ) : (
         <ul className="m-0 grid list-none gap-0 divide-y divide-hairline p-0" data-testid="split-connections-list">
           {shown.map((r) => (
-            <ConnectionRow key={r.creatorId} r={r} tier={tierName(r.tier, data.tiers)} inForce={inForce} />
+            <ConnectionRow key={r.creatorId} r={r} tier={tierName(r.tier, data.tiers)} inForce={inForce} activeDayMinimum={data.activeDayMinimum} />
           ))}
         </ul>
       )}
@@ -567,23 +703,23 @@ function ConnectionsSection({ data, inForce }: { data: MyConnections; inForce: b
   )
 }
 
-function ConnectionRow({ r, tier, inForce }: { r: MyConnection; tier: string; inForce: boolean }) {
-  const need = Math.max(0, r.period.daysNeeded)
+function ConnectionRow({ r, tier, inForce, activeDayMinimum }: { r: MyConnection; tier: string; inForce: boolean; activeDayMinimum: number }) {
+  // app_my_connections' days_needed is the days still needed this period (20270130000000: the minimum less the days
+  // so far), so the period's total is the active-day minimum.
   const have = Math.max(0, r.period.activeDays)
-  const met = need > 0 && have >= need
-  const initial = (r.name.trim()[0] ?? '?').toUpperCase()
+  const need = Math.max(0, activeDayMinimum > 0 ? activeDayMinimum : have + r.period.daysNeeded)
+  const met = need > 0 && (have >= need || (r.period.daysNeeded === 0 && have > 0))
   const tierLine = `${tier} · ${months(r.activeMonths)}`
+  const to = profilePath({ username: r.username })
   return (
     <li className="grid gap-1.5 py-2.5 first:pt-0 last:pb-0" data-testid="split-connection" data-creator={r.creatorId} data-tier={r.tier}>
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 font-display text-sm font-extrabold text-brand-700" aria-hidden="true">
-          {initial}
-        </span>
+        <PictureAvatar id={r.creatorId} name={r.name} size={40} />
         <span className="grid min-w-0 flex-1">
           <span className="truncate text-body font-semibold text-ink-900" data-testid="split-connection-name">
             {r.name}
           </span>
-          <span className="truncate text-meta text-ink-600" data-testid="split-connection-tier">
+          <span className="text-meta text-ink-600" data-testid="split-connection-tier">
             {tierLine}
           </span>
         </span>
@@ -619,17 +755,22 @@ function ConnectionRow({ r, tier, inForce }: { r: MyConnection; tier: string; in
           </span>
         </div>
       )}
-      {r.next ? (
-        <p className="m-0 text-caption text-ink-600" data-testid="split-connection-next">
-          {r.next.monthsToNext > 0
-            ? `${fmt(r.next.monthsToNext)} more ${r.next.monthsToNext === 1 ? 'active month' : 'active months'} to reach ${inForce ? fmtMultiplier(r.next.multiplier) : r.next.name}.`
-            : `${r.next.name} is next.`}
+      {/* The next achievable milestone, and the way to their posts. */}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="m-0 min-w-0 text-caption font-semibold text-ink-700" data-testid="split-connection-next">
+          {cliqueMilestone(r.next, inForce)}
         </p>
-      ) : (
-        <p className="m-0 text-caption text-ink-600" data-testid="split-connection-next">
-          You’ve reached the deepest connection.
-        </p>
-      )}
+        {to && (
+          <Link
+            to={to}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full text-meta font-semibold text-brand-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+            data-testid="split-connection-go"
+          >
+            See {firstOf(r.name)}’s posts
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
     </li>
   )
 }
@@ -640,7 +781,7 @@ function tierName(tier: number, tiers: MyConnections['tiers']): string {
 }
 
 /** With the revised engine in force: the rules in brief, from the server's own figures. */
-function RevisedRules({ data }: { data: MyConnections }) {
+function RevisedRules({ data, reactions = true }: { data: MyConnections; reactions?: boolean }) {
   const v = revisedValues(data)
   const top = v.tiers[v.tiers.length - 1]
   return (
@@ -654,7 +795,7 @@ function RevisedRules({ data }: { data: MyConnections }) {
       <li>
         A month is active when you engage with that creator’s posts on at least {fmt(v.activeDays)} different days in {fmt(v.periodDays)} days. Quiet months pause your progress and never take it away.
       </li>
-      <li>A reaction shares the creator side 50/50 between the reaction’s creator and the original creator.</li>
+      {reactions && <li>A reaction shares the creator side 50/50 between the reaction’s creator and the original creator.</li>}
       <li>A friend you invite earns you {LIVE_REFERRAL_POINTS} CP once, when they qualify.</li>
       <li>Likes, saves, reposts, comments, scrolling, autoplay, previews and repeat engagement with the same post earn nothing.</li>
       <li>Points are part of the pilot: they have no cash value and can’t be redeemed.</li>

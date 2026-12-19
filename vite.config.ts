@@ -7,6 +7,8 @@ import { indexingFlags, robotsTxt, sitemapXml } from './scripts/indexing.mjs'
 import { POLICY_REVIEW_DIR, POLICY_REVIEW_MODULE, policyReviewBuild } from './scripts/policy-review.mjs'
 // @ts-expect-error: plain ES module helpers shared with the build scripts
 import { loadProjectRefs } from './scripts/supabase-projects.mjs'
+// @ts-expect-error: plain ES module helper shared with the build scripts
+import { stagingPreviewBuild } from './scripts/staging-preview.mjs'
 
 /** Browser variables the public site build must never contain. */
 const SITE_EXCLUDED_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
@@ -46,6 +48,8 @@ function publicSiteBuild(): Plugin[] {
           __CREVANT_ALLOW_INDEXING__: JSON.stringify(flags.allowIndexing),
           __CREVANT_MEMBER_APP_BUILD__: JSON.stringify(memberApp),
           __CREVANT_POLICY_REVIEW__: JSON.stringify(policyReview),
+          // SP-PRODUCT-005: the Staging-only My Split sample preview (scripts/staging-preview.mjs); false in Production.
+          __CREVANT_STAGING_PREVIEW__: JSON.stringify(stagingPreviewBuild(process.env, site ? 'site' : 'app')),
         },
       }
     },

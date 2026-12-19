@@ -6,13 +6,17 @@ import type { LoyaltyAccount } from './connection'
  * SP-PRODUCT-005 005D (split_journey): the plain logic behind the redesigned My Split. Pure functions over what the
  * server already returned, so each answer is testable on its own:
  *   - Where am I?            journeyBalance, journeyLevels
- *   - Where am I going?      journeyGoal (qualification at the server's target, the provisional 2,500 otherwise)
+ *   - Where am I going?      journeyGoal (qualification at the server's target; no numeric goal when it sends none)
  *   - How do I get there?    nextActions (only what the rules in force would really award)
  * Nothing converts points to money; no value per point.
  */
 
-/** 005I: the qualification threshold is retained at 2,500 CP provisionally; the server's own target wins when it sends one. */
-export const PROVISIONAL_QUALIFICATION_TARGET = 2500
+/**
+ * The qualification threshold always comes from the server (app_my_qualification, else the progress row's
+ * qualification_target). The founder has still to choose it (500 or 2,500), so the client never supplies a number of
+ * its own: with none from the server My Split shows no numeric goal (`qualify-pending`).
+ */
+export const QUALIFICATION_GOAL_PENDING = 'Your goal will appear here'
 /** 005I: the loyalty progression per qualified view as a relationship deepens (replaces the weekly boosts). */
 export const LIVE_PROGRESSION = [4, 6, 8, 10, 15] as const
 /** 005I: a qualified referral earns 10 CP once (no milestones). */
@@ -66,12 +70,14 @@ export function journeyLevels(levels: ConnectionLevel[] | null | undefined, bala
 export type JourneyGoal =
   | { kind: 'qualify'; value: number; target: number; remaining: number; pct: number; qualified: boolean; provisional: boolean }
   | { kind: 'level'; value: number; target: number; remaining: number; pct: number; name: string }
+  /** Qualification applies, but the server sent no threshold: no number is invented, and no progress is drawn. */
+  | { kind: 'qualify-pending'; value: number }
   | { kind: 'none'; value: number }
 
 /**
- * What the ring measures. Qualification while it applies: under the live Connection Points rules (005I, the 2,500
- * retained provisionally) or under today's one-currency economy before the consolidation retired supporter
- * qualification. Otherwise the next membership level, else nothing (the balance alone).
+ * What the ring measures. Qualification while it applies: under the live Connection Points rules (005I, at the
+ * server's threshold) or under today's one-currency economy before the consolidation retired supporter
+ * qualification; with no threshold from the server, a pending goal without a number. Otherwise the next membership level, else nothing (the balance alone).
  */
 export function journeyGoal(opts: {
   p: ConnectionProgress | null
@@ -83,7 +89,7 @@ export function journeyGoal(opts: {
   levels: JourneyLevels | null
   /**
    * SP-PRODUCT-005I revised: the server's own qualification progress (app_my_qualification), used while live_points is
-   * on. Progress only: its threshold (500 CP provisionally under the revised engine), the points counted toward it and
+   * on. Progress only: its threshold (the server's, provisional; the client never supplies one), the points counted toward it and
    * whether it is provisional. Never a value.
    */
   qualification?: MyQualification | null
@@ -97,8 +103,8 @@ export function journeyGoal(opts: {
     return { kind: 'qualify', value: q.points, target: q.threshold, remaining: reached ? 0 : Math.max(0, q.remaining), pct, qualified: reached, provisional: q.provisional }
   }
   if (qualifies) {
-    const serverTarget = p && p.qualificationTarget > 0 ? p.qualificationTarget : null
-    const target = serverTarget ?? PROVISIONAL_QUALIFICATION_TARGET
+    const target = p && p.qualificationTarget > 0 ? p.qualificationTarget : null
+    if (target === null) return { kind: 'qualify-pending', value: counted }
     const qualified = p?.qualified === true || p?.meetsQualificationTarget === true || counted >= target
     const pct = qualified ? 100 : Math.max(0, Math.min(99, Math.floor((counted / target) * 100)))
     return { kind: 'qualify', value: counted, target, remaining: qualified ? 0 : Math.max(0, target - counted), pct, qualified, provisional: livePoints }
@@ -114,6 +120,7 @@ export function goalSentence(goal: JourneyGoal): string {
     return `${fmt(goal.value)} of ${fmt(goal.target)} Connection Points toward qualifying, ${goal.pct}%. ${fmt(goal.remaining)} to go.`
   }
   if (goal.kind === 'level') return `${fmt(goal.value)} Connection Points. ${fmt(goal.remaining)} to ${goal.name}, ${goal.pct}% of the way.`
+  if (goal.kind === 'qualify-pending') return `${fmt(goal.value)} Connection Points. ${QUALIFICATION_GOAL_PENDING}.`
   return `${fmt(goal.value)} Connection Points.`
 }
 
@@ -282,3 +289,163 @@ export function sourceLabel(key: string, label: string | null, o?: SourceLabelOp
 
 /** The side labels for the engine in force. */
 export const sideLabels = (o?: SourceLabelOptions): Record<PointsSourceSide, string> => (o?.inForce && o.livePoints ? REVISED_SIDE_LABELS : SIDE_LABELS)
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-005 UI corrections (founder review, Dec 19): "Earn more points", the simple actionable cards on My Split.
+// Central message: the stronger your connections, the more you earn. Each card answers "what can I do right now?" with
+// one direct action, and every figure is the engine in force:
+//   revised   the revised engine is in force (live_points on, app_my_connections.in_force): base CP per qualified
+//             engagement times the relationship multiplier, multipliers by active months, creators earn the same,
+//             10 CP once per qualified referral.
+//   live      live_points on, the revised engine not in force (005I): 4, 6, 8, 10 and 15 CP by active weeks; creators
+//             earn on qualified views of their new posts; 10 CP once per qualified referral. No multipliers.
+//   today     live_points off with Clique loyalty: base points per qualified view of a new Clique post, the weekly Boost
+//             and Boost Plus where in force, referral per the schedule. Creators earn nothing: no Create card.
+//   legacy    the earlier per-action schedule: what it lists, and the referral award.
+// Nothing here converts points to money.
+
+export type EarnEngine = 'revised' | 'live' | 'today' | 'legacy'
+export type EarnCardKey = 'connect' | 'engage' | 'stay' | 'create' | 'invite'
+export type EarnCard = {
+  key: EarnCardKey
+  title: string
+  detail: string
+  /** The figure on the card ("+1 CP", "up to 3.75x"); null for none. */
+  value: string | null
+  /** The direct action's label and where it goes. */
+  action: string
+  to: string
+  /** The one card to do first (Connect while the Clique is empty, Engage otherwise). */
+  primary: boolean
+}
+
+export type EarnInputs = {
+  engine: EarnEngine
+  paused: boolean
+  /** Creators in the member's Clique when known; null when not. */
+  cliqueSize: number | null
+  /** revised: base CP, tiers (start months and multipliers), the active month rule. */
+  revised?: { basePoints: number; tiers: ReadonlyArray<{ name: string; startMonths: number; multiplier: number }>; activeDays: number; periodDays: number; next: { name: string; monthsToNext: number; multiplier: number } | null } | null
+  /** today: the base, the weekly bonuses (null when off) and the referral award. */
+  today?: { base: number; boost: number | null; boostPlus: number | null; referral: number } | null
+  /** today: the closest Boost this week, when the server says how far ("Boost with Ana Ruiz", "2 more of their new posts this week."). */
+  boostNear?: { title: string; detail: string } | null
+  /** legacy: the schedule (what earns, and the referral award). */
+  schedule?: PointsScheduleItem[] | null
+}
+
+const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name
+const listAnd = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? ''))
+
+/** The Earn more points cards for the engine in force; none while rewards are paused. */
+export function earnMoreCards(i: EarnInputs): EarnCard[] {
+  if (i.paused) return []
+  const empty = i.cliqueSize === 0
+  const connect: EarnCard = {
+    key: 'connect',
+    title: 'Connect',
+    detail: 'Add creators to your Clique. Their new posts are the ones that earn.',
+    value: null,
+    action: 'Build your Clique',
+    to: '/app/clique',
+    primary: empty,
+  }
+  const cards: EarnCard[] = [connect]
+  if (i.engine === 'revised' && i.revised) {
+    const r = i.revised
+    const top = r.tiers[r.tiers.length - 1]
+    cards.push({
+      key: 'engage',
+      title: 'Engage',
+      detail: `Earn ${fmt(r.basePoints)} CP for each qualified engagement with a new post from your Clique, multiplied by your connection with that creator.`,
+      value: `+${fmt(r.basePoints)} CP`,
+      action: 'See new posts',
+      to: '/app',
+      primary: !empty,
+    })
+    const near = r.next && r.next.monthsToNext > 0 ? ` Next: ${r.next.name} reaches ${mult(r.next.multiplier)} in ${fmt(r.next.monthsToNext)} more active ${r.next.monthsToNext === 1 ? 'month' : 'months'}.` : ''
+    cards.push({
+      key: 'stay',
+      title: 'Stay connected',
+      detail: `Grow your multiplier through active months: ${listAnd(r.tiers.map((t) => mult(t.multiplier)))}. A month is active when you engage on ${fmt(r.activeDays)} different days in ${fmt(r.periodDays)}.${near}`,
+      value: top ? `up to ${mult(top.multiplier)}` : null,
+      action: 'See your Clique',
+      to: '#connections',
+      primary: false,
+    })
+    cards.push({
+      key: 'create',
+      title: 'Create',
+      detail: `Earn when others meaningfully engage with your content: ${fmt(r.basePoints)} CP for each qualified engagement, with the same multiplier.`,
+      value: null,
+      action: 'Share something new',
+      to: '/app/new',
+      primary: false,
+    })
+    cards.push({ key: 'invite', title: 'Invite', detail: `Earn ${fmt(LIVE_REFERRAL_POINTS)} CP per qualified referral, once, when your friend qualifies.`, value: `+${fmt(LIVE_REFERRAL_POINTS)} CP`, action: 'Invite a friend', to: '#referrals', primary: false })
+  } else if (i.engine === 'live') {
+    cards.push({
+      key: 'engage',
+      title: 'Engage',
+      detail: `Each qualified view of a new post from your Clique earns ${LIVE_PROGRESSION[0]} CP.`,
+      value: `+${LIVE_PROGRESSION[0]} CP`,
+      action: 'See new posts',
+      to: '/app',
+      primary: !empty,
+    })
+    cards.push({
+      key: 'stay',
+      title: 'Stay connected',
+      detail: `Keep coming back week after week and each qualified view rises to ${listAnd(LIVE_PROGRESSION.slice(1).map(String))} CP.`,
+      value: `up to ${LIVE_PROGRESSION[LIVE_PROGRESSION.length - 1]} CP`,
+      action: 'See your Clique',
+      to: '/app/clique',
+      primary: false,
+    })
+    cards.push({ key: 'create', title: 'Create', detail: 'You earn creator points when members give your new posts qualified views.', value: null, action: 'Share something new', to: '/app/new', primary: false })
+    cards.push({ key: 'invite', title: 'Invite', detail: `Earn ${fmt(LIVE_REFERRAL_POINTS)} CP per qualified referral, once, when your friend qualifies.`, value: `+${fmt(LIVE_REFERRAL_POINTS)} CP`, action: 'Invite a friend', to: '#referrals', primary: false })
+  } else if (i.engine === 'today' && i.today) {
+    const t = i.today
+    cards.push({
+      key: 'engage',
+      title: 'Engage',
+      detail: `${fmt(t.base)} CP for each new post from your Clique you give a qualified view.`,
+      value: `+${fmt(t.base)} CP`,
+      action: 'See new posts',
+      to: '/app',
+      primary: !empty,
+    })
+    if (t.boost !== null || t.boostPlus !== null)
+      cards.push({
+        key: 'stay',
+        title: 'Stay connected',
+        detail: i.boostNear
+          ? `${i.boostNear.title}: ${i.boostNear.detail}`
+          : `Keep up with a creator each week for a Boost${t.boost !== null ? ` (+${fmt(t.boost)} CP)` : ''}${t.boostPlus !== null ? `, then Boost Plus (+${fmt(t.boostPlus)} CP)` : ''}.`,
+        value: t.boost !== null ? `+${fmt(t.boost)} CP` : null,
+        action: 'See your Clique',
+        to: '/app/clique',
+        primary: false,
+      })
+    if (t.referral > 0)
+      cards.push({ key: 'invite', title: 'Invite', detail: `Earn ${fmt(t.referral)} CP per qualified referral.`, value: `+${fmt(t.referral)} CP`, action: 'Invite a friend', to: '#referrals', primary: false })
+  } else {
+    const earning = (i.schedule ?? []).filter((x) => x.general > 0 && x.action !== 'qualified_referral' && x.action !== 'qualified_referral_recognition' && x.action !== 'own_audience_referral')
+    if (earning.length > 0)
+      cards.push({ key: 'engage', title: 'Engage', detail: earning.slice(0, 3).map((x) => `${x.label} +${fmt(x.general)}`).join(' · '), value: null, action: 'See how', to: '/app/boost', primary: !empty })
+    const referral = i.schedule?.find((x) => x.action === 'qualified_referral')?.general ?? null
+    if (referral !== null && referral > 0)
+      cards.push({ key: 'invite', title: 'Invite', detail: `Earn ${fmt(referral)} CP per qualified referral.`, value: `+${fmt(referral)} CP`, action: 'Invite a friend', to: '#referrals', primary: false })
+  }
+  if (!cards.some((c) => c.primary)) cards[0].primary = true
+  return cards
+}
+
+/** "Next: 1.5x in 1 more active month" for a relationship; the deepest when there is no next tier. */
+export function cliqueMilestone(next: { name: string; multiplier: number; monthsToNext: number } | null, inForce: boolean): string {
+  if (!next) return 'You’ve reached the deepest connection.'
+  if (next.monthsToNext <= 0) return `${next.name} is next.`
+  return `${fmt(next.monthsToNext)} more ${next.monthsToNext === 1 ? 'active month' : 'active months'} to reach ${inForce ? mult(next.multiplier) : next.name}.`
+}
+
+export { firstOf }

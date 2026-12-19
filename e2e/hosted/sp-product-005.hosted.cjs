@@ -44,6 +44,19 @@
  *     you delete a post" on the creator's privacy settings (never changed here), and a reaction card's original-state
  *     label if Home shows one. Off: neither shows.
  *
+ * SP-PRODUCT-005 UI corrections (founder review, Dec 19), on the run's existing accounts and content only (no review
+ * data, no further secret). The UI screens (UI_SCREENS) are taken at four phone widths, 320, 360, 390 and 430 px, in
+ * light and dark: the full plan at 360 and 390 as before, and the UI screens alone at 320 and 430 (UI_WIDTHS; 320 signs
+ * in as the 360 account, 430 as the 390 one). Checked at every width: no horizontal overflow; on a reaction card, the
+ * REACTION identifier and the 50/50 indicator never overlap and the name is not squeezed out; a video reaction's media
+ * ends above the bottom navigation, and before playback its floating window is locked (no move handle) and inside the
+ * video. My Split: the Earn more points section (my-split-earn; split_journey), and the Staging-only "Preview with
+ * sample data" for each of the three examples (my-split-preview-new, -progressing, -established; split_journey; shown
+ * only while the revised engine is not in force, its banner always on screen). Populated My Split states and a video
+ * reaction's playback and handle drag cannot be reproduced by the run's accounts (the seed writes no video): they are
+ * proven by the vitest fixtures and the local fixture recording, never by a hosted recording (this run records
+ * screenshots only).
+ *
  * Not covered by this run, reported as SKIP rows with the reason, not failures: a reaction's video picture in picture
  * (the seed writes no video; it is captured if Home shows a video reaction), the reaction card while the seed
  * could make no reaction (reactions off), a reaction card's original-state label (the seed deletes no original), the
@@ -85,6 +98,12 @@ const WIDTHS = {
   360: { viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   390: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 }
+// SP-PRODUCT-005 UI corrections: the further phone widths at which only the UI screens are taken.
+const UI_WIDTHS = {
+  320: { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  430: { viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+}
+const ALL_WIDTHS = { ...WIDTHS, ...UI_WIDTHS }
 const THEMES = ['light', 'dark']
 // The SP-PRODUCT-005 switches, recorded as the app reads them; never changed.
 const SP005_SWITCHES = ['reaction_identity', 'profile_reactions', 'activity_feed', 'split_journey', 'guide_v2', 'community_champions',
@@ -104,6 +123,10 @@ const SCREENS = {
   'my-split': { switch: 'split_journey', shows: 'My Split' },
   'my-split-qualification': { switch: 'live_points', also: ['split_journey'], shows: 'My Split revised: qualification progress (app_my_qualification)' },
   'my-split-connections': { switch: 'live_points', also: ['split_journey'], shows: 'My Split revised: Your connections, relationships and multipliers (app_my_connections)' },
+  'my-split-earn': { switch: 'split_journey', shows: 'My Split: Earn more points (Connect, Engage, Stay connected, Create, Invite)' },
+  'my-split-preview-new': { switch: 'split_journey', shows: 'My Split, Staging-only preview with sample data: a new member' },
+  'my-split-preview-progressing': { switch: 'split_journey', shows: 'My Split, Staging-only preview with sample data: a progressing member' },
+  'my-split-preview-established': { switch: 'split_journey', shows: 'My Split, Staging-only preview with sample data: an established member' },
   guide: { switch: 'guide_v2', shows: 'the guide (after) or Help and getting started (before)' },
   champions: { switch: 'champions_periods', shows: 'Community Champions, the leaderboard (Overall)' },
   'champions-creators': { switch: 'champions_periods', shows: 'Community Champions: Top Creators, or its empty state' },
@@ -114,8 +137,15 @@ const SCREENS = {
 const shotName = (area, w, theme, label) => `${area}-${w}-${theme}-${label}.png`
 // A screen is "after" only while its switch and every switch it also names are on.
 const screenOn = (area, sw) => [SCREENS[area].switch, ...(SCREENS[area].also || [])].every((k) => sw[k] === true)
-// Every screenshot the plan holds: each screen at each width and theme (those a run cannot show are SKIP rows).
-const PLANNED_SCREENSHOTS = Object.keys(WIDTHS).length * THEMES.length * Object.keys(SCREENS).length
+// The SP-PRODUCT-005 UI corrections screens: taken at every width in ALL_WIDTHS (the others at WIDTHS only).
+const UI_SCREENS = ['reaction-card', 'reaction-pip', 'my-split', 'my-split-earn', 'my-split-connections', 'my-split-preview-new',
+  'my-split-preview-progressing', 'my-split-preview-established']
+// The Staging-only sample preview's banner (src/app/splitPreview.tsx PREVIEW_BANNER).
+const PREVIEW_BANNER = 'Preview with sample data. Not your points. Simulated, no cash value.'
+// Every screenshot the plan holds: each screen at each width and theme, and the UI screens at the further widths (those
+// a run cannot show are SKIP rows).
+const PLANNED_SCREENSHOTS = Object.keys(WIDTHS).length * THEMES.length * Object.keys(SCREENS).length +
+  Object.keys(UI_WIDTHS).length * THEMES.length * UI_SCREENS.length
 // The leaderboard categories, in the order the app offers them (src/app/champions.tsx CATEGORIES).
 const CHAMPIONS_CATEGORIES = { overall: 'Overall', creators: 'Top Creators', supporters: 'Top Supporters' }
 // The creator's permanence setting and its notice version (src/app/reactionPermanence.tsx).
@@ -131,8 +161,11 @@ const LIVE_ONLY_TEXT = [/\b50\s*\/\s*50\b/, /\b50\s*[-\u2013]\s*50\b/, /\bfifty[
 const LIVE_ONLY_TESTIDS = ['reaction-split-badge', 'reaction-split-explanation', 'reaction-points-note']
 
 if (process.argv.includes('--list')) {
-  const files = Object.keys(WIDTHS).flatMap((w) => THEMES.flatMap((t) => Object.keys(SCREENS).map((a) => shotName(a, w, t, '{before|after}'))))
-  console.log(JSON.stringify({ widths: WIDTHS, themes: THEMES, switches: SP005_SWITCHES, screens: SCREENS, planned: PLANNED_SCREENSHOTS, files }, null, 2))
+  const files = [
+    ...Object.keys(WIDTHS).flatMap((w) => THEMES.flatMap((t) => Object.keys(SCREENS).map((a) => shotName(a, w, t, '{before|after}')))),
+    ...Object.keys(UI_WIDTHS).flatMap((w) => THEMES.flatMap((t) => UI_SCREENS.map((a) => shotName(a, w, t, '{before|after}')))),
+  ]
+  console.log(JSON.stringify({ widths: WIDTHS, uiWidths: UI_WIDTHS, themes: THEMES, switches: SP005_SWITCHES, screens: SCREENS, uiScreens: UI_SCREENS, planned: PLANNED_SCREENSHOTS, files }, null, 2))
   process.exit(0)
 }
 const { chromium } = require('playwright')
@@ -165,6 +198,9 @@ fs.mkdirSync(SHOT_DIR, { recursive: true })
 
 // The seeded established members (scripts/db/staging-acceptance-ux13-accounts.sql), one per width.
 const ACCOUNT = { 360: 'acceptance-ux13-established-mobile@staging-acceptance.invalid', 390: 'acceptance-ux13-established-desktop@staging-acceptance.invalid' }
+// The further UI widths reuse those accounts (no new account or secret).
+ACCOUNT[320] = ACCOUNT[360]
+ACCOUNT[430] = ACCOUNT[390]
 const REACTOR = { name: 'Acceptance Maya', username: 'acceptance_ux13_maya' }
 // The app's own theme choice (src/app/theme.ts): kept on the device; dark applies only while design_v2 is on.
 const THEME_KEY = 'splitpost.theme'
@@ -188,7 +224,7 @@ function record(row, viewport, outcome, detail) {
 // ---------------------------------------------------------------------------
 // The bypass, to the approved host only.
 async function guardedContext(browser, w, theme) {
-  const ctx = await browser.newContext({ ...WIDTHS[w], colorScheme: theme, serviceWorkers: 'block', locale: 'en-CA' })
+  const ctx = await browser.newContext({ ...ALL_WIDTHS[w], colorScheme: theme, serviceWorkers: 'block', locale: 'en-CA' })
   // The member's own theme choice, as Settings, Appearance keeps it on the device (only colours change).
   await ctx.addInitScript(([k, v]) => {
     try {
@@ -342,9 +378,29 @@ async function screenChecks(page, w, sw, errors, screen, notes) {
   return ok
 }
 
+// SP-PRODUCT-005 UI corrections: what holds at every width (320 to 430), on the UI screens.
+async function uiChecks(page, w, notes, problems) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  if (Number(w) !== 360) notes.push(`horizontal overflow ${overflow}px`)
+  if (overflow > 1) problems.push(`horizontal overflow ${overflow}px at ${w}px`)
+}
+// The reaction card's header: REACTION and the 50/50 indicator apart, the name not squeezed out (read from the page).
+async function reactionHeader(post) {
+  return post.evaluate((el) => {
+    const r = (s) => el.querySelector(s)?.getBoundingClientRect() || null
+    const badge = r('[data-testid="reaction-badge"]')
+    const chip = r('[data-testid="reaction-split-badge"]')
+    const name = r('[data-testid="reaction-split-reaction"] [data-testid="reaction-name"]')
+    const overlap = badge && chip ? !(badge.right <= chip.left || chip.right <= badge.left || badge.bottom <= chip.top || chip.bottom <= badge.top) : false
+    return { badge: !!badge, chip: !!chip, overlap, chipRight: badge && chip ? chip.left >= badge.right : null, nameWidth: name ? Math.round(name.width) : null }
+  })
+}
+
 // ---------------------------------------------------------------------------
 async function run(browser, w, theme) {
   const vp = `${w}-${theme}`
+  // At the further UI widths only the UI screens are taken.
+  const uiOnly = !(w in WIDTHS)
   const ctx = await guardedContext(browser, w, theme)
   const page = await ctx.newPage()
   page.setDefaultTimeout(TIMEOUT)
@@ -369,6 +425,7 @@ async function run(browser, w, theme) {
     // One screen: open it, look, check, capture. prepare returns a skip reason, or nothing once the screen is ready;
     // what it finds wrong it adds to problems (the screen is still captured, and its row fails).
     const screen = async (area, open, prepare) => {
+      if (uiOnly && !UI_SCREENS.includes(area)) return
       const label = screenOn(area, sw) ? 'after' : 'before'
       const file = shotName(area, w, theme, label)
       const notes = [[SCREENS[area].switch, ...(SCREENS[area].also || [])].map((k) => `${k} ${sw[k] ? 'on' : 'off'}`).join(', ')]
@@ -378,6 +435,7 @@ async function run(browser, w, theme) {
       try {
         if (open) await open()
         const skip = prepare ? await prepare(notes, problems) : null
+        if (!skip && UI_SCREENS.includes(area)) await uiChecks(page, w, notes, problems)
         if (skip) {
           record(area, vp, 'skip', [...notes, skip].join('; '))
           return
@@ -408,20 +466,45 @@ async function run(browser, w, theme) {
       await page.evaluate(() => window.scrollTo(0, 0))
       return null
     })
-    await screen('reaction-card', openHome, async (notes) => {
+    await screen('reaction-card', openHome, async (notes, problems) => {
       const post = reactionPost.filter({ hasText: REACTOR.name }).first()
       if (!(await visible(post, TIMEOUT / 2))) return 'not covered: no reaction post on Home to show (reactions off, so the seed could make none)'
       await toTop(post)
       const split = await post.getByTestId('reaction-split-card').count()
       const embed = await post.getByTestId('reaction-embed').count()
       notes.push(`split card ${split > 0}, embedded original ${embed > 0}`)
+      if (split) {
+        const hd = await reactionHeader(post)
+        notes.push(`header: REACTION ${hd.badge}, 50/50 ${hd.chip}${hd.chip ? `, apart ${!hd.overlap}, 50/50 to the right ${hd.chipRight}` : ''}, name width ${hd.nameWidth}px`)
+        if (hd.overlap) problems.push('the REACTION identifier and the 50/50 indicator overlap')
+        if (hd.chip && hd.chipRight === false) problems.push('the 50/50 indicator is not to the right of the REACTION identifier')
+        if (hd.nameWidth !== null && hd.nameWidth < 24) problems.push(`the reaction creator's name is squeezed to ${hd.nameWidth}px`)
+      }
       return null
     })
-    await screen('reaction-pip', openHome, async (notes) => {
+    await screen('reaction-pip', openHome, async (notes, problems) => {
       const immersive = page.locator('[data-testid="home-feed"] [data-testid="reaction-immersive"]').first()
-      if (!(await visible(immersive, TIMEOUT / 4))) return 'not covered: no video reaction on Home (the seed writes no video); the picture in picture is on the founder\'s own checklist'
+      if (!(await visible(immersive, TIMEOUT / 4))) return 'not covered: no video reaction on Home (the seed writes no video); the picture in picture (locked before playback, scrolling over it, the handle drag, the bounds) is proven by the vitest tests and the local fixture recording, and is on the founder\'s own checklist'
       await toTop(immersive)
       notes.push(`layout ${await immersive.getAttribute('data-layout')}`)
+      // SP-PRODUCT-005 UI corrections: the media ends above the bottom navigation; before playback the floating window
+      // is locked (no move handle) and inside the video. Nothing is played or moved here (the run only looks).
+      const g = await immersive.evaluate((el) => {
+        const post = el.closest('article') || el
+        const r = (root, s) => root.querySelector(s)?.getBoundingClientRect() || null
+        const frame = r(post, '[data-testid="reaction-frame"]')
+        const pip = r(post, '[data-testid="reaction-pip-hit"]')
+        const bar = r(document, '[data-testid="member-bar"]')
+        const hit = post.querySelector('[data-testid="reaction-pip-hit"]')
+        return { frameBottom: frame ? Math.round(frame.bottom) : null, barTop: bar ? Math.round(bar.top) : null, vh: innerHeight,
+          inside: frame && pip ? pip.left >= frame.left - 1 && pip.right <= frame.right + 1 && pip.top >= frame.top - 1 && pip.bottom <= frame.bottom + 1 : null,
+          locked: hit ? hit.hasAttribute('data-locked') : null, handle: !!post.querySelector('[data-testid="reaction-move"]') }
+      })
+      const limit = g.barTop ?? g.vh
+      notes.push(`media bottom ${g.frameBottom}px, bottom navigation ${g.barTop ?? 'none'}; window inside the video ${g.inside}, locked ${g.locked}, move handle ${g.handle}`)
+      if (g.frameBottom !== null && g.frameBottom > limit) problems.push(`the reaction media runs under the bottom navigation (${g.frameBottom} > ${limit})`)
+      if (g.inside === false) problems.push('the floating window reaches outside the video')
+      if (sw.reaction_identity && (g.locked === false || g.handle)) problems.push('before playback the floating window is not locked (or a move handle shows)')
       return null
     })
     await screen('action-row', openHome, async (notes) => {
@@ -469,7 +552,9 @@ async function run(browser, w, theme) {
       return null
     })
     // Gated: only while the founder has turned the feed on.
-    if (!sw.activity_feed) record('comments-filter', vp, 'skip', 'activity_feed is off: the filter is not asserted until the founder turns it on')
+    if (uiOnly) {
+      // The further UI widths take no Activity screen.
+    } else if (!sw.activity_feed) record('comments-filter', vp, 'skip', 'activity_feed is off: the filter is not asserted until the founder turns it on')
     else if (!sw.activity_centre) record('comments-filter', vp, 'skip', 'activity_feed is on but activity_centre is off, so the app shows no Activity feed; not asserted')
     else {
       const labels = await page.getByTestId('activity-filter').locator('option').allInnerTexts().catch(() => [])
@@ -583,6 +668,61 @@ async function run(browser, w, theme) {
       if (r.hasConn) await toTop(conn)
       return null
     })
+    // SP-PRODUCT-005 UI corrections: Earn more points, as the member's own My Split shows it.
+    await screen('my-split-earn', openSplit, async (notes, problems) => {
+      if (!sw.split_journey) return 'not covered: split_journey is off, so My Split shows no Earn more points section (today\'s My Split)'
+      const earn = page.getByTestId('split-earn-more').first()
+      const paused = await page.getByTestId('split-next-paused').count()
+      if (!(await visible(earn, TIMEOUT / 2))) {
+        if (paused) {
+          notes.push('earning paused for this account: the paused note shows instead')
+          return null
+        }
+        problems.push('split_journey is on but My Split shows no Earn more points section')
+        return null
+      }
+      await toTop(earn)
+      const keys = await earn.getByTestId('split-earn-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-card')))
+      const text = flat(await earn.innerText().catch(() => ''))
+      notes.push(`cards ${keys.join(', ')}`)
+      for (const k of ['connect', 'engage', 'invite']) if (!keys.includes(k)) problems.push(`no ${k} card`)
+      if (!/\b10 CP per qualified referral\b/.test(text)) problems.push('the Invite card does not say 10 CP per qualified referral')
+      const revised = await page.getByTestId('split-journey').first().getAttribute('data-revised').catch(() => null)
+      if (revised !== 'in-force' && /\d(?:\.\d+)?x\b|multiplier/i.test(text)) problems.push('the revised engine is not in force but Earn more points names a multiplier')
+      if (/CA\$|\$\d|cash value of/i.test(text)) problems.push('Earn more points names money')
+      return null
+    })
+    // The Staging-only sample preview, each example: its banner always on screen, never the member's own points.
+    const openPreview = (example) => async () => {
+      await page.goto(appUrl(`/app/split?preview=${example}`))
+      await settle(page)
+      await page.evaluate(() => window.scrollTo(0, 0))
+    }
+    const previewShown = (example) => async (notes, problems) => {
+      if (!sw.split_journey) return 'not covered: split_journey is off, so My Split shows no journey and no preview'
+      const banner = page.getByTestId('split-preview-banner').first()
+      const shown = await visible(banner, TIMEOUT / 2)
+      const journey = page.getByTestId('split-journey').first()
+      const revised = await journey.getAttribute('data-revised').catch(() => null)
+      if (!shown) {
+        if (revised === 'in-force') return 'not covered: the revised engine is in force for this account, so My Split shows the member\'s own points and no preview (as designed)'
+        problems.push('the Staging build shows no "Preview with sample data" for ?preview= while the revised engine is not in force')
+        return null
+      }
+      const text = flat(await banner.innerText().catch(() => ''))
+      const ex = await journey.getAttribute('data-example').catch(() => null)
+      const live = await journey.getAttribute('data-live-points').catch(() => null)
+      notes.push(`banner shown, example ${ex}, data-live-points ${live}`)
+      if (!text.includes(PREVIEW_BANNER)) problems.push('the preview banner does not say it is sample data with no cash value')
+      if (ex !== example) problems.push(`the preview shows example ${ex}, not ${example}`)
+      if (live !== 'preview') problems.push('the preview is not marked as a preview (data-live-points)')
+      const box = await banner.boundingBox()
+      if (!box || box.y < 0 || box.y > (await page.evaluate(() => innerHeight))) problems.push('the preview banner is not on screen')
+      return null
+    }
+    await screen('my-split-preview-new', openPreview('new'), previewShown('new'))
+    await screen('my-split-preview-progressing', openPreview('progressing'), previewShown('progressing'))
+    await screen('my-split-preview-established', openPreview('established'), previewShown('established'))
     if (revisedOn && multipliersCovered === false) {
       record('split-multipliers', vp, 'skip', `not covered: live_points and split_journey are on, but app_my_connections says the revised engine is not in force (sim.loyalty_cp_settings.engine is not 'revised'), so no multiplier shows, as designed; the relationships were asserted`)
     }
@@ -710,7 +850,7 @@ async function run(browser, w, theme) {
     record('bypass', 'all', b, detail)
     if (b !== 'pass') throw new Error('the protection bypass does not work as expected; nothing else was run')
     browser = await chromium.launch()
-    for (const w of Object.keys(WIDTHS)) {
+    for (const w of Object.keys(ALL_WIDTHS).sort((a, b) => Number(a) - Number(b))) {
       for (const theme of THEMES) {
         try {
           await run(browser, w, theme)

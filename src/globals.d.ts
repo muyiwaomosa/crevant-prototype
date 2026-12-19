@@ -17,3 +17,6 @@ declare module 'virtual:crevant-policy-review-texts' {
   const texts: Record<string, () => Promise<string>>
   export default texts
 }
+// SP-PRODUCT-005: true only in a non-Production full app build pointing at the staging (pilot) Supabase project
+// (scripts/staging-preview.mjs): the Staging-only My Split sample preview. False (dead code) everywhere else.
+declare const __CREVANT_STAGING_PREVIEW__: boolean

@@ -18,6 +18,8 @@
 //   * a Production build must carry no Staging review text of a member
 //     document (scripts/policy-review.mjs): neither the review folder nor a
 //     review version line;
+//   * a Production build must never contain the Staging-only My Split sample
+//     preview (its marker, scripts/staging-preview.mjs: SP-PRODUCT-005);
 //   * its index.html must carry the member app build marker, proving
 //     member-only routing was compiled in (so its Previews and every other
 //     address it is served from show only member pages, never the public site).
@@ -32,6 +34,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { REF, loadProjectRefs, projectRefProblems } from './supabase-projects.mjs'
+import { STAGING_PREVIEW_MARKER } from './staging-preview.mjs'
 
 /** Written into index.html by vite.config.ts in a member app build. */
 export const MEMBER_APP_MARKER = '<meta name="crevant-build" content="member-app" />'
@@ -85,6 +88,7 @@ export function checkMemberAppBundle(texts, refs = loadProjectRefs(), target = '
       problems.push(`${path}: the Production project reference (the Production waitlist database)`)
     }
     if (production && text.includes(refs.staging)) problems.push(`${path}: the staging (pilot) project reference, in a Production build`)
+    if (production && text.includes(STAGING_PREVIEW_MARKER)) problems.push(`${path}: the Staging-only My Split sample preview, in a Production build`)
     if (!production && refs.memberProduction && text.includes(refs.memberProduction)) {
       problems.push(`${path}: the member Production project reference, in a non-Production build`)
     }
