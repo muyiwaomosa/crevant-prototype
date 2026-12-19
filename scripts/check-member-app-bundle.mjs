@@ -15,6 +15,9 @@
 //   * it must contain no waitlist function address (members never use the
 //     waitlist form);
 //   * it must contain nothing that looks like a secret or service key;
+//   * a Production build must carry no Staging review text of a member
+//     document (scripts/policy-review.mjs): neither the review folder nor a
+//     review version line;
 //   * its index.html must carry the member app build marker, proving
 //     member-only routing was compiled in (so its Previews and every other
 //     address it is served from show only member pages, never the public site).
@@ -32,6 +35,12 @@ import { REF, loadProjectRefs, projectRefProblems } from './supabase-projects.mj
 
 /** Written into index.html by vite.config.ts in a member app build. */
 export const MEMBER_APP_MARKER = '<meta name="crevant-build" content="member-app" />'
+
+/** [label, pattern] pairs that must never appear in a member Production build: Staging review policy texts. */
+export const FORBIDDEN_IN_PRODUCTION = [
+  ['a Staging review policy text (docs/policies/interim-1.0/review)', /policies\/interim-1\.0\/review\//],
+  ['a Staging review policy version', /Version[*_]*:?[*_]*\s*[1-9][0-9]{0,3}\.[0-9]{1,4}-review[a-z0-9]{0,10}\b/],
+]
 
 /** [label, pattern] pairs that must never appear in the member app. */
 export const FORBIDDEN = [
@@ -83,6 +92,7 @@ export function checkMemberAppBundle(texts, refs = loadProjectRefs(), target = '
       if (m[1] !== expected) problems.push(`${path}: a Supabase project other than ${production ? 'the member Production project' : 'staging'} (${m[1]})`)
     }
     for (const [label, re] of FORBIDDEN) if (re.test(text)) problems.push(`${path}: ${label}`)
+    if (production) for (const [label, re] of FORBIDDEN_IN_PRODUCTION) if (re.test(text)) problems.push(`${path}: ${label}, in a Production build`)
   }
   if (!sawExpected) problems.push(`the build does not point at ${name} (${expectedHost} not found)`)
   return [...new Set(problems)]
