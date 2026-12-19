@@ -6,13 +6,17 @@ import type { LoyaltyAccount } from './connection'
  * SP-PRODUCT-005 005D (split_journey): the plain logic behind the redesigned My Split. Pure functions over what the
  * server already returned, so each answer is testable on its own:
  *   - Where am I?            journeyBalance, journeyLevels
- *   - Where am I going?      journeyGoal (qualification at the server's target, the provisional 2,500 otherwise)
+ *   - Where am I going?      journeyGoal (qualification at the server's target; no numeric goal when it sends none)
  *   - How do I get there?    nextActions (only what the rules in force would really award)
  * Nothing converts points to money; no value per point.
  */
 
-/** 005I: the qualification threshold is retained at 2,500 CP provisionally; the server's own target wins when it sends one. */
-export const PROVISIONAL_QUALIFICATION_TARGET = 2500
+/**
+ * The qualification threshold always comes from the server (app_my_qualification, else the progress row's
+ * qualification_target). The founder has still to choose it (500 or 2,500), so the client never supplies a number of
+ * its own: with none from the server My Split shows no numeric goal (`qualify-pending`).
+ */
+export const QUALIFICATION_GOAL_PENDING = 'Your goal will appear here'
 /** 005I: the loyalty progression per qualified view as a relationship deepens (replaces the weekly boosts). */
 export const LIVE_PROGRESSION = [4, 6, 8, 10, 15] as const
 /** 005I: a qualified referral earns 10 CP once (no milestones). */
@@ -66,12 +70,14 @@ export function journeyLevels(levels: ConnectionLevel[] | null | undefined, bala
 export type JourneyGoal =
   | { kind: 'qualify'; value: number; target: number; remaining: number; pct: number; qualified: boolean; provisional: boolean }
   | { kind: 'level'; value: number; target: number; remaining: number; pct: number; name: string }
+  /** Qualification applies, but the server sent no threshold: no number is invented, and no progress is drawn. */
+  | { kind: 'qualify-pending'; value: number }
   | { kind: 'none'; value: number }
 
 /**
- * What the ring measures. Qualification while it applies: under the live Connection Points rules (005I, the 2,500
- * retained provisionally) or under today's one-currency economy before the consolidation retired supporter
- * qualification. Otherwise the next membership level, else nothing (the balance alone).
+ * What the ring measures. Qualification while it applies: under the live Connection Points rules (005I, at the
+ * server's threshold) or under today's one-currency economy before the consolidation retired supporter
+ * qualification; with no threshold from the server, a pending goal without a number. Otherwise the next membership level, else nothing (the balance alone).
  */
 export function journeyGoal(opts: {
   p: ConnectionProgress | null
@@ -83,7 +89,7 @@ export function journeyGoal(opts: {
   levels: JourneyLevels | null
   /**
    * SP-PRODUCT-005I revised: the server's own qualification progress (app_my_qualification), used while live_points is
-   * on. Progress only: its threshold (500 CP provisionally under the revised engine), the points counted toward it and
+   * on. Progress only: its threshold (the server's, provisional; the client never supplies one), the points counted toward it and
    * whether it is provisional. Never a value.
    */
   qualification?: MyQualification | null
@@ -97,8 +103,8 @@ export function journeyGoal(opts: {
     return { kind: 'qualify', value: q.points, target: q.threshold, remaining: reached ? 0 : Math.max(0, q.remaining), pct, qualified: reached, provisional: q.provisional }
   }
   if (qualifies) {
-    const serverTarget = p && p.qualificationTarget > 0 ? p.qualificationTarget : null
-    const target = serverTarget ?? PROVISIONAL_QUALIFICATION_TARGET
+    const target = p && p.qualificationTarget > 0 ? p.qualificationTarget : null
+    if (target === null) return { kind: 'qualify-pending', value: counted }
     const qualified = p?.qualified === true || p?.meetsQualificationTarget === true || counted >= target
     const pct = qualified ? 100 : Math.max(0, Math.min(99, Math.floor((counted / target) * 100)))
     return { kind: 'qualify', value: counted, target, remaining: qualified ? 0 : Math.max(0, target - counted), pct, qualified, provisional: livePoints }
@@ -114,6 +120,7 @@ export function goalSentence(goal: JourneyGoal): string {
     return `${fmt(goal.value)} of ${fmt(goal.target)} Connection Points toward qualifying, ${goal.pct}%. ${fmt(goal.remaining)} to go.`
   }
   if (goal.kind === 'level') return `${fmt(goal.value)} Connection Points. ${fmt(goal.remaining)} to ${goal.name}, ${goal.pct}% of the way.`
+  if (goal.kind === 'qualify-pending') return `${fmt(goal.value)} Connection Points. ${QUALIFICATION_GOAL_PENDING}.`
   return `${fmt(goal.value)} Connection Points.`
 }
 

@@ -400,10 +400,12 @@ describe('SP-PRODUCT-005I revised absent (member Production): My Split is todayâ
     expect(screen.queryByTestId('split-connections')).toBeNull()
     expect(screen.queryByTestId('split-promise')).toBeNull()
     expect(screen.getByTestId('split-journey').getAttribute('data-revised')).toBe('off')
-    // Exactly today's live_points journey: the provisional 2,500 and the earlier steps.
-    expect(within(hero).getByTestId('split-ring').getAttribute('data-pct')).toBe('48')
-    expect(within(hero).getByTestId('split-journey-goal').textContent).toContain('1,300 CP to qualify (1,200 of 2,500)')
-    expect(within(hero).getByTestId('split-journey-provisional').textContent).toBe('The 2,500 threshold is provisional during the pilot.')
+    // Exactly today's live_points journey and its earlier steps. The server sends no threshold here, so no numeric goal
+    // is shown (the client never supplies 500 or 2,500 of its own).
+    expect(within(hero).getByTestId('split-journey-goal-pending').textContent).toBe('Your goal will appear here.')
+    expect(within(hero).getByTestId('split-ring').getAttribute('data-pct')).toBe('0')
+    expect(within(hero).queryByTestId('split-journey-provisional')).toBeNull()
+    expect(within(hero).queryByRole('progressbar')).toBeNull()
     expect(within(hero).queryByTestId('split-journey-active-days')).toBeNull()
     expect(cardKeys()).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
     expect(screen.getByTestId('split-earn-more').textContent).not.toMatch(/\d(\.\d+)?x\b|multiplier/)

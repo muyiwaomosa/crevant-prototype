@@ -59,20 +59,27 @@ function connections(relationships: Array<ReturnType<typeof rel>>): MyConnection
   return toMyConnections({ in_force: true, period_basis: 'rolling_30_days', period_days: 30, active_day_minimum: 3, base_points: 1, tiers: TIERS, relationships, redeemable: false })!
 }
 
+/**
+ * The threshold the sample "server" answers with: today's default of sim.loyalty_cp_settings.qualification_threshold
+ * on Staging, provisional. Sample data only: My Split itself never supplies a threshold (the founder has still to
+ * choose between 500 and 2,500); it shows whatever the server sends, and no numeric goal when it sends none.
+ */
+const SAMPLE_SERVER_THRESHOLD = 500
+
 function qualification(points: number, activeDays: number, age: number): MyQualification {
-  const reached = points >= 500 && activeDays >= 8 && age >= 30
+  const reached = points >= SAMPLE_SERVER_THRESHOLD && activeDays >= 8 && age >= 30
   return toMyQualification({
-    threshold: 500,
+    threshold: SAMPLE_SERVER_THRESHOLD,
     provisional: true,
     points,
     points_milli: Math.round(points * 1000),
-    remaining: Math.max(0, 500 - points),
-    progress: Math.min(1, points / 500),
+    remaining: Math.max(0, SAMPLE_SERVER_THRESHOLD - points),
+    progress: Math.min(1, points / SAMPLE_SERVER_THRESHOLD),
     reached_at: reached ? '2026-12-12T15:00:00Z' : null,
     window: { days: 60, start: null, end: null, days_left: 0, points, within_window_only: false },
     active_days: { have: activeDays, need: 8, in_days: 30 },
     account_age_days: age,
-    checks: { points: points >= 500, account_age: age >= 30, active_days: activeDays >= 8, verified: true, policies: true, good_standing: true, integrity: true },
+    checks: { points: points >= SAMPLE_SERVER_THRESHOLD, account_age: age >= 30, active_days: activeDays >= 8, verified: true, policies: true, good_standing: true, integrity: true },
     qualified: reached,
     in_force: true,
     redeemable: false,

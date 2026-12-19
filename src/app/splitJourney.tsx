@@ -26,6 +26,7 @@ import {
   goalSentence,
   journeyBalance,
   journeyGoal,
+  QUALIFICATION_GOAL_PENDING,
   journeyLevels,
   nextActions,
   sideLabels,
@@ -46,7 +47,7 @@ export const SPLIT_SIMULATED_LINE = 'Simulated points. No cash value.'
  * SP-PRODUCT-005 005D: My Split, redesigned as a journey (switch split_journey; off: My Split exactly as today). One
  * calm scroll, no tabs, that answers within seconds:
  *   Where am I?                       the ring, the Connection Points balance and the membership level;
- *   Where am I going?                 qualification (the server's target, else 2,500 provisionally) or the next level,
+ *   Where am I going?                 qualification (the server's target; no number when it sends none) or the next level,
  *                                     and the journey from Member to Champion;
  *   How do I get there?               personalised next steps, only what the rules in force would award;
  *   Who is progressing alongside me?  the Champions board in brief (opt-in, prize-free).
@@ -56,7 +57,7 @@ export const SPLIT_SIMULATED_LINE = 'Simulated points. No cash value.'
  * SP-PRODUCT-005I revised (app_my_connections, app_my_qualification; both null where missing or off, and My Split is
  * then exactly the journey above): "Your connections", each Clique creator's relationship tier, multiplier, active
  * months and this period's active days; the founder's member promise; qualification toward the server's threshold
- * (500 CP provisionally), as progress only; the supporter and creator sides of the points. Multipliers, the promise
+ * (whatever the server sends, provisional; no number when it sends none), as progress only; the supporter and creator sides of the points. Multipliers, the promise
  * and the revised wording show only while the revised engine is in force (live_points on and in_force true): with
  * live_points off nothing implies a 50/50 split or that creators or reaction authors are earning.
  *
@@ -247,7 +248,7 @@ function JourneyHero({
   activeDays?: MyQualification['activeDays'] | null
 }) {
   const shown = useCountUp(balance)
-  const pct = goal.kind === 'none' ? 0 : goal.pct
+  const pct = goal.kind === 'none' || goal.kind === 'qualify-pending' ? 0 : goal.pct
   const sentence = goalSentence(goal)
   return (
     <section id="connection" aria-labelledby="split-journey-hero-title" className="relative grid scroll-mt-20 gap-3 overflow-hidden rounded-[22px] bg-brand-600 p-4 text-paper" data-testid="split-journey-hero">
@@ -256,7 +257,7 @@ function JourneyHero({
           <ProgressRing pct={pct} />
           <span className="absolute grid place-items-center text-center" aria-hidden="true">
             <span className="font-display text-xl font-extrabold leading-none tabular-nums" data-testid="split-ring-pct">
-              {goal.kind === 'none' ? '' : goal.kind === 'qualify' && goal.qualified ? <Check className="size-7" /> : `${pct}%`}
+              {goal.kind === 'none' || goal.kind === 'qualify-pending' ? '' : goal.kind === 'qualify' && goal.qualified ? <Check className="size-7" /> : `${pct}%`}
             </span>
           </span>
         </div>
@@ -298,6 +299,8 @@ function JourneyHero({
           <>
             <b className="font-semibold">{fmt(goal.remaining)} CP</b> to {goal.name}
           </>
+        ) : goal.kind === 'qualify-pending' ? (
+          <span data-testid="split-journey-goal-pending">{QUALIFICATION_GOAL_PENDING}.</span>
         ) : (
           'Every confirmed point adds up here. It never resets.'
         )}
@@ -307,7 +310,7 @@ function JourneyHero({
         </span>
       </p>
       {/* SP-PRODUCT-005 UI corrections: how far to the next goal, as a bar (the ring says the same; this reads at a glance). */}
-      {goal.kind !== 'none' && (
+      {(goal.kind === 'qualify' || goal.kind === 'level') && (
         <div
           role="progressbar"
           aria-label={goal.kind === 'qualify' ? 'Progress toward qualifying' : `Progress to ${goal.name}`}
