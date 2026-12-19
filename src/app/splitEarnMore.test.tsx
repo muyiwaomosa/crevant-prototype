@@ -174,12 +174,17 @@ describe('a 320 px-safe structure (no fixed widths, wrapping text, nothing that 
     renderAt(live('established').api)
     const section = await screen.findByTestId('split-connections')
     for (const c of cards()) {
-      expect(c.className).toContain('grid-cols-[auto_minmax(0,1fr)_auto]')
+      // One column: the explanation and the action take the card's full width (no icon or chevron column eats it).
+      expect(c.className.split(/\s+/)).toContain('grid')
+      expect(c.className).not.toMatch(/grid-cols-|\bw-\[|min-w-\[/)
+      expect(within(c).getByTestId('split-earn-action').className).not.toMatch(/truncate|whitespace-nowrap/)
       expect(within(c).getByTestId('split-earn-detail').className).not.toMatch(/truncate|whitespace-nowrap/)
       expect(within(c).getByTestId('split-earn-title').parentElement!.className).toContain('flex-wrap')
     }
     for (const row of within(section).getAllByTestId('split-connection')) {
       expect(within(row).getByTestId('split-connection-name').className).toContain('truncate')
+      // The tier and active months wrap rather than being cut short ("Deep connection · 14 active months" at 320px).
+      expect(within(row).getByTestId('split-connection-tier').className).not.toMatch(/truncate|whitespace-nowrap/)
       expect(within(row).getByTestId('split-connection-go').parentElement!.className).toContain('flex-wrap')
       expect(within(row).getByTestId('split-connection-go').className).toMatch(/min-h-11/)
     }

@@ -270,7 +270,7 @@ function JourneyHero({
               Simulated
             </span>
           </div>
-          <p className="break-words font-display text-display font-extrabold leading-none tabular-nums" data-testid="split-journey-balance" data-value={balance}>
+          <p className="break-words font-display text-display font-extrabold max-[359px]:text-[1.75rem] leading-none tabular-nums" data-testid="split-journey-balance" data-value={balance}>
             {fmt(shown)}
           </p>
           {levels && (
@@ -321,7 +321,7 @@ function JourneyHero({
           className="h-2 overflow-hidden rounded-full bg-white/20"
           data-testid="split-journey-progress"
         >
-          <div className="h-full rounded-full bg-paper transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${goal.pct}%` }} />
+          <div className="h-full rounded-full bg-current transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${goal.pct}%` }} />
         </div>
       )}
       {goal.kind === 'qualify' && goal.provisional && !goal.qualified && (
@@ -451,7 +451,9 @@ function EarnMore({ cards, paused, livePoints, inForce = false }: { cards: EarnC
         <h2 id="split-earn-more-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
           Earn more points
         </h2>
-        <p className="m-0 text-meta text-ink-700">{SPLIT_CENTRAL_MESSAGE}</p>
+        <p className="m-0 text-meta text-ink-700" data-testid="split-earn-more-lead">
+          What you can do right now.
+        </p>
       </div>
       <ul className="m-0 grid list-none gap-2 p-0">
         {cards.map((c) => (
@@ -474,39 +476,39 @@ function EarnMore({ cards, paused, livePoints, inForce = false }: { cards: EarnC
 function EarnCardView({ card }: { card: EarnCard }) {
   const Icon = EARN_ICON[card.key]
   const primary = card.primary
+  // Icon, title and figure on one line; the explanation and the action use the card's full width below, so a card
+  // stays short and readable at 320px.
   return (
     <Link
       to={card.to}
       className={clsx(
-        'grid min-h-12 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[14px] px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500',
+        'grid min-h-12 gap-1 rounded-[14px] px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500',
         primary ? 'bg-brand-600 text-paper hover:bg-brand-700' : 'bg-card hover:bg-ink-50',
       )}
       data-testid="split-earn-card"
       data-card={card.key}
       data-primary={primary ? 'true' : undefined}
     >
-      <span className={clsx('grid size-9 shrink-0 place-items-center rounded-full', primary ? 'bg-white/15' : 'bg-brand-50 text-brand-700')} aria-hidden="true">
-        <Icon className="size-[18px]" />
-      </span>
-      <span className="grid min-w-0 gap-0.5">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className={clsx('text-body font-semibold', primary ? 'text-paper' : 'text-ink-900')} data-testid="split-earn-title">
-            {card.title}
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className={clsx('grid size-8 shrink-0 place-items-center rounded-full', primary ? 'bg-white/15' : 'bg-brand-50 text-brand-700')} aria-hidden="true">
+          <Icon className="size-4" />
+        </span>
+        <span className={clsx('text-body font-semibold', primary ? 'text-paper' : 'text-ink-900')} data-testid="split-earn-title">
+          {card.title}
+        </span>
+        {card.value && (
+          <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-bold tabular-nums', primary ? 'bg-white/15 text-paper' : 'bg-brand-50 text-brand-700')} data-testid="split-earn-value">
+            {card.value}
           </span>
-          {card.value && (
-            <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-caption font-bold tabular-nums', primary ? 'bg-white/15 text-paper' : 'bg-brand-50 text-brand-700')} data-testid="split-earn-value">
-              {card.value}
-            </span>
-          )}
-        </span>
-        <span className={clsx('text-meta', primary ? 'text-paper opacity-90' : 'text-ink-600')} data-testid="split-earn-detail">
-          {card.detail}
-        </span>
-        <span className={clsx('text-meta font-semibold', primary ? 'text-paper' : 'text-brand-700')} data-testid="split-earn-action">
-          {card.action}
-        </span>
+        )}
       </span>
-      <ChevronRight className={clsx('size-4 shrink-0', primary ? 'text-paper' : 'text-ink-400')} aria-hidden="true" />
+      <span className={clsx('text-meta', primary ? 'text-paper opacity-90' : 'text-ink-600')} data-testid="split-earn-detail">
+        {card.detail}
+      </span>
+      <span className={clsx('inline-flex items-center gap-0.5 text-meta font-semibold', primary ? 'text-paper' : 'text-brand-700')} data-testid="split-earn-action">
+        {card.action}
+        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+      </span>
     </Link>
   )
 }
@@ -717,7 +719,7 @@ function ConnectionRow({ r, tier, inForce, activeDayMinimum }: { r: MyConnection
           <span className="truncate text-body font-semibold text-ink-900" data-testid="split-connection-name">
             {r.name}
           </span>
-          <span className="truncate text-meta text-ink-600" data-testid="split-connection-tier">
+          <span className="text-meta text-ink-600" data-testid="split-connection-tier">
             {tierLine}
           </span>
         </span>

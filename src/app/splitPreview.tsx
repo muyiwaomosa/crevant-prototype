@@ -69,7 +69,8 @@ export function SplitPreviewBanner({ current }: { current: SplitExampleKey }) {
             aria-current={k === current ? 'page' : undefined}
             className={clsx(
               'inline-flex min-h-11 items-center rounded-full px-3 text-caption font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500',
-              k === current ? 'bg-ink-900 text-paper' : 'bg-white/70 text-ink-900 hover:bg-white',
+              // Theme-safe pairs (legible in light and dark): the chosen example filled in brand, the others on the card colour.
+              k === current ? 'bg-brand-600 text-white' : 'border border-hairline bg-card text-ink-900 hover:bg-ink-50',
             )}
             data-testid="split-preview-example"
             data-example={k}

@@ -503,10 +503,12 @@ describe('005B: the 50/50 Split indicator (only with reaction_identity and live_
     // the "@username · time" line, justified apart from it, never inside the identity.
     expect(within(header).getByTestId('reaction-identity').contains(chip)).toBe(false)
     const row = within(header).getByTestId('reaction-byline-row')
-    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'justify-between', 'gap-2', 'min-w-0']))
+    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'justify-between', 'gap-x-2', 'min-w-0']))
     const aside = within(row).getByTestId('reaction-byline-aside')
     expect(aside.contains(chip)).toBe(true)
-    expect(aside.className.split(/\s+/)).toContain('shrink-0')
+    // Neither side gives way: the chip wraps to the right end of its own line instead of cutting the time short.
+    expect(aside.className.split(/\s+/)).toEqual(expect.arrayContaining(['shrink-0', 'ml-auto']))
+    expect((row.firstElementChild as HTMLElement).className.split(/\s+/)).toEqual(expect.arrayContaining(['shrink-0', 'max-w-full']))
     expect(row.lastElementChild).toBe(aside)
     expect(row.textContent).toMatch(/@/)
   })

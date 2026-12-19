@@ -299,7 +299,7 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
     <>
       {/* SP-PRODUCT-005 UI corrections: the "reacted to" identity keeps the whole first line; the 50/50 Split indicator
           (live_points only) sits at the right end of the "@username · 2h ago" line, justified apart from it, so the two
-          never overlap and neither the names nor the time are squeezed (down to 320px). */}
+          never overlap; where both do not fit the chip wraps, so neither the names nor the time are cut (down to 320px). */}
       <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5" data-testid="reaction-attribution-header">
         <span className="flex shrink-0 items-center" data-testid="reaction-avatars">
           <span className="relative z-10 rounded-full ring-2 ring-surface-card">
@@ -321,11 +321,13 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
             {creator ? <Name member={creator} className="max-w-full" /> : <span className="shrink-0 text-text-secondary">a post</span>}
           </p>
           {split ? (
-            <div className="flex min-w-0 items-center justify-between gap-2" data-testid="reaction-byline-row">
-              <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2" data-testid="reaction-byline-row">
+              {/* The username and time keep their full width; where the chip no longer fits beside them it wraps to the
+                  right end of a line of its own rather than cutting the time short. */}
+              <div className="min-w-0 max-w-full shrink-0">
                 <Meta member={post.author} when={when} />
               </div>
-              <span className="-my-2 flex shrink-0 items-center" data-testid="reaction-byline-aside">
+              <span className="-my-2 ml-auto flex shrink-0 items-center" data-testid="reaction-byline-aside">
                 {split.chip}
               </span>
             </div>
