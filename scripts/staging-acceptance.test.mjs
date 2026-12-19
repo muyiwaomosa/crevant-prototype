@@ -421,7 +421,8 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.deepEqual(plan.switches, ['reaction_identity', 'profile_reactions', 'activity_feed', 'split_journey', 'guide_v2', 'community_champions',
     'champions_periods', 'live_points', 'reaction_permanence', 'founder_intelligence', 'sequenced_mentions'])
   assert.deepEqual(Object.keys(plan.screens), ['home', 'reaction-card', 'reaction-pip', 'action-row', 'profile', 'profile-grid', 'activity',
-    'activity-conversation', 'my-split', 'my-split-qualification', 'my-split-connections', 'guide', 'champions', 'champions-creators',
+    'activity-conversation', 'my-split', 'my-split-qualification', 'my-split-connections', 'my-split-earn', 'my-split-preview-new',
+    'my-split-preview-progressing', 'my-split-preview-established', 'guide', 'champions', 'champions-creators',
     'champions-supporters', 'permanence-setting', 'reaction-original-state'])
   for (const [area, s] of Object.entries(plan.screens)) {
     assert.ok(plan.switches.includes(s.switch), `${area} is named by an SP-PRODUCT-005 switch`)
@@ -435,11 +436,39 @@ test('the sp005 hosted script records the switches, never changes one, and names
   }
   for (const area of ['champions', 'champions-creators', 'champions-supporters']) assert.equal(plan.screens[area].switch, 'champions_periods')
   for (const area of ['permanence-setting', 'reaction-original-state']) assert.equal(plan.screens[area].switch, 'reaction_permanence')
-  // The plan: 17 screens at two widths in two themes, 68 screenshots.
-  assert.equal(plan.files.length, 2 * 2 * Object.keys(plan.screens).length)
-  assert.equal(plan.files.length, 68)
-  assert.equal(plan.planned, 68)
-  assert.match(h, /const PLANNED_SCREENSHOTS = Object\.keys\(WIDTHS\)\.length \* THEMES\.length \* Object\.keys\(SCREENS\)\.length/)
+  // SP-PRODUCT-005 UI corrections: the UI screens also at 320 and 430 (the full plan stays at 360 and 390), on the
+  // run's existing accounts (no new account, no further secret).
+  assert.deepEqual(plan.uiWidths['320'], { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  assert.deepEqual(plan.uiWidths['430'], { viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  assert.deepEqual(Object.keys(plan.uiWidths), ['320', '430'])
+  assert.deepEqual(plan.uiScreens, ['reaction-card', 'reaction-pip', 'my-split', 'my-split-earn', 'my-split-connections', 'my-split-preview-new',
+    'my-split-preview-progressing', 'my-split-preview-established'])
+  for (const area of plan.uiScreens) assert.ok(plan.screens[area], `${area} is a planned screen`)
+  for (const area of ['my-split-earn', 'my-split-preview-new', 'my-split-preview-progressing', 'my-split-preview-established']) assert.equal(plan.screens[area].switch, 'split_journey')
+  assert.match(h, /ACCOUNT\[320\] = ACCOUNT\[360\]\nACCOUNT\[430\] = ACCOUNT\[390\]/)
+  assert.match(h, /if \(uiOnly && !UI_SCREENS\.includes\(area\)\) return\n/)
+  // Every UI screen gets the checks that hold at every width (overflow), and its own: REACTION and 50/50 apart, the
+  // media above the bottom navigation and the window locked before playback, the cards, the preview banner.
+  assert.match(h, /if \(!skip && UI_SCREENS\.includes\(area\)\) await uiChecks\(page, w, notes, problems\)/)
+  assert.match(h, /problems\.push\('the REACTION identifier and the 50\/50 indicator overlap'\)/)
+  assert.match(h, /problems\.push\(`the reaction media runs under the bottom navigation/)
+  assert.match(h, /problems\.push\('before playback the floating window is not locked \(or a move handle shows\)'\)/)
+  assert.match(h, /problems\.push\('the Invite card does not say 10 CP per qualified referral'\)/)
+  assert.match(h, /problems\.push\('the revised engine is not in force but Earn more points names a multiplier'\)/)
+  assert.match(h, /const PREVIEW_BANNER = 'Preview with sample data\. Not your points\. Simulated, no cash value\.'/)
+  assert.match(read('src/app/splitPreview.tsx'), /export const PREVIEW_BANNER = 'Preview with sample data\. Not your points\. Simulated, no cash value\.'/)
+  assert.match(h, /page\.goto\(appUrl\(`\/app\/split\?preview=\$\{example\}`\)\)/)
+  // Looks only: nothing is played, dragged or moved on Staging.
+  assert.doesNotMatch(h, /reaction-play'\)\.(click|tap)|reaction-move'\)\.(click|tap|dragTo)|dispatchTouchEvent|mouse\.(down|move)/)
+  // The plan: 21 screens at two widths in two themes, and the 8 UI screens at two more widths: 84 + 32 = 116 screenshots.
+  assert.equal(plan.files.length, 2 * 2 * Object.keys(plan.screens).length + 2 * 2 * plan.uiScreens.length)
+  assert.equal(plan.files.length, 116)
+  assert.equal(plan.planned, 116)
+  assert.equal(new Set(plan.files).size, plan.files.length, 'no file name twice')
+  assert.ok(plan.files.includes('my-split-preview-established-320-dark-{before|after}.png'))
+  assert.ok(plan.files.includes('reaction-pip-430-light-{before|after}.png'))
+  assert.ok(!plan.files.includes('champions-320-light-{before|after}.png'))
+  assert.match(h, /const PLANNED_SCREENSHOTS = Object\.keys\(WIDTHS\)\.length \* THEMES\.length \* Object\.keys\(SCREENS\)\.length \+\n\s*Object\.keys\(UI_WIDTHS\)\.length \* THEMES\.length \* UI_SCREENS\.length/)
   assert.ok(plan.files.includes('home-360-dark-{before|after}.png'))
   assert.ok(plan.files.includes('my-split-connections-390-light-{before|after}.png'))
   // Every planned screenshot that was taken is captured, against the plan's count.
