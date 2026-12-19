@@ -374,7 +374,7 @@ test('the ux13 accounts SQL has an sp005 readiness: the SP-PRODUCT-005 migration
   const block = sql.slice(sql.indexOf("if current_setting('sa.purpose') = 'sp005' then"), sql.indexOf("if current_setting('sa.purpose') = 'pkgbf' then"))
   assert.match(block, /array\['creator_profiles', 'ux13_my_interests', 'ux13_feedback'\]/)
   for (const sw of ['reaction_identity', 'profile_reactions', 'activity_feed', 'split_journey', 'guide_v2', 'champions_periods', 'live_points',
-    'reaction_permanence', 'founder_intelligence']) assert.doesNotMatch(block, new RegExp(`feature_on\\('${sw}'\\)|'${sw}'\\]|'${sw}', '`), `${sw} is not required`)
+    'reaction_permanence', 'founder_intelligence', 'sequenced_mentions']) assert.doesNotMatch(block, new RegExp(`feature_on\\('${sw}'\\)|'${sw}'\\]|'${sw}', '`), `${sw} is not required`)
   // No switch is written by the seed, for any purpose.
   assert.doesNotMatch(sql, /update ops\.feature_switches|insert into ops\.feature_switches|app_founder_set_switch/)
   // The reaction and Grace's comment only while the existing member switches allow; marked as test data.
@@ -382,6 +382,34 @@ test('the ux13 accounts SQL has an sp005 readiness: the SP-PRODUCT-005 migration
   assert.match(sql, /public\.app_create_reaction\(%L, %L, gen_random_uuid\(\)\)', grace_latest,\n\s*'[^']*\(Staging acceptance test data, removed after each run\.\)'\)\)/)
   assert.match(sql, /if current_setting\('sa\.purpose'\) = 'pkgbf' or \(current_setting\('sa\.purpose'\) = 'sp005' and ops\.feature_on\('conversations'\)\) then/)
   assert.match(sql, /if current_setting\('sa\.purpose'\) <> 'sp005' or ops\.feature_on\('community_champions'\) then\n\s*perform pg_temp\.sa_get\(m, \$q\$select public\.app_champions_set_show\(true\)\$q\$\);/)
+  // The leaderboard's notice state for the hosted run: read only, after the transaction, for sp005's check only, and
+  // only the state (awaiting, recorded or not-applied), never the versions; nothing writes the versions here.
+  const after = sql.slice(sql.indexOf('\\elif :sa_sp005'))
+  assert.match(after, /^select pg_catalog\.to_regclass\('ops\.champions_privacy_versions'\) is not null as sa_cpv \\gset$/m)
+  assert.match(after, /^select case when exists \(select 1 from ops\.champions_privacy_versions\) then 'recorded' else 'awaiting' end as sa_champions_notice \\gset$/m)
+  assert.match(after, /^\\set sa_champions_notice 'not-applied'$/m)
+  assert.match(after, /^\\echo 'SP005 CHAMPIONS NOTICE:' :sa_champions_notice$/m)
+  assert.ok(sql.indexOf('\\elif :sa_sp005') > sql.lastIndexOf('\ncommit;'), 'after the transaction')
+  assert.ok(after.indexOf('SP005 CHAMPIONS NOTICE') < after.indexOf("\\else\n\\echo 'STAGING ACCEPTANCE UX13: READY"), 'sp005 only')
+  assert.equal((sql.match(/champions_privacy_versions/g) ?? []).length, 3, 'read twice, named once in the header')
+  assert.doesNotMatch(sql, /set_champions_privacy_versions|(insert into|update|delete from) ops\.champions_privacy_versions/)
+})
+
+test('the workflow hands the leaderboard notice state, and nothing else of it, from the sp005 readiness check to the hosted run', () => {
+  const t = noComments(read(WORKFLOW))
+  const s = stepsOf(jobText(t, 'browser'))
+  const check = s.findIndex((x) => /-v mode=check -v purpose="\$SUITE" -f scripts\/db\/staging-acceptance-ux13-accounts\.sql/.test(x.text))
+  const run = s.findIndex((x) => /node e2e\/hosted\/sp-product-005\.hosted\.cjs/.test(x.text))
+  assert.ok(check >= 0 && run > check)
+  assert.match(s[check].text, /^ {8}id: ready$/m)
+  assert.match(s[check].text, /if \[ "\$SUITE" = sp005 \]; then\n\s*notice="\$\(grep -oE '\^SP005 CHAMPIONS NOTICE: \(awaiting\|recorded\|not-applied\)\$' <<<"\$out" \| head -1 \| cut -d' ' -f4 \|\| true\)"\n\s*echo "champions_notice=\$notice" >> "\$GITHUB_OUTPUT"\n\s*fi/)
+  // Written only after a ready check (a refusal exits first).
+  assert.ok(s[check].text.indexOf('exit 1') < s[check].text.indexOf('champions_notice='))
+  assert.equal((t.match(/champions_notice/g) ?? []).length, 2, 'written once, read once')
+  assert.match(s[run].text, /^ {10}SP005_CHAMPIONS_NOTICE: \$\{\{ steps\.ready\.outputs\.champions_notice \}\}$/m)
+  // The hosted script takes only the three known states, and nothing else from it.
+  const h = read(SP005_HOSTED)
+  assert.match(h, /const CHAMPIONS_NOTICE = \['awaiting', 'recorded', 'not-applied'\]\.includes\(process\.env\.SP005_CHAMPIONS_NOTICE\) \? process\.env\.SP005_CHAMPIONS_NOTICE : null/)
 })
 
 test('the sp005 hosted script records the switches, never changes one, and names each screenshot before or after by its switch', () => {
@@ -391,17 +419,36 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.deepEqual(plan.widths['390'], { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
   assert.deepEqual(plan.themes, ['light', 'dark'])
   assert.deepEqual(plan.switches, ['reaction_identity', 'profile_reactions', 'activity_feed', 'split_journey', 'guide_v2', 'community_champions',
-    'champions_periods', 'live_points', 'reaction_permanence', 'founder_intelligence'])
+    'champions_periods', 'live_points', 'reaction_permanence', 'founder_intelligence', 'sequenced_mentions'])
   assert.deepEqual(Object.keys(plan.screens), ['home', 'reaction-card', 'reaction-pip', 'action-row', 'profile', 'profile-grid', 'activity',
-    'activity-conversation', 'my-split', 'guide', 'champions'])
+    'activity-conversation', 'my-split', 'my-split-qualification', 'my-split-connections', 'guide', 'champions', 'champions-creators',
+    'champions-supporters', 'permanence-setting', 'reaction-original-state'])
   for (const [area, s] of Object.entries(plan.screens)) {
     assert.ok(plan.switches.includes(s.switch), `${area} is named by an SP-PRODUCT-005 switch`)
+    for (const k of s.also ?? []) assert.ok(plan.switches.includes(k), `${area} also names an SP-PRODUCT-005 switch`)
     assert.match(h, new RegExp(`screen\\('${area}',`), `${area} is captured`)
   }
+  // My Split revised is after only while live_points and split_journey are both on.
+  for (const area of ['my-split-qualification', 'my-split-connections']) {
+    assert.equal(plan.screens[area].switch, 'live_points')
+    assert.deepEqual(plan.screens[area].also, ['split_journey'])
+  }
+  for (const area of ['champions', 'champions-creators', 'champions-supporters']) assert.equal(plan.screens[area].switch, 'champions_periods')
+  for (const area of ['permanence-setting', 'reaction-original-state']) assert.equal(plan.screens[area].switch, 'reaction_permanence')
+  // The plan: 17 screens at two widths in two themes, 68 screenshots.
   assert.equal(plan.files.length, 2 * 2 * Object.keys(plan.screens).length)
+  assert.equal(plan.files.length, 68)
+  assert.equal(plan.planned, 68)
+  assert.match(h, /const PLANNED_SCREENSHOTS = Object\.keys\(WIDTHS\)\.length \* THEMES\.length \* Object\.keys\(SCREENS\)\.length/)
   assert.ok(plan.files.includes('home-360-dark-{before|after}.png'))
-  // The label is the screen's switch as the app reads it: before while off, after while on.
-  assert.match(h, /const label = sw\[SCREENS\[area\]\.switch\] \? 'after' : 'before'/)
+  assert.ok(plan.files.includes('my-split-connections-390-light-{before|after}.png'))
+  // Every planned screenshot that was taken is captured, against the plan's count.
+  assert.match(h, /`all \$\{planned\.size\} planned screenshots captured in screens\/ \(of \$\{PLANNED_SCREENSHOTS\} in the plan; the rest are the SKIP rows, not covered\)`/)
+  // The label is the screen's switch (and any it also names) as the app reads it: before while off, after while on.
+  assert.match(h, /const screenOn = \(area, sw\) => \[SCREENS\[area\]\.switch, \.\.\.\(SCREENS\[area\]\.also \|\| \[\]\)\]\.every\(\(k\) => sw\[k\] === true\)/)
+  assert.match(h, /const label = screenOn\(area, sw\) \? 'after' : 'before'/)
+  // A screen's problems fail its row (it is still captured).
+  assert.match(h, /const ok = \(await screenChecks\(page, w, sw, errors, area, notes\)\) && problems\.length === 0/)
   assert.match(h, /const shotName = \(area, w, theme, label\) => `\$\{area\}-\$\{w\}-\$\{theme\}-\$\{label\}\.png`/)
   // The switches as the app itself reads them (app_features, signed in); never written: no founder or switch call, and
   // any switch-changing request is refused locally and fails the run.
@@ -421,6 +468,36 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.match(h, /\\b50\\s\*\\\/\\s\*50\\b/)
   assert.match(h, /if \(!sw\.activity_feed\) record\('comments-filter', vp, 'skip'/)
   assert.match(h, /\.includes\('Comments and replies'\)/)
+  // My Split revised: with live_points off, none of the revised engine shows; with both on, the relationships and the
+  // qualification as the app read them (app_my_connections, app_my_qualification).
+  assert.match(h, /const revisedOn = sw\.live_points && sw\.split_journey/)
+  assert.match(h, /answerOf\(page, 'app_my_connections',/)
+  assert.match(h, /answerOf\(page, 'app_my_qualification',/)
+  assert.match(h, /if \(!sw\.live_points\) \{\n\s*const shown = \[/)
+  for (const id of ['split-connection-multiplier', 'split-connection-earn', 'split-promise', 'split-revised-rules', 'split-journey-active-days']) {
+    assert.match(h, new RegExp(`count\\('${id}'\\)`), `${id} is counted`)
+  }
+  assert.match(h, /problems\.push\(`live_points is off but My Split shows \$\{shown\.join\(', '\)\}`\)/)
+  assert.match(h, /if \(!sw\.split_journey && \(hasJourney \|\| hasConn\)\) problems\.push/)
+  assert.match(h, /record\('split-multipliers', vp, 'skip', `not covered: /)
+  // Champions by category: exactly the three, each board or its empty state, never referral points, and the notice state
+  // as its own row (awaiting is neither a pass nor a failure).
+  assert.match(h, /const CHAMPIONS_CATEGORIES = \{ overall: 'Overall', creators: 'Top Creators', supporters: 'Top Supporters' \}/)
+  assert.match(h, /if \(hasControl\) problems\.push\('champions_periods is off but the Overall \/ Top Creators \/ Top Supporters control shows'\)/)
+  assert.match(h, /problems\.push\('champions_periods is on but there is no Overall \/ Top Creators \/ Top Supporters control/)
+  assert.match(h, /if \(referral\) problems\.push\('the board mentions referrals'\)/)
+  assert.match(h, /record\('champions-notice', 'all', 'skip', 'AWAITING THE FOUNDER\\'S NOTICE VERSION: /)
+  // Reaction permanence: the setting shown (never changed) while on, absent while off; the original-state label or
+  // not covered.
+  assert.match(h, /const PERMANENCE_LABEL = 'Keep reactions if you delete a post'/)
+  assert.match(read('src/app/reactionPermanence.tsx'), /settingLabel: 'Keep reactions if you delete a post'/)
+  assert.match(h, /problems\.push\(`reaction_permanence is off but "\$\{PERMANENCE_LABEL\}" shows`\)/)
+  assert.match(h, /problems\.push\(`reaction_permanence is on but "\$\{PERMANENCE_LABEL\}" is not on the creator's privacy settings`\)/)
+  assert.doesNotMatch(h, /permanence-setting-toggle'\)\.(click|check|uncheck|setChecked)|toggle\.(click|check|uncheck|setChecked)/)
+  assert.match(h, /return 'not covered: the seed has no reaction whose original was deleted or removed/)
+  // Not reachable by the run's accounts: reported, never silently left out.
+  assert.match(h, /record\('founder-dashboard', 'all', 'skip', `not covered: founder_intelligence /)
+  assert.match(h, /record\('sequenced-mentions', 'all', 'skip', `not covered: sequenced_mentions /)
   // The run's accounts, the bypass to the approved host only, results and screenshots in RESULTS_DIR only.
   assert.match(h, /acceptance-ux13-established-mobile@staging-acceptance\.invalid/)
   assert.match(h, /if \(url\.protocol === 'https:' && url\.host === STAGING_HOST\) \{/)

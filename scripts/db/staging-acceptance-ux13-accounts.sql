@@ -73,7 +73,9 @@
 -- Maya) adds one written reaction to the Clique creator's latest post (app_create_reaction, her own function), so Home
 -- and her profile show a reaction; with conversations on, Grace comments on each established member's latest post as
 -- for pkgbf, so Activity has a conversation row; the Champions opt-in is made only while community_champions is on.
--- All of it is marked as test data and removed with the accounts.
+-- All of it is marked as test data and removed with the accounts. Its check also prints, read only, whether the founder
+-- has recorded a notice version covering the leaderboard ("SP005 CHAMPIONS NOTICE: awaiting", "recorded" or
+-- "not-applied"; ops.champions_privacy_versions, never its contents), which the workflow hands to the hosted run.
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
 \set SHOW_CONTEXT never
@@ -472,6 +474,16 @@ select :'purpose' = 'pkga' as sa_pkga, :'purpose' = 'pkgbf' as sa_pkgbf, :'purpo
 \echo 'STAGING ACCEPTANCE PACKAGES B TO F: READY (the five migrations applied, reactions, conversations, activity_centre and pilot_split on, tx-0.3 active)'
 \elif :sa_sp005
 \echo 'STAGING ACCEPTANCE SP-PRODUCT-005: READY (the SP-PRODUCT-005 migrations applied, tx-0.3 active; no switch required or changed)'
+-- Read only, for the hosted run (the workflow hands it on as SP005_CHAMPIONS_NOTICE): whether the founder has recorded
+-- a privacy notice version covering the leaderboard (20270129550000). Until then nobody can read a Champions board, and
+-- the run reports "awaiting the founder's notice version". Only the state is printed, never the versions.
+select pg_catalog.to_regclass('ops.champions_privacy_versions') is not null as sa_cpv \gset
+\if :sa_cpv
+select case when exists (select 1 from ops.champions_privacy_versions) then 'recorded' else 'awaiting' end as sa_champions_notice \gset
+\else
+\set sa_champions_notice 'not-applied'
+\endif
+\echo 'SP005 CHAMPIONS NOTICE:' :sa_champions_notice
 \else
 \echo 'STAGING ACCEPTANCE UX13: READY (every v1.3 switch on, tx-0.3 active, Home measurement healthy)'
 \endif
