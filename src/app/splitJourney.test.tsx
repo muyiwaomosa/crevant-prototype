@@ -109,7 +109,13 @@ describe('005D switch on: the My Split journey', () => {
     const f = fakeApi({ features: { splitJourney: true } })
     renderAt(f.api)
     const hero = await screen.findByTestId('split-journey-hero')
-    expect(screen.getByTestId('split-subtitle').textContent).toBe('Where you are, where you’re heading, and how to get there.')
+    // SP-PRODUCT-005 UI corrections: the central message; the points are marked simulated; a bar shows how far to go.
+    expect(screen.getByTestId('split-subtitle').textContent).toBe('The stronger your connections, the more you earn.')
+    expect(within(hero).getByTestId('split-simulated').textContent).toBe('Simulated points. No cash value.')
+    expect(within(hero).getByTestId('split-journey-simulated-chip').textContent).toBe('Simulated')
+    const bar = within(hero).getByRole('progressbar', { name: 'Progress to Influencer' })
+    expect(bar.getAttribute('aria-valuenow')).toBe('35')
+    expect(bar.getAttribute('aria-valuetext')).toBe('1,200 Connection Points. 1,300 to Influencer, 35% of the way.')
     expect(within(hero).getByTestId('split-journey-balance').getAttribute('data-value')).toBe('1200')
     expect(within(hero).getByTestId('split-journey-level').textContent).toBe('Contributor')
     // Consolidation not applied and no one-currency economy: the ring measures the next level.
@@ -143,12 +149,16 @@ describe('005D switch on: the My Split journey', () => {
     expect(within(hero).getByTestId('split-ring').getAttribute('data-pct')).toBe('48')
     expect(within(hero).getByTestId('split-journey-goal').textContent).toContain('1,300 CP to qualify (1,200 of 2,500)')
     expect(within(hero).getByTestId('split-journey-provisional').textContent).toBe('The 2,500 threshold is provisional during the pilot.')
-    const next = screen.getByTestId('split-next')
-    const actions = within(next).getAllByTestId('split-next-action')
-    expect(actions.map((a) => a.getAttribute('data-action'))).toEqual(['progression', 'react', 'create'])
+    const next = screen.getByTestId('split-earn-more')
+    const actions = within(next).getAllByTestId('split-earn-card')
+    expect(actions.map((a) => a.getAttribute('data-card'))).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
     // One primary call to action.
     expect(actions.filter((a) => a.getAttribute('data-primary') === 'true')).toHaveLength(1)
-    expect(actions[0].textContent).toContain('rising to 6, 8, 10 and 15 CP')
+    expect(actions[1].textContent).toContain('Each qualified view of a new post from your Clique earns 4 CP.')
+    expect(actions[2].textContent).toContain('rises to 6, 8, 10 and 15 CP')
+    expect(actions[3].textContent).toContain('You earn creator points when members give your new posts qualified views.')
+    expect(actions[4].textContent).toContain('Earn 10 CP per qualified referral, once, when your friend qualifies.')
+    expect(within(hero).getByRole('progressbar', { name: 'Progress toward qualifying' }).getAttribute('aria-valuenow')).toBe('48')
     expect(within(next).getByTestId('split-next-zero').textContent).toContain('Likes, comments, saves, reposts')
     fireEvent.click(screen.getByText('How points work'))
     expect(screen.getByTestId('split-live-rules').textContent).toContain('10 CP once')
@@ -181,10 +191,15 @@ describe('005D switch on: the My Split journey', () => {
     expect(within(hero).getByTestId('split-journey-pending').textContent).toContain('6 more points are being checked')
     // The simulated earnings stay off the journey: never money.
     expect(screen.getByTestId('split-journey').textContent).not.toContain('$1.23')
+    // Today's rules: views of Clique posts, the closest Boost, referrals; no Create card (creators earn nothing today).
     await waitFor(() =>
-      expect(within(screen.getByTestId('split-next')).getAllByTestId('split-next-action').map((a) => a.getAttribute('data-action'))).toEqual(['clique_views', 'boost', 'referral']),
+      expect(within(screen.getByTestId('split-earn-more')).getAllByTestId('split-earn-card').map((a) => a.getAttribute('data-card'))).toEqual(['connect', 'engage', 'stay', 'invite']),
     )
-    expect(screen.getByText('Boost with Ana Ruiz')).toBeTruthy()
+    const [, engage, stay, invite] = within(screen.getByTestId('split-earn-more')).getAllByTestId('split-earn-card')
+    expect(engage.textContent).toContain('4 CP for each new post from your Clique you give a qualified view.')
+    expect(stay.textContent).toContain('Boost with Ana Ruiz: 2 more of their new posts this week.')
+    expect(invite.textContent).toContain('Earn 10 CP per qualified referral.')
+    expect(screen.getByTestId('split-earn-more').textContent).not.toMatch(/\d(\.\d+)?x\b|multiplier|creator points|Create/)
   })
 
   it('shows points by source (audience and creator) and achievements only when the server has them', async () => {
@@ -245,7 +260,7 @@ describe('005D switch on: the My Split journey', () => {
   it('says nothing to earn while rewards are paused', async () => {
     renderAt(fakeApi({ features: { splitJourney: true, rewards: false } }).api)
     expect(await screen.findByTestId('split-next-paused')).toBeTruthy()
-    expect(screen.queryByTestId('split-next')).toBeNull()
+    expect(screen.queryByTestId('split-earn-more')).toBeNull()
   })
 
   it('respects reduced motion: the ring is drawn at once', async () => {

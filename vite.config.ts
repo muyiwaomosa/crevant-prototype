@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 // @ts-expect-error: plain ES module helpers shared with the build scripts
 import { indexingFlags, robotsTxt, sitemapXml } from './scripts/indexing.mjs'
+// @ts-expect-error: plain ES module helper shared with the build scripts
+import { stagingPreviewBuild } from './scripts/staging-preview.mjs'
 
 /** Browser variables the public site build must never contain. */
 const SITE_EXCLUDED_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
@@ -37,6 +39,8 @@ function publicSiteBuild(): Plugin[] {
           __CREVANT_PRODUCTION_SITE__: JSON.stringify(flags.productionSite),
           __CREVANT_ALLOW_INDEXING__: JSON.stringify(flags.allowIndexing),
           __CREVANT_MEMBER_APP_BUILD__: JSON.stringify(memberApp),
+          // SP-PRODUCT-005: the Staging-only My Split sample preview (scripts/staging-preview.mjs); false in Production.
+          __CREVANT_STAGING_PREVIEW__: JSON.stringify(stagingPreviewBuild(process.env, site ? 'site' : 'app')),
         },
       }
     },
