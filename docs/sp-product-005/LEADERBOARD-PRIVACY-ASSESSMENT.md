@@ -288,8 +288,9 @@ read the board.
 **Still to do before any release:** the notice text in §10 (now with approximate points) must be folded into the
 upcoming privacy notice and approved; the founder records that version with the setter; then `champions_periods` can
 be considered. The founder has since approved the structure Overall, Top Creators, Top Supporters, Rising Members and
-My Clique under these same safeguards; its implementation plan is `docs/sp-product-005/TOP-CREATORS-SUPPORTERS-ASSESSMENT.md`
-(not built yet; a follow-up held migration).
+My Clique under these same safeguards; it is implemented on Staging by the held migration `20270130100000`
+(`docs/sp-product-005/TOP-CREATORS-SUPPORTERS-ASSESSMENT.md`). The founder also decided (Dec 18) that **referral points
+count on no leaderboard board**, including Overall, so a visible step cannot reveal a referral.
 
 Tests: `supabase/tests/129_sp005_leaderboard_decisions.sql` (catalog), `supabase/tests-local/995_sp005_leaderboard_decisions.sql`
 (behaviour), `src/app/splitJourney.test.tsx` and `src/app/champions.test.tsx` (client); rollback

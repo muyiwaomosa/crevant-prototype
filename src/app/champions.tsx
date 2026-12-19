@@ -1,9 +1,9 @@
 import clsx from 'clsx'
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Sparkles, Trophy, Users } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, HeartHandshake, Sparkles, Star, Trophy, Users } from 'lucide-react'
 import { Spinner, Message } from '../public/auth/AuthUi'
-import type { AppApi, ChampionsBoard, ChampionsPeriod, ChampionsPeriodBoard, ChampionsScope } from './api'
+import type { AppApi, ChampionsBoard, ChampionsCategory, ChampionsPeriod, ChampionsPeriodBoard, ChampionsScope } from './api'
 import { useAppApi } from './AppApiContext'
 import { useLoad } from './components'
 import { clearLoadCache } from './loadCache'
@@ -27,6 +27,11 @@ import { AppNotFound } from './pages'
  * are exact. The board stays empty until the founder approves a privacy notice
  * version for the leaderboard and members accept it; the empty state then
  * explains, from the member's own choice only, how to take part.
+ *
+ * Leaderboard categories (founder decision Dec 18, 2026; 20270130100000): with
+ * the period views, Overall, Top Creators and Top Supporters, the same opt-in
+ * and safeguards in each. A member can be on both category boards; nobody
+ * chooses a role. Referral points count on no board.
  */
 
 /** Cleared on opt-out, block and unblock (nothing is stored under it today: every Champions load uses cache: false). */
@@ -85,18 +90,36 @@ export const SHOW_ME_DETAIL =
  * The empty board (gate not met, too few members, or My Clique under its minimum). Only the caller's own choice decides
  * which words show: never why any other member is missing.
  */
-export function EmptyBoard({ joined, clique, when }: { joined: boolean; clique: boolean; when: string }) {
+export function EmptyBoard({ joined, clique, when, category = 'overall' }: { joined: boolean; clique: boolean; when: string; category?: BoardCategory }) {
   const reason = !joined ? 'join' : clique ? 'clique' : 'few'
-  const title = !joined ? 'Your place is waiting' : clique ? 'Your Clique board is on its way' : 'The board is warming up'
+  const title = !joined
+    ? 'Your place is waiting'
+    : clique
+      ? 'Your Clique board is on its way'
+      : category === 'creators'
+        ? 'Top Creators is warming up'
+        : category === 'supporters'
+          ? 'Top Supporters is warming up'
+          : 'The board is warming up'
   const body = !joined
-    ? `Turn on “${SHOW_ME_LABEL}” below, then earn Connection Points by viewing posts from your Clique and inviting friends who join. The board fills in as members join.`
+    ? `Turn on “${SHOW_ME_LABEL}” below, then earn Connection Points by viewing posts from your Clique and sharing posts worth a view. The board fills in as members join.`
     : clique
       ? 'My Clique ranks you with the creators in your own Clique who chose to appear. It shows once enough of them have joined. Keep earning Connection Points in the meantime.'
-      : `You’re in. The ranking ${when} shows once enough members have joined. Keep earning Connection Points to start near the top.`
+      : category === 'creators'
+        ? `You’re in. Top Creators ${when} shows once enough creators have joined. Post for your Clique: you earn creator points when members engage with your posts and reactions.`
+        : category === 'supporters'
+          ? `You’re in. Top Supporters ${when} shows once enough members have joined. View and react to posts from creators in your Clique to earn supporter points.`
+          : `You’re in. The ranking ${when} shows once enough members have joined. Keep earning Connection Points to start near the top.`
+  const Icon = clique && joined ? Users : joined && category === 'creators' ? Star : joined && category === 'supporters' ? HeartHandshake : Trophy
   return (
-    <div className="grid justify-items-center gap-2 rounded-card border border-card-edge bg-card px-5 py-6 text-center" data-testid="champions-empty" data-reason={reason}>
+    <div
+      className="grid justify-items-center gap-2 rounded-card border border-card-edge bg-card px-5 py-6 text-center"
+      data-testid="champions-empty"
+      data-reason={reason}
+      data-category={category}
+    >
       <span className="grid size-12 place-items-center rounded-full bg-spark-100 text-spark-700" aria-hidden="true">
-        {clique && joined ? <Users className="size-6" /> : <Trophy className="size-6" />}
+        <Icon className="size-6" />
       </span>
       <p className="font-display text-base font-extrabold text-ink-900">{title}</p>
       <p className="max-w-[34ch] text-meta leading-normal text-ink-600">{body}</p>
@@ -180,6 +203,39 @@ const SCOPES: Array<{ id: ChampionsScope; label: string; when: string; sub: stri
 
 export type PeriodBoardAnswer = { board: ChampionsPeriodBoard; fallback: boolean }
 
+/** The leaderboard categories (founder decision Dec 18, 2026). Overall is today's board. */
+export type BoardCategory = 'overall' | ChampionsCategory
+export const CATEGORIES: Array<{ id: BoardCategory; label: string; lede: string; points: string; none: string }> = [
+  { id: 'overall', label: 'Overall', lede: 'Ranked by verified Connection Points earned', points: 'verified points', none: 'No verified points' },
+  {
+    id: 'creators',
+    label: 'Top Creators',
+    lede: 'Ranked by creator points: what members earn when their Clique engages with their posts and reactions,',
+    points: 'creator points',
+    none: 'No creator points',
+  },
+  {
+    id: 'supporters',
+    label: 'Top Supporters',
+    lede: 'Ranked by supporter points: what members earn engaging with creators in their Clique,',
+    points: 'supporter points',
+    none: 'No supporter points',
+  },
+]
+const CATEGORY_ICON = { overall: Trophy, creators: Star, supporters: HeartHandshake } as const
+
+/**
+ * One view of the board in a category: Overall reads exactly as before (readPeriodBoard); Top Creators and Top Supporters
+ * read app_champions_category for Weekly, Monthly or All-time. null where the category is unavailable (the function
+ * missing or the switch off), so the page offers Overall only.
+ */
+export async function readCategoryBoard(api: AppApi, scope: ChampionsScope, category: BoardCategory): Promise<PeriodBoardAnswer | null> {
+  if (category === 'overall') return readPeriodBoard(api, scope)
+  if (scope === 'clique' || !api.championsCategory) return null
+  const board = await api.championsCategory(scope, category)
+  return board ? { board, fallback: false } : null
+}
+
 /** Today's board in the period shape (no movement, nobody marked rising). */
 export function fromTodayBoard(b: ChampionsBoard): ChampionsPeriodBoard {
   return {
@@ -200,9 +256,56 @@ export async function readPeriodBoard(api: AppApi, scope: ChampionsScope): Promi
   return today ? { board: fromTodayBoard(today), fallback: true } : null
 }
 
-function usePeriodBoard(scope: ChampionsScope) {
+function usePeriodBoard(scope: ChampionsScope, category: BoardCategory) {
   const api = useAppApi()
-  return useLoad<PeriodBoardAnswer | null>(() => readPeriodBoard(api, scope), [api, scope], { cacheKey: `${CHAMPIONS_CACHE_PREFIX}:p:${scope}`, cache: false })
+  return useLoad<PeriodBoardAnswer | null>(() => readCategoryBoard(api, scope, category), [api, scope, category], {
+    cacheKey: `${CHAMPIONS_CACHE_PREFIX}:p:${category}:${scope}`,
+    cache: false,
+  })
+}
+
+/**
+ * Overall | Top Creators | Top Supporters: a segmented control (tabs) above the period tabs. Arrow keys move between
+ * them; only the selected one is in the tab order.
+ */
+function CategoryTabs({ value, onChange, panelId }: { value: BoardCategory; onChange: (c: BoardCategory) => void; panelId: string }) {
+  function onKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    const i = CATEGORIES.findIndex((c) => c.id === value)
+    const n = e.key === 'ArrowRight' ? (i + 1) % CATEGORIES.length : e.key === 'ArrowLeft' ? (i + CATEGORIES.length - 1) % CATEGORIES.length : -1
+    if (n < 0) return
+    e.preventDefault()
+    onChange(CATEGORIES[n].id)
+    ;(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[n] as HTMLButtonElement | undefined)?.focus()
+  }
+  return (
+    <div role="tablist" aria-label="Leaderboard" onKeyDown={onKey} className="grid grid-cols-3 gap-1.5" data-testid="champions-categories">
+      {CATEGORIES.map((c) => {
+        const Icon = CATEGORY_ICON[c.id]
+        const on = value === c.id
+        return (
+          <button
+            key={c.id}
+            id={`${panelId}-tab-${c.id}`}
+            role="tab"
+            type="button"
+            aria-selected={on}
+            aria-controls={panelId}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(c.id)}
+            data-category={c.id}
+            className={clsx(
+              'flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[16px] border px-1 py-1.5 text-meta font-semibold leading-tight transition-colors motion-reduce:transition-none',
+              'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500',
+              on ? 'border-brand-600 bg-brand-600 text-white shadow-sm' : 'border-card-edge bg-card text-ink-700 hover:bg-ink-50',
+            )}
+          >
+            <Icon className={clsx('size-[18px]', on ? 'text-white' : 'text-brand-600')} aria-hidden="true" />
+            <span>{c.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 /** Places moved, in words and an arrow (the words are what a screen reader hears). */
@@ -230,7 +333,11 @@ export function Movement({ movement, since, testId }: { movement: number | null;
 function ChampionsPeriodsView() {
   const api = useAppApi()
   const [scope, setScope] = useState<ChampionsScope>('week')
-  const { data, error, loading, reload, setData } = usePeriodBoard(scope)
+  const [category, setCategory] = useState<BoardCategory>('overall')
+  // Set once a category board is unavailable here (the function missing, or the switch off): Overall only from then on.
+  const [categoriesUnavailable, setCategoriesUnavailable] = useState(false)
+  const { data, error, loading, reload, setData } = usePeriodBoard(scope, category)
+  const panelId = useId()
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState<unknown>(null)
   // My Clique is offered once the period board answered (never on the fallback).
@@ -240,9 +347,23 @@ function ChampionsPeriodsView() {
   }, [data])
   // Also true in the very render the period board first answers, before the effect above runs.
   const live = periodsLive || (data != null && !data.fallback)
-  const scopes = live ? SCOPES : SCOPES.filter((x) => x.id !== 'clique')
+  const categoriesOn = live && !categoriesUnavailable && typeof api.championsCategory === 'function'
+  // My Clique ranks on Overall only.
+  const scopes = live ? SCOPES.filter((x) => x.id !== 'clique' || category === 'overall') : SCOPES.filter((x) => x.id !== 'clique')
   const p = SCOPES.find((x) => x.id === scope)!
+  const cat = CATEGORIES.find((x) => x.id === category)!
   const board = data?.board ?? null
+  useEffect(() => {
+    if (category !== 'overall' && !loading && !error && data === null) {
+      setCategoriesUnavailable(true)
+      setCategory('overall')
+    }
+  }, [category, loading, error, data])
+
+  function chooseCategory(c: BoardCategory) {
+    setCategory(c)
+    if (c !== 'overall' && scope === 'clique') setScope('week')
+  }
 
   async function toggle() {
     if (!data || !api.setShowInChampions) return
@@ -275,6 +396,7 @@ function ChampionsPeriodsView() {
         <BackButton parent="/app/split" />
         <h1 className="font-display text-wordmark font-extrabold text-brand-900">Community Champions</h1>
       </div>
+      {categoriesOn && <CategoryTabs value={category} onChange={chooseCategory} panelId={panelId} />}
       <div role="tablist" aria-label="Ranking period" onKeyDown={onKey} className="flex gap-1 rounded-full bg-ink-100 p-1" data-testid="champions-periods">
         {scopes.map((t) => (
           <button
@@ -293,70 +415,82 @@ function ChampionsPeriodsView() {
           </button>
         ))}
       </div>
-      <p className="text-meta leading-normal text-ink-600">Ranked by verified Connection Points earned {p.when}. Recognition only, no prizes.</p>
-      {error ? (
-        <Message tone="error">We couldn’t load the ranking. Please try again.</Message>
-      ) : loading && !data ? (
-        <Spinner label="Loading the ranking…" />
-      ) : board ? (
-        <>
-          <div className="flex items-center gap-3 rounded-[18px] bg-brand-50 px-3.5 py-3 text-brand-900" data-testid="champions-me">
-            <span className="min-w-10 font-display text-xl font-extrabold">{board.showInChampions && board.me ? `#${fmt(board.me.position)}` : '—'}</span>
-            <span className="grid flex-1 gap-0.5">
-              <span className="text-body font-semibold">{board.showInChampions ? 'You' : 'You’re hidden from rankings'}</span>
-              <span className="text-meta text-ink-700">
-                {!board.showInChampions
-                  ? 'Your points still count for you. Only the public list skips you.'
-                  : board.me
-                    ? `${fmt(board.me.points)} verified points ${p.sub}`
-                    : `No verified points ${p.sub} yet`}
+      <div
+        id={panelId}
+        className="grid gap-3"
+        {...(categoriesOn ? { role: 'tabpanel', 'aria-labelledby': `${panelId}-tab-${category}` } : {})}
+        data-testid="champions-board"
+        data-category={category}
+      >
+        <p className="text-meta leading-normal text-ink-600" data-testid="champions-lede">
+          {cat.lede} {p.when}. Recognition only, no prizes.
+        </p>
+        {error ? (
+          <Message tone="error">We couldn’t load the ranking. Please try again.</Message>
+        ) : loading && !data ? (
+          <Spinner label="Loading the ranking…" />
+        ) : board ? (
+          <>
+            <div className="flex items-center gap-3 rounded-[18px] bg-brand-50 px-3.5 py-3 text-brand-900" data-testid="champions-me">
+              <span className="min-w-10 font-display text-xl font-extrabold">{board.showInChampions && board.me ? `#${fmt(board.me.position)}` : '—'}</span>
+              <span className="grid flex-1 gap-0.5">
+                <span className="text-body font-semibold">{board.showInChampions ? 'You' : 'You’re hidden from rankings'}</span>
+                <span className="text-meta text-ink-700">
+                  {!board.showInChampions
+                    ? 'Your points still count for you. Only the public list skips you.'
+                    : board.me
+                      ? `${fmt(board.me.points)} ${cat.points} ${p.sub}`
+                      : `${cat.none} ${p.sub} yet`}
+                </span>
               </span>
-            </span>
-            {board.showInChampions && board.me && <Movement movement={board.me.movement} since={p.since} testId="champions-me-movement" />}
-          </div>
-          {board.rising.length > 0 && (
-            <p className="flex items-start gap-2 rounded-[18px] bg-spark-50 px-3.5 py-2.5 text-meta text-ink-800" data-testid="champions-rising">
-              <Sparkles className="mt-0.5 size-4 shrink-0 text-spark-700" aria-hidden="true" />
-              <span>
-                <b className="font-semibold">Rising {p.sub}:</b> {board.rising.map((r) => `${r.displayName} (up ${fmt(r.gained)})`).join(', ')}
-              </span>
-            </p>
-          )}
-          {board.rows.length > 0 ? (
-            <ol className="overflow-hidden rounded-card border border-card-edge bg-card" data-testid="champions-list">
-              {board.rows.map((r, i) => (
-                <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge')}>
-                  <span className={clsx('w-[26px] font-display text-body font-extrabold', r.position <= 3 ? 'text-brand-600' : 'text-muted')}>{r.position}</span>
-                  <span aria-hidden="true" className={clsx('grid size-[34px] shrink-0 place-items-center rounded-full font-display text-xs font-extrabold', TINTS[i % 4])}>
-                    {initials(r.displayName)}
-                  </span>
-                  <span className="grid min-w-0 flex-1">
-                    <span className="truncate text-body font-semibold text-ink-900">{r.displayName}</span>
-                    {r.rising && (
-                      <span className="text-caption font-semibold text-spark-700" data-testid="champions-row-rising">
-                        Rising
-                      </span>
-                    )}
-                  </span>
-                  <Movement movement={r.movement} since={p.since} />
-                  <RowPoints
-                    points={r.points}
-                    exact={board.showInChampions && board.me?.position === r.position}
-                    className="text-sm font-semibold text-brand-900"
-                  />
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <EmptyBoard joined={board.showInChampions} clique={scope === 'clique'} when={p.when} />
-          )}
-          <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} />
-          {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
-        </>
-      ) : (
-        <Message tone="error">Community Champions isn’t available right now.</Message>
-      )}
-      <HowRankings periods={live} />
+              {board.showInChampions && board.me && <Movement movement={board.me.movement} since={p.since} testId="champions-me-movement" />}
+            </div>
+            {board.rising.length > 0 && (
+              <p className="flex items-start gap-2 rounded-[18px] bg-spark-50 px-3.5 py-2.5 text-meta text-ink-800" data-testid="champions-rising">
+                <Sparkles className="mt-0.5 size-4 shrink-0 text-spark-700" aria-hidden="true" />
+                <span>
+                  <b className="font-semibold">Rising {p.sub}:</b> {board.rising.map((r) => `${r.displayName} (up ${fmt(r.gained)})`).join(', ')}
+                </span>
+              </p>
+            )}
+            {board.rows.length > 0 ? (
+              <ol className="overflow-hidden rounded-card border border-card-edge bg-card" data-testid="champions-list">
+                {board.rows.map((r, i) => (
+                  <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge')}>
+                    <span className={clsx('w-[26px] font-display text-body font-extrabold', r.position <= 3 ? 'text-brand-600' : 'text-muted')}>{r.position}</span>
+                    <span aria-hidden="true" className={clsx('grid size-[34px] shrink-0 place-items-center rounded-full font-display text-xs font-extrabold', TINTS[i % 4])}>
+                      {initials(r.displayName)}
+                    </span>
+                    <span className="grid min-w-0 flex-1">
+                      <span className="truncate text-body font-semibold text-ink-900">{r.displayName}</span>
+                      {r.rising && (
+                        <span className="text-caption font-semibold text-spark-700" data-testid="champions-row-rising">
+                          Rising
+                        </span>
+                      )}
+                    </span>
+                    <Movement movement={r.movement} since={p.since} />
+                    <RowPoints
+                      points={r.points}
+                      exact={board.showInChampions && board.me?.position === r.position}
+                      className="text-sm font-semibold text-brand-900"
+                    />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <EmptyBoard joined={board.showInChampions} clique={scope === 'clique'} when={p.when} category={category} />
+            )}
+            <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} />
+            {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
+          </>
+        ) : category !== 'overall' ? (
+          <Spinner label="Loading the ranking…" />
+        ) : (
+          <Message tone="error">Community Champions isn’t available right now.</Message>
+        )}
+      </div>
+      <HowRankings periods={live} categories={categoriesOn} />
     </div>
   )
 }
@@ -490,7 +624,7 @@ function ShowToggle({ show, disabled, onToggle }: { show: boolean; disabled: boo
 }
 
 /** "How rankings work", folded. With the period views, two more lines say how movement and My Clique work. */
-function HowRankings({ periods = false }: { periods?: boolean }) {
+function HowRankings({ periods = false, categories = false }: { periods?: boolean; categories?: boolean }) {
   const [how, setHow] = useState(false)
   const howId = useId()
   return (
@@ -508,7 +642,12 @@ function HowRankings({ periods = false }: { periods?: boolean }) {
       </button>
       {how && (
         <ul id={howId} className="grid list-disc gap-1.5 pl-[18px] text-meta leading-normal text-ink-700" data-testid="champions-how">
-          <li>Counts: confirmed Clique points from qualified views, eligible confirmed Boost points, approved referral points, and feedback recognition points once issued.</li>
+          {/* Founder decision (Dec 18): referral points count on no board; weekly Boosts are removed in the revised model, so
+              the copy names neither. */}
+          <li data-testid="champions-counts">
+            Counts: confirmed Clique points from qualified views, creator points once they are live, and feedback recognition points once issued.
+          </li>
+          <li>Referral points never count on any board, so nobody can tell who you invited. They still count in your own balance.</li>
           <li>
             Doesn’t count: points waiting for review, unverified, reversed or fraudulent points, and points from earlier rule versions. Sample, test and team accounts never
             appear.
@@ -520,6 +659,12 @@ function HowRankings({ periods = false }: { periods?: boolean }) {
           <li>Other members’ points are shown rounded to the nearest 10 (≈). Your own are exact. Places always use the exact points.</li>
           {periods && <li>Movement compares your place with the previous week or month. Rising marks members who climbed the most.</li>}
           {periods && <li>My Clique ranks you with the creators in your own Clique only, and only those who chose to appear.</li>}
+          {categories && (
+            <li>
+              Overall combines every counted point. Top Creators counts the points you earn when members engage with your posts and reactions. Top Supporters counts the points
+              you earn engaging with creators in your Clique. You can appear on both, and one choice covers every board.
+            </li>
+          )}
         </ul>
       )}
     </>

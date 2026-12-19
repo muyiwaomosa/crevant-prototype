@@ -132,12 +132,48 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # The later earning rules compatibility (20270127600000), Package E bell correction (20270127500000), Package F (20270127400000), Package E (20270127300000), Package D (20270127200000), Package C (20270127100000), Package B (20270127000000), Package A (20270126900000), PTS-2 video attention (20270126800000) and IR-1 registration name guard (20270126700000) first, then the SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
 # rollbacks, as on staging), and applied again below. SP-PRODUCT-005's interface foundations (20270129000000), SP-PRODUCT-004A's mention recipient acceptance (20270128900000), mention cleanup (20270128800000), SP-PRODUCT-004's My Clique limit (20270128700000), video autoplay switch (20270128600000), live camera switch (20270128500000), take report evidence (20270128400000), sequenced takes (20270128300000), creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
-# SP-PRODUCT-005C's reaction permanence (20270129580000) goes before everything else, when it is recorded, then
+# SP-PRODUCT-005H's dashboard components (20270130200000) go before everything else, when they are recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130200000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 DASHBOARD COMPONENTS' \
+    -f scripts/db/staging-rollback-sp005-dashboard-components.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005H dashboard components rollback"
+  SP005HC_ROLLED_BACK=1
+fi
+# SP-PRODUCT-005D's leaderboard categories (20270130100000), when they are recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130100000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 LEADERBOARD CATEGORIES' \
+    -f scripts/db/staging-rollback-sp005-leaderboard-categories.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005D leaderboard categories rollback"
+  SP005K_ROLLED_BACK=1
+fi
+# SP-PRODUCT-005I's revised engine (20270130000000), when it is recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130000000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 REVISED ENGINE' \
+    -f scripts/db/staging-rollback-sp005-revised-engine.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005I revised engine rollback"
+  SP005R_ROLLED_BACK=1
+fi
+# SP-PRODUCT-005 B3.5's sequenced mentions (20270129800000), when they are recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270129800000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 SEQUENCED MENTIONS' \
+    -f scripts/db/staging-rollback-sp005-sequenced-mentions.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005 B3.5 sequenced mentions rollback"
+  SP005M_ROLLED_BACK=1
+fi
+# SP-PRODUCT-005A's invitation waves (20270129700000), when they are recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270129700000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 WAITLIST WAVES' \
+    -f scripts/db/staging-rollback-sp005-waitlist-waves.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005A waitlist waves rollback"
+  SP005A_WAVES_ROLLED_BACK=1
+fi
+# SP-PRODUCT-005H's founder intelligence (20270129600000) goes next, when it is recorded, then
+# SP-PRODUCT-005C's reaction permanence (20270129580000), when it is recorded, then
 # SP-PRODUCT-005D's leaderboard decisions (20270129550000), when they are recorded, then
 # SP-PRODUCT-005D's split journey (20270129400000), when it is recorded, then
 # SP-PRODUCT-005I's live engine extension (20270129300000), when it is recorded, then
 # SP-PRODUCT-005's program switches (20270129200000), when they are recorded, then SP-PRODUCT-005A's waitlist
 # application (20270129100000), when it is recorded.
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270129600000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 FOUNDER INTELLIGENCE' \
+    -f scripts/db/staging-rollback-sp005-founder-intelligence.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005H founder intelligence rollback"
+  SP005H_ROLLED_BACK=1
+fi
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270129580000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 REACTION PERMANENCE' \
     -f scripts/db/staging-rollback-sp005-reaction-permanence.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005C reaction permanence rollback"
@@ -329,6 +365,30 @@ fi
 if [ -n "${SP005C_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270129580000_sp005_reaction_permanence.sql >/dev/null || fail "20270129580000 does not apply again"
   q "insert into supabase_migrations.schema_migrations values ('20270129580000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP005H_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270129600000_sp005_founder_intelligence.sql >/dev/null || fail "20270129600000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270129600000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP005A_WAVES_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270129700000_sp005_waitlist_waves.sql >/dev/null || fail "20270129700000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270129700000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP005M_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270129800000_sp005_sequenced_mentions.sql >/dev/null || fail "20270129800000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270129800000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP005R_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130000000_sp005_revised_engine.sql >/dev/null || fail "20270130000000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130000000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP005K_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130100000_sp005_leaderboard_categories.sql >/dev/null || fail "20270130100000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130100000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP005HC_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130200000_sp005_dashboard_components.sql >/dev/null || fail "20270130200000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130200000') on conflict do nothing" >/dev/null
 fi
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 

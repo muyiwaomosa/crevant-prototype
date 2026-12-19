@@ -1,4 +1,4 @@
-import type { ConnectionLevel, ConnectionProgress, EarningRules, MyPoints, PointsScheduleItem, PointsSourceSide } from './api'
+import type { ConnectionLevel, ConnectionProgress, EarningRules, MyPoints, MyQualification, PointsScheduleItem, PointsSourceSide } from './api'
 import type { BoostView } from './boostStatus'
 import type { LoyaltyAccount } from './connection'
 
@@ -81,9 +81,21 @@ export function journeyGoal(opts: {
   livePoints: boolean
   consolidated: boolean
   levels: JourneyLevels | null
+  /**
+   * SP-PRODUCT-005I revised: the server's own qualification progress (app_my_qualification), used while live_points is
+   * on. Progress only: its threshold (500 CP provisionally under the revised engine), the points counted toward it and
+   * whether it is provisional. Never a value.
+   */
+  qualification?: MyQualification | null
 }): JourneyGoal {
   const { p, balance, counted, livePoints, consolidated, levels } = opts
   const qualifies = livePoints || (p?.unifiedEconomy === true && !consolidated)
+  const q = livePoints ? (opts.qualification ?? null) : null
+  if (q) {
+    const reached = q.reachedAt !== null || q.remaining <= 0 || q.points >= q.threshold
+    const pct = reached ? 100 : Math.max(0, Math.min(99, Math.floor(q.progress * 100)))
+    return { kind: 'qualify', value: q.points, target: q.threshold, remaining: reached ? 0 : Math.max(0, q.remaining), pct, qualified: reached, provisional: q.provisional }
+  }
   if (qualifies) {
     const serverTarget = p && p.qualificationTarget > 0 ? p.qualificationTarget : null
     const target = serverTarget ?? PROVISIONAL_QUALIFICATION_TARGET
@@ -126,7 +138,14 @@ export type ActionInputs = {
   /** The number of creators in the member's Clique when known; null when not. */
   cliqueSize: number | null
   goal: JourneyGoal
+  /**
+   * SP-PRODUCT-005I revised: the revised engine is in force (app_my_connections.in_force, only with live_points on):
+   * its base points and the member's closest next relationship tier. Absent or null: the earlier wording.
+   */
+  revised?: { basePoints: number; next: { name: string; monthsToNext: number; multiplier: number } | null } | null
 }
+
+const mult = (m: number) => `${m.toLocaleString('en-US', { maximumFractionDigits: 3 })}x`
 
 /**
  * Personalised next actions, at most three, the first the one primary call to action. Only what the active rules
@@ -136,13 +155,39 @@ export type ActionInputs = {
  *   live_points on (005I): the progression 4, 6, 8, 10 and 15 CP replaces the boosts; creators earn on qualified views
  *     of their new posts (the allocation is configurable, so no figure is stated); reactions share eligible creator
  *     points 50/50; a qualified referral earns 10 CP once. Likes, comments, saves and reposts earn nothing.
+ *   revised engine in force (SP-PRODUCT-005I revised): 1 CP per qualified engagement, multiplied by the relationship;
+ *     the closest next tier; creators earn the same; reactions share the creator side 50/50; a qualified referral earns
+ *     10 CP once. No weekly progression and no Boost.
  * Nothing while rewards are paused.
  */
 export function nextActions(i: ActionInputs): NextAction[] {
   if (i.paused) return []
   const out: NextAction[] = []
   const referral = i.schedule?.find((x) => x.action === 'qualified_referral')?.general ?? null
-  if (i.livePoints) {
+  if (i.livePoints && i.revised) {
+    const base = i.revised.basePoints
+    if (i.cliqueSize === 0)
+      out.push({ key: 'build_clique', title: 'Add creators to your Clique', detail: 'New posts from creators in your Clique are the ones that earn.', value: null, to: '/app/clique' })
+    out.push({
+      key: 'engage',
+      title: 'Engage with your Clique',
+      detail: `${fmt(base)} CP for each qualified engagement, multiplied by your connection with each creator.`,
+      value: `+${fmt(base)} CP`,
+      to: '/app',
+    })
+    const n = i.revised.next
+    if (n && n.monthsToNext > 0)
+      out.push({
+        key: 'deepen',
+        title: `Deepen your connection with ${n.name}`,
+        detail: `${fmt(n.monthsToNext)} more active ${n.monthsToNext === 1 ? 'month' : 'months'} to reach ${mult(n.multiplier)}.`,
+        value: mult(n.multiplier),
+        to: '#connections',
+      })
+    out.push({ key: 'create', title: 'Share something new', detail: 'You earn points too when people meaningfully engage with your posts.', value: null, to: '/app/new' })
+    out.push({ key: 'react', title: 'React to a post you love', detail: 'Eligible creator points from a reaction are shared 50/50 with the original creator.', value: '50/50', to: '/app/discover' })
+    out.push({ key: 'referral', title: 'Invite a friend', detail: `${fmt(LIVE_REFERRAL_POINTS)} CP once, when they qualify.`, value: `+${fmt(LIVE_REFERRAL_POINTS)} CP`, to: '#referrals' })
+  } else if (i.livePoints) {
     if (i.cliqueSize === 0)
       out.push({ key: 'build_clique', title: 'Add creators to your Clique', detail: 'New posts from creators in your Clique are the ones that earn.', value: null, to: '/app/clique' })
     out.push({
@@ -205,4 +250,35 @@ export const SOURCE_LABELS: Record<string, string> = {
   legacy: 'Earlier rules',
 }
 export const SIDE_LABELS: Record<PointsSourceSide, string> = { audience: 'As audience', creator: 'As creator', other: 'Other' }
-export const sourceLabel = (key: string, label: string | null) => SOURCE_LABELS[key] ?? label ?? 'Other'
+
+/**
+ * SP-PRODUCT-005I revised: the revised engine's source keys (app_my_points_by_source since 20270130000000). The
+ * reaction shares say "50/50 Split" only while live_points is on (sourceLabel removes it otherwise).
+ */
+export const REVISED_SOURCE_LABELS: Record<string, string> = {
+  supporter: 'Supporting creators',
+  creator: 'Engagement with your posts',
+  reaction_author_share: 'Your reactions (50/50 Split)',
+  reaction_original_share: 'Reactions to your posts (50/50 Split)',
+}
+/** While the revised engine is in force, earlier sources are named without the superseded weekly wording. */
+const IN_FORCE_SOURCE_LABELS: Record<string, string> = { boost: 'Earlier bonuses', progression: 'Earlier progression' }
+/** While the revised engine is in force: the two sides as the founder names them. */
+export const REVISED_SIDE_LABELS: Record<PointsSourceSide, string> = { audience: 'As a supporter', creator: 'As a creator', other: 'Other' }
+
+export type SourceLabelOptions = { livePoints?: boolean; inForce?: boolean }
+const FIFTY = /\s*\(?50\s*\/\s*50( Split)?\)?/gi
+
+/**
+ * A source's label: the app's own for the keys it knows (the server's label otherwise). While live_points is off no
+ * label says "50/50" (nothing may imply a split creators would be earning under today's rules). Without options the
+ * label is the one the app has always shown.
+ */
+export function sourceLabel(key: string, label: string | null, o?: SourceLabelOptions): string {
+  const raw = (o?.inForce && o.livePoints ? IN_FORCE_SOURCE_LABELS[key] : undefined) ?? SOURCE_LABELS[key] ?? REVISED_SOURCE_LABELS[key] ?? label ?? 'Other'
+  if (!o || o.livePoints) return raw
+  return raw.replace(FIFTY, '').trim() || 'Other'
+}
+
+/** The side labels for the engine in force. */
+export const sideLabels = (o?: SourceLabelOptions): Record<PointsSourceSide, string> => (o?.inForce && o.livePoints ? REVISED_SIDE_LABELS : SIDE_LABELS)

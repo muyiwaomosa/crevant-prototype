@@ -217,7 +217,9 @@ describe('005D switch on: the My Split journey', () => {
     })
     renderAt(on.api)
     const sources = await screen.findByTestId('split-journey-sources')
-    expect(within(sources).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Qualified views of your Clique120', 'Reactions (50/50 Split)70', 'Referrals10'])
+    // SP-PRODUCT-005I revised hard rule: with live_points off no label says 50/50 (the reaction source is named plainly).
+    expect(within(sources).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Qualified views of your Clique120', 'Reactions70', 'Referrals10'])
+    expect(sources.textContent).not.toMatch(/50\/50/)
     expect(within(sources).getByTestId('split-sources-sides').textContent).toBe('As audience120 CPAs creator70 CPOther10 CP')
     const ach = await screen.findByTestId('split-journey-achievements')
     expect(within(ach).getAllByTestId('split-achievement').map((a) => a.getAttribute('data-reached'))).toEqual(['true', 'false'])
@@ -441,7 +443,9 @@ describe('005D founder decisions (Dec 18): approximate points and the empty stat
     expect(e.getAttribute('data-reason')).toBe('join')
     expect(e.textContent).toBe(
       'Your place is waiting' +
-        'Turn on “Show me on the Splitpost leaderboard” below, then earn Connection Points by viewing posts from your Clique and inviting friends who join. The board fills in as members join.',
+        // Referral points count on no board (founder decision Dec 18, 2026; 20270130100000), so the invitation to take part
+        // no longer suggests inviting friends.
+        'Turn on “Show me on the Splitpost leaderboard” below, then earn Connection Points by viewing posts from your Clique and sharing posts worth a view. The board fills in as members join.',
     )
     expect(screen.queryByTestId('champions-list')).toBeNull()
     expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).getAttribute('aria-checked')).toBe('false')

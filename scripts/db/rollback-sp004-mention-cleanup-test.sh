@@ -28,7 +28,7 @@ check_then_apply "select to_regprocedure('ops.mention_item_held(text, uuid)') is
                     and to_regprocedure('ops.release_mentions(text, uuid)') is null
                     and to_regprocedure('ops.mentions_follow_deletion()') is null
                     and not exists (select 1 from pg_trigger where tgname in ('mentions_follow_deletion', 'mentions_follow_removal'))
-                    and (select count(*) from pg_trigger where tgname = 'mentions_record' and not tgisinternal) = 2
+                    and (select count(*) from pg_trigger where tgname = 'mentions_record' and not tgisinternal and tgrelid in ('social.posts'::regclass, 'social.comments'::regclass)) = 2
                     and to_regclass('social.mentions') is not null
                     and has_function_privilege('authenticated', 'public.app_mention_suggestions(text, integer)', 'execute')
                     and not has_function_privilege('anon', 'public.app_mention_suggestions(text, integer)', 'execute')

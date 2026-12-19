@@ -627,6 +627,26 @@ begin
     expected := expected || array['public.app_reaction_persistence()', 'public.app_set_reaction_persistence(boolean)',
                                   'public.app_accept_reaction_permanence(uuid,uuid)'];
   end if;
+  -- SP-PRODUCT-005H (20270129600000): the founder dashboard (founder only inside, while founder_intelligence is on;
+  -- aggregates only); tested in 9993 and checked in 132.
+  if to_regprocedure('public.app_founder_intelligence(integer)') is not null then
+    expected := expected || array['public.app_founder_intelligence(integer)'];
+  end if;
+  -- SP-PRODUCT-005A (20270129700000): the founder's invitation waves (the founder only inside); tested in 9994 and
+  -- checked in 133.
+  if to_regclass('ops.waitlist_waves') is not null then
+    expected := expected || array['public.app_founder_waitlist_waves()', 'public.app_founder_waitlist_wave(text,uuid,uuid[],integer)'];
+  end if;
+  -- SP-PRODUCT-005I revised (20270130000000): the member's own relationships (multipliers by active months) and
+  -- qualification progress (while split_journey is on); tested in 9996 and checked in 135.
+  if to_regprocedure('public.app_my_qualification()') is not null then
+    expected := expected || array['public.app_my_connections()', 'public.app_my_qualification()'];
+  end if;
+  -- SP-PRODUCT-005D leaderboard categories (20270130100000): Overall, Top Creators and Top Supporters (every privacy
+  -- check live on every read, while community_champions and champions_periods are on); tested in 9991 and checked in 130.
+  if to_regprocedure('public.app_champions_category(text, text)') is not null then
+    expected := expected || array['public.app_champions_category(text,text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

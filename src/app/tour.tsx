@@ -20,6 +20,7 @@ import { useConnection } from './connection'
 import { prefersReducedMotion } from '../components/swipeDismiss'
 import { useFeaturesState } from './onboarding'
 import { GUIDE_COPY, GUIDE_TOUR_COPY } from './guideCopy'
+import { useRevisedEngine } from './revisedEngine'
 
 /**
  * The interactive tour (SP-UX-001 UX-21). It replaces the inline tour card:
@@ -64,6 +65,8 @@ export type TourFigures = {
   rewardsConsolidated?: boolean
   /** SP-PRODUCT-005I (live_points): the guide tour's points stop says the approved rules instead of today's. */
   livePoints?: boolean
+  /** SP-PRODUCT-005I revised: the revised engine is in force (app_my_connections.in_force): no weekly wording. */
+  revisedInForce?: boolean
 }
 
 export type DemoKind = 'engage'
@@ -184,7 +187,7 @@ export const GUIDE_TOUR_STEPS: TourStepDef[] = [
   { key: 'home', title: G.home.title, route: '/app', anchors: ['clique-row', 'home'], body: () => G.home.body },
   { key: 'discover', title: G.discover.title, route: '/app/discover', anchors: ['discover'], body: () => G.discover.body },
   { key: 'engage', title: G.engage.title, demo: 'engage', body: () => G.engage.body },
-  { key: 'split', title: G.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.livePoints ? G.split.live : G.split.off) },
+  { key: 'split', title: G.split.title, route: '/app/split', anchors: ['split'], body: (f) => (f.livePoints ? (f.revisedInForce ? G.split.revised : G.split.live) : G.split.off) },
 ]
 /** Where a stop of the six-stop tour resumes in the guide tour. */
 export const GUIDE_FROM: Readonly<Record<string, string>> = { home: 'home', connect: 'home', discover: 'discover', engage: 'engage', points: 'split', split: 'split' }
@@ -260,7 +263,7 @@ const OTHER_WRITES = new Set([
   'founderVideoEmergencyStop', 'founderReviewReferral', 'founderRecordSimRevenue', 'founderCloseMonth', 'founderSaveAdvertiser',
   'founderReviewAdvertiser', 'founderSaveCampaign', 'founderSetCampaignStatus', 'founderRecordConversions', 'founderAttributeCampaignRevenue',
   'founderSetRegistration', 'founderCreateInvitationLink', 'founderRevokeInvitationLink', 'founderWaitlistDecide', 'founderWaitlistForget',
-  'founderWaitlistImport', 'founderWaitlistSend', 'founderWaitlistForgetEmail', 'founderWaitlistReplace', 'founderWaitlistRecruitment', 'founderOfficialPublish',
+  'founderWaitlistImport', 'founderWaitlistSend', 'founderWaitlistForgetEmail', 'founderWaitlistReplace', 'founderWaitlistRecruitment', 'founderWaitlistWaves', 'founderWaitlistWave', 'founderOfficialPublish',
   'founderOfficialEdit', 'founderOfficialWithdraw', 'founderSetSwitch', 'founderSetGoals', 'founderSettleEligible', 'founderDecideQualification',
   'founderPlaceHold', 'founderReleaseHold', 'founderCorrectRevenue', 'founderCorrectAllocation', 'founderResolveMemberRequest', 'founderDeleteMember',
   // SP-UX-002 v1.3 S6: the duplicate link and feedback recognition.
@@ -662,7 +665,8 @@ function useTourFigures(): TourFigures {
     }
   }, [api])
   const livePoints = useFeaturesState()?.livePoints === true
-  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true, rewardsConsolidated: connection?.rewardsConsolidated === true, livePoints }
+  const revisedInForce = useRevisedEngine(livePoints)?.inForce === true
+  return { schedule: connection?.schedule, progress: connection?.progress, boost, legacyRetired: connection?.legacyRetired === true, rewardsConsolidated: connection?.rewardsConsolidated === true, livePoints, revisedInForce }
 }
 
 function TourOverlay({ step }: { step: number }) {

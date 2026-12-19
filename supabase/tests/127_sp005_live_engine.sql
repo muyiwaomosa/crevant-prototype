@@ -8,7 +8,8 @@
 --   * the award path keeps every earlier safeguard (the switch and pause refusals, terms, qualification, one award
 --     per canonical post, own posts, eligibility, integrity, emergency controls, hold expiry) and reads live_points;
 --     only it, the legacy ledger guard and the founder's report read that switch (and, since 20270129580000, the
---     reaction cards, for the original's state only; check 131);
+--     reaction cards, for the original's state only; check 131; and, since 20270130000000, whether the revised engine
+--     is in force, sim.loyalty_cp_in_force: check 135);
 --   * the legacy ledger guard is in place; no live function knows a milestone or writes the shadow simulation;
 --   * a view ring hold is never released by its due date;
 --   * data: each creator side adds up, its ledger rows never exceed it, no bonus with a creator side, no creator side
@@ -111,7 +112,9 @@ begin
                                  'sim.loyalty_live_legacy_guard()'::regprocedure, 'sim.loyalty_live_report(integer)'::regprocedure)
                -- SP-PRODUCT-005C (20270129580000, check 131): the reaction cards carry the original's state (the source the
                -- attribution reads) while live_points is on, for the 50/50 explanation; they read no live engine object.
-               and not (p.oid = to_regprocedure('public.app_post_reactions(uuid[])') and to_regclass('social.retained_originals') is not null)) then
+               and not (p.oid = to_regprocedure('public.app_post_reactions(uuid[])') and to_regclass('social.retained_originals') is not null)
+               -- SP-PRODUCT-005I revised (20270130000000, check 135): whether the revised engine is in force.
+               and p.oid is distinct from to_regprocedure('sim.loyalty_cp_in_force()')) then
     bad := bad || 'another function reads live_points'::text;
   end if;
 

@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
-import { parseApplicationAnswers, parseRecruitment, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
+import { parseApplicationAnswers, parseRecruitment, parseWaves, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
+import { toFounderIntelligence, type FounderIntelligence, type IntelligencePeriod } from './founderIntelligenceModel'
+export type { FounderIntelligence, IntelligencePeriod }
 // Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
 export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
@@ -1206,6 +1208,8 @@ export type Features = {
   guideV2?: boolean
   /** SP-PRODUCT-005H (founder_intelligence, 20270129200000): the founder dashboard. */
   founderIntelligence?: boolean
+  /** SP-PRODUCT-005 B3.5 (sequenced_mentions, 20270129800000): @mentions in the lines of text of sequenced reactions. */
+  sequencedMentions?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1375,6 +1379,13 @@ export type ChampionsBoard = {
  * notice gate as app_champions (20270129550000). Founder, sample and test accounts are excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
  */
 export type ChampionsScope = ChampionsPeriod | 'clique'
+/**
+ * SP-PRODUCT-005D leaderboard categories (20270130100000; founder decision of Dec 18, 2026): Top Creators ranks members by
+ * the points they earn when members engage with their posts and reactions, Top Supporters by the points they earn
+ * engaging with creators in their Clique. Overall (combined) stays app_champions_period. A member can appear on both;
+ * nobody chooses a role. Referral points count on no board. Weekly, Monthly and All-time only (My Clique is Overall).
+ */
+export type ChampionsCategory = 'creators' | 'supporters'
 /** movement: places gained since the previous period (positive up, negative down); null when new or unknown. */
 export type ChampionPeriodRow = ChampionRow & { movement: number | null; rising: boolean }
 export type ChampionsPeriodBoard = {
@@ -1405,6 +1416,55 @@ export type PointsBySource = {
  * names the welcome and tour milestones of onboarding, so it is not reused). Recognition only.
  */
 export type MyMilestone = { key: string; title: string; kind: string; achievedAt: string | null; points: number | null }
+
+/**
+ * SP-PRODUCT-005I revised (20270130000000): one relationship tier (New connection, Growing, Connected, Loyal, Deep
+ * connection by default) and the active months it starts at, and the member's relationship with each creator in their
+ * Clique (app_my_connections). Points only, never money; inForce is false while the revised engine is off (the
+ * multipliers then describe the rules to come, not today's earning).
+ */
+export type ConnectionTier = { tier: number; name: string; startMonths: number; multiplier: number }
+export type MyConnection = {
+  creatorId: string
+  username: string | null
+  displayName: string | null
+  name: string
+  tier: number
+  multiplier: number
+  activeMonths: number
+  creditedMonths: number
+  earnPerEngagement: number
+  period: { startedAt: string | null; endsAt: string | null; activeDays: number; daysNeeded: number }
+  next: { name: string; multiplier: number; monthsToNext: number } | null
+}
+export type MyConnections = {
+  inForce: boolean
+  periodBasis: string
+  periodDays: number
+  activeDayMinimum: number
+  basePoints: number
+  tiers: ConnectionTier[]
+  relationships: MyConnection[]
+}
+
+/**
+ * SP-PRODUCT-005I revised (20270130000000): the member's progress toward the provisional qualification threshold
+ * (app_my_qualification). Points are exact (thousandths). Never redeemable, no valuation.
+ */
+export type MyQualification = {
+  threshold: number
+  provisional: boolean
+  points: number
+  remaining: number
+  progress: number
+  reachedAt: string | null
+  window: { days: number; start: string | null; end: string | null; daysLeft: number; points: number; withinWindowOnly: boolean }
+  activeDays: { have: number; need: number; inDays: number }
+  accountAgeDays: number
+  checks: Record<string, boolean>
+  qualified: boolean
+  inForce: boolean
+}
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
 export type FollowListKind = 'followers' | 'following'
@@ -1460,6 +1520,10 @@ export type SwitchFeature =
   | 'reaction_identity'
   | 'profile_reactions'
   | 'activity_feed'
+  /** SP-PRODUCT-005H (20270129200000, read by 20270129600000): the founder intelligence dashboard (created off). */
+  | 'founder_intelligence'
+  /** SP-PRODUCT-005 B3.5 (20270129800000): @mentions in the lines of text of sequenced reactions (created off). */
+  | 'sequenced_mentions'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1681,6 +1745,49 @@ export interface WaitlistOverview {
 /** What an import or a send did (counts and a fixed status only). */
 export type WaitlistBridgeResult = Record<string, number | string>
 
+/** SP-PRODUCT-005A (20270129700000): one controlled invitation wave and its progress (counts; ids only while under review). */
+export interface WaitlistWave {
+  id: string
+  number: number
+  status: 'draft' | 'confirmed' | 'cancelled'
+  sizeLimit: number
+  createdAt: string
+  confirmedAt: string | null
+  cancelledAt: string | null
+  /** The members still under review (their copies are listed in the overview); counts below cover every member. */
+  memberIds: string[]
+  progress: {
+    members: number
+    creators: number
+    emerging: number
+    established: number
+    membersCohort: number
+    testers: number
+    notInvited: number
+    invited: number
+    delivered: number
+    failed: number
+    expired: number
+    accepted: number
+  }
+}
+export interface WaitlistWaveEvent {
+  number: number
+  action: 'created' | 'members_added' | 'members_removed' | 'limit_changed' | 'confirmed' | 'cancelled'
+  at: string
+  changed: number
+  members: number
+  sizeLimit: number
+}
+export interface WaitlistWaves {
+  /** The most one wave may hold (the database's hard maximum). */
+  hardMax: number
+  maySend: boolean
+  waves: WaitlistWave[]
+  history: WaitlistWaveEvent[]
+}
+export type WaitlistWaveAction = 'create' | 'add' | 'remove' | 'limit' | 'confirm' | 'cancel'
+
 /**
  * An active Splitpost-managed sample creator (SP-ACT-001 R2.2, 20270121000000):
  * a fictional account run by Splitpost, badged wherever it appears (R2.5).
@@ -1863,6 +1970,12 @@ export interface AppApi {
   founderShadowReport?(): Promise<ShadowReport | null>
   /** Founder: runs the shadow engine once (shadow_engine on); idempotent. */
   founderShadowRun?(): Promise<ShadowRunResult>
+  /**
+   * SP-PRODUCT-005H (founder_intelligence, 20270129600000): the founder dashboard for the last 7, 28, 90 or 365 days
+   * (app_founder_intelligence; founder only, aggregates only, never cached). 'off' while founder_intelligence is off
+   * (not_available); null on a database without the function (member Production).
+   */
+  founderIntelligence?(days: IntelligencePeriod): Promise<FounderIntelligence | 'off' | null>
   /** Mutes or unmutes another member's reposts on Home (repost_mutes); whether they are muted (null when missing). */
   muteReposts?(memberId: string): Promise<void>
   unmuteReposts?(memberId: string): Promise<void>
@@ -2200,6 +2313,10 @@ export interface AppApi {
   founderWaitlistForget(waitlistId: string): Promise<void>
   founderWaitlistImport(): Promise<WaitlistBridgeResult>
   founderWaitlistSend(): Promise<WaitlistBridgeResult>
+  /** SP-PRODUCT-005A invitation waves; null before 20270129700000 (the panel then keeps its single send). */
+  founderWaitlistWaves(): Promise<WaitlistWaves | null>
+  /** A founder action on a wave: create (value: size limit), add or remove (ids), limit (value), confirm (value: the count seen), cancel. */
+  founderWaitlistWave(action: WaitlistWaveAction, waveId: string | null, ids?: string[] | null, value?: number | null): Promise<WaitlistBridgeResult>
   /** A deletion request received by email: removed here and on the waitlist. */
   founderWaitlistForgetEmail(email: string): Promise<WaitlistBridgeResult>
   /** A replacement for an invitation that expired, failed or bounced (after a fresh waitlist check). */
@@ -2252,6 +2369,14 @@ export interface AppApi {
    */
   championsPeriod?(scope: ChampionsScope): Promise<ChampionsPeriodBoard | null>
   /**
+   * SP-PRODUCT-005D leaderboard categories: Top Creators or Top Supporters for one period (app_champions_category,
+   * migration 20270130100000_sp005_leaderboard_categories.sql), read fresh on every call, in exactly the shape of
+   * app_champions_period (other members' points rounded to the nearest 10, the member's own exact; the same approved
+   * privacy notice gate, opt-in, exclusions and blocks; Top Creators empty below 5 other visible members). null where
+   * the function is missing (the board then offers Overall only) or while champions_periods is off (not_available).
+   */
+  championsCategory?(period: ChampionsPeriod, category: ChampionsCategory): Promise<ChampionsPeriodBoard | null>
+  /**
    * SP-PRODUCT-005 005D: the member's Connection Points by source (app_my_points_by_source, migration
    * 20270129400000_sp005_split_journey.sql). Expected JSON:
    *   { "sources": [{ "key": text, "label": text | null, "side": "audience" | "creator" | "other", "points": number }] }
@@ -2270,6 +2395,29 @@ export interface AppApi {
    * missing or not_available: My Split then shows no milestones.
    */
   myAchievements?(): Promise<MyMilestone[] | null>
+  /**
+   * SP-PRODUCT-005I revised: the member's relationships with the creators in their Clique (app_my_connections,
+   * migration 20270130000000_sp005_revised_engine.sql). Expected JSON:
+   *   { "in_force": bool, "period_basis": "rolling_30_days" | "calendar_month", "period_days": int, "active_day_minimum": int,
+   *     "base_points": int, "tiers": [{ "tier": int, "name": text, "start_months": int, "multiplier": number }],
+   *     "relationships": [{ "creator_id": uuid, "username": text, "display_name": text, "name": text, "tier": int,
+   *       "multiplier": number, "multiplier_milli": int, "active_months": int, "credited_months": int,
+   *       "earn_per_engagement": number, "period": { "started_at", "ends_at", "active_days": int, "days_needed": int },
+   *       "next": { "name": text, "multiplier": number, "months_to_next": int } | null }], "redeemable": false }
+   * null where the function is missing or not_available (split_journey off): My Split then shows no relationships.
+   */
+  myConnections?(): Promise<MyConnections | null>
+  /**
+   * SP-PRODUCT-005I revised: the member's qualification progress (app_my_qualification, migration
+   * 20270130000000_sp005_revised_engine.sql). Expected JSON:
+   *   { "threshold": int, "provisional": true, "points": number, "points_milli": int, "remaining": number, "progress": number (0..1),
+   *     "reached_at": timestamptz | null, "window": { "days", "start", "end", "days_left", "points", "within_window_only" },
+   *     "active_days": { "have", "need", "in_days" }, "account_age_days": int,
+   *     "checks": { "points", "account_age", "active_days", "verified", "policies", "good_standing", "integrity": bool },
+   *     "qualified": bool, "in_force": bool, "redeemable": false, "valuation": "none" }
+   * null where the function is missing or not_available (split_journey off): My Split then shows no qualification.
+   */
+  myQualification?(): Promise<MyQualification | null>
   /**
    * SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" on a Home suggestion: that topic is not suggested
    * to the member for 30 days. false where the function is missing (member Production before that release; Home then
@@ -2639,6 +2787,18 @@ const MESSAGES: Record<string, string> = {
   replace_invitations_closed: 'Invitations are closed, so nothing can be sent.',
   replace_not_found: "That invitation wasn't found.",
   invalid_selection: 'Select at least one applicant first.',
+  // SP-PRODUCT-005A invitation waves (20270129700000).
+  invalid_size: 'Choose a wave size from 1 to 50.',
+  draft_exists: 'A wave is already being assembled. Invite or cancel it first.',
+  not_shortlisted: 'Only shortlisted applicants who have not been invited can join a wave.',
+  already_in_wave: 'One of those applicants is already in another wave.',
+  wave_full: "That would go over the wave's size limit. Raise the limit or choose fewer people.",
+  below_members: 'The limit cannot be below the number of people already in the wave.',
+  wave_empty: 'Add at least one shortlisted applicant to the wave first.',
+  wave_changed: 'The wave changed since you looked at it. Check it again, then confirm.',
+  wave_not_draft: 'That wave was already invited or cancelled, so it cannot change.',
+  wave_not_found: "That wave wasn't found.",
+  invitations_closed: 'Invitations are closed, so nothing can be sent.',
   media_unsupported: "That file isn't a photo or a video Splitpost can use. Choose a photo (JPEG, PNG, HEIC) or a video (MP4 or MOV).",
   not_tester: 'Only the founder and testers can run the video device test.',
   video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
@@ -3726,6 +3886,90 @@ export function toMyMilestones(data: unknown): MyMilestone[] | null {
   const achieved = out.filter((m) => m.achievedAt).sort((a, b) => Date.parse(b.achievedAt!) - Date.parse(a.achievedAt!))
   const ahead = out.filter((m) => !m.achievedAt)
   return [...achieved, ...ahead]
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
+const intOr = (v: unknown, d: number): number => {
+  const x = finiteNum(v)
+  return x !== null && Number.isInteger(x) ? x : d
+}
+
+/** app_my_connections' answer (SP-PRODUCT-005I revised). Null when it has no usable shape; unusable rows are dropped. */
+export function toMyConnections(data: unknown): MyConnections | null {
+  const r = record(data)
+  if (!r || !Array.isArray(r.relationships) || !Array.isArray(r.tiers)) return null
+  const tiers: ConnectionTier[] = []
+  for (const raw of r.tiers) {
+    const x = record(raw)
+    const multiplier = x ? finiteNum(x.multiplier) : null
+    if (!x || typeof x.name !== 'string' || multiplier === null || multiplier < 1) continue
+    tiers.push({ tier: intOr(x.tier, tiers.length + 1), name: x.name, startMonths: intOr(x.start_months, 1), multiplier })
+  }
+  const relationships: MyConnection[] = []
+  for (const raw of r.relationships) {
+    const x = record(raw)
+    const multiplier = x ? finiteNum(x.multiplier) : null
+    if (!x || typeof x.creator_id !== 'string' || typeof x.name !== 'string' || multiplier === null || multiplier < 1) continue
+    const p = record(x.period) ?? {}
+    const n = record(x.next)
+    const nextMultiplier = n ? finiteNum(n.multiplier) : null
+    relationships.push({
+      creatorId: x.creator_id,
+      username: str(x.username),
+      displayName: str(x.display_name),
+      name: x.name,
+      tier: intOr(x.tier, 1),
+      multiplier,
+      activeMonths: intOr(x.active_months, 1),
+      creditedMonths: intOr(x.credited_months, 0),
+      earnPerEngagement: finiteNum(x.earn_per_engagement) ?? multiplier,
+      period: { startedAt: str(p.started_at), endsAt: str(p.ends_at), activeDays: intOr(p.active_days, 0), daysNeeded: intOr(p.days_needed, 0) },
+      next: n && typeof n.name === 'string' && nextMultiplier !== null ? { name: n.name, multiplier: nextMultiplier, monthsToNext: intOr(n.months_to_next, 0) } : null,
+    })
+  }
+  return {
+    inForce: r.in_force === true,
+    periodBasis: typeof r.period_basis === 'string' ? r.period_basis : 'rolling_30_days',
+    periodDays: intOr(r.period_days, 30),
+    activeDayMinimum: intOr(r.active_day_minimum, 3),
+    basePoints: intOr(r.base_points, 1),
+    tiers: tiers.sort((a, b) => a.tier - b.tier),
+    relationships,
+  }
+}
+
+/** app_my_qualification's answer (SP-PRODUCT-005I revised). Null without a threshold and points. */
+export function toMyQualification(data: unknown): MyQualification | null {
+  const r = record(data)
+  const threshold = r ? finiteNum(r.threshold) : null
+  const points = r ? finiteNum(r.points) : null
+  if (!r || threshold === null || threshold <= 0 || points === null) return null
+  const w = record(r.window) ?? {}
+  const a = record(r.active_days) ?? {}
+  const checks: Record<string, boolean> = {}
+  for (const [k, v] of Object.entries(record(r.checks) ?? {})) if (typeof v === 'boolean') checks[k] = v
+  const progress = finiteNum(r.progress) ?? Math.min(1, points / threshold)
+  return {
+    threshold,
+    provisional: r.provisional !== false,
+    points,
+    remaining: finiteNum(r.remaining) ?? Math.max(0, threshold - points),
+    progress: Math.max(0, Math.min(1, progress)),
+    reachedAt: typeof r.reached_at === 'string' && Number.isFinite(Date.parse(r.reached_at)) ? r.reached_at : null,
+    window: {
+      days: intOr(w.days, 60),
+      start: str(w.start),
+      end: str(w.end),
+      daysLeft: intOr(w.days_left, 0),
+      points: finiteNum(w.points) ?? 0,
+      withinWindowOnly: w.within_window_only === true,
+    },
+    activeDays: { have: intOr(a.have, 0), need: intOr(a.need, 0), inDays: intOr(a.in_days, 30) },
+    accountAgeDays: intOr(r.account_age_days, 0),
+    checks,
+    qualified: r.qualified === true,
+    inForce: r.in_force === true,
+  }
 }
 
 export function toPostTopics(data: unknown): Record<string, PostTopicTag[]> {
@@ -5260,6 +5504,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toShadowReport((data ?? {}) as Record<string, unknown>)
     },
+    async founderIntelligence(days) {
+      // Never from a cache: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_founder_intelligence', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_intelligence')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return 'off'
+        throw e
+      }
+      return toFounderIntelligence((data ?? {}) as Record<string, unknown>)
+    },
     async founderShadowRun() {
       const r = ((await rpc<Record<string, unknown>>('app_founder_shadow_run')) ?? {}) as Record<string, unknown>
       return { views: num(r.views as number), referralMilestones: num(r.referral_milestones as number), qualified: num(r.qualified as number), more: r.more === true }
@@ -5945,6 +6200,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toChampionsPeriodBoard(data, scope)
     },
+    async championsCategory(period, category) {
+      // Never from a cache, like app_champions_period: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_champions_category', { p_period: period, p_category: category })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_category')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toChampionsPeriodBoard(data, period)
+    },
     async myPointsBySource() {
       const { data, error } = await client.rpc('app_my_points_by_source')
       if (error) {
@@ -5964,6 +6230,26 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw e
       }
       return toMyMilestones(data)
+    },
+    async myConnections() {
+      const { data, error } = await client.rpc('app_my_connections')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_connections')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyConnections(data)
+    },
+    async myQualification() {
+      const { data, error } = await client.rpc('app_my_qualification')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_qualification')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyQualification(data)
     },
     async postConnectionScores(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
@@ -6485,6 +6771,22 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (error) throw new AppApiError('waitlist_bridge_failed')
       return (data ?? {}) as WaitlistBridgeResult
     },
+    async founderWaitlistWaves() {
+      const { data, error } = await client.rpc('app_founder_waitlist_waves')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_waitlist_waves')) return null
+        throw toAppError(error)
+      }
+      return parseWaves(data)
+    },
+    async founderWaitlistWave(action, waveId, ids, value) {
+      const { data, error } = await client.rpc('app_founder_waitlist_wave', { p_action: action, p_wave: waveId, p_ids: ids ?? null, p_value: value ?? null })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_waitlist_wave')) throw new AppApiError('not_available')
+        throw toAppError(error)
+      }
+      return (data ?? {}) as WaitlistBridgeResult
+    },
     async founderWaitlistReplace(invitationId) {
       const { data, error } = await client.functions.invoke('waitlist-bridge/replace', { body: { invitation_id: invitationId } })
       if (error) {
@@ -6651,7 +6953,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

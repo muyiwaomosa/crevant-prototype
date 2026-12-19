@@ -158,6 +158,12 @@ begin
   e := pg_temp.pts('03', 'own_audience_referral', 10, 'recognized', true, now());
   insert into sim.award_holds (award_id, reason, placed_by) values (e, 'test fraud hold', 'test');
   e := pg_temp.pts('03', 'qualified_referral', 10, 'pending_review', true, now()); perform pg_temp.pts_then(e, 'rejected', now());
+  -- Since 20270130100000 (founder decision Dec 18, 2026) referral points count on no leaderboard board (tested below and
+  -- in 9991): B's 20 approved referral points leave every board, so B also earns 20 Clique points and the cases below read
+  -- as before.
+  if to_regclass('sim.champions_source_categories') is not null then
+    perform pg_temp.loy('03', 'base', 'recognized', 20, now());
+  end if;
   -- C: 60 now, 15 a week ago (all-time and maybe this month, never this week), 500 before launch (never).
   perform pg_temp.loy('04', 'base', 'recognized', 60, now());
   perform pg_temp.loy('04', 'base', 'recognized', 15, now() - interval '7 days');
@@ -244,6 +250,11 @@ begin
   r := pg_temp.board('06');
   perform pg_temp.ok(r = '[[1, "Adaeze N.", 80], [2, "Marcus H.", 70], [3, "Priya S.", 60], [4, "Tomás R.", 50]]'::jsonb,
                      'this week: confirmed Clique, Boost, approved referrals and feedback recognition only; excluded accounts and the held week absent: ' || r::text);
+  -- 20270130100000: approved referral points are counted by no board (founder decision Dec 18, 2026); before it they were.
+  perform pg_temp.ok(exists (select 1 from sim.champions_counted_entries(now() - interval '1 day') x
+                             where x.member_id = pg_temp.u('03') and x.category in ('qualified_referral', 'own_audience_referral'))
+                     = (to_regclass('sim.champions_source_categories') is null),
+                     'approved referral points count on the board exactly while 20270130100000 is not applied');
   perform pg_temp.ok((select points from sim.champions_totals where period = 'all' and member_id = pg_temp.u('04')) = 75,
                      'all-time from launch: C''s 15 from last week counts, the 500 from before launch does not');
   perform pg_temp.ok((select points from sim.champions_totals where period = 'month' and member_id = pg_temp.u('04'))

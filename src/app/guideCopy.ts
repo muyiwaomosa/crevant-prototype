@@ -16,7 +16,13 @@ import { APPROVED_BASE_POINTS, APPROVED_REFERRAL_POINTS } from './loyaltyCopy'
  *     active weeks of the pair, replacing the weekly boosts; the viewed post's creator earns an equal creator-side
  *     amount; on a reaction the creator side is shared 50/50 (all of it to the reaction author when the original or
  *     its creator's account was voluntarily deleted; the original creator's half withheld while removed by moderation).
- * Under both: reposts, likes, saves, comments, previews and scrolling earn nothing; no cash value, nothing redeemable.
+ *   * revised engine in force (SP-PRODUCT-005I revised, 20270130000000: live_points on with the revised engine, which
+ *     app_my_connections.in_force reports): 1 CP per qualified engagement for the viewer and 1 CP for the creator,
+ *     both multiplied by the pair's relationship (1x, 1.5x, 2x, 2.5x, 3.75x by active months); reactions share the
+ *     creator side 50/50; a qualified referral earns 10 CP once. No weekly Boost and no 4 / 6 / 8 / 10 / 15 wording.
+ *     Every function takes the revised input as an optional last argument, so callers that do not know whether the
+ *     revised engine is in force keep the earlier wording.
+ * Under all: reposts, likes, saves, comments, previews and scrolling earn nothing; no cash value, nothing redeemable.
  */
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -58,7 +64,60 @@ export function earnValues(input: { rules?: EarningRules | null; basePoints?: nu
 }
 
 export type GuideRule = { key: string; title: string; body: string; value: string }
-export type EarningGuide = { earns: GuideRule[]; nothing: string[]; note: string }
+export type EarningGuide = {
+  earns: GuideRule[]
+  nothing: string[]
+  note: string
+  /** The revised engine only: how connections deepen (relationship, from which active month, multiplier). */
+  tiers?: Array<{ name: string; months: string; multiplier: string }>
+  /** The revised engine only: what makes a month active. */
+  tiersNote?: string
+}
+
+/**
+ * SP-PRODUCT-005I revised: the founder-adopted Staging default relationship tiers (REVISED-ENGINE-DESIGN.md 4). The
+ * server's own tiers (app_my_connections.tiers) win wherever they are sent.
+ */
+export type RevisedTier = { name: string; startMonths: number; multiplier: number }
+export const REVISED_TIERS: ReadonlyArray<RevisedTier> = [
+  { name: 'New connection', startMonths: 1, multiplier: 1 },
+  { name: 'Growing', startMonths: 2, multiplier: 1.5 },
+  { name: 'Connected', startMonths: 4, multiplier: 2 },
+  { name: 'Loyal', startMonths: 8, multiplier: 2.5 },
+  { name: 'Deep connection', startMonths: 12, multiplier: 3.75 },
+]
+export const REVISED_BASE_POINTS = 1
+export const REVISED_ACTIVE_DAYS = 3
+export const REVISED_PERIOD_DAYS = 30
+
+/** The founder's member promise (SP-PRODUCT-005I revised, Dec 18, 2026), word for word. Shown only while the revised engine is in force. */
+export const MEMBER_PROMISE =
+  'Create content. Earn points when people meaningfully engage with it. Support creators and earn points too. The deeper your connections, the greater your split.'
+
+/** The revised engine's figures: the server's where app_my_connections sends them, else the adopted defaults. */
+export type RevisedValues = { basePoints: number; activeDays: number; periodDays: number; tiers: ReadonlyArray<RevisedTier> }
+export function revisedValues(c?: { basePoints?: number; activeDayMinimum?: number; periodDays?: number; tiers?: ReadonlyArray<RevisedTier> } | null): RevisedValues {
+  return {
+    basePoints: whole(c?.basePoints) ? c!.basePoints! : REVISED_BASE_POINTS,
+    activeDays: whole(c?.activeDayMinimum) ? c!.activeDayMinimum! : REVISED_ACTIVE_DAYS,
+    periodDays: whole(c?.periodDays) ? c!.periodDays! : REVISED_PERIOD_DAYS,
+    tiers: c?.tiers && c.tiers.length > 0 ? [...c.tiers].sort((a, b) => a.startMonths - b.startMonths) : REVISED_TIERS,
+  }
+}
+
+const mult = (m: number) => `${m.toLocaleString('en-US', { maximumFractionDigits: 3 })}x`
+/** "1x, 1.5x, 2x, 2.5x and 3.75x" */
+export function multiplierList(tiers: ReadonlyArray<RevisedTier>): string {
+  const xs = tiers.map((t) => mult(t.multiplier))
+  return xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? '')
+}
+function tierMonths(tiers: ReadonlyArray<RevisedTier>, i: number): string {
+  const from = tiers[i].startMonths
+  const next = tiers[i + 1]
+  if (!next) return `${from}+ months`
+  const to = next.startMonths - 1
+  return to <= from ? `${from} ${from === 1 ? 'month' : 'months'}` : `${from} to ${to} months`
+}
 
 export const NOTHING_LINES = {
   creating: 'Publishing posts or reactions',
@@ -68,8 +127,45 @@ export const NOTHING_LINES = {
 
 export const PILOT_NOTE = 'Connection Points have no cash value and can’t be redeemed during the pilot.'
 
-/** What earns and what earns nothing, for the engine in force. */
-export function earningGuide(live: boolean, v: EarnValues): EarningGuide {
+/** The revised engine: everything that earns nothing, said once. */
+export const REVISED_NOTHING_LINES = {
+  engagement: 'Likes, saves, reposts and comments',
+  passive: 'Scrolling, autoplay and previews',
+  duplicate: 'Engaging with the same post again',
+} as const
+
+/**
+ * What earns and what earns nothing, for the engine in force. `revised` (only with live on): the revised engine is
+ * in force, with its figures.
+ */
+export function earningGuide(live: boolean, v: EarnValues, revised?: RevisedValues | null): EarningGuide {
+  if (live && revised) {
+    const r = revised
+    const top = r.tiers[r.tiers.length - 1]
+    return {
+      earns: [
+        {
+          key: 'view',
+          title: 'Engage with posts from your Clique',
+          body: `${cp(r.basePoints)} for each qualified engagement, multiplied by how long you’ve been connected with that creator.`,
+          value: `+${fmt(r.basePoints)}`,
+        },
+        {
+          key: 'create',
+          title: 'Create posts people engage with',
+          body: `You earn ${cp(r.basePoints)} too for each qualified engagement with your post, with the same multiplier.`,
+          value: '=',
+        },
+        { key: 'deepen', title: 'Deepen your connections', body: `Multipliers grow with active months: ${multiplierList(r.tiers)}.`, value: `${mult(top.multiplier)}` },
+        { key: 'react', title: 'React to a post', body: 'The creator side is shared 50/50 with the original creator.', value: '50/50' },
+        { key: 'invite', title: 'Invite a friend', body: `${cp(v.referral)} once, when they qualify.`, value: `+${fmt(v.referral)}` },
+      ],
+      nothing: [REVISED_NOTHING_LINES.engagement, REVISED_NOTHING_LINES.passive, REVISED_NOTHING_LINES.duplicate],
+      note: PILOT_NOTE,
+      tiers: r.tiers.map((t, i) => ({ name: t.name, months: tierMonths(r.tiers, i), multiplier: mult(t.multiplier) })),
+      tiersNote: `A month counts as active when you engage with that creator’s posts on at least ${r.activeDays} different days in ${r.periodDays} days. Quiet months pause your progress. They never take it away.`,
+    }
+  }
   if (live) {
     const first = LIVE_PROGRESSION[0].points
     const top = LIVE_PROGRESSION[LIVE_PROGRESSION.length - 1].points
@@ -103,8 +199,18 @@ export function earningGuide(live: boolean, v: EarnValues): EarningGuide {
   return { earns, nothing: [NOTHING_LINES.creating, NOTHING_LINES.engagement, NOTHING_LINES.passive], note: PILOT_NOTE }
 }
 
-/** Reaction attribution, said simply, for the engine in force. */
-export function reactionAttribution(live: boolean): { lead: string; lines: string[] } {
+/** Reaction attribution, said simply, for the engine in force (`revised`: the revised engine, only with live on). */
+export function reactionAttribution(live: boolean, revised = false): { lead: string; lines: string[] } {
+  if (live && revised)
+    return {
+      lead: 'A reaction credits both creators.',
+      lines: [
+        'When someone engages with a reaction, the creator side is shared 50/50 between the reaction author and the original creator.',
+        'Their connection with the reaction author sets the multiplier.',
+        'If the original creator deleted the post or their account, the reaction author receives all of it.',
+        'While the original is removed by moderation, its creator’s half is withheld.',
+      ],
+    }
   if (live)
     return {
       lead: 'A reaction credits both creators.',
@@ -176,6 +282,11 @@ export type SuggestionInput = {
   creators: Array<{ name: string; status: 'building' | 'introductory' | 'boosted'; earning: boolean; enjoyed: number | null; needed: number | null }>
   /** live_points: each pair's progression from the server (pilot split), when it is sent. */
   relationships: Array<{ name: string; weeksToNext: number | null; nextPointsPerRead: number | null }> | null
+  /**
+   * The revised engine in force (only with live): its figures and each relationship's next tier from
+   * app_my_connections. Absent: the earlier wording.
+   */
+  revised?: { values: RevisedValues; connections: Array<{ name: string; monthsToNext: number | null; nextMultiplier: number | null }> } | null
 }
 
 /**
@@ -188,6 +299,24 @@ export function earningSuggestions(i: SuggestionInput): Suggestion[] {
   if (i.earningStatus === 'earning_paused')
     return [{ key: 'paused', title: 'Earning is paused for now', body: 'Points you already have are safe.', to: '/app/split' }]
   const out: Suggestion[] = []
+  const revised = i.live ? (i.revised ?? null) : null
+  if (revised) {
+    if (i.cliqueCount === 0)
+      out.push({ key: 'clique', title: 'Add a creator to your Clique', body: `Their new posts earn you ${cp(revised.values.basePoints)} per qualified engagement.`, to: '/app/clique' })
+    const next = revised.connections
+      .filter((r) => whole(r.monthsToNext) && typeof r.nextMultiplier === 'number' && r.nextMultiplier > 0)
+      .sort((a, b) => a.monthsToNext! - b.monthsToNext!)[0]
+    if (next)
+      out.push({
+        key: 'progress',
+        title: `Stay connected with ${firstName(next.name) ?? next.name}`,
+        body: `${next.monthsToNext} more active ${next.monthsToNext === 1 ? 'month' : 'months'} to reach ${mult(next.nextMultiplier!)}.`,
+        to: '/app/split#connections',
+      })
+    if (i.postCount === 0) out.push({ key: 'create', title: 'Share your first post', body: 'You earn points too when people meaningfully engage with it.', to: '/app/new' })
+    out.push({ key: 'invite', title: 'Invite a friend', body: `${cp(i.values.referral)} once they qualify.`, to: '/app/split#invite' })
+    return out.slice(0, 3)
+  }
   const firstStep = i.live ? LIVE_PROGRESSION[0].points : i.values.base
   if (i.cliqueCount === 0)
     out.push({ key: 'clique', title: 'Add a creator to your Clique', body: `Their new posts earn you ${cp(firstStep)} per qualified view.`, to: '/app/clique' })
@@ -241,6 +370,8 @@ export const FIRST_USE = {
   clique: {
     off: (v: EarnValues) => `New posts from your Clique earn you ${cp(v.base)} per qualified view.`,
     live: () => `New posts from your Clique earn you ${LIVE_PROGRESSION[0].points} to ${LIVE_PROGRESSION[LIVE_PROGRESSION.length - 1].points} CP per qualified view, more as you stay connected.`,
+    revised: (r: RevisedValues = revisedValues()) =>
+      `Each qualified engagement with a new post from your Clique earns you ${cp(r.basePoints)}, up to ${mult(r.tiers[r.tiers.length - 1].multiplier)} as your connection deepens.`,
   },
   split: 'Your Connection Points live here. The guide explains what earns.',
 } as const
@@ -254,6 +385,7 @@ export const GUIDE_COPY = {
   welcome: 'The welcome cards',
   forYou: 'For you',
   earns: 'What earns',
+  tiers: 'The deeper your connection, the greater your split',
   nothing: 'Earns no points',
   reactions: 'Reactions',
   why: 'Why something didn’t earn',
@@ -271,6 +403,7 @@ export const GUIDE_TOUR_COPY = {
     title: 'Connection Points',
     off: 'View new posts from creators in your Clique to earn. Likes, comments and reposts don’t earn. Find the guide in My Split.',
     live: 'View new posts from your Clique to earn, more each week you stay connected. Creators earn the same. Likes, comments and reposts don’t.',
+    revised: 'Engage with new posts from your Clique to earn, more as your connections deepen. Creators earn the same. Likes, comments and reposts don’t.',
   },
   offerTitle: 'New here?',
   offerLine: 'A four-stop tour. Nothing is posted.',

@@ -81,6 +81,10 @@
       "migration": "20270129400000_sp005_split_journey.sql",
       "note": "SP-PRODUCT-005 005D, behind champions_periods (off) and community_champions. championsPeriod returns null when missing (or not_available); the Champions board then falls back to app_champions for Weekly, Monthly and All-time and offers no My Clique view. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx (Champions periods)."
     },
+    "app_champions_category": {
+      "migration": "20270130100000_sp005_leaderboard_categories.sql",
+      "note": "SP-PRODUCT-005D leaderboard categories, behind champions_periods (off) and community_champions. Called only from the Champions period board (champions_periods on) for Top Creators and Top Supporters; Overall still reads app_champions_period. championsCategory returns null when missing (or not_available); the board then offers Overall only (no category control). Tests: src/app/api.sp005leaderboardCategories.test.ts; src/app/championsCategories.test.tsx."
+    },
     "app_my_points_by_source": {
       "migration": "20270129400000_sp005_split_journey.sql",
       "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myPointsBySource returns null when missing (or not_available) and the journey shows no source breakdown. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
@@ -100,6 +104,26 @@
     "app_accept_reaction_permanence": {
       "migration": "20270129580000_sp005_reaction_permanence.sql",
       "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). acceptReactionPermanence throws not_available when missing; it is called only when app_post_reactions sends permanence_offered true, which member Production never does (no screen calls it yet). Tests: src/app/api.sp005permanence.test.ts."
+    },
+    "app_founder_intelligence": {
+      "migration": "20270129600000_sp005_founder_intelligence.sql",
+      "note": "SP-PRODUCT-005H, founder only, behind founder_intelligence (off). Read only by the founder dashboard in Control Center. founderIntelligence returns null when missing and the panel renders nothing (member Production); 'off' on not_available, and the panel then says how to turn it on. Tests: src/app/api.sp005founderIntelligence.test.ts; src/app/founderIntelligence.test.tsx."
+    },
+    "app_founder_waitlist_waves": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Read only by the Control Center waitlist panel, which member Production does not show at all while app_founder_waitlist_overview is missing; founderWaitlistWaves returns null when missing, and the panel then keeps its single send with no shortlist or wave tabs. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
+    },
+    "app_founder_waitlist_wave": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Called only from the shortlist and wave views, which appear only while app_founder_waitlist_waves answers; founderWaitlistWave throws not_available when missing. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
+    },
+    "app_my_connections": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myConnections returns null when missing (or not_available) and My Split shows no relationships or multipliers. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_my_qualification": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
     }
   }
 }

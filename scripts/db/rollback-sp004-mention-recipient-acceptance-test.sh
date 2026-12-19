@@ -24,7 +24,7 @@ others() { q "select concat_ws('|', (select count(*) from public.profiles), (sel
 OTHERS_BEFORE=$(others)
 check_then_apply "select to_regprocedure('ops.record_mentions(text, uuid, uuid, text)') is not null
                     and position('policy_acceptances' in (select prosrc from pg_proc where oid = 'ops.record_mentions(text, uuid, uuid, text)'::regprocedure)) = 0
-                    and (select count(*) from pg_trigger where tgname = 'mentions_record' and not tgisinternal) = 2
+                    and (select count(*) from pg_trigger where tgname = 'mentions_record' and not tgisinternal and tgrelid in ('social.posts'::regclass, 'social.comments'::regclass)) = 2
                     and to_regprocedure('ops.release_mentions(text, uuid)') is not null
                     and to_regprocedure('ops.mention_item_held(text, uuid)') is not null
                     and to_regclass('social.mentions') is not null

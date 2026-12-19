@@ -1513,6 +1513,12 @@ function fakeApi(
       wl.invitations = { ...wl.invitations, providerAccepted: wl.invitations.providerAccepted + sent, awaitingConfirmation: wl.invitations.awaitingConfirmation + sent, open: wl.invitations.open + sent }
       return { status: 'sent', sent }
     },
+    // SP-PRODUCT-005A invitation waves (20270129700000): absent in these journeys, so the panel keeps its single send
+    // (src/app/waitlistWaves.test.tsx covers the waves).
+    founderWaitlistWaves: async () => null,
+    async founderWaitlistWave() {
+      throw new AppApiError('not_available')
+    },
     async founderWaitlistReplace(id) {
       requireFounder()
       wl.recent = wl.recent.map((r) => (r.id === id ? { ...r, status: 'replaced', replaceable: false } : r))
@@ -3896,6 +3902,48 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
   })
 
+  it('SP-PRODUCT-005 B3.5 (mentions and sequenced_mentions on): a line of text in a sequenced reaction offers people for @ and publishes the chosen handle; with sequenced_mentions off, the line never asks', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, mentions: true, sequencedMentions: true })
+    const suggest = vi.fn(async (q: string) => [{ id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true }].filter((m) => m.username.startsWith(q)))
+    api.mentionSuggestions = suggest
+    const publish = vi.fn(async () => 'take-1')
+    api.createSequencedReaction = publish
+    renderApp(`/app/new?take=${id}`, api)
+    fireEvent.click(await screen.findByTestId('take-kind-sequence'))
+    await screen.findByTestId('sequence-editor')
+    fireEvent.click(screen.getByTestId('seq-mode-both'))
+    fireEvent.click(screen.getByTestId('seq-write-after'))
+    const line = () => screen.getByTestId('seq-writing-text') as HTMLTextAreaElement
+    fireEvent.change(line(), { target: { value: 'Thanks @mi', selectionStart: 10, selectionEnd: 10 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(line().value).toBe('Thanks @mia ')
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    fireEvent.click(screen.getByTestId('seq-writing-save'))
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
+    fireEvent.click(screen.getByTestId('seq-publish'))
+    await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
+    expect((publish.mock.calls[0] as unknown as [string, string, string, unknown])[3]).toEqual([{ placement: 'after', text: 'Thanks @mia' }])
+    cleanup()
+    // sequenced_mentions off (mentions still on): the line never asks.
+    suggest.mockClear()
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, mentions: true, sequencedMentions: false })
+    renderApp(`/app/new?take=${id}`, api)
+    fireEvent.click(await screen.findByTestId('take-kind-sequence'))
+    await screen.findByTestId('sequence-editor')
+    fireEvent.click(screen.getByTestId('seq-mode-both'))
+    fireEvent.click(screen.getByTestId('seq-write-after'))
+    fireEvent.change(line(), { target: { value: 'Thanks @mi', selectionStart: 10, selectionEnd: 10 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
   it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction shows the original as the main picture and the reaction in a corner before Play, and plays them in sync; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c2'))
@@ -4075,6 +4123,37 @@ describe('feed and posting', () => {
     renderApp('/app', f.api)
     await screen.findByTestId('reaction-original')
     expect(screen.queryByTestId('sequenced-take')).toBeNull()
+  })
+
+  it('SP-PRODUCT-005 B3.5 (mentions and sequenced_mentions on): @handles in a sequenced reaction\'s lines link to the member as it plays; an email address stays text; off, the line is plain text', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'My take on it')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: null } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: [
+      { position: 1, placement: 'before', atMs: null, text: 'Hi @Mia_Chen, mail a@b.com', clip: false, durationMs: null },
+    ] } : {})
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, mentions: true, sequencedMentions: true })
+    renderApp('/app', f.api)
+    fireEvent.click(within(await screen.findByTestId('sequenced-take')).getByTestId('sequenced-take-play'))
+    const piece = await screen.findByTestId('sequence-piece-text')
+    expect(piece.textContent).toBe('Hi @Mia_Chen, mail a@b.com')
+    const links = within(piece).getAllByTestId('mention-link')
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['@Mia_Chen', '/app/u/mia_chen']])
+    cleanup()
+    clearLoadCache()
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, mentions: true, sequencedMentions: false })
+    renderApp('/app', f.api)
+    fireEvent.click(within(await screen.findByTestId('sequenced-take')).getByTestId('sequenced-take-play'))
+    const plain = await screen.findByTestId('sequence-piece-text')
+    expect(plain.textContent).toBe('Hi @Mia_Chen, mail a@b.com')
+    expect(within(plain).queryByTestId('mention-link')).toBeNull()
   })
 
   it('SP-PRODUCT-004 2.7 (creator_styling on): a text post shows its creator\'s background, alignment and chosen emphasis; anything invalid, or the switch off, shows it as before', async () => {
