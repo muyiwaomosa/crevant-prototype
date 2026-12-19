@@ -47,7 +47,17 @@ const SOURCE_LABEL: Record<string, string> = {
   referral: 'Referrals',
   feedback_recognition: 'Feedback recognition',
   legacy: 'Earlier legacy actions',
+  // The revised engine's components (20270130000000; on their side since 20270130200000).
+  supporter: 'Supporter points (revised engine)',
+  creator: 'Creator points (revised engine)',
+  reaction_author_share: 'Reaction author share (revised engine)',
+  reaction_original_share: 'Reaction original share (revised engine)',
 }
+// Each source's side, as on the server (sim.loyalty_founder_side, 20270130200000: the revised engine's category map,
+// with referral points on the supporter side, the adopted founder default). Feedback recognition and legacy are other.
+const SUPPORTER_SOURCES = ['view', 'boost', 'supporter', 'referral'] as const
+const CREATOR_SOURCES = ['creator_share', 'reaction_share', 'creator', 'reaction_author_share', 'reaction_original_share'] as const
+const sumOf = (bySource: Record<string, number>, keys: readonly string[]) => keys.reduce((t, k) => t + (bySource[k] ?? 0), 0)
 const SHADOW_KIND_LABEL: Record<string, string> = { view: 'Views', creator: 'Creators', reaction_original: 'Reaction originals', referral: 'Referral bonuses' }
 const ATTRIBUTION_LABEL: Record<string, string> = {
   reaction_active: 'Original active (50/50)',
@@ -204,9 +214,10 @@ export function FounderIntelligencePanel() {
 function Report({ r }: { r: FounderIntelligence }) {
   const i = r.issuance
   const al = r.allocations.live
-  // Referral points belong on the supporter side (adopted founder default), as on the server.
-  const audience = (al.bySource.view ?? 0) + (al.bySource.boost ?? 0) + (al.bySource.referral ?? 0)
-  const creator = (al.bySource.creator_share ?? 0) + (al.bySource.reaction_share ?? 0)
+  // Referral points belong on the supporter side (adopted founder default), as on the server; the revised engine's
+  // components count on their side (20270130200000).
+  const audience = sumOf(al.bySource, SUPPORTER_SOURCES)
+  const creator = sumOf(al.bySource, CREATOR_SOURCES)
   const lastWeek = r.connections.weeks[r.connections.weeks.length - 1]
   const offRule = offRuleReferrals(r.referrals)
   const ec = r.economy

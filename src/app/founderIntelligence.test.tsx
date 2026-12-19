@@ -77,6 +77,34 @@ describe('SP-PRODUCT-005H: the founder intelligence panel', () => {
     expect(screen.getByTestId('fi-shadow-bars').textContent).toContain('Views5.5 CP')
   })
 
+  it('counts the revised engine\'s components on their side, beside the earlier ones (20270130200000)', async () => {
+    // The seeded case of supabase/tests-local/9997_sp005_dashboard_components.sql: earlier view, boost, creator_share,
+    // reaction_share; revised supporter, creator and both reaction halves; a referral; legacy points.
+    const r = report()
+    const live = {
+      ...r.allocations.live,
+      bySource: {
+        view: 4, boost: 4, creator_share: 4, reaction_share: 2, referral: 10, feedback_recognition: 0, legacy: 5,
+        supporter: 3.75, creator: 1.5, reaction_author_share: 0.75, reaction_original_share: 0.75,
+      },
+      audienceMembers: 4,
+      creatorMembers: 3,
+      bothMembers: 1,
+    }
+    show({ founderIntelligence: vi.fn(async () => ({ ...r, allocations: { ...r.allocations, live } })) })
+    // Supporters 4 + 4 + 3.75 + 10 = 21.75; creators 4 + 2 + 1.5 + 0.75 + 0.75 = 9; legacy points on neither side.
+    expect((await screen.findByTestId('fi-split')).textContent).toContain('Supporters 21.75 CP (71%) to 4 members')
+    expect(screen.getByTestId('fi-split').textContent).toContain('creators 9 CP (29%) to 3 members')
+    expect(screen.getByTestId('fi-split').textContent).toContain('1 earned both ways')
+    const bars = screen.getByTestId('fi-sources-bars').textContent ?? ''
+    expect(bars).toContain('Supporter points (revised engine)3.75 CP')
+    expect(bars).toContain('Creator points (revised engine)1.5 CP')
+    expect(bars).toContain('Reaction author share (revised engine)0.75 CP')
+    expect(bars).toContain('Reaction original share (revised engine)0.75 CP')
+    expect(bars).toContain('Creator share4 CP')
+    expect(bars).not.toMatch(/reaction_author_share|reaction_original_share/)
+  })
+
   it('shows the multipliers once the revised engine supplies them', async () => {
     const base = report()
     show({

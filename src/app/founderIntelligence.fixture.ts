@@ -1,5 +1,6 @@
 // app_founder_intelligence's answer (20270129600000) for 28 days, as the database returns it: the shape of the seeded
-// case in supabase/tests-local/9993_sp005_founder_intelligence.sql. Aggregates only.
+// case in supabase/tests-local/9993_sp005_founder_intelligence.sql. Aggregates only. Since 20270130200000 allocations by
+// source also list the revised engine's components (zero here: the seeded case has none).
 export const FOUNDER_INTELLIGENCE_ROW = {
   label: "Founder only. Aggregates of the pilot's activity: no member is named. Connection Points are simulated and never redeemable; money figures are research assumptions.",
   days: 28,
@@ -47,7 +48,19 @@ export const FOUNDER_INTELLIGENCE_ROW = {
   },
   allocations: {
     live: {
-      by_source: { view: 16, boost: 4, creator_share: 0, reaction_share: 2, referral: 10, feedback_recognition: 0, legacy: 0 },
+      by_source: {
+        view: 16,
+        boost: 4,
+        creator_share: 0,
+        reaction_share: 2,
+        referral: 10,
+        feedback_recognition: 0,
+        legacy: 0,
+        supporter: 0,
+        creator: 0,
+        reaction_author_share: 0,
+        reaction_original_share: 0,
+      },
       audience_members: 3,
       creator_members: 1,
       both_members: 0,
