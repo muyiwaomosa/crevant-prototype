@@ -309,6 +309,9 @@ declare
   -- SP-PRODUCT-005C (20270129580000, held from member Production): the creator's opt-in and the author's acceptance of
   -- reaction permanence (checked in 131 and 9992).
   sp005_permanence text[] := array['app_accept_reaction_permanence', 'app_reaction_persistence', 'app_set_reaction_persistence'];
+  -- SP-PRODUCT-005H (20270129600000, held from member Production): the founder dashboard (founder only, aggregates; checked
+  -- in 132 and 9993).
+  sp005_founder_intelligence text[] := array['app_founder_intelligence'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -517,6 +520,9 @@ begin
   end if;
   if to_regclass('social.retained_originals') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_permanence) x);
+  end if;
+  if to_regprocedure('public.app_founder_intelligence(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_founder_intelligence) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);

@@ -9,7 +9,8 @@
 --     since 20270129400000 the Champions periods, the refresh, the points by source and the achievements read
 --     champions_periods or split_journey, pinned by check 128; since 20270129580000 the reaction cards, post media
 --     links, the opt-in, the acceptance and the permanence offer read reaction_permanence, and the reaction cards also
---     live_points, pinned by check 131).
+--     live_points, pinned by check 131; since 20270129600000 the founder dashboard reads founder_intelligence, pinned
+--     by check 132).
 -- Catalog reads only. Skipped until 20270129200000 is applied.
 
 \set ON_ERROR_STOP on
@@ -97,7 +98,11 @@ begin
                and to_regclass('social.retained_originals') is not null
                and p.prosrc ~ '''reaction_permanence'''
                and p.prosrc !~ '''(split_journey|champions_periods|guide_v2|founder_intelligence)'''
-               and (p.prosrc !~ '''live_points''' or p.oid = to_regprocedure('public.app_post_reactions(uuid[])')))) then
+               and (p.prosrc !~ '''live_points''' or p.oid = to_regprocedure('public.app_post_reactions(uuid[])')))
+      -- SP-PRODUCT-005H (20270129600000, check 132): the founder dashboard reads founder_intelligence, and nothing else
+      -- of the program.
+      and not (p.oid = coalesce(to_regprocedure('public.app_founder_intelligence(integer)')::oid, 0::oid)
+               and p.prosrc !~ '''(live_points|reaction_permanence|split_journey|champions_periods|guide_v2)''')) then
     bad := bad || 'another function reads an SP-PRODUCT-005 program switch'::text;
   end if;
   if cardinality(bad) > 0 then

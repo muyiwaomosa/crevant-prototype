@@ -21,6 +21,7 @@ import {
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { useAppApi } from './AppApiContext'
 import { HomeRecommendationsPanel, InvitationLinksPanel, MembershipInterestPanel, ShadowEconomyPanel, OfficialPanel, PrivacyRequestsPanel, RegistrationPanel, SwitchesPanel, WaitlistPanel } from './control'
+import { FounderIntelligencePanel } from './founderIntelligence'
 import { ActivationPanel, GoalsPanel } from './progression'
 import { VideoReadinessPanel } from './video'
 import { useFeedbackAccess } from './feedback'
@@ -1016,6 +1017,7 @@ export function ControlCenterPage() {
         <HomeRecommendationsPanel />
         <MembershipInterestPanel />
         <ShadowEconomyPanel />
+        <FounderIntelligencePanel />
         <SwitchesPanel />
         <GoalsPanel />
         <ActivationPanel />

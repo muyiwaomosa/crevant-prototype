@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270129600000', name: 'sp005_founder_intelligence', file: 'supabase/migrations/20270129600000_sp005_founder_intelligence.sql', rollback: 'scripts/db/staging-rollback-sp005-founder-intelligence.sql', phrase: 'REMOVE STAGING SP005 FOUNDER INTELLIGENCE' },
   { version: '20270129580000', name: 'sp005_reaction_permanence', file: 'supabase/migrations/20270129580000_sp005_reaction_permanence.sql', rollback: 'scripts/db/staging-rollback-sp005-reaction-permanence.sql', phrase: 'REMOVE STAGING SP005 REACTION PERMANENCE' },
   { version: '20270129550000', name: 'sp005_leaderboard_decisions', file: 'supabase/migrations/20270129550000_sp005_leaderboard_decisions.sql', rollback: 'scripts/db/staging-rollback-sp005-leaderboard-decisions.sql', phrase: 'REMOVE STAGING SP005 LEADERBOARD DECISIONS' },
   { version: '20270129400000', name: 'sp005_split_journey', file: 'supabase/migrations/20270129400000_sp005_split_journey.sql', rollback: 'scripts/db/staging-rollback-sp005-split-journey.sql', phrase: 'REMOVE STAGING SP005 SPLIT JOURNEY' },

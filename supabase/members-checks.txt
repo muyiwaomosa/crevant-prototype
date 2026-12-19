@@ -133,3 +133,4 @@
 128_sp005_split_journey.sql 20270129400000
 129_sp005_leaderboard_decisions.sql 20270129550000
 131_sp005_reaction_permanence.sql 20270129580000
+132_sp005_founder_intelligence.sql 20270129600000

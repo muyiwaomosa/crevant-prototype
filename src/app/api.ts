@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
 import { parseApplicationAnswers, parseRecruitment, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
+import { toFounderIntelligence, type FounderIntelligence, type IntelligencePeriod } from './founderIntelligenceModel'
+export type { FounderIntelligence, IntelligencePeriod }
 // Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
 export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
@@ -1460,6 +1462,8 @@ export type SwitchFeature =
   | 'reaction_identity'
   | 'profile_reactions'
   | 'activity_feed'
+  /** SP-PRODUCT-005H (20270129200000, read by 20270129600000): the founder intelligence dashboard (created off). */
+  | 'founder_intelligence'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1863,6 +1867,12 @@ export interface AppApi {
   founderShadowReport?(): Promise<ShadowReport | null>
   /** Founder: runs the shadow engine once (shadow_engine on); idempotent. */
   founderShadowRun?(): Promise<ShadowRunResult>
+  /**
+   * SP-PRODUCT-005H (founder_intelligence, 20270129600000): the founder dashboard for the last 7, 28, 90 or 365 days
+   * (app_founder_intelligence; founder only, aggregates only, never cached). 'off' while founder_intelligence is off
+   * (not_available); null on a database without the function (member Production).
+   */
+  founderIntelligence?(days: IntelligencePeriod): Promise<FounderIntelligence | 'off' | null>
   /** Mutes or unmutes another member's reposts on Home (repost_mutes); whether they are muted (null when missing). */
   muteReposts?(memberId: string): Promise<void>
   unmuteReposts?(memberId: string): Promise<void>
@@ -5259,6 +5269,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toShadowReport((data ?? {}) as Record<string, unknown>)
+    },
+    async founderIntelligence(days) {
+      // Never from a cache: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_founder_intelligence', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_intelligence')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return 'off'
+        throw e
+      }
+      return toFounderIntelligence((data ?? {}) as Record<string, unknown>)
     },
     async founderShadowRun() {
       const r = ((await rpc<Record<string, unknown>>('app_founder_shadow_run')) ?? {}) as Record<string, unknown>

@@ -627,6 +627,11 @@ begin
     expected := expected || array['public.app_reaction_persistence()', 'public.app_set_reaction_persistence(boolean)',
                                   'public.app_accept_reaction_permanence(uuid,uuid)'];
   end if;
+  -- SP-PRODUCT-005H (20270129600000): the founder dashboard (founder only inside, while founder_intelligence is on;
+  -- aggregates only); tested in 9993 and checked in 132.
+  if to_regprocedure('public.app_founder_intelligence(integer)') is not null then
+    expected := expected || array['public.app_founder_intelligence(integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
