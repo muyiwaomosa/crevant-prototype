@@ -75,8 +75,10 @@ values ('00000000-0000-4000-8000-0000d9970002', 'review-guard', 'local-test', 'e
 select pg_temp.ok(not (public.svc_invitation_retry_list()::text like '%guard-review@sp005-review.invalid%'), 'a review invitation is never retried');
 select pg_temp.ok(not (public.svc_waitlist_bridge_pending() -> 'outcomes') @> '["00000000-0000-4000-8000-0000d9970002"]'::jsonb, 'nor its outcome handed to the bridge');
 
--- No client role runs the guard function.
+-- No client role runs the guard function or the retry filter.
 select pg_temp.ok(not has_function_privilege(r, 'ops.review_entry_email_guard()', 'execute'), r || ' cannot run the guard')
+from unnest(array['anon', 'authenticated', 'service_role']) r;
+select pg_temp.ok(not has_function_privilege(r, 'ops.is_review_invitation(uuid)', 'execute'), r || ' cannot run the retry filter')
 from unnest(array['anon', 'authenticated', 'service_role']) r;
 
 rollback;

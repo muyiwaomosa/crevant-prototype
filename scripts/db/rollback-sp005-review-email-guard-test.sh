@@ -14,6 +14,7 @@ NEXT_LABEL='SP-PRODUCT-005 review accounts'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "another function using the guard" "create function public.zz_uses_sp005_review_email_guard() returns text language sql as \$f\$ select 'review_entry_email_guard' \$f\$;" "another function uses an object of 20270130400000"
+refuses_with "another function using the retry helper" "create function public.zz_uses_sp005_review_invitation() returns boolean language sql as \$f\$ select ops.is_review_invitation(null) \$f\$;" "another function uses an object of 20270130400000"
 refuses_with "a review application still registered" "insert into ops.review_waitlist_entries (entry_id, label, created_by, reason) values (gen_random_uuid(), 'review-w01', 'test', 'rollback test');" "a review application is still registered"
 refuses_with "the invitation guard missing" "drop trigger review_entry_invitation_guard on ops.invitations;" "expected objects are missing"
 refuses_with "the create no longer skipping review applications" "create or replace function public.svc_invitation_create(p_waitlist_id uuid) returns jsonb language sql volatile security definer set search_path = '' as \$f\$ select ops.bridge_invitation_create(p_waitlist_id) \$f\$;" "expected objects are missing"
@@ -22,6 +23,7 @@ others() { q "select concat_ws('|', (select count(*) from ops.waitlist_review), 
                                   (select string_agg(feature || '=' || enabled, ',' order by feature) from ops.feature_switches))"; }
 OTHERS_BEFORE=$(others)
 check_then_apply "select to_regprocedure('ops.review_entry_email_guard()') is null
+                    and to_regprocedure('ops.is_review_invitation(uuid)') is null
                     and not exists (select 1 from pg_trigger where tgname in ('review_entry_wave_guard', 'review_entry_invitation_guard'))
                     and to_regprocedure('ops.is_review_waitlist_entry(uuid)') is not null
                     and has_function_privilege('service_role', 'public.svc_invitation_create(uuid)', 'execute')

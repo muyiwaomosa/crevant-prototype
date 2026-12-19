@@ -88,10 +88,18 @@ as $$
               then pg_catalog.jsonb_build_object('status', 'review_entry', 'reason', 'a Staging review application is never invited')
               else ops.bridge_invitation_create(p_waitlist_id) end
 $$;
+-- The invitation table is read only inside ops (supabase/tests/002_profiles_and_ops.sql), so the retry filter is
+-- an ops helper: true when an invitation belongs to a registered review application.
+create function ops.is_review_invitation(p_invitation_id uuid) returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from ops.invitations i where i.id = p_invitation_id and ops.is_review_waitlist_entry(i.waitlist_id))
+$$;
+revoke all on function ops.is_review_invitation(uuid) from public, anon, authenticated, service_role;
+comment on function ops.is_review_invitation(uuid) is 'SP-PRODUCT-005 Staging review data (20270130400000): true when the invitation belongs to a registered review application (ops.is_review_waitlist_entry); svc_invitation_retry_list leaves such an invitation out.';
 create or replace function public.svc_invitation_retry_list() returns jsonb language sql stable security definer set search_path = ''
 as $$
   select coalesce(pg_catalog.jsonb_agg(x), '[]'::jsonb)
   from pg_catalog.jsonb_array_elements(ops.bridge_invitation_retry_list()) x
-  where not exists (select 1 from ops.invitations i where i.id = (x ->> 'invitation_id')::uuid and ops.is_review_waitlist_entry(i.waitlist_id))
+  where not ops.is_review_invitation((x ->> 'invitation_id')::uuid)
 $$;
 comment on function public.svc_invitation_create(uuid) is 'The waitlist-bridge''s invitation create (20261224000000); a registered Staging review application answers {"status": "review_entry"} and nothing is created or emailed (20270130400000).';

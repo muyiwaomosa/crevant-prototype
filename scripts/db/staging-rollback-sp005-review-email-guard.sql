@@ -6,7 +6,8 @@
 --
 -- Restores public.svc_waitlist_bridge_pending exactly as 20270129700000 wrote it and public.svc_invitation_create and
 -- public.svc_invitation_retry_list exactly as 20261224000000 wrote them (source, comment and privileges), drops the
--- wave member and invitation guards and their function, and the migration record. Every waitlist entry, wave,
+-- wave member and invitation guards and their function, the retry filter's helper ops.is_review_invitation, and the
+-- migration record. Every waitlist entry, wave,
 -- invitation and switch is kept.
 --
 -- Refuses, changing nothing, if the record or an object is missing, a later migration is recorded, another function
@@ -37,6 +38,7 @@ begin
   end if;
   if not exists (select 1 from supabase_migrations.schema_migrations where version = '20270130400000')
      or to_regprocedure('ops.review_entry_email_guard()') is null
+     or to_regprocedure('ops.is_review_invitation(uuid)') is null
      or not exists (select 1 from pg_trigger where tgname = 'review_entry_wave_guard' and tgrelid = 'ops.waitlist_wave_members'::regclass)
      or not exists (select 1 from pg_trigger where tgname = 'review_entry_invitation_guard' and tgrelid = 'ops.invitations'::regclass)
      or position('is_review_waitlist_entry' in pg_get_functiondef('public.svc_invitation_create(uuid)'::regprocedure)) = 0
@@ -52,8 +54,9 @@ begin
   if exists (
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname not in ('pg_catalog', 'information_schema')
-      and p.oid <> 'ops.review_entry_email_guard()'::regprocedure
-      and p.prosrc ~ 'review_entry_email_guard') then
+      and p.oid not in ('ops.review_entry_email_guard()'::regprocedure, 'ops.is_review_invitation(uuid)'::regprocedure,
+                        'public.svc_invitation_retry_list()'::regprocedure)
+      and p.prosrc ~ 'review_entry_email_guard|is_review_invitation\M') then
     raise exception 'refused, nothing changed: another function uses an object of 20270130400000';
   end if;
 end $$;
@@ -92,6 +95,7 @@ create or replace function public.svc_invitation_create(p_waitlist_id uuid) retu
 as $$ select ops.bridge_invitation_create(p_waitlist_id) $$;
 create or replace function public.svc_invitation_retry_list() returns jsonb language sql stable security definer set search_path = ''
 as $$ select ops.bridge_invitation_retry_list() $$;
+drop function ops.is_review_invitation(uuid);
 comment on function public.svc_invitation_create(uuid) is null;
 
 delete from supabase_migrations.schema_migrations where version = '20270130400000';
