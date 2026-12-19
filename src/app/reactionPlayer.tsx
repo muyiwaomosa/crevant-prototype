@@ -99,6 +99,12 @@ const toBox = (r: DOMRect): Box => ({ left: r.left, top: r.top, width: r.width, 
  * translucent bar, with the window kept clear above it.
  */
 const ON_MEDIA_FOCUS = 'focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
+/**
+ * SP-PRODUCT-005 UI corrections: 64% of the frame's height, but never more than the frame less the 0.75rem inset and
+ * the controls bar's 4rem (PIP_INSET + PIP_CONTROLS_RESERVE), so on a short frame (a 16:9 video at 320px) the window
+ * stays inside the video in every corner and never reaches the controls.
+ */
+export const PIP_IMMERSIVE_HEIGHT = 'h-[min(64%,calc(100%-4.75rem))]'
 const IMMERSIVE_CORNER: Record<Corner, string> = {
   'top-left': 'left-3 top-3',
   'top-right': 'right-3 top-3',
@@ -437,7 +443,7 @@ export function ReactionPlayer({
   const MAIN = 'absolute inset-0'
   // 005B: a larger floating window, rounded with a thin white border, clear of the timeline bar.
   const PIP_BOX = identity
-    ? clsx('absolute aspect-[4/5] h-[64%] max-w-[42%]', IMMERSIVE_CORNER[pos])
+    ? clsx('absolute aspect-[4/5] max-w-[42%]', PIP_IMMERSIVE_HEIGHT, IMMERSIVE_CORNER[pos])
     : clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
   const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden shadow-lg', identity ? 'rounded-2xl border-2 border-on-media' : 'rounded-xl')
   const pipStyle = drag && dragged.current ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined

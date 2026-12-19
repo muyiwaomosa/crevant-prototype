@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import {
   PIP_CONTROLS_RESERVE,
+  PIP_IMMERSIVE_HEIGHT,
   PIP_INSET,
   PLAY_ABOVE_BAR,
   REACTION_MEDIA_FRAME,
@@ -227,6 +228,15 @@ describe('the floating window in the player (reaction_identity on)', () => {
     expect(within(player).getByTestId('reaction-controls').className.split(/\s+/)).toContain('z-30')
     expect(within(player).getByTestId('reaction-play').className.split(/\s+/)).toContain('z-30')
     expect(within(player).getByTestId('reaction-own').className.split(/\s+/)).toContain('bottom-16')
+  })
+
+  it('the window is never taller than the frame less its inset and the controls bar, so it stays inside a short video', () => {
+    const { hit } = renderPlayer()
+    expect(PIP_IMMERSIVE_HEIGHT).toBe('h-[min(64%,calc(100%-4.75rem))]')
+    // 4.75rem = PIP_INSET (12px) + PIP_CONTROLS_RESERVE (64px).
+    expect((PIP_INSET + PIP_CONTROLS_RESERVE) / 16).toBe(4.75)
+    expect(hit.className.split(/\s+/)).toContain(PIP_IMMERSIVE_HEIGHT)
+    expect(hit.className).not.toMatch(/(^|\s)h-\[64%\]/)
   })
 
   it('Play is centred in the picture above the controls bar, so a short 16:9 frame never puts it into the bar', () => {
