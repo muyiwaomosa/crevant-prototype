@@ -34,9 +34,17 @@ name: Staging acceptance
 #            records which SP-PRODUCT-005 switches are on (results and run summary) and never changes one. Light checks
 #            that hold in both states: no horizontal overflow at 360 px, no app console error, no 50/50 split or
 #            earning claim while live_points is off, and (only while activity_feed is on) the "Comments and replies"
-#            filter. As the v1.3 test accounts and content (the same seed, run with -v purpose=sp005, after it has
-#            checked that the SP-PRODUCT-005 migrations are applied; no SP-PRODUCT-005 switch is required), always
-#            removed at its end with the others. The browser run itself writes nothing.
+#            filter. Also, each before while off and after while on: My Split's qualification progress and connections
+#            (after only while live_points and split_journey are both on; while live_points is off no multiplier or
+#            revised wording shows), Champions' Overall / Top Creators / Top Supporters control and each board or its
+#            empty state (never referral points), "Keep reactions if you delete a post" and a reaction card's
+#            original-state label (reaction_permanence); the founder dashboard and sequenced mentions are reported not
+#            covered (the run's member accounts cannot reach or make them). The readiness check also reads, without
+#            changing it, whether the founder has recorded a notice version covering the leaderboard; while none is,
+#            the run reports Champions as awaiting the founder's notice version. As the v1.3 test accounts and content
+#            (the same seed, run with -v purpose=sp005, after it has checked that the SP-PRODUCT-005 migrations are
+#            applied; no SP-PRODUCT-005 switch is required), always removed at its end with the others. The browser
+#            run itself writes nothing.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
@@ -206,6 +214,7 @@ jobs:
           psql "$STAGING_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -v mode=seed -f scripts/db/staging-acceptance-accounts.sql
 
       - name: Check staging is ready for the v1.3 acceptance (every v1.3 switch on, tx-0.3 active, Home measurement healthy) or the Package A acceptance (Package A applied, its switches on) or the Packages B to F acceptance (the five migrations applied, the member switches on) or the SP-PRODUCT-005 screenshots (its migrations applied; no SP-PRODUCT-005 switch required)
+        id: ready
         if: inputs.suite == 'ux13' || inputs.suite == 'pkga' || inputs.suite == 'pkgbf' || inputs.suite == 'sp005'
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
@@ -221,6 +230,11 @@ jobs:
             exit 1
           fi
           echo "$out"
+          if [ "$SUITE" = sp005 ]; then
+            # Read only: whether the founder has recorded a notice version covering the leaderboard (never the versions).
+            notice="$(grep -oE '^SP005 CHAMPIONS NOTICE: (awaiting|recorded|not-applied)$' <<<"$out" | head -1 | cut -d' ' -f4 || true)"
+            echo "champions_notice=$notice" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Seed the v1.3 test accounts and content (any acceptance accounts left from an earlier run removed first)
         id: seed_ux13
@@ -263,6 +277,7 @@ jobs:
           REGISTER_CODE: ${{ steps.inputs.outputs.register_code }}
           REQUIRED_POLICIES: ${{ steps.inputs.outputs.required_policies }}
           SAMPLE: ${{ steps.inputs.outputs.sample }}
+          SP005_CHAMPIONS_NOTICE: ${{ steps.ready.outputs.champions_notice }}
           SUITE: ${{ inputs.suite }}
         run: |
           if [ -z "$STAGING_VERCEL_BYPASS_SECRET" ]; then
