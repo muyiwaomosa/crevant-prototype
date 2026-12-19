@@ -24,6 +24,7 @@ const laterHeld = (root) => [
     'scripts/fixtures/members-before-referral-auto-confirm-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sample-media-release/members-held-migrations.txt', 'scripts/fixtures/members-before-ux13-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-product003-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp004a-release/members-held-migrations.txt',
     'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
     .map((l) => [l.slice(0, 14), l])).values()],
@@ -63,9 +64,11 @@ const BEFORE_PRODUCT003_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/
 const UX13_AHEAD = Object.fromEntries(Object.entries(BEFORE_UX13_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270125000000'))
 const PRODUCT003_AHEAD = Object.fromEntries(Object.entries(BEFORE_PRODUCT003_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > '20270126600000'))
 // Entries for migrations written after the SP-PRODUCT-003 release (SP-PRODUCT-004, 20270127700000 onwards, held until
-// their own release): ahead of member Production in every scenario below too, read from the repository's allowlist.
+// their own release): ahead of member Production in every scenario below too. Read from the allowlist as it stood
+// before the SP-PRODUCT-004A/004B apply was recorded (scripts/fixtures/members-before-sp004a-release).
 const PRODUCT003_APPLIED_THROUGH = '20270127600000'
-const AFTER_PRODUCT003 = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > PRODUCT003_APPLIED_THROUGH))
+const BEFORE_SP004A_ALLOWLIST = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp004a-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
+const AFTER_PRODUCT003 = Object.fromEntries(Object.entries(BEFORE_SP004A_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) > PRODUCT003_APPLIED_THROUGH))
 const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003 }
 const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
@@ -146,7 +149,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270127600000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270128900000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -401,4 +404,21 @@ test('recording the SP-PRODUCT-003 apply makes exactly its entries stale; Group 
   assert.equal(r.problems.length, stale.length)
   assert.deepEqual(run(ROOT).problems, [])
   assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].filter((v) => v <= PRODUCT003_APPLIED_THROUGH).sort(), ['20261224000000', '20270126400000', '20270126500000'])
+})
+
+// The SP-PRODUCT-004A/004B member Production apply (the 13 migrations 20270127700000 to 20270128900000, Dec 17, 2026;
+// apply run 50148628215 at 1d3a1f9b, check run 50160292777): recording it makes exactly its 6 entries stale.
+// Group D (20270126400000, 20270126500000) and the waitlist stay ahead, held.
+test('recording the SP-PRODUCT-004A/004B apply makes exactly its entries stale; Group D and the waitlist stay ahead', () => {
+  const released = Object.keys(AFTER_PRODUCT003).sort()
+  assert.deepEqual(released, ['app_clique_limit', 'app_create_sequenced_reaction', 'app_mention_suggestions', 'app_post_styles', 'app_set_post_style', 'app_take_segments'])
+  assert.deepEqual([...new Set(Object.values(AFTER_PRODUCT003).map((e) => e.migration.slice(0, 14)))].sort(),
+    ['20270127900000', '20270128200000', '20270128300000', '20270128700000'])
+  assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(BEFORE_SP004A_ALLOWLIST).filter((k) => !(k in AFTER_PRODUCT003)).sort())
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...AFTER_PRODUCT003 } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, released)
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].sort(), ['20261224000000', '20270126400000', '20270126500000'])
 })

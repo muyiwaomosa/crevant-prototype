@@ -117,6 +117,8 @@ test('member Production is recorded (one valid project, not staging or the waitl
     [p.memberProduction.ref, 'post-media', '9b1ab728d50fb0495bc0fd50ed1c15abae66b342', 5],
     // SP-ACT-001 Gate 4 (Dec 9, G4-4): post-media at db1ef75.
     [p.memberProduction.ref, 'post-media', 'db1ef754084d7884cf45e723cb2d33b97beeac78', 6],
+    // SP-PRODUCT-004A/004B combined release (Dec 17): post-media at 1d3a1f9.
+    [p.memberProduction.ref, 'post-media', '1d3a1f9b79067eedb9c815140cf414d17b053c97', 9],
   ])
   assert.ok(ledger.deployments.every((e) => ['avatar', 'post-media'].includes(e.function)), 'only avatar and post-media are in the ledger (never join-waitlist)')
   assert.match(read('docs/function-evidence-log.md'), /\| Time \(UTC\) \| Action \| Target \| Project \| Function \| Commit \| Version \| Operator \| Reason \| Result \|/)
