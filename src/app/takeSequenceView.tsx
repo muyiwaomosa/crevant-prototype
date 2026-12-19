@@ -8,7 +8,7 @@ import { useFeaturesState } from './onboarding'
 import { SequencePlayer, type PlayerOriginal } from './takePlayer'
 import { VideoThumb, useVideoLinks } from './video'
 import { PhotoThumb } from './media'
-import { immersiveAspect } from './reactionPlayer'
+import { REACTION_MEDIA_FRAME, immersiveAspect, reactionMediaStyle } from './reactionPlayer'
 import { MentionText } from './mentionText'
 
 /**
@@ -121,8 +121,8 @@ export function SequencedTake({
     return (
       <div
         // The parts bar sits where the thumbnail's own duration badge would be.
-        className="relative w-full overflow-hidden rounded-media bg-surface-media [&_[data-testid=video-thumb-badge]]:hidden"
-        style={{ aspectRatio: String(immersiveAspect(visual?.width, visual?.height)) }}
+        className={clsx('relative w-full overflow-hidden rounded-media bg-surface-media [&_[data-testid=video-thumb-badge]]:hidden', REACTION_MEDIA_FRAME)}
+        style={reactionMediaStyle(immersiveAspect(visual?.width, visual?.height))}
         data-testid="sequenced-take"
         data-immersive=""
       >
