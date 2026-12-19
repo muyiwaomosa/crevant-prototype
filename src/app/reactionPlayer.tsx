@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeftRight, Maximize2, Minimize2, Move, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Post, ReactionOriginal, TakePiece, VideoLinks } from './api'
@@ -39,6 +39,57 @@ export const CORNER_NAME: Record<Corner, string> = { 'top-left': 'top left', 'to
  */
 const FRAME_MAX_H = 'max-h-[min(68dvh,calc(100dvh-240px-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]'
 
+/**
+ * SP-PRODUCT-005 UI corrections (founder review, Dec 19; reaction_identity): every reaction's media frame follows the
+ * height the screen has, so the reaction's header, both videos, the playback controls and the post's actions are seen
+ * together above the member bar without scrolling. The frame is at most about 58% of the viewport's height (svh where
+ * the browser has it, vh otherwise), less on a short phone (the screen less 290px for the app's header, the reaction's
+ * header, the action row and the floating member bar, and the safe areas), never under 180px. Its width follows from
+ * its shape, so the picture keeps its proportions (object-contain inside, never stretched). index.css holds the rule.
+ */
+export const REACTION_MEDIA_FRAME = 'reaction-media-frame mx-auto'
+export function reactionMediaStyle(aspect: number): CSSProperties {
+  return { aspectRatio: String(aspect), width: `min(100%, calc(var(--reaction-media-max-h) * ${aspect}))` }
+}
+
+/**
+ * SP-PRODUCT-005 UI corrections (reaction_identity): the floating window's geometry, pure so it is tested on its own.
+ * Before playback the window is locked in its corner and a touch on it scrolls the feed; while playing it moves only by
+ * a deliberate drag on its move handle, held inside the main picture (PIP_INSET from each edge) and above the timeline
+ * bar (PIP_CONTROLS_RESERVE, the bar's 64px), and on release it settles in the nearest corner, always inside.
+ */
+export type Box = { left: number; top: number; width: number; height: number }
+export const PIP_INSET = 12
+export const PIP_CONTROLS_RESERVE = 64
+const clampTo = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
+/** Whether the window can be moved now: always with the switch off (as before); with it, only while playing. */
+export function pipMovable(identity: boolean, playing: boolean): boolean {
+  return !identity || playing
+}
+/** The drag offset held so the window stays inside the frame and clear of the timeline bar. */
+export function clampPipOffset(frame: Box, pip: Box, dx: number, dy: number, reserveBottom = PIP_CONTROLS_RESERVE, inset = PIP_INSET): { dx: number; dy: number } {
+  return {
+    dx: clampTo(dx, frame.left + inset - pip.left, frame.left + frame.width - inset - pip.width - pip.left),
+    dy: clampTo(dy, frame.top + inset - pip.top, frame.top + frame.height - reserveBottom - pip.height - pip.top),
+  }
+}
+/** The corner nearest a point of the frame (the window's centre on release). */
+export function nearestCorner(frame: Box, x: number, y: number): Corner {
+  const top = y < frame.top + frame.height / 2
+  const left = x < frame.left + frame.width / 2
+  return `${top ? 'top' : 'bottom'}-${left ? 'left' : 'right'}` as Corner
+}
+/** The corner an arrow key moves the window to (the move handle, from the keyboard, while playing). */
+export function cornerByKey(c: Corner, key: string): Corner | null {
+  const [v, h] = c.split('-') as ['top' | 'bottom', 'left' | 'right']
+  if (key === 'ArrowLeft') return `${v}-left` as Corner
+  if (key === 'ArrowRight') return `${v}-right` as Corner
+  if (key === 'ArrowUp') return `top-${h}` as Corner
+  if (key === 'ArrowDown') return `bottom-${h}` as Corner
+  return null
+}
+const toBox = (r: DOMRect): Box => ({ left: r.left, top: r.top, width: r.width, height: r.height })
+
 
 /**
  * SP-PRODUCT-005B (approved reaction design, reaction_identity): the immersive presentation. The original fills the
@@ -48,6 +99,12 @@ const FRAME_MAX_H = 'max-h-[min(68dvh,calc(100dvh-240px-env(safe-area-inset-top)
  * translucent bar, with the window kept clear above it.
  */
 const ON_MEDIA_FOCUS = 'focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
+/**
+ * SP-PRODUCT-005 UI corrections: 64% of the frame's height, but never more than the frame less the 0.75rem inset and
+ * the controls bar's 4rem (PIP_INSET + PIP_CONTROLS_RESERVE), so on a short frame (a 16:9 video at 320px) the window
+ * stays inside the video in every corner and never reaches the controls.
+ */
+export const PIP_IMMERSIVE_HEIGHT = 'h-[min(64%,calc(100%-4.75rem))]'
 const IMMERSIVE_CORNER: Record<Corner, string> = {
   'top-left': 'left-3 top-3',
   'top-right': 'right-3 top-3',
@@ -55,6 +112,8 @@ const IMMERSIVE_CORNER: Record<Corner, string> = {
   'bottom-right': 'bottom-16 right-3',
 }
 const IMMERSIVE_LABEL = 'truncate rounded-full bg-scrim py-1 text-caption font-semibold leading-none text-on-media backdrop-blur-sm'
+/** The centre of the picture above the immersive controls bar (2.75rem high, 0.5rem from the foot). */
+export const PLAY_ABOVE_BAR = 'top-[calc(50%-1.625rem)]'
 const IMMERSIVE_BAR = 'absolute inset-x-2 bottom-2 z-30 flex items-center gap-1 rounded-full bg-scrim px-1 text-on-media backdrop-blur-md'
 /** The original's shape for the frame, held between 3:4 and 16:9 (a missing size reads as 4:3). */
 export function immersiveAspect(width: number | null | undefined, height: number | null | undefined): number {
@@ -152,9 +211,12 @@ export function ReactionPlayer({
   useEffect(() => setPos(corner), [corner])
   const [menu, setMenu] = useState(false)
   const [said, setSaid] = useState('')
-  const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
+  const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number; frame?: Box; pip?: Box } | null>(null)
   const dragged = useRef(false)
   const frameRef = useRef<HTMLDivElement>(null)
+  const pipHitRef = useRef<HTMLDivElement>(null)
+  // 005 UI corrections: with the switch on, the window moves only while playing (locked before playback).
+  const movable = pipMovable(identity, playing)
   const moveRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const clipRefs = useRef<Array<HTMLVideoElement | null>>([])
@@ -292,6 +354,47 @@ export function ReactionPlayer({
     setSaid(`Moved to the ${CORNER_NAME[c]}`)
   }
 
+  // 005 UI corrections (identity): the move handle, while playing. A deliberate drag on it moves the window, held inside
+  // the main picture and above the timeline bar; on release it settles in the nearest corner. A press without real
+  // movement opens the Move menu, and the arrow keys move it from corner to corner.
+  function onHandleDown(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (!movable) return
+    const f = frameRef.current?.getBoundingClientRect()
+    const p = pipHitRef.current?.getBoundingClientRect()
+    dragged.current = false
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    setDrag({ x: e.clientX, y: e.clientY, dx: 0, dy: 0, frame: f ? toBox(f) : undefined, pip: p ? toBox(p) : undefined })
+  }
+  function onHandleMove(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (!drag) return
+    const rawX = e.clientX - drag.x
+    const rawY = e.clientY - drag.y
+    if (Math.abs(rawX) >= 8 || Math.abs(rawY) >= 8) dragged.current = true
+    const held = drag.frame && drag.pip && drag.frame.width > 0 ? clampPipOffset(drag.frame, drag.pip, rawX, rawY) : { dx: rawX, dy: rawY }
+    setDrag({ ...drag, ...held })
+  }
+  function onHandleUp() {
+    if (!drag) return
+    setDrag(null)
+    if (!dragged.current || !drag.frame || !drag.pip || !drag.frame.width) return
+    const c = nearestCorner(drag.frame, drag.pip.left + drag.pip.width / 2 + drag.dx, drag.pip.top + drag.pip.height / 2 + drag.dy)
+    setPos(c)
+    setSaid(`Moved to the ${CORNER_NAME[c]}`)
+  }
+  function onHandleKey(e: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (!movable || menu) return
+    const c = cornerByKey(pos, e.key)
+    if (!c) return
+    e.preventDefault()
+    if (c !== pos) moveTo(c)
+  }
+  // Locked again when playback stops: no drag or menu is left open.
+  useEffect(() => {
+    if (movable) return
+    setDrag(null)
+    setMenu(false)
+  }, [movable])
+
   // Full screen: Escape closes it, the page under it doesn't scroll, and focus stays on its control.
   useEffect(() => {
     if (!expanded) return
@@ -340,7 +443,7 @@ export function ReactionPlayer({
   const MAIN = 'absolute inset-0'
   // 005B: a larger floating window, rounded with a thin white border, clear of the timeline bar.
   const PIP_BOX = identity
-    ? clsx('absolute aspect-[4/5] h-[64%] max-w-[42%]', IMMERSIVE_CORNER[pos])
+    ? clsx('absolute aspect-[4/5] max-w-[42%]', PIP_IMMERSIVE_HEIGHT, IMMERSIVE_CORNER[pos])
     : clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
   const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden shadow-lg', identity ? 'rounded-2xl border-2 border-on-media' : 'rounded-xl')
   const pipStyle = drag && dragged.current ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined
@@ -431,9 +534,9 @@ export function ReactionPlayer({
       <div
         className={clsx(
           'relative w-full overflow-hidden rounded-media bg-surface-media',
-          expanded || fill ? 'min-h-[180px] flex-1' : clsx(aspect === null && 'aspect-[3/4]', FRAME_MAX_H),
+          expanded || fill ? 'min-h-[180px] flex-1' : aspect !== null ? REACTION_MEDIA_FRAME : clsx('aspect-[3/4]', FRAME_MAX_H),
         )}
-        style={aspect !== null && !expanded && !fill ? { aspectRatio: String(aspect) } : undefined}
+        style={aspect !== null && !expanded && !fill ? reactionMediaStyle(aspect) : undefined}
         ref={frameRef}
         data-testid="reaction-frame"
       >
@@ -546,8 +649,17 @@ export function ReactionPlayer({
             </p>
           )}
         </div>
-        {/* A tap on the small window swaps the two (it plays on, in step); a drag moves it to another corner. */}
-        <div className={clsx(PIP_BOX, 'group z-20')} style={pipStyle} data-testid="reaction-pip-hit">
+        {/* A tap on the small window swaps the two (it plays on, in step); a drag moves it to another corner. With the
+            switch on (005 UI corrections) the window itself never drags: a touch on it scrolls the feed (pan-y), and it
+            moves only by its handle while playing. */}
+        <div
+          ref={pipHitRef}
+          className={clsx(PIP_BOX, 'group z-20')}
+          style={pipStyle}
+          data-testid="reaction-pip-hit"
+          data-locked={identity && !movable ? '' : undefined}
+          data-dragging={drag && dragged.current ? '' : undefined}
+        >
           <button
             type="button"
             onClick={() => {
@@ -557,11 +669,14 @@ export function ReactionPlayer({
               }
               setSwapped((s) => !s)
             }}
-            onPointerDown={onDragStart}
-            onPointerMove={onDragMove}
-            onPointerUp={onDragEnd}
-            onPointerCancel={() => setDrag(null)}
-            className={clsx('absolute inset-0 touch-none bg-transparent focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media', identity ? 'rounded-2xl' : 'rounded-xl')}
+            onPointerDown={identity ? undefined : onDragStart}
+            onPointerMove={identity ? undefined : onDragMove}
+            onPointerUp={identity ? undefined : onDragEnd}
+            onPointerCancel={identity ? undefined : () => setDrag(null)}
+            className={clsx(
+              'absolute inset-0 bg-transparent focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              identity ? 'touch-pan-y rounded-2xl' : 'touch-none rounded-xl',
+            )}
             aria-label={swapLabel}
             title={identity ? swapLabel : undefined}
             data-testid="reaction-swap"
@@ -576,16 +691,30 @@ export function ReactionPlayer({
               <ArrowLeftRight className="size-3.5" />
             </span>
           )}
-          {/* Move, for the keyboard and screen readers (and a mouse): shown when the small window has focus or a pointer. */}
+          {/* Move, for the keyboard and screen readers (and a mouse): shown when the small window has focus or a pointer.
+              With the switch on it is the move handle, shown only while playing (the window is locked before playback). */}
+          {(!identity || movable) && (
           <button
             ref={moveRef}
             type="button"
-            onClick={() => setMenu((m) => !m)}
+            onClick={() => {
+              if (identity && dragged.current) {
+                dragged.current = false
+                return
+              }
+              setMenu((m) => !m)
+            }}
+            onPointerDown={identity ? onHandleDown : undefined}
+            onPointerMove={identity ? onHandleMove : undefined}
+            onPointerUp={identity ? onHandleUp : undefined}
+            onPointerCancel={identity ? () => setDrag(null) : undefined}
+            onKeyDown={identity ? onHandleKey : undefined}
             aria-haspopup="menu"
             aria-expanded={menu}
+            aria-keyshortcuts={identity ? 'ArrowUp ArrowDown ArrowLeft ArrowRight' : undefined}
             className={
               identity
-                ? 'absolute right-0 top-0 grid size-11 place-items-center rounded-full text-on-media focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
+                ? 'absolute right-0 top-0 grid size-11 cursor-grab touch-none place-items-center rounded-full text-on-media active:cursor-grabbing focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
                 : clsx(
                     'absolute right-0 top-0 grid size-11 place-items-center rounded-full bg-scrim text-on-media transition-opacity motion-reduce:transition-none focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
                     menu ? 'opacity-100' : 'opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100',
@@ -605,6 +734,7 @@ export function ReactionPlayer({
               <Move className="size-4" aria-hidden="true" />
             )}
           </button>
+          )}
         </div>
         {menu && (
           <div
@@ -637,7 +767,12 @@ export function ReactionPlayer({
           <button
             type="button"
             onClick={start}
-            className="absolute left-1/2 top-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            className={clsx(
+              'absolute left-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              // SP-PRODUCT-005 UI corrections: with the controls bar along the foot of the frame, Play is centred in the
+              // picture above it, so on a short frame (a 16:9 video at 320px) it never reaches into the bar.
+              identity ? PLAY_ABOVE_BAR : 'top-1/2',
+            )}
             aria-label={ended ? `Watch ${label} again` : `Play ${label}`}
             data-testid={ended ? 'reaction-replay' : 'reaction-play'}
           >
@@ -897,9 +1032,9 @@ export function WrittenReactionPlayer({
         className={clsx(
           'relative w-full overflow-hidden rounded-media bg-surface-media',
           !identity && 'ring-2 ring-inset ring-sp-secondary',
-          expanded ? 'min-h-[180px] flex-1' : clsx(!(identity && original.aspect) && 'aspect-[9/16]', FRAME_MAX_H),
+          expanded ? 'min-h-[180px] flex-1' : identity && original.aspect ? REACTION_MEDIA_FRAME : clsx('aspect-[9/16]', FRAME_MAX_H),
         )}
-        style={identity && original.aspect && !expanded ? { aspectRatio: String(original.aspect) } : undefined}
+        style={identity && original.aspect && !expanded ? reactionMediaStyle(original.aspect) : undefined}
         data-testid="written-reaction-frame"
       >
         <video
@@ -945,7 +1080,12 @@ export function WrittenReactionPlayer({
           <button
             type="button"
             onClick={start}
-            className="absolute left-1/2 top-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            className={clsx(
+              'absolute left-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              // SP-PRODUCT-005 UI corrections: with the controls bar along the foot of the frame, Play is centred in the
+              // picture above it, so on a short frame (a 16:9 video at 320px) it never reaches into the bar.
+              identity ? PLAY_ABOVE_BAR : 'top-1/2',
+            )}
             aria-label={ended ? `Watch ${label} again` : `Play ${label}`}
             data-testid={ended ? 'reaction-replay' : 'reaction-play'}
           >

@@ -5,7 +5,7 @@ import type { EarningRules, MyQualification, PointsScheduleItem } from './api'
 import { LEVELS, loyaltyAccount, progress } from '../test/splitJourneySample'
 import type { BoostView } from './boostStatus'
 import {
-  PROVISIONAL_QUALIFICATION_TARGET,
+  QUALIFICATION_GOAL_PENDING,
   REVISED_SIDE_LABELS,
   REVISED_SOURCE_LABELS,
   SIDE_LABELS,
@@ -98,10 +98,15 @@ describe('Where am I? The balance and the level', () => {
 describe('Where am I going? What the ring measures', () => {
   const levels = journeyLevels(LEVELS, 1200)
 
-  it('with live_points on: qualification at the provisional 2,500 when the server sends no target', () => {
+  it('with live_points on and no threshold from the server: no numeric goal is invented (never 500, never 2,500)', () => {
     const g = journeyGoal({ p: progress(), balance: 1200, counted: 1200, livePoints: true, consolidated: true, levels })
-    expect(g).toEqual({ kind: 'qualify', value: 1200, target: PROVISIONAL_QUALIFICATION_TARGET, remaining: 1300, pct: 48, qualified: false, provisional: true })
-    expect(goalSentence(g)).toBe('1,200 of 2,500 Connection Points toward qualifying, 48%. 1,300 to go.')
+    expect(g).toEqual({ kind: 'qualify-pending', value: 1200 })
+    expect(QUALIFICATION_GOAL_PENDING).toBe('Your goal will appear here')
+    expect(goalSentence(g)).toBe('1,200 Connection Points. Your goal will appear here.')
+    expect(goalSentence(g)).not.toMatch(/\b(500|2,?500)\b/)
+    // A zero or negative target from the server counts as none.
+    expect(journeyGoal({ p: progress({ qualificationTarget: 0 }), balance: 10, counted: 10, livePoints: true, consolidated: false, levels })).toEqual({ kind: 'qualify-pending', value: 10 })
+    expect(journeyGoal({ p: null, balance: 10, counted: 10, livePoints: true, consolidated: false, levels: null })).toEqual({ kind: 'qualify-pending', value: 10 })
   })
 
   it('uses the server’s own target and its qualified state', () => {
@@ -188,7 +193,7 @@ describe('005I revised: qualification from app_my_qualification, progress only',
   })
   const base = { p: progress(), balance: 1200, counted: 1200, consolidated: false, levels: journeyLevels(LEVELS, 1200) }
 
-  it('live_points on: the server’s threshold, exact points, remaining and provisional label win over the 2,500', () => {
+  it('live_points on: the server’s threshold, exact points, remaining and provisional label win', () => {
     expect(journeyGoal({ ...base, livePoints: true, qualification: q() })).toEqual({ kind: 'qualify', value: 120.5, target: 500, remaining: 379.5, pct: 24, qualified: false, provisional: true })
     expect(journeyGoal({ ...base, livePoints: true, qualification: q({ provisional: false }) })).toMatchObject({ provisional: false })
   })
@@ -200,9 +205,9 @@ describe('005I revised: qualification from app_my_qualification, progress only',
     expect(journeyGoal({ ...base, livePoints: true, qualification: q({ progress: 0.999, points: 499.5, remaining: 0.5 }) })).toMatchObject({ pct: 99, qualified: false })
   })
 
-  it('live_points off: the qualification never drives the ring (today’s next level), and null keeps today’s goal', () => {
+  it('live_points off: the qualification never drives the ring (today’s next level), and null with no server target gives no numeric goal', () => {
     expect(journeyGoal({ ...base, livePoints: false, qualification: q() })).toMatchObject({ kind: 'level', name: 'Influencer' })
-    expect(journeyGoal({ ...base, livePoints: true, qualification: null })).toMatchObject({ kind: 'qualify', target: PROVISIONAL_QUALIFICATION_TARGET })
+    expect(journeyGoal({ ...base, livePoints: true, qualification: null })).toEqual({ kind: 'qualify-pending', value: 1200 })
   })
 
   it('the text equivalent never names money', () => {

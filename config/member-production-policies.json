@@ -2,9 +2,9 @@
   "_comment": "The member document versions member Production (splitpost-members-production, behind app.splitpost.ca) requires now: what ops.required_policies() answers there, or null while none are required. Update it in the same PR that records an ops.set_policy_requirements run on member Production (and only then), like appliedThrough in config/member-production-schema.json. Read by scripts/check-policy-versions.mjs (CI App job, npm test): every version here must have its text in the app's bundle (the current text or docs/policies/interim-1.0/archive), so the app can offer it whichever is deployed first (SP-ACT-001 R1.9, docs/policies/PUBLISHING.md).",
   "memberProduction": {
     "terms": "1.1-interim",
-    "privacy": "1.3-interim",
+    "privacy": "1.4-interim",
     "standards": "1.0-interim",
-    "rewards": "1.4-interim"
+    "rewards": "1.5-interim"
   },
-  "recorded": "2026-12-07 23:30:12 UTC: the founder's SP-ACT-001 ops.set_policy_requirements run with terms 1.1-interim, privacy 1.3-interim, standards 1.0-interim and rewards 1.4-interim, confirmed by a read-only check of ops.required_policies() and ops.policy_requirement_events on member Production (founder, December 16, 2026; docs/MEMBER-PRODUCTION.md)"
+  "recorded": "2026-12-18 00:01:00 UTC: the founder's SP-PRODUCT-004A ops.set_policy_requirements run with terms 1.1-interim, privacy 1.4-interim, standards 1.0-interim and rewards 1.5-interim (privacy from 1.3, rewards from 1.4; terms and standards unchanged), effective December 17, 2026, confirmed by the founder's read-only check of public.app_required_policies() and ops.policy_requirement_events on member Production (event 2026-12-18 00:01:00.982243+00; docs/MEMBER-PRODUCTION.md)"
 }

@@ -133,6 +133,9 @@ begin
                               -- 20270129600000 (SP-PRODUCT-005H, held from member Production) adds the founder dashboard,
                               -- behind founder_intelligence; checked in 132.
                               'app_founder_intelligence',
+                              -- 20270130300000 (SP-PRODUCT-005H dashboard glance, held from member Production) adds the
+                              -- founder dashboard's verdicts, behind founder_intelligence; checked in 138.
+                              'app_founder_glance',
                               -- 20270129700000 (SP-PRODUCT-005A, held from member Production) adds the founder's invitation
                               -- waves; checked in 133.
                               'app_founder_waitlist_waves', 'app_founder_waitlist_wave'))

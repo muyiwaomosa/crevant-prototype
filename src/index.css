@@ -344,3 +344,19 @@
   from { transform: translateX(-40%); opacity: 0.35; }
   to { transform: none; opacity: 1; }
 }
+
+/* SP-PRODUCT-005 UI corrections (founder review, Dec 19; reaction_identity): a reaction's media frame follows the
+   viewport's height, so the reaction's header, both videos, the playback controls and the post's actions fit above the
+   floating member bar together. About 58% of the viewport at most, less on a short phone (the screen less 290px for
+   the app's header, the reaction's header, the action row and the member bar, and the safe areas), never under 180px.
+   vh first, svh where the browser has it (the smallest viewport, so mobile browser bars never push it under the bar).
+   The frame's width follows from its shape (reactionMediaStyle in src/app/reactionPlayer.tsx). */
+.reaction-media-frame {
+  --reaction-media-max-h: max(180px, min(58vh, calc(100vh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));
+  max-height: var(--reaction-media-max-h);
+}
+@supports (height: 100svh) {
+  .reaction-media-frame {
+    --reaction-media-max-h: max(180px, min(58svh, calc(100svh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));
+  }
+}

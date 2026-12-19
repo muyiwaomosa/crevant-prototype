@@ -10,7 +10,7 @@ import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
 import { SequencedTake, useTakePieces } from './takeSequenceView'
-import { RecordedReaction, WrittenReaction, immersiveAspect } from './reactionPlayer'
+import { REACTION_MEDIA_FRAME, RecordedReaction, WrittenReaction, immersiveAspect, reactionMediaStyle } from './reactionPlayer'
 import { isRecordedReaction, isWrittenAtMoment } from './reactionTimeline'
 import { SplitpostReactionIcon, useReactionSplit } from './reactionIcon'
 import { KeptCaption, KeptMedia, PermanenceNote, PermanenceOriginalBlock, originalCreatorFor, usePermanenceDisplay } from './reactionPermanence'
@@ -72,16 +72,40 @@ function Meta({ member, when, extra }: { member: MemberSummary; when: ReactNode;
   )
 }
 
-/** The Signature Split Card's section byline: avatar, name and badge, the meta line, and the menu (reaction only). */
-function SectionByline({ member, badge, when, menu, extra, ring, anonLabel = 'Original post' }: { member: MemberSummary | null; badge: ReactNode; when: ReactNode; menu?: ReactNode; extra?: ReactNode; ring?: boolean; anonLabel?: string }) {
+/**
+ * The Signature Split Card's section byline: avatar, name and badge, the meta line, and the menu (reaction only).
+ * SP-PRODUCT-005 UI corrections (founder review, Dec 19): with an `aside` (the 50/50 Split indicator, only while
+ * live_points is on) the badges get a line of their own above the name: the REACTION identifier on the left, 50/50 on
+ * the right, justified apart with a constant gap. Neither badge ever shrinks, and the name keeps the full width of
+ * the line below, so at 320px nothing overlaps and the name is not squeezed out. Without an aside the byline is
+ * unchanged: name and badge on one line.
+ */
+function SectionByline({ member, badge, when, menu, extra, aside, ring, anonLabel = 'Original post' }: { member: MemberSummary | null; badge: ReactNode; when: ReactNode; menu?: ReactNode; extra?: ReactNode; aside?: ReactNode; ring?: boolean; anonLabel?: string }) {
+  const name = member ? <Name member={member} /> : <span className="min-w-0 truncate font-bold text-text-secondary">{anonLabel}</span>
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
       {member ? <MemberAvatarLink member={member} size={44} ring={ring ? 'clique' : 'none'} /> : <span className="size-11 rounded-full bg-surface-card/70" aria-hidden="true" />}
       <div className="min-w-0">
-        <p className="flex min-w-0 items-center gap-2 text-subhead leading-tight">
-          {member ? <Name member={member} /> : <span className="min-w-0 truncate font-bold text-text-secondary">{anonLabel}</span>}
-          {badge}
-        </p>
+        {aside ? (
+          <>
+            <div className="flex min-w-0 items-center justify-between gap-2" data-testid="reaction-byline-row">
+              <span className="flex min-w-0 items-center" data-testid="reaction-byline-identity">
+                {badge}
+              </span>
+              <span className="-my-2 flex shrink-0 items-center" data-testid="reaction-byline-aside">
+                {aside}
+              </span>
+            </div>
+            <p className="mt-1 flex min-w-0 text-subhead leading-tight" data-testid="reaction-byline-name">
+              {name}
+            </p>
+          </>
+        ) : (
+          <p className="flex min-w-0 items-center gap-2 text-subhead leading-tight">
+            {name}
+            {badge}
+          </p>
+        )}
         {member ? <Meta member={member} when={when} extra={extra} /> : <p className="text-meta text-text-secondary">{when}</p>}
       </div>
       {menu ?? <span aria-hidden="true" />}
@@ -136,8 +160,8 @@ function OriginalMedia({ original }: { original: ReactionOriginal }) {
   return (
     <Link
       to={`/app/post/${original.id}`}
-      className="relative mt-3 block w-full overflow-hidden rounded-media bg-surface-media"
-      style={{ aspectRatio: String(immersiveAspect(media.width, media.height)) }}
+      className={clsx('relative mt-3 block w-full overflow-hidden rounded-media bg-surface-media', REACTION_MEDIA_FRAME)}
+      style={reactionMediaStyle(immersiveAspect(media.width, media.height))}
       data-testid="reaction-original-media"
       data-kind={media.kind}
     >
@@ -212,7 +236,7 @@ export function ReactionSplitCard({ post, reaction, body, editing, menu, when, v
   return (
     <div className="-mx-2 mt-1" data-testid="reaction-split-card" data-state={reaction.state} data-permanence={perm?.kind}>
       <section className="rounded-t-card bg-reaction-tint px-4 pb-8 pt-3.5" aria-label={`Reaction by ${post.author.displayName}`} data-testid="reaction-split-reaction">
-        <SectionByline member={post.author} badge={<ReactionBadge />} when={when} menu={menu} extra={split?.chip} ring={inClique} />
+        <SectionByline member={post.author} badge={<ReactionBadge />} when={when} menu={menu} aside={split?.chip} ring={inClique} />
         {split?.panel}
         <TakeCommentLine postId={post.id} />
         <ReactionWords post={post} body={body} editing={editing} />
@@ -273,6 +297,9 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
   const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (reaction.original?.author ?? reaction.originalCreator ?? null)
   return (
     <>
+      {/* SP-PRODUCT-005 UI corrections: the "reacted to" identity keeps the whole first line; the 50/50 Split indicator
+          (live_points only) sits at the right end of the "@username · 2h ago" line, justified apart from it, so the two
+          never overlap; where both do not fit the chip wraps, so neither the names nor the time are cut (down to 320px). */}
       <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5" data-testid="reaction-attribution-header">
         <span className="flex shrink-0 items-center" data-testid="reaction-avatars">
           <span className="relative z-10 rounded-full ring-2 ring-surface-card">
@@ -293,7 +320,20 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
             </span>
             {creator ? <Name member={creator} className="max-w-full" /> : <span className="shrink-0 text-text-secondary">a post</span>}
           </p>
-          <Meta member={post.author} when={when} extra={split?.chip} />
+          {split ? (
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2" data-testid="reaction-byline-row">
+              {/* The username and time keep their full width; where the chip no longer fits beside them it wraps to the
+                  right end of a line of its own rather than cutting the time short. */}
+              <div className="min-w-0 max-w-full shrink-0">
+                <Meta member={post.author} when={when} />
+              </div>
+              <span className="-my-2 ml-auto flex shrink-0 items-center" data-testid="reaction-byline-aside">
+                {split.chip}
+              </span>
+            </div>
+          ) : (
+            <Meta member={post.author} when={when} />
+          )}
         </div>
         {menu}
       </header>
@@ -317,8 +357,8 @@ export function ReactionPhotoPair({ post, original, kept = false }: { post: Post
   return (
     <div className="grid gap-1" data-testid="reaction-photo-pair" data-primary={swapped ? 'reaction' : 'original'}>
       <div
-        className="relative mt-3 w-full overflow-hidden rounded-media bg-surface-media"
-        style={{ aspectRatio: String(immersiveAspect(media.width, media.height)) }}
+        className={clsx('relative mt-3 w-full overflow-hidden rounded-media bg-surface-media', REACTION_MEDIA_FRAME)}
+        style={reactionMediaStyle(immersiveAspect(media.width, media.height))}
         data-testid="reaction-frame"
       >
         <PhotoThumb post={main} />

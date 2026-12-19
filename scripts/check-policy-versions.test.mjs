@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { REQUIRED_RECORD, ROOT, bundled, headerVersion, migrationRequirements, run } from './check-policy-versions.mjs'
+import { REQUIRED_RECORD, ROOT, archiveDir, bundled, headerVersion, migrationRequirements, reviewDir, run } from './check-policy-versions.mjs'
 
 const CURRENT = 'docs/policies/interim-1.0'
 const ARCHIVE = `${CURRENT}/archive`
@@ -163,4 +163,86 @@ test('headers are read like the app reads them', () => {
   assert.equal(headerVersion('Version: 1.1 (draft) | Effective date: 2026-12-01'), null)
   assert.equal(headerVersion('Version: 1.1 | Effective date: [Effective date]'), null)
   assert.equal(headerVersion('Version: 1.1'), null)
+})
+
+// Staging review versions (scripts/policy-review.mjs): never a published version.
+const REVIEW = `${CURRENT}/review`
+const reviewText = (root, file, version) => withVersion(read(root, `${CURRENT}/${file}.md`), currentVersion(root, file), version)
+function withReview(root, file, version, text = reviewText(root, file, version)) {
+  mkdirSync(join(root, REVIEW), { recursive: true })
+  write(root, `${REVIEW}/${file}-${version}.md`, text)
+}
+
+test('a Staging review text in its own folder is sound, and is never counted as carried for Production or a migration', (t) => {
+  const root = repo(t)
+  withReview(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review')
+  const r = run(root)
+  assert.deepEqual(r.problems, [])
+  assert.equal(r.review.privacy['1.5-review'], `${REVIEW}/MEMBER-PRIVACY-NOTICE-1.5-review.md`)
+  assert.equal(r.versions.privacy['1.5-review'], undefined)
+})
+
+test('member Production can never require a review version, even with its review text present', (t) => {
+  const root = repo(t)
+  withReview(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review')
+  record(root, { ...required(), privacy: '1.5-review' })
+  const problems = run(root).problems
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /privacy 1\.5-review is a Staging review version, but member Production requires it/)
+})
+
+test('a migration can never require a review version', (t) => {
+  const root = repo(t)
+  withReview(root, 'REWARDS-RULES', '1.6-review')
+  migration(root, '20990101000000_review.sql', "select ops.set_policy_requirements('founder', '1.1-interim', '1.4-interim', '1.0-interim', '1.6-review', 'test');\n")
+  assert.match(run(root).problems.join('\n'), /rewards 1\.6-review is a Staging review version, but 20990101000000_review\.sql can require it/)
+})
+
+test('a required version with no text still fails, whatever review texts exist', (t) => {
+  const root = repo(t)
+  withReview(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review')
+  // The published version the review text may become, before its text is published: not carried.
+  let n = 5
+  while (bundled(root).versions.privacy[`1.${n}-interim`]) n++
+  record(root, { ...required(), privacy: `1.${n}-interim` })
+  const problems = run(root).problems
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], new RegExp(`privacy 1\\.${n}-interim is not in the app's bundle, but member Production requires it`))
+})
+
+test('a review version is never a current text, and never in the archive of published texts', (t) => {
+  const root = repo(t)
+  const privacy = `${CURRENT}/MEMBER-PRIVACY-NOTICE.md`
+  const text = read(root, privacy)
+  write(root, privacy, withVersion(text, currentVersion(root, 'MEMBER-PRIVACY-NOTICE'), '1.5-review'))
+  assert.match(run(root).problems.join('\n'), /MEMBER-PRIVACY-NOTICE\.md: states the Staging review version 1\.5-review; a review text is never a current, public text/)
+  write(root, privacy, text)
+  write(root, `${ARCHIVE}/MEMBER-PRIVACY-NOTICE-1.5-review.md`, withVersion(text, currentVersion(root, 'MEMBER-PRIVACY-NOTICE'), '1.5-review'))
+  assert.match(run(root).problems.join('\n'), /MEMBER-PRIVACY-NOTICE-1\.5-review\.md: 1\.5-review is a Staging review version; the archive keeps published texts only/)
+})
+
+test('a review text must be a review version, state the version its name says, be publishable, and name a document', (t) => {
+  const root = repo(t)
+  withReview(root, 'MEMBER-PRIVACY-NOTICE', '1.5-interim', reviewText(root, 'MEMBER-PRIVACY-NOTICE', '1.5-interim'))
+  assert.match(run(root).problems.join('\n'), /MEMBER-PRIVACY-NOTICE-1\.5-interim\.md: "1\.5-interim" is not a Staging review version/)
+  unlinkSync(join(root, `${REVIEW}/MEMBER-PRIVACY-NOTICE-1.5-interim.md`))
+  withReview(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review', reviewText(root, 'MEMBER-PRIVACY-NOTICE', '1.6-review'))
+  assert.match(run(root).problems.join('\n'), /MEMBER-PRIVACY-NOTICE-1\.5-review\.md: its header states 1\.6-review, not 1\.5-review/)
+  // A draft still carrying its DRAFT mark or a placeholder is not servable.
+  withReview(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review', `${reviewText(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review')}\n[FOUNDER TO CONFIRM: wording]\n`)
+  assert.match(run(root).problems.join('\n'), /MEMBER-PRIVACY-NOTICE-1\.5-review\.md: its header states no publishable version/)
+  withReview(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review', reviewText(root, 'MEMBER-PRIVACY-NOTICE', '1.5-review').replace('Version: 1.5-review', 'Version: 1.5-review (DRAFT, not approved)'))
+  assert.match(run(root).problems.join('\n'), /MEMBER-PRIVACY-NOTICE-1\.5-review\.md: its header states no publishable version/)
+  unlinkSync(join(root, `${REVIEW}/MEMBER-PRIVACY-NOTICE-1.5-review.md`))
+  withReview(root, 'COOKIES', '1.0-review', reviewText(root, 'MEMBER-PRIVACY-NOTICE', '1.0-review'))
+  assert.match(run(root).problems.join('\n'), /COOKIES-1\.0-review\.md: names no member document/)
+})
+
+test('the archive and review folders are told apart, even if served.ts ever globbed the review folder first', (t) => {
+  const root = repo(t)
+  assert.equal(archiveDir(root), ARCHIVE)
+  assert.equal(reviewDir(), REVIEW)
+  const served = 'src/public/policies/served.ts'
+  write(root, served, `const first = import.meta.glob('/${REVIEW}/*.md')\n${read(root, served)}`)
+  assert.equal(archiveDir(root), ARCHIVE)
 })

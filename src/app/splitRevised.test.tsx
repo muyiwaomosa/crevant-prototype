@@ -154,6 +154,9 @@ function renderAt(api: AppApi, path = '/app/split') {
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 30))
+// SP-PRODUCT-005 UI corrections: "Earn more points" replaces the next-steps list (the cards, in order).
+const earnCards = () => within(screen.getByTestId('split-earn-more')).getAllByTestId('split-earn-card')
+const cardKeys = () => earnCards().map((c) => c.getAttribute('data-card'))
 const NO_MONEY = /\$|CA\$|USD|\bcents?\b|per CP|value per|\bworth\b|payout|cash out|withdraw/i
 const SUPERSEDED = /Boost|each week|week after week|weekly|4, 6, 8|6, 8, 10|15 CP/i
 
@@ -166,7 +169,7 @@ describe('SP-PRODUCT-005I revised in force: the My Split relationship display', 
     const section = await screen.findByTestId('split-connections')
     expect(section.getAttribute('data-in-force')).toBe('true')
     expect(section.id).toBe('connections')
-    expect(within(section).getByRole('heading', { name: 'Your connections' })).toBeTruthy()
+    expect(within(section).getByRole('heading', { name: 'Your Clique' })).toBeTruthy()
     const rows = within(section).getAllByTestId('split-connection')
     expect(rows).toHaveLength(3)
     const [jordan, ana, sam] = rows
@@ -185,6 +188,10 @@ describe('SP-PRODUCT-005I revised in force: the My Split relationship display', 
     expect(within(sam).getByTestId('split-connection-tier').textContent).toBe('New connection · 1 active month')
     expect(within(sam).getByTestId('split-connection-multiplier').textContent).toBe('1x multiplier')
     expect(within(sam).getByTestId('split-connection-next').textContent).toBe('1 more active month to reach 1.5x.')
+    // SP-PRODUCT-005 UI corrections: each relationship's picture and a direct way to their posts.
+    expect(within(jordan).getByTestId('split-connection-go').getAttribute('href')).toBe('/app/u/jordan')
+    expect(within(jordan).getByTestId('split-connection-go').textContent).toBe('See Jordan’s posts')
+    expect(within(ana).getByTestId('split-connection-go').getAttribute('href')).toBe('/app/u/ana')
   })
 
   it('shows the founder’s member promise word for word', async () => {
@@ -228,16 +235,26 @@ describe('SP-PRODUCT-005I revised in force: the My Split relationship display', 
     ])
   })
 
-  it('next steps and How points work say the revised rules: 1 CP, multipliers by months, referral 10 once, never a weekly Boost', async () => {
+  it('Earn more points and How points work say the revised rules: 1 CP, multipliers by months, referral 10 once, never a weekly Boost', async () => {
     renderAt(on().api)
-    const next = await screen.findByTestId('split-next')
-    const actions = within(next).getAllByTestId('split-next-action')
-    expect(actions.map((a) => a.getAttribute('data-action'))).toEqual(['engage', 'deepen', 'create'])
-    expect(actions[0].textContent).toContain('1 CP for each qualified engagement, multiplied by your connection with each creator.')
-    // The closest next tier: Sam, one month from 1.5x.
-    expect(actions[1].textContent).toContain('Deepen your connection with Sam Okafor')
-    expect(actions[1].textContent).toContain('1 more active month to reach 1.5x.')
-    expect(actions[1].getAttribute('href')).toBe('/app/split#connections')
+    const next = await screen.findByTestId('split-earn-more')
+    expect(within(next).getByRole('heading', { name: 'Earn more points' })).toBeTruthy()
+    expect(cardKeys()).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
+    const [connect, engage, stay, create, invite] = earnCards()
+    expect(engage.getAttribute('data-primary')).toBe('true')
+    expect(earnCards().filter((c) => c.getAttribute('data-primary') === 'true')).toHaveLength(1)
+    expect(connect.getAttribute('href')).toBe('/app/clique')
+    expect(engage.textContent).toContain('Earn 1 CP for each qualified engagement with a new post from your Clique, multiplied by your connection with that creator.')
+    expect(within(engage).getByTestId('split-earn-value').textContent).toBe('+1 CP')
+    // Stay connected: the multipliers by active months, the active month rule and the closest next tier (Sam, 1.5x).
+    expect(stay.textContent).toContain('Grow your multiplier through active months: 1x, 1.5x, 2x, 2.5x and 3.75x. A month is active when you engage on 3 different days in 30.')
+    expect(stay.textContent).toContain('Next: Sam Okafor reaches 1.5x in 1 more active month.')
+    expect(within(stay).getByTestId('split-earn-value').textContent).toBe('up to 3.75x')
+    expect(stay.getAttribute('href')).toBe('/app/split#connections')
+    expect(create.textContent).toContain('Earn when others meaningfully engage with your content: 1 CP for each qualified engagement, with the same multiplier.')
+    expect(create.getAttribute('href')).toBe('/app/new')
+    expect(invite.textContent).toContain('Earn 10 CP per qualified referral, once, when your friend qualifies.')
+    expect(invite.getAttribute('href')).toBe('/app/split#referrals')
     expect(within(next).getByTestId('split-next-zero').textContent).toBe(
       'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.',
     )
@@ -282,7 +299,9 @@ describe('SP-PRODUCT-005I revised in force: the My Split relationship display', 
     const empty = await screen.findByTestId('split-connections-empty')
     expect(empty.getAttribute('href')).toBe('/app/clique')
     expect(empty.textContent).toBe('Add creators to your Clique to start building connections.')
-    await waitFor(() => expect(within(screen.getByTestId('split-next')).getAllByTestId('split-next-action')[0].getAttribute('data-action')).toBe('build_clique'))
+    // Connect leads while the Clique is empty.
+    await waitFor(() => expect(earnCards()[0].getAttribute('data-primary')).toBe('true'))
+    expect(earnCards()[0].getAttribute('data-card')).toBe('connect')
   })
 
   it('a 360 px-friendly structure: names truncate, chips never shrink, nothing has a fixed width wider than the screen', async () => {
@@ -317,9 +336,9 @@ describe('SP-PRODUCT-005I revised not in force: the earlier wording, no multipli
     expect(within(section).getAllByTestId('split-connection-next')[0].textContent).toBe('4 more active months to reach Deep connection.')
     expect(section.textContent).not.toMatch(/\d(\.\d+)?x\b/)
     expect(screen.queryByTestId('split-promise')).toBeNull()
-    const actions = within(screen.getByTestId('split-next')).getAllByTestId('split-next-action')
-    expect(actions.map((a) => a.getAttribute('data-action'))).toEqual(['progression', 'react', 'create'])
-    expect(actions[0].textContent).toContain('rising to 6, 8, 10 and 15 CP')
+    expect(cardKeys()).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
+    expect(earnCards()[2].textContent).toContain('rises to 6, 8, 10 and 15 CP')
+    expect(screen.getByTestId('split-earn-more').textContent).not.toMatch(/\d(\.\d+)?x\b|multiplier/)
     fireEvent.click(screen.getByText('How points work'))
     expect(screen.getByTestId('split-live-rules')).toBeTruthy()
     expect(screen.queryByTestId('split-revised-rules')).toBeNull()
@@ -381,12 +400,15 @@ describe('SP-PRODUCT-005I revised absent (member Production): My Split is today�
     expect(screen.queryByTestId('split-connections')).toBeNull()
     expect(screen.queryByTestId('split-promise')).toBeNull()
     expect(screen.getByTestId('split-journey').getAttribute('data-revised')).toBe('off')
-    // Exactly today's live_points journey: the provisional 2,500 and the earlier steps.
-    expect(within(hero).getByTestId('split-ring').getAttribute('data-pct')).toBe('48')
-    expect(within(hero).getByTestId('split-journey-goal').textContent).toContain('1,300 CP to qualify (1,200 of 2,500)')
-    expect(within(hero).getByTestId('split-journey-provisional').textContent).toBe('The 2,500 threshold is provisional during the pilot.')
+    // Exactly today's live_points journey and its earlier steps. The server sends no threshold here, so no numeric goal
+    // is shown (the client never supplies 500 or 2,500 of its own).
+    expect(within(hero).getByTestId('split-journey-goal-pending').textContent).toBe('Your goal will appear here.')
+    expect(within(hero).getByTestId('split-ring').getAttribute('data-pct')).toBe('0')
+    expect(within(hero).queryByTestId('split-journey-provisional')).toBeNull()
+    expect(within(hero).queryByRole('progressbar')).toBeNull()
     expect(within(hero).queryByTestId('split-journey-active-days')).toBeNull()
-    expect(within(screen.getByTestId('split-next')).getAllByTestId('split-next-action').map((a) => a.getAttribute('data-action'))).toEqual(['progression', 'react', 'create'])
+    expect(cardKeys()).toEqual(['connect', 'engage', 'stay', 'create', 'invite'])
+    expect(screen.getByTestId('split-earn-more').textContent).not.toMatch(/\d(\.\d+)?x\b|multiplier/)
     return f
   }
 

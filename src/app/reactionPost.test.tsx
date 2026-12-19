@@ -462,6 +462,23 @@ describe('005B: the 50/50 Split indicator (only with reaction_identity and live_
     expect(within(screen.getByTestId('reaction-split-reaction')).getByTestId('reaction-split-badge')).toBe(chip)
     expect(chip.dataset.case).toBe('active')
     expect(chip.textContent).toContain('50/50')
+    // SP-PRODUCT-005 UI corrections: REACTION on the left, 50/50 on the right of their own row, justified apart; the
+    // name has the full line below, so at 320px neither badge overlaps the other and the name is not squeezed out.
+    const section = screen.getByTestId('reaction-split-reaction')
+    const row = within(section).getByTestId('reaction-byline-row')
+    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'justify-between', 'gap-2', 'min-w-0']))
+    const [identity, aside] = Array.from(row.children) as HTMLElement[]
+    expect(identity.dataset.testid).toBe('reaction-byline-identity')
+    expect(within(identity).getByTestId('reaction-badge').className.split(/\s+/)).toContain('shrink-0')
+    expect(within(identity).queryByTestId('reaction-name')).toBeNull()
+    expect(aside.dataset.testid).toBe('reaction-byline-aside')
+    expect(aside.className.split(/\s+/)).toContain('shrink-0')
+    expect(aside.contains(chip)).toBe(true)
+    expect(identity.contains(chip)).toBe(false)
+    const nameLine = within(section).getByTestId('reaction-byline-name')
+    expect(row.compareDocumentPosition(nameLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(nameLine).getByTestId('reaction-name').textContent).toBe('Rosa Diaz')
+    expect(nameLine.contains(chip)).toBe(false)
     expect(chip.className).toMatch(/\bmin-h-11\b/)
     expect(chip.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByTestId('reaction-split-explanation')).toBeNull()
@@ -480,7 +497,20 @@ describe('005B: the 50/50 Split indicator (only with reaction_identity and live_
   it('both on, immersive: the chip sits in the "reacted to" header', async () => {
     show(cardApi({ reactionIdentity: true, livePoints: true, takeSequencing: true, takeV2: true }, { state: 'available', originalCreator: grace, original: videoOriginal }, [piece({})]), <PostItem post={post(T)} />)
     const header = await screen.findByTestId('reaction-attribution-header')
-    expect((await within(header).findByTestId('reaction-split-badge')).textContent).toContain('50/50')
+    const chip = await within(header).findByTestId('reaction-split-badge')
+    expect(chip.textContent).toContain('50/50')
+    // SP-PRODUCT-005 UI corrections: the "reacted to" identity keeps the first line; the chip sits at the right end of
+    // the "@username · time" line, justified apart from it, never inside the identity.
+    expect(within(header).getByTestId('reaction-identity').contains(chip)).toBe(false)
+    const row = within(header).getByTestId('reaction-byline-row')
+    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'justify-between', 'gap-x-2', 'min-w-0']))
+    const aside = within(row).getByTestId('reaction-byline-aside')
+    expect(aside.contains(chip)).toBe(true)
+    // Neither side gives way: the chip wraps to the right end of its own line instead of cutting the time short.
+    expect(aside.className.split(/\s+/)).toEqual(expect.arrayContaining(['shrink-0', 'ml-auto']))
+    expect((row.firstElementChild as HTMLElement).className.split(/\s+/)).toEqual(expect.arrayContaining(['shrink-0', 'max-w-full']))
+    expect(row.lastElementChild).toBe(aside)
+    expect(row.textContent).toMatch(/@/)
   })
 
   it('both on, the original gone: no 50% for the original creator, and the card says why no allocation is shown', async () => {
@@ -672,7 +702,8 @@ describe('005B: the immersive players say who is who and keep their controls dis
     expect(within(player).getByTestId('reaction-own-credit').textContent).toBe('Reaction · Rosa')
     expect(within(player).getByTestId('reaction-original-credit').textContent).toBe('Grace')
     expect(within(player).getByTestId('reaction-own-credit').dataset.side).toBe('left')
-    // With the small window on the left, the large label moves right, clear of it.
+    // With the small window on the left, the large label moves right, clear of it (it moves only while playing).
+    fireEvent.click(within(player).getByRole('button', { name: `Play ${label}` }))
     fireEvent.click(within(player).getByRole('button', { name: "Move Grace Ade's video" }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move to top left' }))
     expect(within(player).getByTestId('reaction-own-credit').dataset.side).toBe('right')
@@ -688,6 +719,9 @@ describe('005B: the immersive players say who is who and keep their controls dis
     const swap = within(player).getByRole('button', { name: "Show Rosa Diaz's reaction larger" })
     expect(swap.getAttribute('title')).toBe("Show Rosa Diaz's reaction larger")
     expect(within(player).getByTestId('reaction-swap-mark').getAttribute('aria-hidden')).toBe('true')
+    // SP-PRODUCT-005 UI corrections: locked before playback (no move handle); the handle shows once it plays.
+    expect(within(player).queryByRole('button', { name: "Move Rosa Diaz's reaction" })).toBeNull()
+    fireEvent.click(within(player).getByRole('button', { name: `Play ${label}` }))
     const move = within(player).getByRole('button', { name: "Move Rosa Diaz's reaction" })
     expect(move.className).not.toMatch(/\bopacity-0\b/)
     expect(move.className.split(/\s+/)).toContain('size-11')

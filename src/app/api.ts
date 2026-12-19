@@ -3,6 +3,7 @@ import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
 import { parseApplicationAnswers, parseRecruitment, parseWaves, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
 import { toFounderIntelligence, type FounderIntelligence, type IntelligencePeriod } from './founderIntelligenceModel'
+import { toFounderGlance, type FounderGlance } from './founderGlanceModel'
 export type { FounderIntelligence, IntelligencePeriod }
 // Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
 export { isMissingFunction }
@@ -1976,6 +1977,13 @@ export interface AppApi {
    * (not_available); null on a database without the function (member Production).
    */
   founderIntelligence?(days: IntelligencePeriod): Promise<FounderIntelligence | 'off' | null>
+  /**
+   * SP-PRODUCT-005H dashboard glance (founder_intelligence, 20270130300000): the four verdicts and the overview figures
+   * for the last 7, 28, 90 or 365 days (app_founder_glance; founder only, aggregates only, never cached), genuine
+   * members only, with Connection Points marked simulated. 'off' while founder_intelligence is off (not_available); null on a database
+   * without the function (member Production, and Staging before 20270130300000).
+   */
+  founderGlance?(days: IntelligencePeriod): Promise<FounderGlance | 'off' | null>
   /** Mutes or unmutes another member's reposts on Home (repost_mutes); whether they are muted (null when missing). */
   muteReposts?(memberId: string): Promise<void>
   unmuteReposts?(memberId: string): Promise<void>
@@ -5514,6 +5522,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw e
       }
       return toFounderIntelligence((data ?? {}) as Record<string, unknown>)
+    },
+    async founderGlance(days) {
+      // Never from a cache: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_founder_glance', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_glance')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return 'off'
+        throw e
+      }
+      return toFounderGlance((data ?? {}) as Record<string, unknown>)
     },
     async founderShadowRun() {
       const r = ((await rpc<Record<string, unknown>>('app_founder_shadow_run')) ?? {}) as Record<string, unknown>
