@@ -1379,6 +1379,13 @@ export type ChampionsBoard = {
  * notice gate as app_champions (20270129550000). Founder, sample and test accounts are excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
  */
 export type ChampionsScope = ChampionsPeriod | 'clique'
+/**
+ * SP-PRODUCT-005D leaderboard categories (20270130100000; founder decision of Dec 18, 2026): Top Creators ranks members by
+ * the points they earn when members engage with their posts and reactions, Top Supporters by the points they earn
+ * engaging with creators in their Clique. Overall (combined) stays app_champions_period. A member can appear on both;
+ * nobody chooses a role. Referral points count on no board. Weekly, Monthly and All-time only (My Clique is Overall).
+ */
+export type ChampionsCategory = 'creators' | 'supporters'
 /** movement: places gained since the previous period (positive up, negative down); null when new or unknown. */
 export type ChampionPeriodRow = ChampionRow & { movement: number | null; rising: boolean }
 export type ChampionsPeriodBoard = {
@@ -2361,6 +2368,14 @@ export interface AppApi {
    * then falls back to app_champions) or while champions_periods is off (not_available).
    */
   championsPeriod?(scope: ChampionsScope): Promise<ChampionsPeriodBoard | null>
+  /**
+   * SP-PRODUCT-005D leaderboard categories: Top Creators or Top Supporters for one period (app_champions_category,
+   * migration 20270130100000_sp005_leaderboard_categories.sql), read fresh on every call, in exactly the shape of
+   * app_champions_period (other members' points rounded to the nearest 10, the member's own exact; the same approved
+   * privacy notice gate, opt-in, exclusions and blocks; Top Creators empty below 5 other visible members). null where
+   * the function is missing (the board then offers Overall only) or while champions_periods is off (not_available).
+   */
+  championsCategory?(period: ChampionsPeriod, category: ChampionsCategory): Promise<ChampionsPeriodBoard | null>
   /**
    * SP-PRODUCT-005 005D: the member's Connection Points by source (app_my_points_by_source, migration
    * 20270129400000_sp005_split_journey.sql). Expected JSON:
@@ -6184,6 +6199,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw e
       }
       return toChampionsPeriodBoard(data, scope)
+    },
+    async championsCategory(period, category) {
+      // Never from a cache, like app_champions_period: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_champions_category', { p_period: period, p_category: category })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_category')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toChampionsPeriodBoard(data, period)
     },
     async myPointsBySource() {
       const { data, error } = await client.rpc('app_my_points_by_source')

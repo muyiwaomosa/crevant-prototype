@@ -642,6 +642,11 @@ begin
   if to_regprocedure('public.app_my_qualification()') is not null then
     expected := expected || array['public.app_my_connections()', 'public.app_my_qualification()'];
   end if;
+  -- SP-PRODUCT-005D leaderboard categories (20270130100000): Overall, Top Creators and Top Supporters (every privacy
+  -- check live on every read, while community_champions and champions_periods are on); tested in 9991 and checked in 130.
+  if to_regprocedure('public.app_champions_category(text, text)') is not null then
+    expected := expected || array['public.app_champions_category(text,text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

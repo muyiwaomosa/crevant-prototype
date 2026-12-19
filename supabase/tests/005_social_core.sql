@@ -317,6 +317,9 @@ declare
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
   -- qualification progress on the split journey (checked in 135 and 9996).
   sp005_revised_engine text[] := array['app_my_connections', 'app_my_qualification'];
+  -- SP-PRODUCT-005D leaderboard categories (20270130100000, held from member Production): Overall, Top Creators and Top
+  -- Supporters (checked in 130 and 9991).
+  sp005_leaderboard_categories text[] := array['app_champions_category'];
   found text[];
 begin
   if to_regclass('social.profile_details') is not null then
@@ -534,6 +537,9 @@ begin
   end if;
   if to_regprocedure('public.app_my_qualification()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_revised_engine) x);
+  end if;
+  if to_regprocedure('public.app_champions_category(text, text)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_leaderboard_categories) x);
   end if;
   if to_regprocedure('public.app_my_referral_visibility()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || referral_visibility) x);
@@ -900,6 +906,9 @@ begin
                      -- SP-PRODUCT-005D leaderboard decisions (20270129550000, check 129): app_champions reads its board through
                      -- its own owner-only sim function, which applies the approved privacy version and the rounding.
                      || case when to_regprocedure('sim.champions_board(uuid, text)') is not null then '|champions_board' else '' end
+                     -- SP-PRODUCT-005D leaderboard categories (20270130100000, check 130): app_champions_category reads its board
+                     -- through its own owner-only sim function, with every safeguard of the Overall board.
+                     || case when to_regprocedure('sim.champions_category_board(uuid, text, text)') is not null then '|champions_category_board' else '' end
                      || ')\M)')) then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;

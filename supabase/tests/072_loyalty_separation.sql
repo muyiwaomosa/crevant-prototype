@@ -128,6 +128,12 @@ begin
                or (n.nspname = 'sim' and p.proname = 'champions_counted_entries'
                    and p.prosrc !~* '(insert\s+into|update|delete\s+from)\s+sim\.'
                    and not has_function_privilege('authenticated', p.oid, 'EXECUTE') and not has_function_privilege('anon', p.oid, 'EXECUTE'))
+               -- SP-PRODUCT-005D leaderboard categories (20270130100000, check 130): the counted entries before the source
+               -- categories (sim.champions_counted_entries renamed, unchanged) and the same entries with their earning
+               -- source for Top Creators and Top Supporters; owner-only, never written, pinned like the above.
+               or (n.nspname = 'sim' and p.proname in ('champions_counted_entries_all', 'champions_source_entries')
+                   and p.prosrc !~* '(insert\s+into|update|delete\s+from)\s+sim\.'
+                   and not has_function_privilege('authenticated', p.oid, 'EXECUTE') and not has_function_privilege('anon', p.oid, 'EXECUTE'))
                -- SP-PRODUCT-005D (20270129400000, check 128): the one owner-only reader of a member's own confirmed entries by
                -- source for the split journey (points by source and achievements); never written, pinned like the above.
                or (n.nspname = 'sim' and p.proname = 'split_journey_entries'

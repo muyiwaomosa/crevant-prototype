@@ -1,19 +1,59 @@
-# SP-PRODUCT-005D: Overall, Top Creators, Top Supporters, Rising Members and My Clique (implementation plan)
+# SP-PRODUCT-005D: Overall, Top Creators, Top Supporters, Rising Members and My Clique (implemented on Staging, held)
 
-Status: **structure approved by the founder (Dec 18, 2026); this is the implementation plan. Not built yet.** The
-founder approved five leaderboard views: **Overall** (combined eligible points), **Top Creators** (creator-side
-sources), **Top Supporters** (supporter sources), **Rising Members** and **My Clique**, with the same privacy
-safeguards, opt-in, minimum group sizes and exclusions as the Dec 18 privacy decisions. Docs only: no code, migration
-or test is changed by this document. Related: `LEADERBOARD-PRIVACY-ASSESSMENT.md` §12 (the privacy decisions,
-implemented by `20270129550000`), `LIVE-ENGINE-DESIGN.md` (`20270129300000`) and the revised SP-005I economy
-(1 CP base per qualified engagement for viewer and creator, 50/50 creator and supporter allocation, monthly relationship
-multipliers, exact fixed-precision accounting).
+Status: **structure approved by the founder (Dec 18, 2026); implemented for Staging by
+`supabase/migrations/20270130100000_sp005_leaderboard_categories.sql` (held from member Production; no switch changed)
+and `src/app/champions.tsx`.** No Production activation is authorized. The open questions in §7 remain open; where the
+build had to choose, it took the recommended (more private) option and says so. Related: `LEADERBOARD-PRIVACY-ASSESSMENT.md`
+§12 (the privacy decisions, `20270129550000`), `LIVE-ENGINE-DESIGN.md` (`20270129300000`) and the revised SP-005I economy
+(`20270130000000`, built separately on `claude/sp005-revised-engine`).
 
-**Why it is not in `20270129550000`.** The privacy gate, rounding, wording and empty state are done there and stay
-independent. The categories need a category on the stored totals and a change to the nightly refresh and the counted
-entries (all owned by earlier migrations), and the revised engine is about to change the earning sources and the
-points' precision. Building categories now would delay the privacy work and would hard-code today's sources. They
-follow in their own held migration, after the revised engine's earning sources are settled.
+## 0. Founder decisions recorded here (Dec 18, 2026)
+
+| Decision | Implementation |
+|---|---|
+| Five views: Overall, Top Creators, Top Supporters, Rising Members, My Clique, with the Dec 18 safeguards in each and one opt-in. | `public.app_champions_category(p_period, p_category default 'overall')` and `sim.champions_category_board`; the segmented control in `champions.tsx`. |
+| **Referral points are excluded from every leaderboard board** (Overall, Top Creators, Top Supporters, Rising, My Clique, and the older Weekly, Monthly and All-time board). The draft privacy notice promises individual referral activity is never shown, and a visible 10 CP step could reveal a referral. | `qualified_referral`, `own_audience_referral` and the revised engine's `referral` are `excluded` in `sim.champions_source_categories`; `sim.champions_counted_entries` now leaves out excluded sources, so **Overall changes**: approved referral points stop counting at the next refresh (they still count in the member's own balance and history). Tested: a new referral award changes no total, position, movement or rising mark (`9991`). |
+
+## Implemented (20270130100000)
+
+* **Source categories as data, fail closed.** `sim.champions_source_categories (earning_source, category in supporter,
+  creator, overall, excluded)`, owner-only, changed only by `ops.set_champions_source_category(actor, source, category,
+  reason)` (SQL Editor; null unmaps) with the append-only history `sim.champions_source_category_events`. Seeded:
+  `view`, `supporter` -> supporter; `creator_share`, `reaction_share`, `creator`, `reaction_original_share`,
+  `reaction_author_share` -> creator; `feedback_recognition`, `legacy` -> Overall only (F1); `qualified_referral`,
+  `own_audience_referral`, `referral` -> excluded (founder decision). An unmapped source counts on no category board,
+  and in Overall exactly as before. Check 130 fails while confirmed loyalty points carry an unmapped earning source and,
+  once the revised engine is merged, while its own `sim.loyalty_cp_source_category` disagrees with this table.
+* **Overall.** The refresh and the Overall board are not changed. `sim.champions_counted_entries` (whatever migration
+  last wrote it) is renamed `sim.champions_counted_entries_all`, unchanged, and the new `sim.champions_counted_entries`
+  returns its rows (same result type) without the excluded sources. Apart from referral points, Overall is unchanged:
+  `app_champions_category(p, 'overall')` answers exactly `app_champions_period(p)` (tested for every view and caller).
+* **Category totals.** `sim.champions_category_totals` and `sim.champions_category_previous_totals` (category, period,
+  member, whole CP rounded down at each member's total), recomputed by statement triggers whenever the refresh writes the
+  Overall totals and previous totals, from the same ledgers, launch date, exclusions and weekly holds (a held week is
+  held in every category until released, F4). The refresh body is not touched, so a later engine's refresh keeps working.
+* **The board.** `sim.champions_category_board(uid, period, category)`: Overall delegates to
+  `sim.champions_period_board(uid, period)`; Top Creators and Top Supporters (Weekly, Monthly, All-time) apply every Dec 18
+  safeguard identically (exact approved privacy version for the caller and every row, opt-in, live access, exclusions,
+  18+, blocks both ways, positions within the category from the exact points, others rounded to the nearest 10 half up,
+  own exact, movement from stored previous category points, rising within the category only with at least 10 visible
+  (F5), no all-time movement, the same output shape, no-store). Top Creators is empty below 5 other visible members (F3).
+  My Clique ranks on Overall only (F2; a category with clique is refused).
+* **Client.** `api.championsCategory(period, category)` (null when the function is missing or off; registered in
+  `config/rpc-ahead-of-production.json`); a three-way segmented control (tabs with icons, arrow keys, tabpanel) above the
+  period tabs, shown only once the period board answered; Overall reads `app_champions_period` exactly as before; My Clique
+  is offered under Overall only; per-category own-card text and empty states; "How rankings work" says referral points
+  count on no board and that one choice covers every board. Design_v2 classic tokens only (light and dark).
+* **Tests.** `supabase/tests/130_sp005_leaderboard_categories.sql` (catalog), `supabase/tests-local/9991_sp005_leaderboard_categories.sql`
+  (behaviour), `src/app/championsCategories.test.tsx`, `src/app/api.sp005leaderboardCategories.test.ts`; rollback
+  `scripts/db/staging-rollback-sp005-leaderboard-categories.sql` (tested by `scripts/db/rollback-sp005-leaderboard-categories-test.sh`).
+  Check and local test numbers are provisional (renumbered at merge).
+* **Still to do before any release:** the privacy notice must describe the categories (§6); actual mobile screenshots of
+  each category, light and dark; the founder's answers to §7.
+
+The sections below are the original plan, kept for the record; where the build differs, the section above wins
+(categories `supporter`, `creator`, `overall`, `excluded` instead of `other`; separate category tables instead of a
+category column on the Overall totals; referral points excluded from Overall).
 
 ## 1. The views
 
@@ -113,9 +153,12 @@ fold this into the same upcoming notice as the Dec 18 disclosures, so a single a
 
 ## 7. Questions still open (implementation details, not the approved structure)
 
-* F1. Referrals and feedback recognition: count in Overall only (recommended), or referrals also in Top Supporters?
-* F2. My Clique ranks on Overall points (recommended), or the member on supporter points and the creators on creator
+* F1. Feedback recognition and points under earlier rules (`legacy`): Overall only (built), or also a category board?
+  Referral points: **decided by the founder (Dec 18, 2026): on no board at all**, including Overall.
+* F2. My Clique ranks on Overall points (recommended; built), or the member on supporter points and the creators on creator
   points?
-* F3. A minimum of 5 other visible members for Top Creators (recommended), like My Clique?
-* F4. The weekly fraud hold on the overall week, holding it in every category (recommended), or per category?
-* F5. Rising within the selected category (recommended), or only on Overall?
+* F3. A minimum of 5 other visible members for Top Creators (recommended; built), like My Clique? Also for Top Supporters?
+* F4. The weekly fraud hold on the overall week, holding it in every category (recommended; built), or per category?
+* F5. Rising within the selected category (recommended; built), or only on Overall?
+* F6. Should the segmented control hide Top Creators until creator-side points are live (§5)? Built: all three are
+  offered once the period board answers, each with its own empty state.

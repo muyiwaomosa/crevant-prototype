@@ -194,6 +194,12 @@ describe('SP-UX-002 v1.3 S7: the Champions page', () => {
     await waitFor(() => expect(champions).toHaveBeenCalledTimes(4))
     fireEvent.click(screen.getByRole('button', { name: 'How rankings work' }))
     expect(screen.getByTestId('champions-how').textContent).toContain('Members who switch this off are skipped, and the ranks close up.')
+    // Founder decision (Dec 18): the Counts line never says referral points count, and names no weekly Boost.
+    const counts = screen.getByTestId('champions-counts').textContent ?? ''
+    expect(counts).toMatch(/^Counts: confirmed Clique points from qualified views/)
+    expect(counts).not.toMatch(/referral/i)
+    expect(counts).not.toMatch(/boost|weekly bonus/i)
+    expect(screen.getByTestId('champions-how').textContent).toContain('Referral points never count on any board')
   })
 
   it('shows nothing while the switch is off', async () => {

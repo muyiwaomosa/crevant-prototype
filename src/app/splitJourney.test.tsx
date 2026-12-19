@@ -441,7 +441,9 @@ describe('005D founder decisions (Dec 18): approximate points and the empty stat
     expect(e.getAttribute('data-reason')).toBe('join')
     expect(e.textContent).toBe(
       'Your place is waiting' +
-        'Turn on “Show me on the Splitpost leaderboard” below, then earn Connection Points by viewing posts from your Clique and inviting friends who join. The board fills in as members join.',
+        // Referral points count on no board (founder decision Dec 18, 2026; 20270130100000), so the invitation to take part
+        // no longer suggests inviting friends.
+        'Turn on “Show me on the Splitpost leaderboard” below, then earn Connection Points by viewing posts from your Clique and sharing posts worth a view. The board fills in as members join.',
     )
     expect(screen.queryByTestId('champions-list')).toBeNull()
     expect(screen.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).getAttribute('aria-checked')).toBe('false')
