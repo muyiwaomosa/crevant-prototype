@@ -18,6 +18,7 @@ import {
   earningSuggestions,
   milestoneText,
   reactionAttribution,
+  revisedValues,
   whyNoPointsReasons,
   whyNotDetail,
   type EarnValues,
@@ -30,6 +31,7 @@ import { SplitpostReactionIcon, useMarkReactionTipSeen } from './reactionIcon'
 import { REWARDS_RULES_HREF } from './loyaltyCopy'
 import { useSay } from './recognition'
 import { useTour } from './tour'
+import { useRevisedEngine } from './revisedEngine'
 
 /**
  * SP-PRODUCT-005E (guide_v2; created off, absent means off): the interactive guide and earning awareness.
@@ -42,7 +44,8 @@ import { useTour } from './tour'
  *     pilot progression), only while the engine answers;
  *   * one wording for awards ("+N Connection Points") on the toast and the card, the reason a view earned nothing;
  *   * milestone celebrations, once each, through the same polite toast as awards (no pop-up);
- *   * what earns and what earns nothing, for the engine in force (live_points).
+ *   * what earns and what earns nothing, for the engine in force (live_points; SP-PRODUCT-005I revised: the revised
+ *     engine where app_my_connections says it is in force, else the earlier wording).
  * Off, or while the switches load: none of it renders and every screen is as before.
  */
 
@@ -142,9 +145,16 @@ export function CliqueFirstUseTip() {
   const live = useLivePointsOn()
   const values = useEarnValues(on)
   const ctx = useConnection()
+  const revised = useRevisedEngine(on && live)
   // Only while the engine answers for this member: no promise of points otherwise.
   if (!on || !ctx?.loyalty) return null
-  return <FirstUseTip item="clique">{live ? FIRST_USE.clique.live() : FIRST_USE.clique.off(values)}</FirstUseTip>
+  // While live_points is on, wait for the revised engine's answer so the tip (shown once) says the rules in force.
+  if (live && revised === undefined) return null
+  return (
+    <FirstUseTip item="clique">
+      {live ? (revised?.inForce ? FIRST_USE.clique.revised(revisedValues(revised.connections)) : FIRST_USE.clique.live()) : FIRST_USE.clique.off(values)}
+    </FirstUseTip>
+  )
 }
 
 /** My Split, the first visit (the completed tour's last stop already said it). */
@@ -165,6 +175,7 @@ export function useEarningSuggestions(enabled: boolean): Suggestion[] | undefine
   const live = useLivePointsOn()
   const values = useEarnValues(enabled)
   const pilotOn = usePilotSplitOn()
+  const revised = useRevisedEngine(enabled && live)
   const [me, setMe] = useState<Me | null | undefined>(undefined)
   const [pilot, setPilot] = useState<PilotSplit | null | undefined>(undefined)
   useEffect(() => {
@@ -194,7 +205,7 @@ export function useEarningSuggestions(enabled: boolean): Suggestion[] | undefine
       alive = false
     }
   }, [api, enabled, live, pilotOn])
-  if (!enabled || me === undefined || pilot === undefined) return undefined
+  if (!enabled || me === undefined || pilot === undefined || revised === undefined) return undefined
   return earningSuggestions({
     live,
     values,
@@ -204,6 +215,13 @@ export function useEarningSuggestions(enabled: boolean): Suggestion[] | undefine
     postCount: me?.postCount ?? null,
     creators: ctx?.boost?.creators ?? [],
     relationships: pilot ? pilot.relationships.map((r) => ({ name: r.creator.displayName, weeksToNext: r.weeksToNext, nextPointsPerRead: r.nextPointsPerRead })) : null,
+    revised:
+      revised?.inForce && revised.connections
+        ? {
+            values: revisedValues(revised.connections),
+            connections: revised.connections.relationships.map((r) => ({ name: r.name, monthsToNext: r.next?.monthsToNext ?? null, nextMultiplier: r.next?.multiplier ?? null })),
+          }
+        : null,
   })
 }
 
@@ -273,13 +291,17 @@ export function GuidePage({ fallback }: { fallback: ReactNode }) {
   const ctx = useConnection()
   const values = useEarnValues(on)
   const suggestions = useEarningSuggestions(on)
+  const revisedState = useRevisedEngine(on && live)
   if (f === undefined) return null
   if (!on) return <>{fallback}</>
-  const guide = earningGuide(live, values)
-  const reactions = reactionAttribution(live)
+  // With live_points on, the guide waits for the revised engine's answer (never the superseded wording first).
+  if (live && revisedState === undefined) return null
+  const revised = live && revisedState?.inForce ? revisedValues(revisedState.connections) : null
+  const guide = earningGuide(live, values, revised)
+  const reactions = reactionAttribution(live, revised !== null)
   const total = ctx?.loyalty ? (ctx.loyalty.lifetime ?? ctx.loyalty.balance) : null
   return (
-    <div className="grid gap-5" data-testid="guide-page" data-engine={live ? 'live_points' : 'current'}>
+    <div className="grid gap-5" data-testid="guide-page" data-engine={revised ? 'revised' : live ? 'live_points' : 'current'}>
       <div>
         <NavBack parent="/app/split">
           <Link to="/app/split" className="mb-3 inline-flex items-center gap-1 text-body font-semibold text-brand-700">
@@ -341,6 +363,26 @@ export function GuidePage({ fallback }: { fallback: ReactNode }) {
             </li>
           ))}
         </ul>
+        {guide.tiers && (
+          <div className="grid gap-2 rounded-[18px] bg-sp-secondary-tint px-3.5 py-3" data-testid="guide-tiers">
+            <b className="text-body font-semibold text-ink-900">{GUIDE_COPY.tiers}</b>
+            <ol className="m-0 grid list-none gap-1 p-0">
+              {guide.tiers.map((t) => (
+                <li key={t.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 text-meta" data-testid="guide-tier">
+                  <span className="min-w-0 text-ink-900">
+                    <span className="font-semibold">{t.name}</span> <span className="text-ink-600">· {t.months}</span>
+                  </span>
+                  <span className="font-bold tabular-nums text-sp-secondary-text">{t.multiplier}</span>
+                </li>
+              ))}
+            </ol>
+            {guide.tiersNote && (
+              <p className="m-0 text-caption text-ink-700" data-testid="guide-tiers-note">
+                {guide.tiersNote}
+              </p>
+            )}
+          </div>
+        )}
       </Section>
 
       <Section id="nothing" title={GUIDE_COPY.nothing}>

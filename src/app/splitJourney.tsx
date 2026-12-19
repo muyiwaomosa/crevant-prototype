@@ -2,23 +2,25 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, useLocation } from 'react-router-dom'
 import { Award, Check, ChevronRight } from 'lucide-react'
-import type { AppApi, Features, MyMilestone, MyPoints, PointsBySource, PointsSourceSide } from './api'
+import type { AppApi, Features, MyConnection, MyConnections, MyMilestone, MyPoints, MyQualification, PointsBySource, PointsSourceSide } from './api'
 import { useAppApi } from './AppApiContext'
 import { ChampionsAlongside } from './champions'
 import { fmt, prefersReducedMotion, qualifyingScore, useConnection } from './connection'
 import { HowToEarn, useEarningRules } from './earningRules'
 import { PausedNote, useCountUp } from './points'
+import { MEMBER_PROMISE, multiplierList, revisedValues } from './guideCopy'
+import { fmtMultiplier, fmtPoints, useRevisedEngine } from './revisedEngine'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { ActivityHistory, HeroSkeleton, LoyaltyActivity, type PointsHistory } from './splitNarrative'
 import {
   LIVE_PROGRESSION,
   LIVE_REFERRAL_POINTS,
-  SIDE_LABELS,
   goalSentence,
   journeyBalance,
   journeyGoal,
   journeyLevels,
   nextActions,
+  sideLabels,
   sourceLabel,
   type JourneyGoal,
   type JourneyLevels,
@@ -35,6 +37,13 @@ import {
  *   Who is progressing alongside me?  the Champions board in brief (opt-in, prize-free).
  * Then where the points came from (by source, as audience and as creator, and by creator), achievements, and the
  * detail folded away. Points only: never a money figure.
+ *
+ * SP-PRODUCT-005I revised (app_my_connections, app_my_qualification; both null where missing or off, and My Split is
+ * then exactly the journey above): "Your connections", each Clique creator's relationship tier, multiplier, active
+ * months and this period's active days; the founder's member promise; qualification toward the server's threshold
+ * (500 CP provisionally), as progress only; the supporter and creator sides of the points. Multipliers, the promise
+ * and the revised wording show only while the revised engine is in force (live_points on and in_force true): with
+ * live_points off nothing implies a 50/50 split or that creators or reaction authors are earning.
  */
 export function SplitJourneyPage({
   features,
@@ -53,7 +62,12 @@ export function SplitJourneyPage({
   const livePoints = features.livePoints === true
   const rules = useEarningRules(true)
   const { hash } = useLocation()
-  const ready = connection === null || connection.progress !== undefined
+  const revisedState = useRevisedEngine(true)
+  const qualification = useOptionalRead('myQualification')
+  // With live_points on, wait for the revised engine's answers so the ring and the steps never show the superseded rules first.
+  const ready = (connection === null || connection.progress !== undefined) && (!livePoints || (revisedState !== undefined && qualification !== undefined))
+  const connections = revisedState?.connections ?? null
+  const inForce = livePoints && revisedState?.inForce === true
   const p = connection?.progress ?? null
   const loyalty = connection?.loyalty ?? null
   const consolidated = connection?.rewardsConsolidated === true
@@ -61,7 +75,8 @@ export function SplitJourneyPage({
   const balance = journeyBalance(loyalty, p, points)
   const counted = balance === null ? 0 : loyalty ? balance : p ? qualifyingScore(p) : balance
   const levels = journeyLevels(p?.levels, balance)
-  const goal = balance === null ? null : journeyGoal({ p, balance, counted, livePoints, consolidated, levels })
+  const goal = balance === null ? null : journeyGoal({ p, balance, counted, livePoints, consolidated, levels, qualification: qualification ?? null })
+  const closest = inForce && connections ? closestNext(connections.relationships) : null
   const actions = goal
     ? nextActions({
         livePoints,
@@ -71,8 +86,9 @@ export function SplitJourneyPage({
         loyalty,
         boost: connection?.boost ?? null,
         schedule: connection?.schedule,
-        cliqueSize: connection?.boost ? connection.boost.creators.length : null,
+        cliqueSize: inForce && connections ? connections.relationships.length : connection?.boost ? connection.boost.creators.length : null,
         goal,
+        revised: inForce && connections ? { basePoints: revisedValues(connections).basePoints, next: closest } : null,
       })
     : []
   const target = hash.replace('#', '')
@@ -95,18 +111,28 @@ export function SplitJourneyPage({
       {!ready ? (
         <HeroSkeleton />
       ) : (
-        <div className="grid gap-3" data-testid="split-journey" data-live-points={livePoints ? 'on' : 'off'}>
+        <div className="grid gap-3" data-testid="split-journey" data-live-points={livePoints ? 'on' : 'off'} data-revised={inForce ? 'in-force' : 'off'}>
           {goal && balance !== null ? (
-            <JourneyHero goal={goal} balance={balance} levels={levels} today={loyalty ? loyalty.today : (p?.today ?? null)} pending={loyalty?.pending ?? p?.onHold ?? 0} paused={paused} />
+            <JourneyHero
+              goal={goal}
+              balance={balance}
+              levels={levels}
+              today={loyalty ? loyalty.today : (p?.today ?? null)}
+              pending={loyalty?.pending ?? p?.onHold ?? 0}
+              paused={paused}
+              activeDays={livePoints ? (qualification?.activeDays ?? null) : null}
+            />
           ) : (
             <p className="rounded-[18px] border border-hairline bg-card p-3.5 text-sm text-ink-700" data-testid="split-journey-empty">
               Your Connection Points will show here.
             </p>
           )}
+          {inForce && <MemberPromise />}
+          {connections && <ConnectionsSection data={connections} inForce={inForce} />}
           {levels && <LevelJourney levels={levels} />}
-          <NextSteps actions={actions} paused={paused} livePoints={livePoints} />
+          <NextSteps actions={actions} paused={paused} livePoints={livePoints} inForce={inForce} />
           <ChampionsAlongside />
-          <SourcesSection />
+          <SourcesSection livePoints={livePoints} inForce={inForce} />
           <div data-testid="split-journey-creators">
             <CreatorBreakdownPanel rows={history.rows} />
           </div>
@@ -119,7 +145,7 @@ export function SplitJourneyPage({
               {referrals}
             </Fold>
             <Fold id="how-points-work" title="How points work" testId="split-journey-how">
-              {livePoints ? <LiveRules /> : <HowToEarn rules={rules} />}
+              {inForce && connections ? <RevisedRules data={connections} /> : livePoints ? <LiveRules /> : <HowToEarn rules={rules} />}
             </Fold>
           </div>
           {footer}
@@ -171,6 +197,7 @@ function JourneyHero({
   today,
   pending,
   paused,
+  activeDays = null,
 }: {
   goal: JourneyGoal
   balance: number
@@ -178,6 +205,8 @@ function JourneyHero({
   today: number | null
   pending: number
   paused: boolean
+  /** The qualification's active-day check (app_my_qualification), shown while it is still short. */
+  activeDays?: MyQualification['activeDays'] | null
 }) {
   const shown = useCountUp(balance)
   const pct = goal.kind === 'none' ? 0 : goal.pct
@@ -237,6 +266,11 @@ function JourneyHero({
       {goal.kind === 'qualify' && goal.provisional && !goal.qualified && (
         <p className="m-0 text-caption opacity-85" data-testid="split-journey-provisional">
           The {fmt(goal.target)} threshold is provisional during the pilot.
+        </p>
+      )}
+      {goal.kind === 'qualify' && activeDays && activeDays.need > 0 && activeDays.have < activeDays.need && (
+        <p className="m-0 text-caption opacity-85" data-testid="split-journey-active-days">
+          Also needed: {fmt(activeDays.need)} active days in {fmt(activeDays.inDays)} ({fmt(activeDays.have)} so far).
         </p>
       )}
       {pending > 0 && (
@@ -320,7 +354,7 @@ function LevelJourney({ levels }: { levels: JourneyLevels }) {
 // ---------------------------------------------------------------------------
 // How do I get there?
 
-function NextSteps({ actions, paused, livePoints }: { actions: NextAction[]; paused: boolean; livePoints: boolean }) {
+function NextSteps({ actions, paused, livePoints, inForce = false }: { actions: NextAction[]; paused: boolean; livePoints: boolean; inForce?: boolean }) {
   if (paused)
     return (
       <p className="rounded-[18px] border border-hairline bg-card p-3.5 text-sm text-ink-700" data-testid="split-next-paused">
@@ -346,7 +380,9 @@ function NextSteps({ actions, paused, livePoints }: { actions: NextAction[]; pau
       )}
       {livePoints && (
         <p className="m-0 text-caption text-ink-600" data-testid="split-next-zero">
-          Likes, comments, saves, reposts and scrolling past previews don’t earn points.
+          {inForce
+            ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
+            : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.'}
         </p>
       )}
     </section>
@@ -397,18 +433,26 @@ function LiveRules() {
 // ---------------------------------------------------------------------------
 // Where the points came from, and achievements: optional reads that show nothing until the server has them.
 
-/** One read of an optional method on mount; null until it answers, and null when it is absent or fails. */
-function useOptionalRead<K extends 'myPointsBySource' | 'myAchievements'>(key: K): Awaited<ReturnType<NonNullable<AppApi[K]>>> | null {
+/**
+ * One read of an optional method on mount: undefined until it answers, null when it is absent (an older server or
+ * member Production), answers null or fails.
+ */
+function useOptionalRead<K extends 'myPointsBySource' | 'myAchievements' | 'myQualification'>(key: K): Awaited<ReturnType<NonNullable<AppApi[K]>>> | null | undefined {
   const api = useAppApi()
-  const [value, setValue] = useState<Awaited<ReturnType<NonNullable<AppApi[K]>>> | null>(null)
+  const [value, setValue] = useState<Awaited<ReturnType<NonNullable<AppApi[K]>>> | null | undefined>(undefined)
   useEffect(() => {
     let live = true
     const read = api[key] as (() => Promise<Awaited<ReturnType<NonNullable<AppApi[K]>>>>) | undefined
-    if (typeof read !== 'function') return
-    read.call(api).then(
-      (v) => live && setValue(v),
-      () => live && setValue(null),
-    )
+    if (typeof read !== 'function') {
+      setValue(null)
+      return
+    }
+    Promise.resolve()
+      .then(() => read.call(api))
+      .then(
+        (v) => live && setValue(v ?? null),
+        () => live && setValue(null),
+      )
     return () => {
       live = false
     }
@@ -418,9 +462,11 @@ function useOptionalRead<K extends 'myPointsBySource' | 'myAchievements'>(key: K
 
 const SIDE_TONE: Record<PointsSourceSide, string> = { audience: 'bg-brand-600', creator: 'bg-sp-secondary-text', other: 'bg-ink-300' }
 
-function SourcesSection() {
-  const data: PointsBySource | null = useOptionalRead('myPointsBySource')
+function SourcesSection({ livePoints, inForce }: { livePoints: boolean; inForce: boolean }) {
+  const data: PointsBySource | null | undefined = useOptionalRead('myPointsBySource')
   if (!data || data.total <= 0) return null
+  const o = { livePoints, inForce }
+  const labels = sideLabels(o)
   const sides = (['audience', 'creator', 'other'] as const).filter((s) => data[s] > 0)
   return (
     <section aria-labelledby="split-sources-title" className="grid gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5" data-testid="split-journey-sources">
@@ -436,16 +482,16 @@ function SourcesSection() {
         {sides.map((s) => (
           <div key={s} className="flex items-center gap-1.5" data-side={s}>
             <span aria-hidden="true" className={clsx('size-2.5 rounded-full', SIDE_TONE[s])} />
-            <dt className="text-ink-600">{SIDE_LABELS[s]}</dt>
-            <dd className="m-0 font-semibold tabular-nums text-ink-900">{fmt(data[s])} CP</dd>
+            <dt className="text-ink-600">{labels[s]}</dt>
+            <dd className="m-0 font-semibold tabular-nums text-ink-900">{fmtPoints(data[s])} CP</dd>
           </div>
         ))}
       </dl>
       <ul className="m-0 grid list-none gap-1 p-0" data-testid="split-sources-list">
         {data.sources.map((x) => (
-          <li key={`${x.side}:${x.key}`} className="flex items-center justify-between gap-3 text-meta" data-source={x.key}>
-            <span className="text-ink-700">{sourceLabel(x.key, x.label)}</span>
-            <span className="font-semibold tabular-nums text-ink-900">{fmt(x.points)}</span>
+          <li key={`${x.side}:${x.key}`} className="flex items-center justify-between gap-3 text-meta" data-source={x.key} data-side={x.side}>
+            <span className="min-w-0 text-ink-700">{sourceLabel(x.key, x.label, o)}</span>
+            <span className="shrink-0 font-semibold tabular-nums text-ink-900">{fmtPoints(x.points)}</span>
           </li>
         ))}
       </ul>
@@ -453,10 +499,173 @@ function SourcesSection() {
   )
 }
 
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-005I revised: the member promise and "Your connections" (the My Split relationship display).
+
+/** The founder's member promise, word for word. Only while the revised engine is in force. */
+function MemberPromise() {
+  return (
+    <section aria-label="The Splitpost promise" className="rounded-[18px] bg-sp-secondary-tint px-3.5 py-3" data-testid="split-promise">
+      <p className="m-0 font-display text-body font-bold leading-snug text-ink-900">{MEMBER_PROMISE}</p>
+    </section>
+  )
+}
+
+/** The relationship whose next tier is closest (the next step suggests it). Null when every one is at the top. */
+export function closestNext(rows: MyConnection[]): { name: string; monthsToNext: number; multiplier: number } | null {
+  const best = rows.filter((r) => r.next && r.next.monthsToNext > 0).sort((a, b) => a.next!.monthsToNext - b.next!.monthsToNext)[0]
+  return best ? { name: best.name, monthsToNext: best.next!.monthsToNext, multiplier: best.next!.multiplier } : null
+}
+
+const SHOWN_CONNECTIONS = 5
+const months = (n: number) => `${fmt(n)} active ${n === 1 ? 'month' : 'months'}`
+
+function ConnectionsSection({ data, inForce }: { data: MyConnections; inForce: boolean }) {
+  const [all, setAll] = useState(false)
+  const rows = data.relationships
+  const shown = all ? rows : rows.slice(0, SHOWN_CONNECTIONS)
+  return (
+    <section
+      id="connections"
+      aria-labelledby="split-connections-title"
+      className="grid scroll-mt-20 gap-2.5 rounded-[18px] border border-hairline bg-card p-3.5"
+      data-testid="split-connections"
+      data-in-force={inForce ? 'true' : 'false'}
+    >
+      <div className="grid gap-0.5">
+        <h2 id="split-connections-title" className="font-display text-base font-extrabold leading-snug tracking-[-0.01em] text-ink-900">
+          Your connections
+        </h2>
+        <p className="m-0 text-meta text-ink-600" data-testid="split-connections-sub">
+          {inForce ? 'The deeper your connection with a creator, the more each qualified engagement earns.' : 'Connection multipliers aren’t in effect yet.'}
+        </p>
+      </div>
+      {rows.length === 0 ? (
+        <Link to="/app/clique" className="flex min-h-12 items-center justify-between gap-3 rounded-[14px] bg-ink-50 px-3 text-meta font-semibold text-ink-900" data-testid="split-connections-empty">
+          <span className="min-w-0">Add creators to your Clique to start building connections.</span>
+          <ChevronRight className="size-4 shrink-0 text-ink-400" aria-hidden="true" />
+        </Link>
+      ) : (
+        <ul className="m-0 grid list-none gap-0 divide-y divide-hairline p-0" data-testid="split-connections-list">
+          {shown.map((r) => (
+            <ConnectionRow key={r.creatorId} r={r} tier={tierName(r.tier, data.tiers)} inForce={inForce} />
+          ))}
+        </ul>
+      )}
+      {rows.length > SHOWN_CONNECTIONS && (
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          className="min-h-11 justify-self-start rounded-full px-1 text-meta font-semibold text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+          aria-expanded={all}
+          data-testid="split-connections-more"
+        >
+          {all ? 'Show fewer' : `Show all ${fmt(rows.length)}`}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function ConnectionRow({ r, tier, inForce }: { r: MyConnection; tier: string; inForce: boolean }) {
+  const need = Math.max(0, r.period.daysNeeded)
+  const have = Math.max(0, r.period.activeDays)
+  const met = need > 0 && have >= need
+  const initial = (r.name.trim()[0] ?? '?').toUpperCase()
+  const tierLine = `${tier} · ${months(r.activeMonths)}`
+  return (
+    <li className="grid gap-1.5 py-2.5 first:pt-0 last:pb-0" data-testid="split-connection" data-creator={r.creatorId} data-tier={r.tier}>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 font-display text-sm font-extrabold text-brand-700" aria-hidden="true">
+          {initial}
+        </span>
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate text-body font-semibold text-ink-900" data-testid="split-connection-name">
+            {r.name}
+          </span>
+          <span className="truncate text-meta text-ink-600" data-testid="split-connection-tier">
+            {tierLine}
+          </span>
+        </span>
+        {inForce && (
+          <span className="shrink-0 rounded-full bg-sp-secondary-tint px-2.5 py-1 text-caption font-bold tabular-nums text-sp-secondary-text" data-testid="split-connection-multiplier">
+            {fmtMultiplier(r.multiplier)}
+            <span className="sr-only"> multiplier</span>
+          </span>
+        )}
+      </div>
+      {inForce && (
+        <p className="m-0 text-meta text-ink-700" data-testid="split-connection-earn">
+          Earn {fmtPoints(r.earnPerEngagement)} CP per qualified engagement.
+        </p>
+      )}
+      {need > 0 && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="split-connection-period">
+          <span
+            role="progressbar"
+            aria-label={`Active days this period with ${r.name}`}
+            aria-valuemin={0}
+            aria-valuemax={need}
+            aria-valuenow={Math.min(have, need)}
+            aria-valuetext={`${fmt(Math.min(have, need))} of ${fmt(need)} active days`}
+            className="flex shrink-0 gap-1"
+          >
+            {Array.from({ length: Math.min(need, 7) }, (_, i) => (
+              <span key={i} className={clsx('h-1.5 w-5 rounded-full', i < Math.round((Math.min(have, need) / need) * Math.min(need, 7)) ? 'bg-brand-600' : 'bg-ink-100')} />
+            ))}
+          </span>
+          <span className="min-w-0 text-caption text-ink-600" data-testid="split-connection-period-text">
+            {met ? 'This month counts toward your connection.' : `${fmt(have)} of ${fmt(need)} active days this month`}
+          </span>
+        </div>
+      )}
+      {r.next ? (
+        <p className="m-0 text-caption text-ink-600" data-testid="split-connection-next">
+          {r.next.monthsToNext > 0
+            ? `${fmt(r.next.monthsToNext)} more ${r.next.monthsToNext === 1 ? 'active month' : 'active months'} to reach ${inForce ? fmtMultiplier(r.next.multiplier) : r.next.name}.`
+            : `${r.next.name} is next.`}
+        </p>
+      ) : (
+        <p className="m-0 text-caption text-ink-600" data-testid="split-connection-next">
+          You’ve reached the deepest connection.
+        </p>
+      )}
+    </li>
+  )
+}
+
+/** The relationship's tier name from the server's tiers ("Loyal"), else the adopted default name for that tier. */
+function tierName(tier: number, tiers: MyConnections['tiers']): string {
+  return tiers.find((t) => t.tier === tier)?.name ?? revisedValues(null).tiers[tier - 1]?.name ?? 'Connection'
+}
+
+/** With the revised engine in force: the rules in brief, from the server's own figures. */
+function RevisedRules({ data }: { data: MyConnections }) {
+  const v = revisedValues(data)
+  const top = v.tiers[v.tiers.length - 1]
+  return (
+    <ul className="m-0 grid list-disc gap-1.5 pl-[18px] text-meta leading-normal text-ink-700" data-testid="split-revised-rules">
+      <li>
+        Each qualified engagement with a new post from a creator in your Clique earns you {fmt(v.basePoints)} CP. The creator earns {fmt(v.basePoints)} CP too.
+      </li>
+      <li>
+        Your connection with each creator multiplies both: {multiplierList(v.tiers)}, reaching {fmtMultiplier(top.multiplier)} from {fmt(top.startMonths)} active months.
+      </li>
+      <li>
+        A month is active when you engage with that creator’s posts on at least {fmt(v.activeDays)} different days in {fmt(v.periodDays)} days. Quiet months pause your progress and never take it away.
+      </li>
+      <li>A reaction shares the creator side 50/50 between the reaction’s creator and the original creator.</li>
+      <li>A friend you invite earns you {LIVE_REFERRAL_POINTS} CP once, when they qualify.</li>
+      <li>Likes, saves, reposts, comments, scrolling, autoplay, previews and repeat engagement with the same post earn nothing.</li>
+      <li>Points are part of the pilot: they have no cash value and can’t be redeemed.</li>
+    </ul>
+  )
+}
+
 const day = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric' })
 
 function AchievementsSection() {
-  const data: MyMilestone[] | null = useOptionalRead('myAchievements')
+  const data: MyMilestone[] | null | undefined = useOptionalRead('myAchievements')
   if (!data || data.length === 0) return null
   const achieved = data.filter((m) => m.achievedAt).slice(0, 3)
   const ahead = data.find((m) => !m.achievedAt) ?? null

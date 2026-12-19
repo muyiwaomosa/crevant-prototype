@@ -217,7 +217,9 @@ describe('005D switch on: the My Split journey', () => {
     })
     renderAt(on.api)
     const sources = await screen.findByTestId('split-journey-sources')
-    expect(within(sources).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Qualified views of your Clique120', 'Reactions (50/50 Split)70', 'Referrals10'])
+    // SP-PRODUCT-005I revised hard rule: with live_points off no label says 50/50 (the reaction source is named plainly).
+    expect(within(sources).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Qualified views of your Clique120', 'Reactions70', 'Referrals10'])
+    expect(sources.textContent).not.toMatch(/50\/50/)
     expect(within(sources).getByTestId('split-sources-sides').textContent).toBe('As audience120 CPAs creator70 CPOther10 CP')
     const ach = await screen.findByTestId('split-journey-achievements')
     expect(within(ach).getAllByTestId('split-achievement').map((a) => a.getAttribute('data-reached'))).toEqual(['true', 'false'])
