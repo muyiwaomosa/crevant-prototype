@@ -1,8 +1,12 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 // @ts-expect-error: plain ES module helpers shared with the build scripts
 import { indexingFlags, robotsTxt, sitemapXml } from './scripts/indexing.mjs'
+// @ts-expect-error: plain ES module helpers shared with the build scripts
+import { POLICY_REVIEW_DIR, POLICY_REVIEW_MODULE, policyReviewBuild } from './scripts/policy-review.mjs'
+// @ts-expect-error: plain ES module helpers shared with the build scripts
+import { loadProjectRefs } from './scripts/supabase-projects.mjs'
 
 /** Browser variables the public site build must never contain. */
 const SITE_EXCLUDED_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
@@ -21,6 +25,7 @@ function publicSiteBuild(): Plugin[] {
   let site = false
   let flags = { productionSite: false, allowIndexing: false }
   let memberApp = false
+  let policyReview = false
   const build: Plugin = {
     name: 'crevant-public-site-build',
     config(_config, env) {
@@ -32,11 +37,15 @@ function publicSiteBuild(): Plugin[] {
       // Member-only routing on every address (scripts/build.mjs sets this only
       // in the splitpost-app project). Never in the public site build.
       memberApp = !site && (process.env.CREVANT_MEMBER_APP_BUILD || '').trim() === 'true'
+      // Staging review texts of the member documents (scripts/policy-review.mjs): only in a full app build that
+      // isn't for Vercel Production and points at the staging Supabase project. Everywhere else they are dead code.
+      policyReview = policyReviewBuild({ ...loadEnv(env.mode, process.cwd(), 'VITE_'), ...process.env }, site ? 'site' : 'app', loadProjectRefs().staging)
       return {
         define: {
           __CREVANT_PRODUCTION_SITE__: JSON.stringify(flags.productionSite),
           __CREVANT_ALLOW_INDEXING__: JSON.stringify(flags.allowIndexing),
           __CREVANT_MEMBER_APP_BUILD__: JSON.stringify(memberApp),
+          __CREVANT_POLICY_REVIEW__: JSON.stringify(policyReview),
         },
       }
     },
@@ -88,7 +97,22 @@ function publicSiteBuild(): Plugin[] {
       },
     },
   }
-  return [build, memberPreload]
+  // The Staging review texts of the member documents (scripts/policy-review.mjs), as one module that src/public/policies
+  // /served.ts imports. In a Staging build it globs the review folder; in every other build it is an empty map and
+  // never mentions the folder, so no review text is in the bundle, not even as an unreferenced chunk.
+  const policyReviewTexts: Plugin = {
+    name: 'crevant-policy-review-texts',
+    resolveId(id) {
+      return id === POLICY_REVIEW_MODULE ? `\0${POLICY_REVIEW_MODULE}` : undefined
+    },
+    load(id) {
+      if (id !== `\0${POLICY_REVIEW_MODULE}`) return undefined
+      return policyReview
+        ? `export default import.meta.glob('/${POLICY_REVIEW_DIR}/*.md', { query: '?raw', import: 'default' })\n`
+        : 'export default {}\n'
+    },
+  }
+  return [build, memberPreload, policyReviewTexts]
 }
 
 export default defineConfig({

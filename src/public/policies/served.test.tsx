@@ -14,8 +14,12 @@ import { RegisterPage } from '../auth/RegisterPage'
 import { MEMBER_POLICY_DOCUMENTS, publishable } from './registry'
 import { APPROVED_MEMBER_POLICIES, approvedPolicies } from './approved'
 import { PolicyVersionPage } from './PolicyPage'
+import { POLICY_REVIEW_BUILD } from '../../build-flags'
 import {
   ARCHIVED_POLICY_TEXTS,
+  REVIEW_POLICY_TEXTS,
+  reviewPolicy,
+  reviewPolicyFile,
   POLICY_RELOAD_MESSAGE,
   POLICY_UPDATED_MESSAGE,
   archivedPolicy,
@@ -341,5 +345,102 @@ describe('each version at its own address', () => {
     const page = await screen.findByTestId('policy-rewards-version-missing')
     expect(within(page).getByRole('link').getAttribute('href')).toBe('/rewards-rules')
     expect(screen.queryByTestId('policy-rewards')).toBeNull()
+  })
+})
+
+// Staging review versions (scripts/policy-review.mjs; SP-PRODUCT-005 policy update): bundled only in a Staging build,
+// offered only while the database requires exactly that version, never a current or archived text.
+describe('Staging review versions (served.ts)', () => {
+  const REVIEW = { ...NEW, privacy: '1.5-review', rewards: '1.6-review' }
+  const review = (key: string, version: string, body = text(doc(key).title, version)) => ({ [`/${reviewPolicyFile(doc(key), version)}`]: async () => body })
+  const STAGING = { ...review('privacy', '1.5-review'), ...review('rewards', '1.6-review') }
+
+  it('this test build is not a Staging build: it carries no review text (as member Production)', () => {
+    expect(POLICY_REVIEW_BUILD).toBe(false)
+    expect(REVIEW_POLICY_TEXTS).toEqual({})
+  })
+
+  it('Staging requires a review version: a Staging build offers exactly it, from the review texts', async () => {
+    const o = await offerPolicies(REVIEW, NEW_BUILD, NEW_ARCHIVE, STAGING)
+    expect(o.state).toBe('offer')
+    if (o.state !== 'offer') return
+    expect(offeredVersions(o.policies)).toEqual(REVIEW)
+    const privacy = o.policies.find((p) => p.key === 'privacy')!
+    expect(privacy.path).toBe('/member-privacy/1.5-review')
+    expect(privacy.text).toContain('Version: 1.5-review')
+  })
+
+  it('a build without review texts (member Production, the public site) asks for a reload and offers nothing', async () => {
+    expect(await offerPolicies(REVIEW, NEW_BUILD, NEW_ARCHIVE)).toEqual({ state: 'reload', missing: ['privacy', 'rewards'] })
+    expect(await offerPolicies(REVIEW, NEW_BUILD, NEW_ARCHIVE, {})).toEqual({ state: 'reload', missing: ['privacy', 'rewards'] })
+  })
+
+  it('while a published version is required, a Staging build still offers exactly that, never the review text', async () => {
+    expect(await offerPolicies(NEW, NEW_BUILD, NEW_ARCHIVE, STAGING)).toEqual({ state: 'offer', policies: NEW_BUILD })
+    expect(await offerPolicies(null, NEW_BUILD, NEW_ARCHIVE, STAGING)).toEqual({ state: 'offer', policies: NEW_BUILD })
+    const o = await offerPolicies(OLD, NEW_BUILD, NEW_ARCHIVE, STAGING)
+    expect(o.state === 'offer' && offeredVersions(o.policies)).toEqual(OLD)
+  })
+
+  it('a review version is never the public current text: a current file stating one is refused, so nothing is shown', () => {
+    const texts = Object.fromEntries(MEMBER_POLICY_DOCUMENTS.map((d) => [`/${d.file}`, text(d.title, REVIEW[d.key as keyof typeof REVIEW])]))
+    const set = approvedPolicies(texts)
+    expect(set.map((p) => p.key)).toEqual(['terms', 'standards'])
+    expect(set.some((p) => p.version.includes('review'))).toBe(false)
+    // This build's own current texts are published versions.
+    for (const p of APPROVED_MEMBER_POLICIES) expect(p.version).not.toMatch(/-review/)
+  })
+
+  it('a review version is never served from the archive, and a published version never from the review texts', async () => {
+    const archived = { [`/${archivedPolicyFile(doc('privacy'), '1.5-review')}`]: async () => text('Member Privacy Notice', '1.5-review') }
+    expect(await servedPolicy(doc('privacy'), '1.5-review', NEW_BUILD, archived, {})).toBeNull()
+    expect(archivedPolicy(doc('privacy'), '1.5-review', text('Member Privacy Notice', '1.5-review'))).toBeNull()
+    const misplaced = { [`/${reviewPolicyFile(doc('rewards'), '1.3-interim')}`]: async () => text('Rewards Rules', '1.3-interim') }
+    expect(await servedPolicy(doc('rewards'), '1.3-interim', NEW_BUILD, {}, misplaced)).toBeNull()
+    expect(reviewPolicy(doc('rewards'), '1.3-interim', text('Rewards Rules', '1.3-interim'))).toBeNull()
+  })
+
+  it('a review text is served only if its header states exactly that version and it is publishable (a draft mark or placeholder is not)', async () => {
+    const wrong = review('privacy', '1.5-review', text('Member Privacy Notice', '1.6-review'))
+    expect(await servedPolicy(doc('privacy'), '1.5-review', NEW_BUILD, {}, wrong)).toBeNull()
+    const draft = review('privacy', '1.5-review', text('Member Privacy Notice', '1.5-review (DRAFT, not approved, Staging review only)'))
+    expect(await servedPolicy(doc('privacy'), '1.5-review', NEW_BUILD, {}, draft)).toBeNull()
+    const placeholder = review('privacy', '1.5-review', `${text('Member Privacy Notice', '1.5-review')}\n[FOUNDER TO CONFIRM: wording]\n`)
+    expect(await servedPolicy(doc('privacy'), '1.5-review', NEW_BUILD, {}, placeholder)).toBeNull()
+    const failing = { [`/${reviewPolicyFile(doc('privacy'), '1.5-review')}`]: async () => Promise.reject(new Error('chunk failed')) }
+    expect(await servedPolicy(doc('privacy'), '1.5-review', NEW_BUILD, {}, failing)).toBeNull()
+  })
+
+  it('review names and addresses', () => {
+    expect(reviewPolicyFile(doc('privacy'), '1.5-review')).toBe('docs/policies/interim-1.0/review/MEMBER-PRIVACY-NOTICE-1.5-review.md')
+    expect(policyVersionPath(doc('privacy'), '1.5-review')).toBe('/member-privacy/1.5-review')
+  })
+
+  const at = (path: string, reviewTexts: Record<string, () => Promise<string>>) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="member-privacy/:version" element={<PolicyVersionPage doc={doc('privacy')} current={NEW_BUILD} archived={NEW_ARCHIVE} review={reviewTexts} />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+  it("a Staging build's version page shows the review text, labelled as a Staging review text", async () => {
+    at('/member-privacy/1.5-review', STAGING)
+    const page = await screen.findByTestId('policy-privacy')
+    expect(page.textContent).toContain('Version 1.5-review')
+    expect(within(page).getByTestId('policy-review-label').textContent).toBe('Staging review text. Not published.')
+  })
+
+  it("any other build's version page says the version isn't available", async () => {
+    at('/member-privacy/1.5-review', {})
+    await screen.findByTestId('policy-privacy-version-missing')
+    expect(screen.queryByTestId('policy-privacy')).toBeNull()
+  })
+
+  it('a published version carries no review label', async () => {
+    at('/member-privacy/1.2-interim', STAGING)
+    expect((await screen.findByTestId('policy-privacy')).textContent).toContain('Version 1.2-interim')
+    expect(screen.queryByTestId('policy-review-label')).toBeNull()
   })
 })
