@@ -83,7 +83,11 @@ begin
                                   to_regprocedure('public.app_my_points_by_source()'), to_regprocedure('public.app_my_achievements()')])
                and to_regclass('sim.champions_previous_totals') is not null
                and p.prosrc !~ '''(live_points|reaction_permanence|guide_v2|founder_intelligence)'''
-               and (p.prosrc !~ '''split_journey''' or p.prosrc !~ '''champions_periods'''))) then
+               and (p.prosrc !~ '''split_journey''' or p.prosrc !~ '''champions_periods'''))
+      -- SP-PRODUCT-005D leaderboard categories (20270130100000, check 130): the category board reads champions_periods
+      -- (with community_champions), and nothing else of the program.
+      and not (p.oid = to_regprocedure('public.app_champions_category(text, text)')
+               and p.prosrc !~ '''(live_points|reaction_permanence|split_journey|guide_v2|founder_intelligence)''')) then
     bad := bad || 'another function reads an SP-PRODUCT-005 program switch'::text;
   end if;
   if cardinality(bad) > 0 then
