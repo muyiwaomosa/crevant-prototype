@@ -1306,11 +1306,30 @@ export type ReactionOriginal = {
   body: string
   createdAt: string
   media: PostMedia | null
+  /** SP-PRODUCT-005C: true when this is the original as kept by a permanent take after its creator deleted it. */
+  retained?: boolean
 }
+/**
+ * SP-PRODUCT-005C (20270129580000): the original's state, from the same source as the live engine's 50/50 attribution
+ * (app_post_reactions reaction.original_state, sent while reaction_permanence or live_points is on). Voluntary
+ * deletion (deleted_by_creator: 0 / 100), account deletion (account_deleted: 0 / 100), moderation
+ * (removed_by_moderation: the original creator's 50 withheld), a privacy request (removed_on_request: 0 / 100), and a
+ * reversed moderation removal (removal_reversed: 50 / 50, like active).
+ */
+export type ReactionOriginalState = 'active' | 'deleted_by_creator' | 'account_deleted' | 'removed_by_moderation' | 'removed_on_request' | 'removal_reversed'
+export const REACTION_ORIGINAL_STATES: readonly ReactionOriginalState[] = ['active', 'deleted_by_creator', 'account_deleted', 'removed_by_moderation', 'removed_on_request', 'removal_reversed']
+/** SP-PRODUCT-005C: a retained original whose creator deleted their account: the snapshot, with no author. */
+export type FormerOriginal = { id: string; body: string; createdAt: string; media: PostMedia | null }
 export type PostReaction = {
   state: 'available' | 'removed' | 'unavailable'
   originalCreator: MemberSummary | null
   original: ReactionOriginal | null
+  /** SP-PRODUCT-005C: present only when the server sends it (reaction_permanence or live_points on). */
+  originalState?: ReactionOriginalState
+  /** SP-PRODUCT-005C: present only while reaction_permanence is on. */
+  permanent?: boolean
+  /** SP-PRODUCT-005C: the kept original once its creator's account is deleted (original is then null). */
+  formerOriginal?: FormerOriginal
 }
 export type PostReactionInfo = {
   /** Live takes on this post by visible members. */
@@ -1319,7 +1338,11 @@ export type PostReactionInfo = {
   takeAllowed: boolean
   /** Set when this post is itself a take. */
   reaction: PostReaction | null
+  /** SP-PRODUCT-005C: a take published now may be permanent (present only while reaction_permanence is on). */
+  permanenceOffered?: boolean
 }
+/** SP-PRODUCT-005C: "Keep reactions if you delete a post" (app_reaction_persistence). */
+export type ReactionPersistence = { available: boolean; keep: boolean; noticeVersion: string }
 /** Who may add their take on a member's posts (app_reaction_setting). */
 export type ReactionSetting = 'everyone' | 'followers' | 'nobody'
 
@@ -1868,6 +1891,15 @@ export interface AppApi {
   postTakes?(postId: string, before?: { at: string; id: string } | null): Promise<Post[] | null>
   reactionSetting?(): Promise<ReactionSetting | null>
   setReactionSetting?(allow: ReactionSetting): Promise<void>
+  /**
+   * SP-PRODUCT-005C (reaction_permanence). reactionPersistence: the creator's "Keep reactions if you delete a post"
+   * (null when missing). setReactionPersistence: on only while the switch is on (not_available when missing).
+   * acceptReactionPermanence: the author accepts for the take about to be published with this request id
+   * (not_available when missing; permanence_not_offered when the creator did not opt in).
+   */
+  reactionPersistence?(): Promise<ReactionPersistence | null>
+  setReactionPersistence?(keep: boolean): Promise<void>
+  acceptReactionPermanence?(originalId: string, requestId: string): Promise<void>
   /**
    * SP-PRODUCT-003 v3.1 Package D (conversations). conversation: null when missing or the post can't be seen.
    * myConversations: null when missing. takeComments: by take id ({} when missing). The writes need the switch.
@@ -2448,6 +2480,8 @@ const MESSAGES: Record<string, string> = {
   policies_not_accepted: 'Please accept the updated Splitpost terms and policies to continue.',
   versions_changed: "Splitpost's documents were just updated. Reload the page to see the current versions.",
   not_required: 'There is nothing to accept right now.',
+  // SP-PRODUCT-005C (20270129580000): the creator did not turn on Keep reactions (wording pending founder approval).
+  permanence_not_offered: "This post's creator doesn't let reactions keep their post. You can still publish your reaction.",
   not_signed_in: 'Please sign in again.',
   profile_incomplete: 'Choose a username and display name first.',
   empty: 'Write something first.',
@@ -2720,8 +2754,17 @@ export function toPostReactions(data: unknown): Record<string, PostReactionInfo>
           ? { id: o.id, author, body: typeof o.body === 'string' ? o.body : '', createdAt: String(o.created_at ?? ''), media: toMedia(o.media) }
           : null
       reaction = { state: original ? 'available' : state === 'available' ? 'unavailable' : state, originalCreator: member(rx.original_creator), original }
+      // SP-PRODUCT-005C (20270129580000): only what the server sends, never guessed.
+      if (original && o?.retained === true) original.retained = true
+      if (REACTION_ORIGINAL_STATES.includes(rx.original_state as ReactionOriginalState)) reaction.originalState = rx.original_state as ReactionOriginalState
+      if (typeof rx.permanent === 'boolean') reaction.permanent = rx.permanent
+      if (!original && state === 'available' && rx.original_state === 'account_deleted' && o && o.retained === true && typeof o.id === 'string' && o.author_id == null) {
+        reaction.formerOriginal = { id: o.id, body: typeof o.body === 'string' ? o.body : '', createdAt: String(o.created_at ?? ''), media: toMedia(o.media) }
+        reaction.state = 'removed'
+      }
     }
     out[id] = { takes: num(x.takes as number), takeAllowed: x.take_allowed === true, reaction }
+    if (typeof x.permanence_offered === 'boolean') out[id].permanenceOffered = x.permanence_offered
   }
   return out
 }
@@ -5312,6 +5355,24 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return data === 'followers' || data === 'nobody' ? data : 'everyone'
     },
     setReactionSetting: (allow) => rpc<void>('app_set_reaction_setting', { p_allow: allow }),
+    async reactionPersistence() {
+      const { data, error } = await client.rpc('app_reaction_persistence')
+      if (error) {
+        // Before 20270129580000 (member Production): no setting to show.
+        if (isMissingFunction(error, 'app_reaction_persistence')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      return { available: r.available === true, keep: r.keep === true, noticeVersion: typeof r.notice_version === 'string' ? r.notice_version : '' }
+    },
+    async setReactionPersistence(keep) {
+      const { error } = await client.rpc('app_set_reaction_persistence', { p_keep: keep })
+      if (error) throw isMissingFunction(error, 'app_set_reaction_persistence') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async acceptReactionPermanence(originalId, requestId) {
+      const { error } = await client.rpc('app_accept_reaction_permanence', { p_original: originalId, p_request_id: requestId })
+      if (error) throw isMissingFunction(error, 'app_accept_reaction_permanence') ? new AppApiError('not_available') : toAppError(error)
+    },
     async conversation(postId) {
       const { data, error } = await client.rpc('app_conversation', { p_post: postId })
       if (error) {
