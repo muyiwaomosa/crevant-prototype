@@ -462,18 +462,23 @@ describe('005B: the 50/50 Split indicator (only with reaction_identity and live_
     expect(within(screen.getByTestId('reaction-split-reaction')).getByTestId('reaction-split-badge')).toBe(chip)
     expect(chip.dataset.case).toBe('active')
     expect(chip.textContent).toContain('50/50')
-    // SP-PRODUCT-005 UI corrections: REACTION on the left, 50/50 on the right of the same row, justified apart (never
-    // stacked under the badge, where they overlapped); the badge never shrinks, the name truncates first.
-    const row = within(screen.getByTestId('reaction-split-reaction')).getByTestId('reaction-byline-row')
+    // SP-PRODUCT-005 UI corrections: REACTION on the left, 50/50 on the right of their own row, justified apart; the
+    // name has the full line below, so at 320px neither badge overlaps the other and the name is not squeezed out.
+    const section = screen.getByTestId('reaction-split-reaction')
+    const row = within(section).getByTestId('reaction-byline-row')
     expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'justify-between', 'gap-2', 'min-w-0']))
     const [identity, aside] = Array.from(row.children) as HTMLElement[]
     expect(identity.dataset.testid).toBe('reaction-byline-identity')
     expect(within(identity).getByTestId('reaction-badge').className.split(/\s+/)).toContain('shrink-0')
-    expect(within(identity).getByTestId('reaction-name').className.split(/\s+/)).toContain('truncate')
+    expect(within(identity).queryByTestId('reaction-name')).toBeNull()
     expect(aside.dataset.testid).toBe('reaction-byline-aside')
     expect(aside.className.split(/\s+/)).toContain('shrink-0')
     expect(aside.contains(chip)).toBe(true)
     expect(identity.contains(chip)).toBe(false)
+    const nameLine = within(section).getByTestId('reaction-byline-name')
+    expect(row.compareDocumentPosition(nameLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(nameLine).getByTestId('reaction-name').textContent).toBe('Rosa Diaz')
+    expect(nameLine.contains(chip)).toBe(false)
     expect(chip.className).toMatch(/\bmin-h-11\b/)
     expect(chip.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByTestId('reaction-split-explanation')).toBeNull()
@@ -494,11 +499,16 @@ describe('005B: the 50/50 Split indicator (only with reaction_identity and live_
     const header = await screen.findByTestId('reaction-attribution-header')
     const chip = await within(header).findByTestId('reaction-split-badge')
     expect(chip.textContent).toContain('50/50')
-    // SP-PRODUCT-005 UI corrections: the identity on the left, the chip in its own column on the right (before the menu).
-    expect(header.className).toMatch(/grid-cols-\[auto_minmax\(0,1fr\)_auto_auto\]/)
-    const aside = within(header).getByTestId('reaction-byline-aside')
-    expect(aside.contains(chip)).toBe(true)
+    // SP-PRODUCT-005 UI corrections: the "reacted to" identity keeps the first line; the chip sits at the right end of
+    // the "@username · time" line, justified apart from it, never inside the identity.
     expect(within(header).getByTestId('reaction-identity').contains(chip)).toBe(false)
+    const row = within(header).getByTestId('reaction-byline-row')
+    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'justify-between', 'gap-2', 'min-w-0']))
+    const aside = within(row).getByTestId('reaction-byline-aside')
+    expect(aside.contains(chip)).toBe(true)
+    expect(aside.className.split(/\s+/)).toContain('shrink-0')
+    expect(row.lastElementChild).toBe(aside)
+    expect(row.textContent).toMatch(/@/)
   })
 
   it('both on, the original gone: no 50% for the original creator, and the card says why no allocation is shown', async () => {

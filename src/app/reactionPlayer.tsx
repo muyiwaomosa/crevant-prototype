@@ -106,6 +106,8 @@ const IMMERSIVE_CORNER: Record<Corner, string> = {
   'bottom-right': 'bottom-16 right-3',
 }
 const IMMERSIVE_LABEL = 'truncate rounded-full bg-scrim py-1 text-caption font-semibold leading-none text-on-media backdrop-blur-sm'
+/** The centre of the picture above the immersive controls bar (2.75rem high, 0.5rem from the foot). */
+export const PLAY_ABOVE_BAR = 'top-[calc(50%-1.625rem)]'
 const IMMERSIVE_BAR = 'absolute inset-x-2 bottom-2 z-30 flex items-center gap-1 rounded-full bg-scrim px-1 text-on-media backdrop-blur-md'
 /** The original's shape for the frame, held between 3:4 and 16:9 (a missing size reads as 4:3). */
 export function immersiveAspect(width: number | null | undefined, height: number | null | undefined): number {
@@ -759,7 +761,12 @@ export function ReactionPlayer({
           <button
             type="button"
             onClick={start}
-            className="absolute left-1/2 top-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            className={clsx(
+              'absolute left-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              // SP-PRODUCT-005 UI corrections: with the controls bar along the foot of the frame, Play is centred in the
+              // picture above it, so on a short frame (a 16:9 video at 320px) it never reaches into the bar.
+              identity ? PLAY_ABOVE_BAR : 'top-1/2',
+            )}
             aria-label={ended ? `Watch ${label} again` : `Play ${label}`}
             data-testid={ended ? 'reaction-replay' : 'reaction-play'}
           >
@@ -1067,7 +1074,12 @@ export function WrittenReactionPlayer({
           <button
             type="button"
             onClick={start}
-            className="absolute left-1/2 top-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            className={clsx(
+              'absolute left-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              // SP-PRODUCT-005 UI corrections: with the controls bar along the foot of the frame, Play is centred in the
+              // picture above it, so on a short frame (a 16:9 video at 320px) it never reaches into the bar.
+              identity ? PLAY_ABOVE_BAR : 'top-1/2',
+            )}
             aria-label={ended ? `Watch ${label} again` : `Play ${label}`}
             data-testid={ended ? 'reaction-replay' : 'reaction-play'}
           >

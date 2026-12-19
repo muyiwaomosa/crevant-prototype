@@ -74,27 +74,38 @@ function Meta({ member, when, extra }: { member: MemberSummary; when: ReactNode;
 
 /**
  * The Signature Split Card's section byline: avatar, name and badge, the meta line, and the menu (reaction only).
- * SP-PRODUCT-005 UI corrections (founder review, Dec 19): `aside` (the 50/50 Split indicator, only while live_points
- * is on) sits on the badge's line at its right end, the REACTION identifier on the left: one row, justified apart with
- * a constant gap, so the two never overlap or stack into each other; the name gives way (truncates) first, and neither
- * badge is ever cut (down to 320px).
+ * SP-PRODUCT-005 UI corrections (founder review, Dec 19): with an `aside` (the 50/50 Split indicator, only while
+ * live_points is on) the badges get a line of their own above the name: the REACTION identifier on the left, 50/50 on
+ * the right, justified apart with a constant gap. Neither badge ever shrinks, and the name keeps the full width of
+ * the line below, so at 320px nothing overlaps and the name is not squeezed out. Without an aside the byline is
+ * unchanged: name and badge on one line.
  */
 function SectionByline({ member, badge, when, menu, extra, aside, ring, anonLabel = 'Original post' }: { member: MemberSummary | null; badge: ReactNode; when: ReactNode; menu?: ReactNode; extra?: ReactNode; aside?: ReactNode; ring?: boolean; anonLabel?: string }) {
+  const name = member ? <Name member={member} /> : <span className="min-w-0 truncate font-bold text-text-secondary">{anonLabel}</span>
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
       {member ? <MemberAvatarLink member={member} size={44} ring={ring ? 'clique' : 'none'} /> : <span className="size-11 rounded-full bg-surface-card/70" aria-hidden="true" />}
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center justify-between gap-2" data-testid="reaction-byline-row">
-          <p className="flex min-w-0 items-center gap-2 text-subhead leading-tight" data-testid="reaction-byline-identity">
-            {member ? <Name member={member} /> : <span className="min-w-0 truncate font-bold text-text-secondary">{anonLabel}</span>}
+        {aside ? (
+          <>
+            <div className="flex min-w-0 items-center justify-between gap-2" data-testid="reaction-byline-row">
+              <span className="flex min-w-0 items-center" data-testid="reaction-byline-identity">
+                {badge}
+              </span>
+              <span className="-my-2 flex shrink-0 items-center" data-testid="reaction-byline-aside">
+                {aside}
+              </span>
+            </div>
+            <p className="mt-1 flex min-w-0 text-subhead leading-tight" data-testid="reaction-byline-name">
+              {name}
+            </p>
+          </>
+        ) : (
+          <p className="flex min-w-0 items-center gap-2 text-subhead leading-tight">
+            {name}
             {badge}
           </p>
-          {aside && (
-            <span className="flex shrink-0 items-center" data-testid="reaction-byline-aside">
-              {aside}
-            </span>
-          )}
-        </div>
+        )}
         {member ? <Meta member={member} when={when} extra={extra} /> : <p className="text-meta text-text-secondary">{when}</p>}
       </div>
       {menu ?? <span aria-hidden="true" />}
@@ -286,9 +297,10 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
   const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (reaction.original?.author ?? reaction.originalCreator ?? null)
   return (
     <>
-      {/* SP-PRODUCT-005 UI corrections: the reaction identity on the left, the 50/50 Split indicator (live_points only) in
-          its own column on the right, before the menu, so the two never overlap. */}
-      <header className={clsx('grid items-center gap-2.5', split ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]')} data-testid="reaction-attribution-header">
+      {/* SP-PRODUCT-005 UI corrections: the "reacted to" identity keeps the whole first line; the 50/50 Split indicator
+          (live_points only) sits at the right end of the "@username · 2h ago" line, justified apart from it, so the two
+          never overlap and neither the names nor the time are squeezed (down to 320px). */}
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5" data-testid="reaction-attribution-header">
         <span className="flex shrink-0 items-center" data-testid="reaction-avatars">
           <span className="relative z-10 rounded-full ring-2 ring-surface-card">
             <MemberAvatarLink member={post.author} size={36} ring={inClique ? 'clique' : 'none'} />
@@ -308,13 +320,19 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
             </span>
             {creator ? <Name member={creator} className="max-w-full" /> : <span className="shrink-0 text-text-secondary">a post</span>}
           </p>
-          <Meta member={post.author} when={when} />
+          {split ? (
+            <div className="flex min-w-0 items-center justify-between gap-2" data-testid="reaction-byline-row">
+              <div className="min-w-0">
+                <Meta member={post.author} when={when} />
+              </div>
+              <span className="-my-2 flex shrink-0 items-center" data-testid="reaction-byline-aside">
+                {split.chip}
+              </span>
+            </div>
+          ) : (
+            <Meta member={post.author} when={when} />
+          )}
         </div>
-        {split && (
-          <span className="flex shrink-0 items-center" data-testid="reaction-byline-aside">
-            {split.chip}
-          </span>
-        )}
         {menu}
       </header>
       {split?.panel}

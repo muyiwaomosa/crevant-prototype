@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import {
   PIP_CONTROLS_RESERVE,
   PIP_INSET,
+  PLAY_ABOVE_BAR,
   REACTION_MEDIA_FRAME,
   ReactionPlayer,
   WrittenReactionPlayer,
@@ -226,6 +227,14 @@ describe('the floating window in the player (reaction_identity on)', () => {
     expect(within(player).getByTestId('reaction-controls').className.split(/\s+/)).toContain('z-30')
     expect(within(player).getByTestId('reaction-play').className.split(/\s+/)).toContain('z-30')
     expect(within(player).getByTestId('reaction-own').className.split(/\s+/)).toContain('bottom-16')
+  })
+
+  it('Play is centred in the picture above the controls bar, so a short 16:9 frame never puts it into the bar', () => {
+    const { player } = renderPlayer()
+    const play = within(player).getByTestId('reaction-play').className.split(/\s+/)
+    expect(PLAY_ABOVE_BAR).toBe('top-[calc(50%-1.625rem)]')
+    expect(play).toContain(PLAY_ABOVE_BAR)
+    expect(play).not.toContain('top-1/2')
   })
 })
 
