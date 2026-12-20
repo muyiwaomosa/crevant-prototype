@@ -65,14 +65,20 @@
  * generated test picture, nothing real), about 12 seconds while the original is paused at 0:01, and shares it. Every
  * text says it is test data, and it is removed with the accounts (their posts, uploads and files, queued for deletion
  * by the database). Each established member follows Nia Mobile (the seed, sp005 only), so the reaction reaches Home.
+ * Each step of making it is named (videoStep): a failure names the step and what it waited for, and logs the page as
+ * text (the reaction screen's parts, the recorder's phase and buttons, headings, alerts, the visible text), since the
+ * run's artifact may not be reachable. Before opening the original, the run waits on the server's own readiness
+ * answers as the reactor (app_post_reactions take_allowed, and a playback link from post-media video-links).
  * Made only while every switch it needs is on as the app reads it (VIDEO_NEEDS; never changed here): otherwise its row
  * and the reaction-pip rows are SKIP with the reason, as before; a failure to make it while they are on fails the run.
  * Then, on the reaction-pip screen at 320, 360, 390 and 430 px, light and dark, on that reaction only (reaction_identity
  * on): the media frame keeps to its cap (58% of the viewport height, less on a short phone, never under 180 px); before
  * playback the floating window is locked; Play plays it for real (the reaction's own video in the window advances its
  * currentTime); while playing the window is unlocked with a 44 px move handle, and a drag on the handle moves it to
- * another corner, inside the video, while playback carries on; a touch scroll that starts on the window scrolls the
- * feed, leaves the window where it is (no drag, no swap) and playback carries on; scrolling past it earns nothing ("Simply
+ * another corner, inside the video, while playback carries on; a scroll that starts on the window itself (clear of its
+ * handle; a mouse wheel there, as headless Chromium's synthesized touch scrolls no page at all) scrolls the feed, leaves
+ * the window where it is (no drag, no swap) and playback carries on, and a touch there may pan the feed vertically
+ * (touch-action on the window and its ancestors, as a phone reads it); scrolling past it earns nothing ("Simply
  * scrolling past a video must never automatically generate Connection Points": no viewing session, no "played" view,
  * and the member's points, app_my_points and app_connection_progress, unchanged); after a pause it is locked again. At
  * the end both creators' points are read again: unchanged since the reaction was made. Extra screenshots of those
@@ -490,19 +496,86 @@ async function publishOriginalVideo(ctx) {
   return { id, verified: `${verify.json.width}x${verify.json.height}, ${Math.round(Number(verify.json.durationMs) / 100) / 10} s` }
 }
 
+// The page as text, for a step that failed (the run's artifact may not be reachable): where it is, which of the
+// recorder flow's parts are on it (and whether each shows), the visible headings, alerts, the recorder's buttons and
+// the start of the visible text. Test accounts and test data only.
+async function pageState(page) {
+  return page.evaluate(() => {
+    const vis = (el) => !!el && el.getClientRects().length > 0
+    const ids = ['post', 'react-icon', 'add-take', 'take-unavailable', 'reaction-flow', 'reaction-modes', 'reaction-recorder', 'camera-help',
+      'reaction-pip-video', 'reaction-record', 'reaction-done', 'reaction-preview', 'reaction-share', 'reaction-share-without', 'error-note', 'tour-overlay']
+    const present = ids.map((id) => {
+      const els = [...document.querySelectorAll(`[data-testid="${id}"]`)]
+      return els.length ? `${id} x${els.length}${els.some(vis) ? '' : ' (not shown)'}` : null
+    }).filter(Boolean)
+    const rec = document.querySelector('[data-testid="reaction-recorder"]')
+    const flow = document.querySelector('[data-testid="reaction-flow"]')
+    const flat = (t) => String(t || '').replace(/\s+/g, ' ').trim()
+    const heads = [...document.querySelectorAll('h1, h2, h3')].filter(vis).map((h) => flat(h.textContent)).filter(Boolean).slice(0, 8)
+    const alerts = [...document.querySelectorAll('[role="alert"], [role="status"]')].filter(vis).map((a) => flat(a.textContent)).filter(Boolean).slice(0, 5)
+    const buttons = [...(rec || document).querySelectorAll('button')].filter(vis).map((b) => flat(b.getAttribute('aria-label') || b.textContent)).filter(Boolean).slice(0, 14)
+    const root = document.querySelector('[role="dialog"]') || document.querySelector('main') || document.body
+    return `url ${location.pathname}${location.search}; parts: ${present.join(', ') || 'none'}; reaction screen ${flow ? flow.getAttribute('data-how') : 'none'}, recorder phase ${rec ? rec.getAttribute('data-phase') : 'none'}; headings: ${heads.join(' | ') || 'none'}; alerts: ${alerts.join(' | ') || 'none'}; buttons${rec ? ' in the recorder' : ''}: ${buttons.join(' | ') || 'none'}; text: ${flat(root.innerText).slice(0, 700)}`
+  }).catch((e) => `the page could not be read (${String(e && e.message ? e.message : e).split('\n')[0]})`)
+}
+// One named step of making the video reaction: on failure the error names the step and what it waited for, and the
+// page as text goes to the log in full (and, shortened, into the row).
+async function videoStep(page, name, waitingFor, fn) {
+  try {
+    return await fn()
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e).split('\n')[0]
+    const st = page ? await pageState(page) : 'no page'
+    console.log(`VIDEO REACTION STEP FAILED: ${name}\n  waiting for: ${waitingFor}\n  error: ${msg}\n  page: ${st}`)
+    throw new Error(`step "${name}" failed waiting for ${waitingFor}: ${msg}; page: ${st.slice(0, 220)}`)
+  }
+}
+// Polls a real readiness answer until it holds or the wait ends (never a fixed pause).
+async function untilReady(fn, ms) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    const r = await fn()
+    if (r.ok) return r
+    await sleep(500)
+  }
+  return fn()
+}
+
 // Nia Mobile records a reaction to it in the app's own recorder (Chromium's fake camera) and shares it.
-async function makeRecordedReaction(page, originalId) {
-  await page.goto(appUrl(`/app/post/${originalId}`))
-  await settle(page)
-  const react = page.locator('main article[data-testid="post"]').first().locator('[data-testid="react-icon"], [data-testid="add-take"]').first()
-  await react.waitFor({ timeout: TIMEOUT * 1.5 })
-  await react.click()
+async function makeRecordedReaction(page, ctx, originalId) {
+  // Ready as the server says, for the reactor: the post is live and visible, a take is allowed on it, and its video has
+  // a playback link (the recorder plays the original).
+  await videoStep(null, 'the original is ready for a reaction', `app_post_reactions take_allowed and post-media video-links for post ${originalId}`, async () => {
+    const r = await untilReady(async () => {
+      const a = await memberCall(ctx, '/rest/v1/rpc/app_post_reactions', { p_posts: [originalId] })
+      const entry = a.json && typeof a.json === 'object' && !Array.isArray(a.json) ? a.json[originalId] : undefined
+      const l = await memberCall(ctx, '/functions/v1/post-media/video-links', { ids: [originalId] })
+      const src = l.json?.videos?.[originalId]?.src
+      return { ok: a.ok && entry?.take_allowed === true && l.ok && typeof src === 'string',
+        detail: `app_post_reactions ${a.status}${a.ok ? (entry ? `, take_allowed ${entry.take_allowed}` : ', the post is not in the answer (not live, or not visible to the reactor)') : ` ${a.code}`}; video-links ${l.status}${l.ok ? (typeof src === 'string' ? ', a playback link' : ', no playback link') : ` ${l.code}`}` }
+    }, TIMEOUT * 3)
+    if (!r.ok) throw new Error(r.detail)
+  })
+  const post = page.locator(`article[data-post-id="${originalId}"]`).first()
+  await videoStep(page, 'open the original', `article[data-post-id="${originalId}"] on /app/post/${originalId}`, async () => {
+    await page.goto(appUrl(`/app/post/${originalId}`))
+    await settle(page)
+    await post.waitFor({ timeout: TIMEOUT * 1.5 })
+  })
+  await videoStep(page, 'press React', `[data-testid="react-icon"] or [data-testid="add-take"] in article[data-post-id="${originalId}"]`, async () => {
+    const react = post.locator('[data-testid="react-icon"], [data-testid="add-take"]').first()
+    await react.waitFor({ timeout: TIMEOUT * 1.5 })
+    await react.click()
+  })
+  // The reaction screen's wrapper holds no box of its own (the recorder is a full-screen dialog in a portal on the
+  // body), so it is waited for in the DOM, never as "visible".
   const flow = page.getByTestId('reaction-flow')
-  await flow.waitFor({ timeout: TIMEOUT * 1.5 })
-  const how = await flow.getAttribute('data-how')
-  if (how !== 'record') throw new Error(`React opened ${how || 'no'} reaction screen, not Record (take_capture, live_camera and video posts must all be open)`)
+  await videoStep(page, 'the reaction screen opens on Record', '[data-testid="reaction-flow"] attached, with data-how="record"', async () => {
+    await flow.waitFor({ state: 'attached', timeout: TIMEOUT * 1.5 })
+    const how = await flow.getAttribute('data-how')
+    if (how !== 'record') throw new Error(`it opened on ${how || 'nothing'}, not Record (take_capture, live_camera and video posts must all be open)`)
+  })
   const recorder = page.getByTestId('reaction-recorder')
-  await recorder.waitFor({ timeout: TIMEOUT * 1.5 })
   const phase = async () => recorder.getAttribute('data-phase').catch(() => null)
   const until = async (fn, ms) => {
     const end = Date.now() + ms
@@ -512,29 +585,43 @@ async function makeRecordedReaction(page, originalId) {
     }
     return fn()
   }
-  if (!(await until(async () => (await phase()) === 'ready', TIMEOUT * 2))) throw new Error(`the recorder did not get the (fake) camera ready (phase ${await phase()})`)
+  await videoStep(page, 'the recorder gets the (fake) camera ready', '[data-testid="reaction-recorder"] with data-phase="ready"', async () => {
+    await recorder.waitFor({ timeout: TIMEOUT * 1.5 })
+    if (!(await until(async () => (await phase()) === 'ready', TIMEOUT * 2))) throw new Error(`phase ${await phase()}`)
+  })
   // The original to about 0:01, then paused: the reaction is recorded at that moment (a 'pause' piece).
   const pipVideo = recorder.getByTestId('reaction-pip-video')
-  await recorder.getByRole('button', { name: /^Play .+'s video$/ }).first().click()
-  if (!(await until(() => pipVideo.evaluate((v) => v.currentTime >= 1).catch(() => false), TIMEOUT))) throw new Error('the original did not play in the recorder')
-  await recorder.getByRole('button', { name: /^Pause .+'s video$/ }).first().click()
-  await recorder.getByRole('button', { name: 'Start recording' }).first().click()
-  if (!(await until(async () => (await phase()) === 'recording', TIMEOUT))) throw new Error(`recording did not start (phase ${await phase()})`)
+  await videoStep(page, 'the original plays in the recorder', 'button "Play <name>\'s video", then [data-testid="reaction-pip-video"] at 1 s or more', async () => {
+    await recorder.getByRole('button', { name: /^Play .+'s video$/ }).first().click({ timeout: TIMEOUT })
+    if (!(await until(() => pipVideo.evaluate((v) => v.currentTime >= 1).catch(() => false), TIMEOUT))) {
+      throw new Error(`the original is at ${await pipVideo.evaluate((v) => `${v.currentTime} s, readyState ${v.readyState}, error ${v.error ? v.error.code : 'none'}`).catch(() => 'an unreadable time')}`)
+    }
+  })
+  await videoStep(page, 'recording starts with the original paused', 'button "Pause <name>\'s video", button "Start recording", then data-phase="recording"', async () => {
+    await recorder.getByRole('button', { name: /^Pause .+'s video$/ }).first().click({ timeout: TIMEOUT })
+    await recorder.getByRole('button', { name: 'Start recording' }).first().click({ timeout: TIMEOUT })
+    if (!(await until(async () => (await phase()) === 'recording', TIMEOUT))) throw new Error(`phase ${await phase()}`)
+  })
+  // The length of the recording itself (the clip is this long), not a wait for anything.
   await sleep(RECORD_MS)
-  const pauseRec = recorder.getByRole('button', { name: 'Pause recording' })
-  if (await pauseRec.isVisible().catch(() => false)) {
-    await pauseRec.click()
-    await until(async () => (await phase()) === 'paused', TIMEOUT)
-    await recorder.getByRole('button', { name: 'Done, preview your reaction' }).click()
-  } else {
-    await recorder.getByRole('button', { name: 'Stop recording' }).click()
-  }
+  await videoStep(page, 'recording ends and the preview opens', 'button "Pause recording" then "Done, preview your reaction" (or "Stop recording"), then [data-testid="reaction-preview"]', async () => {
+    const pauseRec = recorder.getByRole('button', { name: 'Pause recording' })
+    if (await pauseRec.isVisible().catch(() => false)) {
+      await pauseRec.click()
+      if (!(await until(async () => (await phase()) === 'paused', TIMEOUT))) throw new Error(`phase ${await phase()} after Pause recording`)
+      await recorder.getByRole('button', { name: 'Done, preview your reaction' }).click({ timeout: TIMEOUT })
+    } else {
+      await recorder.getByRole('button', { name: 'Stop recording' }).click({ timeout: TIMEOUT })
+    }
+    await page.getByTestId('reaction-preview').waitFor({ timeout: TIMEOUT * 3 })
+  })
   const preview = page.getByTestId('reaction-preview')
-  await preview.waitFor({ timeout: TIMEOUT * 3 })
-  await preview.getByLabel(/^Caption/).fill(`Nia: my test video reaction ${TEST_DATA}`)
-  const share = preview.locator('[data-testid="reaction-share"], [data-testid="reaction-share-without"]').first()
-  await share.click()
-  await page.getByText('Reaction shared', { exact: true }).waitFor({ timeout: TIMEOUT * 9 })
+  await videoStep(page, 'share the reaction', 'Caption, [data-testid="reaction-share"] (or reaction-share-without), then the "Reaction shared" confirmation', async () => {
+    await preview.getByLabel(/^Caption/).fill(`Nia: my test video reaction ${TEST_DATA}`)
+    await preview.locator('[data-testid="reaction-share"], [data-testid="reaction-share-without"]').first().click({ timeout: TIMEOUT })
+    // The app confirms only once the server has stored the reaction (its clip uploaded and checked).
+    await page.getByText('Reaction shared', { exact: true }).waitFor({ timeout: TIMEOUT * 9 })
+  })
 }
 
 // Made once, before the screens: the original by Nia Desktop, the recorded reaction by Nia Mobile.
@@ -547,7 +634,7 @@ async function createVideoReaction() {
     const cpage = await cctx.newPage()
     cpage.setDefaultTimeout(TIMEOUT)
     watchPage(cpage, [])
-    await signIn(cpage, VIDEO_CREATOR.email)
+    await videoStep(cpage, 'sign in as the creator', `${VIDEO_CREATOR.email} reaching /app`, () => signIn(cpage, VIDEO_CREATOR.email))
     const sw = await readSwitches(cpage)
     if (!sw) throw new Error('the app did not read its switches (app_features) for the creator')
     const off = VIDEO_NEEDS.filter((k) => !sw[k])
@@ -555,7 +642,7 @@ async function createVideoReaction() {
       Object.assign(videoReaction, { state: 'not-possible', reason: `needed switch(es) off as the app reads them: ${off.join(', ')} (never changed here)` })
       return
     }
-    const original = await publishOriginalVideo(cctx)
+    const original = await videoStep(cpage, 'publish the original video', 'app_video_status, post-media video-begin, the Storage upload, video-verify and app_create_post', () => publishOriginalVideo(cctx))
     if (original.notPossible) {
       Object.assign(videoReaction, { state: 'not-possible', reason: original.notPossible })
       return
@@ -567,8 +654,13 @@ async function createVideoReaction() {
     const rpage = await rctx.newPage()
     rpage.setDefaultTimeout(TIMEOUT)
     watchPage(rpage, [])
-    await signIn(rpage, VIDEO_REACTOR.email)
-    await makeRecordedReaction(rpage, original.id)
+    await videoStep(rpage, 'sign in as the reactor', `${VIDEO_REACTOR.email} reaching /app with a signed-in request`, async () => {
+      await signIn(rpage, VIDEO_REACTOR.email)
+      await rpage.goto(appUrl('/app'))
+      await settle(rpage)
+      if (!memberAuth.get(rctx)) throw new Error('the app made no signed-in request to the staging project')
+    })
+    await makeRecordedReaction(rpage, rctx, original.id)
     // Both creators' points right after, to compare with the end of the run (playing and scrolling earn nothing).
     videoReaction.creatorPoints = await readPoints(cctx)
     videoReaction.reactorPoints = await readPoints(rctx)
@@ -631,20 +723,25 @@ async function pipPlayback(page, ctx, immersive, w, theme, notes, problems) {
     return { frame: f && { l: f.left, t: f.top, r: f.right, b: f.bottom, h: f.height }, pip: h && { l: h.left, t: h.top, r: h.right, b: h.bottom, cx: h.left + h.width / 2, cy: h.top + h.height / 2 },
       locked: hit ? hit.hasAttribute('data-locked') : null, dragging: hit ? hit.hasAttribute('data-dragging') : null }
   })
-  // A touch swipe as a phone makes it (Chromium's own gesture), from a point, by dy (negative scrolls the page down);
-  // a mouse wheel where the browser cannot synthesize one. Returns which it was.
-  const swipe = async (x, y, dy) => {
-    try {
-      const cdp = await ctx.newCDPSession(page)
-      await cdp.send('Input.synthesizeScrollGesture', { x: Math.round(x), y: Math.round(y), yDistance: Math.round(dy), speed: 800, gestureSourceType: 'touch' })
-      await cdp.detach().catch(() => {})
-      return 'touch'
-    } catch {
-      await page.mouse.move(x, y)
-      await page.mouse.wheel(0, -dy)
-      return 'wheel'
-    }
+  // A scroll that starts at a point: a mouse wheel there, so the page's own hit testing decides whether whatever is at
+  // that point lets the scroll through. Headless Chromium's synthesized touch scrolling moves no page at all (not even
+  // a plain tall page), so a touch swipe cannot be used here; the window's touch behaviour is read from the page
+  // instead (touchPan below).
+  const wheel = async (x, y, dy) => {
+    await page.mouse.move(x, y)
+    await page.mouse.wheel(0, -dy)
   }
+  // Whether a vertical touch pan may start at a point: touch-action on the element there and every ancestor (the
+  // browser intersects them) allows vertical panning, as a phone would see it.
+  const touchPan = (x, y) => page.evaluate(([px, py]) => {
+    const chain = []
+    for (let el = document.elementFromPoint(px, py); el && el !== document.documentElement; el = el.parentElement) {
+      const v = getComputedStyle(el).touchAction
+      if (v && v !== 'auto') chain.push(`${el.getAttribute('data-testid') || el.tagName.toLowerCase()}: ${v}`)
+    }
+    const blocked = chain.filter((c) => { const v = c.split(': ')[1]; return !(v === 'manipulation' || /pan-y|pan-up|pan-down/.test(v)) })
+    return { allowed: blocked.length === 0, chain: chain.join(', ') || 'auto throughout', blocked: blocked.join(', ') }
+  }, [Math.round(x), Math.round(y)])
   // A drag by touch (the handle is a touch target: touch-none, pointer capture), where a mouse drag did not move it.
   const touchDrag = async (x0, y0, x1, y1) => {
     const cdp = await ctx.newCDPSession(page)
@@ -752,17 +849,28 @@ async function pipPlayback(page, ctx, immersive, w, theme, notes, problems) {
       if (!(tE.clip > tD.clip) && !(tE.orig > tD.orig)) problems.push('playback stopped during the drag')
     }
     await shot('playing')
-    // A scroll that starts on the window (a touch swipe): the feed scrolls, the window stays put, playback carries on.
+    // A scroll that starts on the window: the feed scrolls, the window stays put (no drag, no swap), playback carries
+    // on; and a touch there may pan the feed vertically (touch-action), as on a phone.
     const b3 = await pipBox()
     const s0 = await times()
     if (b3.pip) {
       const vp = page.viewportSize()
       const dy = -Math.min(120, Math.max(40, Math.round((b3.frame ? b3.frame.t : vp.height / 2) - 60)))
-      const how = await swipe(b3.pip.cx, b3.pip.cy, dy)
+      // A point on the window itself, clear of its move handle (which drags by design): its lower left quarter.
+      const px = b3.pip.l + (b3.pip.r - b3.pip.l) * 0.25
+      const py = b3.pip.t + (b3.pip.b - b3.pip.t) * 0.75
+      const onHandle = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="reaction-move"]'), [Math.round(px), Math.round(py)])
+      const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - Math.round(window.scrollY))
+      const pan = await touchPan(px, py)
+      await wheel(px, py, dy)
       await sleep(900)
       const s1 = await times()
       const b4 = await pipBox()
-      notes.push(`a ${how} scroll starting on the window: page ${s0.scrollY} to ${s1.scrollY}px, corner ${s0.corner} to ${s1.corner}, dragging ${b4.dragging}, ${s1.state}, clip ${s0.clip} to ${s1.clip} ms, original ${s0.orig} to ${s1.orig} ms`)
+      notes.push(`at ${Math.round(px)},${Math.round(py)} on the window (on its handle ${onHandle}; room to scroll ${room}px)`)
+      if (onHandle) problems.push('the move handle covers the lower left of the floating window, so no point of the window itself was found to scroll from')
+      if (room <= 10) problems.push(`the feed has no room left to scroll (${room}px), so the scroll over the window could not be shown`)
+      notes.push(`touch on the window: vertical pan ${pan.allowed ? 'allowed' : 'BLOCKED'} (touch-action ${pan.chain}); a wheel scroll starting on the window: page ${s0.scrollY} to ${s1.scrollY}px, corner ${s0.corner} to ${s1.corner}, dragging ${b4.dragging}, ${s1.state}, clip ${s0.clip} to ${s1.clip} ms, original ${s0.orig} to ${s1.orig} ms`)
+      if (!pan.allowed) problems.push(`a touch on the floating window cannot scroll the feed (touch-action ${pan.blocked})`)
       if (!(s1.scrollY > s0.scrollY + 10)) problems.push(`a scroll starting on the floating window did not scroll the feed (${s0.scrollY} to ${s1.scrollY}px)`)
       if (s1.corner !== s0.corner || b4.dragging) problems.push('a scroll starting on the floating window moved the window')
       if (s1.primary !== s0.primary) problems.push('a scroll starting on the floating window swapped the two videos (taken as a tap)')
@@ -772,10 +880,12 @@ async function pipPlayback(page, ctx, immersive, w, theme, notes, problems) {
     // Scrolling past: the reaction leaves the screen; nothing earns.
     const fb = await pipBox()
     const vpp = page.viewportSize()
-    const pastBy = await swipe(vpp.width / 2, Math.round(vpp.height * 0.8), -Math.round((fb.frame ? fb.frame.b : 0) + 160))
-    if ((await page.evaluate(() => document.querySelector('[data-testid="home-feed"]') !== null)) && fb.frame) {
-      const still = await player.evaluate((p) => p.getBoundingClientRect().bottom > 0)
-      if (still) await page.evaluate((y) => window.scrollBy(0, y), Math.round(fb.frame.b + 160))
+    await wheel(vpp.width / 2, Math.round(vpp.height * 0.8), -Math.round((fb.frame ? fb.frame.b : 0) + 160))
+    let pastBy = 'wheel'
+    if (fb.frame && (await player.evaluate((p) => p.getBoundingClientRect().bottom > 0))) {
+      // The page could not scroll that far by the wheel (the end of a short feed): the rest by the page itself.
+      pastBy = 'wheel, then the page'
+      await page.evaluate((y) => window.scrollBy(0, y), Math.round(fb.frame.b + 160))
     }
     await sleep(3500)
     const past = await times()
