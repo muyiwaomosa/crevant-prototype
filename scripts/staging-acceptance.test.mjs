@@ -429,6 +429,20 @@ test('the sp005 real video picture in picture: one video reaction made through t
   assert.match(h, /problems\.push\('while playing the floating window is still locked'\)/)
   assert.match(h, /problems\.push\(`a drag on the move handle did not move the window/)
   assert.match(h, /problems\.push\(`a scroll starting on the floating window did not scroll the feed/)
+  assert.match(h, /problems\.push\(`a touch on the floating window cannot scroll the feed \(touch-action/)
+  assert.match(h, /problems\.push\('a scroll starting on the floating window swapped the two videos/)
+  // Each step of making the reaction is named, logs the page as text when it fails, and waits on real readiness.
+  for (const step of ['sign in as the creator', 'publish the original video', 'sign in as the reactor', 'the original is ready for a reaction',
+    'open the original', 'press React', 'the reaction screen opens on Record', 'the recorder gets the (fake) camera ready',
+    'the original plays in the recorder', 'recording starts with the original paused', 'recording ends and the preview opens', 'share the reaction']) {
+    assert.ok(h.includes(`'${step}'`), `the step "${step}" is named`)
+  }
+  assert.match(h, /console\.log\(`VIDEO REACTION STEP FAILED: \$\{name\}\\n  waiting for: \$\{waitingFor\}/)
+  assert.match(h, /throw new Error\(`step "\$\{name\}" failed waiting for \$\{waitingFor\}/)
+  assert.match(h, /memberCall\(ctx, '\/rest\/v1\/rpc\/app_post_reactions', \{ p_posts: \[originalId\] \}\)/)
+  assert.match(h, /memberCall\(ctx, '\/functions\/v1\/post-media\/video-links', \{ ids: \[originalId\] \}\)/)
+  // The reaction screen's wrapper has no box of its own (the recorder is a portal on the body): attached, not visible.
+  assert.match(h, /await flow\.waitFor\(\{ state: 'attached', timeout: TIMEOUT \* 1\.5 \}\)/)
   assert.match(h, /problems\.push\(`scrolling over the window stopped playback/)
   assert.match(h, /problems\.push\(`the media frame is \$\{cap\.h\}px high, over its cap of/)
   assert.match(h, /limit: Math\.max\(180, Math\.min\(0\.58 \* vh, vh - 290\)\)/)
