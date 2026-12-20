@@ -148,7 +148,10 @@ jobs:
     runs-on: ubuntu-latest
     # The end to end sequence alone takes about 35 minutes since the SP-PRODUCT-003 checks (apply run 49065950232 was
     # cancelled at 45 with every check passing so far). Only the time limit changed; every step and check is the same.
-    timeout-minutes: 90
+    # Plan run 50651142307 (SP-PRODUCT-005A) was cancelled at 90 with every check passing: each of the 72 independent
+    # migrations re-ran members-subset.sh held (about a minute each). That count now runs once (about 35 to 45 minutes
+    # in all); 180 is a fallback so a slow runner can't cancel a passing run. Every step and check is the same.
+    timeout-minutes: 180
     services:
       postgres:
         image: postgres:16
