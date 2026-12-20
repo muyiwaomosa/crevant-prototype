@@ -1061,7 +1061,7 @@ test('the SP-UX-003 member Production release: both migrations are released toge
   // their own release: read from the hold before the SP-ACT-001 release (scripts/fixtures/members-before-sp-act-001-release)
   // and the repository's list for anything newer.
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1])
-  const laterHeld = [...new Map([...lines(`${BEFORE_SP_ACT_001_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...heldLater]
+  const laterHeld = [...new Map([...lines(`${BEFORE_SP_ACT_001_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...heldLater]
     .filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1]).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > '20270117000000').map((l) => l.slice(0, 14)), SP_UX_003_RELEASE)
   assert.deepEqual(before.filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !laterHeld.includes(l)))
@@ -1112,7 +1112,7 @@ test('the SP-ACT-001 member Production release: the eight migrations are release
   // hold before the referral auto-confirm release (scripts/fixtures/members-before-referral-auto-confirm-release) and
   // the repository's list for anything newer.
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[n - 1])
-  const laterHeld = [...new Map([...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...heldLater]
+  const laterHeld = [...new Map([...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...heldLater]
     .filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[n - 1]).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1]).map((l) => l.slice(0, 14)), SP_ACT_001_RELEASE)
   assert.deepEqual(before.filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l)))
@@ -1161,7 +1161,7 @@ test('the referral auto-confirm member Production release: one migration release
   // Migrations written after the release were held until their own release: read from the hold before the sample
   // media release (scripts/fixtures/members-before-sample-media-release) and the repository's list for anything newer.
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > last)
-  const laterHeld = [...new Map([...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...heldLater]
+  const laterHeld = [...new Map([...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...heldLater]
     .filter((l) => l.slice(0, 14) > last).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[SP_ACT_001_RELEASE.length - 1]).map((l) => l.slice(0, 14)), REFERRAL_RELEASE)
   assert.deepEqual(before.filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l)))
@@ -1213,7 +1213,8 @@ test('the sample media member Production release: one migration released on its 
   const heldAfter = [...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > last),
     ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > UX13_RELEASE[UX13_RELEASE.length - 1]),
     ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > PRODUCT003_RELEASE[PRODUCT003_RELEASE.length - 1]),
-    ...lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > SP004A_RELEASE[SP004A_RELEASE.length - 1])]
+    // (and those written after the SP-PRODUCT-004A release were held until the SP-PRODUCT-005A release: the hold kept in its fixture)
+    ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > SP004A_RELEASE[SP004A_RELEASE.length - 1])]
   assert.deepEqual(heldAfter.map((l) => l.slice(0, 14)), newer.filter((v) => v > last))
   const dir = mkdtempSync(join(tmpdir(), 'sample-media-release-'))
   try {
@@ -1250,7 +1251,9 @@ test('the SP-UX-002 v1.3 Groups A and B member Production release: four migratio
   // Migrations written after the SP-PRODUCT-003 release (SP-PRODUCT-004) were held until the SP-PRODUCT-004A release (the
   // hold kept in its fixture); any copy of an older hold keeps them held too (held migrations must be the newest).
   const heldAfterProduct003 = lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > PRODUCT003_RELEASE[PRODUCT003_RELEASE.length - 1])
-  assert.deepEqual(heldAfterProduct003.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > PRODUCT003_RELEASE[PRODUCT003_RELEASE.length - 1]))
+  // Those written after the SP-PRODUCT-004A release (SP-PRODUCT-005) were held until the SP-PRODUCT-005A release (its fixture).
+  const heldAfterSp004a = lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > SP004A_RELEASE[SP004A_RELEASE.length - 1])
+  assert.deepEqual([...heldAfterProduct003, ...heldAfterSp004a].map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > PRODUCT003_RELEASE[PRODUCT003_RELEASE.length - 1]))
   assert.deepEqual(before.filter((l) => !UX13_RELEASE.includes(l.slice(0, 14))), heldNow)
   for (const v of UX13_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
   assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000'])
@@ -1269,7 +1272,7 @@ test('the SP-UX-002 v1.3 Groups A and B member Production release: four migratio
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_UX13_RELEASE, f), join(dir, 'supabase', f))
     // (the migrations written after it were held then, and those written after the SP-PRODUCT-003 release are held still)
-    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), [...heldLater, ...heldAfterProduct003].map((l) => `${l}\n`).join(''))
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), [...heldLater, ...heldAfterProduct003, ...heldAfterSp004a].map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
     for (const v of UX13_RELEASE) assert.deepEqual(deps[v].filter((w) => !UX13_RELEASE.includes(w)), [], `${v} needs no other held migration`)
@@ -1437,6 +1440,8 @@ test('the SP-PRODUCT-004A member Production release: thirteen migrations release
       cpSync(f, join(dir, f))
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_SP004A_RELEASE, f), join(dir, 'supabase', f))
+    // (the migrations written after it, SP-PRODUCT-005, are held in that copy too: the hold before the SP-PRODUCT-005A release)
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > lastReleased).map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
     for (const v of SP004A_RELEASE) assert.deepEqual(deps[v].filter((w) => !SP004A_RELEASE.includes(w) && !SP005A_RELEASE.includes(w)), [], `${v} needs no held migration outside the release`)
