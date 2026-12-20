@@ -1501,6 +1501,10 @@ function fakeApi(
       requireFounder()
       return { status: 'imported', imported: 0, skipped: 0 }
     },
+    async founderWaitlistRecruitment() {
+      requireFounder()
+      return { status: 'read', details_requested: 0, details_stored: 0, summary_stored: 1 }
+    },
     async founderWaitlistSend() {
       requireFounder()
       if (!wl.maySend) return { status: 'closed', sent: 0 }
@@ -1508,6 +1512,12 @@ function fakeApi(
       wl.applicants = wl.applicants.filter((a) => a.decision !== 'approved')
       wl.invitations = { ...wl.invitations, providerAccepted: wl.invitations.providerAccepted + sent, awaitingConfirmation: wl.invitations.awaitingConfirmation + sent, open: wl.invitations.open + sent }
       return { status: 'sent', sent }
+    },
+    // SP-PRODUCT-005A invitation waves (20270129700000): absent in these journeys, so the panel keeps its single send
+    // (src/app/waitlistWaves.test.tsx covers the waves).
+    founderWaitlistWaves: async () => null,
+    async founderWaitlistWave() {
+      throw new AppApiError('not_available')
     },
     async founderWaitlistReplace(id) {
       requireFounder()
@@ -3504,6 +3514,43 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
   })
 
+  it('SP-PRODUCT-005 B3 (mentions on): editing a published post offers people for @ and saves the chosen handle; off, nothing is asked', async () => {
+    const fake = fakeApi()
+    const { api } = fake
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, mentions: true })
+    const suggest = vi.fn(async (q: string) => [{ id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true }].filter((m) => m.username.startsWith(q)))
+    api.mentionSuggestions = suggest
+    const edited = vi.spyOn(api, 'editPost')
+    const id = fake.seedPost('me', 'My reaction to the bread')
+    renderApp(`/app/post/${id}`, api)
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const box = () => within(screen.getByTestId('post-editor')).getByLabelText('Edit your post') as HTMLTextAreaElement
+    await waitFor(() => expect(box().value).toBe('My reaction to the bread'))
+    fireEvent.change(box(), { target: { value: 'My reaction to the bread with @mi', selectionStart: 33, selectionEnd: 33 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(box().value).toBe('My reaction to the bread with @mia ')
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
+    expect(edited.mock.calls[0]?.[1]).toBe('My reaction to the bread with @mia ')
+    cleanup()
+    // Off: the editor never asks.
+    suggest.mockClear()
+    api.features = async () => ({ ...(await features())!, mentions: false })
+    renderApp(`/app/post/${id}`, api)
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    await waitFor(() => expect(box()).toBeTruthy())
+    fireEvent.change(box(), { target: { value: 'Hi @mi', selectionStart: 6, selectionEnd: 6 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
   it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, the same Share reaction wording', async () => {
     const { api, seedPost } = fakeApi()
     const id = seedPost('c1', 'The original thought')
@@ -3524,6 +3571,33 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-original-hero')).toBeNull()
     expect(screen.queryByTestId('take-yours-heading')).toBeNull()
     expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-005B (reaction_identity): the reaction composer carries the reaction mark; the points note only while live_points is on; off, no note', async () => {
+    const { api, seedPost } = fakeApi()
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, reactionIdentity: true })
+    renderApp(`/app/new?take=${id}`, api)
+    const block = await screen.findByTestId('take-original')
+    // Today (live_points off): the branded mark on the composer, and nothing about points or earning.
+    expect(await within(block).findByTestId('splitpost-reaction-icon')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(within(block).queryByTestId('reaction-points-note')).toBeNull()
+    expect(block.textContent ?? '').not.toMatch(/50|points|earn/i)
+    cleanup()
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, reactionIdentity: true, livePoints: true })
+    renderApp(`/app/new?take=${id}`, api)
+    const live = await within(await screen.findByTestId('take-original')).findByTestId('reaction-points-note')
+    expect(live.dataset.engine).toBe('live_points')
+    expect(live.textContent).toContain('shared 50/50 between you and')
+    cleanup()
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true })
+    renderApp(`/app/new?take=${id}`, api)
+    await screen.findByTestId('take-original')
+    expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
+    expect(screen.queryByTestId('reaction-points-note')).toBeNull()
   })
 
   it('SP-PRODUCT-004B (take_v2 off): no chooser; React to this stays the link and ?how= leaves the reaction screen exactly as today', async () => {
@@ -3828,6 +3902,48 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
   })
 
+  it('SP-PRODUCT-005 B3.5 (mentions and sequenced_mentions on): a line of text in a sequenced reaction offers people for @ and publishes the chosen handle; with sequenced_mentions off, the line never asks', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, mentions: true, sequencedMentions: true })
+    const suggest = vi.fn(async (q: string) => [{ id: 'u-mia', username: 'mia', displayName: 'Mia Chen', connected: true }].filter((m) => m.username.startsWith(q)))
+    api.mentionSuggestions = suggest
+    const publish = vi.fn(async () => 'take-1')
+    api.createSequencedReaction = publish
+    renderApp(`/app/new?take=${id}`, api)
+    fireEvent.click(await screen.findByTestId('take-kind-sequence'))
+    await screen.findByTestId('sequence-editor')
+    fireEvent.click(screen.getByTestId('seq-mode-both'))
+    fireEvent.click(screen.getByTestId('seq-write-after'))
+    const line = () => screen.getByTestId('seq-writing-text') as HTMLTextAreaElement
+    fireEvent.change(line(), { target: { value: 'Thanks @mi', selectionStart: 10, selectionEnd: 10 } })
+    const list = await screen.findByTestId('mention-suggestions')
+    expect(suggest).toHaveBeenLastCalledWith('mi')
+    fireEvent.click(within(list).getAllByTestId('mention-suggestion')[0])
+    expect(line().value).toBe('Thanks @mia ')
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+    fireEvent.click(screen.getByTestId('seq-writing-save'))
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
+    fireEvent.click(screen.getByTestId('seq-publish'))
+    await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
+    expect((publish.mock.calls[0] as unknown as [string, string, string, unknown])[3]).toEqual([{ placement: 'after', text: 'Thanks @mia' }])
+    cleanup()
+    // sequenced_mentions off (mentions still on): the line never asks.
+    suggest.mockClear()
+    api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, mentions: true, sequencedMentions: false })
+    renderApp(`/app/new?take=${id}`, api)
+    fireEvent.click(await screen.findByTestId('take-kind-sequence'))
+    await screen.findByTestId('sequence-editor')
+    fireEvent.click(screen.getByTestId('seq-mode-both'))
+    fireEvent.click(screen.getByTestId('seq-write-after'))
+    fireEvent.change(line(), { target: { value: 'Thanks @mi', selectionStart: 10, selectionEnd: 10 } })
+    await new Promise((r) => setTimeout(r, 250))
+    expect(suggest).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
   it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction shows the original as the main picture and the reaction in a corner before Play, and plays them in sync; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c2'))
@@ -4007,6 +4123,37 @@ describe('feed and posting', () => {
     renderApp('/app', f.api)
     await screen.findByTestId('reaction-original')
     expect(screen.queryByTestId('sequenced-take')).toBeNull()
+  })
+
+  it('SP-PRODUCT-005 B3.5 (mentions and sequenced_mentions on): @handles in a sequenced reaction\'s lines link to the member as it plays; an email address stays text; off, the line is plain text', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c2'))
+    const originalId = f.seedPost('c1', 'The original thought')
+    const takeId = f.seedPost('c2', 'My take on it')
+    const features = f.api.features.bind(f.api)
+    const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(ids.map((i) => [i, i === takeId
+        ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: null } } }
+        : { takes: 0, takeAllowed: false, reaction: null }]))
+    f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: [
+      { position: 1, placement: 'before', atMs: null, text: 'Hi @Mia_Chen, mail a@b.com', clip: false, durationMs: null },
+    ] } : {})
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, mentions: true, sequencedMentions: true })
+    renderApp('/app', f.api)
+    fireEvent.click(within(await screen.findByTestId('sequenced-take')).getByTestId('sequenced-take-play'))
+    const piece = await screen.findByTestId('sequence-piece-text')
+    expect(piece.textContent).toBe('Hi @Mia_Chen, mail a@b.com')
+    const links = within(piece).getAllByTestId('mention-link')
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['@Mia_Chen', '/app/u/mia_chen']])
+    cleanup()
+    clearLoadCache()
+    f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, mentions: true, sequencedMentions: false })
+    renderApp('/app', f.api)
+    fireEvent.click(within(await screen.findByTestId('sequenced-take')).getByTestId('sequenced-take-play'))
+    const plain = await screen.findByTestId('sequence-piece-text')
+    expect(plain.textContent).toBe('Hi @Mia_Chen, mail a@b.com')
+    expect(within(plain).queryByTestId('mention-link')).toBeNull()
   })
 
   it('SP-PRODUCT-004 2.7 (creator_styling on): a text post shows its creator\'s background, alignment and chosen emphasis; anything invalid, or the switch off, shows it as before', async () => {
@@ -10285,8 +10432,11 @@ describe('one consolidated member profile (UX-004-04)', () => {
     cleanup()
     // Someone you follow: Join Clique.
     await ready('/app/u/creator_1', f.api)
-    // Join Clique in seafoam with cobalt text (founder directive A, D).
-    expect(within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' }).className).toMatch(/bg-sp-secondary text-accent\b/)
+    // Join Clique in seafoam (founder directive A, D), with dark type on it: the on-accent-2 on accent-2 token pair, AA in
+    // light and dark. Its only text colour: a second one (secondary's text-ink-800) won the cascade and was soft white in dark.
+    const join = within(screen.getByTestId('profile-actions')).getByRole('button', { name: 'Join Clique (Creator 1)' })
+    expect(join.classList.contains('bg-accent-2')).toBe(true)
+    expect(join.className.split(/\s+/).filter((c) => /^text-(?!xs|sm|base|lg|xl|caption|meta|body|micro|title|subhead|left|right|center)/.test(c))).toEqual(['text-on-accent-2'])
     expect(screen.getByRole('button', { name: 'More options for Creator 1' })).toBeTruthy()
   })
 
@@ -14169,6 +14319,13 @@ describe('the loyalty member experience (L1 to L7)', () => {
     await waitFor(() => expect(chip.getAttribute('data-loyalty')).toBe('true'))
     expect(within(chip).getByText('Connection Points')).toBeTruthy()
     expect(within(chip).getByTestId('loyalty-simulated').textContent).toBe('Simulated')
+    // At 360px the label and the chip don't fit on one line: the chip wraps below; the label is never cut ("CONNECTION POIN…").
+    const label = within(chip).getByTestId('loyalty-label')
+    expect(label.textContent).toBe('Connection Points')
+    for (const c of ['truncate', 'text-ellipsis', 'whitespace-nowrap', 'overflow-hidden']) expect(label.classList.contains(c), c).toBe(false)
+    const labelRow = within(chip).getByTestId('loyalty-label-row')
+    expect(labelRow.classList.contains('flex-wrap')).toBe(true)
+    expect(labelRow.classList.contains('whitespace-nowrap')).toBe(false)
     await waitFor(() => expect(within(chip).getByTestId('loyalty-balance').textContent).toBe('1,256'))
     // Today: the server's entries of today that count in the balance (4 base + 10 Points boost; the pending one is apart).
     expect(within(chip).getByTestId('loyalty-today').textContent).toContain('+14')

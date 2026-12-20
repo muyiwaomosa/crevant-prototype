@@ -24,6 +24,7 @@ import { RegisterPage } from '../../../src/public/auth/RegisterPage'
 import type { AppApi, AudienceInsights, BoostOverview, Comment, ConnectionProgress, DiscoverEmptyReason, DiscoverMember, Member, MemberMilestones, OfficialItem, PointsScheduleItem, Post, Relationship, ResurfacedPost, TieredPost, UnseenCreator } from '../../../src/app/api'
 import { wpfOverrides } from './wpf'
 import { insightsOverrides } from './insights'
+import { sp005uiOverrides } from './sp005ui'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -417,6 +418,8 @@ if (SP === 'reposts') {
   }
 }
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
+// SP-PRODUCT-005 UI corrections: the reaction card, its picture in picture and My Split's three examples (sp005ui.ts).
+if (SP === 'sp005ui') Object.assign(known, sp005uiOverrides({ me: ME, priya: PRIYA, lena: LENA, marcus: MARCUS, ago }))
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi

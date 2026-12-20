@@ -10,7 +10,8 @@ export default defineConfig({
   // The real brand assets and the tour's sample portraits and photos.
   publicDir: fileURLToPath(new URL('../../public', import.meta.url)),
   plugins: [react(), tailwindcss()],
-  // The sign-in page reads the build flags: a local, non-production build.
-  define: { __CREVANT_PRODUCTION_SITE__: 'false', __CREVANT_ALLOW_INDEXING__: 'false', __CREVANT_MEMBER_APP_BUILD__: 'false' },
+  // The sign-in page reads the build flags: a local, non-production build. The SP-PRODUCT-005 My Split sample
+  // preview is on here, as on a Staging build, so it can be photographed (this harness is never deployed).
+  define: { __CREVANT_PRODUCTION_SITE__: 'false', __CREVANT_ALLOW_INDEXING__: 'false', __CREVANT_MEMBER_APP_BUILD__: 'false', __CREVANT_STAGING_PREVIEW__: 'true' },
   build: { outDir: fileURLToPath(new URL('../../e2e-dist/signature', import.meta.url)), emptyOutDir: true },
 })

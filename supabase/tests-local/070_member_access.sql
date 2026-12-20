@@ -97,7 +97,23 @@ create function pg_temp.member_function_count() returns integer language sql sta
              + case when to_regprocedure('public.app_create_sequenced_reaction(uuid, text, uuid, jsonb)') is not null then 3 else 0 end
              -- SP-PRODUCT-004 (20270128400000): moderators read the pieces of a reported take.
              + case when to_regprocedure('public.app_mod_report_segments(uuid)') is not null then 1 else 0 end
-             + case when to_regprocedure('public.app_clique_limit()') is not null then 1 else 0 end $$;
+             + case when to_regprocedure('public.app_clique_limit()') is not null then 1 else 0 end
+             -- SP-PRODUCT-005 (20270129000000): a profile's originals and reactions, and the unified Activity feed.
+             + case when to_regprocedure('public.app_activity_feed(timestamptz, integer)') is not null then 5 else 0 end
+             -- SP-PRODUCT-005D (20270129400000): the Champions periods, points by source and achievements.
+             + case when to_regprocedure('public.app_champions_period(text)') is not null then 3 else 0 end
+             -- SP-PRODUCT-005C (20270129580000): the creator's opt-in (read and set) and the author's acceptance.
+             + case when to_regprocedure('public.app_accept_reaction_permanence(uuid, uuid)') is not null then 3 else 0 end
+             -- SP-PRODUCT-005H (20270129600000): the founder dashboard (founder-checked inside).
+             + case when to_regprocedure('public.app_founder_intelligence(integer)') is not null then 1 else 0 end
+             -- SP-PRODUCT-005H dashboard glance (20270130300000): the founder dashboard's verdicts (founder-checked inside).
+             + case when to_regprocedure('public.app_founder_glance(integer)') is not null then 1 else 0 end
+             -- SP-PRODUCT-005A (20270129700000): the founder's invitation waves (read and act).
+             + case when to_regprocedure('public.app_founder_waitlist_waves()') is not null then 2 else 0 end
+             -- SP-PRODUCT-005I revised (20270130000000): the member's own relationships and qualification progress.
+             + case when to_regprocedure('public.app_my_qualification()') is not null then 2 else 0 end
+             -- SP-PRODUCT-005D leaderboard categories (20270130100000): Overall, Top Creators and Top Supporters.
+             + case when to_regprocedure('public.app_champions_category(text, text)') is not null then 1 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

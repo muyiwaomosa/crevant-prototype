@@ -176,6 +176,9 @@ export const LOYALTY_EXPLANATIONS: Readonly<Record<string, string>> = {
   points_boost: 'Points boost',
   weekly_points_boost: 'Points boost: you kept up with this creator last week',
   base_points: 'Base points',
+  // SP-PRODUCT-005I: creator-side Connection Points (live_points), one ledger row per source.
+  creator_share_points: 'Connection Points from people enjoying your post',
+  reaction_share_points: 'Connection Points from people enjoying your take',
   own_posts_do_not_earn: 'Your own posts do not earn Connection Points.',
   already_earned_for_this_post: 'You have already earned points for this post.',
   add_creator_to_clique_to_earn: 'Add this creator to your Clique to earn Connection Points for their new posts.',

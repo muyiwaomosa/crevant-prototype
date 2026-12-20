@@ -78,6 +78,20 @@ begin
   perform pg_temp.expect_error($q$select public.app_founder_waitlist_decide(array[pg_temp.w('1')], 'approved', null)$q$, 'invalid_cohort', 'approving without a cohort');
   if public.app_founder_waitlist_decide(array[pg_temp.w('1')], 'approved', 'creator') <> 1 then raise exception 'FAIL: approval did not apply'; end if;
   if public.app_founder_waitlist_decide(array[pg_temp.w('2')], 'declined', null) <> 1 then raise exception 'FAIL: decline did not apply'; end if;
+  -- SP-PRODUCT-005A (20270129700000), once applied: the bridge invites only waves the founder confirmed, so the
+  -- approval alone is not offered for sending; the founder places w1 in a wave and confirms it (tested in full in 9994).
+  reset role;
+  if to_regclass('ops.waitlist_waves') is not null then
+    set local role service_role;
+    if public.svc_waitlist_bridge_pending() -> 'approved' <> '[]'::jsonb then
+      raise exception 'FAIL: an approval outside a confirmed wave was offered for sending';
+    end if;
+    reset role;
+    set local role authenticated;
+    j := public.app_founder_waitlist_wave('create', null, null, 5);
+    perform public.app_founder_waitlist_wave('add', (j ->> 'wave_id')::uuid, array[pg_temp.w('1')], null);
+    perform public.app_founder_waitlist_wave('confirm', (j ->> 'wave_id')::uuid, null, 1);
+  end if;
   reset role;
 
   set local role service_role;

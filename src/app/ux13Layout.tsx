@@ -6,7 +6,7 @@ import type { Relationship } from './api'
 import { MemberAvatar } from './components'
 import { featureFor, useFeedbackAccess } from './feedback'
 import { SAMPLE_LABEL_SUFFIX } from './sampleCreators'
-import { ActivityBell } from './activity'
+import { ActivityBell, MessagesLink } from './activity'
 
 /**
  * SP-UX-002 v1.3, stream S3 (04-TECHNICAL-IMPACT §7, decision 3; baseline
@@ -50,6 +50,8 @@ export function HeaderActions() {
         </NavLink>
       )}
       {/* SP-PRODUCT-003 v3.1 Package E: the Activity Centre's bell (nothing while activity_centre is off). */}
+      {/* SP-PRODUCT-005F: conversations beside the bell (nothing unless activity_feed and conversations are on). */}
+      <MessagesLink className={item} />
       <ActivityBell className={item} />
       <NavLink to="/app/settings" aria-label="Settings" title="Settings" data-testid="header-settings" data-tour="settings" className={item}>
         <NavIcons.settings />

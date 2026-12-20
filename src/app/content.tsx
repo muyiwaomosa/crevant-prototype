@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Bookmark, Check, ChevronDown, Compass, ExternalLink, Link as LinkIcon, Pencil, Plus, Repeat2, Search, Share as ShareIcon, X } from 'lucide-react'
 import { Card, Sheet, buttonClass, useToast } from '../components/ui'
 import { ConfirmSheet } from './confirm'
+import { useMentionField } from './mentionSuggest'
 import { Message } from '../public/auth/AuthUi'
 import {
   AppApiError,
@@ -691,6 +692,9 @@ export function EditPost({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const textId = useId()
+  // SP-PRODUCT-005 B3: @ offers people here too, as when the post was written.
+  const mentionsOn = useFeaturesState()?.mentions === true
+  const mention = useMentionField(body, setBody, mentionsOn && !busy)
   // Opened from the menu: start from the post as it is now.
   useEffect(() => {
     if (controlled && meta) start()
@@ -760,11 +764,17 @@ export function EditPost({
       </label>
       <textarea
         id={textId}
+        ref={mention.ref}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(e) => {
+          setBody(e.target.value)
+          mention.track(e.target)
+        }}
+        onSelect={(e) => mention.track(e.currentTarget)}
         rows={3}
         className="block w-full resize-y rounded-2xl border border-ink-200 bg-white px-4 py-3 text-body leading-relaxed text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
       />
+      {mention.suggestions}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={clsx('text-meta tabular-nums', over ? 'font-semibold text-danger' : 'text-ink-500')}>
           {length}/{LIMITS.post}

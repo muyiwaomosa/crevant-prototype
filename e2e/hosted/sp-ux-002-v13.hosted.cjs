@@ -796,7 +796,7 @@ async function established(browser, vp) {
       await screen(page, vp, 'split')
       await entry.click()
       await page.waitForURL(/\/app\/split\/champions$/)
-      const sw = page.getByRole('switch', { name: 'Show me in Community Champions' })
+      const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })
       await sw.waitFor()
       const reads = []
       for (const [tab, period] of [['Monthly', 'month'], ['All-time', 'all'], ['Weekly', 'week']]) {
@@ -817,8 +817,8 @@ async function established(browser, vp) {
       }
       await step(page, vp, 'J9', 'hidden')
       await page.reload()
-      await page.getByRole('switch', { name: 'Show me in Community Champions' }).waitFor()
-      const kept = (await page.getByRole('switch', { name: 'Show me in Community Champions' }).getAttribute('aria-checked')) === 'false'
+      await page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).waitFor()
+      const kept = (await page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).getAttribute('aria-checked')) === 'false'
       notes.push(`periods read fresh: ${reads.join(', ')}; How rankings work ${how}; opted in at start ${optedIn}; off: hidden at once without a reload ${hidden}, still off after a reload ${kept}; test accounts are never ranked, by design, so "you" never appears in the list`)
       return reads.every((r) => r.endsWith('true')) && how && optedIn && hidden && kept
     })

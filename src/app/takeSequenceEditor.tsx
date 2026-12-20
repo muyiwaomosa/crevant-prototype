@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp, Eye, FileVideo, Minus, Plus, RefreshCw, Trash2, Typ
 import { buttonClass } from '../components/ui'
 import { messageFor, newRequestId, type ReactionOriginal, type SequencePieceInput } from './api'
 import { useAppApi } from './AppApiContext'
+import { useMentionField } from './mentionSuggest'
+import { useFeaturesState } from './onboarding'
 import { TakeCapture } from './takeCapture'
 import { SequencePlayer, type PlayerOriginal } from './takePlayer'
 import { MAX_PIECES, MAX_TEXT, MODES, inPlaybackOrder, sequenceProblems, type Placement, type ReactionMode, type SequenceProblem } from './takeSequence'
@@ -105,6 +107,16 @@ export function TakeSequenceEditor({
     isVideo ? originalMs : 0,
   )
   const busy = phase.kind === 'uploading' || phase.kind === 'posting'
+  // SP-PRODUCT-005 B3: the caption is the reaction's text, so @ offers people as in the composer.
+  const features = useFeaturesState()
+  const captionMention = useMentionField(caption, setCaption, features?.mentions === true && !busy)
+  // SP-PRODUCT-005 B3.5 (sequenced_mentions): the same @ suggestions in a line of text; the server records them with
+  // the reaction (one alert per member however many lines name them).
+  const lineMention = useMentionField(
+    writing?.text ?? '',
+    (text) => setWriting((w) => (w ? { ...w, text } : w)),
+    features?.mentions === true && features?.sequencedMentions === true && writing !== null && !busy,
+  )
   const modeInfo = MODES.find((m) => m.id === mode)!
   const full = pieces.length >= MAX_PIECES
   const pointed = (p: Placement) => p === 'alongside' || p === 'pause'
@@ -293,14 +305,20 @@ export function TakeSequenceEditor({
           <label className="text-meta font-semibold text-ink-700">
             {writing.key ? 'Edit your words' : `Your ${PLACEMENT_NAME[writing.placement]}`}
             <textarea
+              ref={lineMention.ref}
               value={writing.text}
               maxLength={MAX_TEXT}
               rows={3}
-              onChange={(e) => setWriting({ ...writing, text: e.target.value })}
+              onChange={(e) => {
+                setWriting({ ...writing, text: e.target.value })
+                lineMention.track(e.target)
+              }}
+              onSelect={(e) => lineMention.track(e.currentTarget)}
               className="mt-1 block w-full rounded-xl border border-hairline bg-card p-2 text-body font-normal text-ink-900"
               data-testid="seq-writing-text"
             />
           </label>
+          {lineMention.suggestions}
           <div className="flex gap-2">
             <button type="button" onClick={saveText} disabled={writing.text.trim() === ''} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="seq-writing-save">
               {writing.key ? 'Save' : 'Add'}
@@ -423,14 +441,20 @@ export function TakeSequenceEditor({
         </label>
         <textarea
           id={captionId}
+          ref={captionMention.ref}
           value={caption}
           maxLength={2000}
           rows={2}
           readOnly={busy}
-          onChange={(e) => setCaption(e.target.value)}
+          onChange={(e) => {
+            setCaption(e.target.value)
+            captionMention.track(e.target)
+          }}
+          onSelect={(e) => captionMention.track(e.currentTarget)}
           className="mt-1 block w-full rounded-xl border border-hairline bg-card p-2 text-body text-ink-900"
           data-testid="seq-caption"
         />
+        {captionMention.suggestions}
       </div>
 
       {preview && pieces.length > 0 && (

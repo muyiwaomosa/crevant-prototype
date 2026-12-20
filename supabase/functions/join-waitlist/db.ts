@@ -3,7 +3,7 @@
 // client from these options and passes it in.
 //
 // The function connects as the dedicated waitlist_writer login, which can
-// call waitlist_api.submit, submit_v2 and invite_preview, and nothing else. It never uses the Supabase
+// call waitlist_api.submit, submit_v2, submit_v3 and invite_preview (and the verification functions), and nothing else. It never uses the Supabase
 // service role key or the platform's own database URL.
 
 import type { SubmitPayload, SubmitResult } from './handler.ts'
@@ -154,16 +154,16 @@ export function databaseOptions(rawUrl: string, opts: { caCert?: string; localPl
 
 const RESULTS: SubmitResult[] = ['ok', 'closed', 'invalid', 'notice_changed', 'rate_limited']
 
-/** Calls waitlist_api.submit_v2 with bound parameters (never string building). */
+/** Calls waitlist_api.submit_v3 (SP-PRODUCT-005A, 20270129100000) with bound parameters (never string building). */
 export async function submitWithDatabase(sql: Sql, p: SubmitPayload): Promise<SubmitResult> {
-  const rows = await sql`select waitlist_api.submit_v2(
-    ${p.email}, ${p.interests}::text[], ${p.sharesContent}, ${p.platform}, ${p.audienceBand}, ${p.source},
-    ${p.ageConfirmed}, ${p.waitlistConsent}, ${p.noticeVersion}, ${p.emailKey}, ${p.clientKey},
-    ${p.intent}, ${p.introducedByCreator}::boolean, ${p.creatorRef}
+  const rows = await sql`select waitlist_api.submit_v3(
+    ${p.email}, ${p.country}, ${p.participation}, ${p.contentInterests}::text[], ${p.motivation}, ${p.feedbackWilling},
+    ${p.platform}, ${p.audienceSize}, ${p.publishingFrequency}, ${p.creatorProfileUrl}, ${p.heardVia}, ${p.source},
+    ${p.ageConfirmed}, ${p.waitlistConsent}, ${p.noticeVersion}, ${p.emailKey}, ${p.clientKey}, ${p.creatorRef}
   ) as result`
   const out = rows[0]?.result
   if (typeof out === 'string' && (RESULTS as string[]).includes(out)) return out as SubmitResult
-  throw new Error('unexpected result from waitlist_api.submit_v2')
+  throw new Error('unexpected result from waitlist_api.submit_v3')
 }
 
 /**

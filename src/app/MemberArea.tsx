@@ -31,6 +31,7 @@ import { ConnectionProvider } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { EducationMoments, EducationProvider } from './education'
+import { GuideMoments } from './guideV2'
 import { OfficialProvider } from './officialContext'
 import { SampleCreatorsProvider } from './sampleCreators'
 import { PolicyGate } from './policyUpdate'
@@ -44,7 +45,7 @@ import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, TAB
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
-import { ActivityBell } from './activity'
+import { ActivityBell, MessagesLink } from './activity'
 import { useDesignV2, useDesignV2On } from './designV2'
 
 /**
@@ -797,6 +798,15 @@ function MemberLayout() {
               ) : (
               /* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */
               <div className="flex gap-0.5">
+                {/* SP-PRODUCT-005F: conversations beside the bell (nothing unless activity_feed and conversations are on). */}
+                <MessagesLink
+                  className={({ isActive }) =>
+                    clsx(
+                      'grid size-10 place-items-center rounded-xl text-paper transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-white [&_svg]:size-5.5',
+                      isActive && 'bg-white/15',
+                    )
+                  }
+                />
                 {/* SP-PRODUCT-003 v3.1 Package E: the Activity Centre's bell (nothing while activity_centre is off). */}
                 <ActivityBell
                   className={({ isActive }) =>
@@ -871,6 +881,8 @@ function MemberLayout() {
                 <Outlet />
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
+                {/* SP-PRODUCT-005E (guide_v2): milestone celebrations, once each, in the polite toast. Nothing while off. */}
+                <GuideMoments />
               </div>
             </main>
 

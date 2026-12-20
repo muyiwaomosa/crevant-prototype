@@ -1,11 +1,12 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Maximize2, Minimize2, Move, Pause, Play, RotateCcw } from 'lucide-react'
-import type { ReactionOriginal, TakePiece, VideoLinks } from './api'
+import { ArrowLeftRight, Maximize2, Minimize2, Move, Pause, Play, RotateCcw } from 'lucide-react'
+import type { Post, ReactionOriginal, TakePiece, VideoLinks } from './api'
 import { useAppApi } from './AppApiContext'
 import { clock, originalAt, reactionTimeline, segmentAt, spokenTime, type Timeline } from './reactionTimeline'
 import { useVideoLinks } from './video'
+import { PhotoThumb } from './media'
 import { TEXT_SHOW_MS } from './takeSequence'
 
 /**
@@ -38,9 +39,92 @@ export const CORNER_NAME: Record<Corner, string> = { 'top-left': 'top left', 'to
  */
 const FRAME_MAX_H = 'max-h-[min(68dvh,calc(100dvh-240px-env(safe-area-inset-top)-env(safe-area-inset-bottom)))]'
 
+/**
+ * SP-PRODUCT-005 UI corrections (founder review, Dec 19; reaction_identity): every reaction's media frame follows the
+ * height the screen has, so the reaction's header, both videos, the playback controls and the post's actions are seen
+ * together above the member bar without scrolling. The frame is at most about 58% of the viewport's height (svh where
+ * the browser has it, vh otherwise), less on a short phone (the screen less 290px for the app's header, the reaction's
+ * header, the action row and the floating member bar, and the safe areas), never under 180px. Its width follows from
+ * its shape, so the picture keeps its proportions (object-contain inside, never stretched). index.css holds the rule.
+ */
+export const REACTION_MEDIA_FRAME = 'reaction-media-frame mx-auto'
+export function reactionMediaStyle(aspect: number): CSSProperties {
+  return { aspectRatio: String(aspect), width: `min(100%, calc(var(--reaction-media-max-h) * ${aspect}))` }
+}
+
+/**
+ * SP-PRODUCT-005 UI corrections (reaction_identity): the floating window's geometry, pure so it is tested on its own.
+ * Before playback the window is locked in its corner and a touch on it scrolls the feed; while playing it moves only by
+ * a deliberate drag on its move handle, held inside the main picture (PIP_INSET from each edge) and above the timeline
+ * bar (PIP_CONTROLS_RESERVE, the bar's 64px), and on release it settles in the nearest corner, always inside.
+ */
+export type Box = { left: number; top: number; width: number; height: number }
+export const PIP_INSET = 12
+export const PIP_CONTROLS_RESERVE = 64
+const clampTo = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
+/** Whether the window can be moved now: always with the switch off (as before); with it, only while playing. */
+export function pipMovable(identity: boolean, playing: boolean): boolean {
+  return !identity || playing
+}
+/** The drag offset held so the window stays inside the frame and clear of the timeline bar. */
+export function clampPipOffset(frame: Box, pip: Box, dx: number, dy: number, reserveBottom = PIP_CONTROLS_RESERVE, inset = PIP_INSET): { dx: number; dy: number } {
+  return {
+    dx: clampTo(dx, frame.left + inset - pip.left, frame.left + frame.width - inset - pip.width - pip.left),
+    dy: clampTo(dy, frame.top + inset - pip.top, frame.top + frame.height - reserveBottom - pip.height - pip.top),
+  }
+}
+/** The corner nearest a point of the frame (the window's centre on release). */
+export function nearestCorner(frame: Box, x: number, y: number): Corner {
+  const top = y < frame.top + frame.height / 2
+  const left = x < frame.left + frame.width / 2
+  return `${top ? 'top' : 'bottom'}-${left ? 'left' : 'right'}` as Corner
+}
+/** The corner an arrow key moves the window to (the move handle, from the keyboard, while playing). */
+export function cornerByKey(c: Corner, key: string): Corner | null {
+  const [v, h] = c.split('-') as ['top' | 'bottom', 'left' | 'right']
+  if (key === 'ArrowLeft') return `${v}-left` as Corner
+  if (key === 'ArrowRight') return `${v}-right` as Corner
+  if (key === 'ArrowUp') return `top-${h}` as Corner
+  if (key === 'ArrowDown') return `bottom-${h}` as Corner
+  return null
+}
+const toBox = (r: DOMRect): Box => ({ left: r.left, top: r.top, width: r.width, height: r.height })
+
+
+/**
+ * SP-PRODUCT-005B (approved reaction design, reaction_identity): the immersive presentation. The original fills the
+ * frame in its own shape (held between 3:4 and 16:9), the reaction floats in a picture-in-picture window with rounded
+ * corners and a thin white border, both carry translucent name labels ("Original · Mia", "Jordan"), and the one
+ * synchronized timeline (play and pause, scrubber, time, full screen) runs across the bottom of the picture on a
+ * translucent bar, with the window kept clear above it.
+ */
+const ON_MEDIA_FOCUS = 'focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
+/**
+ * SP-PRODUCT-005 UI corrections: 64% of the frame's height, but never more than the frame less the 0.75rem inset and
+ * the controls bar's 4rem (PIP_INSET + PIP_CONTROLS_RESERVE), so on a short frame (a 16:9 video at 320px) the window
+ * stays inside the video in every corner and never reaches the controls.
+ */
+export const PIP_IMMERSIVE_HEIGHT = 'h-[min(64%,calc(100%-4.75rem))]'
+const IMMERSIVE_CORNER: Record<Corner, string> = {
+  'top-left': 'left-3 top-3',
+  'top-right': 'right-3 top-3',
+  'bottom-left': 'bottom-16 left-3',
+  'bottom-right': 'bottom-16 right-3',
+}
+const IMMERSIVE_LABEL = 'truncate rounded-full bg-scrim py-1 text-caption font-semibold leading-none text-on-media backdrop-blur-sm'
+/** The centre of the picture above the immersive controls bar (2.75rem high, 0.5rem from the foot). */
+export const PLAY_ABOVE_BAR = 'top-[calc(50%-1.625rem)]'
+const IMMERSIVE_BAR = 'absolute inset-x-2 bottom-2 z-30 flex items-center gap-1 rounded-full bg-scrim px-1 text-on-media backdrop-blur-md'
+/** The original's shape for the frame, held between 3:4 and 16:9 (a missing size reads as 4:3). */
+export function immersiveAspect(width: number | null | undefined, height: number | null | undefined): number {
+  const r = width && height && width > 0 && height > 0 ? width / height : 4 / 3
+  return Math.min(16 / 9, Math.max(3 / 4, r))
+}
+const first = (name: string) => name.trim().split(/\s+/)[0] || name
+
 export type PlayerOriginal004B =
-  | { kind: 'video'; src: string | null; poster: string | null; durationMs: number }
-  | { kind: 'still'; node: ReactNode }
+  | { kind: 'video'; src: string | null; poster: string | null; durationMs: number; aspect?: number }
+  | { kind: 'still'; node: ReactNode; aspect?: number; bare?: boolean }
   | { kind: 'gone' }
 
 function play(el: HTMLMediaElement | null) {
@@ -78,11 +162,12 @@ export function ReactionPlayer({
   timeline,
   original,
   creditName,
-  reactorName = 'The reaction',
+  reactorName: reactorNameGiven,
   label,
   corner = 'bottom-right',
   autoStart = false,
   fill = false,
+  identity = false,
 }: {
   /** One per segment of the timeline, in order: the clip's link (null when it can't be played now); null while they load. */
   clips: Array<string | null> | null
@@ -100,7 +185,16 @@ export function ReactionPlayer({
   autoStart?: boolean
   /** Fill the height it is given (the full-screen preview) instead of its own frame. */
   fill?: boolean
+  /**
+   * SP-PRODUCT-005B2 (reaction_identity): both pictures labelled in the reaction colours (seafoam "Original · Grace",
+   * cobalt "Reaction · Rosa"), the swap and move controls always visible on the small window with tooltips, focus rings
+   * on the controls, and playback held together while either video waits for data. Off, the player is as before.
+   */
+  identity?: boolean
 }) {
+  const reactorName = reactorNameGiven ?? 'The reaction'
+  // In a preview (no reactor named) the reaction is the member's own.
+  const reactorChip = reactorNameGiven ?? 'Your reaction'
   const originalMs = original.kind === 'video' ? original.durationMs : null
   const noun = original.kind === 'video' ? 'video' : 'post'
   const [t, setT] = useState(0)
@@ -117,9 +211,12 @@ export function ReactionPlayer({
   useEffect(() => setPos(corner), [corner])
   const [menu, setMenu] = useState(false)
   const [said, setSaid] = useState('')
-  const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
+  const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number; frame?: Box; pip?: Box } | null>(null)
   const dragged = useRef(false)
   const frameRef = useRef<HTMLDivElement>(null)
+  const pipHitRef = useRef<HTMLDivElement>(null)
+  // 005 UI corrections: with the switch on, the window moves only while playing (locked before playback).
+  const movable = pipMovable(identity, playing)
   const moveRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const clipRefs = useRef<Array<HTMLVideoElement | null>>([])
@@ -171,6 +268,10 @@ export function ReactionPlayer({
     setT(timeline.segments[i + 1].startMs)
   }, [i, timeline])
 
+  const syncRef = useRef(syncOriginal)
+  syncRef.current = syncOriginal
+  const identityRef = useRef(identity)
+  identityRef.current = identity
   // A clip that can't be played now is shown as a line for its length, on the wall clock, so the reaction carries on.
   useEffect(() => {
     if (!playing || !clips || src || !seg) return
@@ -181,10 +282,33 @@ export function ReactionPlayer({
       if (at >= seg.startMs + seg.durationMs) {
         clearInterval(timer)
         next()
-      } else setT(at)
+      } else {
+        setT(at)
+        // 005B2: the original keeps to the reaction's clock here too (as a playing clip keeps it).
+        if (identityRef.current) syncRef.current(at, true)
+      }
     }, 200)
     return () => clearInterval(timer)
   }, [playing, clips, src, seg, next])
+
+  // 005B2: while either video waits for data the other holds, so neither runs ahead; both go on together.
+  function clipWaiting(k: number) {
+    if (!identity || k !== i || !playing) return
+    pause(origRef.current)
+  }
+  function clipPlaying(k: number) {
+    if (!identity || k !== i || !playing) return
+    syncOriginal(tRef.current, true)
+  }
+  function originalWaiting() {
+    if (!identity || !playing || original.kind !== 'video') return
+    if (originalAt(timeline, tRef.current, originalMs).playing) pause(clipRefs.current[i] ?? null)
+  }
+  function originalPlaying() {
+    if (!identity || !playing) return
+    const el = clipRefs.current[i]
+    if (el && el.paused) play(el)
+  }
 
   const menuOpenRef = useRef(false)
   menuOpenRef.current = menu
@@ -229,6 +353,47 @@ export function ReactionPlayer({
     setPos(c)
     setSaid(`Moved to the ${CORNER_NAME[c]}`)
   }
+
+  // 005 UI corrections (identity): the move handle, while playing. A deliberate drag on it moves the window, held inside
+  // the main picture and above the timeline bar; on release it settles in the nearest corner. A press without real
+  // movement opens the Move menu, and the arrow keys move it from corner to corner.
+  function onHandleDown(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (!movable) return
+    const f = frameRef.current?.getBoundingClientRect()
+    const p = pipHitRef.current?.getBoundingClientRect()
+    dragged.current = false
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    setDrag({ x: e.clientX, y: e.clientY, dx: 0, dy: 0, frame: f ? toBox(f) : undefined, pip: p ? toBox(p) : undefined })
+  }
+  function onHandleMove(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (!drag) return
+    const rawX = e.clientX - drag.x
+    const rawY = e.clientY - drag.y
+    if (Math.abs(rawX) >= 8 || Math.abs(rawY) >= 8) dragged.current = true
+    const held = drag.frame && drag.pip && drag.frame.width > 0 ? clampPipOffset(drag.frame, drag.pip, rawX, rawY) : { dx: rawX, dy: rawY }
+    setDrag({ ...drag, ...held })
+  }
+  function onHandleUp() {
+    if (!drag) return
+    setDrag(null)
+    if (!dragged.current || !drag.frame || !drag.pip || !drag.frame.width) return
+    const c = nearestCorner(drag.frame, drag.pip.left + drag.pip.width / 2 + drag.dx, drag.pip.top + drag.pip.height / 2 + drag.dy)
+    setPos(c)
+    setSaid(`Moved to the ${CORNER_NAME[c]}`)
+  }
+  function onHandleKey(e: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (!movable || menu) return
+    const c = cornerByKey(pos, e.key)
+    if (!c) return
+    e.preventDefault()
+    if (c !== pos) moveTo(c)
+  }
+  // Locked again when playback stops: no drag or menu is left open.
+  useEffect(() => {
+    if (movable) return
+    setDrag(null)
+    setMenu(false)
+  }, [movable])
 
   // Full screen: Escape closes it, the page under it doesn't scroll, and focus stays on its control.
   useEffect(() => {
@@ -276,8 +441,11 @@ export function ReactionPlayer({
   // centre Play button at every width from 360 (at 40% its top edge reached into Play at 360 px; the reaction journey
   // measures it at 360, 390, 430 and 1280).
   const MAIN = 'absolute inset-0'
-  const PIP_BOX = clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
-  const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden rounded-xl shadow-lg')
+  // 005B: a larger floating window, rounded with a thin white border, clear of the timeline bar.
+  const PIP_BOX = identity
+    ? clsx('absolute aspect-[4/5] max-w-[42%]', PIP_IMMERSIVE_HEIGHT, IMMERSIVE_CORNER[pos])
+    : clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
+  const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden shadow-lg', identity ? 'rounded-2xl border-2 border-on-media' : 'rounded-xl')
   const pipStyle = drag && dragged.current ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined
   // The original's frame at the moment the reaction begins (its poster when that is the very start): a media fragment
   // the browser seeks to when it reads the video's header, so nothing plays and nothing beyond the header is read.
@@ -285,6 +453,7 @@ export function ReactionPlayer({
   const originalSrc = original.kind === 'video' && original.src ? (startAt > 0 ? `${original.src}#t=${(startAt / 1000).toFixed(3)}` : original.src) : undefined
   // The credit sits on the side away from the small window, so the window never covers it.
   const creditRight = !swapped && pos.endsWith('left')
+  const ownRight = swapped && pos.endsWith('left')
   const originalSmall = swapped
   const reactionSmall = !swapped
   // Before playback nothing is fetched beyond posters (or a local file's first frame); a remote clip without a poster
@@ -293,6 +462,56 @@ export function ReactionPlayer({
   const swapLabel = swapped ? `Show ${creditName}'s ${noun} larger` : `Show ${reactorName}'s reaction larger`
   const smallName = swapped ? `${creditName}'s ${noun}` : `${reactorName}'s reaction`
   const onMedia = expanded
+  const aspect = identity && original.kind !== 'gone' ? (original.aspect ?? 4 / 3) : null
+  const originalFirst = first(creditName)
+  const reactorFirst = reactorNameGiven === undefined ? reactorChip : first(reactorChip)
+  const controls = (
+    <div className={identity ? IMMERSIVE_BAR : 'flex shrink-0 items-center gap-2'} data-testid={identity ? 'reaction-controls' : undefined}>
+      <button
+        type="button"
+        onClick={() => (!started || ended ? start() : setPlaying((p) => !p))}
+        className={clsx(
+          'grid size-11 shrink-0 place-items-center rounded-full',
+          identity ? clsx('text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS) : onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary',
+        )}
+        aria-label={playing ? 'Pause reaction' : started && !ended ? 'Resume reaction' : 'Play reaction'}
+        title={identity ? (playing ? 'Pause' : 'Play') : undefined}
+        data-testid="reaction-toggle"
+      >
+        {playing ? <Pause className={clsx('size-5', identity && 'fill-current')} aria-hidden="true" /> : <Play className={clsx('size-5', identity && 'fill-current')} aria-hidden="true" />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(1, timeline.totalMs)}
+        step={1000}
+        value={Math.min(t, timeline.totalMs)}
+        onChange={(e) => scrub(Number(e.currentTarget.value))}
+        aria-label="Reaction timeline"
+        aria-valuetext={`${spokenTime(t)} of ${totalLabel}`}
+        className={clsx('h-11 min-w-0 flex-1', identity ? clsx('accent-on-media', ON_MEDIA_FOCUS) : 'accent-accent')}
+        data-testid="reaction-scrubber"
+      />
+      <span className={clsx('shrink-0 text-caption tabular-nums', identity || onMedia ? 'text-on-media' : 'text-text-secondary', identity && 'px-1')} aria-hidden="true">
+        {clock(t)} / {clock(timeline.totalMs)}
+      </span>
+      <button
+        ref={expandRef}
+        type="button"
+        onClick={() => setExpanded((x) => !x)}
+        className={clsx(
+          'grid size-11 shrink-0 place-items-center rounded-full',
+          identity ? clsx('text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS) : onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary',
+        )}
+        aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+        title={identity ? (expanded ? 'Exit full screen' : 'Full screen') : undefined}
+        aria-pressed={expanded}
+        data-testid="reaction-expand"
+      >
+        {expanded ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
+      </button>
+    </div>
+  )
   return (
     <section
       className={clsx(
@@ -315,14 +534,15 @@ export function ReactionPlayer({
       <div
         className={clsx(
           'relative w-full overflow-hidden rounded-media bg-surface-media',
-          expanded || fill ? 'min-h-[180px] flex-1' : clsx('aspect-[3/4]', FRAME_MAX_H),
+          expanded || fill ? 'min-h-[180px] flex-1' : aspect !== null ? REACTION_MEDIA_FRAME : clsx('aspect-[3/4]', FRAME_MAX_H),
         )}
+        style={aspect !== null && !expanded && !fill ? reactionMediaStyle(aspect) : undefined}
         ref={frameRef}
         data-testid="reaction-frame"
       >
         {/* The original: the main picture by default, credited wherever it is. */}
         <div
-          className={clsx(originalSmall ? clsx(PIP, 'ring-2 ring-sp-secondary') : MAIN, 'bg-surface-media')}
+          className={clsx(originalSmall ? clsx(PIP, !identity && 'ring-2 ring-sp-secondary') : MAIN, 'bg-surface-media')}
           style={originalSmall ? pipStyle : undefined}
           data-testid="reaction-original"
           data-position={originalSmall ? 'small' : 'main'}
@@ -337,31 +557,47 @@ export function ReactionPlayer({
               muted={!started}
               preload={startAt > 0 && !started ? 'metadata' : preload(original.poster)}
               aria-label={`Original by ${creditName}`}
+              onWaiting={originalWaiting}
+              onPlaying={originalPlaying}
               className="absolute inset-0 h-full w-full object-contain"
               data-start-ms={startAt}
               data-testid="reaction-original-video"
             />
           ) : original.kind === 'still' ? (
-            <div className="absolute inset-0 overflow-hidden bg-surface-card p-4 text-body text-text-primary">{original.node}</div>
+            <div className={clsx('absolute inset-0 overflow-hidden', original.bare ? 'bg-surface-media' : 'bg-surface-card p-4 text-body text-text-primary')}>{original.node}</div>
           ) : (
             <p className="absolute inset-0 grid place-items-center bg-surface-card p-3 text-center text-meta text-text-secondary" data-testid="reaction-original-gone">
               The original is no longer available
             </p>
           )}
-          <p
-            className={clsx(
-              'absolute top-2 truncate rounded-full bg-scrim px-2.5 py-0.5 font-semibold text-on-media',
-              originalSmall ? 'left-2 max-w-[calc(100%-1rem)] text-caption' : clsx('max-w-[calc(56%-1.5rem)] text-caption', creditRight ? 'right-2' : 'left-2'),
-            )}
-            data-testid="reaction-original-credit"
-            data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
-          >
-            Original · {creditName}
-          </p>
+          {identity ? (
+            <p
+              className={clsx(
+                'absolute',
+                IMMERSIVE_LABEL,
+                originalSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', creditRight ? 'right-3' : 'left-3'),
+              )}
+              data-testid="reaction-original-credit"
+              data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
+            >
+              {originalSmall ? originalFirst : `Original · ${originalFirst}`}
+            </p>
+          ) : (
+            <p
+              className={clsx(
+                'absolute top-2 truncate rounded-full bg-scrim px-2.5 py-0.5 font-semibold text-on-media',
+                originalSmall ? 'left-2 max-w-[calc(100%-1rem)] text-caption' : clsx('max-w-[calc(56%-1.5rem)] text-caption', creditRight ? 'right-2' : 'left-2'),
+              )}
+              data-testid="reaction-original-credit"
+              data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
+            >
+              Original · {creditName}
+            </p>
+          )}
         </div>
         {/* The reaction: the small window by default. */}
         <div
-          className={clsx(reactionSmall ? clsx(PIP, 'ring-2 ring-on-media/90') : MAIN, 'bg-surface-media')}
+          className={clsx(reactionSmall ? clsx(PIP, !identity && 'ring-2 ring-on-media/90') : MAIN, 'bg-surface-media')}
           style={reactionSmall ? pipStyle : undefined}
           data-testid="reaction-own"
           data-position={reactionSmall ? 'small' : 'main'}
@@ -382,6 +618,8 @@ export function ReactionPlayer({
                   playsInline
                   preload={k === 0 ? preload(clipPosters[0]) : started ? 'auto' : 'none'}
                   onTimeUpdate={(e) => onTime(k, e.currentTarget)}
+                  onWaiting={() => clipWaiting(k)}
+                  onPlaying={() => clipPlaying(k)}
                   onEnded={() => k === i && next()}
                   className={clsx('absolute inset-0 h-full w-full object-contain', k !== i && 'invisible')}
                   data-testid="reaction-clip"
@@ -396,9 +634,32 @@ export function ReactionPlayer({
               ),
             )
           )}
+          {identity && (
+            <p
+              className={clsx(
+                'absolute',
+                IMMERSIVE_LABEL,
+                reactionSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', ownRight ? 'right-3' : 'left-3'),
+              )}
+              aria-hidden="true"
+              data-testid="reaction-own-credit"
+              data-side={reactionSmall ? 'small' : ownRight ? 'right' : 'left'}
+            >
+              {reactionSmall || reactorNameGiven === undefined ? reactorFirst : `Reaction · ${reactorFirst}`}
+            </p>
+          )}
         </div>
-        {/* A tap on the small window swaps the two (it plays on, in step); a drag moves it to another corner. */}
-        <div className={clsx(PIP_BOX, 'group z-20')} style={pipStyle} data-testid="reaction-pip-hit">
+        {/* A tap on the small window swaps the two (it plays on, in step); a drag moves it to another corner. With the
+            switch on (005 UI corrections) the window itself never drags: a touch on it scrolls the feed (pan-y), and it
+            moves only by its handle while playing. */}
+        <div
+          ref={pipHitRef}
+          className={clsx(PIP_BOX, 'group z-20')}
+          style={pipStyle}
+          data-testid="reaction-pip-hit"
+          data-locked={identity && !movable ? '' : undefined}
+          data-dragging={drag && dragged.current ? '' : undefined}
+        >
           <button
             type="button"
             onClick={() => {
@@ -408,30 +669,72 @@ export function ReactionPlayer({
               }
               setSwapped((s) => !s)
             }}
-            onPointerDown={onDragStart}
-            onPointerMove={onDragMove}
-            onPointerUp={onDragEnd}
-            onPointerCancel={() => setDrag(null)}
-            className="absolute inset-0 touch-none rounded-xl bg-transparent focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            onPointerDown={identity ? undefined : onDragStart}
+            onPointerMove={identity ? undefined : onDragMove}
+            onPointerUp={identity ? undefined : onDragEnd}
+            onPointerCancel={identity ? undefined : () => setDrag(null)}
+            className={clsx(
+              'absolute inset-0 bg-transparent focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              identity ? 'touch-pan-y rounded-2xl' : 'touch-none rounded-xl',
+            )}
             aria-label={swapLabel}
+            title={identity ? swapLabel : undefined}
             data-testid="reaction-swap"
           />
-          {/* Move, for the keyboard and screen readers (and a mouse): shown when the small window has focus or a pointer. */}
+          {/* 005B2: a visible swap mark, so a tap on the small window is discoverable (the button above names it). */}
+          {identity && (
+            <span
+              className="pointer-events-none absolute left-2 top-2 grid size-7 place-items-center rounded-full bg-scrim text-on-media backdrop-blur-sm"
+              aria-hidden="true"
+              data-testid="reaction-swap-mark"
+            >
+              <ArrowLeftRight className="size-3.5" />
+            </span>
+          )}
+          {/* Move, for the keyboard and screen readers (and a mouse): shown when the small window has focus or a pointer.
+              With the switch on it is the move handle, shown only while playing (the window is locked before playback). */}
+          {(!identity || movable) && (
           <button
             ref={moveRef}
             type="button"
-            onClick={() => setMenu((m) => !m)}
+            onClick={() => {
+              if (identity && dragged.current) {
+                dragged.current = false
+                return
+              }
+              setMenu((m) => !m)
+            }}
+            onPointerDown={identity ? onHandleDown : undefined}
+            onPointerMove={identity ? onHandleMove : undefined}
+            onPointerUp={identity ? onHandleUp : undefined}
+            onPointerCancel={identity ? () => setDrag(null) : undefined}
+            onKeyDown={identity ? onHandleKey : undefined}
             aria-haspopup="menu"
             aria-expanded={menu}
-            className={clsx(
-              'absolute right-0 top-0 grid size-11 place-items-center rounded-full bg-scrim text-on-media transition-opacity motion-reduce:transition-none focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
-              menu ? 'opacity-100' : 'opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100',
-            )}
+            aria-keyshortcuts={identity ? 'ArrowUp ArrowDown ArrowLeft ArrowRight' : undefined}
+            className={
+              identity
+                ? 'absolute right-0 top-0 grid size-11 cursor-grab touch-none place-items-center rounded-full text-on-media active:cursor-grabbing focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
+                : clsx(
+                    'absolute right-0 top-0 grid size-11 place-items-center rounded-full bg-scrim text-on-media transition-opacity motion-reduce:transition-none focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+                    menu ? 'opacity-100' : 'opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100',
+                  )
+            }
             aria-label={`Move ${smallName}`}
+            title={identity ? `Move ${smallName}` : undefined}
             data-testid="reaction-move"
+            data-visible={identity ? '' : undefined}
           >
-            <Move className="size-4" aria-hidden="true" />
+            {/* 005B2: always shown, a 28px mark in a 44px target. */}
+            {identity ? (
+              <span className="grid size-7 place-items-center rounded-full bg-scrim" aria-hidden="true">
+                <Move className="size-3.5" />
+              </span>
+            ) : (
+              <Move className="size-4" aria-hidden="true" />
+            )}
           </button>
+          )}
         </div>
         {menu && (
           <div
@@ -464,55 +767,25 @@ export function ReactionPlayer({
           <button
             type="button"
             onClick={start}
-            className="absolute left-1/2 top-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            className={clsx(
+              'absolute left-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              // SP-PRODUCT-005 UI corrections: with the controls bar along the foot of the frame, Play is centred in the
+              // picture above it, so on a short frame (a 16:9 video at 320px) it never reaches into the bar.
+              identity ? PLAY_ABOVE_BAR : 'top-1/2',
+            )}
             aria-label={ended ? `Watch ${label} again` : `Play ${label}`}
             data-testid={ended ? 'reaction-replay' : 'reaction-play'}
           >
             {ended ? <RotateCcw className="size-7" aria-hidden="true" /> : <Play className="ml-1 size-8" aria-hidden="true" />}
           </button>
         )}
+        {identity && controls}
       </div>
       <p className="sr-only" aria-live="polite" data-testid="reaction-announce">
         {said}
       </p>
-      {/* One control for both: play and pause, one timeline, and full screen. */}
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={() => (!started || ended ? start() : setPlaying((p) => !p))}
-          className={clsx('grid size-11 shrink-0 place-items-center rounded-full', onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary')}
-          aria-label={playing ? 'Pause reaction' : started && !ended ? 'Resume reaction' : 'Play reaction'}
-          data-testid="reaction-toggle"
-        >
-          {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(1, timeline.totalMs)}
-          step={1000}
-          value={Math.min(t, timeline.totalMs)}
-          onChange={(e) => scrub(Number(e.currentTarget.value))}
-          aria-label="Reaction timeline"
-          aria-valuetext={`${spokenTime(t)} of ${totalLabel}`}
-          className="h-11 min-w-0 flex-1 accent-accent"
-          data-testid="reaction-scrubber"
-        />
-        <span className={clsx('shrink-0 text-caption tabular-nums', onMedia ? 'text-on-media' : 'text-text-secondary')} aria-hidden="true">
-          {clock(t)} / {clock(timeline.totalMs)}
-        </span>
-        <button
-          ref={expandRef}
-          type="button"
-          onClick={() => setExpanded((x) => !x)}
-          className={clsx('grid size-11 shrink-0 place-items-center rounded-full', onMedia ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary')}
-          aria-label={expanded ? 'Exit full screen' : 'Full screen'}
-          aria-pressed={expanded}
-          data-testid="reaction-expand"
-        >
-          {expanded ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
-        </button>
-      </div>
+      {/* One control for both: play and pause, one timeline, and full screen (on the picture itself with 005B). */}
+      {!identity && controls}
     </section>
   )
 }
@@ -530,12 +803,15 @@ export function RecordedReaction({
   pieces,
   creditName,
   reactorName,
+  identity = false,
 }: {
   takeId: string
   original: ReactionOriginal | null
   pieces: TakePiece[]
   creditName: string
   reactorName: string
+  /** SP-PRODUCT-005B2 (reaction_identity), passed to the player. */
+  identity?: boolean
 }) {
   const api = useAppApi()
   const [clips, setClips] = useState<Record<string, VideoLinks> | null>(null)
@@ -556,11 +832,16 @@ export function RecordedReaction({
   }, [api, takeId])
   const noun = original?.media?.kind === 'video' ? 'video' : original?.media?.kind === 'photo' ? 'photo' : 'post'
   const label = `${reactorName}'s reaction to ${creditName}'s ${noun}`
+  const media = original?.media
+  // 005B (reaction_identity): the frame takes the original's shape, and a photo original is shown as the picture.
+  const aspect = identity && media && (media.kind === 'video' || media.kind === 'photo') ? immersiveAspect(media.width, media.height) : undefined
   const playerOriginal: PlayerOriginal004B = !original
     ? { kind: 'gone' }
     : isVideo
-      ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: originalMs ?? 0 }
-      : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p> }
+      ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: originalMs ?? 0, aspect }
+      : identity && media?.kind === 'photo'
+        ? { kind: 'still', node: <PhotoThumb post={{ id: original.id, media } as Post} />, aspect, bare: true }
+        : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p>, aspect }
   const linksFor = (s: Timeline['segments'][number]) => clips?.[`${takeId}:${pieces[s.index].position}`] ?? null
   return (
     <div className="grid gap-1" data-testid="recorded-reaction">
@@ -572,6 +853,7 @@ export function RecordedReaction({
         creditName={creditName}
         reactorName={reactorName}
         label={label}
+        identity={identity}
       />
       {original && (
         <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">
@@ -597,6 +879,7 @@ export function WrittenReactionPlayer({
   creditName,
   label,
   autoStart = false,
+  identity = false,
 }: {
   original: PlayerOriginal004B
   text: string
@@ -606,8 +889,30 @@ export function WrittenReactionPlayer({
   creditName: string
   label: string
   autoStart?: boolean
+  /**
+   * SP-PRODUCT-005B2 (reaction_identity): the original's label in seafoam and the reaction author's in cobalt (as in
+   * the recorded player), focus rings and tooltips on the controls, and full screen, as every reaction player has.
+   */
+  identity?: boolean
 }) {
   const ref = useRef<HTMLVideoElement>(null)
+  const expandRef = useRef<HTMLButtonElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  // Full screen: Escape closes it, the page under it doesn't scroll, and focus stays on its control.
+  useEffect(() => {
+    if (!expanded) return
+    const before = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', onKey)
+    expandRef.current?.focus()
+    return () => {
+      document.body.style.overflow = before
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [expanded])
   const durationMs = original.kind === 'video' ? original.durationMs : 0
   // Within the original (when it is known; a gone original keeps the stored moment for its line).
   const at = durationMs > 0 ? Math.min(Math.max(0, atMs), durationMs) : Math.max(0, atMs)
@@ -638,6 +943,65 @@ export function WrittenReactionPlayer({
     seek(ref.current, ms)
   }
 
+  const writtenControls = (
+      <div className={identity ? IMMERSIVE_BAR : 'flex items-center gap-2'} data-testid={identity ? 'reaction-controls' : undefined}>
+        {started && !ended && (
+          <button
+            type="button"
+            onClick={() => setPlaying((p) => !p)}
+            className={clsx(
+              'grid size-11 shrink-0 place-items-center rounded-full',
+              identity ? clsx('text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS) : expanded ? 'bg-on-media/15 text-on-media' : 'bg-surface-inset text-text-primary',
+            )}
+            aria-label={playing ? 'Pause reaction' : 'Resume reaction'}
+            title={identity ? (playing ? 'Pause' : 'Play') : undefined}
+            data-testid="reaction-toggle"
+          >
+            {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
+          </button>
+        )}
+        <div className="relative min-w-0 flex-1">
+          {/* Where the words are, on the timeline. */}
+          {durationMs > 0 && (
+            <span
+              className={clsx('pointer-events-none absolute top-0.5 h-2 w-1 -translate-x-1/2 rounded-full', identity ? 'bg-mint' : 'bg-sp-secondary')}
+              style={{ left: `${(at / durationMs) * 100}%` }}
+              aria-hidden="true"
+              data-testid="written-reaction-mark"
+            />
+          )}
+          <input
+            type="range"
+            min={0}
+            max={Math.max(1, durationMs)}
+            step={1000}
+            value={Math.min(t, durationMs)}
+            onChange={(e) => scrub(Number(e.currentTarget.value))}
+            aria-label="Reaction timeline"
+            aria-valuetext={`${spokenTime(t)} of ${spokenTime(durationMs)}, ${reactorName}'s words at ${spokenTime(at)}`}
+            className={clsx('h-11 w-full', identity ? clsx('accent-on-media', ON_MEDIA_FOCUS) : 'accent-accent')}
+            data-testid="reaction-scrubber"
+          />
+        </div>
+        <span className={clsx('shrink-0 text-caption tabular-nums', identity || expanded ? 'text-on-media' : 'text-text-secondary', identity && 'px-1')} aria-hidden="true">
+          {clock(t)} / {clock(durationMs)}
+        </span>
+        {identity && (
+          <button
+            ref={expandRef}
+            type="button"
+            onClick={() => setExpanded((x) => !x)}
+            className={clsx('grid size-11 shrink-0 place-items-center rounded-full text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS)}
+            aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+            aria-pressed={expanded}
+            title={expanded ? 'Exit full screen' : 'Full screen'}
+            data-testid="reaction-expand"
+          >
+            {expanded ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+  )
   if (original.kind !== 'video')
     return (
       <section className="grid gap-2 rounded-media bg-surface-inset p-3" aria-label={label} data-testid="written-reaction-player" data-state="gone">
@@ -651,13 +1015,28 @@ export function WrittenReactionPlayer({
     )
   return (
     <section
-      className="grid gap-2"
+      className={
+        expanded
+          ? 'fixed inset-0 z-[70] flex flex-col gap-2 bg-surface-media px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[calc(env(safe-area-inset-top)+12px)]'
+          : 'grid gap-2'
+      }
       aria-label={label}
+      role={expanded ? 'dialog' : undefined}
+      aria-modal={expanded ? true : undefined}
       data-testid="written-reaction-player"
       data-state={ended ? 'ended' : playing ? 'playing' : started ? 'paused' : 'ready'}
       data-at-ms={at}
+      data-expanded={expanded ? '' : undefined}
     >
-      <div className={clsx('relative aspect-[9/16] w-full overflow-hidden rounded-media bg-surface-media ring-2 ring-inset ring-sp-secondary', FRAME_MAX_H)} data-testid="written-reaction-frame">
+      <div
+        className={clsx(
+          'relative w-full overflow-hidden rounded-media bg-surface-media',
+          !identity && 'ring-2 ring-inset ring-sp-secondary',
+          expanded ? 'min-h-[180px] flex-1' : identity && original.aspect ? REACTION_MEDIA_FRAME : clsx('aspect-[9/16]', FRAME_MAX_H),
+        )}
+        style={identity && original.aspect && !expanded ? reactionMediaStyle(original.aspect) : undefined}
+        data-testid="written-reaction-frame"
+      >
         <video
           ref={ref}
           src={src ?? undefined}
@@ -674,12 +1053,26 @@ export function WrittenReactionPlayer({
           className="absolute inset-0 h-full w-full object-contain"
           data-testid="written-reaction-original"
         />
-        <p className="absolute left-2 top-2 max-w-[70%] truncate rounded-full bg-scrim px-2.5 py-0.5 text-caption font-semibold text-on-media">Original · {creditName}</p>
+        <p
+          className={clsx('absolute max-w-[70%]', identity ? clsx('left-3 top-3 px-2.5', IMMERSIVE_LABEL) : 'left-2 top-2 truncate rounded-full bg-scrim px-2.5 py-0.5 text-caption font-semibold text-on-media')}
+          data-testid="written-reaction-credit"
+        >
+          Original · {identity ? first(creditName) : creditName}
+        </p>
         {showing && (
-          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-surface-media/85 p-3 text-on-media" data-testid="written-reaction-words">
-            <p className="text-caption font-semibold text-sp-secondary">
-              {reactorName} at {clock(at)}
-            </p>
+          <div className={clsx('absolute inset-x-3 rounded-xl bg-surface-media/85 p-3 text-on-media', identity ? 'bottom-16 backdrop-blur-sm' : 'bottom-3')} data-testid="written-reaction-words">
+            {identity ? (
+              <p className="flex min-w-0 items-center gap-1.5 text-caption font-semibold text-on-media-secondary">
+                <span className="truncate rounded-full bg-accent-fill px-2 py-px text-on-accent" data-testid="written-reaction-author">
+                  {reactorName}
+                </span>
+                <span className="shrink-0 tabular-nums">at {clock(at)}</span>
+              </p>
+            ) : (
+              <p className="text-caption font-semibold text-sp-secondary">
+                {reactorName} at {clock(at)}
+              </p>
+            )}
             <p className="whitespace-pre-wrap break-words text-body font-semibold">{text}</p>
           </div>
         )}
@@ -687,57 +1080,25 @@ export function WrittenReactionPlayer({
           <button
             type="button"
             onClick={start}
-            className="absolute left-1/2 top-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media"
+            className={clsx(
+              'absolute left-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
+              // SP-PRODUCT-005 UI corrections: with the controls bar along the foot of the frame, Play is centred in the
+              // picture above it, so on a short frame (a 16:9 video at 320px) it never reaches into the bar.
+              identity ? PLAY_ABOVE_BAR : 'top-1/2',
+            )}
             aria-label={ended ? `Watch ${label} again` : `Play ${label}`}
             data-testid={ended ? 'reaction-replay' : 'reaction-play'}
           >
             {ended ? <RotateCcw className="size-7" aria-hidden="true" /> : <Play className="ml-1 size-8" aria-hidden="true" />}
           </button>
         )}
+        {identity && writtenControls}
       </div>
       {/* Said once as the words appear. */}
       <p className="sr-only" aria-live="polite" data-testid="written-reaction-announce">
         {showing ? `${reactorName} at ${spokenTime(at)}: ${text}` : ''}
       </p>
-      <div className="flex items-center gap-2">
-        {started && !ended && (
-          <button
-            type="button"
-            onClick={() => setPlaying((p) => !p)}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-inset text-text-primary"
-            aria-label={playing ? 'Pause reaction' : 'Resume reaction'}
-            data-testid="reaction-toggle"
-          >
-            {playing ? <Pause className="size-5" aria-hidden="true" /> : <Play className="size-5" aria-hidden="true" />}
-          </button>
-        )}
-        <div className="relative min-w-0 flex-1">
-          {/* Where the words are, on the timeline. */}
-          {durationMs > 0 && (
-            <span
-              className="pointer-events-none absolute top-0.5 h-2 w-1 -translate-x-1/2 rounded-full bg-sp-secondary"
-              style={{ left: `${(at / durationMs) * 100}%` }}
-              aria-hidden="true"
-              data-testid="written-reaction-mark"
-            />
-          )}
-          <input
-            type="range"
-            min={0}
-            max={Math.max(1, durationMs)}
-            step={1000}
-            value={Math.min(t, durationMs)}
-            onChange={(e) => scrub(Number(e.currentTarget.value))}
-            aria-label="Reaction timeline"
-            aria-valuetext={`${spokenTime(t)} of ${spokenTime(durationMs)}, ${reactorName}'s words at ${spokenTime(at)}`}
-            className="h-11 w-full accent-accent"
-            data-testid="reaction-scrubber"
-          />
-        </div>
-        <span className="shrink-0 text-caption tabular-nums text-text-secondary" aria-hidden="true">
-          {clock(t)} / {clock(durationMs)}
-        </span>
-      </div>
+      {!identity && writtenControls}
     </section>
   )
 }
@@ -753,21 +1114,26 @@ export function WrittenReaction({
   atMs,
   creditName,
   reactorName,
+  identity = false,
 }: {
   original: ReactionOriginal | null
   text: string
   atMs: number
   creditName: string
   reactorName: string
+  /** SP-PRODUCT-005B2 (reaction_identity), passed to the player. */
+  identity?: boolean
 }) {
   const isVideo = original?.media?.kind === 'video'
   const links = useVideoLinks(isVideo ? original!.id : null)
   const label = `${reactorName}'s reaction to ${creditName}'s video`
   const playerOriginal: PlayerOriginal004B =
-    original?.media?.kind === 'video' ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs } : { kind: 'gone' }
+    original?.media?.kind === 'video'
+      ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs, aspect: identity ? immersiveAspect(original.media.width, original.media.height) : undefined }
+      : { kind: 'gone' }
   return (
     <div className="grid gap-1" data-testid="written-reaction">
-      <WrittenReactionPlayer original={playerOriginal} text={text} atMs={atMs} reactorName={reactorName} creditName={creditName} label={label} />
+      <WrittenReactionPlayer original={playerOriginal} text={text} atMs={atMs} reactorName={reactorName} creditName={creditName} label={label} identity={identity} />
       {original && (
         <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">
           Watch {creditName}&apos;s original

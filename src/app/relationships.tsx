@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { CliqueFirstUseTip } from './guideV2'
 import { Link } from 'react-router-dom'
 import { BellOff, HandHeart, ShieldCheck, Sparkles, Users } from 'lucide-react'
 import { Card, EmptyState, Modal, PageHeader, buttonClass } from '../components/ui'
@@ -80,6 +81,8 @@ export function CliquePage() {
       <p aria-live="polite" data-testid="clique-status" className="sr-only">
         {status}
       </p>
+      {/* SP-PRODUCT-005E (guide_v2): what a Clique earns, once. */}
+      <CliqueFirstUseTip />
       {rows === undefined && error === null && <p className="text-sm text-ink-600">Loading your Clique…</p>}
       {error !== null && <ErrorNote error={error} />}
       {rows && (

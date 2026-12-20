@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { forgetRegistrationCode, storedRegistrationCode } from './registration'
 import { isMissingFunction } from './missingFunction'
+import { parseApplicationAnswers, parseRecruitment, parseWaves, type WaitlistApplicationAnswers, type WaitlistRecruitment } from './waitlistRecruitment'
+import { toFounderIntelligence, type FounderIntelligence, type IntelligencePeriod } from './founderIntelligenceModel'
+import { toFounderGlance, type FounderGlance } from './founderGlanceModel'
+export type { FounderIntelligence, IntelligencePeriod }
 // Re-exported where the member app's modules import it from; src/app/missingFunction.ts is small enough for public pages.
 export { isMissingFunction }
 import { createLoyaltyApi, type LoyaltyAward, type LoyaltySummary, type PointsActivityEntry, type PointsBalance } from './api/loyalty'
@@ -1173,6 +1177,40 @@ export type Features = {
    * Autoplay never counts: only playback after the member engages opens a session (src/app/videoAutoplay.ts).
    */
   videoAutoplay?: boolean
+  /** SP-PRODUCT-005 (reaction_identity, 20270129000000): the Splitpost reaction icon and "X reacted to Y" identity. */
+  reactionIdentity?: boolean
+  /** SP-PRODUCT-005 (profile_reactions, 20270129000000): a profile's Posts and Reactions tabs list originals and reactions separately. */
+  profileReactions?: boolean
+  /** SP-PRODUCT-005 (activity_feed, 20270129000000): one chronological Activity feed with unread items and Mark all as read. */
+  activityFeed?: boolean
+  /**
+   * SP-PRODUCT-005I (live_points, 20270129200000; created off, absent means off): the approved Connection Points rules
+   * (progression, creator-side allocation, 50/50 reaction attribution). Off: today's live rules. The guide explains whichever is active.
+   * Until it is on, creators and reaction authors earn nothing, so nothing in the app may imply a 50/50 split.
+   */
+  livePoints?: boolean
+  /** SP-PRODUCT-005C (reaction_permanence, 20270129200000): reactions survive a voluntary deletion of the original. */
+  reactionPermanence?: boolean
+  /**
+   * SP-PRODUCT-005D (split_journey, 20270129200000; absent means off): the redesigned My Split journey (src/app/splitJourney.tsx):
+   * the progress ring, the level journey, personalised next actions, points by source, milestones and the Champions
+   * preview. Off: My Split exactly as today.
+   */
+  splitJourney?: boolean
+  /**
+   * SP-PRODUCT-005D (champions_periods, 20270129200000; absent means off): the Champions board's Weekly, Monthly, All-time and My
+   * Clique views with position movement and rising members (app_champions_period). Off: the board exactly as today.
+   */
+  championsPeriods?: boolean
+  /**
+   * SP-PRODUCT-005E (guide_v2, 20270129200000; created off, absent means off): one short interactive tour, the replayable
+   * Splitpost guide, once-only first-use tips, personalized earning suggestions and milestone celebrations (src/app/guideV2.tsx).
+   */
+  guideV2?: boolean
+  /** SP-PRODUCT-005H (founder_intelligence, 20270129200000): the founder dashboard. */
+  founderIntelligence?: boolean
+  /** SP-PRODUCT-005 B3.5 (sequenced_mentions, 20270129800000): @mentions in the lines of text of sequenced reactions. */
+  sequencedMentions?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1218,11 +1256,32 @@ export type ActivityItem = {
   isNew: boolean
 }
 export type ActivityPage = { seenAt: string | null; items: ActivityItem[] }
+/** SP-PRODUCT-005 (activity_feed): one item of the unified Activity feed (app_activity_feed). */
+export type ActivityFeedItem = Omit<ActivityItem, 'isNew'> & {
+  /** Stable key, used to mark this item read. */
+  key: string
+  /** Not opened, and after the member's last Mark all as read. */
+  unread: boolean
+  /** The post's media (as on posts), for a thumbnail; null when there is no post or no media. */
+  media: PostMedia | null
+}
+export type ActivityFeedPage = { readThrough: string | null; items: ActivityFeedItem[] }
+/** SP-PRODUCT-005 (profile_reactions): what a profile's tabs can count (app_member_post_counts). */
+export type MemberPostCounts = { originals: number; reactions: number; reposts: number }
 /** SP-PRODUCT-004 v1.1 B1: a member offered while writing @ (app_mention_suggestions). */
 export type MentionSuggestion = { id: string; username: string; displayName: string; connected: boolean }
 
 /** The bell's counts (app_activity_summary). */
-export type ActivitySummary = { fresh: number; unreadReplies: number }
+export type ActivitySummary = {
+  fresh: number
+  unreadReplies: number
+  /**
+   * SP-PRODUCT-005D (20270129400000): every unread comment in the conversations the member follows, as Conversations
+   * shows them (the message icon's count; reading a conversation clears its part, opening Activity does not). Absent
+   * where the server does not send it (before that migration): the icon then falls back to unreadReplies.
+   */
+  conversationsUnread?: number
+}
 /** One thing the member did (app_my_activity), on the post it was on. */
 export type MyActivityKind = 'comment' | 'take' | 'repost' | 'like' | 'save'
 export type MyActivityItem = {
@@ -1252,11 +1311,30 @@ export type ReactionOriginal = {
   body: string
   createdAt: string
   media: PostMedia | null
+  /** SP-PRODUCT-005C: true when this is the original as kept by a permanent take after its creator deleted it. */
+  retained?: boolean
 }
+/**
+ * SP-PRODUCT-005C (20270129580000): the original's state, from the same source as the live engine's 50/50 attribution
+ * (app_post_reactions reaction.original_state, sent while reaction_permanence or live_points is on). Voluntary
+ * deletion (deleted_by_creator: 0 / 100), account deletion (account_deleted: 0 / 100), moderation
+ * (removed_by_moderation: the original creator's 50 withheld), a privacy request (removed_on_request: 0 / 100), and a
+ * reversed moderation removal (removal_reversed: 50 / 50, like active).
+ */
+export type ReactionOriginalState = 'active' | 'deleted_by_creator' | 'account_deleted' | 'removed_by_moderation' | 'removed_on_request' | 'removal_reversed'
+export const REACTION_ORIGINAL_STATES: readonly ReactionOriginalState[] = ['active', 'deleted_by_creator', 'account_deleted', 'removed_by_moderation', 'removed_on_request', 'removal_reversed']
+/** SP-PRODUCT-005C: a retained original whose creator deleted their account: the snapshot, with no author. */
+export type FormerOriginal = { id: string; body: string; createdAt: string; media: PostMedia | null }
 export type PostReaction = {
   state: 'available' | 'removed' | 'unavailable'
   originalCreator: MemberSummary | null
   original: ReactionOriginal | null
+  /** SP-PRODUCT-005C: present only when the server sends it (reaction_permanence or live_points on). */
+  originalState?: ReactionOriginalState
+  /** SP-PRODUCT-005C: present only while reaction_permanence is on. */
+  permanent?: boolean
+  /** SP-PRODUCT-005C: the kept original once its creator's account is deleted (original is then null). */
+  formerOriginal?: FormerOriginal
 }
 export type PostReactionInfo = {
   /** Live takes on this post by visible members. */
@@ -1265,7 +1343,11 @@ export type PostReactionInfo = {
   takeAllowed: boolean
   /** Set when this post is itself a take. */
   reaction: PostReaction | null
+  /** SP-PRODUCT-005C: a take published now may be permanent (present only while reaction_permanence is on). */
+  permanenceOffered?: boolean
 }
+/** SP-PRODUCT-005C: "Keep reactions if you delete a post" (app_reaction_persistence). */
+export type ReactionPersistence = { available: boolean; keep: boolean; noticeVersion: string }
 /** Who may add their take on a member's posts (app_reaction_setting). */
 export type ReactionSetting = 'everyone' | 'followers' | 'nobody'
 
@@ -1277,7 +1359,10 @@ export type PostTopicTag = { id: string; label: string; interest: string; intere
 
 /**
  * SP-UX-002 v1.3 S7: Community Champions (app_champions). Only display name, position and counted points for each
- * row; `me` is the caller's own position over the rows they may see, null while they are not shown.
+ * row; `me` is the caller's own position over the rows they may see, null while they are not shown. Since
+ * 20270129550000 (founder decisions, Dec 18, 2026) every other member's points arrive rounded to the nearest 10 and the
+ * member's own exact (positions from the exact points); the board is empty until the member, and each listed member,
+ * accepted a privacy notice version the founder approved for the leaderboard.
  */
 export type ChampionsPeriod = 'week' | 'month' | 'all'
 export type ChampionRow = { position: number; displayName: string; points: number }
@@ -1286,6 +1371,100 @@ export type ChampionsBoard = {
   showInChampions: boolean
   me: { position: number; points: number } | null
   rows: ChampionRow[]
+}
+
+/**
+ * SP-PRODUCT-005 005D (champions_periods): the Champions board in four views. 'clique' ranks the member among the
+ * opted-in creators in their own Clique only, never other members who share them (20270129400000; founder decision of
+ * Dec 18, 2026). Other members' points rounded to the nearest 10, the member's own exact, and the same approved privacy
+ * notice gate as app_champions (20270129550000). Founder, sample and test accounts are excluded server-side; participation stays voluntary (show_in_champions) and prize-free; never a money figure.
+ */
+export type ChampionsScope = ChampionsPeriod | 'clique'
+/**
+ * SP-PRODUCT-005D leaderboard categories (20270130100000; founder decision of Dec 18, 2026): Top Creators ranks members by
+ * the points they earn when members engage with their posts and reactions, Top Supporters by the points they earn
+ * engaging with creators in their Clique. Overall (combined) stays app_champions_period. A member can appear on both;
+ * nobody chooses a role. Referral points count on no board. Weekly, Monthly and All-time only (My Clique is Overall).
+ */
+export type ChampionsCategory = 'creators' | 'supporters'
+/** movement: places gained since the previous period (positive up, negative down); null when new or unknown. */
+export type ChampionPeriodRow = ChampionRow & { movement: number | null; rising: boolean }
+export type ChampionsPeriodBoard = {
+  scope: ChampionsScope
+  showInChampions: boolean
+  me: { position: number; points: number; movement: number | null } | null
+  rows: ChampionPeriodRow[]
+  /** Members recognised as rising this period (display name and places gained only). */
+  rising: Array<{ displayName: string; gained: number }>
+}
+
+/**
+ * SP-PRODUCT-005 005D: the member's Connection Points by source (app_my_points_by_source). side says whether a source
+ * is the member's audience activity (reading, progression, boosts), their creator side (views of their posts, the
+ * reaction attribution) or neither (referrals, recognition, earlier rules). Points only, never money.
+ */
+export type PointsSourceSide = 'audience' | 'creator' | 'other'
+export type PointsBySource = {
+  total: number
+  audience: number
+  creator: number
+  other: number
+  sources: Array<{ key: string; label: string | null; side: PointsSourceSide; points: number }>
+}
+
+/**
+ * SP-PRODUCT-005 005D: one achievement or milestone of the member (app_my_achievements; app_my_milestones already
+ * names the welcome and tour milestones of onboarding, so it is not reused). Recognition only.
+ */
+export type MyMilestone = { key: string; title: string; kind: string; achievedAt: string | null; points: number | null }
+
+/**
+ * SP-PRODUCT-005I revised (20270130000000): one relationship tier (New connection, Growing, Connected, Loyal, Deep
+ * connection by default) and the active months it starts at, and the member's relationship with each creator in their
+ * Clique (app_my_connections). Points only, never money; inForce is false while the revised engine is off (the
+ * multipliers then describe the rules to come, not today's earning).
+ */
+export type ConnectionTier = { tier: number; name: string; startMonths: number; multiplier: number }
+export type MyConnection = {
+  creatorId: string
+  username: string | null
+  displayName: string | null
+  name: string
+  tier: number
+  multiplier: number
+  activeMonths: number
+  creditedMonths: number
+  earnPerEngagement: number
+  period: { startedAt: string | null; endsAt: string | null; activeDays: number; daysNeeded: number }
+  next: { name: string; multiplier: number; monthsToNext: number } | null
+}
+export type MyConnections = {
+  inForce: boolean
+  periodBasis: string
+  periodDays: number
+  activeDayMinimum: number
+  basePoints: number
+  tiers: ConnectionTier[]
+  relationships: MyConnection[]
+}
+
+/**
+ * SP-PRODUCT-005I revised (20270130000000): the member's progress toward the provisional qualification threshold
+ * (app_my_qualification). Points are exact (thousandths). Never redeemable, no valuation.
+ */
+export type MyQualification = {
+  threshold: number
+  provisional: boolean
+  points: number
+  remaining: number
+  progress: number
+  reachedAt: string | null
+  window: { days: number; start: string | null; end: string | null; daysLeft: number; points: number; withinWindowOnly: boolean }
+  activeDays: { have: number; need: number; inDays: number }
+  accountAgeDays: number
+  checks: Record<string, boolean>
+  qualified: boolean
+  inForce: boolean
 }
 
 /** UX-44 (20261231700000): one person in a member's Followers or Following list. Pictures come from avatarLinks by id. */
@@ -1338,6 +1517,14 @@ export type SwitchFeature =
   | 'live_camera'
   /** SP-PRODUCT-004 (20270128600000): muted autoplay of videos on screen (created off). */
   | 'video_autoplay'
+  /** SP-PRODUCT-005 (20270129000000): reaction identity, profile Reactions tab, unified Activity feed (each created off). */
+  | 'reaction_identity'
+  | 'profile_reactions'
+  | 'activity_feed'
+  /** SP-PRODUCT-005H (20270129200000, read by 20270129600000): the founder intelligence dashboard (created off). */
+  | 'founder_intelligence'
+  /** SP-PRODUCT-005 B3.5 (20270129800000): @mentions in the lines of text of sequenced reactions (created off). */
+  | 'sequenced_mentions'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -1507,8 +1694,11 @@ export interface FeedbackEntry extends Omit<FeedbackItem, 'noteCount'> {
 }
 export type FeedbackFilters = { category?: FeedbackCategory; status?: FeedbackStatus; cohort?: Cohort }
 
-/** BL-009: a waitlist applicant under the founder's review (a temporary copy). */
-export interface WaitlistApplicant {
+/**
+ * BL-009: a waitlist applicant under the founder's review (a temporary copy). SP-PRODUCT-005A (20270129100000) adds
+ * the application answers (WaitlistApplicationAnswers) and the deferral.
+ */
+export interface WaitlistApplicant extends Partial<WaitlistApplicationAnswers> {
   waitlistId: string
   email: string
   joinedAt: string
@@ -1520,7 +1710,7 @@ export interface WaitlistApplicant {
   introducedByCreator: boolean | null
   source: string | null
   fromCreatorLink: boolean
-  decision: 'pending' | 'approved' | 'declined'
+  decision: 'pending' | 'approved' | 'deferred' | 'declined'
   cohort: 'creator' | 'fan' | 'tester' | null
   expiresAt: string
 }
@@ -1550,9 +1740,54 @@ export interface WaitlistOverview {
   pendingDeletions: number
   /** "Invited" outcomes the waitlist has not recorded yet (carried on the next import or send). */
   pendingOutcomes: number
+  /** SP-PRODUCT-005A recruitment aggregates; null before 20270129100000. */
+  recruitment?: WaitlistRecruitment | null
 }
 /** What an import or a send did (counts and a fixed status only). */
 export type WaitlistBridgeResult = Record<string, number | string>
+
+/** SP-PRODUCT-005A (20270129700000): one controlled invitation wave and its progress (counts; ids only while under review). */
+export interface WaitlistWave {
+  id: string
+  number: number
+  status: 'draft' | 'confirmed' | 'cancelled'
+  sizeLimit: number
+  createdAt: string
+  confirmedAt: string | null
+  cancelledAt: string | null
+  /** The members still under review (their copies are listed in the overview); counts below cover every member. */
+  memberIds: string[]
+  progress: {
+    members: number
+    creators: number
+    emerging: number
+    established: number
+    membersCohort: number
+    testers: number
+    notInvited: number
+    invited: number
+    delivered: number
+    failed: number
+    expired: number
+    accepted: number
+  }
+}
+export interface WaitlistWaveEvent {
+  number: number
+  action: 'created' | 'members_added' | 'members_removed' | 'limit_changed' | 'confirmed' | 'cancelled'
+  at: string
+  changed: number
+  members: number
+  sizeLimit: number
+}
+export interface WaitlistWaves {
+  /** The most one wave may hold (the database's hard maximum). */
+  hardMax: number
+  maySend: boolean
+  waves: WaitlistWave[]
+  history: WaitlistWaveEvent[]
+}
+export type WaitlistWaveAction = 'create' | 'add' | 'remove' | 'limit' | 'confirm' | 'cancel'
 
 /**
  * An active Splitpost-managed sample creator (SP-ACT-001 R2.2, 20270121000000):
@@ -1736,6 +1971,19 @@ export interface AppApi {
   founderShadowReport?(): Promise<ShadowReport | null>
   /** Founder: runs the shadow engine once (shadow_engine on); idempotent. */
   founderShadowRun?(): Promise<ShadowRunResult>
+  /**
+   * SP-PRODUCT-005H (founder_intelligence, 20270129600000): the founder dashboard for the last 7, 28, 90 or 365 days
+   * (app_founder_intelligence; founder only, aggregates only, never cached). 'off' while founder_intelligence is off
+   * (not_available); null on a database without the function (member Production).
+   */
+  founderIntelligence?(days: IntelligencePeriod): Promise<FounderIntelligence | 'off' | null>
+  /**
+   * SP-PRODUCT-005H dashboard glance (founder_intelligence, 20270130300000): the four verdicts and the overview figures
+   * for the last 7, 28, 90 or 365 days (app_founder_glance; founder only, aggregates only, never cached), genuine
+   * members only, with Connection Points marked simulated. 'off' while founder_intelligence is off (not_available); null on a database
+   * without the function (member Production, and Staging before 20270130300000).
+   */
+  founderGlance?(days: IntelligencePeriod): Promise<FounderGlance | 'off' | null>
   /** Mutes or unmutes another member's reposts on Home (repost_mutes); whether they are muted (null when missing). */
   muteReposts?(memberId: string): Promise<void>
   unmuteReposts?(memberId: string): Promise<void>
@@ -1765,6 +2013,15 @@ export interface AppApi {
   reactionSetting?(): Promise<ReactionSetting | null>
   setReactionSetting?(allow: ReactionSetting): Promise<void>
   /**
+   * SP-PRODUCT-005C (reaction_permanence). reactionPersistence: the creator's "Keep reactions if you delete a post"
+   * (null when missing). setReactionPersistence: on only while the switch is on (not_available when missing).
+   * acceptReactionPermanence: the author accepts for the take about to be published with this request id
+   * (not_available when missing; permanence_not_offered when the creator did not opt in).
+   */
+  reactionPersistence?(): Promise<ReactionPersistence | null>
+  setReactionPersistence?(keep: boolean): Promise<void>
+  acceptReactionPermanence?(originalId: string, requestId: string): Promise<void>
+  /**
    * SP-PRODUCT-003 v3.1 Package D (conversations). conversation: null when missing or the post can't be seen.
    * myConversations: null when missing. takeComments: by take id ({} when missing). The writes need the switch.
    */
@@ -1785,6 +2042,19 @@ export interface AppApi {
   activitySummary?(): Promise<ActivitySummary | null>
   markActivitySeen?(): Promise<void>
   myActivity?(before?: string | null, limit?: number): Promise<MyActivityItem[] | null>
+  /**
+   * SP-PRODUCT-005 (activity_feed, 20270129000000): the unified Activity feed, marking items read, and Mark all as
+   * read. activityFeed answers null when the database doesn't have it; the marks do nothing then.
+   */
+  activityFeed?(before?: string | null, limit?: number): Promise<ActivityFeedPage | null>
+  markActivityRead?(keys: string[]): Promise<void>
+  markAllActivityRead?(): Promise<void>
+  /**
+   * SP-PRODUCT-005 (profile_reactions, 20270129000000): a member's originals or reactions only (so the tabs never
+   * repeat a post), and what the tabs can count. Null when the database doesn't have them.
+   */
+  memberPostsOfKind?(memberId: string, kind: 'originals' | 'reactions', before?: PostCursor): Promise<Post[] | null>
+  memberPostCounts?(memberId: string): Promise<MemberPostCounts | null>
   /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
   myPilotSplit?(): Promise<PilotSplit | null>
   /**
@@ -2045,10 +2315,16 @@ export interface AppApi {
   founderRevokeInvitationLink(code: string): Promise<void>
   /** Waitlist review and invitations (BL-009, 20261224000000 and the waitlist-bridge function). */
   founderWaitlist(): Promise<WaitlistOverview | null>
-  founderWaitlistDecide(ids: string[], decision: 'approved' | 'declined' | 'pending', cohort?: 'creator' | 'fan' | 'tester'): Promise<number>
+  founderWaitlistDecide(ids: string[], decision: 'approved' | 'deferred' | 'declined' | 'pending', cohort?: 'creator' | 'fan' | 'tester'): Promise<number>
+  /** SP-PRODUCT-005A: reads the answers of review copies without them and the waitlist-wide counts (waitlist-bridge/recruitment). */
+  founderWaitlistRecruitment(): Promise<WaitlistBridgeResult>
   founderWaitlistForget(waitlistId: string): Promise<void>
   founderWaitlistImport(): Promise<WaitlistBridgeResult>
   founderWaitlistSend(): Promise<WaitlistBridgeResult>
+  /** SP-PRODUCT-005A invitation waves; null before 20270129700000 (the panel then keeps its single send). */
+  founderWaitlistWaves(): Promise<WaitlistWaves | null>
+  /** A founder action on a wave: create (value: size limit), add or remove (ids), limit (value), confirm (value: the count seen), cancel. */
+  founderWaitlistWave(action: WaitlistWaveAction, waveId: string | null, ids?: string[] | null, value?: number | null): Promise<WaitlistBridgeResult>
   /** A deletion request received by email: removed here and on the waitlist. */
   founderWaitlistForgetEmail(email: string): Promise<WaitlistBridgeResult>
   /** A replacement for an invitation that expired, failed or bounced (after a fresh waitlist check). */
@@ -2088,6 +2364,68 @@ export interface AppApi {
   champions?(period: ChampionsPeriod): Promise<ChampionsBoard | null>
   /** SP-UX-002 v1.3 S7: the member's own choice to appear in Community Champions (app_champions_set_show). */
   setShowInChampions?(show: boolean): Promise<boolean>
+  /**
+   * SP-PRODUCT-005 005D (champions_periods): one view of the Champions board with movement and rising members
+   * (app_champions_period, migration 20270129400000_sp005_split_journey.sql), read fresh on every call. Expected JSON:
+   *   { "scope": "week" | "month" | "all" | "clique", "show_in_champions": boolean,
+   *     "me": { "position": int, "points": number, "movement": int | null } | null,
+   *     "rows": [{ "position": int, "display_name": text, "points": number, "movement": int | null, "rising": boolean }],
+   *     "rising": [{ "display_name": text, "gained": int }] }
+   * movement = previous position minus current position (positive moved up). Founder, sample and test accounts are
+   * excluded server-side, opt-outs and blocks applied on every read. null where the function is missing (the board
+   * then falls back to app_champions) or while champions_periods is off (not_available).
+   */
+  championsPeriod?(scope: ChampionsScope): Promise<ChampionsPeriodBoard | null>
+  /**
+   * SP-PRODUCT-005D leaderboard categories: Top Creators or Top Supporters for one period (app_champions_category,
+   * migration 20270130100000_sp005_leaderboard_categories.sql), read fresh on every call, in exactly the shape of
+   * app_champions_period (other members' points rounded to the nearest 10, the member's own exact; the same approved
+   * privacy notice gate, opt-in, exclusions and blocks; Top Creators empty below 5 other visible members). null where
+   * the function is missing (the board then offers Overall only) or while champions_periods is off (not_available).
+   */
+  championsCategory?(period: ChampionsPeriod, category: ChampionsCategory): Promise<ChampionsPeriodBoard | null>
+  /**
+   * SP-PRODUCT-005 005D: the member's Connection Points by source (app_my_points_by_source, migration
+   * 20270129400000_sp005_split_journey.sql). Expected JSON:
+   *   { "sources": [{ "key": text, "label": text | null, "side": "audience" | "creator" | "other", "points": number }] }
+   * Keys the app names: clique_views, progression, boost, creator_views, reaction_attribution, qualified_referral,
+   * feedback_recognition, legacy. Confirmed points only (pending, reversed and held excluded). null where the function
+   * is missing or not_available: My Split then shows no source breakdown.
+   */
+  myPointsBySource?(): Promise<PointsBySource | null>
+  /**
+   * SP-PRODUCT-005 005D: the member's recent achievements and milestones (app_my_achievements, migration
+   * 20270129400000_sp005_split_journey.sql). Expected JSON (an array, or { "items": [...] }):
+   *   [{ "key": text, "title": text, "kind": "level" | "qualification" | "relationship" | "referral" | "creator" | text,
+   *      "achieved_at": timestamptz | null, "points": number | null }]
+   * achieved_at null = still ahead. Recognition only, never worth points by itself. (Not app_my_milestones: that name
+   * already holds onboarding's welcome and tour milestones, myMilestones.) null where the function is
+   * missing or not_available: My Split then shows no milestones.
+   */
+  myAchievements?(): Promise<MyMilestone[] | null>
+  /**
+   * SP-PRODUCT-005I revised: the member's relationships with the creators in their Clique (app_my_connections,
+   * migration 20270130000000_sp005_revised_engine.sql). Expected JSON:
+   *   { "in_force": bool, "period_basis": "rolling_30_days" | "calendar_month", "period_days": int, "active_day_minimum": int,
+   *     "base_points": int, "tiers": [{ "tier": int, "name": text, "start_months": int, "multiplier": number }],
+   *     "relationships": [{ "creator_id": uuid, "username": text, "display_name": text, "name": text, "tier": int,
+   *       "multiplier": number, "multiplier_milli": int, "active_months": int, "credited_months": int,
+   *       "earn_per_engagement": number, "period": { "started_at", "ends_at", "active_days": int, "days_needed": int },
+   *       "next": { "name": text, "multiplier": number, "months_to_next": int } | null }], "redeemable": false }
+   * null where the function is missing or not_available (split_journey off): My Split then shows no relationships.
+   */
+  myConnections?(): Promise<MyConnections | null>
+  /**
+   * SP-PRODUCT-005I revised: the member's qualification progress (app_my_qualification, migration
+   * 20270130000000_sp005_revised_engine.sql). Expected JSON:
+   *   { "threshold": int, "provisional": true, "points": number, "points_milli": int, "remaining": number, "progress": number (0..1),
+   *     "reached_at": timestamptz | null, "window": { "days", "start", "end", "days_left", "points", "within_window_only" },
+   *     "active_days": { "have", "need", "in_days" }, "account_age_days": int,
+   *     "checks": { "points", "account_age", "active_days", "verified", "policies", "good_standing", "integrity": bool },
+   *     "qualified": bool, "in_force": bool, "redeemable": false, "valuation": "none" }
+   * null where the function is missing or not_available (split_journey off): My Split then shows no qualification.
+   */
+  myQualification?(): Promise<MyQualification | null>
   /**
    * SP-UX-002 v1.3 S5 (20270126600000): "Show fewer posts like this" on a Home suggestion: that topic is not suggested
    * to the member for 30 days. false where the function is missing (member Production before that release; Home then
@@ -2298,6 +2636,8 @@ const MESSAGES: Record<string, string> = {
   policies_not_accepted: 'Please accept the updated Splitpost terms and policies to continue.',
   versions_changed: "Splitpost's documents were just updated. Reload the page to see the current versions.",
   not_required: 'There is nothing to accept right now.',
+  // SP-PRODUCT-005C (20270129580000): the creator did not turn on Keep reactions (wording pending founder approval).
+  permanence_not_offered: "This post's creator doesn't let reactions keep their post. You can still publish your reaction.",
   not_signed_in: 'Please sign in again.',
   profile_incomplete: 'Choose a username and display name first.',
   empty: 'Write something first.',
@@ -2455,6 +2795,18 @@ const MESSAGES: Record<string, string> = {
   replace_invitations_closed: 'Invitations are closed, so nothing can be sent.',
   replace_not_found: "That invitation wasn't found.",
   invalid_selection: 'Select at least one applicant first.',
+  // SP-PRODUCT-005A invitation waves (20270129700000).
+  invalid_size: 'Choose a wave size from 1 to 50.',
+  draft_exists: 'A wave is already being assembled. Invite or cancel it first.',
+  not_shortlisted: 'Only shortlisted applicants who have not been invited can join a wave.',
+  already_in_wave: 'One of those applicants is already in another wave.',
+  wave_full: "That would go over the wave's size limit. Raise the limit or choose fewer people.",
+  below_members: 'The limit cannot be below the number of people already in the wave.',
+  wave_empty: 'Add at least one shortlisted applicant to the wave first.',
+  wave_changed: 'The wave changed since you looked at it. Check it again, then confirm.',
+  wave_not_draft: 'That wave was already invited or cancelled, so it cannot change.',
+  wave_not_found: "That wave wasn't found.",
+  invitations_closed: 'Invitations are closed, so nothing can be sent.',
   media_unsupported: "That file isn't a photo or a video Splitpost can use. Choose a photo (JPEG, PNG, HEIC) or a video (MP4 or MOV).",
   not_tester: 'Only the founder and testers can run the video device test.',
   video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
@@ -2570,8 +2922,17 @@ export function toPostReactions(data: unknown): Record<string, PostReactionInfo>
           ? { id: o.id, author, body: typeof o.body === 'string' ? o.body : '', createdAt: String(o.created_at ?? ''), media: toMedia(o.media) }
           : null
       reaction = { state: original ? 'available' : state === 'available' ? 'unavailable' : state, originalCreator: member(rx.original_creator), original }
+      // SP-PRODUCT-005C (20270129580000): only what the server sends, never guessed.
+      if (original && o?.retained === true) original.retained = true
+      if (REACTION_ORIGINAL_STATES.includes(rx.original_state as ReactionOriginalState)) reaction.originalState = rx.original_state as ReactionOriginalState
+      if (typeof rx.permanent === 'boolean') reaction.permanent = rx.permanent
+      if (!original && state === 'available' && rx.original_state === 'account_deleted' && o && o.retained === true && typeof o.id === 'string' && o.author_id == null) {
+        reaction.formerOriginal = { id: o.id, body: typeof o.body === 'string' ? o.body : '', createdAt: String(o.created_at ?? ''), media: toMedia(o.media) }
+        reaction.state = 'removed'
+      }
     }
     out[id] = { takes: num(x.takes as number), takeAllowed: x.take_allowed === true, reaction }
+    if (typeof x.permanence_offered === 'boolean') out[id].permanenceOffered = x.permanence_offered
   }
   return out
 }
@@ -2640,6 +3001,30 @@ export function toActivityPage(data: unknown): ActivityPage | null {
     })
   }
   return { seenAt: typeof r.seen_at === 'string' ? r.seen_at : null, items }
+}
+
+/** app_activity_feed (SP-PRODUCT-005, 20270129000000) as the app reads it. */
+export function toActivityFeedPage(data: unknown): ActivityFeedPage | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const items: ActivityFeedItem[] = []
+  for (const raw of Array.isArray(r.items) ? r.items : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const actor = toMemberSummary(x.actor)
+    if (!actor || !ACTIVITY_KINDS.has(x.kind as ActivityKind) || typeof x.at !== 'string' || typeof x.key !== 'string') continue
+    items.push({
+      key: x.key,
+      kind: x.kind as ActivityKind,
+      at: x.at,
+      actor,
+      postId: typeof x.post_id === 'string' ? x.post_id : null,
+      commentId: typeof x.comment_id === 'string' ? x.comment_id : null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      unread: x.unread === true,
+      media: toMedia(x.media),
+    })
+  }
+  return { readThrough: typeof r.read_through === 'string' ? r.read_through : null, items }
 }
 
 /** app_my_activity (20270127300000) as the app reads it. */
@@ -3431,6 +3816,168 @@ export function toChampionsBoard(data: unknown, period: ChampionsPeriod): Champi
   const m = r.me && typeof r.me === 'object' ? (r.me as Record<string, unknown>) : null
   const me = m && Number.isInteger(num(m.position)) && Number.isFinite(num(m.points)) ? { position: num(m.position), points: num(m.points) } : null
   return { period, showInChampions: r.show_in_champions === true, me, rows }
+}
+
+const finiteNum = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === '') return null
+  const x = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(x) ? x : null
+}
+const record = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
+
+/**
+ * app_champions_period's answer (SP-PRODUCT-005 005D), keeping only display name, position, points, movement and the
+ * rising mark of each row (anything else, such as a username or an id, is dropped). Null when it has no usable shape.
+ */
+export function toChampionsPeriodBoard(data: unknown, scope: ChampionsScope): ChampionsPeriodBoard | null {
+  const r = record(data)
+  if (!r || !Array.isArray(r.rows)) return null
+  const rows: ChampionPeriodRow[] = []
+  for (const raw of r.rows) {
+    const x = record(raw)
+    if (!x) continue
+    const position = finiteNum(x.position)
+    const points = finiteNum(x.points)
+    if (position === null || !Number.isInteger(position) || position < 1 || points === null || typeof x.display_name !== 'string') continue
+    const movement = finiteNum(x.movement)
+    rows.push({ position, displayName: x.display_name, points, movement: movement !== null && Number.isInteger(movement) ? movement : null, rising: x.rising === true })
+  }
+  rows.sort((a, b) => a.position - b.position)
+  const m = record(r.me)
+  const mePos = m ? finiteNum(m.position) : null
+  const mePts = m ? finiteNum(m.points) : null
+  const meMove = m ? finiteNum(m.movement) : null
+  const me =
+    m && mePos !== null && Number.isInteger(mePos) && mePos >= 1 && mePts !== null
+      ? { position: mePos, points: mePts, movement: meMove !== null && Number.isInteger(meMove) ? meMove : null }
+      : null
+  const rising: ChampionsPeriodBoard['rising'] = []
+  for (const raw of Array.isArray(r.rising) ? r.rising : []) {
+    const x = record(raw)
+    const gained = x ? finiteNum(x.gained) : null
+    if (x && typeof x.display_name === 'string' && gained !== null && Number.isInteger(gained) && gained > 0) rising.push({ displayName: x.display_name, gained })
+  }
+  return { scope, showInChampions: r.show_in_champions === true, me, rows, rising: rising.slice(0, 3) }
+}
+
+const POINTS_SIDES: ReadonlySet<string> = new Set(['audience', 'creator', 'other'])
+/** app_my_points_by_source's answer (SP-PRODUCT-005 005D). Null when it has no usable shape. */
+export function toPointsBySource(data: unknown): PointsBySource | null {
+  const r = record(data)
+  if (!r || !Array.isArray(r.sources)) return null
+  const sources: PointsBySource['sources'] = []
+  for (const raw of r.sources) {
+    const x = record(raw)
+    const points = x ? finiteNum(x.points) : null
+    if (!x || typeof x.key !== 'string' || x.key === '' || points === null || points < 0) continue
+    const side = typeof x.side === 'string' && POINTS_SIDES.has(x.side) ? (x.side as PointsSourceSide) : 'other'
+    sources.push({ key: x.key, label: typeof x.label === 'string' && x.label.trim() !== '' ? x.label : null, side, points })
+  }
+  const sum = (side: PointsSourceSide) => sources.filter((x) => x.side === side).reduce((n, x) => n + x.points, 0)
+  const audience = sum('audience')
+  const creator = sum('creator')
+  const other = sum('other')
+  return { total: audience + creator + other, audience, creator, other, sources: sources.sort((a, b) => b.points - a.points) }
+}
+
+/** app_my_achievements' answer (SP-PRODUCT-005 005D): achieved first, newest first, then the ones still ahead. */
+export function toMyMilestones(data: unknown): MyMilestone[] | null {
+  const list = Array.isArray(data) ? data : Array.isArray(record(data)?.items) ? (record(data)!.items as unknown[]) : null
+  if (!list) return null
+  const out: MyMilestone[] = []
+  for (const raw of list) {
+    const x = record(raw)
+    if (!x || typeof x.key !== 'string' || typeof x.title !== 'string' || x.title.trim() === '') continue
+    const at = typeof x.achieved_at === 'string' && Number.isFinite(Date.parse(x.achieved_at)) ? x.achieved_at : null
+    out.push({ key: x.key, title: x.title, kind: typeof x.kind === 'string' ? x.kind : 'other', achievedAt: at, points: finiteNum(x.points) })
+  }
+  const achieved = out.filter((m) => m.achievedAt).sort((a, b) => Date.parse(b.achievedAt!) - Date.parse(a.achievedAt!))
+  const ahead = out.filter((m) => !m.achievedAt)
+  return [...achieved, ...ahead]
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
+const intOr = (v: unknown, d: number): number => {
+  const x = finiteNum(v)
+  return x !== null && Number.isInteger(x) ? x : d
+}
+
+/** app_my_connections' answer (SP-PRODUCT-005I revised). Null when it has no usable shape; unusable rows are dropped. */
+export function toMyConnections(data: unknown): MyConnections | null {
+  const r = record(data)
+  if (!r || !Array.isArray(r.relationships) || !Array.isArray(r.tiers)) return null
+  const tiers: ConnectionTier[] = []
+  for (const raw of r.tiers) {
+    const x = record(raw)
+    const multiplier = x ? finiteNum(x.multiplier) : null
+    if (!x || typeof x.name !== 'string' || multiplier === null || multiplier < 1) continue
+    tiers.push({ tier: intOr(x.tier, tiers.length + 1), name: x.name, startMonths: intOr(x.start_months, 1), multiplier })
+  }
+  const relationships: MyConnection[] = []
+  for (const raw of r.relationships) {
+    const x = record(raw)
+    const multiplier = x ? finiteNum(x.multiplier) : null
+    if (!x || typeof x.creator_id !== 'string' || typeof x.name !== 'string' || multiplier === null || multiplier < 1) continue
+    const p = record(x.period) ?? {}
+    const n = record(x.next)
+    const nextMultiplier = n ? finiteNum(n.multiplier) : null
+    relationships.push({
+      creatorId: x.creator_id,
+      username: str(x.username),
+      displayName: str(x.display_name),
+      name: x.name,
+      tier: intOr(x.tier, 1),
+      multiplier,
+      activeMonths: intOr(x.active_months, 1),
+      creditedMonths: intOr(x.credited_months, 0),
+      earnPerEngagement: finiteNum(x.earn_per_engagement) ?? multiplier,
+      period: { startedAt: str(p.started_at), endsAt: str(p.ends_at), activeDays: intOr(p.active_days, 0), daysNeeded: intOr(p.days_needed, 0) },
+      next: n && typeof n.name === 'string' && nextMultiplier !== null ? { name: n.name, multiplier: nextMultiplier, monthsToNext: intOr(n.months_to_next, 0) } : null,
+    })
+  }
+  return {
+    inForce: r.in_force === true,
+    periodBasis: typeof r.period_basis === 'string' ? r.period_basis : 'rolling_30_days',
+    periodDays: intOr(r.period_days, 30),
+    activeDayMinimum: intOr(r.active_day_minimum, 3),
+    basePoints: intOr(r.base_points, 1),
+    tiers: tiers.sort((a, b) => a.tier - b.tier),
+    relationships,
+  }
+}
+
+/** app_my_qualification's answer (SP-PRODUCT-005I revised). Null without a threshold and points. */
+export function toMyQualification(data: unknown): MyQualification | null {
+  const r = record(data)
+  const threshold = r ? finiteNum(r.threshold) : null
+  const points = r ? finiteNum(r.points) : null
+  if (!r || threshold === null || threshold <= 0 || points === null) return null
+  const w = record(r.window) ?? {}
+  const a = record(r.active_days) ?? {}
+  const checks: Record<string, boolean> = {}
+  for (const [k, v] of Object.entries(record(r.checks) ?? {})) if (typeof v === 'boolean') checks[k] = v
+  const progress = finiteNum(r.progress) ?? Math.min(1, points / threshold)
+  return {
+    threshold,
+    provisional: r.provisional !== false,
+    points,
+    remaining: finiteNum(r.remaining) ?? Math.max(0, threshold - points),
+    progress: Math.max(0, Math.min(1, progress)),
+    reachedAt: typeof r.reached_at === 'string' && Number.isFinite(Date.parse(r.reached_at)) ? r.reached_at : null,
+    window: {
+      days: intOr(w.days, 60),
+      start: str(w.start),
+      end: str(w.end),
+      daysLeft: intOr(w.days_left, 0),
+      points: finiteNum(w.points) ?? 0,
+      withinWindowOnly: w.within_window_only === true,
+    },
+    activeDays: { have: intOr(a.have, 0), need: intOr(a.need, 0), inDays: intOr(a.in_days, 30) },
+    accountAgeDays: intOr(r.account_age_days, 0),
+    checks,
+    qualified: r.qualified === true,
+    inForce: r.in_force === true,
+  }
 }
 
 export function toPostTopics(data: unknown): Record<string, PostTopicTag[]> {
@@ -4965,6 +5512,28 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toShadowReport((data ?? {}) as Record<string, unknown>)
     },
+    async founderIntelligence(days) {
+      // Never from a cache: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_founder_intelligence', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_intelligence')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return 'off'
+        throw e
+      }
+      return toFounderIntelligence((data ?? {}) as Record<string, unknown>)
+    },
+    async founderGlance(days) {
+      // Never from a cache: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_founder_glance', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_glance')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return 'off'
+        throw e
+      }
+      return toFounderGlance((data ?? {}) as Record<string, unknown>)
+    },
     async founderShadowRun() {
       const r = ((await rpc<Record<string, unknown>>('app_founder_shadow_run')) ?? {}) as Record<string, unknown>
       return { views: num(r.views as number), referralMilestones: num(r.referral_milestones as number), qualified: num(r.qualified as number), more: r.more === true }
@@ -5060,6 +5629,24 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return data === 'followers' || data === 'nobody' ? data : 'everyone'
     },
     setReactionSetting: (allow) => rpc<void>('app_set_reaction_setting', { p_allow: allow }),
+    async reactionPersistence() {
+      const { data, error } = await client.rpc('app_reaction_persistence')
+      if (error) {
+        // Before 20270129580000 (member Production): no setting to show.
+        if (isMissingFunction(error, 'app_reaction_persistence')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      return { available: r.available === true, keep: r.keep === true, noticeVersion: typeof r.notice_version === 'string' ? r.notice_version : '' }
+    },
+    async setReactionPersistence(keep) {
+      const { error } = await client.rpc('app_set_reaction_persistence', { p_keep: keep })
+      if (error) throw isMissingFunction(error, 'app_set_reaction_persistence') ? new AppApiError('not_available') : toAppError(error)
+    },
+    async acceptReactionPermanence(originalId, requestId) {
+      const { error } = await client.rpc('app_accept_reaction_permanence', { p_original: originalId, p_request_id: requestId })
+      if (error) throw isMissingFunction(error, 'app_accept_reaction_permanence') ? new AppApiError('not_available') : toAppError(error)
+    },
     async conversation(postId) {
       const { data, error } = await client.rpc('app_conversation', { p_post: postId })
       if (error) {
@@ -5089,7 +5676,9 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+      const summary: ActivitySummary = { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
+      if ('conversations_unread' in r && r.conversations_unread !== null) summary.conversationsUnread = num(r.conversations_unread as number)
+      return summary
     },
     async mentionSuggestions(query) {
       const { data, error } = await client.rpc('app_mention_suggestions', { p_query: query, p_limit: 8 })
@@ -5107,6 +5696,46 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
     async markActivitySeen() {
       const { error } = await client.rpc('app_mark_activity_seen')
       if (error && !isMissingFunction(error, 'app_mark_activity_seen')) throw toAppError(error)
+    },
+    async activityFeed(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_activity_feed', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_activity_feed')) return null
+        throw toAppError(error)
+      }
+      return toActivityFeedPage(data)
+    },
+    async markActivityRead(keys) {
+      if (keys.length === 0) return
+      const { error } = await client.rpc('app_mark_activity_read', { p_keys: keys.slice(0, 50) })
+      if (error && !isMissingFunction(error, 'app_mark_activity_read')) throw toAppError(error)
+    },
+    async markAllActivityRead() {
+      const { error } = await client.rpc('app_mark_all_activity_read')
+      if (error && !isMissingFunction(error, 'app_mark_all_activity_read')) throw toAppError(error)
+    },
+    async memberPostsOfKind(memberId, kind, before) {
+      const { data, error } = await client.rpc('app_member_posts_kind_page', {
+        p_member: memberId,
+        p_kind: kind,
+        p_before_at: before?.createdAt ?? null,
+        p_before_id: before?.id ?? null,
+        p_limit: 20,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_posts_kind_page')) return null
+        throw toAppError(error)
+      }
+      return ((data ?? []) as PostRow[]).map(toPost)
+    },
+    async memberPostCounts(memberId) {
+      const { data, error } = await client.rpc('app_member_post_counts', { p_member: memberId })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_post_counts')) return null
+        throw toAppError(error)
+      }
+      const r = (data ?? {}) as Record<string, unknown>
+      return { originals: num(r.originals as number), reactions: num(r.reactions as number), reposts: num(r.reposts as number) }
     },
     async myPilotSplit() {
       const { data, error } = await client.rpc('app_my_pilot_split')
@@ -5578,6 +6207,68 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return (data as { show_in_champions?: unknown } | null)?.show_in_champions === true
+    },
+    async championsPeriod(scope) {
+      // Never from a cache, like app_champions: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_champions_period', { p_period: scope })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_period')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toChampionsPeriodBoard(data, scope)
+    },
+    async championsCategory(period, category) {
+      // Never from a cache, like app_champions_period: an rpc is a POST and the server adds Cache-Control: no-store.
+      const { data, error } = await client.rpc('app_champions_category', { p_period: period, p_category: category })
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_category')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toChampionsPeriodBoard(data, period)
+    },
+    async myPointsBySource() {
+      const { data, error } = await client.rpc('app_my_points_by_source')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_points_by_source')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toPointsBySource(data)
+    },
+    async myAchievements() {
+      const { data, error } = await client.rpc('app_my_achievements')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_achievements')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyMilestones(data)
+    },
+    async myConnections() {
+      const { data, error } = await client.rpc('app_my_connections')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_connections')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyConnections(data)
+    },
+    async myQualification() {
+      const { data, error } = await client.rpc('app_my_qualification')
+      if (error) {
+        if (isMissingFunction(error, 'app_my_qualification')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      return toMyQualification(data)
     },
     async postConnectionScores(postIds) {
       // Only real post ids (the tour's example posts have other ids): one bad id would fail the whole batch.
@@ -6063,9 +6754,10 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
           introducedByCreator: typeof a.introduced_by_creator === 'boolean' ? a.introduced_by_creator : null,
           source: a.source ? String(a.source) : null,
           fromCreatorLink: a.from_creator_link === true,
-          decision: (['approved', 'declined'].includes(String(a.decision)) ? a.decision : 'pending') as WaitlistApplicant['decision'],
+          decision: (['approved', 'deferred', 'declined'].includes(String(a.decision)) ? a.decision : 'pending') as WaitlistApplicant['decision'],
           cohort: (['creator', 'fan', 'tester'].includes(String(a.cohort)) ? a.cohort : null) as WaitlistApplicant['cohort'],
           expiresAt: String(a.expires_at),
+          ...parseApplicationAnswers(a),
         })),
         invitations: { providerAccepted: n(inv.provider_accepted), delivered: n(inv.delivered), awaitingConfirmation: n(inv.awaiting_confirmation),
           sending: n(inv.sending), failed: n(inv.failed), bounced: n(inv.bounced), complained: n(inv.complained), replaced: n(inv.replaced),
@@ -6078,6 +6770,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         lastImportAt: d.last_import_at ? String(d.last_import_at) : null,
         pendingDeletions: n(d.pending_deletions),
         pendingOutcomes: n(d.pending_outcomes),
+        recruitment: parseRecruitment(d.recruitment),
       }
     },
     founderWaitlistDecide: (ids, decision, cohort) => rpc<number>('app_founder_waitlist_decide', { p_ids: ids, p_decision: decision, p_cohort: cohort ?? null }),
@@ -6087,9 +6780,30 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (error) throw new AppApiError('waitlist_bridge_failed')
       return (data ?? {}) as WaitlistBridgeResult
     },
+    async founderWaitlistRecruitment() {
+      const { data, error } = await client.functions.invoke('waitlist-bridge/recruitment', { body: {} })
+      if (error) throw new AppApiError('waitlist_bridge_failed')
+      return (data ?? {}) as WaitlistBridgeResult
+    },
     async founderWaitlistSend() {
       const { data, error } = await client.functions.invoke('waitlist-bridge/send', { body: {} })
       if (error) throw new AppApiError('waitlist_bridge_failed')
+      return (data ?? {}) as WaitlistBridgeResult
+    },
+    async founderWaitlistWaves() {
+      const { data, error } = await client.rpc('app_founder_waitlist_waves')
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_waitlist_waves')) return null
+        throw toAppError(error)
+      }
+      return parseWaves(data)
+    },
+    async founderWaitlistWave(action, waveId, ids, value) {
+      const { data, error } = await client.rpc('app_founder_waitlist_wave', { p_action: action, p_wave: waveId, p_ids: ids ?? null, p_value: value ?? null })
+      if (error) {
+        if (isMissingFunction(error, 'app_founder_waitlist_wave')) throw new AppApiError('not_available')
+        throw toAppError(error)
+      }
       return (data ?? {}) as WaitlistBridgeResult
     },
     async founderWaitlistReplace(invitationId) {
@@ -6258,7 +6972,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

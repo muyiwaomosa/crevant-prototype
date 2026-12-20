@@ -8,7 +8,7 @@ import { act, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDesignV2 } from './designV2'
 import { THEME_KEY, resetThemeForTests, resolvesDark, setThemeChoice } from './theme'
-import { Toast } from '../components/ui'
+import { Toast, buttonClass } from '../components/ui'
 
 const css = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
 const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
@@ -189,6 +189,20 @@ describe('Dark tokens (WCAG 2.2 AA)', () => {
   })
 })
 
+describe('Join Clique on a profile (seafoam button)', () => {
+  it('has one text colour and one fill, both semantic tokens, reading at 4.5:1 in light and dark', () => {
+    const cls = buttonClass('seafoam').split(/\s+/)
+    const fills = cls.filter((c) => /^bg-/.test(c))
+    const texts = cls.filter((c) => /^text-/.test(c) && !/^text-(xs|sm|base|lg|caption|meta)$/.test(c))
+    expect(fills).toEqual(['bg-accent-2'])
+    expect(texts).toEqual(['text-on-accent-2'])
+    const dark = contrast(token('on-accent-2'), token('accent-2'))
+    const light = contrast(resolve(lightBlock, 'on-accent-2'), resolve(lightBlock, 'accent-2'))
+    expect(dark, 'dark').toBeGreaterThanOrEqual(4.5)
+    expect(light, 'light').toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('Theme choice', () => {
   let dark = false
   const listeners = new Set<() => void>()
@@ -240,5 +254,35 @@ describe('Theme choice', () => {
     act(() => setThemeChoice('dark'))
     renderHook(() => useDesignV2({ designV2: false } as never))
     expect(root()).toBeNull()
+  })
+})
+
+describe('SP-PRODUCT-005B reaction tokens (Signature Split Card, badges and the "reacted to" pill)', () => {
+  // Light: the tints live in index.css; text and the cobalt fill come from design_v2 (designV2.css) where it sets them.
+  const light = (t: string) => {
+    try {
+      return resolve(lightBlock, t)
+    } catch {
+      return resolve(indexCss, t)
+    }
+  }
+  it('text on both tints, the badges and the pill read at AA (4.5:1) in light and dark', () => {
+    for (const [mode, get] of [['light', light], ['dark', token]] as const) {
+      for (const ground of ['reaction-tint', 'original-tint']) {
+        expect(contrast(get('text-primary'), get(ground)), `${mode} text-primary on ${ground}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(get('text-secondary'), get(ground)), `${mode} text-secondary on ${ground}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contrast(get('on-original-badge'), get('original-badge')), `${mode} ORIGINAL badge`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('on-reaction-pill'), get('reaction-pill')), `${mode} reacted to pill`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('on-accent'), get('accent-fill')), `${mode} REACTION badge`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('the two tints are soft (light: near white; dark: near the card) and distinct from each other', () => {
+    for (const t of ['reaction-tint', 'original-tint']) {
+      expect(luminance(light(t)), `light ${t}`).toBeGreaterThan(0.7)
+      expect(luminance(token(t)), `dark ${t}`).toBeLessThan(0.05)
+    }
+    expect(light('reaction-tint')).not.toBe(light('original-tint'))
+    expect(token('reaction-tint')).not.toBe(token('original-tint'))
   })
 })

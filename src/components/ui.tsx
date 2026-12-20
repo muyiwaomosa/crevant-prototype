@@ -166,7 +166,7 @@ export function iconButtonClass(tone: 'plain' | 'tint' | 'on-primary' = 'plain',
 // hairline), tint (the preview's .btn.ghost: cobalt on the pill tint),
 // ghost (text only), plus spark and danger. Small buttons keep a 40px target.
 
-type ButtonVariant = 'primary' | 'secondary' | 'tint' | 'ghost' | 'spark' | 'danger'
+type ButtonVariant = 'primary' | 'secondary' | 'tint' | 'ghost' | 'spark' | 'danger' | 'seafoam'
 
 export function buttonClass(variant: ButtonVariant = 'primary', size: 'sm' | 'md' | 'lg' = 'md') {
   return clsx(
@@ -181,6 +181,9 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: 'sm' | 'md
     variant === 'ghost' && 'text-ink-700 hover:bg-ink-100',
     variant === 'spark' && 'bg-spark-400 text-on-accent-2 hover:bg-spark-300',
     variant === 'danger' && 'bg-danger text-white hover:bg-danger/90',
+    // Dark type on seafoam, the token pair (on-accent-2 on accent-2) that reads AA in light and dark. Its own variant,
+    // not "secondary" plus overrides: secondary's text-ink-800 wins the cascade and is soft white in dark.
+    variant === 'seafoam' && 'bg-accent-2 text-on-accent-2 hover:brightness-95',
   )
 }
 

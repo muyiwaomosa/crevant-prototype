@@ -1,10 +1,10 @@
 import clsx from 'clsx'
 import { UploadBadge } from './uploadBadge'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { buttonClass } from '../components/ui'
-import { messageFor, newRequestId, type ReactionOriginal, type SequencePieceInput } from './api'
+import { AppApiError, messageFor, newRequestId, type ReactionOriginal, type SequencePieceInput } from './api'
 import { useAppApi } from './AppApiContext'
 import { ConfirmSheet } from './confirm'
 import { OriginalCard, TakeOriginalHero } from './reactions'
@@ -18,6 +18,10 @@ import { MAX_SECONDS, prepareAndUpload } from './videoPrep'
 import { useVideoLinks } from './video'
 import { useKeyboardInset } from './media'
 import { useDesignV2On } from './designV2'
+import { useMentionField } from './mentionSuggest'
+import { useFeaturesState } from './onboarding'
+import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn, useReactionPointsNoteShown } from './reactionIcon'
+import { PERMANENCE_COPY, PermanenceOfferNotice, usePermanenceOffered } from './reactionPermanence'
 
 /**
  * SP-PRODUCT-004B (take_v2): the reaction screens behind the chooser. Record (camera, then the preview), Upload (the
@@ -36,9 +40,23 @@ export type FlowOptions = {
   policy?: RecorderPolicy
   uploadAlignment?: boolean
   writeShowAt?: boolean
+  /**
+   * SP-PRODUCT-005C (reaction_permanence): the server said a reaction published now on this original may keep it
+   * (PostReactionInfo.permanenceOffered). Only with the switch on does the publish step offer the choice.
+   */
+  permanenceOffered?: boolean
 }
 
-type Phase = { kind: 'idle' } | { kind: 'uploading'; n: number; of: number; percent: number } | { kind: 'posting' } | { kind: 'failed'; message: string }
+type Phase = { kind: 'idle' } | { kind: 'uploading'; n: number; of: number; percent: number } | { kind: 'posting' } | { kind: 'failed'; message: string; retry?: boolean }
+
+/** SP-PRODUCT-005C: the acceptance refusals that mean the offer is gone (the reaction can still be published without it). */
+const OFFER_GONE = new Set(['permanence_not_offered', 'not_available'])
+/** The acceptance was refused because the offer is gone: said once, without "Try again". */
+class OfferGone extends Error {
+  constructor(public cause: AppApiError) {
+    super(cause.code)
+  }
+}
 
 /** Uploads clips (reusing any already uploaded on an earlier try) and publishes, once per request id. */
 function usePublisher(original: ReactionOriginal) {
@@ -46,6 +64,9 @@ function usePublisher(original: ReactionOriginal) {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const uploaded = useRef(new Map<File, string>())
   const requestId = useRef(newRequestId())
+  // SP-PRODUCT-005C: the request id the author accepted permanence for, and whether the offer was withdrawn meanwhile.
+  const acceptedFor = useRef<string | null>(null)
+  const [offerGone, setOfferGone] = useState(false)
   const busy = phase.kind === 'uploading' || phase.kind === 'posting'
   async function upload(files: File[]): Promise<string[]> {
     const ids: string[] = []
@@ -73,7 +94,29 @@ function usePublisher(original: ReactionOriginal) {
       setPhase({ kind: 'idle' })
       onShared(id)
     } catch (e) {
-      setPhase({ kind: 'failed', message: messageFor(e) })
+      setPhase(e instanceof OfferGone ? { kind: 'failed', message: messageFor(e.cause), retry: false } : { kind: 'failed', message: messageFor(e) })
+    }
+  }
+  /**
+   * SP-PRODUCT-005C: the author's choice, made before the reaction is published with this same request id. Keep: the
+   * acceptance is recorded for this request id (app_accept_reaction_permanence). Don't keep: nothing is recorded, and if
+   * an earlier try accepted for this request id, a new request id is used so that acceptance is never applied.
+   */
+  async function choose(keep: boolean) {
+    if (keep) {
+      try {
+        await api.acceptReactionPermanence!(original.id, requestId.current)
+      } catch (e) {
+        if (e instanceof AppApiError && OFFER_GONE.has(e.code)) {
+          setOfferGone(true)
+          throw new OfferGone(e)
+        }
+        throw e
+      }
+      acceptedFor.current = requestId.current
+    } else if (acceptedFor.current === requestId.current) {
+      requestId.current = newRequestId()
+      acceptedFor.current = null
     }
   }
   const sequence = async (body: string, pieces: SequencePieceInput[]) => {
@@ -84,7 +127,7 @@ function usePublisher(original: ReactionOriginal) {
     setPhase({ kind: 'posting' })
     return api.createReaction!(original.id, body, requestId.current, uploadId ? { uploadId } : null)
   }
-  return { phase, busy, upload, run, sequence, single, reset: () => (requestId.current = newRequestId()) }
+  return { phase, busy, upload, run, sequence, single, choose, offerGone, reset: () => (requestId.current = newRequestId()) }
 }
 
 function Progress({ phase }: { phase: Phase }) {
@@ -92,7 +135,8 @@ function Progress({ phase }: { phase: Phase }) {
   if (phase.kind === 'failed')
     return (
       <p role="alert" className="text-meta font-semibold text-danger" data-testid="reaction-share-error">
-        {phase.message} Try again.
+        {phase.message}
+        {phase.retry === false ? '' : ' Try again.'}
       </p>
     )
   // Founder decision (Dec 17): the Splitpost badge fills its ring while the reaction uploads.
@@ -108,6 +152,8 @@ function Progress({ phase }: { phase: Phase }) {
 
 function Caption({ value, onChange, required, rows = 2 }: { value: string; onChange: (v: string) => void; required: boolean; rows?: number }) {
   const id = useId()
+  // SP-PRODUCT-005 B3: the caption becomes the reaction's text, so @ offers people as in the composer.
+  const mention = useMentionField(value, onChange, useFeaturesState()?.mentions === true)
   return (
     <div className="grid gap-1">
       <label htmlFor={id} className="text-meta font-semibold text-text-primary">
@@ -115,8 +161,13 @@ function Caption({ value, onChange, required, rows = 2 }: { value: string; onCha
       </label>
       <textarea
         id={id}
+        ref={mention.ref}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          onChange(e.target.value)
+          mention.track(e.target)
+        }}
+        onSelect={(e) => mention.track(e.currentTarget)}
         rows={rows}
         maxLength={2000}
         placeholder="Say something about your reaction…"
@@ -124,6 +175,7 @@ function Caption({ value, onChange, required, rows = 2 }: { value: string; onCha
         className="w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary"
         data-testid="reaction-caption"
       />
+      {mention.suggestions}
       {required && (
         <p id={`${id}-need`} className="text-caption text-text-secondary">
           A few words are needed to share a reaction that plays with the original.
@@ -134,6 +186,63 @@ function Caption({ value, onChange, required, rows = 2 }: { value: string; onCha
 }
 
 const shareClass = clsx(buttonClass('primary', 'lg'), 'min-h-[52px] w-full')
+
+/**
+ * Share reaction, or, when permanence is offered (SP-PRODUCT-005C, reaction_permanence on and the creator opted in),
+ * the design's two choices beneath its notice: "Publish and keep the original" and "Publish without keeping it".
+ * Either publishes; only the first records the acceptance. Without the offer, exactly today's Share reaction.
+ */
+function ShareButtons({
+  offered,
+  name,
+  ready,
+  onShare,
+  describedBy,
+  offerId,
+  notice = true,
+}: {
+  offered: boolean
+  name: string
+  ready: boolean
+  onShare: (keep?: boolean) => void
+  /** The points note's id while it is shown. */
+  describedBy?: string
+  offerId: string
+  /** The notice is shown here (false: the caller shows it elsewhere, with PermanenceOfferNotice and the same id). */
+  notice?: boolean
+}) {
+  if (!offered)
+    return (
+      <button type="button" onClick={() => onShare()} disabled={!ready} className={shareClass} aria-describedby={describedBy} data-testid="reaction-share">
+        Share reaction
+      </button>
+    )
+  return (
+    <div className="grid gap-2" role="group" aria-label="Publish your reaction" data-testid="permanence-choice">
+      {notice && <PermanenceOfferNotice name={name} id={offerId} />}
+      <button
+        type="button"
+        onClick={() => onShare(true)}
+        disabled={!ready}
+        className={shareClass}
+        aria-describedby={[offerId, describedBy].filter(Boolean).join(' ')}
+        data-testid="reaction-share-keep"
+      >
+        {PERMANENCE_COPY.keep}
+      </button>
+      <button
+        type="button"
+        onClick={() => onShare(false)}
+        disabled={!ready}
+        className={clsx(buttonClass('secondary', 'lg'), 'min-h-12 w-full')}
+        aria-describedby={describedBy}
+        data-testid="reaction-share-without"
+      >
+        {PERMANENCE_COPY.dontKeep}
+      </button>
+    </div>
+  )
+}
 /**
  * Write: how far a field keeps clear of the bottom when it is scrolled to (focus, or "Show at" turned on): Share
  * reaction's bar (about 70 px) over the app's floating bar (92 px from the bottom, as Create's toolbar) on phones.
@@ -211,6 +320,7 @@ function RecordFlow({
         clips={clips}
         corner={corner}
         joining={options.joining}
+        permanenceOffered={options.permanenceOffered}
         onBack={() => setPreviewing(false)}
         onRetake={() => {
           clips.forEach((c) => URL.revokeObjectURL?.(c.url))
@@ -252,6 +362,7 @@ function RecordPreview({
   clips,
   corner,
   joining,
+  permanenceOffered,
   onBack,
   onRetake,
   onDiscard,
@@ -261,6 +372,7 @@ function RecordPreview({
   clips: RecordedClip[]
   corner: Corner
   joining: boolean
+  permanenceOffered?: boolean
   onBack: () => void
   onRetake: () => void
   onDiscard: () => void
@@ -268,9 +380,14 @@ function RecordPreview({
 }) {
   const pub = usePublisher(original)
   const titleId = useId()
+  const noteId = useId()
+  const identity = useReactionIdentityOn()
+  const noteShown = useReactionPointsNoteShown()
   const heading = useRef<HTMLHeadingElement>(null)
-  // A full-screen dialog: focus starts on its heading (the camera's Done that opened it is gone).
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
+  // A full-screen dialog: focus starts on its heading (the camera's Done that opened it is gone). In a layout effect, so
+  // focus moves in the same commit that shows the dialog: the camera's Done opens it after an await, and a passive
+  // effect could run a frame later, leaving focus on the page body while the dialog is already on screen.
+  useLayoutEffect(() => heading.current?.focus({ preventScroll: true }), [])
   const keyboard = useKeyboardInset()
   const [caption, setCaption] = useState('')
   const [confirm, setConfirm] = useState<'retake' | 'discard' | null>(null)
@@ -284,9 +401,13 @@ function RecordPreview({
   const name = firstName(original.author.displayName)
   const required = joining
   const ready = !pub.busy && (!required || caption.trim() !== '') && (!joining || encoded !== null)
-  function share() {
+  // SP-PRODUCT-005C: the permanence choice, only when offered.
+  const offered = usePermanenceOffered(permanenceOffered) && !pub.offerGone
+  const offerId = useId()
+  function share(keep?: boolean) {
     if (!ready) return
     void pub.run(async () => {
+      if (keep !== undefined) await pub.choose(keep)
       const ids = await pub.upload(clips.map((c) => c.file))
       if (!joining) return pub.single(caption.trim(), ids[0])
       const pieces = pieceInputs(clips, originalMs, ids)
@@ -311,7 +432,8 @@ function RecordPreview({
         <button type="button" onClick={onBack} className="grid size-11 place-items-center rounded-full bg-surface-inset text-text-primary" aria-label="Back to the camera" data-testid="reaction-preview-back">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <h1 id={titleId} ref={heading} tabIndex={-1} className="font-display text-title font-extrabold text-text-primary outline-none">
+        <h1 id={titleId} ref={heading} tabIndex={-1} className="flex items-center gap-2 font-display text-title font-extrabold text-text-primary outline-none">
+          {identity && <SplitpostReactionIcon className="size-6" />}
           Preview
         </h1>
       </div>
@@ -327,6 +449,7 @@ function RecordPreview({
           label={`Your reaction to ${original.author.displayName}'s ${originalNoun(original.media)}`}
           corner={corner}
           fill
+          identity={identity}
         />
       ) : (
         <>
@@ -341,10 +464,10 @@ function RecordPreview({
       )}
       <div className="grid shrink-0 gap-2.5">
       <Caption value={caption} onChange={setCaption} required={required} rows={1} />
+      {/* SP-PRODUCT-005B: how eligible creator points are shared, only while live_points and reaction_identity are on. */}
+      <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
       <Progress phase={pub.phase} />
-      <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
-        Share reaction
-      </button>
+      <ShareButtons offered={offered} name={original.author.displayName} ready={ready} onShare={share} describedBy={noteShown ? noteId : undefined} offerId={offerId} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={() => setConfirm('retake')} disabled={pub.busy} className={clsx(buttonClass('secondary', 'lg'), 'min-h-12')} data-testid="reaction-retake">
           <RotateCcw className="size-4" aria-hidden="true" /> Retake
@@ -420,6 +543,9 @@ export function UploadReaction({
   const pub = usePublisher(original)
   const input = useRef<HTMLInputElement>(null)
   const sliderId = useId()
+  const noteId = useId()
+  const identity = useReactionIdentityOn()
+  const noteShown = useReactionPointsNoteShown()
   const [chosen, setChosen] = useState<{ file: File; url: string; durationMs: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [startAt, setStartAt] = useState(0)
@@ -454,9 +580,13 @@ export function UploadReaction({
   }
   const required = synced
   const ready = chosen !== null && !pub.busy && (!required || caption.trim() !== '')
-  function share() {
+  // SP-PRODUCT-005C: the permanence choice, only when offered.
+  const offered = usePermanenceOffered(options.permanenceOffered) && !pub.offerGone
+  const offerId = useId()
+  function share(keep?: boolean) {
     if (!ready || !chosen) return
     void pub.run(async () => {
+      if (keep !== undefined) await pub.choose(keep)
       const [id] = await pub.upload([chosen.file])
       if (!synced) return pub.single(caption.trim(), id)
       return pub.sequence(caption.trim(), [{ placement: 'alongside', at_ms: Math.min(startAt, originalMs!), upload_id: id }])
@@ -472,7 +602,10 @@ export function UploadReaction({
         <button type="button" onClick={onCancel} className="grid size-11 place-items-center rounded-full bg-surface-inset text-text-primary" aria-label="Back" data-testid="reaction-upload-back">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <h1 className="font-display text-title font-extrabold text-text-primary">Upload a reaction</h1>
+        <h1 className="flex items-center gap-2 font-display text-title font-extrabold text-text-primary">
+          {identity && <SplitpostReactionIcon className="size-6" />}
+          Upload a reaction
+        </h1>
       </div>
       {modes}
       <input ref={input} type="file" accept="video/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void pick(e.target.files?.[0])} data-testid="reaction-upload-input" />
@@ -494,6 +627,7 @@ export function UploadReaction({
               original={playerOriginal}
               creditName={original.author.displayName}
               label={`Your reaction to ${original.author.displayName}'s video`}
+              identity={identity}
             />
           ) : (
             <>
@@ -525,10 +659,9 @@ export function UploadReaction({
             </div>
           )}
           <Caption value={caption} onChange={setCaption} required={required} />
+          <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
           <Progress phase={pub.phase} />
-          <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
-            Share reaction
-          </button>
+          <ShareButtons offered={offered} name={original.author.displayName} ready={ready} onShare={share} describedBy={noteShown ? noteId : undefined} offerId={offerId} />
           <button type="button" onClick={() => input.current?.click()} disabled={pub.busy} className={clsx(buttonClass('ghost', 'lg'), 'min-h-12 w-full')} data-testid="reaction-upload-again">
             Choose a different video
           </button>
@@ -558,8 +691,13 @@ export function WriteReaction({
   const pub = usePublisher(original)
   const textId = useId()
   const atId = useId()
+  const noteId = useId()
+  const identity = useReactionIdentityOn()
+  const noteShown = useReactionPointsNoteShown()
   const [text, setText] = useState('')
   const [showAt, setShowAt] = useState<number | null>(null)
+  // SP-PRODUCT-005 B3: a written reaction's words are its text, so @ offers people as in the composer.
+  const writeMention = useMentionField(text, setText, useFeaturesState()?.mentions === true)
   const keyboard = useKeyboardInset()
   const v2 = useDesignV2On()
   const atRef = useRef<HTMLDivElement>(null)
@@ -580,10 +718,16 @@ export function WriteReaction({
   const length = [...text.trim()].length
   const left = MAX_TEXT - length
   const ready = !pub.busy && length > 0 && left >= 0
-  function share() {
+  // SP-PRODUCT-005C: the permanence choice, only when offered (its notice sits above the bar, the buttons in it).
+  const offered = usePermanenceOffered(options.permanenceOffered) && !pub.offerGone
+  const offerId = useId()
+  function share(keep?: boolean) {
     if (!ready) return
     const body = text.trim()
-    void pub.run(() => (timed && showAt !== null ? pub.sequence(body, [{ placement: 'alongside', at_ms: Math.min(showAt, originalMs!), text: body }]) : pub.single(body)), onShared)
+    void pub.run(async () => {
+      if (keep !== undefined) await pub.choose(keep)
+      return timed && showAt !== null ? pub.sequence(body, [{ placement: 'alongside', at_ms: Math.min(showAt, originalMs!), text: body }]) : pub.single(body)
+    }, onShared)
   }
   return (
     <div className="mx-auto grid w-full max-w-md gap-3" data-testid="reaction-write">
@@ -591,7 +735,10 @@ export function WriteReaction({
         <button type="button" onClick={onCancel} className="grid size-11 place-items-center rounded-full bg-surface-inset text-text-primary" aria-label="Back" data-testid="reaction-write-back">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <h1 className="font-display text-title font-extrabold text-text-primary">Write a reaction</h1>
+        <h1 className="flex items-center gap-2 font-display text-title font-extrabold text-text-primary">
+          {identity && <SplitpostReactionIcon className="size-6" />}
+          Write a reaction
+        </h1>
       </div>
       {modes}
       <TakeOriginalHero original={original} />
@@ -602,13 +749,19 @@ export function WriteReaction({
         </label>
         <textarea
           id={textId}
+          ref={writeMention.ref}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value)
+            writeMention.track(e.target)
+          }}
+          onSelect={(e) => writeMention.track(e.currentTarget)}
           rows={4}
           className={clsx('w-full rounded-2xl border border-field-edge bg-surface-card px-3.5 py-2.5 text-body text-text-primary', CLEAR_OF_SHARE)}
           aria-describedby={`${textId}-count`}
           data-testid="reaction-write-text"
         />
+        {writeMention.suggestions}
         <p id={`${textId}-count`} className={clsx('text-right text-caption tabular-nums', left < 0 ? 'font-semibold text-danger' : 'text-text-secondary')} data-testid="reaction-write-count">
           {length} / {MAX_TEXT}
         </p>
@@ -645,6 +798,8 @@ export function WriteReaction({
           )}
         </div>
       )}
+      <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
+      {offered && <PermanenceOfferNotice name={original.author.displayName} id={offerId} />}
       <Progress phase={pub.phase} />
       {/* Share reaction stays in reach: above the app's floating bar on phones (as Create's toolbar), at the bottom on
           wider screens, and just above the on-screen keyboard while typing. Fields scroll clear of it (CLEAR_OF_SHARE). */}
@@ -653,9 +808,7 @@ export function WriteReaction({
         style={keyboard > 0 ? { bottom: keyboard } : undefined}
         data-testid="reaction-write-bar"
       >
-        <button type="button" onClick={share} disabled={!ready} className={shareClass} data-testid="reaction-share">
-          Share reaction
-        </button>
+        <ShareButtons offered={offered} name={original.author.displayName} ready={ready} onShare={share} describedBy={noteShown ? noteId : undefined} offerId={offerId} notice={false} />
       </div>
     </div>
   )

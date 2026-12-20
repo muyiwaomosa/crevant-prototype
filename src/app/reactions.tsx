@@ -12,6 +12,8 @@ import { TakeCommentLine } from './conversations'
 import { SequencedTake, useTakePieces } from './takeSequenceView'
 import { RecordedReaction, WrittenReaction } from './reactionPlayer'
 import { isRecordedReaction, isWrittenAtMoment } from './reactionTimeline'
+import { ReactionIdentityLine, useReactionIdentityOn } from './reactionIcon'
+import { PermanenceNote, PermanenceOriginalBlock, originalCreatorFor, usePermanenceDisplay } from './reactionPermanence'
 
 /**
  * SP-PRODUCT-003 v3.1 Package C: reactions ("React to this", formerly "Add your take"). A take is the member's own post with the post it reacts
@@ -90,9 +92,10 @@ function reactionStore(api: ReturnType<typeof useAppApi>): Store {
 }
 
 /** What the card needs about takes (null while loading, unknown or before the migration). */
-export function usePostReaction(postId: string): PostReactionInfo | null {
+export function usePostReaction(postId: string, active = true): PostReactionInfo | null {
   const api = useAppApi()
-  const enabled = useReactionsKnown()
+  // `active` false: nothing is read (a surface that only needs it while a switch is on).
+  const enabled = useReactionsKnown() && active
   const store = reactionStore(api)
   const [, bump] = useState(0)
   useEffect(() => (enabled ? store.subscribe(() => bump((v) => v + 1)) : undefined), [store, enabled])
@@ -185,37 +188,46 @@ export function PostReactionLines({ post }: { post: Post }) {
   const recorded = takeV2 && pieces !== null && isRecordedReaction(pieces)
   // A written reaction shown at a moment of a video plays in the same synced player (the original, the words over it).
   const written = takeV2 && pieces !== null && isWrittenAtMoment(pieces) && (info?.reaction?.original == null || info.reaction.original.media?.kind === 'video')
+  // SP-PRODUCT-005B (reaction_identity): "[mark] Rosa reacted to Grace" and a "Reaction" label replace the attribution line.
+  const identity = useReactionIdentityOn()
+  // SP-PRODUCT-005C (reaction_permanence): the original's state when it is no longer live (null: as today).
+  const perm = usePermanenceDisplay(info?.reaction)
   if (!info) return null
   const r = info.reaction
+  const attributed = r ? (perm ? originalCreatorFor(r, perm) : r.originalCreator) : null
+  const playerOriginal = r && perm && perm.kind !== 'kept' ? null : (r?.original ?? null)
   return (
     <>
       {r && (
-        <div className="mt-2.5 grid gap-1.5" data-testid="reaction-embed" data-state={r.state}>
+        <div className="mt-2.5 grid gap-1.5" data-testid="reaction-embed" data-state={r.state} data-permanence={perm?.kind}>
+          {identity && <ReactionIdentityLine post={post} reaction={r} />}
           {/* SP-PRODUCT-003 Package D: a shared comment, quoted above the post it was written on. */}
           <TakeCommentLine postId={post.id} />
-          {r.originalCreator && (
+          {!identity && attributed && (
             <p className="flex flex-wrap items-center gap-1 text-meta text-sp-muted" data-testid="reaction-attribution">
-              <MessageSquareQuote className="size-4" aria-hidden="true" /> A reaction to a post by <MemberLink member={r.originalCreator} />
+              <MessageSquareQuote className="size-4" aria-hidden="true" /> A reaction to a post by <MemberLink member={attributed} />
             </p>
           )}
           {recorded && pieces ? (
             <RecordedReaction
               takeId={post.id}
-              original={r.original}
+              original={playerOriginal}
               pieces={pieces}
-              creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
+              creditName={attributed?.displayName ?? playerOriginal?.author.displayName ?? 'its creator'}
               reactorName={post.author.displayName}
             />
           ) : written && pieces ? (
             <WrittenReaction
-              original={r.original}
+              original={playerOriginal}
               text={pieces[0].text ?? ''}
               atMs={pieces[0].atMs ?? 0}
-              creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'}
+              creditName={attributed?.displayName ?? playerOriginal?.author.displayName ?? 'its creator'}
               reactorName={post.author.displayName}
             />
           ) : pieces && pieces.length > 0 ? (
-            <SequencedTake takeId={post.id} original={r.original} pieces={pieces} creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'} />
+            <SequencedTake takeId={post.id} original={playerOriginal} pieces={pieces} creditName={attributed?.displayName ?? playerOriginal?.author.displayName ?? 'its creator'} />
+          ) : perm ? (
+            <PermanenceOriginalBlock display={perm} />
           ) : r.original ? (
             <OriginalCard original={r.original} />
           ) : (
@@ -223,6 +235,8 @@ export function PostReactionLines({ post }: { post: Post }) {
               {r.state === 'removed' ? 'The original post is no longer available.' : "The original post isn't available."}
             </p>
           )}
+          {/* With pieces the player shows the original (or that it is gone); the state's note follows it. */}
+          {perm && pieces && pieces.length > 0 && (perm.kind === 'former' ? <PermanenceOriginalBlock display={perm} /> : <PermanenceNote display={perm} />)}
         </div>
       )}
       {info.takes > 0 && (
@@ -237,12 +251,13 @@ export function PostReactionLines({ post }: { post: Post }) {
 }
 
 /** Create with ?take=<post id>: the original above the composer, while adding takes is on and allowed. */
-export function useTakeOriginal(): { id: string | null; original: ReactionOriginal | null; refusal: string | null; loading: boolean } {
+export function useTakeOriginal(): { id: string | null; original: ReactionOriginal | null; refusal: string | null; loading: boolean; permanenceOffered?: boolean } {
   const api = useAppApi()
   const on = useReactionsOn()
   const [params] = useSearchParams()
   const id = on ? params.get('take') : null
-  const [state, setState] = useState<{ original: ReactionOriginal | null; refusal: string | null; loading: boolean }>({ original: null, refusal: null, loading: false })
+  // SP-PRODUCT-005C: permanenceOffered only when the server sends it (reaction_permanence on).
+  const [state, setState] = useState<{ original: ReactionOriginal | null; refusal: string | null; loading: boolean; permanenceOffered?: boolean }>({ original: null, refusal: null, loading: false })
   useEffect(() => {
     if (!id) return setState({ original: null, refusal: null, loading: false })
     let live = true
@@ -256,6 +271,7 @@ export function useTakeOriginal(): { id: string | null; original: ReactionOrigin
           original: { id: p.id, author: p.author, body: p.body, createdAt: p.createdAt, media: p.media ?? null },
           refusal: allowed ? null : p.isMine ? "You can't react to your own post." : "You can't react to this post.",
           loading: false,
+          ...(info[id]?.permanenceOffered === true ? { permanenceOffered: true } : {}),
         })
       },
       () => live && setState({ original: null, refusal: "This post isn't available right now.", loading: false }),

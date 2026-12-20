@@ -34,7 +34,9 @@ begin
   if cond is not true then raise exception 'FAIL: bell: %', what; end if;
 end $$;
 create function pg_temp.err(r jsonb) returns text language sql as $$ select r ->> 'error' $$;
-create function pg_temp.bell(m text) returns jsonb language sql as $$ select pg_temp.q(m, 'select public.app_activity_summary()') $$;
+-- The bell's two counts. Since 20270129400000 the answer also carries conversations_unread (the Conversations icon's own
+-- count, tested in 999), which the bell does not use; it is left out here so the bell's counts are compared exactly.
+create function pg_temp.bell(m text) returns jsonb language sql as $$ select pg_temp.q(m, 'select public.app_activity_summary()') - 'conversations_unread' $$;
 create function pg_temp.total(m text) returns integer language sql as $$
   select (pg_temp.bell(m) ->> 'new')::int + (pg_temp.bell(m) ->> 'unread_replies')::int $$;
 create function pg_temp.cm(m text, p uuid, body text, parent uuid default null) returns uuid language sql as $$

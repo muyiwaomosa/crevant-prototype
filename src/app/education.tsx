@@ -53,6 +53,34 @@ function writeEducation(id: string, s: Stored) {
   }
 }
 
+/**
+ * SP-PRODUCT-005E (guide_v2): the one seen-state store for every first-use explanation and milestone celebration, so
+ * nothing shows twice. The same record as the moments above (`splitpost.education.<account id>`, its `seen` map), under
+ * the guide's own keys (`guide.*`): a moment's key is never reused. Each write reads the record again first, so the
+ * moments and the guide never overwrite each other's entries.
+ */
+const firstUseListeners = new Set<() => void>()
+
+export function firstUseSeen(id: string, item: string): boolean {
+  return !!(readEducation(id).seen as Record<string, string | undefined>)[item]
+}
+
+export function markFirstUseSeen(id: string, item: string) {
+  const s = readEducation(id)
+  const seen = s.seen as Record<string, string | undefined>
+  if (seen[item]) return
+  writeEducation(id, { ...s, seen: { ...s.seen, [item]: new Date().toISOString() } as Stored['seen'] })
+  for (const fn of firstUseListeners) fn()
+}
+
+/** Called whenever an entry is added (one tip on one card, the next card hears it at once). */
+export function onFirstUseChange(fn: () => void): () => void {
+  firstUseListeners.add(fn)
+  return () => {
+    firstUseListeners.delete(fn)
+  }
+}
+
 type Education = {
   seen: (m: EducationMoment) => boolean
   markSeen: (m: EducationMoment) => void

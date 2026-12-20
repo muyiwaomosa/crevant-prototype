@@ -534,9 +534,13 @@ function LoyaltyPointsChip({ account }: { account: LoyaltyAccount }) {
       >
         <SplitpostLogo className="size-8" />
         <span className="min-w-0">
-          <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-            <span className="min-w-0 truncate text-caption font-bold uppercase tracking-[0.06em] opacity-80">Connection Points</span>
-            <span className="shrink-0 rounded-full bg-on-header/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-simulated">
+          {/* Never cut: at 360px "Connection Points" and the Simulated chip don't fit on one line, so the chip wraps below
+              the label (and the label itself wraps between its words on a still narrower card) instead of truncating. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="loyalty-label-row">
+            <span className="min-w-0 text-caption font-bold uppercase tracking-[0.06em] opacity-80" data-testid="loyalty-label">
+              Connection Points
+            </span>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-on-header/15 px-2 py-px text-caption font-semibold" data-testid="loyalty-simulated">
               Simulated
             </span>
           </span>

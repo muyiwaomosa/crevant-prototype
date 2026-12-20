@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { PublicLayout } from '../PublicLayout'
 import { readAcquisition, readWaitlistConfig } from './config'
 import { WaitlistForm } from './WaitlistForm'
+import * as application from './application'
 import { JoinPage } from '../JoinPage'
 import type { MountTurnstile } from './turnstile'
 import type { ApprovedNotice } from '../privacy/notice'
@@ -101,23 +102,64 @@ describe('waitlist form', () => {
     )
     return fetchImpl
   }
+  // Every required answer, as a supporter (no creator questions).
   const fillRequired = () => {
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'maya@example.com' } })
+    fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'CA' } })
+    fireEvent.click(screen.getByLabelText('Primarily discovering and supporting creators'))
+    fireEvent.click(screen.getByLabelText('Music'))
+    fireEvent.change(screen.getByLabelText('Why would you like to join the pilot?'), { target: { value: 'I want to back the musicians I love.' } })
+    fireEvent.click(within(screen.getByTestId('waitlist-feedback')).getByLabelText('Yes'))
     fireEvent.click(screen.getByLabelText("I'm 18 or older."))
     fireEvent.click(screen.getByLabelText(/I agree that Splitpost can store these details/))
   }
+  const sentBody = (f: ReturnType<typeof respond>) => JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
   const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Join the Waitlist' }))
   // Let the (fake) security check hand over its token.
   const tokenReady = () => act(() => new Promise((r) => setTimeout(r, 20)))
 
-  it('requires email, 18+ and waitlist consent, and sends nothing until they are given', async () => {
+  it('requires every application answer, 18+ and waitlist consent, and sends nothing until they are given', async () => {
     const f = setup()
     await waitFor(() => expect(screen.getByTestId('turnstile')).toBeTruthy())
     submit()
-    expect(screen.getByText('Please enter a valid email address.')).toBeTruthy()
-    expect(screen.getByText("Please confirm you're 18 or older.")).toBeTruthy()
-    expect(screen.getByText('Please agree so we can contact you about the pilot.')).toBeTruthy()
+    for (const message of [
+      'Please enter a valid email address.',
+      'Please choose your country.',
+      'Please choose how you see yourself using Splitpost.',
+      'Please choose at least one.',
+      'Please tell us in a sentence or two.',
+      'Please choose an answer.',
+      "Please confirm you're 18 or older.",
+      'Please agree so we can contact you about the pilot.',
+    ]) {
+      expect(screen.getByText(message), message).toBeTruthy()
+    }
     expect(f).not.toHaveBeenCalled()
+  })
+
+  it('ties each error to its question for assistive technology, and moves focus to the first one', async () => {
+    setup()
+    await tokenReady()
+    submit()
+    const email = screen.getByLabelText('Email address')
+    expect(email.getAttribute('aria-invalid')).toBe('true')
+    expect(email.getAttribute('aria-describedby')).toContain('wl-email-error')
+    expect(document.getElementById('wl-email-error')?.textContent).toBe('Please enter a valid email address.')
+    expect(screen.getByLabelText('Country').getAttribute('aria-describedby')).toContain('wl-country-error')
+    expect(screen.getByLabelText('Why would you like to join the pilot?').getAttribute('aria-describedby')).toContain('wl-motivation-error')
+    await waitFor(() => expect(document.activeElement).toBe(email))
+    // Every visible control has an accessible name.
+    for (const el of document.querySelectorAll<HTMLElement>('form input:not([tabindex="-1"]), form select, form textarea')) {
+      const labelled = el.id ? document.querySelector(`label[for="${el.id}"]`) : null
+      expect(labelled ?? el.closest('label'), el.outerHTML.slice(0, 80)).not.toBeNull()
+    }
+  })
+
+  it('shows the founder-approved heading and subline on the form', () => {
+    setup()
+    expect(screen.getByRole('heading', { level: 2, name: 'Be among the first to experience Splitpost.' })).toBeTruthy()
+    expect(screen.getByText('Join a community where meaningful participation is rewarded.')).toBeTruthy()
+    expect(screen.getByRole('form', { name: 'Be among the first to experience Splitpost.' })).toBeTruthy()
   })
 
   it('offers no marketing consent until email addresses can be verified', () => {
@@ -127,15 +169,59 @@ describe('waitlist form', () => {
     expect(screen.getByRole('link', { name: 'privacy notice' }).getAttribute('href')).toBe('/privacy')
   })
 
-  it('asks for platform and audience only after "Yes", and never for a link', () => {
+  it('asks the creator questions only of someone creating, both, or exploring, and requires them only for the first two', async () => {
+    const f = setup()
+    expect(screen.queryByTestId('waitlist-creator')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Primarily discovering and supporting creators'))
+    expect(screen.queryByTestId('waitlist-creator')).toBeNull()
+    for (const choice of ['Primarily creating content', 'Both creating and supporting creators']) {
+      fireEvent.click(screen.getByLabelText(choice))
+      const creator = screen.getByTestId('waitlist-creator')
+      expect(within(creator).getByLabelText('Primary platform')).toBeTruthy()
+      expect(within(creator).getByLabelText('Audience size')).toBeTruthy()
+      expect(within(creator).getByLabelText('How often do you publish?')).toBeTruthy()
+      expect(within(creator).getByLabelText(/Public profile link/).getAttribute('type')).toBe('url')
+    }
+    submit()
+    expect(screen.getByText('Please choose your primary platform.')).toBeTruthy()
+    expect(screen.getByText('Please choose your audience size.')).toBeTruthy()
+    expect(screen.getByText('Please choose how often you publish.')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Exploring becoming a creator'))
+    expect(within(screen.getByTestId('waitlist-creator')).getByLabelText(/Primary platform\s*Optional/)).toBeTruthy()
+    submit()
+    expect(screen.queryByText('Please choose your primary platform.')).toBeNull()
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('offers the approved audience bands, the member topics without faith, and every country by name', () => {
     setup()
-    expect(screen.queryByTestId('waitlist-sharing-details')).toBeNull()
-    fireEvent.click(within(screen.getByTestId('waitlist-sharing')).getByLabelText('Yes'))
-    expect(screen.getByTestId('waitlist-sharing-details')).toBeTruthy()
-    expect(screen.queryByLabelText(/link/i)).toBeNull()
-    expect(document.querySelector('input[type="url"]')).toBeNull()
-    fireEvent.click(screen.getByLabelText('Not yet'))
-    expect(screen.queryByTestId('waitlist-sharing-details')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Primarily creating content'))
+    const bands = [...(screen.getByLabelText('Audience size') as HTMLSelectElement).options].slice(1).map((o) => o.textContent)
+    expect(bands).toEqual(['Under 1,000', '1,000 to 4,999', '5,000 to 9,999', '10,000 to 49,999', '50,000 to 99,999', '100,000 to 499,999', '500,000 or more'])
+    expect(screen.queryByLabelText(/Faith/)).toBeNull()
+    expect(screen.getByLabelText('Food & cooking')).toBeTruthy()
+    const countries = [...(screen.getByLabelText('Country') as HTMLSelectElement).options].slice(1)
+    expect(countries).toHaveLength(249)
+    expect(countries.find((o) => o.value === 'CA')?.textContent).toBe('Canada')
+    // Nothing is chosen for the visitor: the country starts empty.
+    expect((screen.getByLabelText('Country') as HTMLSelectElement).value).toBe('')
+  })
+
+  it('refuses a profile link that is not a full https link, and a motivation over 280 characters or with markup', async () => {
+    const f = setup()
+    fillRequired()
+    fireEvent.click(screen.getByLabelText('Exploring becoming a creator'))
+    fireEvent.change(screen.getByLabelText(/Public profile link/), { target: { value: 'http://example.com/me' } })
+    fireEvent.change(screen.getByLabelText('Why would you like to join the pilot?'), { target: { value: 'x'.repeat(281) } })
+    await tokenReady()
+    submit()
+    expect(screen.getByText('Please enter a full https:// link to your public profile, or leave it empty.')).toBeTruthy()
+    expect(screen.getByText('Please keep it to 280 characters of plain text (no < or >).')).toBeTruthy()
+    expect(screen.getByText('281 of 280 characters')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Why would you like to join the pilot?'), { target: { value: '<b>hello</b>' } })
+    submit()
+    expect(screen.getByText('Please keep it to 280 characters of plain text (no < or >).')).toBeTruthy()
+    expect(f).not.toHaveBeenCalled()
   })
 
   it('hides the honeypot from people and assistive technology', () => {
@@ -148,9 +234,14 @@ describe('waitlist form', () => {
   it('sends exactly the expected fields to the server function, with no key or token', async () => {
     const f = setup()
     fillRequired()
-    fireEvent.click(screen.getByLabelText('Discovering new creators'))
-    fireEvent.click(within(screen.getByTestId('waitlist-sharing')).getByLabelText('Yes'))
-    fireEvent.change(screen.getByLabelText(/Where\?/), { target: { value: 'youtube' } })
+    fireEvent.click(screen.getByLabelText('Primarily creating content'))
+    fireEvent.change(screen.getByLabelText('Primary platform'), { target: { value: 'youtube' } })
+    fireEvent.change(screen.getByLabelText('Audience size'), { target: { value: '10k_50k' } })
+    fireEvent.change(screen.getByLabelText('How often do you publish?'), { target: { value: 'weekly' } })
+    fireEvent.change(screen.getByLabelText(/Public profile link/), { target: { value: ' https://YouTube.com/@maya ' } })
+    fireEvent.click(screen.getByLabelText('Books & writing'))
+    fireEvent.change(screen.getByLabelText('Why would you like to join the pilot?'), { target: { value: '  I make music videos\n\nfor my fans.  ' } })
+    fireEvent.change(screen.getByLabelText(/How did you hear about Splitpost\?/), { target: { value: 'creator' } })
     await tokenReady()
     submit()
     await waitFor(() => expect(screen.getByTestId('waitlist-success')).toBeTruthy())
@@ -163,20 +254,41 @@ describe('waitlist form', () => {
     expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
     expect(JSON.parse(init.body as string)).toEqual({
       email: 'maya@example.com',
-      interests: ['discover_creators'],
-      sharesContent: 'yes',
+      country: 'CA',
+      participation: 'creating',
+      contentInterests: ['music', 'books'],
+      motivation: 'I make music videos for my fans.',
+      feedbackWilling: 'yes',
       platform: 'youtube',
-      audienceBand: null,
+      audienceSize: '10k_50k',
+      publishingFrequency: 'weekly',
+      creatorProfileUrl: 'https://youtube.com/@maya',
+      heardVia: 'creator',
       source: 'newsletter',
       ageConfirmed: true,
       waitlistConsent: true,
       noticeVersion: 'notice-2026-11',
-      introducedByCreator: null,
       creatorRef: null,
       turnstileToken: 'turnstile-token',
       website: '',
     })
     expect(screen.getByRole('heading', { level: 1, name: 'One more step.' })).toBeTruthy()
+  })
+
+  it('what the form sends passes the server function check unchanged', async () => {
+    const { toPayload } = await import('../../../supabase/functions/join-waitlist/handler')
+    const f = setup()
+    fillRequired()
+    fireEvent.click(screen.getByLabelText('Both creating and supporting creators'))
+    fireEvent.change(screen.getByLabelText('Primary platform'), { target: { value: 'tiktok' } })
+    fireEvent.change(screen.getByLabelText('Audience size'), { target: { value: 'under_1k' } })
+    fireEvent.change(screen.getByLabelText('How often do you publish?'), { target: { value: 'daily' } })
+    await tokenReady()
+    submit()
+    await waitFor(() => expect(screen.getByTestId('waitlist-success')).toBeTruthy())
+    const body = sentBody(f)
+    const payload = toPayload(body, { emailKey: 'e'.repeat(64), clientKey: 'c'.repeat(64) })
+    expect([payload.participation, payload.platform, payload.audienceSize, payload.contentInterests]).toEqual(['both', 'tiktok', 'under_1k', ['music']])
   })
 
   describe('the success screen on /join', () => {
@@ -323,61 +435,54 @@ describe('waitlist form', () => {
     })
   })
 
-  it('is one form for everyone: nobody is asked to choose creator or fan, and everyone sees the same questions', () => {
+  it('is one membership for everyone: the participation question is for planning the pilot, never an account type', () => {
     const { container } = render(
       <MemoryRouter>
         <WaitlistForm config={readWaitlistConfig(ENV, NOTICE)!} mount={async () => ({ reset() {}, remove() {} })} fetchImpl={vi.fn()} search="" />
       </MemoryRouter>,
     )
     const text = container.textContent ?? ''
-    expect(text).not.toMatch(
-      /How do you plan to use Splitpost|Create content|Discover and support creators|account type|creator or (a )?fan|as a (creator|fan|supporter)/i,
-    )
-    expect(container.querySelector('input[name="wl-intent"]')).toBeNull()
-    // The optional questions are the same for everyone, always shown.
-    expect(screen.getByTestId('waitlist-sharing')).toBeTruthy()
-    expect(screen.getByTestId('waitlist-introduced')).toBeTruthy()
+    expect(text).not.toMatch(/account type|creator account|fan account|sign up as a (creator|fan|supporter)/i)
+    expect(text).toContain('Everyone who joins gets the same Splitpost.')
+    // The same questions are shown to everyone until they choose; only the creator details depend on the choice.
+    expect(screen.getByTestId('waitlist-participation')).toBeTruthy()
+    expect(screen.getByTestId('waitlist-feedback')).toBeTruthy()
   })
 
-  it('asks only yes or no about a creator introduction, never for a name or handle', () => {
+  it('never asks for a creator name or handle: how someone heard about us is a fixed list, and optional', () => {
     setup()
-    const q = screen.getByTestId('waitlist-introduced')
-    fireEvent.click(within(q).getByLabelText('Yes'))
     expect(screen.queryByLabelText(/name or handle/i)).toBeNull()
-    expect(q.querySelectorAll('input:not([type="radio"])')).toHaveLength(0)
-    expect(q.textContent).toContain("It names nobody and doesn't follow anyone.")
+    const heard = screen.getByLabelText(/How did you hear about Splitpost\?/) as HTMLSelectElement
+    expect(heard.tagName).toBe('SELECT')
+    expect([...heard.options].map((o) => o.value)).toEqual(['', 'friend', 'creator', 'social_media', 'search', 'news', 'event', 'other'])
+    expect(document.querySelectorAll('form input[type="text"]:not([tabindex="-1"])')).toHaveLength(0)
   })
 
-  it('sends the self-reported introduction and the creator code as separate fields, and no creator or fan choice', async () => {
+  it('sends how someone heard about us and the creator code as separate fields', async () => {
     const f = setup(respond('ok'), '?src=ig_bio&ref=0123456789abcdef0123')
     fillRequired()
-    fireEvent.click(within(screen.getByTestId('waitlist-introduced')).getByLabelText('Yes'))
+    fireEvent.change(screen.getByLabelText(/How did you hear about Splitpost\?/), { target: { value: 'friend' } })
     await tokenReady()
     submit()
     await waitFor(() => expect(screen.getByTestId('waitlist-success')).toBeTruthy())
-    const body = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
-    expect(body).toMatchObject({
-      source: 'ig_bio',
-      sharesContent: null,
-      platform: null,
-      introducedByCreator: true,
-      creatorRef: '0123456789abcdef0123',
-    })
-    expect(Object.keys(body)).not.toContain('introducerReported')
-    expect(Object.keys(body)).not.toContain('intent')
+    const body = sentBody(f)
+    expect(body).toMatchObject({ source: 'ig_bio', heardVia: 'friend', participation: 'supporting', platform: null, creatorRef: '0123456789abcdef0123' })
+    for (const k of ['introducerReported', 'introducedByCreator', 'intent', 'interests', 'sharesContent', 'audienceBand']) expect(Object.keys(body)).not.toContain(k)
   })
 
-  it('drops the platform and audience if someone changes "Yes" to "Not yet"', async () => {
+  it('drops the creator answers if someone changes to supporting', async () => {
     const f = setup()
     fillRequired()
-    fireEvent.click(within(screen.getByTestId('waitlist-sharing')).getByLabelText('Yes'))
-    fireEvent.change(screen.getByLabelText(/Where\?/), { target: { value: 'youtube' } })
-    fireEvent.click(within(screen.getByTestId('waitlist-sharing')).getByLabelText('Not yet'))
+    fireEvent.click(screen.getByLabelText('Primarily creating content'))
+    fireEvent.change(screen.getByLabelText('Primary platform'), { target: { value: 'youtube' } })
+    fireEvent.change(screen.getByLabelText(/Public profile link/), { target: { value: 'https://example.com/me' } })
+    fireEvent.click(screen.getByLabelText('Primarily discovering and supporting creators'))
+    expect(screen.queryByTestId('waitlist-creator')).toBeNull()
     await tokenReady()
     submit()
     await waitFor(() => expect(screen.getByTestId('waitlist-success')).toBeTruthy())
-    const body = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
-    expect([body.sharesContent, body.platform, body.audienceBand]).toEqual(['not_yet', null, null])
+    const body = sentBody(f)
+    expect([body.participation, body.platform, body.audienceSize, body.publishingFrequency, body.creatorProfileUrl]).toEqual(['supporting', null, null, null, null])
   })
 
   it('shows clear messages for closed, rate limited and failed checks, and resets the check', async () => {
@@ -411,6 +516,36 @@ describe('waitlist and server function agree', () => {
     const { TURNSTILE_ACTION } = await import('./turnstile')
     const server = await import('../../../supabase/functions/join-waitlist/handler')
     expect(TURNSTILE_ACTION).toBe(server.TURNSTILE_ACTION)
+  })
+
+  it('label every code the server accepts exactly once, and the database accepts the same codes (20270129100000)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const sql = readFileSync('supabase/migrations/20270129100000_sp005_waitlist_application.sql', 'utf8')
+    const list = (fn: string) => {
+      const body = sql.slice(sql.indexOf(`create function ${fn}()`))
+      return [...body.slice(body.indexOf('array['), body.indexOf(']::text[]')).matchAll(/'([^']+)'/g)].map((m) => m[1])
+    }
+    expect([...application.COUNTRY_CODES]).toEqual(list('ops.waitlist_country_codes'))
+    expect([...application.CONTENT_INTERESTS]).toEqual(list('ops.waitlist_content_interest_codes'))
+    const pairs: Array<[readonly string[], Record<string, string>]> = [
+      [application.PARTICIPATION, application.PARTICIPATION_LABELS],
+      [application.CONTENT_INTERESTS, application.INTEREST_LABELS],
+      [application.PLATFORMS, application.PLATFORM_LABELS],
+      [application.AUDIENCE_SIZES, application.AUDIENCE_LABELS],
+      [application.PUBLISHING_FREQUENCIES, application.FREQUENCY_LABELS],
+      [application.FEEDBACK, application.FEEDBACK_LABELS],
+      [application.HEARD_VIA, application.HEARD_VIA_LABELS],
+    ]
+    for (const [codes, labels] of pairs) {
+      expect(Object.keys(labels)).toEqual([...codes])
+      for (const c of codes) expect(sql, c).toContain(`'${c}'`)
+    }
+    // The member topics, faith excluded (20261123000000).
+    expect(application.INTEREST_LABELS).not.toHaveProperty('faith')
+    expect(application.creatorTier('5k_10k')).toBe('emerging')
+    expect(application.creatorTier('10k_50k')).toBe('established')
+    expect(application.creatorTier(null)).toBeNull()
+    expect(application.creatorTier('1k_10k')).toBeNull()
   })
 })
 
