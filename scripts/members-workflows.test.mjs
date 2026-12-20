@@ -1473,8 +1473,13 @@ test('the SP-PRODUCT-005A member Production release: the interface foundations a
   // Newer than held migrations, so each is a reviewed independent migration, appended in order.
   assert.deepEqual(lines(`${BEFORE_SP005A_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP005A_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-SP005A_RELEASE.length).map((l) => l.slice(0, 14)), SP005A_RELEASE)
-  // The release itself leaves the allowlist as it was: its entries go in the records PR after the apply.
-  assert.deepEqual(JSON.parse(read('config/rpc-ahead-of-production.json')), JSON.parse(read(`${BEFORE_SP005A_RELEASE}/rpc-ahead-of-production.json`)))
+  // The release itself left the allowlist as it was; the apply records PR removed exactly the entries of the released
+  // migrations (the five of 20270129000000; 20270129200000 had none), and nothing else.
+  const aheadBefore = JSON.parse(read(`${BEFORE_SP005A_RELEASE}/rpc-ahead-of-production.json`))
+  const aheadNow = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  const releasedCalls = Object.keys(aheadBefore.rpcs).filter((k) => SP005A_RELEASE.includes(aheadBefore.rpcs[k].migration.slice(0, 14)))
+  assert.deepEqual(releasedCalls.sort(), ['app_activity_feed', 'app_mark_activity_read', 'app_mark_all_activity_read', 'app_member_post_counts', 'app_member_posts_kind_page'])
+  assert.deepEqual(aheadNow, { ...aheadBefore, rpcs: Object.fromEntries(Object.entries(aheadBefore.rpcs).filter(([k]) => !releasedCalls.includes(k))) })
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value uses: without them the guard raises exactly those two pairs (the switch name
   // feedback_recognition in app_features), nothing else.

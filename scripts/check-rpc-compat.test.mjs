@@ -156,7 +156,7 @@ test('an unlisted call whose argument names member Production does not take fail
 test('today: an unlisted call to a held migration function fails', () => {
   const r = run(ROOT, { allowlist: without('app_founder_waitlist_overview') })
   assert.equal(r.problems.length, 1, r.problems.join('\n'))
-  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270128900000\) doesn't have it/)
+  assert.match(r.problems[0], /^app_founder_waitlist_overview is called .* but member Production \(applied through 20270129200000\) doesn't have it/)
 })
 
 test('a stale entry fails: a function member Production now has, or one the app no longer calls', () => {
@@ -423,11 +423,11 @@ test('recording the SP-PRODUCT-004A/004B apply makes exactly its entries stale; 
     ['20270127900000', '20270128200000', '20270128300000', '20270128700000'])
   assert.deepEqual(Object.keys(realAllowlist).filter((k) => !(k in AFTER_SP004A)).sort(), Object.keys(BEFORE_SP004A_ALLOWLIST).filter((k) => !(k in AFTER_PRODUCT003)).sort())
   // What that filter leaves out is exactly the SP-PRODUCT-005 entries, every one for a migration after the applied set
-  // (20270129000000 is released by SP-PRODUCT-005A but not applied; the others are held), and the SP-PRODUCT-005A
-  // release leaves the allowlist exactly as it was before it.
+  // (20270129000000 was released by SP-PRODUCT-005A, its entries removed when its apply was recorded; the others are
+  // held). The allowlist is the one before SP-PRODUCT-005A without exactly those entries.
   assert.deepEqual([...new Set(Object.values(AFTER_SP004A).map((e) => e.migration.slice(0, 14)))].sort(),
     ['20270129000000', '20270129400000', '20270129580000', '20270129600000', '20270129700000', '20270130000000', '20270130100000', '20270130300000'])
-  assert.deepEqual(realAllowlist, BEFORE_SP005A_ALLOWLIST)
+  assert.deepEqual(realAllowlist, Object.fromEntries(Object.entries(BEFORE_SP005A_ALLOWLIST).filter(([, e]) => !e.migration.startsWith('20270129000000'))))
   for (const k of Object.keys(AFTER_SP004A)) assert.ok(!(k in BEFORE_SP004A_ALLOWLIST) && !(k in AFTER_PRODUCT003), `${k} is an SP-PRODUCT-005 entry`)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...AFTER_PRODUCT003 } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
@@ -435,4 +435,22 @@ test('recording the SP-PRODUCT-004A/004B apply makes exactly its entries stale; 
   assert.equal(r.problems.length, stale.length)
   assert.deepEqual(run(ROOT).problems, [])
   assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].filter((v) => v <= SP004A_APPLIED_THROUGH).sort(), ['20261224000000', '20270126400000', '20270126500000'])
+})
+
+// The SP-PRODUCT-005A member Production apply (20270129000000 and 20270129200000, Dec 20, 2026; release run
+// 50672434432 at d0cd2aad): recording it makes exactly the 5 entries of 20270129000000 stale (20270129200000 adds
+// only switches, no function the app calls). Group D, the waitlist and every other SP-PRODUCT-005 entry stay ahead, held.
+test('recording the SP-PRODUCT-005A apply makes exactly its entries stale; everything held stays ahead', () => {
+  const SP005A = Object.fromEntries(Object.entries(BEFORE_SP005A_ALLOWLIST).filter(([, e]) => e.migration.slice(0, 14) === '20270129000000'))
+  const released = Object.keys(SP005A).sort()
+  assert.deepEqual(released, ['app_activity_feed', 'app_mark_activity_read', 'app_mark_all_activity_read', 'app_member_post_counts', 'app_member_posts_kind_page'])
+  assert.ok(!Object.values(BEFORE_SP005A_ALLOWLIST).some((e) => e.migration.startsWith('20270129200000')), '20270129200000 had no allowlist entry')
+  assert.deepEqual(Object.keys(realAllowlist).sort(), Object.keys(BEFORE_SP005A_ALLOWLIST).filter((k) => !(k in SP005A)).sort())
+  const r = run(ROOT, { allowlist: { ...realAllowlist, ...SP005A } })
+  const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
+  assert.deepEqual(stale, released)
+  assert.equal(r.problems.length, stale.length)
+  assert.deepEqual(run(ROOT).problems, [])
+  // Nothing left in the allowlist is for an applied migration other than the long-held ones below appliedThrough.
+  assert.deepEqual([...new Set(Object.values(realAllowlist).map((e) => e.migration.slice(0, 14)))].filter((v) => v <= '20270129200000').sort(), ['20261224000000', '20270126400000', '20270126500000'])
 })
