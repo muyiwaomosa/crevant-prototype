@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { UploadBadge } from './uploadBadge'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { buttonClass } from '../components/ui'
@@ -384,8 +384,10 @@ function RecordPreview({
   const identity = useReactionIdentityOn()
   const noteShown = useReactionPointsNoteShown()
   const heading = useRef<HTMLHeadingElement>(null)
-  // A full-screen dialog: focus starts on its heading (the camera's Done that opened it is gone).
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
+  // A full-screen dialog: focus starts on its heading (the camera's Done that opened it is gone). In a layout effect, so
+  // focus moves in the same commit that shows the dialog: the camera's Done opens it after an await, and a passive
+  // effect could run a frame later, leaving focus on the page body while the dialog is already on screen.
+  useLayoutEffect(() => heading.current?.focus({ preventScroll: true }), [])
   const keyboard = useKeyboardInset()
   const [caption, setCaption] = useState('')
   const [confirm, setConfirm] = useState<'retake' | 'discard' | null>(null)
