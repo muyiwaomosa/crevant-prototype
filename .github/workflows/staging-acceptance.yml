@@ -44,7 +44,11 @@ name: Staging acceptance
 #            the run reports Champions as awaiting the founder's notice version. As the v1.3 test accounts and content
 #            (the same seed, run with -v purpose=sp005, after it has checked that the SP-PRODUCT-005 migrations are
 #            applied; no SP-PRODUCT-005 switch is required), always removed at its end with the others. The browser
-#            run itself writes nothing.
+#            run writes one thing of its own: a real video reaction, made through the app by the run's new members (a
+#            3 second test clip posted through the app's upload path, and a reaction recorded with Chromium's fake
+#            camera), only while every switch it needs is on, then played on Home at 320, 360, 390 and 430 px, light
+#            and dark (real playback, the floating window's lock, handle drag and scroll, the 58vh media cap, and no
+#            points from scrolling past); removed with the accounts.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
