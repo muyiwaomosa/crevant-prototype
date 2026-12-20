@@ -284,6 +284,15 @@ while its evidence is valid, and every check after it is. A `check` run of
 `deploy-db-members-production.yml` is still what `scripts/functions/deploy.mjs`
 accepts as identity evidence for an Edge Function deploy.
 
+The two founder approvals are the `members-production` environment's
+protection rules in the repository settings, not something the workflow file
+can enforce. Founder decision of December 20, 2026: Required reviewers stay
+disabled on `members-production` for now, so once started a release run goes
+from plan to apply without pausing (as release run 50672434432 did). The
+founder's explicit authorization before anyone starts a member Production run
+remains required, and every technical check above still runs and refuses on
+its own.
+
 `members-activate-member-access.yml` applies 20261122000000, the founder's
 grant, then 20261123000000 to 20261129000000 with **the launch gate last, in
 one transaction**, recording each migration exactly as `db push` would
@@ -516,3 +525,9 @@ connection strings.
 | 2026-12-17 | Record: `appliedThrough` 20270128900000; the 6 released entries removed from `config/rpc-ahead-of-production.json` (Group D's 5 and the waitlist's 3 stay); the post-media v9 ledger entry; the policy requirements record | this PR | | |
 | 2026-12-18 | Policy record, ledger and appliedThrough merged | PR #360 | `af1aea1` | Merged; seven required checks green |
 | 2026-12-18 | All eleven SP-PRODUCT-004A/004B switches activated in order under Approval B, each with its smoke test; release closed (`docs/sp-product-004/RELEASE-CLOSURE.md`) | Founder | | Reported passed |
+| 2026-12-20 | SP-PRODUCT-005A Option A release: PR #375 merged (founder Approval A of Dec 20, at the reviewed head 1fd9b91c) | PR #375 | `c601706` | Merged; seven required checks green; tree identical to 1fd9b91c; Vercel Production deployment succeeded |
+| 2026-12-20 | Plan, first attempt | [run 50651142307](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50651142307) | `c601706` | Stopped at the 90 minute limit of the throwaway database verification with every check passing so far; never reached member Production |
+| 2026-12-20 | One release run with two approvals and a faster subset script (founder direction; the plan's timeout fix #377 closed as superseded) | PR #378 | `d0cd2aa` | Merged; seven required checks green (Production compatibility passed 151/151 on a re-run of that job alone after one transient 500 on avatar/cover-links) |
+| 2026-12-20 | **Release of 20270129000000 and 20270129200000** (SP-PRODUCT-005A; backup confirmed by the founder at dispatch) | [run 50672434432](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50672434432) | `d0cd2aa` | Verification passed (members sequence 158 passed, 0 failed; empty database passed); evidence valid; plan: not yet applied exactly 20270129000000 and 20270129200000; apply: pending exactly as planned, those two pushed, every migration recorded, identity marker passed, member checks passed, 0 skipped, 17 held. 20261223000000, 20261224000000, 20261226000000, 20261227000000, 20270126400000, 20270126500000, 20270126800000, 20270129100000, 20270129300000, 20270129400000, 20270129550000, 20270129580000, 20270129600000, 20270129700000, 20270129800000, 20270130000000, 20270130100000, 20270130200000, 20270130300000 held. Every new switch created off. Plan and apply did not pause for approval (Required reviewers disabled); the founder accepted the result as the intended release outcome |
+| 2026-12-20 | `reaction_identity`, `profile_reactions`, `activity_feed` and `guide_v2` activated one at a time, each with its smoke test; `live_points`, `split_journey`, `reaction_permanence`, `champions_periods`, `community_champions`, `founder_intelligence` and `feedback_recognition` left off | Founder | | Reported: all four smoke tests passed |
+| 2026-12-20 | Record: `appliedThrough` 20270129200000; the 5 released entries of 20270129000000 removed from `config/rpc-ahead-of-production.json` (Group D's 5, the waitlist's 3 and every held SP-PRODUCT-005 entry stay); release closure (`docs/sp-product-005/RELEASE-CLOSURE-005A.md`) | this PR | | |
