@@ -238,7 +238,7 @@ at the end of `apply`, none may be skipped.
 
 ## Workflows
 
-Both: started by hand, from `main`, by the repository owner only (start and
+All three: started by hand, from `main`, by the repository owner only (start and
 re-run), at the commit typed into `expected_commit` (must equal the run's
 commit), with the typed project reference, after approval of the GitHub
 `members-production` environment. A first job with no environment refuses if
@@ -261,6 +261,28 @@ reviewer.
 | `plan` | The same, then a dry run of what the next apply would push. |
 | `apply-foundation` | New, empty project only: pushes 20261106000000 to 20261121000000, locks the waitlist logins, runs the checks. Phrase `APPLY MEMBER PRODUCTION FOUNDATION`, backup confirmed. |
 | `apply` | Only after activation: pushes migrations after 20261129000000, except the held ones; every migration must then be recorded and every check must run. Refuses membership recorded without the gate. Phrase `APPLY TO MEMBER PRODUCTION`, backup confirmed. |
+
+`release-db-members-production.yml` (the usual way to release migrations once
+the project is activated): one run in place of separate `plan`, `apply` and
+`check` runs. Phrase `APPLY TO MEMBER PRODUCTION` and the backup confirmation
+are required when the run starts, before any approval.
+
+| Job | What it does |
+| --- | --- |
+| `release-gate` | No environment: refuses member secrets outside it, another commit, no phrase or no backup. |
+| `verify-empty`, `verify-members` | In parallel, on throwaway databases: the same steps as `deploy-db-members-production.yml`'s verification. Nothing connects to member Production. |
+| `evidence` | Records the verification for this commit and this run (`scripts/db/members-release-evidence.sh`), as an artifact of the run. |
+| `plan` | **Founder approval 1** (`members-production`). Target, identity, evidence, approved migrations, what is pending, the dry run and the read-only checks. Writes the exact migration list to the run summary. Refuses an unactivated project or nothing pending. |
+| `apply` | **Founder approval 2** (a separate review). Target, identity and evidence again; refuses unless what is pending now equals the approved plan exactly; dry run, push, every migration recorded, identity again, every check (`--require-all`), then the release report with each stage's time. |
+
+The evidence is accepted only in its own run (same run id), for the same
+commit, with every migration, approval, held list, check and database script
+byte for byte unchanged, and at most one day old (`EVIDENCE_MAX_AGE_SECONDS`).
+Missing, expired, malformed or mismatched evidence is refused. A failed job
+can be re-run alone ("Re-run failed jobs"); the verification isn't repeated
+while its evidence is valid, and every check after it is. A `check` run of
+`deploy-db-members-production.yml` is still what `scripts/functions/deploy.mjs`
+accepts as identity evidence for an Edge Function deploy.
 
 `members-activate-member-access.yml` applies 20261122000000, the founder's
 grant, then 20261123000000 to 20261129000000 with **the launch gate last, in
