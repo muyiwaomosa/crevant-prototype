@@ -1,0 +1,218 @@
+/*
+ * SP-PRODUCT-006A, Option C "Signature" profile (workstream D). Rendered only while design_v2 is on, so these rules
+ * never touch the legacy profile. The values are the approved Signature tokens; dark values follow the
+ * designV2Dark.css pattern (the root's data-theme). Mint is only ever behind ink text, never white text.
+ */
+.sig-profile {
+  --sig-cobalt: #0b2fdf;
+  --sig-cobalt-pressed: #0822a8;
+  --sig-band: #0b2fdf;
+  --sig-on-band: #ffffff;
+  --sig-mint: #4cf2c0;
+  --sig-on-mint: #0e1630;
+  --sig-ink: #0e1630;
+  --sig-muted: #5a6478;
+  --sig-surface: #ffffff;
+  --sig-soft: #eef2f8;
+  --sig-line: #e7ebf3;
+  --sig-accent: #0b2fdf;
+  --sig-scrim: rgb(14 22 48 / 0.72);
+}
+
+:root[data-theme='dark'] .sig-profile {
+  --sig-band: #0822a8;
+  --sig-ink: #f5f7fc;
+  --sig-muted: #aebbd0;
+  --sig-surface: #141e33;
+  --sig-soft: #1e2b45;
+  --sig-line: #293750;
+  --sig-accent: #7c93ff;
+}
+
+/* The sheets (Support prototype, menus) are portalled out of .sig-profile, so they carry the tokens themselves. */
+.sig-tokens {
+  --sig-cobalt: #0b2fdf;
+  --sig-cobalt-pressed: #0822a8;
+  --sig-mint: #4cf2c0;
+  --sig-on-mint: #0e1630;
+  --sig-ink: #0e1630;
+  --sig-muted: #5a6478;
+  --sig-soft: #eef2f8;
+  --sig-line: #e7ebf3;
+  --sig-accent: #0b2fdf;
+}
+:root[data-theme='dark'] .sig-tokens {
+  --sig-ink: #f5f7fc;
+  --sig-muted: #aebbd0;
+  --sig-soft: #1e2b45;
+  --sig-line: #293750;
+  --sig-accent: #7c93ff;
+}
+
+.sig-band {
+  background-color: var(--sig-band);
+  color: var(--sig-on-band);
+}
+.sig-sheet {
+  background-color: var(--sig-surface);
+  color: var(--sig-ink);
+}
+.sig-ink {
+  color: var(--sig-ink);
+}
+.sig-muted {
+  color: var(--sig-muted);
+}
+.sig-accent {
+  color: var(--sig-accent);
+}
+.sig-soft {
+  background-color: var(--sig-soft);
+}
+.sig-line {
+  border-color: var(--sig-line);
+}
+
+/* Buttons: fully rounded, 44px targets. */
+.sig-btn {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+.sig-btn:focus-visible {
+  outline: 2px solid var(--sig-accent);
+  outline-offset: 2px;
+}
+.sig-btn:disabled {
+  opacity: 0.6;
+}
+.sig-btn-primary {
+  background-color: var(--sig-cobalt);
+  color: #ffffff;
+}
+.sig-btn-primary:hover {
+  background-color: var(--sig-cobalt-pressed);
+}
+.sig-btn-outline {
+  border: 2px solid var(--sig-mint);
+  background-color: transparent;
+  color: var(--sig-ink);
+}
+.sig-btn-outline:hover {
+  background-color: var(--sig-soft);
+}
+.sig-btn-quiet {
+  border: 1.5px solid var(--sig-line);
+  background-color: transparent;
+  color: var(--sig-ink);
+}
+.sig-btn-quiet:hover {
+  background-color: var(--sig-soft);
+}
+.sig-btn-mint {
+  background-color: var(--sig-mint);
+  color: var(--sig-on-mint);
+}
+.sig-btn-mint:hover {
+  filter: brightness(0.95);
+}
+
+/* The circular picture's mint ring. */
+.sig-ring {
+  border-radius: 999px;
+  padding: 3px;
+  background-color: var(--sig-mint);
+  box-shadow: 0 0 0 3px var(--sig-band);
+}
+
+/* Icon buttons on the band: white outline icons, a soft hover. */
+.sig-band-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 999px;
+  color: #ffffff;
+}
+.sig-band-icon:hover {
+  background-color: rgb(255 255 255 / 0.14);
+}
+.sig-band-icon:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+/* Tabs: a cobalt underline on the active tab (lighter cobalt in dark). */
+.sig-tab[aria-selected='true'] {
+  color: var(--sig-ink);
+  border-color: var(--sig-accent);
+}
+.sig-tab[aria-selected='false'] {
+  color: var(--sig-muted);
+  border-color: transparent;
+}
+.sig-tab:focus-visible {
+  outline: 2px solid var(--sig-accent);
+  outline-offset: -2px;
+}
+
+/* The mosaic's tiles and their marks. */
+.sig-tile {
+  border-radius: 14px;
+  background-color: var(--sig-soft);
+}
+.sig-tile:focus-visible {
+  outline: 2px solid var(--sig-accent);
+  outline-offset: 2px;
+}
+.sig-tile-text {
+  background-image: linear-gradient(150deg, var(--sig-soft) 0%, var(--sig-surface, #ffffff) 100%);
+  box-shadow: inset 0 0 0 1px var(--sig-line);
+}
+.sig-mark-mint {
+  background-color: var(--sig-mint);
+  color: var(--sig-on-mint);
+}
+.sig-mark-scrim {
+  background-color: var(--sig-scrim);
+  color: #ffffff;
+}
+
+/* Owner actions may take two lines on the narrowest phones ("Creator Insights"). */
+.sig-btn-wrap {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+@media (min-width: 400px) {
+  .sig-btn {
+    padding: 0 12px;
+    font-size: 0.9375rem;
+  }
+}
+/* Below 360px the three buttons drop their icons so every label fits. */
+@media (max-width: 359.98px) {
+  .sig-btn > svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sig-btn {
+    transition: none;
+  }
+}

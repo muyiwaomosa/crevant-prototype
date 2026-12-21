@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Link, useLocation } from 'react-router-dom'
-import { MessageSquareQuote, Repeat2 } from 'lucide-react'
+import { MessageSquareQuote, Quote, Repeat2 } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import { cursorOf, type Post, type PostCursor } from './api'
 import { ErrorNote } from './components'
@@ -9,6 +9,8 @@ import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
 import { usePostReaction } from './reactions'
 import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
+import { useDesignV2On } from './designV2'
+import './profileSignature.css'
 
 /**
  * SP-PRODUCT-004 v1.1 (profile_grid): a profile's Posts or Reposts as a grid of tiles, the same list as the cards
@@ -69,6 +71,49 @@ export function ProfileGrid({
     } finally {
       setBusy(false)
     }
+  }
+
+  // SP-PRODUCT-006A (Signature, with design_v2): the mosaic. Large text keeps two plain columns.
+  const mosaic = useDesignV2On() && !large
+  // The mosaic loads the next page by itself as its end comes near; the button stays for keyboards and as a fallback.
+  const end = useRef<HTMLDivElement>(null)
+  const moreRef = useRef(more)
+  moreRef.current = more
+  useEffect(() => {
+    if (!mosaic || done || error !== null || !end.current || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) void moreRef.current()
+    }, { rootMargin: '400px' })
+    io.observe(end.current)
+    return () => io.disconnect()
+  }, [mosaic, done, error, all.length])
+
+  if (mosaic) {
+    const spans = mosaicLayout(all.length)
+    return (
+      <div className="sig-profile" data-testid="profile-grid" data-layout="mosaic">
+        <ul className="grid grid-flow-row-dense grid-cols-3 gap-1.5" aria-label={reposts ? 'Reposts' : 'Posts'}>
+          {all.map((p, i) => (
+            <li
+              key={p.id}
+              className={clsx(spans[i] !== 'small' && 'col-span-2 row-span-2', spans[i] === 'featured-left' && 'col-start-1', spans[i] === 'featured-right' && 'col-start-2')}
+              data-span={spans[i]}
+            >
+              <MosaicTile post={p} repost={reposts} sharer={sharer} featured={spans[i] !== 'small'} />
+            </li>
+          ))}
+        </ul>
+        {error !== null && <ErrorNote error={error} />}
+        <div ref={end} aria-hidden="true" />
+        {!done && all.length > 0 && (
+          <div className="flex justify-center pt-3">
+            <button type="button" onClick={more} disabled={busy} className="sig-btn sig-btn-quiet" data-testid="profile-grid-more">
+              {busy ? 'Loading…' : reposts ? 'Show older reposts' : 'Show older posts'}
+            </button>
+          </div>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -141,6 +186,82 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
           {repost && (
             <span className="grid size-6 place-items-center rounded-full bg-scrim text-on-media" data-testid="grid-tile-repost">
               <Repeat2 className="size-3.5" />
+            </span>
+          )}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+export type MosaicSpan = 'featured-left' | 'featured-right' | 'small'
+
+/**
+ * Option C's mosaic, in blocks of six on three columns: a featured tile (two columns by two rows) beside two small
+ * tiles, then a row of three. The featured tile alternates sides, left then right. A block with fewer than three
+ * tiles has no featured tile (it would leave holes). The order of the posts never changes.
+ */
+export function mosaicLayout(count: number): MosaicSpan[] {
+  const out: MosaicSpan[] = []
+  for (let i = 0; i < count; i++) {
+    const block = Math.floor(i / 6)
+    const first = block * 6
+    const featured = i === first && count - first >= 3
+    out.push(featured ? (block % 2 === 0 ? 'featured-left' : 'featured-right') : 'small')
+  }
+  return out
+}
+
+/** One mosaic tile: the same link, label and marks as a grid tile, drawn with the Signature radii and badges. */
+function MosaicTile({ post, repost, sharer, featured }: { post: Post; repost?: boolean; sharer?: string; featured: boolean }) {
+  const info = usePostReaction(post.id)
+  const take = !!info?.reaction
+  const identity = useReactionIdentityOn()
+  const kind = post.media?.kind
+  const label = tileLabel(post, { take, repost, sharer })
+  const badged = take || !!repost
+  return (
+    <Link
+      to={`/app/post/${post.id}`}
+      aria-label={label}
+      className="sig-tile relative block aspect-square overflow-hidden"
+      data-testid="grid-tile"
+      data-kind={kind ?? 'text'}
+      data-post-id={post.id}
+      data-featured={featured ? 'true' : undefined}
+    >
+      {kind === 'photo' && <PhotoThumb post={post} />}
+      {kind === 'video' && <VideoThumb post={post} />}
+      {!kind && (
+        <span className={clsx('sig-tile-text absolute inset-0 flex flex-col rounded-[14px]', featured ? 'p-4' : 'p-2.5', badged && 'pt-9')} aria-hidden="true" data-testid="grid-tile-text-box">
+          <Quote className={clsx('sig-accent shrink-0', featured ? 'mb-2 size-6' : 'mb-1 size-4')} strokeWidth={2} />
+          <span
+            className={clsx(
+              'whitespace-pre-line break-words sig-ink',
+              featured ? 'text-body font-bold leading-snug' : 'text-caption font-semibold leading-snug',
+              featured ? (badged ? 'line-clamp-5' : 'line-clamp-6') : badged ? 'line-clamp-2' : 'line-clamp-3',
+            )}
+            data-testid="grid-tile-text"
+          >
+            {post.body}
+          </span>
+        </span>
+      )}
+      {badged && (
+        <span className="absolute right-2 top-2 flex gap-1" aria-hidden="true" data-testid="grid-tile-badges">
+          {take &&
+            (identity ? (
+              <span className="sig-mark-mint grid size-7 place-items-center rounded-full shadow-sm" data-testid="grid-tile-reaction">
+                <SplitpostReactionIcon className="size-[18px]" />
+              </span>
+            ) : (
+              <span className="sig-mark-mint grid size-7 place-items-center rounded-full shadow-sm" data-testid="grid-tile-take">
+                <MessageSquareQuote className="size-4" />
+              </span>
+            ))}
+          {repost && (
+            <span className="sig-mark-scrim grid size-7 place-items-center rounded-full" data-testid="grid-tile-repost">
+              <Repeat2 className="size-4" />
             </span>
           )}
         </span>
