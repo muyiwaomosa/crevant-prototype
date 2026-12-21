@@ -415,7 +415,7 @@ describe('005B: one branded reaction icon everywhere', () => {
     const drawing = files.filter((n) => readFileSync(join(dir, n), 'utf8').includes('data-testid="splitpost-reaction-icon"'))
     expect(drawing).toEqual(['reactionIcon.tsx'])
     const users = files.filter((n) => /<SplitpostReactionIcon\b/.test(readFileSync(join(dir, n), 'utf8'))).sort()
-    expect(users).toEqual(['activity.tsx', 'activityFeed.tsx', 'components.tsx', 'guideV2.tsx', 'mosaicGrid.tsx', 'pages.tsx', 'profileGrid.tsx', 'reactionCard.tsx', 'reactionFlow.tsx', 'reactionIcon.tsx'])
+    expect(users).toEqual(['activity.tsx', 'activityFeed.tsx', 'components.tsx', 'guideV2.tsx', 'mosaicGrid.tsx', 'pages.tsx', 'profileGrid.tsx', 'profileSignature.tsx', 'reactionCard.tsx', 'reactionFlow.tsx', 'reactionIcon.tsx'])
   })
 })
 
