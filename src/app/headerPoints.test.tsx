@@ -99,6 +99,8 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     expect(screen.getByTestId('header-ring').getAttribute('data-pct')).toBe(split.getAttribute('data-pct'))
     // Its name says it all in words, simulated and not money.
     const name = link.getAttribute('aria-label')!
+    // WCAG 2.5.3: the name starts with the visible text.
+    expect(name.startsWith(`${screen.getByTestId('header-points-balance').textContent} ${screen.getByTestId('header-points-today').textContent},`)).toBe(true)
     expect(name).toContain('1,200 Connection Points.')
     expect(name).toContain('to Influencer')
     expect(name).toContain('+8 today.')

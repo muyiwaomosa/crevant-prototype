@@ -142,7 +142,10 @@ export function HeaderPoints() {
   const progress = !paused && goal && (goal.kind === 'qualify' || goal.kind === 'level') ? goal.pct : null
   const today = loyalty ? loyalty.today : (p?.today ?? null)
   const todayText = paused ? POINTS_COPY.pausedChip : today !== null ? `+${fmt(today)} today` : null
+  // The name starts with exactly what is on screen (WCAG 2.5.3 label in name), then says it all in words.
+  const visibleToday = paused ? 'Points paused' : todayText
   const said = [
+    `${fmt(shown)} CP${visibleToday ? ` ${visibleToday}` : ''},`,
     progress !== null && goal ? goalSentence(goal) : `${fmt(balance)} Connection Points.`,
     todayText ? `${todayText}.` : '',
     'Simulated points, no cash value. Open My Split',
