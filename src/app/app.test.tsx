@@ -11252,7 +11252,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
       await new Promise((r) => setTimeout(r, 40))
     })
 
-  it('SP-PRODUCT-004 (design_v2 on, founder decision Dec 14): the original Connection Points card sits right below My Clique, with its figure, progress and sheet; the header carries no points and nothing folds', async () => {
+  it('SP-PRODUCT-006A (design_v2 on, Signature): the Connection Points are in the header (a link to My Split with the ring, the balance and today), Home has no points card, and the Clique strip leads', async () => {
     const f = fakeApi()
     live(f)
     f.follows.add(f.key('me', 'c1'))
@@ -11261,34 +11261,32 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const features = f.api.features.bind(f.api)
     f.api.features = async () => ({ ...(await features())!, designV2: true })
     renderApp('/app', f.api)
-    const card = await screen.findByTestId('connection-card')
+    const header = await screen.findByTestId('member-header')
+    const points = await within(header).findByTestId('header-points')
     const band = await screen.findByTestId('clique-row')
-    const header = screen.getByTestId('member-header')
-    // Nothing about points in the header, and no strip or fold anywhere.
-    expect(header.contains(card)).toBe(false)
-    expect(within(header).queryByTestId('score-chip')).toBeNull()
+    // The header: wordmark, the points control (the tour's points anchor), the bell side; no card, strip or fold on Home.
+    expect(points.getAttribute('href')).toBe('/app/split')
+    expect(points.getAttribute('data-tour')).toBe('score')
+    expect(within(points).getByTestId('header-points-balance').textContent).toBe('1,234 CP')
+    expect(within(points).getByTestId('header-points-today').textContent).toBe('+12 today')
+    await waitFor(() => expect(points.getAttribute('data-goal')).toBe('level'))
+    expect(points.getAttribute('aria-label')).toContain('1,266 to Influencer')
+    expect(points.getAttribute('aria-label')).toContain('Simulated points, no cash value')
+    expect(screen.queryByTestId('connection-card')).toBeNull()
+    expect(screen.queryByTestId('score-chip')).toBeNull()
     expect(screen.queryByTestId('points-strip-fold')).toBeNull()
-    expect(screen.queryByTestId('points-strip-space')).toBeNull()
-    // Final Home decision (Dec 15, hybrid): the original Clique strip, not the cobalt band: Edit Clique, each member's
-    // picture over their first name, a seafoam ring and count for unseen posts.
+    expect(within(header).queryByTestId('header-messages')).toBeNull()
+    // The Clique strip: no heading, Edit Clique first, a mint ring on every member (heavier with a count while unseen).
     expect(band.dataset.layout).toBe('ux13')
+    expect(band.dataset.design).toBe('signature')
+    expect(within(band).queryByRole('heading')).toBeNull()
     expect(within(band).getByRole('link', { name: 'Edit Clique' }).getAttribute('href')).toBe('/app/clique')
-    const ring = within(band).getAllByTestId('clique-ring')[0]
-    // SP-PRODUCT-004A: the seafoam ring is the semantic accent-2 token.
-    expect(ring.className).toMatch(/border-accent-2\b/)
+    expect(within(band).getByTestId('clique-edit-circle').className).toMatch(/\bborder-dashed\b[\s\S]*\bborder-accent-edge\b/)
+    for (const ring of within(band).getAllByTestId('clique-ring')) expect(ring.className).toMatch(/\bborder-accent-2\b/)
     expect(within(band).getByTestId('unseen-badge').textContent).toBe('1')
     expect(band.querySelector('[data-unseen="true"] .truncate')!.textContent!.length).toBeGreaterThan(0)
-    // Right below My Clique and above the feed.
-    expect(band.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const posts = await screen.findAllByTestId('post')
-    expect(card.compareDocumentPosition(posts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // The same card as before design_v2: figure, level, progress, and the details sheet.
-    const chip = within(card).getByTestId('score-chip')
-    expect(chip.dataset.variant).not.toBe('strip')
-    expect(within(chip).getByTestId('connection-score').textContent).toBe('1,234')
-    expect(within(chip).getByRole('progressbar', { name: 'Progress to Influencer' })).toBeTruthy()
-    fireEvent.click(chip)
-    expect(await screen.findByTestId('connection-card-body')).toBeTruthy()
+    expect(band.compareDocumentPosition(posts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('Home shows the Connection Score chip above the feed (UX-09): score, level, one labelled seam and points today; tapping opens the details and My Split', async () => {

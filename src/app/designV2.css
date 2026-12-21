@@ -154,8 +154,8 @@
   letter-spacing: -0.03em;
 }
 
-/* Header (VISUAL-BASELINE.md): the wordmark alone, large, then Notifications, Insights and Settings. On Home the
-   Connection Points strip is the second row and My Clique the third. */
+/* Header (SP-PRODUCT-006A Signature): the wordmark alone, large, on the left; the Connection Points control in the
+   middle; the Activity bell on the right (MemberArea.tsx, ux13Layout.tsx). */
 :root[data-design='v2'] [data-testid='member-brand'] img {
   display: none;
 }
@@ -163,13 +163,14 @@
   font-size: 27px;
   line-height: 1.2;
 }
-:root[data-design='v2'] [data-testid='header-end'] a,
-:root[data-design='v2'] [data-testid='header-end'] button:not([data-testid='score-chip']) {
-  width: 2.25rem;
-}
 @media (max-width: 389.98px) {
   :root[data-design='v2'] [data-testid='member-brand'] span {
-    font-size: 23px;
+    font-size: 24px;
+  }
+}
+@media (max-width: 359.98px) {
+  :root[data-design='v2'] [data-testid='member-brand'] span {
+    font-size: 21px;
   }
 }
 
