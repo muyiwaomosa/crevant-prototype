@@ -15166,6 +15166,63 @@ describe('SP-PRODUCT-004A refined minimalist feed (Dec 16 founder decision)', ()
     expect(before(photo, within(card('Sunday jollof')).getByTestId('post-caption'))).toBe(true)
   })
 
+  it('SP-PRODUCT-006A: with design_v2 on the media always comes before the caption (ux13_post_layout off too), the time sits on the right of the byline, and a long caption folds behind Read more', async () => {
+    const { f } = setup()
+    f.onb.features = { ...f.onb.features, ux13PostLayout: false }
+    const long = f.seedPost('c1', Array.from({ length: 12 }, (_, i) => `Line ${i + 1} of a long caption about the jollof.`).join('\n'))
+    f.posts.find((p) => p.id === long)!.media = { kind: 'photo', width: 1200, height: 1200, description: null }
+    // jsdom lays nothing out: a clamped caption reports more content than it shows.
+    const sh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
+    const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.classList.contains('line-clamp-6') ? ((this.textContent ?? '').includes('Line 12') ? 300 : 150) : 0 } })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return this.classList.contains('line-clamp-6') ? 150 : 0 } })
+    try {
+      renderApp('/app', f.api)
+      await screen.findByText('Market morning')
+      await settle()
+      const before = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      for (const [t, media] of [['Sunday jollof', 'post-photo'], ['Market morning', 'post-video']] as const) {
+        const article = card(t)
+        expect(before(within(article).getByTestId(media), within(article).getByTestId('post-caption')), t).toBe(true)
+        // Avatar, name, then the time (the permalink) on the right, before the menu.
+        const header = article.querySelector('header')!
+        expect(within(header).getByTestId('post-time').contains(within(header).getByTestId('post-permalink'))).toBe(true)
+        expect(within(article).queryByTestId('caption-more'), t).toBeNull()
+      }
+      const article = card('Line 1 of a long caption')
+      const caption = within(article).getByTestId('post-caption')
+      expect(caption.className).toMatch(/\bline-clamp-6\b/)
+      const more = within(article).getByRole('button', { name: 'Read more' })
+      expect(more.getAttribute('aria-expanded')).toBe('false')
+      expect(more.getAttribute('aria-controls')).toBe(caption.id)
+      fireEvent.click(more)
+      expect(caption.className).not.toMatch(/\bline-clamp-6\b/)
+      expect(within(article).getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true')
+      // The whole caption is in place, links and all; nothing navigated.
+      expect(caption.textContent).toContain('Line 12 of a long caption')
+      expect(screen.getAllByTestId('post').length).toBeGreaterThan(1)
+    } finally {
+      if (sh) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', sh)
+      if (ch) Object.defineProperty(HTMLElement.prototype, 'clientHeight', ch)
+    }
+  })
+
+  it('SP-PRODUCT-006A: with design_v2 off (and ux13_post_layout off) the caption keeps its place before the media and nothing folds', async () => {
+    const { f } = setup()
+    f.onb.features = { ...f.onb.features, ux13PostLayout: false }
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: false })
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await settle()
+    const article = card('Sunday jollof')
+    const photo = within(article).getByTestId('post-photo')
+    const text = within(article).getByText('Sunday jollof')
+    expect((text.compareDocumentPosition(photo) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true)
+    expect(within(article).queryByTestId('post-time')).toBeNull()
+    expect(screen.queryByTestId('caption-more')).toBeNull()
+  })
+
   it('defect 1: a topic chip on a photo or video post in the list sits on the page ground with the readable chip token, never on the immersive dark media ground', async () => {
     const { f } = setup()
     renderApp('/app', f.api)

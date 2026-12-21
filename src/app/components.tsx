@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
@@ -305,6 +305,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // Minimalist feed (founder direction, Dec 16): with design_v2 a post in a list is drawn flat on the page ground, its
   // photo or video presented as on Production (byline, media, caption, topics, actions), separated by a fine divider.
   const flat = v2 && linkToPost
+  // SP-PRODUCT-006A: the media comes before the caption whenever design_v2 is on (and, as before, with ux13_post_layout);
+  // only with both off does the caption come first.
+  const mediaFirst = layout || v2
   // A text post keeps the editorial treatment only where its creator styled it (creator_styling); otherwise it reads
   // as plain text at body size.
   const styleCandidate = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
@@ -636,11 +639,18 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
           ))}
         {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
-        <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+        {/* SP-PRODUCT-006A (design_v2, Signature): avatar, the name in bold with its badges, the time on the right before
+            the menu; @username and the post's meta stay on the line below. */}
+        <header className={clsx('grid items-center gap-2.5', v2 ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]')} data-design={v2 ? 'signature' : undefined}>
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
           <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : 'none'} />
           <div className="min-w-0">
-            <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-body leading-normal [&>a]:font-[650] [&>span]:font-[650]">
+            <p
+              className={clsx(
+                'flex min-w-0 flex-wrap items-center gap-1.5 leading-normal',
+                v2 ? 'text-subhead leading-tight [&>a]:font-extrabold [&>span]:font-extrabold [&>a]:tracking-[-0.01em]' : 'text-body [&>a]:font-[650] [&>span]:font-[650]',
+              )}
+            >
               <MemberLink member={post.author} />
               {post.authorInMyClique && (
                 <Chip tone="clique" className="h-5 px-1.5">
@@ -651,10 +661,24 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <p className="truncate text-meta leading-normal text-sp-muted">
               {profilePath(post.author) && (
                 <>
-                  <MemberUsername member={post.author} /> ·{' '}
+                  <MemberUsername member={post.author} />
+                  {!v2 && ' · '}
                 </>
               )}
               {/* The time opens the post's own page (its link, full comments), as it did before the cards were redrawn. */}
+              {!v2 &&
+                (linkToPost ? (
+                  <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+                    <When iso={post.createdAt} />
+                  </Link>
+                ) : (
+                  <When iso={post.createdAt} />
+                ))}
+              <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
+            </p>
+          </div>
+          {v2 && (
+            <span className="whitespace-nowrap text-meta text-sp-muted" data-testid="post-time">
               {linkToPost ? (
                 <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
                   <When iso={post.createdAt} />
@@ -662,9 +686,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               ) : (
                 <When iso={post.createdAt} />
               )}
-              <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
-            </p>
-          </div>
+            </span>
+          )}
           {!post.isMine && (
             <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
               {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
@@ -680,7 +703,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </OverflowMenu>
           )}
         </header>
-        {layout ? (
+        {mediaFirst ? (
           <>
             {officialWelcome ? (
               <>
@@ -698,11 +721,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                 ) : (
                   <PostVideo post={post} overlay={<PostViewsButton post={post} placement="media" />} />
                 )}
-                {body !== '' && !editing && (
-                  <p className="mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink" data-testid="post-caption">
-                    <LinkedText text={body} />
-                  </p>
-                )}
+                {body !== '' && !editing && <PostCaption body={body} collapsible={v2 && linkToPost} />}
               </>
             ) : (
               !editing && (
@@ -812,8 +831,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           <RepostButton post={post} />
           <ShareAction post={post} />
           <SaveButton post={post} />
-          {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
-          {!layout && <PostViewsButton post={post} />}
+          {/* With the media first (ux13_post_layout or design_v2), the eye is on the media (or the text panel), never twice. */}
+          {!mediaFirst && <PostViewsButton post={post} />}
         </footer>
         {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
         {reactAction}
@@ -825,6 +844,58 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         {linkToPost && commentsOpen && commentsView}
       </article>
     </PostFrame>
+  )
+}
+
+/** About six lines of caption under a photo or video before "Read more" (SP-PRODUCT-006A). */
+const CAPTION_LINES = 6
+
+/**
+ * A photo or video post's caption. SP-PRODUCT-006A (design_v2, in a list): longer than about six lines it is clamped,
+ * with a "Read more" button that expands it in place (and "Show less" to fold it again). Mentions and links stay
+ * live; on the post's own page the caption is always whole.
+ */
+function PostCaption({ body, collapsible }: { body: string; collapsible: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [long, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!collapsible || open || !el) return
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 1)
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(check)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [collapsible, open, body])
+  const clamped = collapsible && !open
+  return (
+    <>
+      <p
+        ref={ref}
+        id={id}
+        className={clsx('mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink', clamped && 'line-clamp-6')}
+        style={clamped ? { WebkitLineClamp: CAPTION_LINES } : undefined}
+        data-testid="post-caption"
+        data-clamped={clamped && long ? 'true' : undefined}
+      >
+        <LinkedText text={body} />
+      </p>
+      {collapsible && (long || open) && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen((o) => !o)}
+          className="-ml-1 inline-flex min-h-11 items-center rounded-full px-1 text-meta font-bold text-brand-600 hover:underline focus-visible:outline-2 focus-visible:outline-accent-edge"
+          data-testid="caption-more"
+        >
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
   )
 }
 
