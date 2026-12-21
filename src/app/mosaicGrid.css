@@ -36,7 +36,7 @@
 }
 
 :root[data-theme='dark'] .sig {
-  --sig-band: #0822a8;
+  --sig-band: var(--color-surface-header, #141e33);
   --sig-surface: #141e33;
   --sig-ground: #0b1220;
   --sig-soft: #1e2b45;

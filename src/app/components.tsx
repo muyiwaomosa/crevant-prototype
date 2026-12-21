@@ -405,7 +405,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       className={clsx(actionClass, liked && 'text-danger')}
       data-testid="like-action"
     >
-      <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+      <Heart className={clsx('size-5 shrink-0', liked && 'fill-current')} aria-hidden="true" />
       <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
       {likes > 0 && (
         <>
@@ -426,7 +426,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       className={clsx(actionClass, commentsOpen && 'text-brand-600')}
       data-testid="comment-toggle"
     >
-      <MessageSquare className="size-5" aria-hidden="true" />
+      <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
       {comments > 0 ? (
         <>
           <span className="tabular-nums">{comments}</span>
@@ -477,7 +477,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   ) : (
     // The post's own page: the comments are below, so the count is a label, not a button.
     <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
-      <MessageSquare className="size-5" aria-hidden="true" />
+      <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
       <span className="tabular-nums">{comments}</span>
       <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
     </span>
@@ -787,7 +787,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             className={clsx(actionClass, liked && 'text-danger')}
             data-testid="like-action"
           >
-            <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+            <Heart className={clsx('size-5 shrink-0', liked && 'fill-current')} aria-hidden="true" />
             <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
             {likes > 0 && (
               <>
@@ -807,7 +807,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               className={clsx(actionClass, commentsOpen && 'text-brand-600')}
               data-testid="comment-toggle"
             >
-              <MessageSquare className="size-5" aria-hidden="true" />
+              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
               {/* Named "2 comments" (or "Comment") from what is visible (WCAG 2.5.3). */}
               {comments > 0 ? (
                 <>
@@ -821,7 +821,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           ) : (
             // The post's own page: the comments are below, so the count is a label, not a button.
             <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
-              <MessageSquare className="size-5" aria-hidden="true" />
+              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
               <span className="tabular-nums">{comments}</span>
               <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
             </span>

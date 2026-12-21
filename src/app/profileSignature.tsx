@@ -273,11 +273,11 @@ function SignatureStats({ counts, username, open }: { counts: Array<[string, num
   )
 }
 
-/** Your own profile: Edit Profile, Share Profile and Creator Insights, three equal buttons. */
+/** Your own profile: Edit Profile, Share Profile and Creator Insights; three equal buttons, or two over one on phones (never a wrapped label). */
 function OwnerActions({ member, onShare }: { member: Member; onShare: () => Promise<void> }) {
   const wrap = 'sig-btn sig-btn-wrap w-full'
   return (
-    <div className="grid grid-cols-3 gap-2" data-testid="profile-owner-actions">
+    <div className="sig-owner-actions" data-testid="profile-owner-actions">
       <Link to="/app/profile?edit=1" className={clsx(wrap, 'sig-btn-primary')} data-testid="profile-edit">
         <Pencil className="size-4 shrink-0" aria-hidden="true" /> Edit Profile
       </Link>

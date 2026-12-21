@@ -40,7 +40,8 @@
 }
 
 :root[data-theme='dark'] .sp-act-band {
-  background: #0822a8;
+  /* One band with the dark header above it, no seam (SP-PRODUCT-006A review). */
+  background: var(--color-surface-header, #141e33);
 }
 :root[data-theme='dark'] .sp-act-sheet {
   background: var(--color-surface-card, #141e33);

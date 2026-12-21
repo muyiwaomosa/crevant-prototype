@@ -20,7 +20,7 @@
 }
 
 :root[data-theme='dark'] .sig-profile {
-  --sig-band: #0822a8;
+  --sig-band: var(--color-surface-header, #141e33);
   --sig-ink: #f5f7fc;
   --sig-muted: #aebbd0;
   --sig-surface: #141e33;
@@ -190,13 +190,26 @@
   color: #ffffff;
 }
 
-/* Owner actions may take two lines on the narrowest phones ("Creator Insights"). */
+/* Owner actions keep each label on one line: Edit Profile and Share Profile side by side with Creator Insights full
+   width under them on phones, three across from 480 px. */
 .sig-btn-wrap {
-  white-space: normal;
-  text-align: center;
-  line-height: 1.15;
-  padding-top: 4px;
-  padding-bottom: 4px;
+  white-space: nowrap;
+}
+.sig-owner-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sig-owner-actions > :last-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 480px) {
+  .sig-owner-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sig-owner-actions > :last-child {
+    grid-column: auto;
+  }
 }
 @media (min-width: 400px) {
   .sig-btn {
