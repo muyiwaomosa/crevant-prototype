@@ -1,0 +1,379 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { AuthProvider } from '../auth/AuthProvider'
+import MemberRoutes from './MemberRoutes'
+import { clearLoadCache } from './loadCache'
+import { clearSessionCaches } from './sessionCaches'
+import type { AppApi, Features, Member, Post, PostCursor } from './api'
+import type { Ux13TopicsApi } from './api/ux13Topics'
+
+/**
+ * SP-PRODUCT-006A workstream B: the Signature Discover (design_v2 with ux13_discover) and Saved as the mosaic grid,
+ * against the real members area with an in-memory data layer. With design_v2 off both are exactly as before.
+ */
+
+const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
+const GRACE = { id: '00000000-0000-4000-8000-000000000021', username: 'grace', displayName: 'Grace Mensah' }
+const KOFI = { id: '00000000-0000-4000-8000-000000000022', username: 'kofi', displayName: 'Kofi Asante' }
+const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+const post = (id: string, body: string, h = 3, extra: Partial<Post> = {}): Post => ({
+  id,
+  author: GRACE,
+  body,
+  createdAt: ago(h),
+  likeCount: 0,
+  commentCount: 0,
+  likedByMe: false,
+  authorInMyClique: false,
+  isMine: false,
+  media: null,
+  ...extra,
+})
+const photo = (id: string, h = 3) => post(id, `Photo ${id}`, h, { media: { kind: 'photo', width: 1200, height: 900, description: null } })
+const member = (who: typeof ME): Member => ({ ...who, postCount: 1, followerCount: 3, followingCount: 2, followedByMe: false, inMyClique: false, isMe: who.id === ME.id })
+
+const POPULAR = [photo('pop1'), post('pop2', 'A popular text post'), photo('pop3')]
+const LATEST = [post('old', 'Older', 20), photo('new', 1), post('mid', 'Middle', 5)]
+
+function topicsApi(calls: string[]): Ux13TopicsApi {
+  return {
+    topicCatalog: async () => ({ available: true, interests: [{ id: 'int.food', label: 'Food & cooking', sensitivity: 'standard', synonyms: [], description: null, legacySlug: 'food', topics: [] }] }),
+    myInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+    setMyInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+    topicPosts: async () => [],
+    popularPosts: async (kind, limit) => {
+      calls.push(`popular:${kind ?? 'all'}:${limit}`)
+      return kind === 'photo' ? POPULAR.filter((p) => p.media?.kind === 'photo') : POPULAR
+    },
+    searchAll: async (q) => {
+      calls.push(`search:${q}`)
+      return { creators: [{ ...KOFI, followedByMe: false, inMyClique: false }], topics: [], posts: [photo('found1'), post('found2', 'Found words')] }
+    },
+    discoverCreators: async () => [],
+  }
+}
+
+function makeApi(switches: Partial<Features>, over: Partial<AppApi> = {}) {
+  const calls: string[] = []
+  const known: Partial<AppApi> = {
+    accessState: async () => ({ status: 'active', expiresAt: null }),
+    ownProfile: async () => ({ ...ME, createdAt: ago(48) }) as never,
+    me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 2, followerCount: 4, cliqueCount: 0, postCount: 1 }),
+    myMilestones: async () => ({ welcomeCompletedAt: ago(40), tourCompletedAt: ago(40), tourDismissedAt: null }) as never,
+    myDetails: async () => ({ identity: 'both', bio: null, followReason: null, topics: ['food'], onboarded: true }) as never,
+    feedbackAccess: async () => ({ available: true, founder: false }),
+    moderationAccess: async () => ({ available: true, moderator: false }),
+    features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true, ...switches }) as Features,
+    myNotices: async () => [],
+    relationships: async () => [],
+    unseenCreators: async () => [],
+    following: async () => [],
+    postMeta: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { topic: null, topicLabel: null, editedAt: null, savedByMe: true, repostCount: 0, repostedByMe: false }])),
+    photoStatus: async () => true,
+    photoLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { feed: `/feed/${i}.jpg`, full: `/full/${i}.jpg` }])),
+    avatarLinks: async () => ({}),
+    coverLinks: async () => ({}),
+    discoverFeed: async () => {
+      calls.push('discoverFeed')
+      return LATEST.map((p) => ({ ...p, tier: 1 as const }))
+    },
+    discoverEmptyReason: async () => null,
+    discoverSettings: async () => null,
+    homeFeed: async () => [],
+    homePriority: async () => [],
+    member: async (u: string) => (u === ME.username ? member(ME) : u === GRACE.username ? member(GRACE) : null),
+    memberPosts: async () => [],
+    memberDetails: async () => null,
+    memberWebsite: async () => null,
+    memberShares: async () => [],
+    post: async (id: string) => post(id, `The post ${id}`),
+    comments: async () => [],
+    noteOpen: async () => undefined,
+    ux13Topics: topicsApi(calls),
+    ...over,
+  }
+  const api = new Proxy(known, { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null) }) as AppApi
+  return { api, calls }
+}
+
+const SESSION = { access_token: 't', refresh_token: 'r', user: { id: ME.id, email: 'ada@example.test' } }
+const auth = {
+  auth: {
+    getSession: async () => ({ data: { session: SESSION }, error: null }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+  },
+} as unknown as SupabaseClient
+
+let here = ''
+let go: (n: number) => void = () => undefined
+function Probe() {
+  const l = useLocation()
+  here = l.pathname + l.search
+  const navigate = useNavigate()
+  go = (n) => navigate(n)
+  return null
+}
+function renderAt(path: string, api: AppApi) {
+  for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`]) window.localStorage.setItem(k, 'seen')
+  window.localStorage.setItem(`splitpost.first-steps.${ME.id}`, 'hidden')
+  return render(
+    <AuthProvider client={auth}>
+      <MemoryRouter initialEntries={[path]}>
+        <Probe />
+        <Routes>
+          <Route path="/app/*" element={<MemberRoutes api={api} />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+}
+
+// jsdom has no layout: scrolling is modelled as window.scrollY, moved by scrollTo.
+let scrollY = 0
+let scrolls: number[] = []
+const scrollPageTo = (y: number) => {
+  scrollY = y
+  window.dispatchEvent(new Event('scroll'))
+}
+beforeEach(() => {
+  scrollY = 0
+  scrolls = []
+  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY })
+  vi.spyOn(window, 'scrollTo').mockImplementation(((x: number | ScrollToOptions, y?: number) => {
+    scrollY = typeof x === 'number' ? (y ?? 0) : (x.top ?? 0)
+    scrolls.push(scrollY)
+  }) as typeof window.scrollTo)
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  clearLoadCache()
+  clearSessionCaches()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+
+const SIG = { designV2: true, ux13Discover: true }
+const tileIds = (root: HTMLElement) => within(root).getAllByTestId('mosaic-tile').map((t) => t.dataset.postId)
+
+describe('Signature Discover (design_v2 with ux13_discover)', () => {
+  it('a cobalt header with the Discover title and search, Popular selected over Latest, and Popular as ranked today in the grid', async () => {
+    const { api, calls } = makeApi(SIG)
+    renderAt('/app/discover', api)
+    const page = await screen.findByTestId('discover13')
+    expect(page.dataset.design).toBe('signature')
+    expect(within(screen.getByTestId('discover-band')).getByRole('heading', { level: 1, name: 'Discover' })).toBeTruthy()
+    expect(within(page).getByRole('searchbox', { name: 'Search Splitpost' })).toBeTruthy()
+    const popular = within(page).getByRole('button', { name: 'Popular' })
+    const latest = within(page).getByRole('button', { name: 'Latest' })
+    expect(popular.getAttribute('aria-pressed')).toBe('true')
+    expect(latest.getAttribute('aria-pressed')).toBe('false')
+    // Selected is mint with ink text.
+    expect(popular.className).toMatch(/bg-\[var\(--sig-mint\)\].*text-\[var\(--sig-ink\)\]/)
+    const grid = await screen.findByTestId('discover-grid')
+    // The server's order, unchanged, from its first page of at most 50.
+    expect(tileIds(grid)).toEqual(['pop1', 'pop2', 'pop3'])
+    expect(calls).toContain('popular:all:50')
+    expect(within(grid).getByRole('list', { name: 'Popular posts' })).toBeTruthy()
+    // One page: a calm end, no "load more".
+    expect(screen.getByTestId('discover-end').textContent).toMatch(/up to date/)
+    expect(screen.queryByRole('button', { name: /more/i })).toBeNull()
+    // The old rows are no longer on the page itself (they moved into Filters).
+    expect(screen.queryByText('Popular Posts')).toBeNull()
+  })
+
+  it('Latest: today\'s For you posts, newest first; the kind filter, topics, interests and creators live in Filters', async () => {
+    const { api, calls } = makeApi({ ...SIG, ux13MyInterests: true })
+    renderAt('/app/discover', api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Latest' }))
+    await waitFor(() => expect(here).toBe('/app/discover?feed=latest'))
+    const grid = await screen.findByTestId('discover-grid')
+    await waitFor(() => expect(tileIds(grid)).toEqual(['new', 'mid', 'old']))
+    expect(calls).toContain('discoverFeed')
+    const filters = screen.getByRole('button', { name: 'Filters' })
+    expect(filters.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(filters)
+    expect(filters.getAttribute('aria-expanded')).toBe('true')
+    const panel = screen.getByTestId('discover-filter-panel')
+    expect(filters.getAttribute('aria-controls')).toBe(panel.id)
+    expect(await within(panel).findByTestId('topic-tile')).toBeTruthy()
+    expect(within(panel).getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/app/discover/topics')
+    expect(within(panel).getByTestId('personalize-feed').getAttribute('href')).toBe('/app/interests')
+    expect(within(panel).getByRole('link', { name: 'Creators to Discover' }).getAttribute('href')).toBe('/app/discover/creators')
+    fireEvent.click(within(panel).getByRole('button', { name: 'Photos' }))
+    await waitFor(() => expect(here).toBe('/app/discover?feed=latest&kind=photo'))
+    await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['new']))
+    expect(screen.getByRole('button', { name: 'Filters, Photos only' })).toBeTruthy()
+    // Popular with a kind asks the server for that kind (its own filter).
+    fireEvent.click(screen.getByRole('button', { name: 'Popular' }))
+    await waitFor(() => expect(calls).toContain('popular:photo:50'))
+  })
+
+  it('Back from a post restores the chip, the filter and the scroll position (ux13_navigation off: kept here)', async () => {
+    const { api } = makeApi(SIG)
+    renderAt('/app/discover?feed=latest&kind=photo', api)
+    const grid = await screen.findByTestId('discover-grid')
+    await waitFor(() => expect(tileIds(grid)).toEqual(['new']))
+    scrollPageTo(640)
+    fireEvent.click(within(grid).getByRole('link', { name: /Photo by Grace Mensah/ }))
+    await waitFor(() => expect(here).toBe('/app/post/new'))
+    scrollPageTo(0)
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app/discover?feed=latest&kind=photo'))
+    expect((await screen.findByRole('button', { name: 'Latest' })).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Filters, Photos only' })).toBeTruthy()
+    // The kept answer shows at once and the window returns to where it was.
+    expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['new'])
+    await waitFor(() => expect(scrolls).toContain(640))
+  })
+
+  it('search: typing searches in place, creators first then the posts grid; Back from a result restores the words and results', async () => {
+    const { api, calls } = makeApi(SIG)
+    renderAt('/app/discover', api)
+    const field = (await screen.findByRole('searchbox', { name: 'Search Splitpost' })) as HTMLInputElement
+    fireEvent.change(field, { target: { value: 'kofi' } })
+    await waitFor(() => expect(here).toBe('/app/discover?q=kofi'))
+    const results = await screen.findByTestId('discover-search-results')
+    const headings = within(results).getAllByRole('heading').map((h) => h.textContent)
+    expect(headings).toEqual(['Creators', 'Posts'])
+    expect(within(results).getByText('Kofi Asante')).toBeTruthy()
+    expect(within(results).getByRole('button', { name: 'Follow Kofi Asante' })).toBeTruthy()
+    const grid = within(results).getByTestId('discover-search-grid')
+    expect(tileIds(grid)).toEqual(['found1', 'found2'])
+    // The chips step aside while searching.
+    expect(screen.queryByRole('button', { name: 'Latest' })).toBeNull()
+    scrollPageTo(300)
+    fireEvent.click(within(grid).getByRole('link', { name: /Found words/ }))
+    await waitFor(() => expect(here).toBe('/app/post/found2'))
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app/discover?q=kofi'))
+    expect(((await screen.findByRole('searchbox', { name: 'Search Splitpost' })) as HTMLInputElement).value).toBe('kofi')
+    expect(tileIds(screen.getByTestId('discover-search-grid'))).toEqual(['found1', 'found2'])
+    await waitFor(() => expect(scrolls).toContain(300))
+    expect(calls.filter((c) => c === 'search:kofi').length).toBeGreaterThanOrEqual(1)
+    // Clearing the field returns to the grid.
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    await waitFor(() => expect(here).toBe('/app/discover'))
+    expect(await screen.findByTestId('discover-grid')).toBeTruthy()
+  })
+
+  it('See All popular and the search page use the grid too; design_v2 off keeps the classic Discover sections and cards', async () => {
+    const { api } = makeApi(SIG)
+    renderAt('/app/discover/popular', api)
+    const grid = await screen.findByTestId('popular-grid')
+    expect(tileIds(grid)).toEqual(['pop1', 'pop2', 'pop3'])
+    cleanup()
+    clearLoadCache()
+    const off = makeApi({ ux13Discover: true })
+    renderAt('/app/discover', off.api)
+    const page = await screen.findByTestId('discover13')
+    expect(page.dataset.design).toBeUndefined()
+    expect(screen.queryByTestId('discover-band')).toBeNull()
+    expect(await screen.findByText('Popular Posts')).toBeTruthy()
+    expect(await screen.findAllByTestId('popular-preview')).toHaveLength(3)
+    expect(screen.queryByTestId('mosaic-tile')).toBeNull()
+  })
+
+  it('empty: a calm message instead of the grid', async () => {
+    const { api } = makeApi(SIG, { ux13Topics: { ...topicsApi([]), popularPosts: async () => [] } })
+    renderAt('/app/discover', api)
+    expect((await screen.findByTestId('discover-empty')).textContent).toMatch(/Nothing popular yet this week/)
+  })
+})
+
+describe('Saved as the grid (design_v2)', () => {
+  const SAVED = Array.from({ length: 20 }, (_, i) => ({ ...(i % 3 === 0 ? photo(`s${i}`, 100 + i) : post(`s${i}`, `Saved ${i}`, 100 + i)), activityAt: ago(i + 1) }))
+
+  it('tiles in saved order, each with Remove from Saved: the existing unsave, then the tile goes, with Undo', async () => {
+    const unsaved: string[] = []
+    const saved: string[] = []
+    const { api } = makeApi(SIG, {
+      savedPosts: async (before?: PostCursor) => (before ? [] : SAVED.slice(0, 3)),
+      unsave: async (id: string) => void unsaved.push(id),
+      save: async (id: string) => void saved.push(id),
+    })
+    renderAt('/app/saved', api)
+    const grid = await screen.findByTestId('saved-grid')
+    expect(within(grid).getByRole('list', { name: 'Saved posts' })).toBeTruthy()
+    expect(tileIds(grid)).toEqual(['s0', 's1', 's2'])
+    const remove = within(grid).getByRole('button', { name: 'Remove from Saved: Post by Grace Mensah: Saved 1' })
+    // Beside the tile's link, never inside it; a 44px target.
+    expect(remove.closest('a')).toBeNull()
+    expect(remove.className).toMatch(/size-11/)
+    fireEvent.click(remove)
+    await waitFor(() => expect(tileIds(screen.getByTestId('saved-grid'))).toEqual(['s0', 's2']))
+    expect(unsaved).toEqual(['s1'])
+    const toast = await screen.findByText('Removed from Saved')
+    fireEvent.click(within(toast.closest('[role="status"], div')!.parentElement!).getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(saved).toEqual(['s1']))
+    await waitFor(() => expect(tileIds(screen.getByTestId('saved-grid'))).toEqual(['s0', 's1', 's2']))
+    // Fewer than a page: the end is said, no "Show older".
+    expect(screen.getByTestId('saved-end')).toBeTruthy()
+  })
+
+  it('a failed unsave keeps the tile and says so', async () => {
+    const { api } = makeApi(SIG, { savedPosts: async () => SAVED.slice(0, 2), unsave: async () => Promise.reject(new Error('offline')) })
+    renderAt('/app/saved', api)
+    const grid = await screen.findByTestId('saved-grid')
+    fireEvent.click(within(grid).getAllByTestId('saved-unsave')[0])
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Couldn't remove this from Saved/)
+    expect(tileIds(screen.getByTestId('saved-grid'))).toEqual(['s0', 's1'])
+  })
+
+  it('older pages continue after the last tile by its saved time (not its post time), and never repeat a tile', async () => {
+    const cursors: Array<PostCursor | undefined> = []
+    const more = [{ ...post('s20', 'Older save', 1), activityAt: ago(30) }, { ...SAVED[19] }]
+    const { api } = makeApi(SIG, {
+      savedPosts: async (before?: PostCursor) => {
+        cursors.push(before)
+        return before ? more : SAVED
+      },
+    })
+    renderAt('/app/saved', api)
+    const button = await screen.findByRole('button', { name: 'Show older saved posts' })
+    fireEvent.click(button)
+    await waitFor(() => expect(tileIds(screen.getByTestId('saved-grid'))).toHaveLength(21))
+    expect(cursors[1]).toEqual({ createdAt: SAVED[19].activityAt, id: 's19' })
+    expect(cursors[1]!.createdAt).not.toBe(SAVED[19].createdAt)
+    expect(tileIds(screen.getByTestId('saved-grid')).at(-1)).toBe('s20')
+    expect(screen.queryByRole('button', { name: 'Show older saved posts' })).toBeNull()
+  })
+
+  it('the profile Saved tab is the same grid, owner only; an empty list says how to save', async () => {
+    const { api } = makeApi(SIG, { savedPosts: async () => SAVED.slice(0, 2) })
+    renderAt('/app/profile?tab=saved', api)
+    const panel = await screen.findByTestId('profile-saved')
+    expect(within(panel).getByTestId('profile-saved-private').textContent).toBe('Only you can see this')
+    expect(tileIds(await within(panel).findByTestId('saved-grid'))).toEqual(['s0', 's1'])
+    cleanup()
+    clearLoadCache()
+    const empty = makeApi(SIG, { savedPosts: async () => [] })
+    renderAt('/app/saved', empty.api)
+    const none = await screen.findByTestId('saved-empty')
+    expect(within(none).getByText('Nothing saved yet')).toBeTruthy()
+    expect(within(none).getByRole('link', { name: 'Find posts in Discover' }).getAttribute('href')).toBe('/app/discover')
+  })
+
+  it('Back from a saved post returns to the same place', async () => {
+    const { api } = makeApi(SIG, { savedPosts: async () => SAVED.slice(0, 4) })
+    renderAt('/app/saved', api)
+    const grid = await screen.findByTestId('saved-grid')
+    scrollPageTo(420)
+    fireEvent.click(within(grid).getAllByRole('link')[2])
+    await waitFor(() => expect(here).toBe('/app/post/s2'))
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app/saved'))
+    expect(await screen.findByTestId('saved-grid')).toBeTruthy()
+    await waitFor(() => expect(scrolls).toContain(420))
+  })
+
+  it('design_v2 off: the cards as before', async () => {
+    const { api } = makeApi({ ux13Discover: true }, { savedPosts: async () => SAVED.slice(0, 1) })
+    renderAt('/app/saved', api)
+    expect(await screen.findByTestId('post')).toBeTruthy()
+    expect(screen.queryByTestId('saved-grid')).toBeNull()
+  })
+})

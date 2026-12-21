@@ -7,7 +7,7 @@ import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, card
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
-import { clearSessionCaches } from './sessionCaches'
+import { clearSessionCaches, registerSessionCache } from './sessionCaches'
 import { formatCompact, formatNumber } from '../lib/format'
 import { AppApiError, LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
@@ -37,7 +37,7 @@ import { cliqueSinceLabel, useCliqueAddedAt } from './cliqueSince'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton, SupportButton } from './relationships'
-import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
+import { JoinedForPrompt, PublicPreviewsSetting, categorize, usePostMeta } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { PermanenceSettingPanel } from './reactionPermanence'
 import { TakeSequenceEditor } from './takeSequenceEditor'
@@ -47,7 +47,7 @@ import { ReactionFlow } from './reactionFlow'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
-import { ProfileGrid } from './profileGrid'
+import { ProfileGrid, tileLabel } from './profileGrid'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
@@ -57,6 +57,7 @@ import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
+import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -1298,7 +1299,20 @@ function ReactionsList({
  */
 function SavedList() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  // SP-PRODUCT-006A (design_v2): the Signature grid, kept for the way back whatever ux13_navigation says.
+  const v2 = useSignatureOn()
+  const listKey = useListCacheKey('saved')
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: v2 ? 'saved' : listKey })
+  if (v2)
+    return (
+      <div className="space-y-3">
+        <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          Only you can see this
+        </p>
+        <SavedGridBody saved={saved} where="profile" />
+      </div>
+    )
   return (
     <div className="space-y-3">
       <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
@@ -1914,7 +1928,16 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
 
 export function SavedPage() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  const v2 = useSignatureOn()
+  const listKey = useListCacheKey('saved')
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: v2 ? 'saved' : listKey })
+  if (v2)
+    return (
+      <>
+        <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
+        <SavedGridBody saved={saved} where="page" />
+      </>
+    )
   return (
     <>
       <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
@@ -1941,6 +1964,183 @@ export function SavedPage() {
         />
       )}
     </>
+  )
+}
+
+/**
+ * SP-PRODUCT-006A (Signature, design_v2): Saved as the mosaic grid, on /app/saved and the Saved tab of your own
+ * profile. The same private list (app_saved_page, most recently saved first, paged on saved time then id: each
+ * post's cursor is its saved time, cursorOf), each tile with Remove from Saved beside it (the existing unsave; the
+ * tile goes once the server confirms, with Undo). Older pages loaded here are kept for the history entry, and the
+ * scroll position is kept, so Back from a post returns to the same tile.
+ */
+function SavedGridBody({ saved, where }: { saved: ReturnType<typeof useLoad<Post[] | null>>; where: 'page' | 'profile' }) {
+  const api = useAppApi()
+  const toast = useToast()
+  const { key: entry } = useLocation()
+  const keepKey = `${entry}:${where}`
+  const [older, setOlder] = useState<Post[]>(() => keptSaved.get(keepKey)?.older ?? [])
+  const first = saved.data ?? null
+  const [done, setDone] = useState(() => keptSaved.get(keepKey)?.done ?? (first ? first.length < SAVED_PAGE : false))
+  const [removed, setRemoved] = useState<Set<string>>(() => new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  useKeptGridScroll(`saved:${where}`, first !== undefined && first !== null)
+  // A new first page (a refresh) decides whether more remain, unless this entry kept older pages.
+  const keptOlder = older.length > 0
+  useEffect(() => {
+    if (first && !keptOlder) setDone(first.length < SAVED_PAGE)
+  }, [first, keptOlder])
+  useEffect(() => {
+    if (older.length > 0 || done) rememberSaved(keepKey, { older, done })
+  }, [keepKey, older, done])
+  const seen = new Set<string>()
+  const all = [...(first ?? []), ...older].filter((p) => !removed.has(p.id) && (seen.has(p.id) ? false : (seen.add(p.id), true)))
+  // Every tile shown was removed but older saves remain: read the list again (it now starts with them).
+  const emptied = !!first && all.length === 0 && !done && removed.size > 0
+  useEffect(() => {
+    if (emptied) void saved.reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emptied])
+  if (saved.loading && saved.data === undefined) return <MosaicSkeleton label="Loading your saved posts" />
+  if (saved.error !== null && !first) return <ErrorNote error={saved.error} />
+  if (saved.data === null) return <Message tone="info">Saving posts isn't available yet.</Message>
+  if (all.length === 0) return emptied ? <MosaicSkeleton label="Loading your saved posts" /> : <SavedEmpty />
+  async function more() {
+    const last = all[all.length - 1]
+    if (!last || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      // The next page starts strictly after the last tile shown, by saved time then id (cursorOf: activityAt).
+      const next = (await api.savedPosts(cursorOf(last))) ?? []
+      setOlder((o) => [...o, ...next])
+      if (next.length < SAVED_PAGE) setDone(true)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const onRemoved = (post: Post) => {
+    setRemoved((r) => new Set(r).add(post.id))
+    // The kept first page loses it too, so Back never shows a post that is no longer saved.
+    saved.setData((d) => d?.filter((p) => p.id !== post.id))
+    setOlder((o) => o.filter((p) => p.id !== post.id))
+    toast({
+      tone: 'success',
+      title: 'Removed from Saved',
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void api.save(post.id).then(
+            () => {
+              setRemoved((r) => {
+                const n = new Set(r)
+                n.delete(post.id)
+                return n
+              })
+              saved.setData((d) => (d ? [post, ...d.filter((p) => p.id !== post.id)].sort(bySavedTime) : d))
+            },
+            (e: unknown) => setError(e),
+          )
+        },
+      },
+    })
+  }
+  return (
+    <div data-testid="saved-grid-wrap">
+      <MosaicGrid
+        posts={all}
+        label="Saved posts"
+        testId="saved-grid"
+        unavailable={(p) => !p.media && !p.body.trim()}
+        action={(p) => <UnsaveTileButton post={p} onRemoved={onRemoved} />}
+      />
+      {error !== null && <ErrorNote error={error} />}
+      {!done && all.length > 0 && (
+        <div className="flex justify-center pt-4">
+          <button type="button" onClick={() => void more()} disabled={busy} className={buttonClass('secondary')} data-testid="saved-more">
+            {busy ? 'Loading…' : 'Show older saved posts'}
+          </button>
+        </div>
+      )}
+      {done && all.length > 0 && (
+        <p className="m-0 px-6 pb-2 pt-6 text-center text-sm text-ink-600" data-testid="saved-end">
+          That's everything you've saved.
+        </p>
+      )}
+    </div>
+  )
+}
+
+const SAVED_PAGE = 20
+const bySavedTime = (a: Post, b: Post) => Date.parse(b.activityAt ?? b.createdAt) - Date.parse(a.activityAt ?? a.createdAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+// The older pages a Saved grid loaded, per history entry, so Back returns to the same tiles. Bounded; cleared on sign-out.
+type KeptSaved = { older: Post[]; done: boolean }
+const keptSaved = new Map<string, KeptSaved>()
+registerSessionCache(() => keptSaved.clear())
+function rememberSaved(key: string, value: KeptSaved) {
+  keptSaved.delete(key)
+  keptSaved.set(key, value)
+  while (keptSaved.size > 20) keptSaved.delete(keptSaved.keys().next().value as string)
+}
+
+/** Remove from Saved on a tile: the existing unsave, then the tile goes. Named for the post, 44px. */
+function UnsaveTileButton({ post, onRemoved }: { post: Post; onRemoved: (post: Post) => void }) {
+  const api = useAppApi()
+  const { set } = usePostMeta(post.id)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function remove() {
+    if (busy) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      await api.unsave(post.id)
+      set({ savedByMe: false })
+      onRemoved(post)
+    } catch {
+      setFailed(true)
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void remove()}
+        disabled={busy}
+        aria-label={`Remove from Saved: ${tileLabel(post, {})}`}
+        title="Remove from Saved"
+        className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)] disabled:opacity-60"
+        data-testid="saved-unsave"
+      >
+        <span className="grid size-8 place-items-center rounded-full bg-[var(--sig-chip)] text-[var(--sig-cobalt)] shadow-sm">
+          <Bookmark className="size-4 fill-current" strokeWidth={2} aria-hidden="true" />
+        </span>
+      </button>
+      {failed && (
+        <span className="sr-only" role="alert">
+          Couldn't remove this from Saved. Try again.
+        </span>
+      )}
+    </>
+  )
+}
+
+function SavedEmpty() {
+  return (
+    <div className="sig flex flex-col items-center gap-2 rounded-[20px] bg-[var(--sig-soft)] px-6 py-10 text-center" data-testid="saved-empty">
+      <span className="grid size-14 place-items-center rounded-full bg-[var(--sig-mint)] text-[var(--sig-ink)]" aria-hidden="true">
+        <Bookmark className="size-6" strokeWidth={2} />
+      </span>
+      <p className="m-0 pt-1 font-display text-lg font-extrabold text-[var(--sig-text)]">Nothing saved yet</p>
+      <p className="m-0 max-w-[34ch] text-sm leading-normal text-[var(--sig-muted)]">Tap the bookmark on any post to keep it here. Only you can see what you save.</p>
+      <Link to="/app/discover" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[var(--sig-cobalt)] px-5 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]">
+        Find posts in Discover
+      </Link>
+    </div>
   )
 }
 
