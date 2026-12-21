@@ -30,6 +30,7 @@
   --sig-chip-text: #0e1630;
   --sig-focus: #0b2fdf;
   /* The search field on the cobalt band stays white in both themes: ink text, secondary placeholder. */
+  --sig-field-bg: #ffffff;
   --sig-field-text: #0e1630;
   --sig-field-muted: #5a6478;
 }

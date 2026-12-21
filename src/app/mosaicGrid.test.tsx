@@ -80,11 +80,13 @@ function show(posts: Post[], api: AppApi, extra: Partial<Parameters<typeof Mosai
 afterEach(cleanup)
 
 describe('mosaic layout', () => {
-  it('columns: 2 on phones, 3 at tablet widths, 4 in the desktop column, 5 wider', () => {
-    expect([280, 360, 430, 439].map(columnsFor)).toEqual([2, 2, 2, 2])
-    expect([440, 560].map(columnsFor)).toEqual([3, 3])
-    expect([580, 600, 999].map(columnsFor)).toEqual([4, 4, 4])
-    expect(columnsFor(1200)).toBe(5)
+  it('columns: 2 on phones, 3 at tablet widths, 4 in the desktop layout; never tiles narrower than about 120px', () => {
+    expect([320, 390, 430, 699].map((w) => columnsFor(w - 24, w))).toEqual([2, 2, 2, 2])
+    expect([700, 899].map((w) => columnsFor(560, w))).toEqual([3, 3])
+    expect([900, 1280, 1600].map((w) => columnsFor(576, w))).toEqual([4, 4, 4])
+    // A narrow container on a wide screen keeps tiles usable.
+    expect(columnsFor(300, 1280)).toBe(2)
+    expect(columnsFor(400, 1280)).toBe(3)
   })
 
   it('places each tile in the shortest column, in list order, with its height from its own shape', () => {

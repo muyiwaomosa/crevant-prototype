@@ -49,16 +49,19 @@ export function tileRatio(post: Pick<Post, 'media' | 'body'>): number {
   const m = post.media
   if (m && m.width > 0 && m.height > 0) return Math.min(1.6, Math.max(0.75, m.width / m.height))
   const n = post.body.trim().length
-  return n < 70 ? 1.15 : n < 180 ? 0.95 : 0.8
+  return n < 40 ? 1.1 : n < 120 ? 0.85 : 0.75
 }
 
-/** Columns for a container width: 2 on phones, 3 at tablet, 4 from about 600px of grid (desktop column), 5 wider. */
-export function columnsFor(width: number): number {
-  if (width >= 1000) return 5
-  if (width >= 580) return 4
-  if (width >= 440) return 3
-  return 2
+/**
+ * Columns: 2 on phones, 3 at tablet widths (the tab breakpoint, 700px), 4 from the desktop layout (900px), held so a
+ * tile is never narrower than about 120px in a narrow container.
+ */
+export function columnsFor(width: number, viewport: number = width): number {
+  const wanted = viewport >= 900 ? 4 : viewport >= 700 ? 3 : 2
+  return Math.max(2, Math.min(wanted, Math.floor((width + GAP) / (120 + GAP))))
 }
+
+const GAP = 10
 
 export type MosaicPlacement = { column: number; span: number; rowStart: number; rows: number }
 /** The row unit (px) the grid's rows are counted in. */
@@ -89,23 +92,31 @@ export function layoutMasonry(items: Array<{ ratio: number; span?: number }>, co
   })
 }
 
-const GAP = 10
+// The last measured width of each grid (by test id), so a grid coming Back renders in its masonry places in its first
+// frame: a scroll position restored in that frame then stays where it was put.
+const lastWidth = new Map<string, number>()
 
-/** The grid's measured width (before the first measurement, and in tests without layout, a phone's). */
-function useWidth() {
+/** The grid's measured width (before the first measurement, and in tests without layout, the last one known or 0). */
+function useWidth(id: string) {
   const ref = useRef<HTMLDivElement | null>(null)
-  const [width, setWidth] = useState(0)
+  const [width, setWidth] = useState(() => lastWidth.get(id) ?? 0)
+  const [viewport, setViewport] = useState(() => (typeof window === 'undefined' ? 0 : window.innerWidth))
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const read = () => setWidth(Math.round(el.getBoundingClientRect().width))
+    const read = () => {
+      const w = Math.round(el.getBoundingClientRect().width)
+      if (w > 0) lastWidth.set(id, w)
+      setWidth(w)
+      setViewport(window.innerWidth)
+    }
     read()
     if (typeof ResizeObserver !== 'function') return
     const ro = new ResizeObserver(read)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
-  return { ref, width }
+  }, [id])
+  return { ref, width, viewport }
 }
 
 export function MosaicGrid({
@@ -133,8 +144,8 @@ export function MosaicGrid({
   unavailable?: (post: Post) => boolean
   testId?: string
 }) {
-  const { ref, width } = useWidth()
-  const columns = fixedColumns ?? columnsFor(width)
+  const { ref, width, viewport } = useWidth(testId)
+  const columns = fixedColumns ?? (width > 0 ? columnsFor(width, viewport) : 2)
   const columnWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : 0
   const items = posts.map((p, i) => ({ ratio: featureFirst && i === 0 ? 0.85 : tileRatio(p), span: featureFirst && i === 0 && columns > 2 ? 2 : 1 }))
   // Until the width is known (the first layout pass, or a test without layout) every tile keeps its own shape in a
@@ -159,7 +170,7 @@ export function MosaicGrid({
               style={at ? { gridColumn: `${at.column + 1} / span ${at.span}`, gridRow: `${at.rowStart} / span ${at.rows}` } : items[i].span > 1 ? { gridColumn: `span ${items[i].span}` } : undefined}
               data-testid="mosaic-item"
             >
-              <MosaicTile post={p} ratio={ratio} linkState={linkState} unavailable={unavailable?.(p) ?? false} />
+              <MosaicTile post={p} ratio={ratio} linkState={linkState} unavailable={unavailable?.(p) ?? false} reserveCorner={!!action} />
               {action && <div className="absolute right-1.5 bottom-1.5 z-[2]">{action(p)}</div>}
             </li>
           )
@@ -173,7 +184,7 @@ const tileBase =
   'sig-tile relative block w-full overflow-hidden rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]'
 
 /** One tile: a link to the post, its picture or words, and its badges. */
-export function MosaicTile({ post, ratio, linkState, unavailable = false }: { post: Post; ratio?: number; linkState?: unknown; unavailable?: boolean }) {
+export function MosaicTile({ post, ratio, linkState, unavailable = false, reserveCorner = false }: { post: Post; ratio?: number; linkState?: unknown; unavailable?: boolean; /** An action sits in the bottom right corner: text keeps clear of it. */ reserveCorner?: boolean }) {
   const kind = mosaicKind(post)
   const reaction = !!usePostReaction(post.id)?.reaction
   const r = ratio ?? tileRatio(post)
@@ -192,7 +203,7 @@ export function MosaicTile({ post, ratio, linkState, unavailable = false }: { po
     >
       {kind === 'photo' && <TilePhoto post={post} />}
       {kind === 'video' && <TileVideo post={post} />}
-      {kind === 'text' && <TileText post={post} badged={reaction} />}
+      {kind === 'text' && <TileText post={post} badged={reaction} reserveCorner={reserveCorner} />}
       {(kind === 'video' || reaction) && (
         <span className="absolute right-2 top-2 flex gap-1.5" aria-hidden="true">
           {reaction && (
@@ -244,20 +255,41 @@ function TileVideo({ post }: { post: Post }) {
   )
 }
 
-function TileText({ post, badged }: { post: Post; badged: boolean }) {
+function TileText({ post, badged, reserveCorner }: { post: Post; badged: boolean; reserveCorner: boolean }) {
   const words = post.body.trim()
   const long = words.length > 120
+  // As many whole lines as the tile has room for (tiles differ in width), so a line is never cut through.
+  const box = useRef<HTMLSpanElement | null>(null)
+  const [lines, setLines] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || typeof getComputedStyle !== 'function') return
+    const read = () => {
+      const text = el.firstElementChild as HTMLElement | null
+      const lh = text ? parseFloat(getComputedStyle(text).lineHeight) : NaN
+      const h = el.clientHeight
+      if (h > 0 && Number.isFinite(lh) && lh > 0) setLines(Math.max(1, Math.floor((h + 1) / lh)))
+    }
+    read()
+    if (typeof ResizeObserver !== 'function') return
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   return (
-    <span className={clsx('absolute inset-0 flex flex-col justify-between gap-2 p-3', badged && 'pt-10')} aria-hidden="true" data-testid="mosaic-text">
-      <span
-        className={clsx(
-          'whitespace-pre-line break-words font-display font-extrabold tracking-[-0.01em]',
-          long ? 'line-clamp-6 text-meta leading-[1.3]' : 'line-clamp-5 text-base leading-[1.25]',
-        )}
-      >
-        {words}
+    <span className={clsx('absolute inset-0 flex flex-col gap-2 p-3', badged && 'pt-10')} aria-hidden="true" data-testid="mosaic-text">
+      <span ref={box} className="min-h-0 flex-1 overflow-hidden">
+        <span
+          className={clsx(
+            'whitespace-pre-line break-words font-display font-extrabold tracking-[-0.01em]',
+            long ? 'line-clamp-6 text-meta leading-[1.3]' : 'line-clamp-5 text-base leading-[1.25]',
+          )}
+          style={lines ? { WebkitLineClamp: lines } : undefined}
+        >
+          {words}
+        </span>
       </span>
-      <span className="truncate text-caption font-semibold opacity-90">@{post.author.username}</span>
+      <span className={clsx('truncate text-caption font-semibold opacity-90', reserveCorner && 'pr-10')}>@{post.author.username}</span>
     </span>
   )
 }
@@ -358,7 +390,9 @@ export function useKeptGridScroll(id: string, ready: boolean) {
       } catch {
         /* scrolling is a nicety */
       }
-      if (Math.abs(window.scrollY - y) <= 1 || frames++ > 60 || typeof window.requestAnimationFrame !== 'function') stop()
+      // Held for a few frames after arriving, while late layout (pictures, measured text) settles.
+      const there = Math.abs(window.scrollY - y) <= 1
+      if ((there && frames > 8) || frames++ > 60 || typeof window.requestAnimationFrame !== 'function') stop()
       else window.requestAnimationFrame(step)
     }
     step()

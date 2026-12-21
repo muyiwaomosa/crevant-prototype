@@ -553,8 +553,8 @@ function SignatureDiscover() {
   }
   const kindLabel = KINDS.find(([k]) => k === kind)?.[1] ?? 'All posts'
   return (
-    <section aria-label="Discover" className="sig flex flex-col overflow-x-clip text-[var(--sig-text)]" data-testid="discover13" data-design="signature">
-      <header className="-mx-3 -mt-3 bg-[var(--sig-band)] px-4 pb-[34px] pt-4 text-[var(--sig-on-band)] desk:rounded-t-[24px]" data-testid="discover-band">
+    <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design="signature">
+      <header className="-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] pt-4 text-[var(--sig-on-band)] desk:rounded-t-[24px]" data-testid="discover-band">
         <h1 className="m-0 font-display text-display font-extrabold leading-tight tracking-[-0.02em]">Discover</h1>
         <form role="search" onSubmit={submit} className="relative mt-3">
           <label htmlFor={inputId} className="sr-only">
@@ -569,7 +569,7 @@ function SignatureDiscover() {
             placeholder="Search Splitpost"
             autoComplete="off"
             enterKeyHint="search"
-            className="h-12 w-full rounded-full border-0 bg-white pl-12 pr-12 text-base text-[var(--sig-field-text)] placeholder:text-[var(--sig-field-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-search-cancel-button]:hidden"
+            className="h-12 w-full rounded-full border-0 bg-[var(--sig-field-bg)] pl-12 pr-12 text-base text-[var(--sig-field-text)] placeholder:text-[var(--sig-field-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-search-cancel-button]:hidden"
             data-testid="discover-search-field"
           />
           {query && (
@@ -585,7 +585,7 @@ function SignatureDiscover() {
           )}
         </form>
       </header>
-      <div className="relative -mx-3 -mt-[18px] min-h-[60vh] rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5" data-testid="discover-sheet">
+      <div className="relative -mx-3 -mt-[18px] min-h-[60vh] overflow-x-clip rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5" data-testid="discover-sheet">
         {searching ? (
           <SignatureSearchResults q={q} />
         ) : (
