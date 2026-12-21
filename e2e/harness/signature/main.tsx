@@ -420,6 +420,16 @@ if (SP === 'reposts') {
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
 // SP-PRODUCT-005 UI corrections: the reaction card, its picture in picture and My Split's three examples (sp005ui.ts).
 if (SP === 'sp005ui') Object.assign(known, sp005uiOverrides({ me: ME, priya: PRIYA, lena: LENA, marcus: MARCUS, ago }))
+// SP-PRODUCT-006A (?sp=signature): the Signature look (design_v2) on the ordinary Home, with the Activity bell; add
+// &paused=1 for paused points. Sample people and points only.
+if (SP === 'signature') {
+  const features = known.features
+  const q = new URLSearchParams(window.location.search)
+  Object.assign(known, {
+    features: async () => ({ ...(await features!()), designV2: true, activityCentre: true, activityCentreAvailable: true, rewards: q.get('paused') !== '1' }),
+    activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
+  })
+}
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi
