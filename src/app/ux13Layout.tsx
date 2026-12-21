@@ -1,13 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Menu, MessageSquareHeart, MessagesSquare, Plus } from 'lucide-react'
+import { MessageSquareHeart, Plus } from 'lucide-react'
 import { NavIcons } from './shell'
 import type { MyQualification, Relationship } from './api'
 import { MemberAvatar } from './components'
 import { featureFor, useFeedbackAccess } from './feedback'
 import { SAMPLE_LABEL_SUFFIX } from './sampleCreators'
-import { ActivityBell, MessagesLink, useMessagesOn } from './activity'
+import { ActivityBell, MessagesLink } from './activity'
 import { useAppApi } from './AppApiContext'
 import { fmt, qualifyingScore, useConnection } from './connection'
 import { useFeaturesState } from './onboarding'
@@ -78,89 +78,12 @@ const signatureItem = ({ isActive }: { isActive: boolean }) =>
 /**
  * SP-PRODUCT-006A (design_v2, Signature): the header's right side is the Activity bell alone (with its unread count).
  * Conversations become a filter inside Activity, and Settings, Creator Insights and Help Shape Splitpost move to the
- * owner's Profile. Until those entries exist, HeaderMoreMenu keeps every one of them one tap away.
+ * owner's Profile (its Creator Insights action and its menu).
  */
 export function SignatureHeaderEnd() {
   return (
     <div className="flex items-center gap-0.5" data-testid="header-actions" data-design="signature">
-      <HeaderMoreMenu />
       <ActivityBell className={signatureItem} />
-    </div>
-  )
-}
-
-/**
- * TEMPORARY (SP-PRODUCT-006A integration): Insights, Help Shape Splitpost, Settings and Conversations, which used to be
- * header icons, behind one menu button so none of them becomes unreachable while their new homes (the owner's Profile
- * menu, the Activity filter) are merged. Remove this menu once those entries are in the integration branch.
- */
-export function HeaderMoreMenu() {
-  const { available } = useFeedbackAccess()
-  const messages = useMessagesOn()
-  const { pathname } = useLocation()
-  const from = featureFor(pathname)
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const menuId = useId()
-  useEffect(() => setOpen(false), [pathname])
-  useEffect(() => {
-    if (!open) return
-    const outside = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      button.current?.focus()
-    }
-    document.addEventListener('mousedown', outside)
-    document.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('mousedown', outside)
-      document.removeEventListener('keydown', key)
-    }
-  }, [open])
-  const row = ({ isActive }: { isActive: boolean }) =>
-    clsx(
-      'flex min-h-11 items-center gap-3 rounded-[12px] px-3 text-body font-semibold text-text-primary hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-accent-edge [&_svg]:size-5 [&_svg]:shrink-0',
-      isActive && 'bg-nav-active-bg text-nav-active-fg',
-    )
-  return (
-    <div ref={box} className="relative" data-testid="header-more">
-      <button
-        ref={button}
-        type="button"
-        aria-label="More"
-        title="More"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((o) => !o)}
-        className={signatureItem({ isActive: open })}
-        data-testid="header-more-button"
-      >
-        <Menu aria-hidden="true" />
-      </button>
-      {open && (
-        <div id={menuId} className="absolute right-0 top-full z-50 mt-1.5 grid min-w-56 gap-0.5 rounded-[18px] bg-surface-elevated p-1.5 shadow-sheet ring-1 ring-border motion-safe:animate-fade">
-          <NavLink to="/app/insights" className={row} data-testid="header-insights" data-tour="insights">
-            <NavIcons.insights /> Creator Insights
-          </NavLink>
-          {messages && (
-            <NavLink to="/app/messages" className={row} data-testid="header-messages">
-              <MessagesSquare aria-hidden="true" /> Conversations
-            </NavLink>
-          )}
-          {available && (
-            <NavLink to="/app/feedback" state={from ? { feedbackFrom: from } : undefined} className={row} data-testid="header-feedback">
-              <MessageSquareHeart aria-hidden="true" /> Help Shape Splitpost
-            </NavLink>
-          )}
-          <NavLink to="/app/settings" className={row} data-testid="header-settings" data-tour="settings">
-            <NavIcons.settings /> Settings
-          </NavLink>
-        </div>
-      )}
     </div>
   )
 }
