@@ -1,0 +1,203 @@
+import { useState, type ReactNode } from 'react'
+import clsx from 'clsx'
+import { CalendarHeart, Gift, Heart, Info, MessageCircleHeart, Share2 } from 'lucide-react'
+import { Sheet } from '../components/ui'
+import { STAGING_SUPABASE_URL } from '../auth/config'
+import { STAGING_PREVIEW_BUILD } from '../build-flags'
+import { useIsOfficial } from './officialContext'
+import './profileSignature.css'
+
+/**
+ * SP-PRODUCT-006A: the Support Creator prototype (Staging only, no financial activation).
+ *
+ * On another creator's Signature profile the mint Support button opens a sheet that previews the ways to support a
+ * creator: one-time support and monthly membership (both marked "Coming later", no prices, no payment fields, no
+ * dates), support with engagement (free) and sharing the creator's profile. Nothing here reaches the server: the
+ * component takes no data layer at all, and "Tell me when paid support opens" only shows a local confirmation.
+ *
+ * The prototype exists only on a build configured for the Staging project: VITE_SUPABASE_URL equal to
+ * STAGING_SUPABASE_URL, and (belt and braces) the build-time Staging flag that already gates the My Split sample
+ * preview (STAGING_PREVIEW_BUILD: never true for a Vercel Production build). Any other build, member Production
+ * included, renders nothing, and the profile keeps today's Support (the More menu's SupportButton and its membership
+ * interest sheet).
+ */
+
+/** The gate itself (pure, for tests): the Staging project's URL on a Staging build. */
+export function supportPrototypeGate(url: unknown, stagingBuild: boolean): boolean {
+  if (!stagingBuild || typeof url !== 'string') return false
+  return url.trim().replace(/\/+$/, '') === STAGING_SUPABASE_URL
+}
+
+/** True only on a Staging build whose Supabase project is Staging. */
+export function isSupportPrototypeEnabled(): boolean {
+  return supportPrototypeGate(import.meta.env.VITE_SUPABASE_URL, STAGING_PREVIEW_BUILD)
+}
+
+export const SUPPORT_PREVIEW_NOTE = 'Preview only. Paid support is not available yet. Nothing is charged and no payment details are collected.'
+
+/** The mint Support button and its preview sheet; nothing on any build but Staging, and never for the official account. */
+export function SupportCreatorButton({
+  creator,
+  onShare,
+  onEngage,
+  className,
+}: {
+  creator: { id: string; displayName: string }
+  /** Shares the creator's profile (the profile's own Share). */
+  onShare: () => void | Promise<void>
+  /** Brings the creator's posts into view (closing the sheet first). */
+  onEngage?: () => void
+  className?: string
+}) {
+  const official = useIsOfficial(creator.id)
+  const [open, setOpen] = useState(false)
+  if (official || !isSupportPrototypeEnabled()) return null
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className={clsx('sig-btn sig-btn-mint', className)}
+        data-testid="support-prototype-button"
+      >
+        <Heart className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
+        Support<span className="sr-only">{` ${creator.displayName}`}</span>
+      </button>
+      <SupportPrototypeSheet
+        open={open}
+        creator={creator}
+        onClose={() => setOpen(false)}
+        onShare={onShare}
+        onEngage={
+          onEngage
+            ? () => {
+                setOpen(false)
+                onEngage()
+              }
+            : undefined
+        }
+      />
+    </>
+  )
+}
+
+export function SupportPrototypeSheet({
+  open,
+  creator,
+  onClose,
+  onShare,
+  onEngage,
+}: {
+  open: boolean
+  creator: { id: string; displayName: string }
+  onClose: () => void
+  onShare: () => void | Promise<void>
+  onEngage?: () => void
+}) {
+  const first = creator.displayName.split(/\s+/)[0] || creator.displayName
+  // Local only: nothing is recorded anywhere, and it is gone when the sheet closes.
+  const [asked, setAsked] = useState(false)
+  const close = () => {
+    setAsked(false)
+    onClose()
+  }
+  return (
+    <Sheet open={open} onClose={close} title={`Support ${first}`} description="A preview of ways to support creators on Splitpost." testId="support-prototype-sheet">
+      <div className="sig-tokens grid gap-3">
+        <p className="flex items-start gap-2 rounded-2xl px-4 py-3 text-meta leading-snug sig-soft sig-ink" data-testid="support-prototype-note">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{SUPPORT_PREVIEW_NOTE}</span>
+        </p>
+        <ul className="grid gap-2" aria-label="Ways to support">
+          <Option icon={<Gift />} title="One-time support" body={`Send ${first} a one-off thank you.`} tag="Coming later" testId="support-option-one-time" />
+          <Option icon={<CalendarHeart />} title="Monthly membership" body={`Support ${first} every month.`} tag="Coming later" testId="support-option-membership" />
+          <Option
+            icon={<MessageCircleHeart />}
+            title="Support with engagement"
+            body={`React to, comment on and share ${first}'s posts.`}
+            tag="Free"
+            free
+            testId="support-option-engagement"
+            action={
+              onEngage ? (
+                <button type="button" onClick={onEngage} className="sig-btn sig-btn-quiet mt-2 w-fit text-meta" data-testid="support-engage">
+                  See {first}'s posts
+                </button>
+              ) : null
+            }
+          />
+          <Option
+            icon={<Share2 />}
+            title={`Share ${first}'s profile`}
+            body="Help more people find their work."
+            tag="Free"
+            free
+            testId="support-option-share"
+            action={
+              <button type="button" onClick={() => void onShare()} className="sig-btn sig-btn-quiet mt-2 w-fit text-meta" data-testid="support-share">
+                <Share2 className="size-4" aria-hidden="true" /> Share profile
+              </button>
+            }
+          />
+        </ul>
+        <div aria-live="polite">
+          {asked && (
+            <p className="rounded-2xl px-4 py-3 text-meta leading-snug sig-soft sig-ink" data-testid="support-prototype-confirmation">
+              Thanks for your interest. This is a preview, so nothing was recorded or sent and no reminder has been set.
+            </p>
+          )}
+        </div>
+        <div className="grid gap-2">
+          {!asked && (
+            <button type="button" onClick={() => setAsked(true)} className="sig-btn sig-btn-primary w-full" data-testid="support-prototype-notify">
+              Tell me when paid support opens
+            </button>
+          )}
+          <button type="button" onClick={close} className="sig-btn sig-btn-quiet w-full">
+            {asked ? 'Done' : 'Not now'}
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
+function Option({
+  icon,
+  title,
+  body,
+  tag,
+  free = false,
+  action,
+  testId,
+}: {
+  icon: ReactNode
+  title: string
+  body: string
+  tag: string
+  free?: boolean
+  action?: ReactNode
+  testId: string
+}) {
+  return (
+    <li className="flex items-start gap-3 rounded-2xl border px-4 py-3 sig-line" data-testid={testId} data-available={free ? 'free' : 'later'}>
+      <span className={clsx('grid size-10 shrink-0 place-items-center rounded-full [&_svg]:size-5', free ? 'sig-btn-mint' : 'sig-soft sig-ink')} aria-hidden="true">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h3 className="text-body font-bold sig-ink">{title}</h3>
+          <span
+            className={clsx('rounded-full px-2 py-0.5 text-caption font-bold', free ? 'sig-btn-mint' : 'sig-soft sig-muted')}
+            data-testid="support-option-tag"
+          >
+            {tag}
+          </span>
+        </div>
+        <p className="mt-0.5 text-meta leading-snug sig-muted">{body}</p>
+        {action}
+      </div>
+    </li>
+  )
+}
