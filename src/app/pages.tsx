@@ -58,6 +58,7 @@ import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnec
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
 import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -987,6 +988,8 @@ function MemberProfile({ username }: { username: string }) {
   const visitorReposts = useFeatures().profileReposts === true
   // SP-PRODUCT-004 (profile_grid): Posts and Reposts as tiles; off, the cards as before.
   const grid = useFeatures().profileGrid === true
+  // SP-PRODUCT-006A: with design_v2, the approved Signature profile (Option C); off, the profile exactly as before.
+  const signature = useDesignV2On()
   const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts], {
     cacheKey: kept(`shares:${visitorReposts}`),
   })
@@ -1064,18 +1067,35 @@ function MemberProfile({ username }: { username: string }) {
       )}
     </>
   )
+  const seePosts = () => {
+    setTab('posts')
+    requestAnimationFrame(() => document.getElementById('posts')?.scrollIntoView?.({ block: 'start' }))
+  }
   return (
-    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
-      <ProfileHeader
-        member={m}
-        onChange={member.reload}
-        details={details.data}
-        website={website.data}
-        postCounts={kinds ? (postCounts.data ?? null) : undefined}
-      />
+    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'} className={clsx(signature && 'sig-profile')}>
+      {signature ? (
+        <SignatureProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+          onSeePosts={seePosts}
+        />
+      ) : (
+        <ProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+        />
+      )}
+      {/* Signature: the white sheet continues under the tabs and the grid. */}
+      <div className={clsx(signature && 'sig-sheet -mx-3 min-h-[50vh] px-3 pb-6 pt-1')}>
       {profileTabs.length > 1 ? (
         <div className="mt-2">
-          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
+          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} signature={signature} />
           <section
             id="posts"
             role="tabpanel"
@@ -1140,6 +1160,7 @@ function MemberProfile({ username }: { username: string }) {
           <div className="mt-3">{postsBody}</div>
         </section>
       )}
+      </div>
     </div>
   )
 }
@@ -1156,10 +1177,23 @@ const PROFILE_TAB_LABELS: Record<ProfileTab, string> = { posts: 'Posts', reactio
  * Posts | Reposts | Saved: Reposts on your own profile (others' while profile_reposts is on), Saved on your own
  * profile only. A real tab list (arrow keys move between the tabs).
  */
-function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]; value: ProfileTab; onChange: (t: ProfileTab) => void; label: string }) {
+function ProfileTabs({
+  tabs: ids,
+  value,
+  onChange,
+  label,
+  signature = false,
+}: {
+  tabs: ProfileTab[]
+  value: ProfileTab
+  onChange: (t: ProfileTab) => void
+  label: string
+  /** SP-PRODUCT-006A: equal tabs, each with its icon, a cobalt underline on the active one. */
+  signature?: boolean
+}) {
   const tabs = ids.map((id) => [id, PROFILE_TAB_LABELS[id]] as const)
   return (
-    <div role="tablist" aria-label={label} className="flex border-b border-hairline" data-testid="profile-tabs">
+    <div role="tablist" aria-label={label} className={clsx('flex border-b', signature ? 'sig-line' : 'border-hairline')} data-testid="profile-tabs">
       {tabs.map(([id, label], i) => (
         <button
           key={id}
@@ -1177,8 +1211,13 @@ function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]
             onChange(next)
             document.getElementById(`profile-tab-${next}`)?.focus()
           }}
-          className={clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')}
+          className={
+            signature
+              ? 'sig-tab relative -mb-px inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 border-b-[3px] px-1 font-display text-meta font-bold transition-colors duration-150 ease-out min-[400px]:text-body'
+              : clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')
+          }
         >
+          {signature && <span className={ids.length > 2 ? 'max-[399.98px]:hidden' : 'max-[359.98px]:hidden'}>{SIGNATURE_TAB_ICONS[id]}</span>}
           {label}
         </button>
       ))}
@@ -1623,35 +1662,6 @@ function ProfileHeader({
       {photo && <AvatarEditor open hasPicture={hasPicture === true} onClose={() => setPhoto(false)} />}
     </header>
   )
-}
-
-/** Share profile: the share sheet where there is one, else the link is copied. */
-function useShareProfile(member: Member) {
-  const toast = useToast()
-  return async function share() {
-    const url = `${window.location.origin}/app/u/${member.username}`
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: `${member.displayName} on Splitpost`,
-          url,
-        })
-        return
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast({
-        tone: 'success',
-        title: 'Profile link copied',
-        body: member.isMe ? 'Members of Splitpost can open it to see your profile.' : `Members of Splitpost can open it to see ${member.displayName}'s profile.`,
-      })
-    } catch {
-      toast({ tone: 'warn', title: "Couldn't copy the link", body: url })
-    }
-  }
 }
 
 /** Share profile as a compact outlined icon button (directive D). */

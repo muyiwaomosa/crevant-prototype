@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -1171,6 +1171,8 @@ export function RelationshipButtons({
   source = 'other',
   compact = false,
   cliqueTone = 'apricot',
+  variant = 'default',
+  extra,
 }: {
   member: { id: string; displayName: string; followedByMe: boolean; inMyClique: boolean }
   /** Called after a change succeeds, with the new state (lists may refresh, or keep it locally). */
@@ -1184,6 +1186,13 @@ export function RelationshipButtons({
   compact?: boolean
   /** Join Clique's colour: the Clique's apricot (default), or seafoam with dark type on a profile (founder directive A, D). */
   cliqueTone?: 'apricot' | 'seafoam'
+  /**
+   * SP-PRODUCT-006A (Signature profile): Follow, "+ Clique" and the extra control (Support) as one row of equal
+   * buttons. Same actions, limits and eligibility as the default: the Clique only takes creators you follow.
+   */
+  variant?: 'default' | 'signature'
+  /** The Signature row's third button (the Support prototype on Staging); nothing elsewhere. */
+  extra?: ReactNode
 }) {
   const api = useAppApi()
   const progressed = useProgressFeedback()
@@ -1236,10 +1245,11 @@ export function RelationshipButtons({
 
   // SP-PRODUCT-004: a full Clique (the database's clique_full) opens the replacement sheet instead of an error.
   const [replacing, setReplacing] = useState(false)
-  const addToClique = (className: string) => official ? null : (
+  const addToClique = (className: string, content?: ReactNode, testId?: string) => official ? null : (
     <button
       type="button"
       disabled={busy}
+      data-testid={testId}
       onClick={() =>
         run(
           async () => {
@@ -1258,7 +1268,11 @@ export function RelationshipButtons({
       }
       className={className}
     >
-      <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
+      {content ?? (
+        <>
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
+        </>
+      )}
     </button>
   )
   const prompt = justFollowed && state.followedByMe && !state.inMyClique && !compact && !official
@@ -1294,6 +1308,101 @@ export function RelationshipButtons({
       }}
     />
   ) : null
+  if (variant === 'signature') {
+    const sig = 'sig-btn w-full'
+    return (
+      <div className="space-y-2">
+        {removeSheet}
+        {replaceSheet}
+        <div className="grid auto-cols-fr grid-flow-col gap-2" data-testid="signature-relationship-row">
+          {state.followedByMe ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => api.unfollow(member.id), { followedByMe: false, inMyClique: false }, `You unfollowed ${name}.`)}
+              className={clsx(sig, 'sig-btn-primary')}
+              data-testid="profile-follow"
+            >
+              <Check className="size-4 shrink-0" aria-hidden="true" /> Following<span className="sr-only">{` (${name}, tap to unfollow)`}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => api.follow(member.id, source), { followedByMe: true, inMyClique: false }, null, true)}
+              className={clsx(sig, 'sig-btn-primary')}
+              data-testid="profile-follow"
+            >
+              Follow<span className="sr-only">{` ${name}`}</span>
+            </button>
+          )}
+          {official ? null : state.inMyClique ? (
+            <button type="button" disabled={busy} onClick={() => setConfirmClique(true)} className={clsx(sig, 'sig-btn-outline')} data-testid="profile-clique">
+              <Check className="size-4 shrink-0" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
+            </button>
+          ) : state.followedByMe ? (
+            addToClique(
+              clsx(sig, 'sig-btn-outline'),
+              <>
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
+              </>,
+              'profile-clique',
+            )
+          ) : (
+            // The Clique only takes creators you follow (the database's not_following): the button stays where the
+            // design puts it and says so, instead of a request the server would refuse.
+            <button
+              type="button"
+              aria-disabled="true"
+              onClick={() => setNotice(`Follow ${name} first, then add them to your Clique.`)}
+              className={clsx(sig, 'sig-btn-outline')}
+              data-testid="profile-clique"
+            >
+              <Plus className="size-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name}, follow first)`}</span>
+            </button>
+          )}
+          {extra}
+        </div>
+        <div aria-live="polite">
+          {notice && (
+            <p data-testid="relationship-notice" className="flex items-start gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold sig-soft sig-ink">
+              <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{notice}</span>
+            </p>
+          )}
+          {prompt && (
+            <div data-testid="follow-confirmation" className="rounded-2xl px-4 py-3 text-sm sig-soft sig-ink">
+              <p className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  You're following <strong>{name}</strong>. Their new posts will appear on Home, newest first. Add them to your Clique to keep them close.
+                </span>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {postsHref &&
+                  (postsHref.startsWith('#') ? (
+                    <a href={postsHref} className={buttonClass('secondary', 'sm')}>
+                      See their posts
+                    </a>
+                  ) : (
+                    <Link to={postsHref} className={buttonClass('secondary', 'sm')}>
+                      See their posts
+                    </Link>
+                  ))}
+                <button type="button" onClick={() => setJustFollowed(false)} className={buttonClass('ghost', 'sm')}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        {error !== null && <p className="text-caption text-danger">{messageFor(error)}</p>}
+      </div>
+    )
+  }
+
   if (compact)
     return (
       <div className="shrink-0 text-right">
