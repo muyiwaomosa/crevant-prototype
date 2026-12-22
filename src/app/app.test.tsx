@@ -157,6 +157,7 @@ import { SplitpostJourney } from './progression'
 import { recognitionText } from './recognition'
 import { LEGACY_STEPS, TOUR_SANDBOXED, TOUR_STEPS, TOUR_VERSION, findAnchor, isSandboxed, sandboxApi, type TourFigures } from './tour'
 import { HOW_POINTS_WORK } from './loyaltyCopy'
+import { formatDuration } from './videoPrep'
 
 afterEach(() => {
   cleanup()
@@ -10838,7 +10839,11 @@ describe('one consolidated member profile (UX-004-04)', () => {
     const repost = shared.getByTestId('grid-tile')
     expect(repost.dataset.postId).toBe(theirs[0].id)
     expect(within(repost).getByTestId('grid-tile-repost')).toBeTruthy()
-    expect(repost.getAttribute('aria-label')).toBe(`You reposted. ${theirs[0].media?.kind === 'photo' ? 'Photo' : theirs[0].media?.kind === 'video' ? 'Video' : 'Post'} by Creator 1: ${theirs[0].body}`)
+    // Named for what it shows, in order (WCAG 2.5.3): a video tile says its length, as its badge does.
+    const sharedMedia = theirs[0].media
+    const sharedWhat = sharedMedia?.kind === 'photo' ? 'Photo by Creator 1' : sharedMedia?.kind === 'video' ? `Video by Creator 1, ${formatDuration(sharedMedia.durationMs)}` : 'Post by Creator 1'
+    expect(repost.getAttribute('aria-label')).toBe(`You reposted. ${sharedWhat}: ${theirs[0].body}`)
+    expect(repost.getAttribute('aria-label')).toContain((repost.textContent ?? '').replace(/\s+/g, ' ').trim())
     expect(shared.getByTestId('profile-shared-private')).toBeTruthy()
     // Opening a tile opens the post.
     fireEvent.click(repost)
