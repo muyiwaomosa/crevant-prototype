@@ -230,6 +230,68 @@ describe('Signature Discover (design_v2 with ux13_discover)', () => {
     await waitFor(() => expect(scrolls).toContain(640))
   })
 
+  it('journey 1: Filters, a topic, Back: the panel is open again with Explore Topics where it was', async () => {
+    // jsdom has no layout: a row's scroll is modelled as its scrollLeft.
+    const xs = new WeakMap<Element, number>()
+    const before = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
+    Object.defineProperty(Element.prototype, 'scrollLeft', {
+      configurable: true,
+      get(this: Element) {
+        return xs.get(this) ?? 0
+      },
+      set(this: Element, v: number) {
+        xs.set(this, v)
+      },
+    })
+    try {
+      const { api } = makeApi({ ...SIG, ux13Navigation: true })
+      renderAt('/app/discover', api)
+      const filters = await screen.findByRole('button', { name: 'Filters' })
+      expect(filters.getAttribute('aria-expanded')).toBe('false')
+      fireEvent.click(filters)
+      const panel = screen.getByTestId('discover-filter-panel')
+      const row = await within(panel).findByRole('group', { name: 'Explore Topics' })
+      row.scrollLeft = 180
+      row.dispatchEvent(new Event('scroll'))
+      scrollPageTo(320)
+      fireEvent.click(within(row).getByRole('link', { name: /^Food & cooking/ }))
+      await waitFor(() => expect(here).toBe('/app/topics/int.food'))
+      fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+      await waitFor(() => expect(here).toBe('/app/discover'))
+      // Where you were: the panel open, the row and the page scrolled as you left them.
+      expect((await screen.findByRole('button', { name: 'Filters' })).getAttribute('aria-expanded')).toBe('true')
+      const back = within(screen.getByTestId('discover-filter-panel')).getByRole('group', { name: 'Explore Topics' })
+      expect(back.scrollLeft).toBe(180)
+      await waitFor(() => expect(scrolls).toContain(320))
+      // The entry the tab opened on has no key of its own in the browser (the router names it "default" in every page
+      // load): its state is kept for this page load only, never in session storage, so a fresh load opens closed.
+      expect(Object.keys(window.sessionStorage).filter((k) => k.includes('nav.open.'))).toEqual([])
+    } finally {
+      if (before) Object.defineProperty(Element.prototype, 'scrollLeft', before)
+    }
+  })
+
+  it('a fresh visit to Discover (a new entry, not Back) opens with Filters closed even after it was left open', async () => {
+    const { api } = makeApi({ ...SIG, ux13Navigation: true })
+    renderAt('/app/discover', api)
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    expect(screen.getByTestId('discover-filter-panel')).toBeTruthy()
+    // A filter chosen in the panel is a new entry within the page: the panel stays open, and Back keeps it open.
+    fireEvent.click(within(screen.getByTestId('discover-filter-panel')).getByRole('button', { name: 'Photos' }))
+    await waitFor(() => expect(here).toBe('/app/discover?kind=photo'))
+    expect(screen.getByTestId('discover-filter-panel')).toBeTruthy()
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app/discover'))
+    expect(screen.getByTestId('discover-filter-panel')).toBeTruthy()
+    // Away to the profile, then to Discover again from the navigation (a push, not Back).
+    fireEvent.click(screen.getAllByRole('link', { name: /Profile/ })[0])
+    await waitFor(() => expect(here).toBe('/app/profile'))
+    fireEvent.click(screen.getAllByRole('link', { name: /^Discover/ })[0])
+    await waitFor(() => expect(here).toBe('/app/discover'))
+    expect((await screen.findByRole('button', { name: 'Filters' })).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('discover-filter-panel')).toBeNull()
+  })
+
   it('search: typing searches in place, creators first then the posts grid; Back from a result restores the words and results', async () => {
     const { api, calls } = makeApi(SIG)
     renderAt('/app/discover', api)

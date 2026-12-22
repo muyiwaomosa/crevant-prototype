@@ -302,6 +302,50 @@ async function testPhoto(page) {
   return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
 const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
+// SP-PRODUCT-006A (design_v2): the Signature Discover. The page renders once the switches are read, so this is settled
+// as soon as it shows. Its Explore Topics row is in the Filters panel.
+async function signatureDiscover(page) {
+  await page.getByTestId('discover13').waitFor()
+  return (await page.locator('[data-testid="discover13"][data-design="signature"]').count()) > 0
+}
+async function openDiscoverFilters(page) {
+  const filters = page.getByTestId('discover-filters')
+  if ((await filters.getAttribute('aria-expanded')) !== 'true') await filters.click()
+  await page.getByTestId('discover-filter-panel').waitFor()
+}
+// A post on your own profile: a grid tile while profile_grid is on (SP-PRODUCT-004), else the card's permalink.
+async function profilePostLink(page) {
+  const tile = page.locator('main [data-testid="grid-tile"]:visible')
+  const permalink = page.locator('main [data-testid="post-permalink"]:visible')
+  await tile.or(permalink).first().waitFor()
+  return { grid: (await tile.count()) > 0, link: (await tile.count()) > 0 ? tile.first() : permalink.first() }
+}
+// Create: the universal composer (ux13_three_topics), or the simple composer (composer_v2, SP-PRODUCT-004 v1.1): its
+// text is "Write a post" ("Caption" once media is added), Post at the top, one media input (Library) for a photo or a
+// video, and Topic opens the same topic picker.
+async function openComposer(page) {
+  await page.goto(appUrl('/app/new'))
+  const simpleForm = page.locator('[data-testid="post-composer"][data-variant="simple"]')
+  await page.getByTestId('composer-format').or(simpleForm).first().waitFor()
+  const simple = (await simpleForm.count()) > 0
+  return {
+    simple,
+    text: simple ? page.getByLabel('Write a post', { exact: true }) : page.getByLabel('Post text'),
+    publish: simple ? page.getByTestId('composer-publish') : page.getByTestId('composer-bar').getByRole('button', { name: 'Publish' }),
+    // Simple composer: whether its media input takes this kind (image/ or video/), which follows the app's photo and
+    // video status (read separately): waited for, up to ms.
+    accepts: async (kind, ms) => {
+      const input = page.getByTestId('media-input')
+      const until = Date.now() + ms
+      for (;;) {
+        const accept = (await input.count()) ? (await input.first().getAttribute('accept')) || '' : ''
+        if (accept.split(',').some((a) => a.trim().startsWith(`${kind}/`))) return true
+        if (Date.now() >= until) return false
+        await sleep(250)
+      }
+    },
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Ready: what the app itself reads, once signed in. Every v1.3 switch on, tx-0.3 active.
@@ -406,10 +450,20 @@ async function established(browser, vp) {
     await journey('J1', vp, page, async (notes) => {
       await page.goto(appUrl('/app/discover'))
       await page.getByTestId('discover13').waitFor()
-      await page.getByTestId('topic-tile').first().waitFor()
-      await page.getByTestId('popular-preview').first().waitFor().catch(() => {})
-      await sleep(800)
-      await screen(page, vp, 'discover')
+      // SP-PRODUCT-006A (Signature): the grid first; Explore Topics is in the Filters panel, which Back keeps open.
+      const signature = await signatureDiscover(page)
+      if (signature) {
+        await page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor().catch(() => {})
+        await sleep(800)
+        await screen(page, vp, 'discover')
+        await openDiscoverFilters(page)
+        await page.getByTestId('topic-tile').first().waitFor()
+      } else {
+        await page.getByTestId('topic-tile').first().waitFor()
+        await page.getByTestId('popular-preview').first().waitFor().catch(() => {})
+        await sleep(800)
+        await screen(page, vp, 'discover')
+      }
       const row = page.getByRole('group', { name: 'Explore Topics' })
       const tile = row.getByRole('link', { name: /^Sports\b/ })
       await tile.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
@@ -435,17 +489,24 @@ async function established(browser, vp) {
         if (near(y1, y0) && near(x1, x0)) break
         await sleep(250)
       }
-      notes.push(`Football (Soccer) lists Kofi's posts ${posts}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}`)
+      const panel = signature ? `; Filters open after Back ${(await page.getByTestId('discover-filters').getAttribute('aria-expanded')) === 'true'}` : ''
+      notes.push(`Football (Soccer) lists Kofi's posts ${posts}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
       return posts && near(y1, y0) && near(x1, x0)
     })
 
     // J2: search "foot", open Kofi, Back.
     await journey('J2', vp, page, async (notes) => {
       await page.goto(appUrl('/app/discover'))
-      await page.getByTestId('discover-search-open').click()
-      await page.waitForURL(/\/app\/discover\/search/)
-      await page.getByLabel('Search Splitpost').fill('foot')
-      await page.waitForURL(/\/app\/discover\/search\?q=foot$/)
+      // SP-PRODUCT-006A (Signature): search is in place on Discover, the address following the field (?q=, replaced).
+      const signature = await signatureDiscover(page)
+      const field = signature ? page.getByTestId('discover-search-field') : page.getByLabel('Search Splitpost')
+      const results = signature ? /\/app\/discover\?q=foot$/ : /\/app\/discover\/search\?q=foot$/
+      if (!signature) {
+        await page.getByTestId('discover-search-open').click()
+        await page.waitForURL(/\/app\/discover\/search/)
+      }
+      await field.fill('foot')
+      await page.waitForURL(results)
       const creator = page.getByRole('link', { name: new RegExp(KOFI.name) }).first()
       await creator.waitFor()
       const topic = await visible(page.getByRole('link', { name: /Football \(Soccer\)/ }))
@@ -454,8 +515,8 @@ async function established(browser, vp) {
       await page.waitForURL(new RegExp(`/app/u/${KOFI.username}$`))
       await page.getByRole('heading', { name: KOFI.name }).first().waitFor()
       await backButton(page).click()
-      await page.waitForURL(/\/app\/discover\/search\?q=foot$/)
-      const value = await page.getByLabel('Search Splitpost').inputValue()
+      await page.waitForURL(results)
+      const value = await field.inputValue()
       const still = await visible(page.getByRole('link', { name: new RegExp(KOFI.name) }), 1500)
       notes.push(`results: Kofi, Football (Soccer) topic ${topic}; after Back the query "${value}", results shown at once ${still}`)
       return value === 'foot' && still && topic
@@ -468,7 +529,7 @@ async function established(browser, vp) {
       await sleep(800)
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'profile')
-      const link = page.locator('main [data-testid="post-permalink"]:visible').first()
+      const { link } = await profilePostLink(page)
       await link.evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await sleep(400)
       const y0 = await page.evaluate(() => window.scrollY)
@@ -488,6 +549,12 @@ async function established(browser, vp) {
     })
     await journey('J10', vp, page, async (notes) => {
       await page.goto(appUrl('/app/profile'))
+      // profile_grid: the profile shows tiles, so the eye is on the post's own page.
+      const own = await profilePostLink(page)
+      if (own.grid) {
+        await own.link.click()
+        await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+      }
       const eye = page.locator('main [data-testid="post-views"]:visible').first()
       await eye.waitFor()
       const number = /\d/.test(flat(await eye.innerText()))
@@ -560,22 +627,38 @@ async function established(browser, vp) {
       notes.push(`profile: owner panel ${panel}, Add profile picture ${addPicture}, picture camera ${camera}, Posts and Reposts ${tabs}, Saved posts in the menu ${savedOk}`)
       // FA-02 and FA-03: Discover previews all one size; rows without a visible scrollbar; the page never wider than the screen.
       await page.goto(appUrl('/app/discover'))
-      await page.getByTestId('popular-preview').first().waitFor()
-      await sleep(800)
-      const cards = await page.getByTestId('post-preview').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
-      const sameSize = cards.length > 0 && new Set(cards).size === 1
+      // SP-PRODUCT-006A (Signature): Discover is the approved masonry grid, whose tiles are not all one size by design, so
+      // FA-02 "previews all one size" does not apply: the grid has its posts instead. FA-03 is checked on the Explore
+      // Topics row in the Filters panel.
+      const signatureD = await signatureDiscover(page)
+      let cards = []
+      let sameSize
+      if (signatureD) {
+        await page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor()
+        await sleep(800)
+        const tiles = await page.getByTestId('discover-grid').getByTestId('mosaic-tile').count()
+        sameSize = tiles >= 1
+        await openDiscoverFilters(page)
+        await page.getByRole('group', { name: 'Explore Topics' }).waitFor()
+        notes.push(`Signature Discover: FA-02 (previews all one size) does not apply to the approved masonry grid; ${tiles} mosaic tiles in the grid`)
+      } else {
+        await page.getByTestId('popular-preview').first().waitFor()
+        await sleep(800)
+        cards = await page.getByTestId('post-preview').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
+        sameSize = cards.length > 0 && new Set(cards).size === 1
+      }
       const bars = await page.getByTestId('discover-row').evaluateAll((els) => els.map((e) => e.offsetHeight - e.clientHeight))
       const noBars = bars.length > 0 && bars.every((b) => b === 0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       // The keyboard still moves a row: focus it, press the right arrow.
-      const row = page.getByTestId('discover-row').nth(1)
+      const row = signatureD ? page.getByRole('group', { name: 'Explore Topics' }) : page.getByTestId('discover-row').nth(1)
       await row.focus()
       const before = await row.evaluate((e) => e.scrollLeft)
       await page.keyboard.press('ArrowRight')
       await sleep(400)
       const moved = (await row.evaluate((e) => e.scrollLeft)) > before || (await row.evaluate((e) => e.scrollWidth <= e.clientWidth))
       await step(page, vp, 'FA', 'discover')
-      notes.push(`Discover previews ${[...new Set(cards)].join(', ') || 'none'} (${cards.length}); scrollbar heights ${bars.join('/')}; page overflow ${overflow} px; keyboard moves a row ${moved}`)
+      notes.push(`Discover previews ${signatureD ? 'not applicable (masonry grid)' : `${[...new Set(cards)].join(', ') || 'none'} (${cards.length})`}; scrollbar heights ${bars.join('/')}; page overflow ${overflow} px; keyboard moves a row ${moved}`)
       return headerOk && profileOk && sameSize && noBars && overflow <= 0 && moved
     })
 
@@ -635,13 +718,13 @@ async function established(browser, vp) {
 
     // The composer (m05, d05) and J7.
     await journey('J7', vp, page, async (notes) => {
-      await page.goto(appUrl('/app/new'))
-      await page.getByTestId('composer-format').waitFor()
+      const composer = await openComposer(page)
       const text = `Staging acceptance photo post ${vp} ${RUN} (test data, removed after each run)`
-      await page.getByLabel('Post text').fill(text)
+      await composer.text.fill(text)
       let photo = 'not offered (photos are off on staging)'
       let photoAbove = null
-      if (await visible(page.getByRole('button', { name: 'Add photo' }), 5000)) {
+      const photosOn = composer.simple ? await composer.accepts('image', 5000) : await visible(page.getByRole('button', { name: 'Add photo' }), 5000)
+      if (photosOn) {
         await page.getByTestId('media-input').setInputFiles(await testPhoto(page))
         const att = page.getByTestId('photo-attachment')
         if (await visible(att, TIMEOUT)) {
@@ -651,8 +734,10 @@ async function established(browser, vp) {
           photo = `added, ${photoAbove ? 'above' : 'NOT above'} the caption`
         } else photo = 'did not attach'
       }
-      const format = flat(await page.getByTestId('composer-format').innerText())
+      const format = composer.simple ? 'none shown (simple composer)' : flat(await page.getByTestId('composer-format').innerText())
       const add = async (q, label) => {
+        // Simple composer: Topic opens the topic picker in place (it stays open after a pick).
+        if (composer.simple && !(await page.getByTestId('composer-topic-panel').count())) await page.getByTestId('composer-topic').click()
         // The list stays open after a pick, as in the prototype: open it only when it is closed.
         if (!(await page.getByTestId('topic-options').count())) await page.getByRole('button', { name: '+ Add topic' }).click()
         await page.getByPlaceholder('Find a topic, like Football (Soccer) or Gospel').fill(q)
@@ -673,7 +758,7 @@ async function established(browser, vp) {
       await step(page, vp, 'J7', 'topics')
       notes.push(`format "${format}"; photo ${photo}; 3 of 3 ${three}, the limit said ${most}, no fourth ${noMore}, categories added ${implied}`)
       // Publish.
-      await page.getByTestId('composer-bar').getByRole('button', { name: 'Publish' }).click()
+      await composer.publish.click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await homeLoaded(page)
       const top = (await homeRows(page))[0]
@@ -710,20 +795,23 @@ async function established(browser, vp) {
     // The video composer (founder acceptance step 5): only while video posts are on for Staging.
     // A synthetic 3 second H.264 test pattern from the repository; the post is deleted again.
     await journey('VIDEO', vp, page, async (notes) => {
-      await page.goto(appUrl('/app/new'))
-      await page.getByTestId('composer-format').waitFor()
-      // Add video appears once the app has read the video status (a separate request): wait for it before deciding.
-      if (!(await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT))) return ['skip', 'not offered (video posts are off on staging)']
-      await page.getByLabel('Post text').fill(`Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`)
+      const composer = await openComposer(page)
+      // Add video (or, in the simple composer, video in what its media input takes) appears once the app has read the
+      // video status (a separate request): wait for it before deciding.
+      const videoOn = composer.simple ? await composer.accepts('video', TIMEOUT) : await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT)
+      if (!videoOn) return ['skip', 'not offered (video posts are off on staging)']
+      await composer.text.fill(`Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`)
       await page.getByTestId('media-input').setInputFiles(path.join(__dirname, '..', 'fixtures', 'video', 'h264-720p-3s.mp4'))
       const ready = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
       await step(page, vp, 'VIDEO', 'attached')
       notes.push(`attached and ready ${ready}`)
       if (!ready) return false
-      await page.getByTestId('composer-bar').getByRole('button', { name: 'Publish' }).click()
+      await composer.publish.click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await page.getByRole('button', { name: 'View post' }).click()
       await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+      const postUrl = page.url()
+      const postId = new URL(postUrl).pathname.split('/').pop()
       const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
       await post.waitFor()
       const shown = await visible(post.getByTestId('post-video'), TIMEOUT)
@@ -737,9 +825,21 @@ async function established(browser, vp) {
       const onPage = shown && (await above(post))
       await step(page, vp, 'VIDEO', 'published')
       await page.goto(appUrl('/app/profile'))
-      const mine = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
-      const onProfile = (await visible(mine.getByTestId('post-video'), TIMEOUT)) && (await above(mine))
-      notes.push(`published with the video shown ${shown}; video above the caption on the post page ${onPage}, on your profile ${onProfile}`)
+      // profile_grid: the profile shows tiles, not cards, so the media order is checked on the post page (above) and
+      // the profile has a video tile for the post; the post is then deleted from its own page.
+      const grid = (await profilePostLink(page).catch(() => ({ grid: false }))).grid
+      let mine = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
+      let onProfile
+      if (grid) {
+        onProfile = await visible(page.locator(`main [data-testid="grid-tile"][data-kind="video"][data-post-id="${postId}"]`), TIMEOUT)
+        notes.push(`published with the video shown ${shown}; video above the caption on the post page ${onPage}; a video tile for it on your profile ${onProfile}`)
+        await page.goto(postUrl)
+        mine = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
+        await mine.waitFor().catch(() => {})
+      } else {
+        onProfile = (await visible(mine.getByTestId('post-video'), TIMEOUT)) && (await above(mine))
+        notes.push(`published with the video shown ${shown}; video above the caption on the post page ${onPage}, on your profile ${onProfile}`)
+      }
       await mine.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
@@ -772,6 +872,8 @@ async function established(browser, vp) {
         if (url) await page.goto(appUrl(url))
         else if (label === 'Football (Soccer)') {
           await page.goto(appUrl('/app/discover'))
+          // SP-PRODUCT-006A (Signature): Explore Topics is in the Filters panel.
+          if (await signatureDiscover(page).catch(() => false)) await openDiscoverFilters(page).catch(() => {})
           await page.getByRole('group', { name: 'Explore Topics' }).getByRole('link', { name: /^Sports\b/ }).click().catch(() => {})
           await page.getByRole('link', { name: /^Football \(Soccer\)/ }).first().click().catch(() => {})
         }
@@ -792,7 +894,18 @@ async function established(browser, vp) {
     // Help Shape Splitpost (m08) and J8.
     await journey('J8', vp, page, async (notes) => {
       await openHome(page)
-      await page.getByTestId('member-header').getByRole('link', { name: 'Help Shape Splitpost' }).click()
+      // SP-PRODUCT-006A (Signature): Help Shape Splitpost is in the owner's Profile menu, not the header.
+      const header = page.getByTestId('member-header')
+      const signatureHeader = header.locator('[data-testid="header-actions"][data-design="signature"]')
+      const headerLink = header.getByRole('link', { name: 'Help Shape Splitpost' })
+      await headerLink.or(signatureHeader).first().waitFor()
+      if ((await signatureHeader.count()) > 0) {
+        await page.goto(appUrl('/app/profile'))
+        await page.getByTestId('profile-owner-menu').click()
+        await page.getByTestId('profile-menu-feedback').click()
+      } else {
+        await headerLink.click()
+      }
       await page.waitForURL(/\/app\/feedback$/)
       const form = page.getByTestId('quick-feedback')
       await form.waitFor()
@@ -820,18 +933,22 @@ async function established(browser, vp) {
     // My Split (m06), Community Champions (m07, d06) and J9.
     await journey('J9', vp, page, async (notes) => {
       await page.goto(appUrl('/app/split'))
-      const entry = page.getByTestId('split-champions-entry')
-      await entry.waitFor()
+      // split_journey (SP-PRODUCT-005): My Split's journey links to Community Champions from its "alongside" card.
+      const journeyOn = page.getByTestId('split-journey')
+      await journeyOn.or(page.getByTestId('split-champions-entry')).first().waitFor()
+      const open = (await journeyOn.count()) > 0 ? page.getByTestId('split-alongside-link') : page.getByTestId('split-champions-entry')
+      await open.first().waitFor()
       await sleep(800)
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'split')
-      await entry.click()
+      await open.first().click()
       await page.waitForURL(/\/app\/split\/champions$/)
       const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })
       await sw.waitFor()
       const reads = []
       for (const [tab, period] of [['Monthly', 'month'], ['All-time', 'all'], ['Weekly', 'week']]) {
-        const read = page.waitForResponse((r) => r.url().endsWith('/rest/v1/rpc/app_champions') && (r.request().postData() || '').includes(`"${period}"`), { timeout: TIMEOUT })
+        // champions_periods: the board is read from app_champions_period (the period in the request body), else app_champions.
+        const read = page.waitForResponse((r) => /\/rest\/v1\/rpc\/app_champions(_period)?$/.test(r.url()) && (r.request().postData() || '').includes(`"${period}"`), { timeout: TIMEOUT })
           .then(() => true, () => false)
         await page.getByRole('tab', { name: tab }).click()
         reads.push(`${tab} ${(await read) && (await page.getByRole('tab', { name: tab }).getAttribute('aria-selected')) === 'true'}`)

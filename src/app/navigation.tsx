@@ -303,3 +303,68 @@ export function useKeptScrollX<T extends HTMLElement>(id: string, ready = true) 
   }, [navigation, ready, key])
   return ref
 }
+
+// ---------------------------------------------------------------------------
+// Kept open and closed parts of a page.
+
+const OPEN_PREFIX = `${SESSION_STORAGE_PREFIX}nav.open.`
+const opened = new Map<string, boolean>()
+registerSessionCache(() => opened.clear())
+
+// The entry a tab opened on has no key of its own in the browser's history (the router calls it "default" in every page
+// load), so its state is kept for this page load only: a fresh load of the page opens closed.
+const ownKey = (key: string) => !key.startsWith('default.')
+
+function readOpen(key: string): boolean | null {
+  if (opened.has(key)) return opened.get(key) ?? null
+  if (!ownKey(key)) return null
+  try {
+    const v = window.sessionStorage.getItem(OPEN_PREFIX + key)
+    return v === null ? null : v === '1'
+  } catch {
+    return null
+  }
+}
+
+function writeOpen(key: string, open: boolean) {
+  opened.set(key, open)
+  if (!ownKey(key)) return
+  try {
+    window.sessionStorage.setItem(OPEN_PREFIX + key, open ? '1' : '0')
+  } catch {
+    /* storage blocked: kept for this page load only */
+  }
+}
+
+/**
+ * Whether a part of the page (id, unique on the page; a panel, say) is open, kept for each history entry the way scroll
+ * positions are (SP-UX-002 v1.3 journey 1: Back returns you where you were). Back (or a reload) to an entry shows it as
+ * it was left; a new entry (a fresh visit) starts closed, and a change within the page (a filter, a tab) carries the
+ * current state to its new entry. Kept in session storage, cleared on sign-out with the other session caches.
+ */
+export function useKeptOpen(id: string): [boolean, (next: boolean | ((open: boolean) => boolean)) => void] {
+  const location = useLocation()
+  const type = useNavigationType()
+  const key = `${location.key}.${id}`
+  const [open, setOpenState] = useState(() => (type === 'POP' ? readOpen(key) : null) ?? false)
+  const shown = useRef({ key, open })
+  useLayoutEffect(() => {
+    if (shown.current.key === key) return
+    // Another entry while the page stays: Back shows how that entry was left (closed if never opened); a new one keeps
+    // what is on screen.
+    const open = type === 'POP' ? (readOpen(key) ?? false) : shown.current.open
+    if (type !== 'POP' && open) writeOpen(key, true)
+    if (open !== shown.current.open) setOpenState(open)
+    shown.current = { key, open }
+  }, [key, type])
+  const setOpen = useCallback(
+    (next: boolean | ((open: boolean) => boolean)) => {
+      const value = typeof next === 'function' ? next(shown.current.open) : next
+      shown.current = { key: shown.current.key, open: value }
+      writeOpen(shown.current.key, value)
+      setOpenState(value)
+    },
+    [],
+  )
+  return [open, setOpen]
+}
