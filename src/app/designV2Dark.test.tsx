@@ -66,15 +66,16 @@ describe('Dark: one semantic token system', () => {
   it('uses the approved values', () => {
     const want: Record<string, string> = {
       'surface-page': '#0b1220', 'surface-card': '#141e33', 'surface-elevated': '#1e2b45', 'surface-toast': '#1e2b45', 'surface-media': '#0f172a',
-      'surface-header': '#141e33', 'text-primary': '#f5f7fc', 'text-secondary': '#aebbd0', 'on-header': '#f5f7fc', border: '#293750', accent: '#2447a6',
-      'accent-edge': '#5a7dcb', 'on-accent': '#ffffff', 'accent-2': '#a8d9cf', 'accent-2-text': '#a8d9cf', 'chip-bg': '#1e2b45', 'nav-active-bg': '#1e2b45',
-      'nav-active-fg': '#f5f7fc', 'on-media': '#ffffff', 'toast-text': '#f5f7fc', 'toast-accent': '#a8d9cf',
+      'surface-header': '#141e33', 'text-primary': '#f5f7fc', 'text-secondary': '#aebbd0', 'on-header': '#f5f7fc', border: '#293750', accent: '#0b2fdf',
+      // SP-PRODUCT-006A Signature: cobalt reads #7c93ff on dark (edges, focus, active navigation); mint is #4cf2c0.
+      'accent-edge': '#7c93ff', 'on-accent': '#ffffff', 'accent-2': '#4cf2c0', 'accent-2-text': '#4cf2c0', 'chip-bg': '#1e2b45', 'nav-active-bg': '#1e2b45',
+      'nav-active-fg': '#7c93ff', 'on-media': '#ffffff', 'toast-text': '#f5f7fc', 'toast-accent': '#4cf2c0', 'original-badge': '#4cf2c0', 'on-original-badge': '#0e1630',
     }
     for (const [t, v] of Object.entries(want)) expect(token(t), t).toBe(v)
     const lightWant: Record<string, string> = {
-      'surface-page': '#f5f7fc', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0f172a', 'toast-accent': '#1f5c50', 'surface-media': '#0f172a', 'surface-header': '#2447a6',
-      'text-primary': '#0f172a', 'text-secondary': '#475569', border: '#e2e8f0', accent: '#2447a6', 'accent-2-text': '#1f5c50', 'chip-bg': '#e7f4f1',
-      'nav-active-bg': '#eef2fb', 'nav-active-fg': '#2447a6',
+      'surface-page': '#f5f7fc', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0e1630', 'toast-accent': '#0a6e54', 'surface-media': '#0e1630', 'surface-header': '#0b2fdf',
+      'text-primary': '#0e1630', 'text-secondary': '#5a6478', border: '#e7ebf3', accent: '#0b2fdf', 'accent-2': '#4cf2c0', 'accent-2-text': '#0a6e54', 'chip-bg': '#e3fcf4',
+      'nav-active-bg': '#eef1fe', 'nav-active-fg': '#0b2fdf', 'original-badge': '#4cf2c0', 'on-original-badge': '#0e1630',
     }
     for (const [t, v] of Object.entries(lightWant)) expect(resolve(lightBlock, t), `light ${t}`).toBe(v)
   })

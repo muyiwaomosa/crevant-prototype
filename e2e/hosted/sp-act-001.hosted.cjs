@@ -511,7 +511,7 @@ async function phaseB(browser, vp) {
       if (!followed) return ['skip', 'the follow (row 20) did not happen']
       await closeMoments(page)
       // Join the creator's Clique, then the creator publishes a new post (an eligible new Clique post).
-      await page.getByTestId('profile-actions').getByRole('button', { name: /^Join Clique/ }).first().click()
+      await page.getByTestId('profile-actions').getByRole('button', { name: /^(Join Clique|Add to Clique)/ }).first().click()
       await sleep(1500)
       const text = `Acceptance new Clique post ${vp} ${RUN}`
       const cctx = await guardedContext(browser, vp)

@@ -1,8 +1,8 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -305,6 +305,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // Minimalist feed (founder direction, Dec 16): with design_v2 a post in a list is drawn flat on the page ground, its
   // photo or video presented as on Production (byline, media, caption, topics, actions), separated by a fine divider.
   const flat = v2 && linkToPost
+  // SP-PRODUCT-006A: the media comes before the caption whenever design_v2 is on (and, as before, with ux13_post_layout);
+  // only with both off does the caption come first.
+  const mediaFirst = layout || v2
   // A text post keeps the editorial treatment only where its creator styled it (creator_styling); otherwise it reads
   // as plain text at body size.
   const styleCandidate = v2 && linkToPost && !post.media && !officialWelcome && !editing && body.trim() !== ''
@@ -402,7 +405,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       className={clsx(actionClass, liked && 'text-danger')}
       data-testid="like-action"
     >
-      <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+      <Heart className={clsx('size-5 shrink-0', liked && 'fill-current')} aria-hidden="true" />
       <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
       {likes > 0 && (
         <>
@@ -423,7 +426,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       className={clsx(actionClass, commentsOpen && 'text-brand-600')}
       data-testid="comment-toggle"
     >
-      <MessageSquare className="size-5" aria-hidden="true" />
+      <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
       {comments > 0 ? (
         <>
           <span className="tabular-nums">{comments}</span>
@@ -474,7 +477,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   ) : (
     // The post's own page: the comments are below, so the count is a label, not a button.
     <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
-      <MessageSquare className="size-5" aria-hidden="true" />
+      <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
       <span className="tabular-nums">{comments}</span>
       <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
     </span>
@@ -636,11 +639,18 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
           ))}
         {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
-        <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+        {/* SP-PRODUCT-006A (design_v2, Signature): avatar, the name in bold with its badges, the time on the right before
+            the menu; @username and the post's meta stay on the line below. */}
+        <header className={clsx('grid items-center gap-2.5', v2 ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]')} data-design={v2 ? 'signature' : undefined}>
           {/* UX-08: the ring is the avatar's own (seafoam for the Clique), never a wrapper. */}
           <MemberAvatarLink member={post.author} ring={post.authorInMyClique ? 'clique' : 'none'} />
           <div className="min-w-0">
-            <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-body leading-normal [&>a]:font-[650] [&>span]:font-[650]">
+            <p
+              className={clsx(
+                'flex min-w-0 flex-wrap items-center gap-1.5 leading-normal',
+                v2 ? 'text-subhead leading-tight [&>a]:font-extrabold [&>span]:font-extrabold [&>a]:tracking-[-0.01em]' : 'text-body [&>a]:font-[650] [&>span]:font-[650]',
+              )}
+            >
               <MemberLink member={post.author} />
               {post.authorInMyClique && (
                 <Chip tone="clique" className="h-5 px-1.5">
@@ -651,10 +661,24 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <p className="truncate text-meta leading-normal text-sp-muted">
               {profilePath(post.author) && (
                 <>
-                  <MemberUsername member={post.author} /> ·{' '}
+                  <MemberUsername member={post.author} />
+                  {!v2 && ' · '}
                 </>
               )}
               {/* The time opens the post's own page (its link, full comments), as it did before the cards were redrawn. */}
+              {!v2 &&
+                (linkToPost ? (
+                  <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
+                    <When iso={post.createdAt} />
+                  </Link>
+                ) : (
+                  <When iso={post.createdAt} />
+                ))}
+              <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
+            </p>
+          </div>
+          {v2 && (
+            <span className="whitespace-nowrap text-meta text-sp-muted" data-testid="post-time">
               {linkToPost ? (
                 <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
                   <When iso={post.createdAt} />
@@ -662,9 +686,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               ) : (
                 <When iso={post.createdAt} />
               )}
-              <PostMetaLine postId={post.id} hideTopic={tags.length > 0} />
-            </p>
-          </div>
+            </span>
+          )}
           {!post.isMine && (
             <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement="below">
               {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
@@ -680,7 +703,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </OverflowMenu>
           )}
         </header>
-        {layout ? (
+        {mediaFirst ? (
           <>
             {officialWelcome ? (
               <>
@@ -698,11 +721,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                 ) : (
                   <PostVideo post={post} overlay={<PostViewsButton post={post} placement="media" />} />
                 )}
-                {body !== '' && !editing && (
-                  <p className="mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink" data-testid="post-caption">
-                    <LinkedText text={body} />
-                  </p>
-                )}
+                {body !== '' && !editing && <PostCaption body={body} collapsible={v2 && linkToPost} />}
               </>
             ) : (
               !editing && (
@@ -768,7 +787,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             className={clsx(actionClass, liked && 'text-danger')}
             data-testid="like-action"
           >
-            <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+            <Heart className={clsx('size-5 shrink-0', liked && 'fill-current')} aria-hidden="true" />
             <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
             {likes > 0 && (
               <>
@@ -788,7 +807,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               className={clsx(actionClass, commentsOpen && 'text-brand-600')}
               data-testid="comment-toggle"
             >
-              <MessageSquare className="size-5" aria-hidden="true" />
+              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
               {/* Named "2 comments" (or "Comment") from what is visible (WCAG 2.5.3). */}
               {comments > 0 ? (
                 <>
@@ -802,7 +821,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           ) : (
             // The post's own page: the comments are below, so the count is a label, not a button.
             <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
-              <MessageSquare className="size-5" aria-hidden="true" />
+              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
               <span className="tabular-nums">{comments}</span>
               <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
             </span>
@@ -812,8 +831,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           <RepostButton post={post} />
           <ShareAction post={post} />
           <SaveButton post={post} />
-          {/* With ux13_post_layout on, the eye is on the media (or the text panel), never twice. */}
-          {!layout && <PostViewsButton post={post} />}
+          {/* With the media first (ux13_post_layout or design_v2), the eye is on the media (or the text panel), never twice. */}
+          {!mediaFirst && <PostViewsButton post={post} />}
         </footer>
         {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
         {reactAction}
@@ -825,6 +844,58 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         {linkToPost && commentsOpen && commentsView}
       </article>
     </PostFrame>
+  )
+}
+
+/** About six lines of caption under a photo or video before "Read more" (SP-PRODUCT-006A). */
+const CAPTION_LINES = 6
+
+/**
+ * A photo or video post's caption. SP-PRODUCT-006A (design_v2, in a list): longer than about six lines it is clamped,
+ * with a "Read more" button that expands it in place (and "Show less" to fold it again). Mentions and links stay
+ * live; on the post's own page the caption is always whole.
+ */
+function PostCaption({ body, collapsible }: { body: string; collapsible: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [long, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!collapsible || open || !el) return
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 1)
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(check)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [collapsible, open, body])
+  const clamped = collapsible && !open
+  return (
+    <>
+      <p
+        ref={ref}
+        id={id}
+        className={clsx('mt-2.5 whitespace-pre-wrap break-words text-body leading-[1.55] text-pretty text-sp-ink', clamped && 'line-clamp-6')}
+        style={clamped ? { WebkitLineClamp: CAPTION_LINES } : undefined}
+        data-testid="post-caption"
+        data-clamped={clamped && long ? 'true' : undefined}
+      >
+        <LinkedText text={body} />
+      </p>
+      {collapsible && (long || open) && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen((o) => !o)}
+          className="-ml-1 inline-flex min-h-11 items-center rounded-full px-1 text-meta font-bold text-brand-600 hover:underline focus-visible:outline-2 focus-visible:outline-accent-edge"
+          data-testid="caption-more"
+        >
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -1171,6 +1242,8 @@ export function RelationshipButtons({
   source = 'other',
   compact = false,
   cliqueTone = 'apricot',
+  variant = 'default',
+  extra,
 }: {
   member: { id: string; displayName: string; followedByMe: boolean; inMyClique: boolean }
   /** Called after a change succeeds, with the new state (lists may refresh, or keep it locally). */
@@ -1184,6 +1257,13 @@ export function RelationshipButtons({
   compact?: boolean
   /** Join Clique's colour: the Clique's apricot (default), or seafoam with dark type on a profile (founder directive A, D). */
   cliqueTone?: 'apricot' | 'seafoam'
+  /**
+   * SP-PRODUCT-006A (Signature profile): Follow, "+ Clique" and the extra control (Support) as one row of equal
+   * buttons. Same actions, limits and eligibility as the default: the Clique only takes creators you follow.
+   */
+  variant?: 'default' | 'signature'
+  /** The Signature row's third button (the Support prototype on Staging); nothing elsewhere. */
+  extra?: ReactNode
 }) {
   const api = useAppApi()
   const progressed = useProgressFeedback()
@@ -1236,10 +1316,11 @@ export function RelationshipButtons({
 
   // SP-PRODUCT-004: a full Clique (the database's clique_full) opens the replacement sheet instead of an error.
   const [replacing, setReplacing] = useState(false)
-  const addToClique = (className: string) => official ? null : (
+  const addToClique = (className: string, content?: ReactNode, testId?: string) => official ? null : (
     <button
       type="button"
       disabled={busy}
+      data-testid={testId}
       onClick={() =>
         run(
           async () => {
@@ -1258,7 +1339,11 @@ export function RelationshipButtons({
       }
       className={className}
     >
-      <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
+      {content ?? (
+        <>
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> Join Clique<span className="sr-only">{` (${name})`}</span>
+        </>
+      )}
     </button>
   )
   const prompt = justFollowed && state.followedByMe && !state.inMyClique && !compact && !official
@@ -1294,6 +1379,101 @@ export function RelationshipButtons({
       }}
     />
   ) : null
+  if (variant === 'signature') {
+    const sig = 'sig-btn w-full'
+    return (
+      <div className="space-y-2">
+        {removeSheet}
+        {replaceSheet}
+        <div className="grid auto-cols-fr grid-flow-col gap-2" data-testid="signature-relationship-row">
+          {state.followedByMe ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => api.unfollow(member.id), { followedByMe: false, inMyClique: false }, `You unfollowed ${name}.`)}
+              className={clsx(sig, 'sig-btn-primary')}
+              data-testid="profile-follow"
+            >
+              <Check className="size-4 shrink-0" aria-hidden="true" /> Following<span className="sr-only">{` (${name}, tap to unfollow)`}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => api.follow(member.id, source), { followedByMe: true, inMyClique: false }, null, true)}
+              className={clsx(sig, 'sig-btn-primary')}
+              data-testid="profile-follow"
+            >
+              Follow<span className="sr-only">{` ${name}`}</span>
+            </button>
+          )}
+          {official ? null : state.inMyClique ? (
+            <button type="button" disabled={busy} onClick={() => setConfirmClique(true)} className={clsx(sig, 'sig-btn-outline')} data-testid="profile-clique">
+              <Check className="size-4 shrink-0" aria-hidden="true" /> In Clique<span className="sr-only">{` (${name}, tap to remove)`}</span>
+            </button>
+          ) : state.followedByMe ? (
+            addToClique(
+              clsx(sig, 'sig-btn-outline'),
+              <>
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
+              </>,
+              'profile-clique',
+            )
+          ) : (
+            // The Clique only takes creators you follow (the database's not_following): the button stays where the
+            // design puts it and says so, instead of a request the server would refuse.
+            <button
+              type="button"
+              aria-disabled="true"
+              onClick={() => setNotice(`Follow ${name} first, then add them to your Clique.`)}
+              className={clsx(sig, 'sig-btn-outline')}
+              data-testid="profile-clique"
+            >
+              <Plus className="size-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name}, follow first)`}</span>
+            </button>
+          )}
+          {extra}
+        </div>
+        <div aria-live="polite">
+          {notice && (
+            <p data-testid="relationship-notice" className="flex items-start gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold sig-soft sig-ink">
+              <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{notice}</span>
+            </p>
+          )}
+          {prompt && (
+            <div data-testid="follow-confirmation" className="rounded-2xl px-4 py-3 text-sm sig-soft sig-ink">
+              <p className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  You're following <strong>{name}</strong>. Their new posts will appear on Home, newest first. Add them to your Clique to keep them close.
+                </span>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {postsHref &&
+                  (postsHref.startsWith('#') ? (
+                    <a href={postsHref} className={buttonClass('secondary', 'sm')}>
+                      See their posts
+                    </a>
+                  ) : (
+                    <Link to={postsHref} className={buttonClass('secondary', 'sm')}>
+                      See their posts
+                    </Link>
+                  ))}
+                <button type="button" onClick={() => setJustFollowed(false)} className={buttonClass('ghost', 'sm')}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        {error !== null && <p className="text-caption text-danger">{messageFor(error)}</p>}
+      </div>
+    )
+  }
+
   if (compact)
     return (
       <div className="shrink-0 text-right">

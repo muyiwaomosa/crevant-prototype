@@ -210,7 +210,7 @@ export function usePhotosEnabled(): boolean {
 }
 
 /** Links for one post's photo: undefined while loading, null if there are none (or they failed). */
-function usePhotoLinks(postId: string): {
+export function usePhotoLinks(postId: string): {
   links: PhotoLinks | null | undefined;
   retry: () => void;
   failed: () => void;

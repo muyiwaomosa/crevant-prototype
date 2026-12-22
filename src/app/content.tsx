@@ -924,7 +924,7 @@ export function RepostButton({ post }: { post: Post }) {
   if (post.isMine)
     return (
       <span className={clsx(actionClass, 'cursor-default opacity-50 hover:bg-transparent')} title="You can't repost your own post" data-testid="repost-action" data-state="own">
-        <Repeat2 className="size-5" aria-hidden="true" />
+        <Repeat2 className="size-5 shrink-0" aria-hidden="true" />
         {count > 0 && <span className="tabular-nums" aria-hidden="true">{count}</span>}
         <span className="sr-only">{count > 0 ? `${count} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
       </span>
@@ -942,7 +942,7 @@ export function RepostButton({ post }: { post: Post }) {
         data-state={reposted ? 'reposted' : 'not-reposted'}
       >
         <PointsFloat target={{ postId: post.id, action: 'repost' }} />
-        <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
+        <Repeat2 className={clsx('size-5 shrink-0', reposted && 'stroke-[2.6]')} aria-hidden="true" />
         {/* Named "Reposted, 2 reposts" or "Repost" (WCAG 2.5.3: the visible count is in the name). */}
         <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
         {count > 0 && (

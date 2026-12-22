@@ -1,12 +1,20 @@
+import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { MessageSquareHeart, Plus } from 'lucide-react'
 import { NavIcons } from './shell'
-import type { Relationship } from './api'
+import type { MyQualification, Relationship } from './api'
 import { MemberAvatar } from './components'
 import { featureFor, useFeedbackAccess } from './feedback'
 import { SAMPLE_LABEL_SUFFIX } from './sampleCreators'
 import { ActivityBell, MessagesLink } from './activity'
+import { useAppApi } from './AppApiContext'
+import { fmt, qualifyingScore, useConnection } from './connection'
+import { useFeaturesState } from './onboarding'
+import { useCountUp } from './points'
+import { POINTS_COPY } from './pointsCopy'
+import { ProgressRing } from './splitJourney'
+import { goalSentence, journeyBalance, journeyGoal, journeyLevels } from './splitJourneyModel'
 
 /**
  * SP-UX-002 v1.3, stream S3 (04-TECHNICAL-IMPACT §7, decision 3; baseline
@@ -60,6 +68,117 @@ export function HeaderActions() {
   )
 }
 
+/** A Signature header control: 44px, white on cobalt, a white focus ring. */
+const signatureItem = ({ isActive }: { isActive: boolean }) =>
+  clsx(
+    'grid size-11 place-items-center rounded-full text-on-header transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white [&_svg]:size-6 [&_svg]:stroke-2',
+    isActive && 'bg-white/15',
+  )
+
+/**
+ * SP-PRODUCT-006A (design_v2, Signature): the header's right side is the Activity bell alone (with its unread count).
+ * Conversations become a filter inside Activity, and Settings, Creator Insights and Help Shape Splitpost move to the
+ * owner's Profile (its Creator Insights action and its menu).
+ */
+export function SignatureHeaderEnd() {
+  return (
+    <div className="flex items-center gap-0.5" data-testid="header-actions" data-design="signature">
+      <ActivityBell className={signatureItem} />
+    </div>
+  )
+}
+
+/**
+ * The server's qualification progress (app_my_qualification), read only while live_points is on, as My Split does.
+ * Undefined until the answer for the current switch state is in, so the ring never draws the superseded goal first.
+ */
+function useQualification(on: boolean, balance: number | null): MyQualification | null | undefined {
+  const api = useAppApi()
+  const [read, setRead] = useState<{ on: boolean; value: MyQualification | null } | null>(null)
+  useEffect(() => {
+    if (!on || typeof api.myQualification !== 'function') {
+      setRead({ on, value: null })
+      return
+    }
+    let live = true
+    Promise.resolve()
+      .then(() => api.myQualification!())
+      .then(
+        (v) => live && setRead({ on, value: v ?? null }),
+        () => live && setRead({ on, value: null }),
+      )
+    return () => {
+      live = false
+    }
+    // Read again as the balance moves, so the ring follows the points just confirmed.
+  }, [api, on, balance])
+  return read && read.on === on ? read.value : undefined
+}
+
+/**
+ * SP-PRODUCT-006A (design_v2, Signature): the header's Connection Points control, one link to My Split: a mint ring,
+ * the balance ("1,240 CP") and "+N today" under it. The balance, today's points and the ring's goal are exactly My
+ * Split's (journeyBalance, journeyGoal and ProgressRing over the same reads), so Home and My Split never disagree:
+ * qualification at the server's threshold while it applies (with live_points on, app_my_qualification), else the next
+ * membership level. With no goal from the server, or while points are paused, the ring has no fill (no invented
+ * milestone). Nothing while the points are unknown or unavailable.
+ */
+export function HeaderPoints() {
+  const ctx = useConnection()
+  const features = useFeaturesState()
+  const livePoints = features?.livePoints === true
+  const p = ctx?.progress ?? null
+  const loyalty = ctx?.loyalty ?? null
+  const balance = journeyBalance(loyalty, p, null)
+  const qualification = useQualification(livePoints, balance)
+  const shown = useCountUp(balance ?? undefined)
+  if (!ctx || balance === null) return null
+  const paused = ctx.paused
+  const counted = loyalty ? balance : p ? qualifyingScore(p) : balance
+  const levels = journeyLevels(p?.levels, balance)
+  // Until the switches are known (and, with live_points on, the server's qualification), no goal: the ring never shows
+  // the superseded goal first.
+  const goal = features === undefined || qualification === undefined ? null : journeyGoal({ p, balance, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
+  const progress = !paused && goal && (goal.kind === 'qualify' || goal.kind === 'level') ? goal.pct : null
+  const today = loyalty ? loyalty.today : (p?.today ?? null)
+  const todayText = paused ? POINTS_COPY.pausedChip : today !== null ? `+${fmt(today)} today` : null
+  // The name starts with exactly what is on screen (WCAG 2.5.3 label in name), then says it all in words.
+  const visibleToday = paused ? 'Points paused' : todayText
+  const said = [
+    `${fmt(shown)} CP${visibleToday ? ` ${visibleToday}` : ''},`,
+    progress !== null && goal ? goalSentence(goal) : `${fmt(balance)} Connection Points.`,
+    todayText ? `${todayText}.` : '',
+    'Simulated points, no cash value. Open My Split',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <Link
+      to="/app/split"
+      aria-label={said}
+      className="flex min-h-11 min-w-0 shrink items-center gap-2 rounded-full py-1 pl-1 pr-2 text-on-header transition-colors duration-150 ease-out hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+      data-testid="header-points"
+      data-tour="score"
+      data-goal={goal?.kind ?? 'pending'}
+      data-paused={paused ? 'true' : undefined}
+    >
+      <span className="grid shrink-0 text-accent-2" data-testid="header-points-ring" data-progress={progress ?? undefined}>
+        <ProgressRing pct={progress ?? 0} size={34} stroke={6} testId="header-ring" />
+      </span>
+      <span className="grid min-w-0 leading-tight">
+        <span className="whitespace-nowrap font-display text-body font-extrabold tabular-nums tracking-[-0.01em]" data-testid="header-points-balance" data-value={balance}>
+          {fmt(shown)} CP
+        </span>
+        {todayText && (
+          <span className={clsx('truncate text-caption font-medium opacity-90', !paused && 'tabular-nums')} aria-hidden="true" data-testid="header-points-today">
+            {paused ? 'Points paused' : todayText}
+          </span>
+        )}
+      </span>
+    </Link>
+  )
+}
+
 /** "9+" above nine; the server caps counts at 10 (meaning more than 9). */
 const badge = (n: number) => (n > 9 ? '9+' : String(n))
 
@@ -70,19 +189,38 @@ export type StripMember = Relationship & { unseenCount: number }
  * Clique creator as a 46px picture in a 54px ring (seafoam with a count while
  * they have unseen posts) over their first name. With an empty Clique, the
  * hint line instead.
+ *
+ * SP-PRODUCT-006A (design_v2, `signature`): no heading, Edit Clique as a dashed cobalt circle with a plus, then every
+ * Clique creator in a mint ring (a heavier ring and the count while they have unseen posts) with the name under it in
+ * bold, in one horizontal scroll.
  */
-export function CliqueStrip({ clique, samples }: { clique: StripMember[]; samples: ReadonlySet<string> }) {
+export function CliqueStrip({ clique, samples, signature = false }: { clique: StripMember[]; samples: ReadonlySet<string>; signature?: boolean }) {
+  const cell = signature ? 'w-[68px] gap-1.5 text-meta font-bold' : 'w-[60px] gap-1 text-micro font-medium'
   return (
-    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-border pb-2 pt-2.5" data-testid="clique-row" data-tour="clique-row" data-layout="ux13">
-      <ul className="no-scrollbar relative flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
+    <section
+      aria-label="Your Clique"
+      className={clsx('-mx-3 -mt-3 mb-3 border-b border-border', signature ? 'pb-3 pt-3.5' : 'pb-2 pt-2.5')}
+      data-testid="clique-row"
+      data-tour="clique-row"
+      data-layout="ux13"
+      data-design={signature ? 'signature' : undefined}
+    >
+      <ul className={clsx('no-scrollbar relative flex overflow-x-auto px-3 [scrollbar-width:none]', signature ? 'gap-2' : 'gap-1.5')}>
         <li className="shrink-0">
           <Link
             to="/app/clique"
-            className="flex w-[60px] flex-col items-center gap-1 whitespace-nowrap rounded-xl text-micro font-medium text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+            className={clsx('flex flex-col items-center whitespace-nowrap rounded-xl text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500', cell)}
             data-testid="clique-edit"
           >
-            <span aria-hidden="true" className="grid size-[54px] place-items-center rounded-full border-[1.5px] border-dashed border-text-secondary text-text-secondary">
-              <Plus className="size-5" strokeWidth={2.2} />
+            <span
+              aria-hidden="true"
+              className={clsx(
+                'grid place-items-center rounded-full border-dashed',
+                signature ? 'size-[60px] border-2 border-accent-edge text-accent-edge' : 'size-[54px] border-[1.5px] border-text-secondary text-text-secondary',
+              )}
+              data-testid="clique-edit-circle"
+            >
+              <Plus className={signature ? 'size-7' : 'size-5'} strokeWidth={signature ? 2 : 2.2} />
             </span>
             <span>Edit Clique</span>
           </Link>
@@ -96,20 +234,28 @@ export function CliqueStrip({ clique, samples }: { clique: StripMember[]; sample
                 to={`/app/catch-up/${c.username}`}
                 data-unseen={fresh ? 'true' : 'false'}
                 title={c.displayName}
-                className="relative flex w-[60px] flex-col items-center gap-1 whitespace-nowrap rounded-xl text-micro font-medium text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+                className={clsx('relative flex flex-col items-center whitespace-nowrap rounded-xl text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500', cell)}
               >
                 <span
                   aria-hidden="true"
                   data-testid="clique-ring"
-                  className={clsx('block size-[54px] rounded-full border-[2.5px] p-[1.5px]', fresh ? 'border-accent-2' : 'border-transparent')}
+                  className={clsx(
+                    'block rounded-full',
+                    signature
+                      ? clsx('size-[60px] border-accent-2', fresh ? 'border-[3px] p-[2px]' : 'border-2 p-[3px]')
+                      : clsx('size-[54px] border-[2.5px] p-[1.5px]', fresh ? 'border-accent-2' : 'border-transparent'),
+                  )}
                 >
-                  <MemberAvatar member={c} size={46} ring="none" />
+                  <MemberAvatar member={c} size={signature ? 50 : 46} ring="none" />
                 </span>
                 {fresh && (
                   <span
                     aria-hidden="true"
                     data-testid="unseen-badge"
-                    className="absolute -top-0.5 right-0.5 h-[18px] min-w-[18px] rounded-full border-2 border-surface-page bg-accent px-1 text-center text-micro font-bold leading-[14px] text-on-accent"
+                    className={clsx(
+                      'absolute -top-0.5 h-[18px] min-w-[18px] rounded-full border-2 bg-accent px-1 text-center text-micro font-bold leading-[14px] text-on-accent',
+                      signature ? 'right-0 border-surface-card' : 'right-0.5 border-surface-page',
+                    )}
                   >
                     {badge(c.unseenCount)}
                   </span>
