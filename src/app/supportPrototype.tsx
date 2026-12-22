@@ -30,6 +30,10 @@ export function supportPrototypeGate(url: unknown, stagingBuild: boolean): boole
 
 /** True only on a Staging build whose Supabase project is Staging. */
 export function isSupportPrototypeEnabled(): boolean {
+  // The compile-time Staging flag first, read here directly so the bundler sees the literal: in every Production build
+  // it is false, the gate is dead code and the Staging project's address is not in the bundle (a member Production
+  // bundle must never contain it: scripts/check-member-app-bundle.mjs refuses the deploy otherwise).
+  if (typeof __CREVANT_STAGING_PREVIEW__ === 'undefined' || !__CREVANT_STAGING_PREVIEW__) return false
   return supportPrototypeGate(import.meta.env.VITE_SUPABASE_URL, STAGING_PREVIEW_BUILD)
 }
 
