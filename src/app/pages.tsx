@@ -58,6 +58,7 @@ import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnec
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
 import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
 
 function Loading({ label }: { label: string }) {
@@ -1940,13 +1941,7 @@ export function SavedPage() {
   const v2 = useSignatureOn()
   const listKey = useListCacheKey('saved')
   const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: v2 ? 'saved' : listKey })
-  if (v2)
-    return (
-      <>
-        <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
-        <SavedGridBody saved={saved} where="page" />
-      </>
-    )
+  if (v2) return <SignatureSavedPage saved={saved} />
   return (
     <>
       <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
@@ -1973,6 +1968,34 @@ export function SavedPage() {
         />
       )}
     </>
+  )
+}
+
+/**
+ * SP-PRODUCT-006A (Signature, design_v2): Saved on the cobalt band, as Discover and Activity: Back (where the app's
+ * Back is on) and the title, the private-list note under them, then the grid on the white sheet. On phones Back and
+ * the title stand in the header's row (one compact header, headerLead.tsx).
+ */
+function SignatureSavedPage({ saved }: { saved: ReturnType<typeof useLoad<Post[] | null>> }) {
+  const { navigation } = useUx13()
+  const lead = useHeaderLead()
+  return (
+    <section aria-label="Saved" className="sig flex flex-col text-[var(--sig-text)]" data-testid="saved-page" data-design="signature">
+      <header data-sig-band="" className={clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-3 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-0.5' : 'pt-2')} data-testid="saved-band">
+        <div className={clsx('flex items-center gap-1', !lead && 'min-h-14')}>
+          <HeaderLead slot={lead} replacesBrand>
+            {navigation && <BackButton parent="/app/settings" className="sig-band-icon -ml-1 size-11! bg-transparent! text-white!" />}
+            <h1 className={lead ? clsx(HEADER_TITLE_CLASS, !navigation && 'pl-1') : clsx('m-0 min-w-0 flex-1 truncate font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em]', !navigation && 'pl-2')}>Saved</h1>
+          </HeaderLead>
+        </div>
+        <p className={clsx('text-body leading-snug text-white/90', lead ? 'px-1' : 'mt-0.5 px-2')} data-testid="saved-note">
+          Posts you saved. Only you can see this list.
+        </p>
+      </header>
+      <div className="relative -mx-3 -mt-[18px] min-h-[60vh] rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5" data-testid="saved-sheet">
+        <SavedGridBody saved={saved} where="page" />
+      </div>
+    </section>
   )
 }
 

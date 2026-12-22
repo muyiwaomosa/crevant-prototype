@@ -24,7 +24,7 @@ import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionCl
 import { InlineComments, useInlineComments } from './inlineComments'
 import { ConversationSheet } from './conversationSheet'
 import { useConversationsOn } from './conversations'
-import { PostViewsButton } from './postInsights'
+import { PostViewsButton, fmtCount } from './postInsights'
 import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
@@ -292,6 +292,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
   // SP-PRODUCT-004 Phase 2 (design_v2): a photo post in a list is drawn edge to edge, its byline and caption over it.
   const v2 = useDesignV2On()
+  // SP-PRODUCT-006A: action counts grouped as the reference ("2,148"); as before ("2148") with design_v2 off.
+  const count = (n: number) => (v2 ? fmtCount(n) : String(n))
   const reactionsOn = useReactionsOn()
   const reaction = usePostReaction(post.id)
   // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
@@ -409,7 +411,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
       {likes > 0 && (
         <>
-          <span className="tabular-nums">{likes}</span>
+          <span className="tabular-nums">{count(likes)}</span>
           <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
         </>
       )}
@@ -429,7 +431,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
       {comments > 0 ? (
         <>
-          <span className="tabular-nums">{comments}</span>
+          <span className="tabular-nums">{count(comments)}</span>
           <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
         </>
       ) : (
@@ -478,7 +480,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     // The post's own page: the comments are below, so the count is a label, not a button.
     <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
       <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
-      <span className="tabular-nums">{comments}</span>
+      <span className="tabular-nums">{count(comments)}</span>
       <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
     </span>
   )
@@ -504,7 +506,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           <LoyaltyCardLine post={post} />
           {deleteSheet}
           {/* One shared interaction row beneath the whole reaction. */}
-          <footer className={clsx('-mx-2 mt-2 flex items-center gap-0.5', actionRowClass)} data-testid="post-actions">
+          <footer className={clsx('-mx-2 mt-2 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
             {likeButton}
             {commentControl}
             {reactIcon}
@@ -605,7 +607,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             )}
           </div>
           {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
-          <footer className={clsx('-mx-2 mt-3 flex items-center gap-0.5', actionRowClass)} data-testid="post-actions">
+          <footer className={clsx('-mx-2 mt-3 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
             {likeButton}
             {commentButton}
             {reactIcon}
@@ -776,7 +778,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           returnFocus={ownMenuButton}
           testId="delete-post"
         />
-        <footer className={clsx('-mx-2 mt-2 flex items-center gap-0.5', actionRowClass)} data-testid="post-actions">
+        <footer className={clsx('-mx-2 mt-2 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
           {/* Like: unchanged in behaviour (it earns nothing). Named "Like, 3 likes" from the visible count plus screen-reader text (WCAG 2.5.3). */}
           <button
             type="button"
@@ -791,7 +793,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
             {likes > 0 && (
               <>
-                <span className="tabular-nums">{likes}</span>
+                <span className="tabular-nums">{count(likes)}</span>
                 <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
               </>
             )}
@@ -811,7 +813,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               {/* Named "2 comments" (or "Comment") from what is visible (WCAG 2.5.3). */}
               {comments > 0 ? (
                 <>
-                  <span className="tabular-nums">{comments}</span>
+                  <span className="tabular-nums">{count(comments)}</span>
                   <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
                 </>
               ) : (
@@ -822,7 +824,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             // The post's own page: the comments are below, so the count is a label, not a button.
             <span className={clsx(actionClass, 'cursor-default hover:bg-transparent')} data-testid="comment-count">
               <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
-              <span className="tabular-nums">{comments}</span>
+              <span className="tabular-nums">{count(comments)}</span>
               <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
             </span>
           )}
@@ -898,6 +900,14 @@ function PostCaption({ body, collapsible }: { body: string; collapsible: boolean
     </>
   )
 }
+
+/**
+ * SP-PRODUCT-006A (design_v2): space between all six actions at every width (4px, 3px under 360px). Under 360px the
+ * actions with a count ("2,148") draw closer to their icon, lose their side padding and set the count a step smaller,
+ * so the row fits 320px with nothing touching, no smaller icons and every action kept (each still a 44px target).
+ */
+const v2RowClass =
+  'gap-1 max-[359.98px]:gap-[3px] max-[359.98px]:[&_.tabular-nums]:text-caption max-[359.98px]:[&_[data-testid=like-action]]:gap-0.5 max-[359.98px]:[&_[data-testid=like-action]]:px-0 max-[359.98px]:[&_[data-testid^=comment-]]:gap-0.5 max-[359.98px]:[&_[data-testid^=comment-]]:px-0 max-[359.98px]:[&_[data-testid=repost-action]]:gap-0.5 max-[359.98px]:[&_[data-testid=repost-action]]:px-0'
 
 /**
  * SP-PRODUCT-005B: the action row with reaction_identity on: 44px tall, its controls spread evenly across the width

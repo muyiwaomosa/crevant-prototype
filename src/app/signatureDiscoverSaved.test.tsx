@@ -370,10 +370,71 @@ describe('Saved as the grid (design_v2)', () => {
     await waitFor(() => expect(scrolls).toContain(420))
   })
 
+  it('the cobalt band, as Discover and Activity: Back and the title on the band, the private-list note under them', async () => {
+    const { api } = makeApi({ ...SIG, ux13Navigation: true }, { savedPosts: async () => SAVED.slice(0, 1) })
+    renderAt('/app/saved', api)
+    const band = await screen.findByTestId('saved-band')
+    expect(band.hasAttribute('data-sig-band')).toBe(true)
+    expect(band.className).toContain('bg-[var(--sig-band)]')
+    expect(within(band).getByRole('heading', { level: 1, name: 'Saved' })).toBeTruthy()
+    expect(within(band).getByRole('button', { name: 'Back' })).toBeTruthy()
+    expect(within(band).getByTestId('saved-note').textContent).toBe('Posts you saved. Only you can see this list.')
+    // One Back (the band's), one h1, and the grid on the white sheet under the band.
+    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1)
+    expect(screen.queryByTestId('shell-back')).toBeNull()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(within(await screen.findByTestId('saved-sheet')).getByTestId('saved-grid')).toBeTruthy()
+  })
+
+  it('phones: one compact header, the band title in the header row in place of the wordmark (Home stays in the bar)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 699.98px)', media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      const { api } = makeApi({ ...SIG, ux13Navigation: true }, { savedPosts: async () => SAVED.slice(0, 1) })
+      renderAt('/app/saved', api)
+      const lead = await screen.findByTestId('header-lead')
+      await waitFor(() => expect(within(lead).getByRole('heading', { level: 1, name: 'Saved' })).toBeTruthy())
+      expect(screen.getByTestId('member-header').contains(lead)).toBe(true)
+      expect(within(lead).getByRole('button', { name: 'Back' })).toBeTruthy()
+      expect(within(lead).getByTestId('header-lead-row').dataset.replacesBrand).toBe('true')
+      // Still one h1 and one Back; the note stays on the band; the page title follows the heading.
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1)
+      expect(within(screen.getByTestId('saved-band')).queryByRole('heading')).toBeNull()
+      expect(within(screen.getByTestId('saved-band')).getByTestId('saved-note')).toBeTruthy()
+      await waitFor(() => expect(document.title).toBe('Saved · Splitpost'))
+      // The wordmark link is still there (hidden by CSS while a title stands in for it), and so are the points and bell.
+      expect(screen.getByTestId('member-brand').className).toContain('group-has-[[data-replaces-brand]]/lead:hidden')
+      expect(within(screen.getByTestId('member-header')).getByTestId('header-actions')).toBeTruthy()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
+  it('phones: the Discover title stands in the header row; the search stays on the band', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 699.98px)', media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      const { api } = makeApi(SIG)
+      renderAt('/app/discover', api)
+      const lead = await screen.findByTestId('header-lead')
+      await waitFor(() => expect(within(lead).getByRole('heading', { level: 1, name: 'Discover' })).toBeTruthy())
+      const band = screen.getByTestId('discover-band')
+      expect(within(band).queryByRole('heading')).toBeNull()
+      expect(within(band).getByRole('searchbox', { name: 'Search Splitpost' })).toBeTruthy()
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('design_v2 off: the cards as before', async () => {
     const { api } = makeApi({ ux13Discover: true }, { savedPosts: async () => SAVED.slice(0, 1) })
     renderAt('/app/saved', api)
     expect(await screen.findByTestId('post')).toBeTruthy()
     expect(screen.queryByTestId('saved-grid')).toBeNull()
+    expect(screen.queryByTestId('saved-band')).toBeNull()
+    expect(screen.queryByTestId('header-lead')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Saved' })).toBeTruthy()
   })
 })

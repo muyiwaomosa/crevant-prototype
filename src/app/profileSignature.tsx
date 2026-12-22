@@ -23,6 +23,7 @@ import { BlockButton } from './governance'
 import { SplitpostReactionIcon } from './reactionIcon'
 import { SupportCreatorButton } from './supportPrototype'
 import './profileSignature.css'
+import { HeaderLead, useHeaderLead } from './headerLead'
 
 /**
  * SP-PRODUCT-006A, Option C "Signature" profile (founder approved), with design_v2 on.
@@ -109,21 +110,35 @@ export function SignatureProfileHeader({
   const followReason = details?.followReason?.trim() || null
   const counts = signatureCounts(member, postCounts)
   const ownName = member.isMe ? 'Share profile' : `Share ${member.displayName}'s profile`
+  const lead = useHeaderLead()
+  const bandTools = (
+    <div className="flex items-center gap-0.5">
+      <button type="button" onClick={() => void share()} aria-label={ownName} title={ownName} className="sig-band-icon" data-testid="profile-band-share">
+        <Share className="size-[22px]" strokeWidth={2} aria-hidden="true" />
+      </button>
+      {member.isMe ? <OwnerMenu /> : <VisitorMenu member={member} onChange={onChange} />}
+    </div>
+  )
 
   return (
     <header data-testid="profile-header" data-design="signature" className="relative">
-      <div className="sig-band relative -mx-3 -mt-3 overflow-hidden px-3 pb-[34px] pt-1.5" data-testid="profile-cover-band">
+      <div data-sig-band="" className={clsx('sig-band relative -mx-3 -mt-3 overflow-hidden px-3 pb-[34px]', lead ? 'pt-2' : 'pt-1.5')} data-testid="profile-cover-band">
         <BandCover id={member.id} name={member.displayName} />
-        <div className="relative flex min-h-11 items-center justify-between gap-2">
-          <div>{ux.navigation && !member.isMe && <BackButton parent="/app/discover" className="sig-band-icon size-11! bg-transparent! text-white!" />}</div>
-          <div className="flex items-center gap-0.5">
-            <button type="button" onClick={() => void share()} aria-label={ownName} title={ownName} className="sig-band-icon" data-testid="profile-band-share">
-              <Share className="size-[22px]" strokeWidth={2} aria-hidden="true" />
-            </button>
-            {member.isMe ? <OwnerMenu /> : <VisitorMenu member={member} onChange={onChange} />}
+        {lead ? (
+          // One compact header on phones: Back stands in the header's row before the wordmark ("← splitpost", as the
+          // reference); Share and More sit at the top right of the identity, so no empty row is left above the picture.
+          ux.navigation && !member.isMe && (
+            <HeaderLead slot={lead}>
+              <BackButton parent="/app/discover" className="sig-band-icon -ml-1 size-11! bg-transparent! text-white!" />
+            </HeaderLead>
+          )
+        ) : (
+          <div className="relative flex min-h-11 items-center justify-between gap-2">
+            <div>{ux.navigation && !member.isMe && <BackButton parent="/app/discover" className="sig-band-icon size-11! bg-transparent! text-white!" />}</div>
+            {bandTools}
           </div>
-        </div>
-        <div className="relative mt-1 flex items-start gap-3.5 px-1 tab:gap-5">
+        )}
+        <div className={clsx('relative flex items-start gap-3.5 px-1 tab:gap-5', !lead && 'mt-1')}>
           <div className="relative shrink-0" data-testid="profile-picture">
             <span className="sig-ring block">
               {member.isMe && !official ? (
@@ -138,6 +153,7 @@ export function SignatureProfileHeader({
             {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-2 -right-2.5" />}
           </div>
           <div className="min-w-0 flex-1 border-l border-white/30 pl-3.5 tab:pl-5" data-testid="profile-identity">
+            {lead && <div className="float-right -mr-2 -mt-1 ml-1">{bandTools}</div>}
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <h1 className="min-w-0 max-w-full break-words font-display text-title font-extrabold leading-[1.15] tracking-[-0.02em] text-white tab:text-title-lg">
                 {member.displayName}

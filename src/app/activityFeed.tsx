@@ -11,6 +11,7 @@ import { MemberAvatar, When, profilePath } from './components'
 import { commentPath, useConversationsOn } from './conversations'
 import { useDesignV2On } from './designV2'
 import { useBack } from './navigation'
+import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './activityFeed.css'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
@@ -148,6 +149,7 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   const signature = useDesignV2On()
   const conversationsOn = useConversationsOn()
   const back = useBack('/app')
+  const lead = useHeaderLead()
   const [params, setParams] = useSearchParams()
   const filter = filterFrom(params.get('filter'), conversationsOn)
   const setFilter = (f: ViewFilter) =>
@@ -342,8 +344,10 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
 
   return (
     <div data-testid="activity-feed" data-filter={filter} data-look="signature">
-      <div className="sp-act-band -mx-3 -mt-3 px-3 pb-[30px] pt-2 sm:rounded-t-[24px]" data-testid="activity-band">
-        <div className="flex min-h-14 items-center gap-1">
+      <div data-sig-band="" className={clsx('sp-act-band -mx-3 -mt-3 px-3 pb-[30px] sm:rounded-t-[24px]', lead ? 'pt-0' : 'pt-2')} data-testid="activity-band">
+        <div className={clsx('flex items-center gap-1', lead ? 'min-h-11 justify-end' : 'min-h-14')}>
+          {/* On phones Back and the title stand in the header's row (one compact header); Mark all as read stays here. */}
+          <HeaderLead slot={lead} replacesBrand>
           <button
             type="button"
             onClick={back}
@@ -354,7 +358,8 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
           >
             <ArrowLeft className="size-[22px]" strokeWidth={2} aria-hidden="true" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em] text-white">Activity</h1>
+          <h1 className={lead ? HEADER_TITLE_CLASS : 'min-w-0 flex-1 truncate font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em] text-white'}>Activity</h1>
+          </HeaderLead>
           {markAllButton}
         </div>
       </div>
