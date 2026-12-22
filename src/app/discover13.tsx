@@ -6,7 +6,7 @@ import { discoverPeopleCardsOf, type AppApi, type DiscoverPersonCard, type Post 
 import type { CatalogInterest, CreatorCohort, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatar, PostItem, profilePath, useLoad } from './components'
-import { BackButton, useKeptScrollX, useListCacheKey, useUrlParamSetter } from './navigation'
+import { BackButton, useKeptOpen, useKeptScrollX, useListCacheKey, useUrlParamSetter } from './navigation'
 import { loadFeatures, peekFeatures } from './onboarding'
 import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
@@ -517,7 +517,8 @@ function SignatureDiscover() {
   const [query, setQuery] = useState(urlQuery)
   const q = urlQuery.trim()
   const searching = q.length >= 2
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  // Kept for each history entry: Back from a topic opened in Filters shows the panel open again, its row where it was.
+  const [filtersOpen, setFiltersOpen] = useKeptOpen('discover-filters')
   const panelId = useId()
   const inputId = useId()
   // Back or Forward to another search: the field shows it.

@@ -216,7 +216,9 @@ export function SignatureProfileHeader({
                 extra={<SupportCreatorButton creator={member} onShare={share} onEngage={onSeePosts} className="w-full" />}
               />
             )}
-            {member.isMe && !official && hasPicture === false && (
+            {/* As on the classic profile: with ux13_layout your own profile has no "Add profile picture" (FA-01); the camera
+                on the picture stays. */}
+            {member.isMe && !ux.layout && !official && hasPicture === false && (
               <button type="button" onClick={() => setPhoto(true)} aria-haspopup="dialog" className={clsx(buttonClass('tint'), 'min-h-11 w-full')} data-testid="profile-add-picture">
                 <Camera className="h-4 w-4" aria-hidden="true" /> Add profile picture
               </button>

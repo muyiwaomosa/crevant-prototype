@@ -16,7 +16,8 @@ import type { AppApi, Features, Member, Post } from './api'
  * prototype, and the mosaic. Against the real members area with an in-memory data layer that logs every call.
  */
 
-// The build-time Staging flag (vite.config.ts compiles it in); tests set it per case.
+// The build-time Staging flag (vite.config.ts compiles it in); tests set it per case: both the exported flag and the
+// compiled-in constant that isSupportPrototypeEnabled reads first, as a real Staging build defines both.
 const flags = vi.hoisted(() => ({ staging: false }))
 vi.mock('../build-flags', async (importOriginal) => {
   const real = await importOriginal<typeof import('../build-flags')>()
@@ -155,6 +156,7 @@ afterEach(() => {
   clearLoadCache()
   forgetKeptGrids()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   window.localStorage.clear()
 })
 
@@ -171,6 +173,7 @@ describe('Support Creator prototype: the Staging gate', () => {
 
   it('Production URL: no prototype; Support stays in the More menu exactly as today', async () => {
     flags.staging = true
+    vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
     vi.stubEnv('VITE_SUPABASE_URL', PRODUCTION_URL)
     const { api } = makeApi(V2)
     renderAt('/app/u/grace', api)
@@ -193,6 +196,7 @@ describe('Support Creator prototype: the Staging gate', () => {
 
   it('Staging: the mint Support opens the preview; paid options are "Coming later", nothing is collected, nothing is written', async () => {
     flags.staging = true
+    vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
     vi.stubEnv('VITE_SUPABASE_URL', STAGING_SUPABASE_URL)
     const { api, log } = makeApi(V2)
     renderAt('/app/u/grace', api)
@@ -272,6 +276,19 @@ describe('Signature profile (SP-PRODUCT-006A, design_v2 on)', () => {
     await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Reposts', 'Saved']))
     fireEvent.click(screen.getByRole('tab', { name: 'Saved' }))
     expect(await screen.findByTestId('profile-saved-private')).toBeTruthy()
+  })
+
+  it('owner without a picture (FA-01): no "Add profile picture" button; the camera on the picture stays', async () => {
+    const { api } = makeApi(V2, { avatarLinks: async () => ({}) })
+    renderAt('/app/profile', api)
+    await screen.findByTestId('profile-owner-actions')
+    expect(screen.getByTestId('profile-header').dataset.design).toBe('signature')
+    // The picture has finished loading as "none": the camera offers to add one.
+    const camera = await screen.findByTestId('profile-picture-camera')
+    await act(async () => {})
+    expect(camera.getAttribute('aria-label')).toBe('Add profile picture')
+    expect(screen.queryByTestId('profile-add-picture')).toBeNull()
+    expect(within(screen.getByTestId('profile-actions')).queryByRole('button', { name: /Add profile picture/ })).toBeNull()
   })
 
   it('owner: Help Shape Splitpost only where feedback exists', async () => {
