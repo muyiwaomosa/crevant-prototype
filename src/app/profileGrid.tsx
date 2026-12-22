@@ -7,6 +7,7 @@ import { cursorOf, type Post, type PostCursor } from './api'
 import { ErrorNote } from './components'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
+import { formatDuration } from './videoPrep'
 import { usePostReaction } from './reactions'
 import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
 import { useDesignV2On } from './designV2'
@@ -145,7 +146,7 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
   // SP-PRODUCT-005B (reaction_identity): a reaction's tile carries the Splitpost reaction mark instead of the quote mark.
   const identity = useReactionIdentityOn()
   const kind = post.media?.kind
-  const label = tileLabel(post, { take, repost, sharer })
+  const label = tileLabel(post, { take, repost, sharer, length: kind === 'video' })
   const badged = take || !!repost
   return (
     <Link
@@ -167,7 +168,7 @@ function Tile({ post, repost, sharer }: { post: Post; repost?: boolean; sharer?:
           data-testid="grid-tile-text-box"
         >
           <span className={clsx(badged ? 'line-clamp-4' : 'line-clamp-5', 'whitespace-pre-line break-words text-caption leading-snug text-sp-ink')} data-testid="grid-tile-text">
-            {post.body}
+            {tileExcerpt(post.body)}
           </span>
         </span>
       )}
@@ -218,7 +219,7 @@ function MosaicTile({ post, repost, sharer, featured }: { post: Post; repost?: b
   const take = !!info?.reaction
   const identity = useReactionIdentityOn()
   const kind = post.media?.kind
-  const label = tileLabel(post, { take, repost, sharer })
+  const label = tileLabel(post, { take, repost, sharer, length: kind === 'video' })
   const badged = take || !!repost
   return (
     <Link
@@ -243,7 +244,7 @@ function MosaicTile({ post, repost, sharer, featured }: { post: Post; repost?: b
             )}
             data-testid="grid-tile-text"
           >
-            {post.body}
+            {tileExcerpt(post.body)}
           </span>
         </span>
       )}
@@ -270,14 +271,34 @@ function MosaicTile({ post, repost, sharer, featured }: { post: Post; repost?: b
   )
 }
 
-/** What a tile says to a screen reader: what it is, whose, and the start of its words. */
-export function tileLabel(post: Post, { take, repost, sharer }: { take?: boolean; repost?: boolean; sharer?: string }): string {
-  const kind = post.media?.kind === 'photo' ? 'Photo' : post.media?.kind === 'video' ? 'Video' : 'Post'
+/** The most of a post's words a tile shows and says (more than any tile has room for; the tile clamps by lines). */
+export const TILE_EXCERPT = 280
+
+/**
+ * The words a text tile shows, and its label says (WCAG 2.5.3, label in name): the post's text, trimmed, cut at
+ * TILE_EXCERPT characters with an ellipsis. Line breaks are kept for the tile; the label folds them into spaces.
+ */
+export function tileExcerpt(body: string): string {
+  const words = body.trim()
+  return words.length > TILE_EXCERPT ? `${words.slice(0, TILE_EXCERPT - 1).trimEnd()}…` : words
+}
+
+/**
+ * What a tile says to a screen reader: what it is, whose, then exactly what the tile shows, in its order (WCAG 2.5.3):
+ * a video's length (its badge), the words (tileExcerpt) and, where the tile shows it, the creator's @username.
+ */
+export function tileLabel(
+  post: Post,
+  { take, repost, sharer, length, handle }: { take?: boolean; repost?: boolean; sharer?: string; /** The tile shows the video's length. */ length?: boolean; /** The tile shows @username under the words. */ handle?: boolean },
+): string {
+  const video = post.media?.kind === 'video' ? post.media : null
+  const kind = post.media?.kind === 'photo' ? 'Photo' : video ? 'Video' : 'Post'
   const what = take ? `Reaction by ${post.author.displayName}` : `${kind} by ${post.author.displayName}`
-  const words = post.body.trim().replace(/\s+/g, ' ')
-  const excerpt = words.length > 80 ? `${words.slice(0, 79)}…` : words
-  const head = repost ? `${sharer ?? 'You'} reposted. ${what}` : what
-  return excerpt ? `${head}: ${excerpt}` : head
+  const said = length && video ? `${what}, ${formatDuration(video.durationMs)}` : what
+  const excerpt = tileExcerpt(post.body).replace(/\s+/g, ' ')
+  const head = repost ? `${sharer ?? 'You'} reposted. ${said}` : said
+  const words = [excerpt, handle ? `@${post.author.username}` : ''].filter(Boolean).join(' ')
+  return words ? `${head}: ${words}` : head
 }
 
 // The pages a grid loaded, per history entry and list, so Back returns to the same tiles (the window's own position

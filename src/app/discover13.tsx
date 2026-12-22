@@ -13,6 +13,7 @@ import { ContextRailPortal, SideCard } from './shell'
 import { railShowsCreators } from './ux13Layout'
 import { useDesignV2On } from './designV2'
 import { MosaicGrid, MosaicSkeleton, mosaicKind, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 
 /**
  * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
@@ -552,11 +553,19 @@ function SignatureDiscover() {
     setParams(p, { replace: true })
   }
   const kindLabel = KINDS.find(([k]) => k === kind)?.[1] ?? 'All posts'
+  const lead = useHeaderLead()
   return (
     <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design="signature">
-      <header className="-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] pt-4 text-[var(--sig-on-band)] desk:rounded-t-[24px]" data-testid="discover-band">
-        <h1 className="m-0 font-display text-display font-extrabold leading-tight tracking-[-0.02em]">Discover</h1>
-        <form role="search" onSubmit={submit} className="relative mt-3">
+      <header data-sig-band="" className={clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-1' : 'pt-4')} data-testid="discover-band">
+        {/* On phones the title stands in the header's row (one compact header); else it heads the band. */}
+        {lead ? (
+          <HeaderLead slot={lead} replacesBrand>
+            <h1 className={clsx(HEADER_TITLE_CLASS, 'pl-1')}>Discover</h1>
+          </HeaderLead>
+        ) : (
+          <h1 className="m-0 font-display text-display font-extrabold leading-tight tracking-[-0.02em]">Discover</h1>
+        )}
+        <form role="search" onSubmit={submit} className={clsx('relative', !lead && 'mt-3')}>
           <label htmlFor={inputId} className="sr-only">
             Search Splitpost
           </label>
