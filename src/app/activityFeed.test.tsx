@@ -606,8 +606,12 @@ describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
     const select = (await screen.findByRole('combobox', { name: 'Show' })) as HTMLSelectElement
     expect(screen.queryByTestId('activity-band')).toBeNull()
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
-    expect(Array.from(select.options).map((o) => o.value)).toEqual(['all', 'conversations', 'mentions', 'reactions', 'comments', 'follows'])
+    // Conversations joins the options once the switches are read (they load after the first paint).
+    await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toEqual(['all', 'conversations', 'mentions', 'reactions', 'comments', 'follows']))
     expect(Array.from(select.options).map((o) => o.textContent)).toContain('Comments and replies')
+    // Still the old look once the switches are known.
+    expect(screen.queryByTestId('activity-band')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
     fireEvent.change(select, { target: { value: 'conversations' } })
     expect((await screen.findAllByTestId('activity-conversation')).map((r) => within(r).getByRole('link').getAttribute('href'))).toEqual(['/app/post/p3', '/app/post/p4', '/app/post/p2'])
   })
