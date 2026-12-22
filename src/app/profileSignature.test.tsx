@@ -274,6 +274,19 @@ describe('Signature profile (SP-PRODUCT-006A, design_v2 on)', () => {
     expect(await screen.findByTestId('profile-saved-private')).toBeTruthy()
   })
 
+  it('owner without a picture (FA-01): no "Add profile picture" button; the camera on the picture stays', async () => {
+    const { api } = makeApi(V2, { avatarLinks: async () => ({}) })
+    renderAt('/app/profile', api)
+    await screen.findByTestId('profile-owner-actions')
+    expect(screen.getByTestId('profile-header').dataset.design).toBe('signature')
+    // The picture has finished loading as "none": the camera offers to add one.
+    const camera = await screen.findByTestId('profile-picture-camera')
+    await act(async () => {})
+    expect(camera.getAttribute('aria-label')).toBe('Add profile picture')
+    expect(screen.queryByTestId('profile-add-picture')).toBeNull()
+    expect(within(screen.getByTestId('profile-actions')).queryByRole('button', { name: /Add profile picture/ })).toBeNull()
+  })
+
   it('owner: Help Shape Splitpost only where feedback exists', async () => {
     const { api } = makeApi(V2, { feedbackAccess: async () => ({ available: false, founder: false }) })
     renderAt('/app/profile', api)
