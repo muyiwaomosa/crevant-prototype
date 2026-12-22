@@ -10,6 +10,7 @@ import { AppApiProvider } from './AppApiContext'
 import { MediaProvider } from './media'
 import { VideoProvider } from './video'
 import { MosaicGrid, columnsFor, layoutMasonry, mosaicKind, textTone, tileRatio } from './mosaicGrid'
+import { TILE_EXCERPT, tileExcerpt, tileLabel } from './profileGrid'
 import type { AppApi, Features, Post, PostReactionInfo } from './api'
 
 /** SP-PRODUCT-006A: the shared mosaic grid (Discover, Saved, Profile). */
@@ -127,7 +128,7 @@ describe('MosaicGrid', () => {
     const links = within(list).getAllByRole('link')
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/app/post/p1', '/app/post/t1', '/app/post/v1'])
     expect(links[0].getAttribute('aria-label')).toBe('Photo by Grace Mensah: Photo p1')
-    expect(links[1].getAttribute('aria-label')).toBe('Post by Grace Mensah: Sunday reading list: three books on slow travel.')
+    expect(links[1].getAttribute('aria-label')).toBe('Post by Grace Mensah: Sunday reading list: three books on slow travel. @grace')
     expect(links[2].getAttribute('aria-label')).toBe('Video by Grace Mensah: Video v1')
     const img = (await within(links[0]).findByTestId('mosaic-photo')) as HTMLImageElement
     expect(img.getAttribute('src')).toBe('/feed/p1.jpg')
@@ -152,13 +153,45 @@ describe('MosaicGrid', () => {
     await waitFor(() => expect(asked.videos).toEqual(['v1']))
   })
 
+  it('label in name (WCAG 2.5.3): every tile\'s visible text is in its label, in the same order, however long the words', async () => {
+    const { api } = makeApi()
+    const long = `${'Slow travel, line one.\n'.repeat(20)}The end.`
+    show([post('t1', long), post('t2', 'Short words'), photo('p1'), video('v1', false)], api)
+    const norm = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim()
+    const tiles = screen.getAllByTestId('mosaic-tile')
+    for (const tile of tiles) {
+      const label = norm(tile.getAttribute('aria-label'))
+      const visible = norm(Array.from(tile.querySelectorAll('[data-testid="mosaic-text"] > span')).map((e) => e.textContent).join(' '))
+      expect(label).toContain(visible)
+    }
+    // The long post: the tile shows exactly the label's excerpt (cut with an ellipsis), then the @username.
+    const first = within(tiles[0]).getByTestId('mosaic-text')
+    expect(first.textContent).toBe(`${tileExcerpt(long)}@grace`)
+    expect(tileExcerpt(long).length).toBe(TILE_EXCERPT)
+    expect(tileExcerpt(long).endsWith('…')).toBe(true)
+    expect(tiles[0].getAttribute('aria-label')).toBe(`Post by Grace Mensah: ${norm(tileExcerpt(long))} @grace`)
+    expect(tiles[1].getAttribute('aria-label')).toBe('Post by Grace Mensah: Short words @grace')
+  })
+
+  it('tileLabel: kind, creator, the video length where the tile shows it, the excerpt and the @username where shown', () => {
+    const v = video('v9', true)
+    expect(tileLabel(v, {})).toBe('Video by Grace Mensah: Video v9')
+    expect(tileLabel(v, { length: true })).toBe('Video by Grace Mensah, 0:12: Video v9')
+    expect(tileLabel(v, { length: true, repost: true })).toBe('You reposted. Video by Grace Mensah, 0:12: Video v9')
+    expect(tileLabel(photo('p9'), { length: true })).toBe('Photo by Grace Mensah: Photo p9')
+    expect(tileLabel(post('t9', 'Two\n\nlines'), { take: true, handle: true })).toBe('Reaction by Grace Mensah: Two lines @grace')
+    expect(tileLabel(post('t8', '   '), { handle: false })).toBe('Post by Grace Mensah')
+    expect(tileLabel(post('t7', 'x'.repeat(300)), {})).toBe(`Post by Grace Mensah: ${'x'.repeat(TILE_EXCERPT - 1)}…`)
+    expect(tileExcerpt('  kept\nbreaks  ')).toBe('kept\nbreaks')
+  })
+
   it('a reaction carries the cobalt-and-mint mark in a white chip and is named a reaction', async () => {
     const { api } = makeApi()
     show([post('r1', 'My take on this'), post('t2', 'Not a reaction')], api)
     const [reaction, plain] = screen.getAllByTestId('mosaic-tile')
     const badge = await within(reaction).findByTestId('mosaic-reaction-badge')
     expect(within(badge).getByTestId('splitpost-reaction-icon')).toBeTruthy()
-    await waitFor(() => expect(reaction.getAttribute('aria-label')).toBe('Reaction by Grace Mensah: My take on this'))
+    await waitFor(() => expect(reaction.getAttribute('aria-label')).toBe('Reaction by Grace Mensah: My take on this @grace'))
     expect(within(plain).queryByTestId('mosaic-reaction-badge')).toBeNull()
     // Badges are decorative: the link's name says what it is.
     expect(badge.closest('[aria-hidden="true"]')).toBeTruthy()

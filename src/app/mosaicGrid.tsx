@@ -7,7 +7,7 @@ import { usePhotoLinks } from './media'
 import { useVideoLinks } from './video'
 import { usePostReaction } from './reactions'
 import { SplitpostReactionIcon } from './reactionIcon'
-import { tileLabel } from './profileGrid'
+import { tileExcerpt, tileLabel } from './profileGrid'
 import { useUx13 } from './navigation'
 import { useAppApi } from './AppApiContext'
 import { peekFeatures, useFeaturesState } from './onboarding'
@@ -188,7 +188,8 @@ export function MosaicTile({ post, ratio, linkState, unavailable = false, reserv
   const kind = mosaicKind(post)
   const reaction = !!usePostReaction(post.id)?.reaction
   const r = ratio ?? tileRatio(post)
-  const label = tileLabel(post, { take: reaction })
+  // The text tile shows @username under the words; the label says it too, in the same order (WCAG 2.5.3).
+  const label = tileLabel(post, { take: reaction, handle: kind === 'text' })
   if (unavailable) return <UnavailableTile ratio={r} />
   return (
     <Link
@@ -256,7 +257,8 @@ function TileVideo({ post }: { post: Post }) {
 }
 
 function TileText({ post, badged, reserveCorner }: { post: Post; badged: boolean; reserveCorner: boolean }) {
-  const words = post.body.trim()
+  // Exactly the words the tile's label says (tileExcerpt), clamped to the lines that fit.
+  const words = tileExcerpt(post.body)
   const long = words.length > 120
   // As many whole lines as the tile has room for (tiles differ in width), so a line is never cut through.
   const box = useRef<HTMLSpanElement | null>(null)
