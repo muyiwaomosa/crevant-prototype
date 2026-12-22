@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { Link, NavLink, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, Navigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bell, Bookmark, Heart, MessageCircle, MessagesSquare, MessageSquareQuote, Repeat2, Reply, AtSign, UserPlus, Sparkles } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
@@ -47,7 +47,26 @@ export function useActivityFeedOn(): boolean {
   return f?.activityCentre === true && f?.activityCentreAvailable === true && f?.activityFeed === true
 }
 
-/** With the feed on, conversations have their own icon and page (/app/messages) instead of a tab. */
+/**
+ * With the feed and conversations on, Conversations is a filter of Activity (SP-PRODUCT-006A); /app/messages, its own
+ * page before, now opens Activity with that filter chosen.
+ */
+export const CONVERSATIONS_PATH = '/app/activity?filter=conversations'
+
+/**
+ * The bell's one count (SP-PRODUCT-006A): what is new in Activity, each thing once. `fresh` counts the notifications
+ * since Activity was last opened (comments on the member's posts, replies to them and mentions included);
+ * `unreadReplies` counts, since then, only the unread comments in followed conversations on other members' posts that
+ * no notification lists (the server leaves out what `fresh` already counts). `conversationsUnread` is deliberately not
+ * added: it counts every unread comment in every followed conversation, which overlaps both parts; it is shown on the
+ * Conversations filter instead. The header's bell uses this (activity.tsx ActivityBell); nothing else may sum the parts.
+ */
+export function unreadTotal(summary: ActivitySummary | null | undefined): number {
+  if (!summary) return 0
+  return Math.max(0, summary.fresh) + Math.max(0, summary.unreadReplies)
+}
+
+/** With the feed on, conversations are reached as Activity's Conversations filter (the old /app/messages still works). */
 export function useMessagesOn(): boolean {
   const feed = useActivityFeedOn()
   const conversations = useConversationsOn()
@@ -77,7 +96,7 @@ export function ActivityBell({ className }: { className?: (a: { isActive: boolea
   }, [read])
   useBackgroundRefresh(read)
   if (!on) return null
-  const total = (summary?.fresh ?? 0) + (summary?.unreadReplies ?? 0)
+  const total = unreadTotal(summary)
   const label = total > 0 ? `Activity, ${countLabel(total)} new` : 'Activity'
   return (
     <NavLink to="/app/activity" aria-label={label} title="Activity" data-testid="header-activity" className={className}>
@@ -119,14 +138,15 @@ export function ActivityPage({ fallback }: { fallback: ReactNode }) {
   const api = useAppApi()
   if (!known) return <Spinner label="Loading…" />
   if (!on) return <>{fallback}</>
-  if (!feed) return <ActivityTabs />
+  const initial: Tab = params.get('filter') === 'conversations' ? 'conversations' : 'notifications'
+  if (!feed) return <ActivityTabs initial={initial} />
   if (params.get('view') === 'mine') return <YourActivityPage />
   const opened = async () => {
     if (!api.markActivitySeen) return
     await api.markActivitySeen().catch(() => undefined)
     publish((s) => (s ? { ...s, fresh: 0, unreadReplies: 0 } : s))
   }
-  return <ActivityFeed legacy={<ActivityTabs />} onOpened={opened} mineLink="/app/activity?view=mine" reactionMark={reactionMark} />
+  return <ActivityFeed legacy={<ActivityTabs initial={initial} />} onOpened={opened} mineLink="/app/activity?view=mine" reactionMark={reactionMark} />
 }
 
 /** SP-PRODUCT-005F: the member's own history, one quiet link from the feed. */
@@ -142,22 +162,22 @@ function YourActivityPage() {
   )
 }
 
-/** /app/messages (activity_feed and conversations on): the discussions you follow, as the Conversations tab showed them. */
+/**
+ * /app/messages (activity_feed and conversations on). SP-PRODUCT-006A: Conversations live in Activity, so the old
+ * address opens Activity with the Conversations filter chosen (replacing the entry, so Back skips it). Not found while
+ * off, as before.
+ */
 export function MessagesPage({ fallback }: { fallback: ReactNode }) {
   const on = useMessagesOn()
   const known = useFeaturesState() !== undefined
   if (!known) return <Spinner label="Loading…" />
   if (!on) return <>{fallback}</>
-  return (
-    <div data-testid="messages-page">
-      <PageHeader title="Conversations" subtitle="The discussions you follow, with their unread replies." />
-      <Conversations />
-    </div>
-  )
+  return <Navigate to={CONVERSATIONS_PATH} replace />
 }
 
 /**
- * The message icon beside the bell (activity_feed and conversations on). Since 20270129400000 its count is the server's
+ * The message icon beside the bell (activity_feed and conversations on), opening Activity's Conversations filter
+ * (SP-PRODUCT-006A; the Signature header leaves it out). Since 20270129400000 its count is the server's
  * conversations_unread: every unread comment in the conversations the member follows, as Conversations shows them, which
  * opening Activity does not clear (reading a conversation does). A server without that field gives the bell's unread
  * replies, which opening Activity clears, as before.
@@ -193,7 +213,7 @@ export function MessagesLink({ className }: { className?: (a: { isActive: boolea
   if (!on) return null
   const label = unread > 0 ? `Conversations, ${countLabel(unread)} unread` : 'Conversations'
   return (
-    <NavLink to="/app/messages" aria-label={label} title="Conversations" data-testid="header-messages" className={className}>
+    <NavLink to={CONVERSATIONS_PATH} aria-label={label} title="Conversations" data-testid="header-messages" className={className}>
       <span className="relative">
         <MessagesSquare aria-hidden="true" />
         {unread > 0 && (
@@ -211,8 +231,8 @@ export function MessagesLink({ className }: { className?: (a: { isActive: boolea
 }
 
 /** The three tabs of the Activity Centre (Package E), as before the feed. */
-function ActivityTabs() {
-  const [tab, setTab] = useState<Tab>('notifications')
+function ActivityTabs({ initial = 'notifications' }: { initial?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initial)
   const id = useId()
   const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
   const move = (e: KeyboardEvent) => {

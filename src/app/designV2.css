@@ -1,21 +1,22 @@
 /*
  * SP-PRODUCT-004 v1.1 Phase 2.1: the new visual system's tokens, applied only while the design_v2 switch is on
  * (useDesignV2 sets data-design="v2" on the root element; nothing here matches otherwise, so with the switch off
- * the app looks exactly as before).
+ * the app looks exactly as before: index.css keeps the earlier palette).
  *
  * The app's colours are Tailwind theme variables (src/index.css), so redefining them here restyles every screen at
- * once without touching a component. Roles, from the approved visual references:
+ * once without touching a component.
  *
- *   cobalt   #2447A6  identity: the header band, primary buttons, links, the member's own marks
- *   seafoam  #A8D9CF  relationships: Clique and follow marks, the take connector, connected people
+ * SP-PRODUCT-006A "Signature Splitpost" (founder approved, Dec 21): the design_v2 palette becomes vibrant cobalt and
+ * mint, replacing the SP-PRODUCT-004 cobalt #2447a6 and seafoam #a8d9cf. Roles:
  *
- * Founder decision (Dec 15): cobalt and seafoam are the official brand colours (the logo's, the public site's and the
- * Connection Points card's), so the whole application shows one cobalt and one seafoam.
- *   reading  #F5F7FC  the page ground, with white cards for anything people read
- *   ink      #0F172A  text, with slate greys for secondary text and edges
+ *   cobalt   #0b2fdf  identity: header bands, primary buttons, active navigation, links (pressed #0822a8)
+ *   mint     #4cf2c0  connection: progress, Clique rings, selected chips, the Original label, Support; always with
+ *                     ink text, never white text (white on mint is 1.5:1)
+ *   surfaces #ffffff  content, #eef2f8 soft chips and placeholders, #e7ebf3 lines, #f5f7fc the page ground
+ *   ink      #0e1630  text, #5a6478 secondary text
  *
- * Apricot stays as it is: it marks Connection Points, whose look is not part of this change. Contrast pairs are
- * checked in src/app/designV2.test.ts. Dark mode comes with milestone 2.5.
+ * Apricot stays as it is: it marks Connection Points figures elsewhere. Contrast pairs are checked in
+ * src/app/designV2.test.tsx and designV2Dark.test.tsx; dark values are in designV2Dark.css.
  */
 :root[data-design='v2'] {
   --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -24,97 +25,108 @@
   --color-paper: #f5f7fc;
   --color-card: #ffffff;
 
-  --color-ink-50: #f8fafc;
-  --color-ink-100: #f1f5f9;
-  --color-ink-200: #e2e8f0;
-  --color-ink-300: #cbd5e1;
-  --color-ink-400: #5b677a;
-  --color-ink-500: #475569;
-  --color-ink-600: #334155;
-  --color-ink-700: #1e293b;
-  --color-ink-800: #172033;
-  --color-ink-900: #0f172a;
+  --color-ink-50: #f5f7fc;
+  --color-ink-100: #eef2f8;
+  --color-ink-200: #e7ebf3;
+  --color-ink-300: #cdd4e1;
+  --color-ink-400: #5a6478;
+  --color-ink-500: #4b5569;
+  --color-ink-600: #3a4459;
+  --color-ink-700: #262f48;
+  --color-ink-800: #18213d;
+  --color-ink-900: #0e1630;
 
-  --color-brand-50: #eef2fb;
-  --color-brand-100: #dce4f6;
-  --color-brand-200: #b8c8ec;
-  --color-brand-300: #8aa4dd;
-  --color-brand-400: #5a7dcb;
-  --color-brand-500: #3156b5;
-  --color-brand-600: #2447a6;
-  --color-brand-700: #1d3a8a;
-  --color-brand-800: #172f70;
-  --color-brand-900: #12255a;
+  --color-brand-50: #eef1fe;
+  --color-brand-100: #dde3fd;
+  --color-brand-200: #bcc8fb;
+  --color-brand-300: #8a9ff8;
+  --color-brand-400: #5571f2;
+  --color-brand-500: #2b4ae6;
+  --color-brand-600: #0b2fdf;
+  --color-brand-700: #0822a8;
+  --color-brand-800: #071b86;
+  --color-brand-900: #06166b;
 
-  --color-hairline: #e2e8f0;
-  --color-card-edge: #e2e8f0;
-  --color-field-edge: #cbd5e1;
-  --color-muted: #475569;
+  --color-hairline: #e7ebf3;
+  --color-card-edge: #e7ebf3;
+  --color-field-edge: #cdd4e1;
+  --color-muted: #5a6478;
 
-  --color-sp-primary: #2447a6;
-  --color-sp-primary-raised: #3156b5;
-  --color-sp-link: #2447a6;
-  --color-sp-secondary: #a8d9cf;
-  --color-sp-secondary-tint: #e7f4f1;
-  --color-sp-secondary-text: #1f5c50;
-  --color-sp-secondary-on-dark: #a8d9cf;
-  --color-sp-identity-ink: #0f172a;
-  --color-sp-identity-muted: #475569;
-  --color-sp-topic-chip: #eef2f7;
+  --color-sp-primary: #0b2fdf;
+  --color-sp-primary-raised: #2b4ae6;
+  --color-sp-link: #0b2fdf;
+  --color-sp-secondary: #4cf2c0;
+  --color-sp-secondary-tint: #e3fcf4;
+  --color-sp-secondary-text: #0a6e54;
+  --color-sp-secondary-on-dark: #4cf2c0;
+  --color-sp-identity-ink: #0e1630;
+  --color-sp-identity-muted: #5a6478;
+  --color-sp-topic-chip: #eef2f8;
   --color-sp-bg: #f5f7fc;
-  --color-sp-ink: #0f172a;
-  --color-sp-muted: #475569;
-  --color-sp-muted-on-dark: #dce4f6;
-  --color-sp-pagination: #8aa4dd;
+  --color-sp-ink: #0e1630;
+  --color-sp-muted: #5a6478;
+  --color-sp-muted-on-dark: #dde3fd;
+  --color-sp-pagination: #8a9ff8;
 
-  /* SP-PRODUCT-004A: the semantic tokens (index.css), light values from the approved mockup. Dark values are in
-     designV2Dark.css; the two modes differ only in these values. */
+  /* SP-PRODUCT-004A: the semantic tokens (index.css), light values. Dark values are in designV2Dark.css; the two modes
+     differ only in these values. */
   --color-surface-page: #f5f7fc;
   --color-surface-card: #ffffff;
   --color-surface-elevated: #ffffff;
   --color-surface-inset: #f5f7fc;
-  --color-surface-tint: #e7f4f1;
-  /* Light toast (founder, Dec 16, 2026): white with dark text and a deep seafoam icon and action. Plain seafoam
-     #a8d9cf is 1.6:1 on white, so the official seafoam text shade carries the icon and the action. */
+  --color-surface-tint: #e3fcf4;
+  /* Light toast: white with dark text and a deep mint icon and action (plain mint is 1.3:1 on white, so the mint
+     text shade carries the icon and the action). */
   --color-surface-toast: #ffffff;
-  --color-toast-text: #0f172a;
-  --color-toast-accent: #1f5c50;
+  --color-toast-text: #0e1630;
+  --color-toast-accent: #0a6e54;
   --color-toast-warn: #7a3a12;
-  --color-toast-muted: #475569;
-  --color-surface-inverse: #0f172a;
-  --color-inverse-edge: #0f172a;
-  --color-surface-media: #0f172a;
-  --color-surface-header: #2447a6;
-  --color-header-edge: #2447a6;
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-on-header: #f5f7fc;
-  --color-border: #e2e8f0;
-  --color-accent: #2447a6;
-  --color-accent-edge: #2447a6;
-  /* React to this (Dec 16): the filled pill; the official cobalt, a step lighter on hover. */
-  --color-accent-fill: #2447a6;
-  --color-accent-fill-hover: #3156b5;
+  --color-toast-muted: #5a6478;
+  --color-surface-inverse: #0e1630;
+  --color-inverse-edge: #0e1630;
+  --color-surface-media: #0e1630;
+  --color-surface-header: #0b2fdf;
+  --color-header-edge: #0b2fdf;
+  --color-text-primary: #0e1630;
+  --color-text-secondary: #5a6478;
+  --color-on-header: #ffffff;
+  --color-border: #e7ebf3;
+  --color-accent: #0b2fdf;
+  --color-accent-edge: #0b2fdf;
+  /* Primary fills (React to this, the REACTION label): cobalt, the pressed shade on hover. */
+  --color-accent-fill: #0b2fdf;
+  --color-accent-fill-hover: #0822a8;
   --color-on-accent: #ffffff;
-  --color-accent-2: #a8d9cf;
-  --color-accent-2-text: #1f5c50;
-  --color-on-accent-2: #0f172a;
-  --color-chip-bg: #e7f4f1;
-  --color-nav-active-bg: #eef2fb;
-  --color-nav-active-fg: #2447a6;
+  --color-accent-2: #4cf2c0;
+  --color-accent-2-text: #0a6e54;
+  --color-on-accent-2: #0e1630;
+  --color-chip-bg: #e3fcf4;
+  --color-nav-active-bg: #eef1fe;
+  --color-nav-active-fg: #0b2fdf;
   --color-on-media: #ffffff;
   --color-on-media-secondary: rgb(255 255 255 / 0.85);
-  --color-scrim: rgb(15 23 42 / 0.6);
+  --color-scrim: rgb(14 22 48 / 0.6);
   /* The photo or video runs into the actions below it through one gradient that ends exactly on the media ground. */
-  --overlay-gradient: linear-gradient(180deg, rgb(15 23 42 / 0) 0%, rgb(15 23 42 / 0) 20%, rgb(15 23 42 / 0.62) 45%, rgb(15 23 42 / 0.8) 58%, rgb(15 23 42 / 0.92) 80%, var(--color-surface-media) 100%);
-  --shadow-toast: inset 0 0 0 1px #e2e8f0, 0 10px 30px -10px rgb(15 23 42 / 0.35);
-  --shadow-cobalt: 0 6px 16px -4px rgb(36 71 166 / 0.55);
+  --overlay-gradient: linear-gradient(180deg, rgb(14 22 48 / 0) 0%, rgb(14 22 48 / 0) 20%, rgb(14 22 48 / 0.62) 45%, rgb(14 22 48 / 0.8) 58%, rgb(14 22 48 / 0.92) 80%, var(--color-surface-media) 100%);
+  --shadow-toast: inset 0 0 0 1px #e7ebf3, 0 10px 30px -10px rgb(14 22 48 / 0.35);
+  --shadow-cobalt: 0 6px 16px -4px rgb(11 47 223 / 0.5);
 
-  /* Shape and elevation: softer, borderless cards that lift slightly off the reading ground. */
+  /* SP-PRODUCT-006A: the Signature Split Card in cobalt and mint. The ORIGINAL label is mint with ink text, the
+     REACTION label cobalt with white text (accent-fill); the tints stay soft so text keeps AA on both. */
+  --color-reaction-tint: #e3e8fd;
+  --color-original-tint: #dcfbf1;
+  --color-mint: #4cf2c0;
+  --color-original-badge: #4cf2c0;
+  --color-on-original-badge: #0e1630;
+  --color-reaction-pill: #e3e8fd;
+  --color-on-reaction-pill: #0b2fdf;
+
+  /* Shape and elevation: media 18px, softer borderless cards that lift slightly off the reading ground. */
+  --radius-media: 18px;
   --radius-card: 16px;
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 20px -8px rgb(15 23 42 / 0.12);
-  --shadow-nav: 0 12px 32px -14px rgb(15 23 42 / 0.35);
-  --sp2-shadow-raised: 0 8px 24px rgb(15 23 42 / 0.12);
+  --shadow-card: 0 1px 2px rgb(14 22 48 / 0.05), 0 6px 20px -8px rgb(14 22 48 / 0.12);
+  --shadow-nav: 0 12px 32px -14px rgb(14 22 48 / 0.35);
+  --sp2-shadow-raised: 0 8px 24px rgb(14 22 48 / 0.12);
 }
 
 :root[data-design='v2'] body {
@@ -142,8 +154,8 @@
   letter-spacing: -0.03em;
 }
 
-/* Header (VISUAL-BASELINE.md): the wordmark alone, large, then Notifications, Insights and Settings. On Home the
-   Connection Points strip is the second row and My Clique the third. */
+/* Header (SP-PRODUCT-006A Signature): the wordmark alone, large, on the left; the Connection Points control in the
+   middle; the Activity bell on the right (MemberArea.tsx, ux13Layout.tsx). */
 :root[data-design='v2'] [data-testid='member-brand'] img {
   display: none;
 }
@@ -151,13 +163,14 @@
   font-size: 27px;
   line-height: 1.2;
 }
-:root[data-design='v2'] [data-testid='header-end'] a,
-:root[data-design='v2'] [data-testid='header-end'] button:not([data-testid='score-chip']) {
-  width: 2.25rem;
-}
 @media (max-width: 389.98px) {
   :root[data-design='v2'] [data-testid='member-brand'] span {
-    font-size: 23px;
+    font-size: 24px;
+  }
+}
+@media (max-width: 359.98px) {
+  :root[data-design='v2'] [data-testid='member-brand'] span {
+    font-size: 21px;
   }
 }
 
@@ -196,18 +209,18 @@
   background: transparent;
 }
 
-/* Profile: the generated cover in the new cobalts, with a seafoam split line. */
+/* Profile: the generated cover in the Signature cobalts, with a mint split line. */
 :root[data-design='v2'] [data-testid='profile-cover'] {
   background: var(--color-brand-600) !important;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(1) {
-  stop-color: #3156b5;
+  stop-color: #2b4ae6;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(2) {
-  stop-color: #2447a6;
+  stop-color: #0b2fdf;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(3) {
-  stop-color: #172f70;
+  stop-color: #0822a8;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] line:nth-of-type(2) {
   stroke: var(--color-sp-secondary);
@@ -219,7 +232,7 @@
   --sp-emphasis: var(--color-brand-600);
 }
 :root[data-design='v2'] [data-surface='midnight'] {
-  /* SP-PRODUCT-004A: the on-dark values of the shared tokens (no lavender): soft white, muted silver, seafoam. */
+  /* SP-PRODUCT-004A: the on-dark values of the shared tokens (no lavender): soft white, muted silver, mint. */
   --sp-emphasis: var(--color-accent-2);
   --color-sp-ink: #f5f7fc;
   --color-sp-muted: #aebbd0;

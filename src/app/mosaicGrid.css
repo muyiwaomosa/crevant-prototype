@@ -1,0 +1,73 @@
+/*
+ * SP-PRODUCT-006A (Signature): the approved tokens for Discover, Saved and the shared mosaic grid, held locally so these
+ * screens look right whatever the global design_v2 palette holds. Scoped to .sig (set on each screen's root), with
+ * the dark values under data-theme="dark" (theme.ts sets it only while design_v2 is on, as designV2Dark.css does).
+ *
+ * Contrast (WCAG 2.2 AA, checked in mosaicGrid.test.tsx): white on cobalt 7.9:1; ink on mint 13.3:1; ink on soft
+ * 15.8:1; secondary on white 5.9:1; in dark, soft white on the card 15.5:1, secondary 8.2:1, #7C93FF on the card
+ * 5.6:1, ink on mint as in light. Mint is never behind white text.
+ */
+.sig {
+  --sig-cobalt: #0b2fdf;
+  --sig-cobalt-pressed: #0822a8;
+  --sig-mint: #4cf2c0;
+  --sig-ink: #0e1630;
+  --sig-band: #0b2fdf;
+  --sig-on-band: #ffffff;
+  --sig-surface: #ffffff;
+  --sig-ground: #f5f7fc;
+  --sig-soft: #eef2f8;
+  --sig-line: #e7ebf3;
+  --sig-text: #0e1630;
+  --sig-muted: #5a6478;
+  /* Cobalt as text and icons (links, the active filter mark). */
+  --sig-accent: #0b2fdf;
+  /* Tiles: the placeholder while a picture loads, and the neutral video tile. */
+  --sig-placeholder: #eef2f8;
+  --sig-video-tile: #dfe5f1;
+  /* The white chips on tiles (video, reaction, unsave). */
+  --sig-chip: #ffffff;
+  --sig-chip-text: #0e1630;
+  --sig-focus: #0b2fdf;
+  /* The search field on the cobalt band stays white in both themes: ink text, secondary placeholder. */
+  --sig-field-bg: #ffffff;
+  --sig-field-text: #0e1630;
+  --sig-field-muted: #5a6478;
+}
+
+:root[data-theme='dark'] .sig {
+  --sig-band: var(--color-surface-header, #141e33);
+  --sig-surface: #141e33;
+  --sig-ground: #0b1220;
+  --sig-soft: #1e2b45;
+  --sig-line: #293750;
+  --sig-text: #f5f7fc;
+  --sig-muted: #aebbd0;
+  --sig-accent: #7c93ff;
+  --sig-placeholder: #1e2b45;
+  --sig-video-tile: #22304d;
+  --sig-focus: #7c93ff;
+}
+
+/* The tiles' text treatments: cobalt with white text, mint with ink text, soft with ink text (soft white in dark). */
+.sig-tone-cobalt {
+  background: var(--sig-cobalt);
+  color: #ffffff;
+}
+.sig-tone-mint {
+  background: var(--sig-mint);
+  color: var(--sig-ink);
+}
+.sig-tone-soft {
+  background: var(--sig-soft);
+  color: var(--sig-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sig-tile-media {
+    transition: transform 180ms ease-out;
+  }
+  .sig-tile:hover .sig-tile-media {
+    transform: scale(1.02);
+  }
+}

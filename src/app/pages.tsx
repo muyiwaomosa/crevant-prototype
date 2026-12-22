@@ -7,7 +7,7 @@ import { Card, EmptyState, PageHeader, Skeleton, SkeletonCard, buttonClass, card
 import { Message, Spinner } from '../public/auth/AuthUi'
 import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
-import { clearSessionCaches } from './sessionCaches'
+import { clearSessionCaches, registerSessionCache } from './sessionCaches'
 import { formatCompact, formatNumber } from '../lib/format'
 import { AppApiError, LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
@@ -37,7 +37,7 @@ import { cliqueSinceLabel, useCliqueAddedAt } from './cliqueSince'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton, SupportButton } from './relationships'
-import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
+import { JoinedForPrompt, PublicPreviewsSetting, categorize, usePostMeta } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { PermanenceSettingPanel } from './reactionPermanence'
 import { TakeSequenceEditor } from './takeSequenceEditor'
@@ -47,7 +47,7 @@ import { ReactionFlow } from './reactionFlow'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
-import { ProfileGrid } from './profileGrid'
+import { ProfileGrid, tileLabel } from './profileGrid'
 import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
@@ -57,6 +57,8 @@ import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
+import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -238,9 +240,8 @@ export function FeedPage() {
       <h1 className="sr-only">Home</h1>
       {/* SP-PRODUCT-004 (design_v2, hybrid Home, Dec 15): the original Clique strip comes first, under the header. */}
       {v2 && <CliqueRow />}
-      {/* Founder decision (Dec 14): with design_v2 the original standalone Connection Points card comes back, right
-          below My Clique (the header strip and its folding are gone). Same card, figure, disclosure and sheet. */}
-      {v2 && <ConnectionScoreChip />}
+      {/* SP-PRODUCT-006A (Signature): with design_v2 the Connection Points live in the header (HeaderPoints, a link to
+          My Split, where the "Simulated, not money" disclosure is), so Home has no separate points card. */}
       {/* SP-ACT-001 R2.8: one line, the first time the member comes back on a later day. */}
       <WelcomeBackLine />
       <GovernanceBanner />
@@ -485,7 +486,7 @@ function CliqueRow() {
   // SP-PRODUCT-004 final Home decision (Dec 15, hybrid): with design_v2 the original Clique strip stays exactly as it
   // was (pictures, first names, unseen counts, seafoam rings, Edit Clique), right above the original Connection Points
   // card. The cobalt band of the earlier concept is not used.
-  if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
+  if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} signature={v2} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
   const clique = relationships.data
@@ -986,6 +987,8 @@ function MemberProfile({ username }: { username: string }) {
   const visitorReposts = useFeatures().profileReposts === true
   // SP-PRODUCT-004 (profile_grid): Posts and Reposts as tiles; off, the cards as before.
   const grid = useFeatures().profileGrid === true
+  // SP-PRODUCT-006A: with design_v2, the approved Signature profile (Option C); off, the profile exactly as before.
+  const signature = useDesignV2On()
   const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts], {
     cacheKey: kept(`shares:${visitorReposts}`),
   })
@@ -1063,18 +1066,35 @@ function MemberProfile({ username }: { username: string }) {
       )}
     </>
   )
+  const seePosts = () => {
+    setTab('posts')
+    requestAnimationFrame(() => document.getElementById('posts')?.scrollIntoView?.({ block: 'start' }))
+  }
   return (
-    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'}>
-      <ProfileHeader
-        member={m}
-        onChange={member.reload}
-        details={details.data}
-        website={website.data}
-        postCounts={kinds ? (postCounts.data ?? null) : undefined}
-      />
+    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'} className={clsx(signature && 'sig-profile')}>
+      {signature ? (
+        <SignatureProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+          onSeePosts={seePosts}
+        />
+      ) : (
+        <ProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+        />
+      )}
+      {/* Signature: the white sheet continues under the tabs and the grid. */}
+      <div className={clsx(signature && 'sig-sheet -mx-3 min-h-[50vh] px-3 pb-6 pt-1')}>
       {profileTabs.length > 1 ? (
         <div className="mt-2">
-          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} />
+          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} signature={signature} />
           <section
             id="posts"
             role="tabpanel"
@@ -1139,6 +1159,7 @@ function MemberProfile({ username }: { username: string }) {
           <div className="mt-3">{postsBody}</div>
         </section>
       )}
+      </div>
     </div>
   )
 }
@@ -1155,10 +1176,23 @@ const PROFILE_TAB_LABELS: Record<ProfileTab, string> = { posts: 'Posts', reactio
  * Posts | Reposts | Saved: Reposts on your own profile (others' while profile_reposts is on), Saved on your own
  * profile only. A real tab list (arrow keys move between the tabs).
  */
-function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]; value: ProfileTab; onChange: (t: ProfileTab) => void; label: string }) {
+function ProfileTabs({
+  tabs: ids,
+  value,
+  onChange,
+  label,
+  signature = false,
+}: {
+  tabs: ProfileTab[]
+  value: ProfileTab
+  onChange: (t: ProfileTab) => void
+  label: string
+  /** SP-PRODUCT-006A: equal tabs, each with its icon, a cobalt underline on the active one. */
+  signature?: boolean
+}) {
   const tabs = ids.map((id) => [id, PROFILE_TAB_LABELS[id]] as const)
   return (
-    <div role="tablist" aria-label={label} className="flex border-b border-hairline" data-testid="profile-tabs">
+    <div role="tablist" aria-label={label} className={clsx('flex border-b', signature ? 'sig-line' : 'border-hairline')} data-testid="profile-tabs">
       {tabs.map(([id, label], i) => (
         <button
           key={id}
@@ -1176,8 +1210,13 @@ function ProfileTabs({ tabs: ids, value, onChange, label }: { tabs: ProfileTab[]
             onChange(next)
             document.getElementById(`profile-tab-${next}`)?.focus()
           }}
-          className={clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')}
+          className={
+            signature
+              ? 'sig-tab relative -mb-px inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 border-b-[3px] px-1 font-display text-meta font-bold transition-colors duration-150 ease-out min-[400px]:text-body'
+              : clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')
+          }
         >
+          {signature && <span className={ids.length > 2 ? 'max-[399.98px]:hidden' : 'max-[359.98px]:hidden'}>{SIGNATURE_TAB_ICONS[id]}</span>}
           {label}
         </button>
       ))}
@@ -1298,7 +1337,20 @@ function ReactionsList({
  */
 function SavedList() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  // SP-PRODUCT-006A (design_v2): the Signature grid, kept for the way back whatever ux13_navigation says.
+  const v2 = useSignatureOn()
+  const listKey = useListCacheKey('saved')
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: v2 ? 'saved' : listKey })
+  if (v2)
+    return (
+      <div className="space-y-3">
+        <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          Only you can see this
+        </p>
+        <SavedGridBody saved={saved} where="profile" />
+      </div>
+    )
   return (
     <div className="space-y-3">
       <p className="flex items-center gap-1.5 text-caption font-semibold text-ink-600" data-testid="profile-saved-private">
@@ -1611,35 +1663,6 @@ function ProfileHeader({
   )
 }
 
-/** Share profile: the share sheet where there is one, else the link is copied. */
-function useShareProfile(member: Member) {
-  const toast = useToast()
-  return async function share() {
-    const url = `${window.location.origin}/app/u/${member.username}`
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: `${member.displayName} on Splitpost`,
-          url,
-        })
-        return
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast({
-        tone: 'success',
-        title: 'Profile link copied',
-        body: member.isMe ? 'Members of Splitpost can open it to see your profile.' : `Members of Splitpost can open it to see ${member.displayName}'s profile.`,
-      })
-    } catch {
-      toast({ tone: 'warn', title: "Couldn't copy the link", body: url })
-    }
-  }
-}
-
 /** Share profile as a compact outlined icon button (directive D). */
 function ShareProfileButton({ member }: { member: Member }) {
   const share = useShareProfile(member)
@@ -1914,7 +1937,16 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
 
 export function SavedPage() {
   const api = useAppApi()
-  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: useListCacheKey('saved') })
+  const v2 = useSignatureOn()
+  const listKey = useListCacheKey('saved')
+  const saved = useLoad(() => api.savedPosts(), [api], { cacheKey: v2 ? 'saved' : listKey })
+  if (v2)
+    return (
+      <>
+        <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
+        <SavedGridBody saved={saved} where="page" />
+      </>
+    )
   return (
     <>
       <PageHeader title="Saved" subtitle="Posts you saved. Only you can see this list." />
@@ -1941,6 +1973,183 @@ export function SavedPage() {
         />
       )}
     </>
+  )
+}
+
+/**
+ * SP-PRODUCT-006A (Signature, design_v2): Saved as the mosaic grid, on /app/saved and the Saved tab of your own
+ * profile. The same private list (app_saved_page, most recently saved first, paged on saved time then id: each
+ * post's cursor is its saved time, cursorOf), each tile with Remove from Saved beside it (the existing unsave; the
+ * tile goes once the server confirms, with Undo). Older pages loaded here are kept for the history entry, and the
+ * scroll position is kept, so Back from a post returns to the same tile.
+ */
+function SavedGridBody({ saved, where }: { saved: ReturnType<typeof useLoad<Post[] | null>>; where: 'page' | 'profile' }) {
+  const api = useAppApi()
+  const toast = useToast()
+  const { key: entry } = useLocation()
+  const keepKey = `${entry}:${where}`
+  const [older, setOlder] = useState<Post[]>(() => keptSaved.get(keepKey)?.older ?? [])
+  const first = saved.data ?? null
+  const [done, setDone] = useState(() => keptSaved.get(keepKey)?.done ?? (first ? first.length < SAVED_PAGE : false))
+  const [removed, setRemoved] = useState<Set<string>>(() => new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  useKeptGridScroll(`saved:${where}`, first !== undefined && first !== null)
+  // A new first page (a refresh) decides whether more remain, unless this entry kept older pages.
+  const keptOlder = older.length > 0
+  useEffect(() => {
+    if (first && !keptOlder) setDone(first.length < SAVED_PAGE)
+  }, [first, keptOlder])
+  useEffect(() => {
+    if (older.length > 0 || done) rememberSaved(keepKey, { older, done })
+  }, [keepKey, older, done])
+  const seen = new Set<string>()
+  const all = [...(first ?? []), ...older].filter((p) => !removed.has(p.id) && (seen.has(p.id) ? false : (seen.add(p.id), true)))
+  // Every tile shown was removed but older saves remain: read the list again (it now starts with them).
+  const emptied = !!first && all.length === 0 && !done && removed.size > 0
+  useEffect(() => {
+    if (emptied) void saved.reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emptied])
+  if (saved.loading && saved.data === undefined) return <MosaicSkeleton label="Loading your saved posts" />
+  if (saved.error !== null && !first) return <ErrorNote error={saved.error} />
+  if (saved.data === null) return <Message tone="info">Saving posts isn't available yet.</Message>
+  if (all.length === 0) return emptied ? <MosaicSkeleton label="Loading your saved posts" /> : <SavedEmpty />
+  async function more() {
+    const last = all[all.length - 1]
+    if (!last || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      // The next page starts strictly after the last tile shown, by saved time then id (cursorOf: activityAt).
+      const next = (await api.savedPosts(cursorOf(last))) ?? []
+      setOlder((o) => [...o, ...next])
+      if (next.length < SAVED_PAGE) setDone(true)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const onRemoved = (post: Post) => {
+    setRemoved((r) => new Set(r).add(post.id))
+    // The kept first page loses it too, so Back never shows a post that is no longer saved.
+    saved.setData((d) => d?.filter((p) => p.id !== post.id))
+    setOlder((o) => o.filter((p) => p.id !== post.id))
+    toast({
+      tone: 'success',
+      title: 'Removed from Saved',
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          void api.save(post.id).then(
+            () => {
+              setRemoved((r) => {
+                const n = new Set(r)
+                n.delete(post.id)
+                return n
+              })
+              saved.setData((d) => (d ? [post, ...d.filter((p) => p.id !== post.id)].sort(bySavedTime) : d))
+            },
+            (e: unknown) => setError(e),
+          )
+        },
+      },
+    })
+  }
+  return (
+    <div data-testid="saved-grid-wrap">
+      <MosaicGrid
+        posts={all}
+        label="Saved posts"
+        testId="saved-grid"
+        unavailable={(p) => !p.media && !p.body.trim()}
+        action={(p) => <UnsaveTileButton post={p} onRemoved={onRemoved} />}
+      />
+      {error !== null && <ErrorNote error={error} />}
+      {!done && all.length > 0 && (
+        <div className="flex justify-center pt-4">
+          <button type="button" onClick={() => void more()} disabled={busy} className={buttonClass('secondary')} data-testid="saved-more">
+            {busy ? 'Loading…' : 'Show older saved posts'}
+          </button>
+        </div>
+      )}
+      {done && all.length > 0 && (
+        <p className="m-0 px-6 pb-2 pt-6 text-center text-sm text-ink-600" data-testid="saved-end">
+          That's everything you've saved.
+        </p>
+      )}
+    </div>
+  )
+}
+
+const SAVED_PAGE = 20
+const bySavedTime = (a: Post, b: Post) => Date.parse(b.activityAt ?? b.createdAt) - Date.parse(a.activityAt ?? a.createdAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+// The older pages a Saved grid loaded, per history entry, so Back returns to the same tiles. Bounded; cleared on sign-out.
+type KeptSaved = { older: Post[]; done: boolean }
+const keptSaved = new Map<string, KeptSaved>()
+registerSessionCache(() => keptSaved.clear())
+function rememberSaved(key: string, value: KeptSaved) {
+  keptSaved.delete(key)
+  keptSaved.set(key, value)
+  while (keptSaved.size > 20) keptSaved.delete(keptSaved.keys().next().value as string)
+}
+
+/** Remove from Saved on a tile: the existing unsave, then the tile goes. Named for the post, 44px. */
+function UnsaveTileButton({ post, onRemoved }: { post: Post; onRemoved: (post: Post) => void }) {
+  const api = useAppApi()
+  const { set } = usePostMeta(post.id)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function remove() {
+    if (busy) return
+    setBusy(true)
+    setFailed(false)
+    try {
+      await api.unsave(post.id)
+      set({ savedByMe: false })
+      onRemoved(post)
+    } catch {
+      setFailed(true)
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void remove()}
+        disabled={busy}
+        aria-label={`Remove from Saved: ${tileLabel(post, {})}`}
+        title="Remove from Saved"
+        className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)] disabled:opacity-60"
+        data-testid="saved-unsave"
+      >
+        <span className="grid size-8 place-items-center rounded-full bg-[var(--sig-chip)] text-[var(--sig-cobalt)] shadow-sm">
+          <Bookmark className="size-4 fill-current" strokeWidth={2} aria-hidden="true" />
+        </span>
+      </button>
+      {failed && (
+        <span className="sr-only" role="alert">
+          Couldn't remove this from Saved. Try again.
+        </span>
+      )}
+    </>
+  )
+}
+
+function SavedEmpty() {
+  return (
+    <div className="sig flex flex-col items-center gap-2 rounded-[20px] bg-[var(--sig-soft)] px-6 py-10 text-center" data-testid="saved-empty">
+      <span className="grid size-14 place-items-center rounded-full bg-[var(--sig-mint)] text-[var(--sig-ink)]" aria-hidden="true">
+        <Bookmark className="size-6" strokeWidth={2} />
+      </span>
+      <p className="m-0 pt-1 font-display text-lg font-extrabold text-[var(--sig-text)]">Nothing saved yet</p>
+      <p className="m-0 max-w-[34ch] text-sm leading-normal text-[var(--sig-muted)]">Tap the bookmark on any post to keep it here. Only you can see what you save.</p>
+      <Link to="/app/discover" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[var(--sig-cobalt)] px-5 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]">
+        Find posts in Discover
+      </Link>
+    </div>
   )
 }
 
