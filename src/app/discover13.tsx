@@ -1,8 +1,8 @@
-import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
 import clsx from 'clsx'
-import { discoverPeopleCardsOf, type DiscoverPersonCard, type Post } from './api'
+import { discoverPeopleCardsOf, type AppApi, type DiscoverPersonCard, type Post } from './api'
 import type { CatalogInterest, CreatorCohort, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatar, PostItem, profilePath, useLoad } from './components'
@@ -12,6 +12,8 @@ import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
 import { railShowsCreators } from './ux13Layout'
 import { useDesignV2On } from './designV2'
+import { MosaicGrid, MosaicSkeleton, mosaicKind, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 
 /**
  * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
@@ -391,8 +393,12 @@ function RailCreatorsList({ v2, seeAll }: { v2: boolean; seeAll: boolean }) {
   )
 }
 
-/** Discover's front page while ux13_discover is on. */
+/** Discover's front page while ux13_discover is on: SP-PRODUCT-006A's Signature Discover with design_v2, else as before. */
 export function Discover13Page() {
+  return useSignatureOn() ? <SignatureDiscover /> : <ClassicDiscover13 />
+}
+
+function ClassicDiscover13() {
   const api = useAppApi()
   const navigate = useNavigate()
   const { myInterests } = useUx13Discover()
@@ -461,6 +467,327 @@ export function Discover13Page() {
   )
 }
 
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-006A (Signature, design_v2 on): Discover as one cobalt header with the search field, Popular and Latest,
+// a filter control and the masonry grid. Popular is app_popular_posts exactly as ranked today (a ranking proposal is
+// separate); Latest is today's For you source (app_discover_feed, else app_discover_content) shown newest first. Both
+// read one first page (the reads take a limit and no cursor), so the grid ends with a calm note, never a spinner.
+// The chosen feed, the kind filter and the search live in the address (?feed=, ?kind=, ?q=); with the page's answers
+// kept for the way back and the scroll position kept per entry, Back from a post returns to the same place.
+
+export type DiscoverFeed = 'popular' | 'latest'
+const FEEDS: Array<[DiscoverFeed, string]> = [
+  ['popular', 'Popular'],
+  ['latest', 'Latest'],
+]
+const KINDS: Array<[PopularKind | null, string]> = [
+  [null, 'All posts'],
+  ['photo', 'Photos'],
+  ['video', 'Videos'],
+  ['text', 'Text'],
+]
+/** The most either read returns (app_popular_posts caps at 50). */
+export const SIGNATURE_PAGE = 50
+
+/** Latest: today's For you posts (no ranking of our own), newest first; the older read before 20261231400000. */
+export async function latestDiscoverPosts(api: AppApi): Promise<Post[]> {
+  const xs: Post[] = (await api.discoverFeed()) ?? (await api.discoverPosts()) ?? []
+  return [...xs].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+}
+
+const chipClass = (on: boolean) =>
+  clsx(
+    'min-h-11 flex-none rounded-full px-5 text-body font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]',
+    on ? 'bg-[var(--sig-mint)] text-[var(--sig-ink)]' : 'bg-[var(--sig-soft)] text-[var(--sig-text)]',
+  )
+const smallChipClass = (on: boolean) =>
+  clsx(
+    'min-h-11 flex-none rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]',
+    on ? 'bg-[var(--sig-mint)] text-[var(--sig-ink)]' : 'bg-[var(--sig-soft)] text-[var(--sig-text)]',
+  )
+const LINK_STATE = { from: 'discover', reason: null }
+
+function SignatureDiscover() {
+  const { params, set } = useUrlParamSetter()
+  const [, setParams] = useSearchParams()
+  const feed: DiscoverFeed = params.get('feed') === 'latest' ? 'latest' : 'popular'
+  const rawKind = params.get('kind')
+  const kind = KINDS.some(([k]) => k === rawKind) ? (rawKind as PopularKind) : null
+  const urlQuery = params.get('q') ?? ''
+  const [query, setQuery] = useState(urlQuery)
+  const q = urlQuery.trim()
+  const searching = q.length >= 2
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const panelId = useId()
+  const inputId = useId()
+  // Back or Forward to another search: the field shows it.
+  useEffect(() => setQuery(urlQuery), [urlQuery])
+  // The address follows the field a moment after typing stops (replacing the entry, so Back leaves Discover).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (query === urlQuery) return
+      const p = new URLSearchParams(params)
+      if (query) p.set('q', query)
+      else p.delete('q')
+      setParams(p, { replace: true })
+    }, 300)
+    return () => clearTimeout(t)
+  }, [query, urlQuery, params, setParams])
+  const change = (key: 'feed' | 'kind', value: string | null) => {
+    const p = new URLSearchParams(params)
+    if (value) p.set(key, value)
+    else p.delete(key)
+    if (p.toString() !== params.toString()) set(p)
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const p = new URLSearchParams(params)
+    if (query.trim()) p.set('q', query.trim())
+    else p.delete('q')
+    if (p.toString() !== params.toString()) setParams(p, { replace: true })
+  }
+  const clear = () => {
+    setQuery('')
+    const p = new URLSearchParams(params)
+    p.delete('q')
+    setParams(p, { replace: true })
+  }
+  const kindLabel = KINDS.find(([k]) => k === kind)?.[1] ?? 'All posts'
+  const lead = useHeaderLead()
+  return (
+    <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design="signature">
+      <header data-sig-band="" className={clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-1' : 'pt-4')} data-testid="discover-band">
+        {/* On phones the title stands in the header's row (one compact header); else it heads the band. */}
+        {lead ? (
+          <HeaderLead slot={lead} replacesBrand>
+            <h1 className={clsx(HEADER_TITLE_CLASS, 'pl-1')}>Discover</h1>
+          </HeaderLead>
+        ) : (
+          <h1 className="m-0 font-display text-display font-extrabold leading-tight tracking-[-0.02em]">Discover</h1>
+        )}
+        <form role="search" onSubmit={submit} className={clsx('relative', !lead && 'mt-3')}>
+          <label htmlFor={inputId} className="sr-only">
+            Search Splitpost
+          </label>
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[var(--sig-field-muted)]" strokeWidth={2} aria-hidden="true" />
+          <input
+            id={inputId}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search Splitpost"
+            autoComplete="off"
+            enterKeyHint="search"
+            className="h-12 w-full rounded-full border-0 bg-[var(--sig-field-bg)] pl-12 pr-12 text-base text-[var(--sig-field-text)] placeholder:text-[var(--sig-field-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-search-cancel-button]:hidden"
+            data-testid="discover-search-field"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={clear}
+              aria-label="Clear search"
+              className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-[var(--sig-field-muted)] focus-visible:outline-2 focus-visible:outline-[var(--sig-cobalt)]"
+              data-testid="discover-search-clear"
+            >
+              <X className="size-5" strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
+        </form>
+      </header>
+      <div className="relative -mx-3 -mt-[18px] min-h-[60vh] overflow-x-clip rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5" data-testid="discover-sheet">
+        {searching ? (
+          <SignatureSearchResults q={q} />
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <div role="group" aria-label="Show posts" className="flex flex-1 gap-2">
+                {FEEDS.map(([key, label]) => (
+                  <button key={key} type="button" aria-pressed={feed === key} onClick={() => change('feed', key === 'popular' ? null : key)} className={chipClass(feed === key)} data-testid={`discover-chip-${key}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                aria-controls={panelId}
+                aria-label={kind ? `Filters, ${kindLabel} only` : 'Filters'}
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="relative grid size-11 flex-none place-items-center rounded-full text-[var(--sig-text)] hover:bg-[var(--sig-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]"
+                data-testid="discover-filters"
+              >
+                <SlidersHorizontal className="size-6" strokeWidth={2} aria-hidden="true" />
+                {kind && <span className="absolute right-2 top-2 size-2.5 rounded-full bg-[var(--sig-accent)] ring-2 ring-[var(--sig-surface)]" aria-hidden="true" data-testid="discover-filters-on" />}
+              </button>
+            </div>
+            {filtersOpen && <SignatureFilters id={panelId} kind={kind} onKind={(k) => change('kind', k)} />}
+            <SignatureFeed feed={feed} kind={kind} />
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** The filter control's panel: the kind of post, and the Discover features that used to sit on the page. */
+function SignatureFilters({ id, kind, onKind }: { id: string; kind: PopularKind | null; onKind: (k: PopularKind | null) => void }) {
+  const { myInterests } = useUx13Discover()
+  const catalog = useCatalog()
+  return (
+    <div id={id} className="mt-3 flex flex-col gap-3 rounded-[18px] border border-[var(--sig-line)] bg-[var(--sig-surface)] p-3" data-testid="discover-filter-panel">
+      <div role="group" aria-label="Kind of post" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+        {KINDS.map(([k, label]) => (
+          <button key={label} type="button" aria-pressed={k === kind} onClick={() => onKind(k)} className={smallChipClass(k === kind)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {catalog.data && catalog.data.interests.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <h2 className="m-0 font-display text-base font-extrabold text-[var(--sig-text)]">Explore Topics</h2>
+            <Link to="/app/discover/topics" className="flex min-h-11 items-center px-2 text-sm font-semibold text-[var(--sig-accent)]">
+              See all
+            </Link>
+          </div>
+          <Scroller label="Explore Topics">
+            {catalog.data.interests.map((i, n) => (
+              <TopicTile key={i.id} interest={i} index={n} />
+            ))}
+          </Scroller>
+        </div>
+      )}
+      {catalog.error !== null && <ErrorNote error={catalog.error} />}
+      <div className="flex flex-wrap gap-2">
+        {myInterests && (
+          <Link to="/app/interests" className="flex min-h-11 items-center gap-2 rounded-full bg-[var(--sig-soft)] px-4 text-sm font-semibold text-[var(--sig-text)]" data-testid="personalize-feed">
+            <SlidersHorizontal className="size-4" strokeWidth={2} aria-hidden="true" />
+            Personalize your feed
+          </Link>
+        )}
+        <Link to="/app/discover/creators" className="flex min-h-11 items-center rounded-full bg-[var(--sig-soft)] px-4 text-sm font-semibold text-[var(--sig-text)]" data-testid="discover-creators-link">
+          Creators to Discover
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function SignatureFeed({ feed, kind }: { feed: DiscoverFeed; kind: PopularKind | null }) {
+  const api = useAppApi()
+  // Kept for the way back whatever ux13_navigation says: Back from a post shows the same grid at once.
+  const list = useLoad(
+    async (): Promise<Post[]> => {
+      if (feed === 'popular') return (await api.ux13Topics?.popularPosts(kind, SIGNATURE_PAGE)) ?? []
+      const xs = await latestDiscoverPosts(api)
+      return (kind ? xs.filter((p) => mosaicKind(p) === kind) : xs).slice(0, SIGNATURE_PAGE)
+    },
+    [api, feed, kind],
+    { cacheKey: `${CACHE}:signature:${feed}:${kind ?? 'all'}` },
+  )
+  useKeptGridScroll(`discover:${feed}:${kind ?? 'all'}`, list.data !== undefined)
+  const what = feed === 'popular' ? 'Popular posts' : 'Latest posts'
+  if (list.error !== null && !list.data) return <ErrorNote error={list.error} />
+  if (!list.data) return <div className="pt-3"><MosaicSkeleton label={`Loading ${what.toLowerCase()}`} /></div>
+  if (list.data.length === 0)
+    return (
+      <div className="flex flex-col items-center gap-1.5 px-6 py-14 text-center" data-testid="discover-empty">
+        <p className="m-0 font-display text-lg font-extrabold">{feed === 'popular' ? 'Nothing popular yet this week' : 'Nothing new right now'}</p>
+        <p className="m-0 max-w-[32ch] text-sm leading-normal text-[var(--sig-muted)]">
+          {kind ? 'Try another kind of post in Filters.' : 'New posts appear here as people share them. Search for a creator or a topic in the meantime.'}
+        </p>
+      </div>
+    )
+  return (
+    <div className="pt-3">
+      <MosaicGrid posts={list.data} label={what} linkState={LINK_STATE} testId="discover-grid" />
+      <p className="m-0 px-6 pb-2 pt-6 text-center text-sm leading-normal text-[var(--sig-muted)]" data-testid="discover-end">
+        {feed === 'popular' ? "You're up to date with this week's most popular posts." : "You're up to date with the newest posts."}
+      </p>
+    </div>
+  )
+}
+
+/** Search on the Signature Discover: creators first (a row), then topics, then the posts grid. */
+function SignatureSearchResults({ q }: { q: string }) {
+  const api = useAppApi()
+  const results = useLoad(async () => (await api.ux13Topics?.searchAll(q)) ?? null, [api, q], { cacheKey: `${CACHE}:signature-search:${q}` })
+  useKeptGridScroll(`discover-search:${q}`, results.data !== undefined)
+  const data = results.data
+  const setFollowing = (id: string, following: boolean) =>
+    results.setData((d) => (d ? { ...d, creators: d.creators.map((x) => (x.id === id ? { ...x, followedByMe: following } : x)) } : d))
+  if (results.error !== null && !data) return <ErrorNote error={results.error} />
+  if (data === undefined) return <MosaicSkeleton label="Searching" />
+  const none = !data || (data.creators.length === 0 && data.topics.length === 0 && data.posts.length === 0)
+  return (
+    <div className="flex flex-col" data-testid="discover-search-results" aria-live="polite">
+      {none ? (
+        <div className="flex flex-col items-center gap-2 px-7 py-12 text-center">
+          <span className="font-display text-lg font-extrabold">No results for "{q}"</span>
+          <span className="text-sm leading-normal text-[var(--sig-muted)]">Try a topic like Football (Soccer) or Gospel, or a creator's name.</span>
+        </div>
+      ) : (
+        <>
+          {data.creators.length > 0 && (
+            <>
+              <h2 className="m-0 pb-2 font-display text-lg font-extrabold">Creators</h2>
+              <Scroller label="Creators">
+                {data.creators.map((c) => (
+                  <SearchCreatorCard key={c.id} person={c} onChange={(following) => setFollowing(c.id, following)} />
+                ))}
+              </Scroller>
+            </>
+          )}
+          {data.topics.length > 0 && (
+            <>
+              <h2 className="m-0 pb-2 pt-4 font-display text-lg font-extrabold">Topics</h2>
+              <div className="flex flex-wrap gap-2">
+                {data.topics.map((t) => (
+                  <Link
+                    key={t.id}
+                    to={t.kind === 'interest' ? interestPath(t) : `${interestPath({ id: t.interest })}/${encodeURIComponent(t.id)}`}
+                    className="inline-flex min-h-11 items-center rounded-full bg-[var(--sig-soft)] px-4 text-sm font-semibold text-[var(--sig-text)]"
+                  >
+                    {t.label}
+                    {t.kind === 'topic' && <span className="font-normal">&nbsp;· {t.interestLabel}</span>}
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+          {data.posts.length > 0 && (
+            <>
+              <h2 className="m-0 pb-2 pt-4 font-display text-lg font-extrabold">Posts</h2>
+              <MosaicGrid posts={data.posts} label={`Posts matching ${q}`} linkState={LINK_STATE} testId="discover-search-grid" />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function SearchCreatorCard({ person, onChange }: { person: SearchCreator; onChange: (following: boolean) => void }) {
+  const to = profilePath(person)
+  return (
+    <div className="flex w-[132px] flex-none snap-start flex-col items-center gap-1.5 rounded-[18px] border border-[var(--sig-line)] bg-[var(--sig-surface)] px-2.5 pb-3 pt-3 text-center" data-testid="creator-card">
+      {to ? (
+        <Link to={to} className="flex min-w-0 max-w-full flex-col items-center gap-1.5">
+          <MemberAvatar member={person} size={56} />
+          <span className="max-w-full truncate text-sm font-bold text-[var(--sig-text)]">{person.displayName}</span>
+        </Link>
+      ) : (
+        <>
+          <MemberAvatar member={person} size={56} />
+          <span className="max-w-full truncate text-sm font-bold text-[var(--sig-text)]">{person.displayName}</span>
+        </>
+      )}
+      <span className="max-w-full truncate text-xs text-[var(--sig-muted)]">@{person.username}</span>
+      <FollowButton person={person} source="search" onChange={onChange} wide />
+    </div>
+  )
+}
+
 function PageBar({ title, parent, children }: { title?: string; parent: string; children?: ReactNode }) {
   return (
     <div className="sticky top-0 z-[5] -mx-3 flex h-14 flex-none items-center gap-1 border-b border-hairline bg-paper px-2">
@@ -513,6 +840,9 @@ function AllPopular() {
   const raw = params.get('kind')
   const kind = POPULAR_FILTERS.some(([k]) => k === raw) ? (raw as PopularKind) : null
   const list = useLoad(async () => (await api.ux13Topics?.popularPosts(kind, 30)) ?? [], [api, kind], { cacheKey: useListCacheKey(`${CACHE}:popular:${kind ?? 'all'}`) })
+  // SP-PRODUCT-006A (design_v2): the same posts as the Signature grid; Back returns to the same place.
+  const v2 = useSignatureOn()
+  useKeptGridScroll(`popular:${kind ?? 'all'}`, v2 && list.data !== undefined)
   return (
     <>
       <div role="group" aria-label="Filter posts" className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 pt-3">
@@ -534,9 +864,13 @@ function AllPopular() {
         ))}
       </div>
       {list.loading ? (
-        <PostsSkeleton />
+        v2 ? <div className="py-3"><MosaicSkeleton /></div> : <PostsSkeleton />
       ) : list.error !== null ? (
         <ErrorNote error={list.error} />
+      ) : v2 ? (
+        <div className="py-3">
+          <MosaicGrid posts={list.data ?? []} label="Popular posts" linkState={LINK_STATE} testId="popular-grid" />
+        </div>
       ) : (
         <div className="flex flex-col gap-3 py-3">
           {list.data?.map((p) => (
@@ -628,6 +962,8 @@ export function DiscoverSearchPage() {
     results.setData((d) => (d ? { ...d, creators: d.creators.map((x) => (x.id === id ? { ...x, followedByMe: following } : x)) } : d))
   const none = !!data && data.creators.length === 0 && data.topics.length === 0 && data.posts.length === 0
   const suggestions = (catalog.data?.interests ?? []).slice(0, 5).map((i) => i.label)
+  const v2 = useSignatureOn()
+  useKeptGridScroll(`search:${q}`, v2 && results.data !== undefined)
   return (
     <section aria-label="Search" className="flex flex-col" data-testid="discover-search">
       <PageBar parent="/app/discover">
@@ -698,11 +1034,17 @@ export function DiscoverSearchPage() {
           {data.posts.length > 0 && (
             <>
               <h2 className="pb-2 pt-[18px] font-display text-subhead font-extrabold text-brand-900">Posts</h2>
-              <div className="flex flex-col gap-3 pb-3">
-                {data.posts.map((p) => (
-                  <PostItem key={p.id} post={p} linkState={{ from: 'discover', reason: null }} />
-                ))}
-              </div>
+              {v2 ? (
+                <div className="pb-3">
+                  <MosaicGrid posts={data.posts} label={`Posts matching ${q}`} linkState={LINK_STATE} testId="discover-search-grid" />
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3 pb-3">
+                  {data.posts.map((p) => (
+                    <PostItem key={p.id} post={p} linkState={{ from: 'discover', reason: null }} />
+                  ))}
+                </div>
+              )}
             </>
           )}
         </>

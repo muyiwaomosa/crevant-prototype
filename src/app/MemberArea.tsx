@@ -43,10 +43,12 @@ import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, o
 import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, TAB_RAIL, barItemClass, railItemClass, tabRailItemClass } from './shell'
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
-import { HeaderActions } from './ux13Layout'
+import { useSignatureOn } from './mosaicGrid'
+import { HeaderActions, HeaderPoints, SignatureHeaderEnd } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell, MessagesLink } from './activity'
 import { useDesignV2, useDesignV2On } from './designV2'
+import { HeaderLeadContext } from './headerLead'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -730,6 +732,9 @@ export function ProfileForm({
   )
 }
 
+/** SP-PRODUCT-006A (Signature): the pages whose content opens as a rounded sheet over the cobalt band on phones. */
+const SHEET_ROUTES = ['/app']
+
 const NAV = [
   { to: '/app', label: 'Home', icon: NavIcons.home, end: true, tour: 'home' },
   { to: '/app/discover', label: 'Discover', icon: NavIcons.discover, tour: 'discover' },
@@ -763,11 +768,27 @@ function MemberLayout() {
   const ux = useUx13()
   // SP-PRODUCT-004 (design_v2 tablet concept): from 700px a narrow icon rail instead of the floating bar.
   const v2 = useDesignV2On()
+  // The Saved page picks its Signature band (with its own Back) from the same reading, so the shell's Back never shows
+  // beside it while the switches are still loading.
+  const signature = useSignatureOn()
+  // SP-PRODUCT-006A (Signature): on phones the content starts as a rounded sheet overlapping the cobalt band.
+  const { pathname } = useLocation()
+  const sheet = v2 && SHEET_ROUTES.includes(pathname)
+  // SP-PRODUCT-006A: on phones a page's cobalt band puts its top row (title or Back) here, in the header's row.
+  const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null)
   return (
     <ToastProvider>
       <PublishingProvider>
       <ContextRailProvider value={railSlot}>
-        <div className="min-h-dvh bg-paper text-body leading-[1.5]" data-testid="member-shell">
+      <HeaderLeadContext.Provider value={v2 ? leadSlot : null}>
+        <div
+          className={clsx(
+            'min-h-dvh bg-paper text-body leading-[1.5]',
+            // SP-PRODUCT-006A: on phones a page's own band (data-sig-band) continues the header with no line between.
+            v2 && 'max-tab:[&:has([data-sig-band])>header]:border-b-0',
+          )}
+          data-testid="member-shell"
+        >
           {/* SP-UX-002 v1.3 (ux13_navigation): where each entry was opened from, and each entry's scroll position. */}
           {ux.navigation && (
             <>
@@ -782,18 +803,40 @@ function MemberLayout() {
             Skip to content
           </a>
 
-          {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. */}
-          <header data-testid="member-header" className="sticky top-0 z-40 border-b border-header-edge bg-surface-header pt-[env(safe-area-inset-top)] text-on-header">
-            <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
-              <Link to="/app" aria-label="Splitpost home" className="flex items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
-                <SplitpostLogo className="size-[30px]" />
-                <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
-                  {BRAND.wordmark}
-                </span>
-              </Link>
-              <div className="flex min-w-0 items-center gap-1.5" data-testid="header-end">
+          {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. SP-PRODUCT-006A
+              (design_v2, Signature): the wordmark, the Connection Points control and the Activity bell. */}
+          <header
+            data-testid="member-header"
+            data-design={v2 ? 'signature' : undefined}
+            className={clsx('sticky top-0 z-40 border-b border-header-edge bg-surface-header pt-[env(safe-area-inset-top)] text-on-header', sheet && 'max-tab:border-b-0')}
+          >
+            <div className={clsx('flex items-center justify-between', v2 ? 'gap-2 px-4 pb-2 pt-2.5 max-[359.98px]:gap-1 max-[359.98px]:px-3' : 'gap-3 px-4 pb-2.5 pt-3.5')}>
+              {v2 ? (
+                // SP-PRODUCT-006A: the lead slot (a band page's title or Back, phones only), then the wordmark, which a
+                // page title stands in for (the bar's Home is the way home there).
+                <div className="group/lead flex min-w-0 items-center gap-1">
+                  <div ref={setLeadSlot} className="flex min-w-0 empty:hidden" data-testid="header-lead" />
+                  <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-white group-has-[[data-replaces-brand]]/lead:hidden" data-testid="member-brand">
+                    <SplitpostLogo className="size-[30px]" />
+                    <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
+                      {BRAND.wordmark}
+                    </span>
+                  </Link>
+                </div>
+              ) : (
+                <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
+                  <SplitpostLogo className="size-[30px]" />
+                  <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
+                    {BRAND.wordmark}
+                  </span>
+                </Link>
+              )}
+              {v2 && <HeaderPoints />}
+              <div className="flex min-w-0 shrink-0 items-center gap-1.5" data-testid="header-end">
               {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
-              {ux.layout ? (
+              {v2 ? (
+                <SignatureHeaderEnd />
+              ) : ux.layout ? (
                 <HeaderActions />
               ) : (
               /* SP-UX-001 r2: two quiet utilities, Insights and Settings (Create lives in the navigation). */
@@ -839,6 +882,8 @@ function MemberLayout() {
               </div>
             </div>
           </header>
+          {/* SP-PRODUCT-006A: the band continues 18px below the sticky header (phones), under the content's rounded top. */}
+          {sheet && <div aria-hidden="true" className="h-[18px] bg-surface-header tab:hidden" data-testid="header-skirt" />}
 
           <div className={clsx(v2 && 'tab:grid tab:grid-cols-[88px_minmax(0,1fr)]', DESK_GRID)} data-testid="member-grid">
             {v2 && (
@@ -873,11 +918,16 @@ function MemberLayout() {
 
             {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
             <main id="main" tabIndex={-1} className={clsx('min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12', v2 && 'tab:pb-12')}>
-              <div className="mx-auto w-full max-w-[600px] px-3 pt-3" data-testid="member-column">
+              <div
+                className={clsx('mx-auto w-full max-w-[600px] px-3 pt-3', sheet && 'max-tab:relative max-tab:-mt-[18px] max-tab:min-h-[60dvh] max-tab:rounded-t-[20px] max-tab:bg-surface-card')}
+                data-testid="member-column"
+                data-sheet={sheet ? 'true' : undefined}
+              >
                 {/* Publishing refinement: a post still on its way after the member left Create. */}
                 <PublishingIndicator />
                 {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
-                {ux.navigation && <ShellBack />}
+                {/* SP-PRODUCT-006A: Saved's Back is on its own cobalt band. */}
+                {ux.navigation && !(signature && pathname === '/app/saved') && <ShellBack />}
                 <Outlet />
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
@@ -912,6 +962,7 @@ function MemberLayout() {
             ))}
           </nav>
         </div>
+      </HeaderLeadContext.Provider>
       </ContextRailProvider>
       </PublishingProvider>
     </ToastProvider>

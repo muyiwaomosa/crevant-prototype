@@ -557,13 +557,17 @@ async function run(browser, w, theme) {
     } else if (!sw.activity_feed) record('comments-filter', vp, 'skip', 'activity_feed is off: the filter is not asserted until the founder turns it on')
     else if (!sw.activity_centre) record('comments-filter', vp, 'skip', 'activity_feed is on but activity_centre is off, so the app shows no Activity feed; not asserted')
     else {
-      const labels = await page.getByTestId('activity-filter').locator('option').allInnerTexts().catch(() => [])
+      // SP-PRODUCT-006A: with design_v2 the filter is a row of chips (buttons); without it, the select as before.
+      const filter = page.getByTestId('activity-filter')
+      const labels = await filter.locator('option, button').allInnerTexts().catch(() => [])
       const exact = labels.map((l) => l.trim()).includes('Comments and replies')
       record('comments-filter', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l.trim()}"`).join(', ') || 'none (no filter)'}`)
     }
     await screen('activity-conversation', null, async (notes) => {
       if (feedOn) {
-        await page.getByTestId('activity-filter').selectOption('comments')
+        const chip = page.getByTestId('activity-filter-comments')
+        if (await chip.count()) await chip.click()
+        else await page.getByTestId('activity-filter').selectOption('comments')
         const row = page.getByTestId('activity-row').first()
         const has = await visible(row, TIMEOUT / 2)
         if (has) await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))

@@ -24,13 +24,16 @@ export function usePageFocus(mainId = 'main') {
   useEffect(() => {
     const main = document.getElementById(mainId)
     if (!main) return
+    // SP-PRODUCT-006A: on phones a band page's heading stands in the header's row (headerLead.tsx).
+    const header = document.querySelector('[data-testid="member-header"]')
     const update = () => {
-      const t = titleFor(main.querySelector('h1')?.textContent)
+      const t = titleFor((main.querySelector('h1') ?? header?.querySelector('h1'))?.textContent)
       if (document.title !== t) document.title = t
     }
     update()
     const observer = new MutationObserver(update)
     observer.observe(main, { childList: true, subtree: true, characterData: true })
+    if (header) observer.observe(header, { childList: true, subtree: true, characterData: true })
     return () => observer.disconnect()
   }, [mainId])
 

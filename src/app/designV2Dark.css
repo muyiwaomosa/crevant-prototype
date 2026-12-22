@@ -26,11 +26,11 @@
   --color-surface-tint: #141e33;
   --color-surface-toast: #1e2b45;
   --color-toast-text: #f5f7fc;
-  --color-toast-accent: #a8d9cf;
+  --color-toast-accent: #4cf2c0;
   --color-toast-warn: #f5c56b;
   --color-toast-muted: #aebbd0;
   --color-surface-inverse: #1e2b45;
-  --color-inverse-edge: #5a7dcb;
+  --color-inverse-edge: #7c93ff;
   --color-surface-media: #0f172a;
   --color-surface-header: #141e33;
   --color-header-edge: #293750;
@@ -38,33 +38,36 @@
   --color-text-secondary: #aebbd0;
   --color-on-header: #f5f7fc;
   --color-border: #293750;
-  --color-accent: #2447a6;
-  --color-accent-edge: #5a7dcb;
-  /* React to this (Dec 16): a lifted cobalt fill, 3.5:1 against the page (#0b1220) and 3.1:1 against cards (#141e33),
-     with white text at 5.35:1; on hover #4a6dc9 (white 4.86:1). The official #2447a6 is 2.25:1 on the page. */
-  --color-accent-fill: #4166c4;
-  --color-accent-fill-hover: #4a6dc9;
+  --color-accent: #0b2fdf;
+  /* SP-PRODUCT-006A: cobalt on dark reads as #7c93ff (edges, focus rings, active navigation, icons): 6.7:1 on the page. */
+  --color-accent-edge: #7c93ff;
+  /* Primary fills (React to this, the REACTION label): a lifted cobalt, 3.7:1 against the page (#0b1220) and 3.3:1
+     against cards (#141e33), with white text at 5.1:1; on hover #2f50f5 (white 5.9:1). Signature cobalt #0b2fdf is
+     2.2:1 on the page. */
+  --color-accent-fill: #3a5bff;
+  --color-accent-fill-hover: #2f50f5;
   --color-on-accent: #ffffff;
-  --color-accent-2: #a8d9cf;
-  --color-accent-2-text: #a8d9cf;
-  --color-on-accent-2: #0f172a;
+  --color-accent-2: #4cf2c0;
+  --color-accent-2-text: #4cf2c0;
+  --color-on-accent-2: #0e1630;
   --color-chip-bg: #1e2b45;
   --color-nav-active-bg: #1e2b45;
-  --color-nav-active-fg: #f5f7fc;
+  --color-nav-active-fg: #7c93ff;
   --color-on-media: #ffffff;
   --color-on-media-secondary: rgb(255 255 255 / 0.85);
   --color-scrim: rgb(15 23 42 / 0.6);
   /* Input and control edges: 3:1 against cards and elevated surfaces. */
   --color-field-edge: #6b7a96;
   /* SP-PRODUCT-005B (reaction_identity): the Signature Split Card's tints in dark: navy carrying a little cobalt and a
-     little mint (no light blocks), a soft light divider, the emblem on elevated navy, and a lifted mint for the mark. */
+     little mint (no light blocks), a soft light divider and the emblem on elevated navy. SP-PRODUCT-006A: the mark and
+     the ORIGINAL label are Signature mint with ink text, as in light. */
   --color-reaction-tint: #1b2a4b;
   --color-original-tint: #132f2d;
   --color-reaction-divider: #cdd7ea;
   --color-reaction-emblem: #1e2b45;
-  --color-mint: #5ccfa4;
-  --color-original-badge: #1e4a40;
-  --color-on-original-badge: #b4ecd8;
+  --color-mint: #4cf2c0;
+  --color-original-badge: #4cf2c0;
+  --color-on-original-badge: #0e1630;
   --color-reaction-pill: #22335a;
   --color-on-reaction-pill: #c9d6f5;
 
@@ -92,11 +95,11 @@
   --color-brand-200: var(--color-border);
   --color-brand-300: var(--color-accent-edge);
   --color-brand-400: var(--color-accent-edge);
-  --color-brand-500: #3156b5;
+  --color-brand-500: #2b4ae6;
   --color-brand-600: var(--color-accent);
-  --color-brand-700: #1d3a8a;
-  --color-brand-800: #172f70;
-  --color-brand-900: #12255a;
+  --color-brand-700: #0822a8;
+  --color-brand-800: #071b86;
+  --color-brand-900: #06166b;
 
   --color-hairline: var(--color-border);
   --color-card-edge: var(--color-border);
@@ -111,7 +114,7 @@
   --color-danger-tint: var(--color-surface-elevated);
 
   --color-sp-primary: var(--color-accent);
-  --color-sp-primary-raised: #3156b5;
+  --color-sp-primary-raised: #2b4ae6;
   --color-sp-link: var(--color-text-primary);
   --color-sp-secondary: var(--color-accent-2);
   --color-sp-secondary-tint: var(--color-chip-bg);
@@ -168,7 +171,7 @@
   color: #ff8a80;
 }
 
-/* Creator styling: emphasised words read in seafoam (cobalt fails on navy). */
+/* Creator styling: emphasised words read in mint (cobalt fails on navy). */
 :root[data-design='v2'][data-theme='dark'] {
   --sp-emphasis: var(--color-accent-2-text);
 }

@@ -200,8 +200,12 @@ export function SplitJourneyPage({
 const RING = 112
 const STROKE = 10
 
-/** The progress ring. Decorative for assistive technology: the sentence beside it says the same in words. */
-export function ProgressRing({ pct, size = RING }: { pct: number; size?: number }) {
+/**
+ * The progress ring. Decorative for assistive technology: the sentence beside it says the same in words. SP-PRODUCT-006A:
+ * the header's Connection Points control draws the same ring, smaller (its own stroke and test id).
+ */
+export function ProgressRing({ pct, size = RING, stroke = STROKE, testId = 'split-ring' }: { pct: number; size?: number; stroke?: number; testId?: string }) {
+  const STROKE = stroke
   const r = (size - STROKE) / 2
   const c = 2 * Math.PI * r
   // Draws in from empty once (at once with reduced motion).
@@ -211,7 +215,7 @@ export function ProgressRing({ pct, size = RING }: { pct: number; size?: number 
     return () => window.clearTimeout(t)
   }, [pct])
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="shrink-0 -rotate-90" data-testid="split-ring" data-pct={pct}>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="shrink-0 -rotate-90" data-testid={testId} data-pct={pct}>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.18} strokeWidth={STROKE} />
       <circle
         cx={size / 2}

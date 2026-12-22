@@ -2,14 +2,16 @@
 // SP-PRODUCT-005F part 2 (activity_feed; founder decisions, Dec 18, 2026): one chronological Activity feed, no tabs,
 // Today / Yesterday / Earlier, similar notifications grouped, unread dots, Mark all as read, a compact filter, and
 // conversations behind their own header icon. With the switch off (or the server without the feed), Activity is as before.
+// SP-PRODUCT-006A: Conversations become a filter of Activity (/app/messages opens it), and with design_v2 the page takes
+// the Signature look (a cobalt band, filter chips with aria-pressed); the bell keeps one count (unreadTotal).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { ActivityFeedItem, ActivityFeedPage, AppApi, Features } from './api'
 import { AppApiProvider } from './AppApiContext'
-import { ActivityBell, ActivityPage, MessagesLink, MessagesPage } from './activity'
-import { feedDays, groupRows } from './activityFeed'
+import { ActivityBell, ActivityPage, MessagesLink, MessagesPage, unreadTotal } from './activity'
+import { conversationsUnread, feedDays, filterFrom, groupRows, sortConversations } from './activityFeed'
 
 const NOW = new Date('2026-12-18T15:00:00')
 beforeEach(() => {
@@ -71,6 +73,37 @@ function show(f: Partial<Features>, over: Partial<AppApi>, node: ReactNode = <Ac
   )
 }
 const feed = (items: ActivityFeedItem[]) => vi.fn(async (): Promise<ActivityFeedPage> => ({ readThrough: null, items }))
+
+function Location() {
+  const l = useLocation()
+  return <p data-testid="location">{l.pathname + l.search}</p>
+}
+
+/** The real routes: /app/activity and /app/messages as MemberRoutes has them, with the current address shown. */
+function showRoutes(f: Partial<Features>, over: Partial<AppApi>, at: string) {
+  const base: Partial<AppApi> = {
+    features: vi.fn(async () => ({ ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, ...f }) as Features),
+    activity: vi.fn(async () => ({ seenAt: null, items: [] })),
+    markActivitySeen: vi.fn(async () => undefined),
+    activitySummary: vi.fn(async () => ({ fresh: 0, unreadReplies: 0 })),
+    myActivity: vi.fn(async () => []),
+    myConversations: vi.fn(async () => []),
+    ...over,
+  }
+  const api = new Proxy(base, { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null) }) as AppApi
+  return render(
+    <MemoryRouter initialEntries={[at]}>
+      <AppApiProvider api={api}>
+        <Routes>
+          <Route path="/app/activity" element={<ActivityPage fallback={<p>Not found</p>} />} />
+          <Route path="/app/messages" element={<MessagesPage fallback={<p>Not found</p>} />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+        <Location />
+      </AppApiProvider>
+    </MemoryRouter>,
+  )
+}
 
 describe('helpers', () => {
   it('feedDays: Today, Yesterday and Earlier at local midnights; an empty group is left out', () => {
@@ -342,7 +375,8 @@ describe('conversations behind their own icon', () => {
   it('a message icon beside the bell only with conversations on, with unread replies', async () => {
     show({ ...ON, conversations: true, conversationsAvailable: true }, { activitySummary: vi.fn(async () => ({ fresh: 1, unreadReplies: 2 })) }, header)
     const link = await screen.findByRole('link', { name: 'Conversations, 2 unread' })
-    expect(link.getAttribute('href')).toBe('/app/messages')
+    // SP-PRODUCT-006A: it opens Activity with the Conversations filter chosen.
+    expect(link.getAttribute('href')).toBe('/app/activity?filter=conversations')
     expect(screen.getByTestId('messages-badge').textContent).toBe('2')
     // The bell's count is unchanged.
     expect(await screen.findByRole('link', { name: 'Activity, 3 new' })).toBeTruthy()
@@ -401,13 +435,20 @@ describe('conversations behind their own icon', () => {
     expect(screen.queryByTestId('header-messages')).toBeNull()
   })
 
-  it('/app/messages shows the conversations; not found while off', async () => {
+  it('/app/messages opens Activity with the Conversations filter (the conversations listed); not found while off', async () => {
     const myConversations = vi.fn(async () => [{ postId: 'p2', author: ben, excerpt: 'Busy thread', lastActivity: local('2026-12-18T10:00:00'), unread: 4 }])
-    show({ ...ON, conversations: true, conversationsAvailable: true }, { myConversations }, <MessagesPage fallback={<p>Not found</p>} />, '/app/messages')
+    showRoutes({ ...ON, conversations: true, conversationsAvailable: true }, { myConversations, activityFeed: feed([]) }, '/app/messages')
     const row = await screen.findByTestId('activity-conversation')
-    expect(within(row).getByTestId('activity-continue').getAttribute('href')).toBe('/app/post/p2')
+    expect(within(row).getByTestId('activity-conversation-link').getAttribute('href')).toBe('/app/post/p2')
+    expect(screen.getByTestId('activity-feed').getAttribute('data-filter')).toBe('conversations')
+    expect((screen.getByRole('combobox', { name: 'Show' }) as HTMLSelectElement).value).toBe('conversations')
+    expect(screen.getByTestId('location').textContent).toBe('/app/activity?filter=conversations')
     cleanup()
-    show(ON, { myConversations }, <MessagesPage fallback={<p>Not found</p>} />, '/app/messages')
+    showRoutes(ON, { myConversations, activityFeed: feed([]) }, '/app/messages')
+    expect(await screen.findByText('Not found')).toBeTruthy()
+    cleanup()
+    // activity_feed off: no Conversations page, exactly as before.
+    showRoutes({ activityCentre: true, activityCentreAvailable: true, conversations: true, conversationsAvailable: true }, { myConversations }, '/app/messages')
     expect(await screen.findByText('Not found')).toBeTruthy()
   })
 
@@ -416,5 +457,162 @@ describe('conversations behind their own icon', () => {
     expect(await screen.findByTestId('activity-feed')).toBeTruthy()
     expect(screen.queryByText('Discussions you follow')).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Conversations' })).toBeNull()
+  })
+})
+
+describe('SP-PRODUCT-006A: the bell has one honest count', () => {
+  it('unreadTotal: new notifications plus the unread replies no notification lists; conversations_unread never added again', () => {
+    expect(unreadTotal(null)).toBe(0)
+    expect(unreadTotal(undefined)).toBe(0)
+    expect(unreadTotal({ fresh: 1, unreadReplies: 2 })).toBe(3)
+    expect(unreadTotal({ fresh: 1, unreadReplies: 2, conversationsUnread: 7 })).toBe(3)
+    expect(unreadTotal({ fresh: 0, unreadReplies: 0, conversationsUnread: 5 })).toBe(0)
+  })
+
+  it('the bell shows exactly unreadTotal, with or without conversations_unread', async () => {
+    show({ ...ON, conversations: true, conversationsAvailable: true }, { activitySummary: vi.fn(async () => ({ fresh: 2, unreadReplies: 1, conversationsUnread: 9 })) }, <ActivityBell />)
+    expect(await screen.findByRole('link', { name: 'Activity, 3 new' })).toBeTruthy()
+    expect(screen.getByTestId('activity-badge').textContent).toBe('3')
+  })
+})
+
+describe('SP-PRODUCT-006A: helpers', () => {
+  const c = (postId: string, lastActivity: string | null, unread = 0) => ({ postId, author: ben, excerpt: `On ${postId}`, lastActivity, unread })
+  it('filterFrom: a known filter, Conversations only while conversations is on, anything else All', () => {
+    expect(filterFrom(null, true)).toBe('all')
+    expect(filterFrom('mentions', false)).toBe('mentions')
+    expect(filterFrom('comments', true)).toBe('comments')
+    expect(filterFrom('conversations', true)).toBe('conversations')
+    expect(filterFrom('conversations', false)).toBe('all')
+    expect(filterFrom('nonsense', true)).toBe('all')
+  })
+  it('sortConversations: newest activity first, none last; conversationsUnread sums the unread', () => {
+    const list = [c('a', local('2026-12-17T10:00:00'), 1), c('b', null, 2), c('c', local('2026-12-18T09:00:00'), 0), c('d', local('2026-12-18T11:00:00'), 3)]
+    expect(sortConversations(list).map((x) => x.postId)).toEqual(['d', 'c', 'a', 'b'])
+    expect(conversationsUnread(list)).toBe(6)
+    expect(conversationsUnread(null)).toBe(0)
+  })
+})
+
+describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
+  const V2 = { ...ON, designV2: true }
+  const CONV = { ...V2, conversations: true, conversationsAvailable: true }
+  const conversations = [
+    { postId: 'p2', author: ben, excerpt: 'Older thread', lastActivity: local('2026-12-17T10:00:00'), unread: 0 },
+    { postId: 'p3', author: cy, excerpt: 'Busy thread', lastActivity: local('2026-12-18T12:00:00'), unread: 4 },
+    { postId: 'p4', author: dee, excerpt: 'One reply', lastActivity: local('2026-12-18T09:00:00'), unread: 1 },
+  ]
+
+  it('a cobalt band with Back, the title and Mark all as read; filter chips are buttons with aria-pressed, All chosen', async () => {
+    showRoutes(CONV, { activityFeed: feed([it_({ unread: true })]), myConversations: vi.fn(async () => conversations) }, '/app/activity')
+    const band = await screen.findByTestId('activity-band')
+    expect(within(band).getByRole('heading', { level: 1, name: 'Activity' })).toBeTruthy()
+    expect(within(band).getByRole('button', { name: 'Back' })).toBeTruthy()
+    expect(within(band).getByRole('button', { name: 'Mark all as read' })).toBeTruthy()
+    const group = screen.getByRole('group', { name: 'Show' })
+    const chips = within(group).getAllByRole('button')
+    expect(chips.map((b) => b.getAttribute('data-testid'))).toEqual([
+      'activity-filter-all',
+      'activity-filter-conversations',
+      'activity-filter-mentions',
+      'activity-filter-reactions',
+      'activity-filter-comments',
+      'activity-filter-follows',
+    ])
+    expect(chips.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false'])
+    // The select of the earlier look is gone.
+    expect(screen.queryByRole('combobox')).toBeNull()
+    // The Conversations chip carries every unread reply in the conversations, for screen readers too.
+    await waitFor(() => expect(screen.getByTestId('activity-conversations-count').textContent).toBe('5'))
+    expect(screen.getByTestId('activity-filter-conversations').textContent).toContain(', 5 unread')
+  })
+
+  it('a chip narrows the feed, is pressed alone, and is kept in the address', async () => {
+    showRoutes(V2, {
+      activityFeed: feed([it_({ kind: 'like' }), it_({ kind: 'mention', commentId: 'm1' }), it_({ kind: 'take', postId: 't7' }), it_({ kind: 'follow', postId: null })]),
+    }, '/app/activity')
+    expect(await screen.findAllByTestId('activity-row')).toHaveLength(4)
+    // conversations off: no Conversations chip.
+    expect(screen.queryByTestId('activity-filter-conversations')).toBeNull()
+    const kinds = () => screen.queryAllByTestId('activity-row').map((r) => r.getAttribute('data-kind'))
+    fireEvent.click(screen.getByRole('button', { name: 'Reactions' }))
+    expect(kinds()).toEqual(['take'])
+    expect(screen.getByRole('button', { name: 'Reactions' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('location').textContent).toBe('/app/activity?filter=reactions')
+    fireEvent.click(screen.getByRole('button', { name: 'Mentions' }))
+    expect(kinds()).toEqual(['mention'])
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(kinds()).toEqual(['like', 'mention', 'take', 'follow'])
+    expect(screen.getByTestId('location').textContent).toBe('/app/activity')
+  })
+
+  it('All keeps Today, Yesterday and Earlier with unread dots and links, each item once across pages', async () => {
+    const first = Array.from({ length: 30 }, (_, i) => it_({ postId: `p${i}`, unread: i === 0, at: local(`2026-12-18T10:${String(59 - i).padStart(2, '0')}:00`) }))
+    const dup = first[29]
+    const activityFeed = vi.fn(async (before?: string | null) => ({ readThrough: null, items: before ? [dup, it_({ kind: 'repost', postId: 'z', at: local('2026-12-16T10:00:00') })] : first }))
+    showRoutes(V2, { activityFeed }, '/app/activity')
+    const rows = await screen.findAllByTestId('activity-row')
+    expect(rows).toHaveLength(30)
+    expect(within(rows[0]).getByTestId('activity-unread-dot')).toBeTruthy()
+    expect(within(rows[0]).getByRole('link').getAttribute('href')).toBe('/app/post/p0')
+    fireEvent.click(screen.getByTestId('activity-load-more'))
+    await waitFor(() => expect(screen.getAllByTestId('activity-row')).toHaveLength(31))
+    expect(screen.getByTestId('activity-day-today')).toBeTruthy()
+    expect(screen.getByTestId('activity-day-earlier')).toBeTruthy()
+  })
+
+  it('Conversations: every followed conversation newest first, with unread counts, each a link to the post and its replies', async () => {
+    const myConversations = vi.fn(async () => conversations)
+    showRoutes(CONV, { activityFeed: feed([it_({})]), myConversations }, '/app/activity')
+    await screen.findAllByTestId('activity-row')
+    fireEvent.click(screen.getByTestId('activity-filter-conversations'))
+    expect(screen.getByTestId('activity-filter-conversations').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('location').textContent).toBe('/app/activity?filter=conversations')
+    const rows = await screen.findAllByTestId('activity-conversation')
+    expect(myConversations).toHaveBeenCalledWith(50)
+    expect(rows.map((r) => within(r).getByRole('link').getAttribute('href'))).toEqual(['/app/post/p3', '/app/post/p4', '/app/post/p2'])
+    expect(rows.map((r) => r.getAttribute('data-unread'))).toEqual(['true', 'true', 'false'])
+    expect(within(rows[0]).getByTestId('activity-conversation-unread').textContent).toBe('4')
+    expect(within(rows[0]).getByRole('link').textContent).toContain('4 unread replies')
+    expect(within(rows[1]).getByRole('link').textContent).toContain('1 unread reply')
+    expect(within(rows[2]).queryByTestId('activity-conversation-unread')).toBeNull()
+    // The notifications are not drawn under it.
+    expect(screen.queryByTestId('activity-row')).toBeNull()
+    fireEvent.click(within(rows[0]).getByRole('link'))
+    expect(await screen.findByTestId('where')).toBeTruthy()
+    expect(screen.getByTestId('where').textContent).toBe('/app/post/p3')
+  })
+
+  it('Conversations with none yet: the empty state; with conversations off ?filter=conversations is All', async () => {
+    showRoutes(CONV, { activityFeed: feed([it_({})]) }, '/app/activity?filter=conversations')
+    expect(await screen.findByText('No conversations yet')).toBeTruthy()
+    cleanup()
+    const myConversations = vi.fn(async () => conversations)
+    showRoutes(V2, { activityFeed: feed([it_({})]), myConversations }, '/app/activity?filter=conversations')
+    expect(await screen.findAllByTestId('activity-row')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true')
+    expect(myConversations).not.toHaveBeenCalled()
+  })
+
+  it('Back with no earlier page of the app goes Home', async () => {
+    showRoutes(V2, { activityFeed: feed([]) }, '/app/activity')
+    fireEvent.click(await screen.findByTestId('activity-back'))
+    expect((await screen.findByTestId('where')).textContent).toBe('/app')
+  })
+
+  it('design_v2 off: no band and no chips (the select as before), with Conversations among its options', async () => {
+    showRoutes({ ...ON, conversations: true, conversationsAvailable: true }, { activityFeed: feed([it_({})]), myConversations: vi.fn(async () => conversations) }, '/app/activity')
+    const select = (await screen.findByRole('combobox', { name: 'Show' })) as HTMLSelectElement
+    expect(screen.queryByTestId('activity-band')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
+    // Conversations joins the options once the switches are read (they load after the first paint).
+    await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toEqual(['all', 'conversations', 'mentions', 'reactions', 'comments', 'follows']))
+    expect(Array.from(select.options).map((o) => o.textContent)).toContain('Comments and replies')
+    // Still the old look once the switches are known.
+    expect(screen.queryByTestId('activity-band')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
+    fireEvent.change(select, { target: { value: 'conversations' } })
+    expect((await screen.findAllByTestId('activity-conversation')).map((r) => within(r).getByRole('link').getAttribute('href'))).toEqual(['/app/post/p3', '/app/post/p4', '/app/post/p2'])
   })
 })

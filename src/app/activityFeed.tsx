@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { SplitpostReactionIcon } from './reactionIcon'
-import { AtSign, Bell, Heart, MessageCircle, MessageSquareQuote, Repeat2, Reply, UserPlus, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, AtSign, Bell, Heart, MessageCircle, MessageSquareQuote, Repeat2, Reply, UserPlus, type LucideIcon } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type ActivityFeedItem, type ActivityKind, type MemberSummary, type Post } from './api'
+import { messageFor, type ActivityFeedItem, type ActivityKind, type MemberSummary, type MyConversation, type Post } from './api'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatar, When, profilePath } from './components'
-import { commentPath } from './conversations'
+import { commentPath, useConversationsOn } from './conversations'
+import { useDesignV2On } from './designV2'
+import { useBack } from './navigation'
+import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
+import './activityFeed.css'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
 
@@ -16,8 +20,8 @@ import { VideoThumb } from './video'
  * SP-PRODUCT-005F part 2 (activity_feed; founder decisions of Dec 18, 2026): Activity as one chronological feed,
  * opened through the bell. No tabs: Today, Yesterday and Earlier (the member's local time), similar notifications
  * grouped into one row, an unread dot per row (opening a row marks it read) and Mark all as read. A compact filter
- * narrows what is loaded. Conversations have their own icon in the header (/app/messages); the member's own history
- * stays one quiet link away (/app/activity?view=mine). Read from app_activity_feed; when the server doesn't have it
+ * narrows what is loaded. SP-PRODUCT-006A: Conversations are one of the filters (?filter=conversations; /app/messages
+ * opens it), no longer a page of their own; the member's own history stays one quiet link away (/app/activity?view=mine). Read from app_activity_feed; when the server doesn't have it
  * (null), `legacy` (the tabbed Activity Centre) is shown instead.
  */
 
@@ -35,13 +39,16 @@ const KIND: Record<ActivityKind, { icon: LucideIcon; text: string; many: string 
 }
 
 export type FeedFilter = 'all' | 'mentions' | 'comments' | 'reactions' | 'follows'
+/** The kinds of notification each filter keeps (All first; Conversations, shown after All, is not a kind). */
 export const FILTERS: Array<{ key: FeedFilter; label: string; kinds: ActivityKind[] | null }> = [
   { key: 'all', label: 'All', kinds: null },
   { key: 'mentions', label: 'Mentions', kinds: ['mention'] },
-  { key: 'comments', label: 'Comments and replies', kinds: ['comment', 'reply'] },
   { key: 'reactions', label: 'Reactions', kinds: ['take'] },
+  { key: 'comments', label: 'Comments and replies', kinds: ['comment', 'reply'] },
   { key: 'follows', label: 'Follows', kinds: ['follow'] },
 ]
+/** What the page shows: a kind filter, or the conversations the member follows. */
+export type ViewFilter = FeedFilter | 'conversations'
 
 /** One row of the feed: one item, or similar items collapsed together (newest first). */
 export type FeedRow = { id: string; kind: ActivityKind; items: ActivityFeedItem[]; actors: MemberSummary[]; unread: boolean }
@@ -109,15 +116,58 @@ export function rowPath(row: FeedRow): string | null {
   return i.commentId ? commentPath(i.postId, i.commentId) : postPath(i.postId)
 }
 
-/** /app/activity with activity_feed on. `legacy` when the server doesn't have the feed; `onOpened` once it loaded. */
+/** At most 99 shown. */
+const countLabel = (n: number) => (n > 99 ? '99+' : String(n))
+
+/** The filter in the address (?filter=), so Back and old links (/app/messages) land on the same view; unknown is All. */
+export function filterFrom(value: string | null, conversations: boolean): ViewFilter {
+  if (value === 'conversations') return conversations ? 'conversations' : 'all'
+  return FILTERS.some((f) => f.key === value) ? (value as FeedFilter) : 'all'
+}
+
+/** The conversations the member follows, newest activity first (a conversation without activity last). */
+export function sortConversations(list: MyConversation[]): MyConversation[] {
+  const t = (c: MyConversation) => (c.lastActivity ? new Date(c.lastActivity).getTime() : Number.NEGATIVE_INFINITY)
+  return [...list].sort((a, b) => t(b) - t(a))
+}
+
+/** Every unread comment in the conversations shown (the Conversations chip's count). */
+export const conversationsUnread = (list: MyConversation[] | null | undefined) => (list ?? []).reduce((n, c) => n + Math.max(0, c.unread), 0)
+
+/**
+ * /app/activity with activity_feed on. `legacy` when the server doesn't have the feed; `onOpened` once it loaded.
+ *
+ * SP-PRODUCT-006A (Signature, while design_v2 is on): a cobalt band with Back, the title and Mark all as read, then the
+ * white sheet with compact filter chips (mint when chosen). With conversations on, a Conversations chip lists the
+ * discussions the member follows (app_my_conversations, as the Conversations page did), newest first with their unread
+ * counts, each opening the post and its replies. Without design_v2 the page is drawn as before (a select), with the
+ * same Conversations view among its options.
+ */
 export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false }: { legacy: ReactNode; onOpened: () => void | Promise<void>; mineLink: string; reactionMark?: boolean }) {
   const api = useAppApi()
   const id = useId()
+  const signature = useDesignV2On()
+  const conversationsOn = useConversationsOn()
+  const back = useBack('/app')
+  const lead = useHeaderLead()
+  const [params, setParams] = useSearchParams()
+  const filter = filterFrom(params.get('filter'), conversationsOn)
+  const setFilter = (f: ViewFilter) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (f === 'all') next.delete('filter')
+        else next.set('filter', f)
+        return next
+      },
+      { replace: true },
+    )
   const [items, setItems] = useState<ActivityFeedItem[] | null | undefined>(undefined)
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [filter, setFilter] = useState<FeedFilter>('all')
+  const [convs, setConvs] = useState<MyConversation[] | null | undefined>(undefined)
+  const [convError, setConvError] = useState<unknown>(null)
   const load = useCallback(
     async (before: string | null) => {
       if (!api.activityFeed) return setItems(null)
@@ -143,6 +193,19 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   useEffect(() => {
     void load(null)
   }, [load])
+  // The conversations are read once with the page (their count shows on the chip); at most 50, as the server allows.
+  useEffect(() => {
+    if (!conversationsOn) return
+    let live = true
+    const read = api.myConversations ? api.myConversations(50) : Promise.resolve(null)
+    read.then(
+      (c) => live && setConvs(c ? sortConversations(c) : null),
+      (e) => live && (setConvError(e), setConvs(null)),
+    )
+    return () => {
+      live = false
+    }
+  }, [api, conversationsOn])
 
   const setRead = (keys: Set<string> | null) =>
     setItems((prev) => prev && prev.map((x) => (x.unread && (keys === null || keys.has(x.key)) ? { ...x, unread: false } : x)))
@@ -167,83 +230,228 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   }
 
   if (items === null) return <>{legacy}</>
+  const choices: Array<{ key: ViewFilter; label: string }> = [
+    FILTERS[0],
+    ...(conversationsOn ? [{ key: 'conversations' as const, label: 'Conversations' }] : []),
+    ...FILTERS.slice(1),
+  ]
   const kinds = FILTERS.find((f) => f.key === filter)?.kinds ?? null
   const shown = items ? (kinds ? items.filter((x) => kinds.includes(x.kind)) : items) : []
   const anyUnread = !!items && items.some((x) => x.unread)
   const days = feedDays(shown)
-  return (
-    <div data-testid="activity-feed">
-      <PageHeader title="Activity" />
-      <div className="mb-4 flex items-center justify-between gap-3" data-testid="activity-feed-toolbar">
-        <label className="relative inline-flex items-center">
-          <span className="sr-only">Show</span>
-          <select
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as FeedFilter)}
-            data-testid="activity-filter"
-            className="h-9 appearance-none rounded-full border border-hairline bg-card py-0 pl-3.5 pr-8 text-meta font-semibold text-ink-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
-          >
-            {FILTERS.map((f) => (
-              <option key={f.key} value={f.key}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-          <svg aria-hidden="true" viewBox="0 0 12 12" className="pointer-events-none absolute right-3 size-3 text-sp-muted">
-            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </label>
-        <button
-          type="button"
-          onClick={() => void markAll()}
-          disabled={!anyUnread}
-          data-testid="activity-mark-all"
-          className="min-h-9 rounded-full px-3 text-meta font-semibold text-brand-700 hover:bg-brand-50 disabled:text-sp-muted disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
-        >
-          Mark all as read
-        </button>
+  const convUnread = conversationsUnread(convs)
+
+  const markAllButton = (
+    <button
+      type="button"
+      onClick={() => void markAll()}
+      disabled={!anyUnread}
+      data-testid="activity-mark-all"
+      className={
+        signature
+          ? 'min-h-11 shrink-0 rounded-full px-3 text-meta font-bold text-white transition-colors hover:bg-white/15 disabled:opacity-60 disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none'
+          : 'min-h-9 rounded-full px-3 text-meta font-semibold text-brand-700 hover:bg-brand-50 disabled:text-sp-muted disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500'
+      }
+    >
+      Mark all as read
+    </button>
+  )
+
+  const body = (
+    <div className="space-y-5">
+      {filter === 'conversations' ? (
+        <ConversationList list={convs} error={convError} signature={signature} />
+      ) : (
+        <>
+          {error !== null && <Message tone="error">{messageFor(error)}</Message>}
+          {items === undefined && <Spinner label="Loading notifications…" />}
+          {items && shown.length === 0 && error === null && (
+            <EmptyState
+              icon={<Bell className="h-7 w-7" />}
+              title={filter === 'all' ? 'Nothing new yet' : 'Nothing here yet'}
+              body={
+                filter === 'all'
+                  ? "When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here."
+                  : 'Nothing of this kind in what has loaded so far.'
+              }
+            />
+          )}
+          {days.map((d) => (
+            <section key={d.key} aria-labelledby={`${id}-${d.key}`} data-testid={`activity-day-${d.key}`}>
+              <h2 id={`${id}-${d.key}`} className={clsx('mb-2 px-1 text-meta font-bold uppercase tracking-[0.06em]', signature ? 'sp-act-heading' : 'text-sp-muted')}>
+                {d.label}
+              </h2>
+              {signature ? (
+                <ul aria-label={`Notifications, ${d.label.toLowerCase()}`} className="-mx-3 divide-y divide-hairline">
+                  {d.rows.map((r) => (
+                    <FeedRowItem key={r.id} row={r} onOpen={() => open(r)} reactionMark={reactionMark} signature />
+                  ))}
+                </ul>
+              ) : (
+                <Card className="overflow-hidden">
+                  <ul aria-label={`Notifications, ${d.label.toLowerCase()}`} className="divide-y divide-hairline">
+                    {d.rows.map((r) => (
+                      <FeedRowItem key={r.id} row={r} onOpen={() => open(r)} reactionMark={reactionMark} />
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </section>
+          ))}
+          {items && more && (
+            <button type="button" disabled={busy} onClick={() => void load(items[items.length - 1].at)} className={buttonClass('secondary', 'sm')} data-testid="activity-load-more">
+              {busy ? 'Loading…' : 'Show earlier'}
+            </button>
+          )}
+        </>
+      )}
+      <p className="pt-1 text-center">
+        <Link to={mineLink} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-muted hover:text-ink-900 hover:underline" data-testid="activity-your-activity">
+          Your activity
+        </Link>
+      </p>
+    </div>
+  )
+
+  if (!signature)
+    return (
+      <div data-testid="activity-feed" data-filter={filter}>
+        <PageHeader title="Activity" />
+        <div className="mb-4 flex items-center justify-between gap-3" data-testid="activity-feed-toolbar">
+          <label className="relative inline-flex items-center">
+            <span className="sr-only">Show</span>
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as ViewFilter)}
+              data-testid="activity-filter"
+              className="h-9 appearance-none rounded-full border border-hairline bg-card py-0 pl-3.5 pr-8 text-meta font-semibold text-ink-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500"
+            >
+              {choices.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.key === 'conversations' && convUnread > 0 ? `${f.label} (${countLabel(convUnread)} unread)` : f.label}
+                </option>
+              ))}
+            </select>
+            <svg aria-hidden="true" viewBox="0 0 12 12" className="pointer-events-none absolute right-3 size-3 text-sp-muted">
+              <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </label>
+          {markAllButton}
+        </div>
+        {body}
       </div>
-      <div className="space-y-5">
-        {error !== null && <Message tone="error">{messageFor(error)}</Message>}
-        {items === undefined && <Spinner label="Loading notifications…" />}
-        {items && shown.length === 0 && error === null && (
-          <EmptyState
-            icon={<Bell className="h-7 w-7" />}
-            title={filter === 'all' ? 'Nothing new yet' : 'Nothing here yet'}
-            body={
-              filter === 'all'
-                ? "When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here."
-                : 'Nothing of this kind in what has loaded so far.'
-            }
-          />
-        )}
-        {days.map((d) => (
-          <section key={d.key} aria-labelledby={`${id}-${d.key}`} data-testid={`activity-day-${d.key}`}>
-            <h2 id={`${id}-${d.key}`} className="mb-2 px-1 text-meta font-bold uppercase tracking-[0.06em] text-sp-muted">
-              {d.label}
-            </h2>
-            <Card className="overflow-hidden">
-              <ul aria-label={`Notifications, ${d.label.toLowerCase()}`} className="divide-y divide-hairline">
-                {d.rows.map((r) => (
-                  <FeedRowItem key={r.id} row={r} onOpen={() => open(r)} reactionMark={reactionMark} />
-                ))}
-              </ul>
-            </Card>
-          </section>
-        ))}
-        {items && more && (
-          <button type="button" disabled={busy} onClick={() => void load(items[items.length - 1].at)} className={buttonClass('secondary', 'sm')} data-testid="activity-load-more">
-            {busy ? 'Loading…' : 'Show earlier'}
+    )
+
+  return (
+    <div data-testid="activity-feed" data-filter={filter} data-look="signature">
+      <div data-sig-band="" className={clsx('sp-act-band -mx-3 -mt-3 px-3 pb-[30px] sm:rounded-t-[24px]', lead ? 'pt-0' : 'pt-2')} data-testid="activity-band">
+        <div className={clsx('flex items-center gap-1', lead ? 'min-h-11 justify-end' : 'min-h-14')}>
+          {/* On phones Back and the title stand in the header's row (one compact header); Mark all as read stays here. */}
+          <HeaderLead slot={lead} replacesBrand>
+          <button
+            type="button"
+            onClick={back}
+            aria-label="Back"
+            title="Back"
+            data-testid="activity-back"
+            className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none"
+          >
+            <ArrowLeft className="size-[22px]" strokeWidth={2} aria-hidden="true" />
           </button>
-        )}
-        <p className="pt-1 text-center">
-          <Link to={mineLink} className="text-meta font-semibold text-sp-muted hover:text-ink-900 hover:underline" data-testid="activity-your-activity">
-            Your activity
-          </Link>
-        </p>
+          <h1 className={lead ? HEADER_TITLE_CLASS : 'min-w-0 flex-1 truncate font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em] text-white'}>Activity</h1>
+          </HeaderLead>
+          {markAllButton}
+        </div>
+      </div>
+      <div className="sp-act-sheet relative -mx-3 -mt-[18px] min-h-[60vh] rounded-t-[20px] px-3 pb-6 pt-4">
+        <div
+          role="group"
+          aria-label="Show"
+          data-testid="activity-filter"
+          className="-mx-3 mb-4 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+        >
+          {choices.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(f.key)}
+              data-testid={`activity-filter-${f.key}`}
+              className="sp-act-chip inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-meta font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 motion-reduce:transition-none"
+            >
+              {f.label}
+              {f.key === 'conversations' && convUnread > 0 && (
+                <>
+                  <span aria-hidden="true" className="sp-act-count min-w-5 rounded-full px-1.5 text-center text-caption font-bold leading-5" data-testid="activity-conversations-count">
+                    {countLabel(convUnread)}
+                  </span>
+                  <span className="sr-only">, {countLabel(convUnread)} unread</span>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+        {body}
       </div>
     </div>
   )
+}
+
+/** The Conversations view: every conversation the member follows, newest first, each a link to the post and its replies. */
+function ConversationList({ list, error, signature }: { list: MyConversation[] | null | undefined; error: unknown; signature: boolean }) {
+  if (error !== null) return <Message tone="error">{messageFor(error)}</Message>
+  if (list === undefined) return <Spinner label="Loading conversations…" />
+  if (!list || list.length === 0)
+    return (
+      <EmptyState
+        icon={<MessageCircle className="h-7 w-7" />}
+        title="No conversations yet"
+        body="Conversations you start or join, on your posts and others', appear here with their unread replies."
+      />
+    )
+  const rows = (
+    <ul aria-label="Your conversations" data-testid="activity-conversations" className={clsx('divide-y divide-hairline', signature && '-mx-3')}>
+      {list.map((c) => (
+        <li key={c.postId} data-testid="activity-conversation" data-unread={c.unread > 0 ? 'true' : 'false'}>
+          <Link
+            to={postPath(c.postId)}
+            data-testid="activity-conversation-link"
+            className={clsx(
+              'flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-ink-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 motion-reduce:transition-none',
+              c.unread > 0 && (signature ? 'sp-act-unread' : 'bg-brand-50/60'),
+            )}
+          >
+            <span aria-hidden="true" className="shrink-0">
+              <MemberAvatar member={c.author} size={40} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-body text-ink-900">
+                <b className="font-bold">{c.author.displayName}</b>
+                <span className="font-normal text-ink-600">'s post</span>
+              </span>
+              <span className="mt-0.5 line-clamp-2 block text-meta text-ink-600">{c.excerpt}</span>
+              {c.lastActivity && (
+                <span className="mt-0.5 block text-caption text-sp-muted">
+                  <When iso={c.lastActivity} />
+                </span>
+              )}
+            </span>
+            {c.unread > 0 ? (
+              <>
+                <span aria-hidden="true" data-testid="activity-conversation-unread" className={clsx('shrink-0 rounded-full px-2 text-center text-caption font-bold leading-6', signature ? 'sp-act-count min-w-6' : 'min-w-6 bg-brand-600 text-white')}>
+                  {countLabel(c.unread)}
+                </span>
+                <span className="sr-only">, {c.unread === 1 ? '1 unread reply' : `${countLabel(c.unread)} unread replies`}</span>
+              </>
+            ) : (
+              <span aria-hidden="true" className="w-6 shrink-0" />
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+  return signature ? rows : <Card className="overflow-hidden">{rows}</Card>
 }
 
 /**
@@ -266,7 +474,7 @@ export const AVATAR_STACK = {
   badgeClass: '-bottom-2 -right-2',
 } as const
 
-function FeedRowItem({ row, onOpen, reactionMark }: { row: FeedRow; onOpen: () => void; reactionMark: boolean }) {
+function FeedRowItem({ row, onOpen, reactionMark, signature = false }: { row: FeedRow; onOpen: () => void; reactionMark: boolean; signature?: boolean }) {
   const k = KIND[row.kind]
   // With reaction_identity on (read once by the page), a reaction row carries the Splitpost reaction mark, the same
   // one as the action row.
@@ -313,14 +521,14 @@ function FeedRowItem({ row, onOpen, reactionMark }: { row: FeedRow; onOpen: () =
         </span>
       )}
       <span className="flex w-2.5 shrink-0 items-center self-center">
-        {row.unread && <span className="size-2.5 rounded-full bg-brand-600" data-testid="activity-unread-dot" aria-hidden="true" />}
+        {row.unread && <span className={clsx('size-2.5 rounded-full', signature ? 'sp-act-dot' : 'bg-brand-600')} data-testid="activity-unread-dot" aria-hidden="true" />}
       </span>
       {row.unread && <span className="sr-only">, Unread</span>}
     </>
   )
   const cls = clsx(
     'flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-ink-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500',
-    row.unread && 'bg-brand-50/60',
+    row.unread && (signature ? 'sp-act-unread' : 'bg-brand-50/60'),
   )
   return (
     <li data-testid="activity-row" data-kind={row.kind} data-unread={row.unread ? 'true' : 'false'} data-count={row.items.length}>

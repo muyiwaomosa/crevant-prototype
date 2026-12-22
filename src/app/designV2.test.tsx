@@ -29,19 +29,32 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     for (const s of selectors.filter((x) => !x.startsWith('@media'))) for (const part of s.split(',')) expect(part.trim().startsWith(":root[data-design='v2']"), part).toBe(true)
   })
 
-  it('use the approved roles: cobalt identity, seafoam relationships, a cool white reading ground', () => {
-    expect(token('sp-primary')).toBe('#2447a6')
+  it('use the approved Signature roles (SP-PRODUCT-006A): cobalt identity, mint connection, a cool white reading ground', () => {
+    expect(token('sp-primary')).toBe('#0b2fdf')
     expect(token('brand-600')).toBe(token('sp-primary'))
+    expect(token('brand-700')).toBe('#0822a8')
     expect(token('sp-link')).toBe(token('sp-primary'))
-    expect(token('sp-secondary')).toBe('#a8d9cf')
+    expect(token('accent')).toBe(token('sp-primary'))
+    expect(token('surface-header')).toBe(token('sp-primary'))
+    expect(token('sp-secondary')).toBe('#4cf2c0')
+    expect(token('accent-2')).toBe(token('sp-secondary'))
+    expect(token('mint')).toBe(token('sp-secondary'))
     expect(token('paper')).toBe('#f5f7fc')
     expect(token('sp-bg')).toBe(token('paper'))
     expect(token('card')).toBe('#ffffff')
-    expect(token('sp-ink')).toBe('#0f172a')
-    // Founder decision (Dec 15): one cobalt and one seafoam across the application, the official brand values.
+    expect(token('sp-topic-chip')).toBe('#eef2f8')
+    expect(token('border')).toBe('#e7ebf3')
+    expect(token('sp-ink')).toBe('#0e1630')
+    expect(token('text-secondary')).toBe('#5a6478')
+    // Mint is only ever behind ink text, never white text.
+    expect(token('on-accent-2')).toBe(token('sp-ink'))
+    expect(token('on-original-badge')).toBe(token('sp-ink'))
+    expect(contrast('#ffffff', token('accent-2')), 'white on mint must not be used').toBeLessThan(4.5)
+    // With design_v2 off the app keeps the earlier palette (index.css is not part of the Signature change).
     const brand = readFileSync(join(__dirname, '../index.css'), 'utf8')
-    const official = (name: string) => new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(brand)![1].toLowerCase()
-    for (const name of ['sp-primary', 'sp-secondary', 'brand-600', 'brand-700', 'brand-50', 'sp-secondary-tint', 'sp-secondary-text']) expect(token(name), name).toBe(official(name))
+    const legacy = (name: string) => new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(brand)![1].toLowerCase()
+    expect(legacy('sp-primary')).toBe('#2447a6')
+    expect(legacy('sp-secondary')).toBe('#a8d9cf')
     // Apricot (Connection Points) is not redefined.
     expect(css).not.toMatch(/--color-(sp-accent|spark-)/)
   })
@@ -57,7 +70,12 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     expect(contrast('#ffffff', token('brand-700')), 'white on cobalt hover').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('sp-muted-on-dark'), token('sp-primary')), 'muted text on cobalt').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('sp-secondary-text'), token('sp-secondary-tint')), 'Clique chip text').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('sp-ink'), token('sp-secondary')), 'ink on seafoam').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('sp-ink'), token('sp-secondary')), 'ink on mint').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('on-original-badge'), token('original-badge')), 'ORIGINAL label').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('on-accent'), token('accent-fill')), 'REACTION label').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('on-header'), token('surface-header')), 'white on the cobalt header').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('accent-2-text'), token('chip-bg')), 'Clique chip').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('toast-accent'), token('surface-toast')), 'toast action').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('sp-identity-ink'), token('sp-topic-chip')), 'topic chip').toBeGreaterThanOrEqual(4.5)
   })
 
@@ -67,7 +85,7 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     }
     // Midnight turns the card's text light (designV2.css, [data-surface='midnight']).
     const midnight = css.slice(css.indexOf("[data-surface='midnight']"))
-    // SP-PRODUCT-004A: cobalt text and links on midnight are the seafoam accent (no lavender), by reference to the token.
+    // SP-PRODUCT-004A: cobalt text and links on midnight are the mint accent (no lavender), by reference to the token.
     const light = (name: string) => {
       const m = midnight.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6}|var\\(--color-([a-z0-9-]+)\\))`))!
       return m[2] ? token(m[2]) : m[1]

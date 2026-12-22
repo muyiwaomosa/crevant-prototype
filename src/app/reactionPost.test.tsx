@@ -365,6 +365,32 @@ describe('005B: the interaction row', () => {
     for (const id of ['like-action', 'comment-toggle']) expect(screen.getByTestId(id).className).toMatch(/text-sp-muted/)
   })
 
+  it('SP-PRODUCT-006A: with design_v2 the counts are grouped ("2,148"), the names say the same, and the row keeps space at 320px', async () => {
+    const api = { ...cardApi({ reactionIdentity: true, designV2: true }), postMeta: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { ...meta(), repostCount: 1148 }]))) }
+    show(api, <PostItem post={post(O, { author: grace, likeCount: 2148, commentCount: 1327 })} />)
+    await screen.findByTestId('react-icon')
+    await waitFor(() => expect(screen.getByTestId('repost-action').textContent).toContain('1,148'))
+    // Label in name (WCAG 2.5.3): each name holds the visible, grouped count.
+    expect(screen.getByRole('button', { name: 'Like, 2,148 likes' })).toBe(screen.getByTestId('like-action'))
+    expect(screen.getByRole('button', { name: '1,327 comments' })).toBe(screen.getByTestId('comment-toggle'))
+    expect(screen.getByRole('button', { name: 'Repost, 1,148 reposts' })).toBe(screen.getByTestId('repost-action'))
+    const row = screen.getByTestId('post-actions').className.split(/\s+/)
+    for (const c of ['gap-1', 'max-[359.98px]:gap-[3px]', 'max-[359.98px]:[&_[data-testid=like-action]]:px-0', 'max-[359.98px]:[&_.tabular-nums]:text-caption']) expect(row).toContain(c)
+    expect(row).not.toContain('gap-0.5')
+    // Icons never shrink.
+    for (const id of ['like-action', 'comment-toggle', 'repost-action']) expect(screen.getByTestId(id).querySelector('svg')!.getAttribute('class')).toMatch(/\bshrink-0\b/)
+  })
+
+  it('design_v2 off: the counts as before ("2148"), the row spacing as before', async () => {
+    show(cardApi({ reactionIdentity: true }), <PostItem post={post(O, { author: grace, likeCount: 2148, commentCount: 1327 })} />)
+    await screen.findByTestId('react-icon')
+    expect(screen.getByRole('button', { name: 'Like, 2148 likes' })).toBe(screen.getByTestId('like-action'))
+    expect(screen.getByRole('button', { name: '1327 comments' })).toBe(screen.getByTestId('comment-toggle'))
+    const row = screen.getByTestId('post-actions').className.split(/\s+/)
+    expect(row).toContain('gap-0.5')
+    expect(row).not.toContain('gap-1')
+  })
+
   it('switch on, on the post page (comment count, not a button): the same order', async () => {
     show(cardApi({ reactionIdentity: true }), <PostItem post={post(O, { author: grace })} linkToPost={false} />)
     await screen.findByTestId('react-icon')
@@ -415,7 +441,7 @@ describe('005B: one branded reaction icon everywhere', () => {
     const drawing = files.filter((n) => readFileSync(join(dir, n), 'utf8').includes('data-testid="splitpost-reaction-icon"'))
     expect(drawing).toEqual(['reactionIcon.tsx'])
     const users = files.filter((n) => /<SplitpostReactionIcon\b/.test(readFileSync(join(dir, n), 'utf8'))).sort()
-    expect(users).toEqual(['activity.tsx', 'activityFeed.tsx', 'components.tsx', 'guideV2.tsx', 'pages.tsx', 'profileGrid.tsx', 'reactionCard.tsx', 'reactionFlow.tsx', 'reactionIcon.tsx'])
+    expect(users).toEqual(['activity.tsx', 'activityFeed.tsx', 'components.tsx', 'guideV2.tsx', 'mosaicGrid.tsx', 'pages.tsx', 'profileGrid.tsx', 'profileSignature.tsx', 'reactionCard.tsx', 'reactionFlow.tsx', 'reactionIcon.tsx'])
   })
 })
 

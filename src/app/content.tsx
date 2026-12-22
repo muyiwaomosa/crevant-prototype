@@ -26,7 +26,8 @@ import { useAppApi } from './AppApiContext'
 import { peekFeatures, useFeatures, useFeaturesState } from './onboarding'
 import { ErrorNote } from './components'
 import { useRecognize } from './recognition'
-import { useConnection } from './connection'
+import { fmt, useConnection } from './connection'
+import { useDesignV2On } from './designV2'
 import { PointsFloat } from './points'
 import { PickChip } from './memberSetup'
 import { topicIcon } from './topicIcons'
@@ -868,6 +869,9 @@ export function RepostButton({ post }: { post: Post }) {
   const [error, setError] = useState<unknown>(null)
   const reposted = meta?.repostedByMe === true
   const count = meta?.repostCount ?? 0
+  const v2 = useDesignV2On()
+  // SP-PRODUCT-006A: grouped as the reference ("1,148"), as the like and comment counts with design_v2 on; as before with it off.
+  const shown = v2 ? fmt(count) : String(count)
   const latest = useRef({ reposted, count })
   latest.current = { reposted, count }
   const toggle = useCallback(
@@ -924,9 +928,9 @@ export function RepostButton({ post }: { post: Post }) {
   if (post.isMine)
     return (
       <span className={clsx(actionClass, 'cursor-default opacity-50 hover:bg-transparent')} title="You can't repost your own post" data-testid="repost-action" data-state="own">
-        <Repeat2 className="size-5" aria-hidden="true" />
-        {count > 0 && <span className="tabular-nums" aria-hidden="true">{count}</span>}
-        <span className="sr-only">{count > 0 ? `${count} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
+        <Repeat2 className="size-5 shrink-0" aria-hidden="true" />
+        {count > 0 && <span className="tabular-nums" aria-hidden="true">{shown}</span>}
+        <span className="sr-only">{count > 0 ? `${shown} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
       </span>
     )
   return (
@@ -942,12 +946,12 @@ export function RepostButton({ post }: { post: Post }) {
         data-state={reposted ? 'reposted' : 'not-reposted'}
       >
         <PointsFloat target={{ postId: post.id, action: 'repost' }} />
-        <Repeat2 className={clsx('size-5', reposted && 'stroke-[2.6]')} aria-hidden="true" />
+        <Repeat2 className={clsx('size-5 shrink-0', reposted && 'stroke-[2.6]')} aria-hidden="true" />
         {/* Named "Reposted, 2 reposts" or "Repost" (WCAG 2.5.3: the visible count is in the name). */}
         <span className="sr-only">{`${reposted ? 'Reposted' : 'Repost'}${count > 0 ? ', ' : ''}`}</span>
         {count > 0 && (
           <>
-            <span className="tabular-nums">{count}</span>
+            <span className="tabular-nums">{shown}</span>
             <span className="sr-only">{count === 1 ? ' repost' : ' reposts'}</span>
           </>
         )}

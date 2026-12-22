@@ -1,0 +1,72 @@
+/*
+ * SP-PRODUCT-006A (Signature Splitpost; workstream C): the Activity page's own colours, with the approved tokens.
+ * Only the Signature markup of activityFeed.tsx (design_v2 on) uses these classes; without design_v2 nothing here
+ * applies. Dark values only while the root carries data-theme="dark" (theme.ts sets it only with design_v2).
+ *
+ *   cobalt #0B2FDF (band, counts, unread dot; white text on it 7.9:1), pressed cobalt #0822A8 (the band in dark),
+ *   mint #4CF2C0 (the chosen chip, always with ink #0E1630 text, 13:1), soft #EEF2F8 (other chips, ink text 16:1),
+ *   secondary #5A6478 (day headings on white, 6.1:1), cobalt on dark #7C93FF (text and marks on the dark card).
+ */
+.sp-act-band {
+  background: #0b2fdf;
+  color: #ffffff;
+}
+.sp-act-sheet {
+  background: #ffffff;
+}
+.sp-act-heading {
+  color: #5a6478;
+}
+.sp-act-chip {
+  background: #eef2f8;
+  color: #0e1630;
+}
+.sp-act-chip:hover {
+  background: #e7ebf3;
+}
+.sp-act-chip[aria-pressed='true'] {
+  background: #4cf2c0;
+  color: #0e1630;
+}
+.sp-act-count {
+  background: #0b2fdf;
+  color: #ffffff;
+}
+.sp-act-dot {
+  background: #0b2fdf;
+}
+.sp-act-unread {
+  background: rgb(11 47 223 / 0.05);
+}
+
+:root[data-theme='dark'] .sp-act-band {
+  /* One band with the dark header above it, no seam (SP-PRODUCT-006A review). */
+  background: var(--color-surface-header, #141e33);
+}
+:root[data-theme='dark'] .sp-act-sheet {
+  background: var(--color-surface-card, #141e33);
+}
+:root[data-theme='dark'] .sp-act-heading {
+  color: var(--color-text-secondary, #aebbd0);
+}
+:root[data-theme='dark'] .sp-act-chip {
+  background: var(--color-surface-elevated, #1e2b45);
+  color: #f5f7fc;
+}
+:root[data-theme='dark'] .sp-act-chip:hover {
+  background: #293750;
+}
+:root[data-theme='dark'] .sp-act-chip[aria-pressed='true'] {
+  background: #4cf2c0;
+  color: #0e1630;
+}
+:root[data-theme='dark'] .sp-act-count {
+  background: #7c93ff;
+  color: #0e1630;
+}
+:root[data-theme='dark'] .sp-act-dot {
+  background: #7c93ff;
+}
+:root[data-theme='dark'] .sp-act-unread {
+  background: rgb(124 147 255 / 0.1);
+}

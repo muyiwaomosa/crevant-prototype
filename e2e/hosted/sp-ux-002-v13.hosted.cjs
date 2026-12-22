@@ -514,11 +514,29 @@ async function established(browser, vp) {
       const header = page.getByTestId('member-header')
       // Help Shape Splitpost appears once the feedback access read returns, which can be after the profile has
       // loaded: wait for it (as for every other read here) before reading the header; still a fail if it never comes.
-      await header.getByTestId('header-feedback').waitFor({ timeout: TIMEOUT }).catch(() => {})
-      const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
-      const sizes = await header.locator('[data-testid="header-actions"] a').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))
-      const headerOk = JSON.stringify(labels) === JSON.stringify(['Splitpost home', 'Insights', 'Help Shape Splitpost', 'Settings']) && sizes.every((w) => w === 40)
-      notes.push(`header ${labels.join(', ')}; icon boxes ${sizes.join('/')} px`)
+      // SP-PRODUCT-006A (Signature, design_v2 on): the header keeps the brand, the Connection Points control and the bell;
+      // Creator Insights is an owner action on the Profile and Settings and Help Shape Splitpost are in its menu.
+      const signature = (await header.locator('[data-testid="header-actions"][data-design="signature"]').count()) > 0
+      let headerOk
+      if (signature) {
+        const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
+        const moved = ['/app/insights', '/app/settings', '/app/feedback', '/app/messages'].filter((h) => hrefs.includes(h))
+        const brand = (await header.getByTestId('member-brand').count()) === 1
+        const bell = hrefs.some((h) => /^\/app\/activity/.test(h || ''))
+        const insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
+        await page.getByTestId('profile-owner-menu').click()
+        const settingsLink = page.getByTestId('profile-menu-settings')
+        const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
+        await page.keyboard.press('Escape')
+        headerOk = moved.length === 0 && brand && bell && insights && settings
+        notes.push(`Signature header links ${hrefs.join(', ')}; moved out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
+      } else {
+        await header.getByTestId('header-feedback').waitFor({ timeout: TIMEOUT }).catch(() => {})
+        const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+        const sizes = await header.locator('[data-testid="header-actions"] a').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)))
+        headerOk = JSON.stringify(labels) === JSON.stringify(['Splitpost home', 'Insights', 'Help Shape Splitpost', 'Settings']) && sizes.every((w) => w === 40)
+        notes.push(`header ${labels.join(', ')}; icon boxes ${sizes.join('/')} px`)
+      }
       // FA-01: no owner panel, no Add profile picture; Saved posts in the owner menu beside Edit profile; tabs kept.
       const panel = await page.getByText('Only you can see this', { exact: true }).count()
       const addPicture = await page.getByTestId('profile-add-picture').count()
@@ -526,11 +544,18 @@ async function established(browser, vp) {
       // The tabs appear once the reposts list has loaded: wait for them before counting.
       await visible(page.getByTestId('profile-tabs'), TIMEOUT)
       const tabs = (await page.getByRole('tab', { name: 'Posts' }).count()) > 0 && (await page.getByRole('tab', { name: 'Reposts' }).count()) > 0
-      await page.getByRole('button', { name: 'More options for your profile' }).click()
-      const saved = page.getByTestId('profile-owner-saved')
-      const savedOk = (await saved.isVisible()) && (await saved.getAttribute('href')) === '/app/saved'
-      await step(page, vp, 'FA', 'profile-menu')
-      await page.keyboard.press('Escape')
+      let savedOk
+      if (signature) {
+        // Signature: Saved is an owner-only tab beside Posts, Reactions and Reposts.
+        savedOk = (await page.getByRole('tab', { name: /Saved/ }).count()) === 1
+        await step(page, vp, 'FA', 'profile-menu')
+      } else {
+        await page.getByRole('button', { name: 'More options for your profile' }).click()
+        const saved = page.getByTestId('profile-owner-saved')
+        savedOk = (await saved.isVisible()) && (await saved.getAttribute('href')) === '/app/saved'
+        await step(page, vp, 'FA', 'profile-menu')
+        await page.keyboard.press('Escape')
+      }
       const profileOk = panel === 0 && addPicture === 0 && camera === 1 && tabs && savedOk
       notes.push(`profile: owner panel ${panel}, Add profile picture ${addPicture}, picture camera ${camera}, Posts and Reposts ${tabs}, Saved posts in the menu ${savedOk}`)
       // FA-02 and FA-03: Discover previews all one size; rows without a visible scrollbar; the page never wider than the screen.
@@ -558,7 +583,13 @@ async function established(browser, vp) {
     await journey('J4', vp, page, async () => {
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-edit').waitFor()
-      await page.getByTestId('member-header').getByTestId('header-settings').click()
+      if ((await page.getByTestId('member-header').getByTestId('header-settings').count()) > 0) {
+        await page.getByTestId('member-header').getByTestId('header-settings').click()
+      } else {
+        // SP-PRODUCT-006A (Signature): Settings is in the owner's Profile menu.
+        await page.getByTestId('profile-owner-menu').click()
+        await page.getByTestId('profile-menu-settings').click()
+      }
       await page.waitForURL(/\/app\/settings$/)
       await page.getByTestId('settings-list').getByRole('link', { name: /My Interests/ }).click()
       await page.waitForURL(/\/app\/interests$/)
