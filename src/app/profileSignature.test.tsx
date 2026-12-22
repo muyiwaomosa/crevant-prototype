@@ -16,7 +16,8 @@ import type { AppApi, Features, Member, Post } from './api'
  * prototype, and the mosaic. Against the real members area with an in-memory data layer that logs every call.
  */
 
-// The build-time Staging flag (vite.config.ts compiles it in); tests set it per case.
+// The build-time Staging flag (vite.config.ts compiles it in); tests set it per case: both the exported flag and the
+// compiled-in constant that isSupportPrototypeEnabled reads first, as a real Staging build defines both.
 const flags = vi.hoisted(() => ({ staging: false }))
 vi.mock('../build-flags', async (importOriginal) => {
   const real = await importOriginal<typeof import('../build-flags')>()
@@ -155,6 +156,7 @@ afterEach(() => {
   clearLoadCache()
   forgetKeptGrids()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   window.localStorage.clear()
 })
 
@@ -171,6 +173,7 @@ describe('Support Creator prototype: the Staging gate', () => {
 
   it('Production URL: no prototype; Support stays in the More menu exactly as today', async () => {
     flags.staging = true
+    vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
     vi.stubEnv('VITE_SUPABASE_URL', PRODUCTION_URL)
     const { api } = makeApi(V2)
     renderAt('/app/u/grace', api)
@@ -193,6 +196,7 @@ describe('Support Creator prototype: the Staging gate', () => {
 
   it('Staging: the mint Support opens the preview; paid options are "Coming later", nothing is collected, nothing is written', async () => {
     flags.staging = true
+    vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
     vi.stubEnv('VITE_SUPABASE_URL', STAGING_SUPABASE_URL)
     const { api, log } = makeApi(V2)
     renderAt('/app/u/grace', api)
