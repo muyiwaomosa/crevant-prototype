@@ -323,6 +323,17 @@ async function profilePostLink(page) {
 // Create: the universal composer (ux13_three_topics), or the simple composer (composer_v2, SP-PRODUCT-004 v1.1): its
 // text is "Write a post" ("Caption" once media is added), Post at the top, one media input (Library) for a photo or a
 // video, and Topic opens the same topic picker.
+// The post page opened from "View post": the router changes the address first and draws the page in a React
+// transition, so Home (which also shows the new post, with its tags) can still be on screen when the address already
+// names the post. Wait for Home to go, then return this post's own article (by its id), never Home's card.
+async function openedPost(page) {
+  await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+  const id = new URL(page.url()).pathname.split('/').pop()
+  await page.locator('[data-testid="home-feed"]').waitFor({ state: 'detached' })
+  const post = page.locator(`article[data-testid="post"][data-post-id="${id}"]`).first()
+  await post.waitFor()
+  return { post, id }
+}
 async function openComposer(page) {
   await page.goto(appUrl('/app/new'))
   const simpleForm = page.locator('[data-testid="post-composer"][data-variant="simple"]')
@@ -764,11 +775,9 @@ async function established(browser, vp) {
       const top = (await homeRows(page))[0]
       const onTop = !!top && /Acceptance Ama/.test(top.author)
       await page.getByRole('button', { name: 'View post' }).click()
-      await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
-      const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
-      await post.waitFor()
-      // The tags are read just after the post shows (one batched call): wait for them before reading.
-      await post.getByTestId('post-tag').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+      const { post } = await openedPost(page)
+      // The tags are read just after the post shows (one batched call): wait for all three before reading.
+      await post.getByTestId('post-tag').nth(2).waitFor({ timeout: TIMEOUT }).catch(() => {})
       const tags = await post.getByTestId('post-tag').allInnerTexts()
       const views = post.getByTestId('post-views')
       const count = (await views.count()) ? /\d/.test(flat(await views.first().innerText())) : false
@@ -809,11 +818,8 @@ async function established(browser, vp) {
       await composer.publish.click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await page.getByRole('button', { name: 'View post' }).click()
-      await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+      const { post, id: postId } = await openedPost(page)
       const postUrl = page.url()
-      const postId = new URL(postUrl).pathname.split('/').pop()
-      const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
-      await post.waitFor()
       const shown = await visible(post.getByTestId('post-video'), TIMEOUT)
       // FA-05: the video above its caption, the caption above the bar (the post page, then your own profile).
       const above = async (card) => {
