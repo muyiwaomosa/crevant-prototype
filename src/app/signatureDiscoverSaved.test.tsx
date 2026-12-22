@@ -386,6 +386,30 @@ describe('Saved as the grid (design_v2)', () => {
     expect(within(await screen.findByTestId('saved-sheet')).getByTestId('saved-grid')).toBeTruthy()
   })
 
+  it('never two Backs, not even on the first paint while the shell is still reading the switches', async () => {
+    const { api } = makeApi({ ...SIG, ux13Navigation: true }, { savedPosts: async () => SAVED.slice(0, 1) })
+    // The first visit answers the switches; coming back to Saved, the page knows them at once (the same answer) and
+    // the shell must not add its own Back beside the band's for even one paint.
+    renderAt('/app/saved', api)
+    await screen.findByTestId('saved-band')
+    cleanup()
+    const seen: number[] = []
+    const watch = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="saved-band"]')) seen.push(screen.queryAllByRole('button', { name: 'Back' }).length)
+    })
+    watch.observe(document.body, { childList: true, subtree: true })
+    try {
+      renderAt('/app/saved', api)
+      await screen.findByTestId('saved-band')
+      await waitFor(() => expect(within(screen.getByTestId('saved-sheet')).getByTestId('saved-grid')).toBeTruthy())
+    } finally {
+      watch.disconnect()
+    }
+    expect(seen.length).toBeGreaterThan(0)
+    expect(Math.max(...seen)).toBe(1)
+    expect(screen.queryByTestId('shell-back')).toBeNull()
+  })
+
   it('phones: one compact header, the band title in the header row in place of the wordmark (Home stays in the bar)', async () => {
     const original = window.matchMedia
     window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 699.98px)', media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia

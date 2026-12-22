@@ -43,6 +43,7 @@ import { ARCHIVED_POLICY_TEXTS, POLICY_RELOAD_MESSAGE, POLICY_UPDATED_MESSAGE, o
 import { requiredKey, usePolicyOffer } from '../public/policies/usePolicyOffer'
 import { ContextRail, ContextRailProvider, DESK_GRID, NavIcons, RAIL_STICKY, TAB_RAIL, barItemClass, railItemClass, tabRailItemClass } from './shell'
 import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigation'
+import { useSignatureOn } from './mosaicGrid'
 import { HeaderActions, HeaderPoints, SignatureHeaderEnd } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell, MessagesLink } from './activity'
@@ -767,6 +768,9 @@ function MemberLayout() {
   const ux = useUx13()
   // SP-PRODUCT-004 (design_v2 tablet concept): from 700px a narrow icon rail instead of the floating bar.
   const v2 = useDesignV2On()
+  // The Saved page picks its Signature band (with its own Back) from the same reading, so the shell's Back never shows
+  // beside it while the switches are still loading.
+  const signature = useSignatureOn()
   // SP-PRODUCT-006A (Signature): on phones the content starts as a rounded sheet overlapping the cobalt band.
   const { pathname } = useLocation()
   const sheet = v2 && SHEET_ROUTES.includes(pathname)
@@ -923,7 +927,7 @@ function MemberLayout() {
                 <PublishingIndicator />
                 {/* SP-UX-002 v1.3 (ux13_navigation): Back where a page has none (Settings, its pages, Insights). */}
                 {/* SP-PRODUCT-006A: Saved's Back is on its own cobalt band. */}
-                {ux.navigation && !(v2 && pathname === '/app/saved') && <ShellBack />}
+                {ux.navigation && !(signature && pathname === '/app/saved') && <ShellBack />}
                 <Outlet />
                 {/* SP-ACT-001 R2.8: the first follow and first points moments (non-modal, once per account). */}
                 <EducationMoments />
