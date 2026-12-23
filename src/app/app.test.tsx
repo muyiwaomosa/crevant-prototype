@@ -109,6 +109,7 @@ import { fitWithin } from './photoPrep'
 import { MAX_SECONDS } from './videoPrep'
 import { mediaKindOf } from './media'
 import { VideoTestPage, clampRatio } from './video'
+import { mediaFrameRatio } from './mediaFrame'
 
 // The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it.
 vi.mock('./photoPrep', async (importOriginal) => {
@@ -10857,6 +10858,64 @@ describe('video posts (20261213000000)', () => {
     await screen.findAllByTestId('post-video-player')
     const boxes = screen.getAllByTestId('post-video').map((el) => el.firstElementChild as HTMLElement)
     expect(boxes.some((b) => b.getAttribute('data-ratio') === '0.563')).toBe(true)
+  })
+
+  it('SP-PRODUCT-007 media consistency: photos and videos share one feed frame (width, radius, margin, shape bounds, height cap), videos never cropped', async () => {
+    expect(mediaFrameRatio(9 / 16)).toEqual({ ratio: 0.8, clamped: true })
+    expect(mediaFrameRatio(1)).toEqual({ ratio: 1, clamped: false })
+    expect(mediaFrameRatio(16 / 9).ratio).toBeCloseTo(1.7778)
+    expect(mediaFrameRatio(3)).toEqual({ ratio: 1.91, clamped: true })
+    expect(mediaFrameRatio(Number.NaN)).toEqual({ ratio: 4 / 3, clamped: true })
+    const f = fakeApi('me', { video: true, photos: true })
+    const shapes: Array<[string, number, number]> = [
+      ['portrait', 720, 1280],
+      ['square', 1080, 1080],
+      ['landscape', 1280, 720],
+    ]
+    const ids: Record<string, string> = {}
+    for (const [name, width, height] of shapes) {
+      for (const kind of ['photo', 'video'] as const) {
+        const id = f.seedPost('c1', `${kind} ${name}`)
+        f.posts.find((p) => p.id === id)!.media =
+          kind === 'photo'
+            ? { kind: 'photo', width, height, description: null }
+            : { kind: 'video', width, height, description: null, durationMs: 11000, poster: true }
+        ids[`${kind}-${name}`] = id
+      }
+    }
+    for (const [name] of shapes) {
+      const frames: HTMLElement[] = []
+      for (const kind of ['photo', 'video'] as const) {
+        const view = renderApp(`/app/post/${ids[`${kind}-${name}`]}`, f.api)
+        const frame = (await screen.findAllByText(`${kind} ${name}`)) && (await waitFor(() => {
+          const el = document.querySelector<HTMLElement>(`[data-media-frame="${kind}"]`)
+          if (!el) throw new Error(`no ${kind} frame`)
+          return el
+        }))
+        frames.push(frame.cloneNode(false) as HTMLElement)
+        view.unmount()
+      }
+      const [photo, video] = frames
+      // The same frame: full width (no narrowing width rule), the same corner radius, the same shape and height cap.
+      for (const el of [photo, video]) {
+        expect(el.className).toContain('w-full')
+        expect(el.className).toContain('rounded-media')
+        expect(el.style.width).toBe('')
+        expect(el.style.maxHeight).toBe('min(80vh, 680px)')
+      }
+      expect(video.style.aspectRatio).toBe(photo.style.aspectRatio)
+      expect(video.getAttribute('data-frame')).toBe(photo.getAttribute('data-ratio'))
+    }
+    // The video keeps its own shape inside the frame (whole, never cropped): a 9:16 clip in a 4:5 frame.
+    renderApp(`/app/post/${ids['video-portrait']}`, f.api)
+    const v = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-media-frame="video"]')
+      if (!el) throw new Error('no video frame')
+      return el
+    })
+    expect(v.getAttribute('data-ratio')).toBe('0.563')
+    expect(v.getAttribute('data-frame')).toBe('0.800')
+    expect(v.querySelector('video')?.className ?? 'object-contain').toContain('object-contain')
   })
 
   it('the device test page: testers check, convert and upload privately, see the times, play the clip and copy the results', async () => {
