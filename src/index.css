@@ -196,6 +196,17 @@
   --color-text-primary: var(--color-ink-900);
   --color-text-secondary: var(--color-muted);
   --color-on-header: var(--color-paper);
+  /* SP-PRODUCT-007 Cobalt header (founder amendment, Dec 23, final): the header's Connection Points bar is mint on a
+     translucent white track, its controls lift on a translucent white hover and ring in white on focus, and its quieter
+     text is white at 80% (5.3:1 on the cobalt band). designV2.css and designV2Dark.css keep these in both themes. */
+  --color-header-progress: var(--color-sp-secondary);
+  --color-header-track: rgb(255 255 255 / 0.3);
+  --color-header-hover: rgb(255 255 255 / 0.14);
+  --color-header-muted: rgb(255 255 255 / 0.8);
+  --color-header-focus: #ffffff;
+  /* The Clique portraits' initials (no picture yet): a soft blue tile with a cobalt serif letter (9.4:1). */
+  --color-avatar-soft: #e4eafa;
+  --color-on-avatar-soft: var(--color-brand-600);
   --color-border: var(--color-hairline);
   --color-accent: var(--color-brand-600);
   --color-accent-edge: var(--color-brand-600);
@@ -237,6 +248,8 @@
   --color-pick-library: #d6eee8;
   --color-pick-photo: #fbe0cb;
   --color-pick-video: #e4dff7;
+  /* Text, offered only while visual_first is off (founder decision B1): soft cobalt. */
+  --color-pick-text: #dde5f8;
   --color-on-pick: #0b123f;
 }
 

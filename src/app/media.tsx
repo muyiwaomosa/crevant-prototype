@@ -528,8 +528,9 @@ function PhotoComposer({
   const videoReady = videoState?.stage === "done" && videoState.result !== null;
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
-  // SP-PRODUCT-007 (visual first): an original post needs a photo or a video; a reaction keeps its written form.
-  const mediaRequired = !reactionTo && !allowText;
+  // SP-PRODUCT-007 (visual first): while visual_first is on, an original post needs a photo or a video; a reaction keeps
+  // its written form. Founder decision B1 (Dec 23): off (or not there, as on Production), text posts work as before.
+  const mediaRequired = !reactionTo && !allowText && features?.visualFirst === true;
   // SP-PRODUCT-004 2.7 (creator_styling): how a text post looks. Marks follow the words as the text is edited.
   // Visual first: styling was for standalone text posts only, so it is offered only where text alone can still post.
   const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired;
@@ -884,6 +885,7 @@ function PhotoComposer({
         publishing={publishing}
         busy={busy}
         cannotPost={cannotPost}
+        textAllowed={!mediaRequired}
         media={mediaFirst}
         hasMedia={photo !== null || withVideo}
         reading={reading}
@@ -1173,6 +1175,8 @@ function SimpleComposer(p: {
   publishing: boolean;
   busy: boolean;
   cannotPost: boolean;
+  /** Text alone can be posted (visual_first off, founder decision B1): Create offers Text among its choices again. */
+  textAllowed: boolean;
   media: React.ReactNode;
   hasMedia: boolean;
   reading: boolean;
@@ -1365,13 +1369,14 @@ function SimpleComposer(p: {
       onLibrary={mediaOn ? p.openLibrary : undefined}
     />
   );
-  // Quick Picks (founder amendment, Dec 23): Library, Photo and Video, each one tap; there is no Text choice.
+  // Quick Picks (founder amendment, Dec 23): Library, Photo and Video, each one tap. Text only while text alone can
+  // post (visual_first off, founder decision B1): it goes to the text box, as Create's Text choice did before.
   const modes = pc && (
     <QuickPickTiles
-      offered={{ library: mediaOn, photo: pc.photoCamera, video: pc.videoCamera }}
+      offered={{ library: mediaOn, photo: pc.photoCamera, video: pc.videoCamera, text: p.textAllowed }}
       busy={p.busy}
       testId="create-modes"
-      onPick={(k) => (k === "library" ? p.openLibrary() : pc.openCapture(k))}
+      onPick={(k) => (k === "library" ? p.openLibrary() : k === "text" ? textRef.current?.focus() : pc.openCapture(k))}
     />
   );
   return (

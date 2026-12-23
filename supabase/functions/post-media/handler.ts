@@ -44,6 +44,12 @@ export interface Deps {
    * never member Production. Set by the entry point from the project; missing means no.
    */
   posterBackfillAllowed?: boolean
+  /**
+   * Member Production only, and only while the founder's temporary PRODUCTION_POSTER_BACKFILL_KEY is set
+   * (productionPosterBackfillFor in the entry point): the project reference and a constant-time check of that one key.
+   * Missing (every other project, or no key) means the route refuses on member Production exactly as before.
+   */
+  productionPosterBackfill?: ProductionPosterBackfill | null
   /** Stores a sample creator's picture or cover in its own bucket (never overwriting). */
   uploadIdentity(bucket: IdentityBucket, path: string, bytes: Uint8Array): Promise<boolean>
   log(event: string, detail?: Record<string, string | number | boolean>): void
@@ -232,9 +238,14 @@ export async function handle(req: Request, action: string, deps: Deps): Promise<
 
   if (action === 'poster-backfill') {
     // SP-PRODUCT-007 posters for existing videos (20270130700000): the founder's Staging poster workflow lists published
-    // videos without a poster and stores one frame of each as its poster. Staging and local only (never member
-    // Production), and keyed like the sample route: it carries no member and must present the sample media key.
-    if (deps.posterBackfillAllowed !== true) return json(404, { error: 'not_found' })
+    // videos without a poster and stores one frame of each as its poster. Staging and local: keyed like the sample route
+    // (no member; the sample media key). Member Production: refused unless the founder's one-off run is open (its own
+    // temporary key, set and unset by the founder, plus the exact phrase; PRODUCTION-POSTER-BACKFILL.md).
+    if (deps.posterBackfillAllowed !== true) {
+      // Member Production: only the founder-authorised one-off run (productionPosterBackfillRefusal), else 404 as before.
+      if (productionPosterBackfillRefusal(req, deps.productionPosterBackfill)) return json(404, { error: 'not_found' })
+      return await posterBackfill(req, deps)
+    }
     if (!deps.sampleKeyMatches(req.headers.get('x-sample-media-key') ?? '')) return json(401, { error: 'not_signed_in' })
     return await posterBackfill(req, deps)
   }
@@ -706,6 +717,33 @@ export async function sampleUpload(req: Request, deps: Deps): Promise<Response> 
 
 /** Where the poster backfill route may run: Staging and local Supabase only. Member Production, or anything else, never. */
 export const posterBackfillAllowedFor = (role: string | null): boolean => role === 'staging' || role === 'local'
+// The founder-authorised one-off run on member Production (SP-PRODUCT-007, Dec 23; docs/sp-product-007/PRODUCTION-POSTER-BACKFILL.md).
+// Off unless the founder sets a temporary function secret, PRODUCTION_POSTER_BACKFILL_KEY, which no other route reads and
+// which must differ from every other key; the founder unsets it straight after the run, success or failure.
+export type ProductionPosterBackfill = { ref: string; keyMatches: (presented: string) => boolean }
+/** The phrase every member Production request must carry in x-poster-backfill-confirm, naming this very project. */
+export const productionPosterPhrase = (ref: string): string => `BACKFILL POSTERS ON ${ref}`
+export const PRODUCTION_POSTER_KEY_HEADER = 'x-production-poster-key'
+/**
+ * Whether member Production's poster backfill is open: only on member Production, only with a key of at least 32
+ * characters that equals neither the sample media key nor the drain key (so it opens nothing else, and no other key
+ * opens it). Anything else: null, and the route refuses.
+ */
+export function productionPosterBackfillFor(role: string | null, ref: string, key: string, otherKeys: string[], keyMatches: (secret: string, presented: string) => boolean): ProductionPosterBackfill | null {
+  if (role !== 'member-production' || !/^[a-z0-9]{20}$/.test(ref) || key.length < 32) return null
+  if (otherKeys.some((k) => k !== '' && k === key)) return null
+  return { ref, keyMatches: (presented) => keyMatches(key, presented) }
+}
+/**
+ * True (refuse) unless all three hold: the run is open (the founder's temporary key is set), the request names this
+ * project in the exact phrase, and it presents that key in its own header. A Staging-style call (the sample media key
+ * in x-sample-media-key) never passes: that header is not read here.
+ */
+export function productionPosterBackfillRefusal(req: Request, open: ProductionPosterBackfill | null | undefined): boolean {
+  if (!open) return true
+  if ((req.headers.get('x-poster-backfill-confirm') ?? '') !== productionPosterPhrase(open.ref)) return true
+  return !open.keyMatches(req.headers.get(PRODUCTION_POSTER_KEY_HEADER) ?? '')
+}
 // Long enough for the workflow to read one frame of each listed video, one after another.
 export const POSTER_BACKFILL_LINK_SECONDS = 600
 export const POSTER_BACKFILL_MAX_LIST = 10

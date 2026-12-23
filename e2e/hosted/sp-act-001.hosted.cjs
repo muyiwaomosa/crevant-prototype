@@ -182,6 +182,23 @@ async function closeMoments(page) {
     if (await m.isVisible().catch(() => false)) await m.getByRole('button', { name: /^Close: / }).click().catch(() => {})
   }
 }
+// The first of several screens that can come next (each a locator), polled up to ms; null when none showed. A poll
+// rather than Promise.race of waitFor calls, so no wait is left running (and later rejecting) after the race.
+async function firstVisible(choices, ms = 20000) {
+  const until = Date.now() + ms
+  for (;;) {
+    for (const [key, locator] of Object.entries(choices)) if (await locator.first().isVisible().catch(() => false)) return key
+    if (Date.now() >= until) return null
+    await sleep(250)
+  }
+}
+// SP-UX-002 v1.3 S4: whether My Interests is on as the app reads it. /app/interests is My Interests while
+// ux13_my_interests is on and sends the member to Settings otherwise (myInterests.tsx, MyInterestsRoute).
+async function myInterestsOn(page) {
+  await page.goto(`${APP}/app/interests`)
+  const shown = await firstVisible({ mine: page.getByTestId('my-interests'), settings: page.getByTestId('settings-list') })
+  return shown === 'mine' && new URL(page.url()).pathname === '/app/interests'
+}
 // Active use of the page: small scrolls and pointer moves, as a member reading does.
 async function beActive(page, seconds) {
   for (let i = 0; i < seconds * 2; i++) {
@@ -331,21 +348,33 @@ async function phaseA(browser, vp) {
     })
     await row('22', vp, cpage, 'my-split-referrals', async () => {
       await cpage.goto(`${APP}/app/split`)
-      await cpage.getByTestId('split-more-referrals').locator('summary').click()
+      // My Split shows Referrals in one of three approved layouts, by staging's switches: the classic page's "More about
+      // My Split" row (split-more-referrals), Package A's Earn tab (my_split_tabs), or SP-005's journey fold "Invite
+      // friends" (split_journey). Each holds the same referral card (referral-joined, referral-places), checked below.
+      const layouts = {
+        classic: cpage.getByTestId('split-more-referrals').locator('summary'),
+        tabs: cpage.getByTestId('split-tab-button-earn'),
+        journey: cpage.getByTestId('split-journey-referrals').locator('summary'),
+      }
+      const layout = await firstVisible(layouts)
+      if (!layout) throw new Error('My Split showed none of its referral entries (More about My Split, the Earn tab, Invite friends)')
+      await layouts[layout].click()
       const joined = flat(await cpage.getByTestId('referral-joined').innerText().catch(() => ''))
       const places = cpage.getByTestId('referral-places')
       const placesText = flat(await places.innerText().catch(() => ''))
       return [joined.includes('Acceptance Follower 1') && placesText.length > 0 ? 'pass' : 'fail',
-        `joined: ${joined.includes('Acceptance Follower 1') ? 'Acceptance Follower 1' : 'not shown'}; places (${await places.getAttribute('data-state').catch(() => '-')}): ${placesText.slice(0, 120)}`]
+        `${layout} layout; joined: ${joined.includes('Acceptance Follower 1') ? 'Acceptance Follower 1' : 'not shown'}; places (${await places.getAttribute('data-state').catch(() => '-')}): ${placesText.slice(0, 120)}`]
     })
     await row('19', vp, cpage, 'sample-creator', async () => {
-      if (!SAMPLE_USER) return ['skip', 'no active sample creator with a published post on staging']
+      if (!SAMPLE_USER) return ['skip', 'no active sample creator on staging']
       await cpage.goto(`${APP}/app/u/${encodeURIComponent(SAMPLE_USER)}`)
       const identity = cpage.getByTestId('profile-identity')
       const badge = await visible(identity.getByTestId('sample-creator-badge'))
       const disclosure = cpage.getByTestId('sample-creator-disclosure')
       const link = await disclosure.getByRole('link', { name: 'About sample creators' }).count()
-      let postBadge = 'no post given'
+      // The workflow gives the creator's newest live photo or video post, else any live post, else none (data: the
+      // creator has no live post; the profile, About link and Help are still checked).
+      let postBadge = 'no live post by any active sample creator (data)'
       if (SAMPLE_POST) {
         await cpage.goto(`${APP}/app/post/${encodeURIComponent(SAMPLE_POST)}`)
         const post = cpage.getByTestId('post').first()
@@ -378,10 +407,20 @@ async function phaseB(browser, vp) {
   const page = await newPage(ctx)
   let picked = []
   let onDiscover = false
+  // Whether first run asked "What brings you to Splitpost?" (the 08 switches on) and the member answered it.
+  let introAnswered = false
   try {
     await row('9', vp, page, 'first-run', async () => {
-      await signIn(page, me.email)
       const steps = []
+      try {
+        return await firstRun(steps)
+      } catch (e) {
+        // Which screen did not come: the steps reached so far go with the error.
+        throw new Error(`${String(e && e.message ? e.message : e).split('\n')[0]} (reached: sign-in${steps.length ? `, ${steps.join(', ')}` : ''})`)
+      }
+    })
+    async function firstRun(steps) {
+      await signIn(page, me.email)
       // Onboarding correction: the four welcome screens, once, before the name.
       const region = page.locator('[data-testid="welcome-screens"][data-first-run="true"]')
       await region.waitFor({ timeout: 20000 })
@@ -396,12 +435,15 @@ async function phaseB(browser, vp) {
       await page.getByRole('button', { name: 'Continue' }).click()
       // With the 08 switches on, what brings you comes next.
       const intention = page.getByTestId('first-run-intention')
-      const interestsHeading = page.getByRole('heading', { name: 'What are you into?' })
-      await Promise.race([intention.waitFor(), interestsHeading.waitFor()])
+      // The interests step's heading: "What are you into?", or under design_v2 (Porcelain, on on staging) "What do you
+      // want to see more of?" (profileDetails.tsx, InterestsSetup). Same step, same chips and two Skip for now.
+      const interestsHeading = page.getByTestId('first-run-interests').getByRole('heading', { level: 1, name: /^(What are you into\?|What do you want to see more of\?)$/ })
+      if (!(await firstVisible({ intention, interests: interestsHeading }))) throw new Error('neither what brings you nor the interests step came after the name')
       if (await intention.isVisible().catch(() => false)) {
         await intention.getByRole('button', { name: 'Learn and explore', exact: true }).click()
         await intention.getByRole('button', { name: 'Continue', exact: true }).click()
         steps.push('what brings you')
+        introAnswered = true
       }
       await interestsHeading.waitFor()
       steps.push('interests')
@@ -415,11 +457,19 @@ async function phaseB(browser, vp) {
       }
       await page.getByRole('button', { name: 'Skip for now' }).first().click()
       const matters = page.getByTestId('first-run-aspirations')
+      // Founder directive B3: first run ends with the optional profile picture step, always last, right before
+      // Discover (firstRun.tsx, PhotoStep). The member here leaves it for later ("I'll do this later").
+      const photo = page.getByTestId('first-run-photo')
       const discover = page.getByRole('heading', { name: 'Discover', level: 1 })
-      await Promise.race([matters.waitFor(), discover.waitFor()])
-      if (await matters.isVisible().catch(() => false)) {
+      let next = await firstVisible({ matters, photo, discover })
+      if (next === 'matters') {
         await matters.getByRole('button', { name: 'Skip for now' }).click()
         steps.push('what matters')
+        next = await firstVisible({ photo, discover })
+      }
+      if (next === 'photo') {
+        await photo.getByTestId('photo-later').click()
+        steps.push('photo (later)')
       }
       await discover.waitFor()
       steps.push('discover')
@@ -427,12 +477,25 @@ async function phaseB(browser, vp) {
       const tour = (await page.getByTestId('app-tour').count()) + welcome
       return [prefilled && skips === 2 && tour === 0 && page.url() === `${APP}/app/discover` ? 'pass' : 'fail',
         `sign-in, ${steps.join(', ')}; name prefilled and username suggested ${prefilled}; Skip for now x${skips}; welcome left over or tour ${tour}. The confirmation link step is by hand (row 4)`]
-    })
+    }
     if (!onDiscover) {
       for (const n of ['10', '12', '13', '20', '21']) record(n, vp, 'skip', 'first run did not reach Discover (row 9)')
       return
     }
     await row('10', vp, page, 'interests-kept', async () => {
+      // SP-UX-002 v1.3 S4: while ux13_my_interests is on (on on staging), My Interests (/app/interests, Settings › My
+      // Interests) is the one place interests are kept and changed; Settings › Discover is "Your Discover choices"
+      // and holds neither the old interests list nor Make Splitpost yours. The picks from first run must be there.
+      if (await myInterestsOn(page)) {
+        const selected = page.getByTestId('interests-selected')
+        const kept = []
+        for (const p of picked) {
+          if (await visible(selected.getByRole('button', { name: `Remove ${p}`, exact: true }), 15000)) kept.push(p)
+        }
+        const shown = flat(await selected.innerText().catch(() => ''))
+        return [picked.length === 2 && kept.length === 2 ? 'pass' : 'fail',
+          `picked ${picked.join(' and ')}; My Interests (Settings › My Interests) shows them selected: ${kept.length}/2 (selected: ${shown.slice(0, 160) || 'none'})`]
+      }
       await page.goto(`${APP}/app/settings/discover`)
       const listed = page.getByTestId('discover-settings-interests')
       const yours = page.getByTestId('yours-about')
@@ -452,6 +515,26 @@ async function phaseB(browser, vp) {
       return [picked.length === 2 && kept.length === 2 ? 'pass' : 'fail', `picked ${picked.join(' and ')}; Settings (Make Splitpost yours) leads to Edit profile, which shows them chosen: ${kept.length}/2`]
     })
     await row('13', vp, page, 'tune-for-you', async () => {
+      // SP-UX-002 v1.3 S4: while ux13_my_interests is on, My Interests takes the place of Tune For you
+      // (progressive.tsx, TuneDiscoverPrompt; the v1.3 Discover has no such nudge). Tuning is never nagged for: Discover
+      // shows no Tune For you on any visit, and the member reaches My Interests from Settings.
+      if (await myInterestsOn(page)) {
+        const seen = []
+        let nudged = false
+        for (let i = 0; i < 4; i++) {
+          await page.goto(`${APP}/app/discover`)
+          await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+          const tune = await visible(page.getByTestId('tune-discover'), 3000)
+          nudged = nudged || tune
+          seen.push(`visit ${i + 1}: ${tune ? 'Tune For you' : 'none'}`)
+        }
+        await page.goto(`${APP}/app/settings`)
+        await page.getByTestId('settings-list').getByRole('link', { name: 'My Interests', exact: true }).click()
+        await page.waitForURL(`${APP}/app/interests`)
+        const reached = await visible(page.getByTestId('my-interests'), 15000)
+        return [!nudged && reached ? 'pass' : 'fail',
+          `My Interests on: ${seen.join('; ')}; Settings › My Interests opens My Interests ${reached}`]
+      }
       // Discover visits are counted on this device; first run's landing on Discover was the first.
       const seen = []
       let shownAt = null
@@ -474,21 +557,34 @@ async function phaseB(browser, vp) {
       return [shownAt >= 3 && !again ? 'pass' : 'fail', `${seen.join('; ')}; after Not now and a reload: ${again ? 'shown again' : 'not shown'}`]
     })
     await row('12', vp, page, 'create-prompts', async () => {
+      // Create asks "What brings you to Splitpost?" only of a member who hasn't answered it (progressive.tsx,
+      // CreatePrompts). With the 08 switches on, first run asks it (row 9), so Create must not ask it again; the
+      // question Create then asks is what you share (sharing-prompt), and Not now must put that off across a reload,
+      // as it does the intent question when first run did not ask it.
       await page.goto(`${APP}/app/new`)
       const box = page.getByLabel('Write a post')
       await box.waitFor()
       const intent = await visible(page.getByTestId('intent-prompt'), 8000)
+      const sharingFirst = await visible(page.getByTestId('sharing-prompt'), introAnswered ? 8000 : 1000)
       await box.fill(`Acceptance draft ${RUN}`)
       // SP-PRODUCT-007 (visual first): text alone waits for a photo or video; the only thing holding Publish is that
-      // hint, never the intent question.
+      // hint, never a question.
       const publish = (await page.getByRole('button', { name: 'Publish', exact: true }).isEnabled())
         || (await page.getByTestId('composer-needs-media').count()) === 1
       await box.fill('')
-      if (intent) await page.getByTestId('intent-prompt').getByRole('button', { name: 'Not now' }).last().click()
+      // The question this member should be asked, and put off with Not now.
+      const askedId = introAnswered ? 'sharing-prompt' : 'intent-prompt'
+      const asked = introAnswered ? sharingFirst : intent
+      if (asked) await page.getByTestId(askedId).getByRole('button', { name: 'Not now' }).last().click()
       await page.reload()
       await page.getByLabel('Write a post').waitFor()
       const intentAgain = await visible(page.getByTestId('intent-prompt'), 4000)
+      const askedAgain = askedId === 'intent-prompt' ? intentAgain : await visible(page.getByTestId(askedId), 4000)
       const sharing = await page.getByTestId('sharing-prompt').count()
+      if (introAnswered) {
+        return [!intent && !intentAgain && asked && publish && !askedAgain ? 'pass' : 'fail',
+          `first run answered what brings you: intent question on Create ${intent ? 'asked again' : 'not asked again'}; what you share asked ${asked}, posting not blocked ${publish}; after Not now and a reload what you share ${askedAgain ? 'shown again' : 'not shown'}, intent ${intentAgain ? 'shown' : 'not shown'}`]
+      }
       return [intent && publish && !intentAgain ? 'pass' : 'fail', `intent question ${intent}, posting not blocked ${publish}; after Not now and a reload intent ${intentAgain ? 'shown again' : 'not shown'}, sharing question ${sharing ? 'shown' : 'not shown'}`]
     })
     let followed = false

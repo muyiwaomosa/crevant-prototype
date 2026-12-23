@@ -757,8 +757,13 @@ export function ProfileForm({
   )
 }
 
-/** SP-PRODUCT-006A (Signature): the pages whose content opens as a rounded sheet over the cobalt band on phones. */
-const SHEET_ROUTES = ['/app']
+/**
+ * SP-PRODUCT-006A (Signature), extended by SP-PRODUCT-007 Cobalt (Dec 23, final): on phones every member page's content
+ * opens as a white sheet with softly rounded upper corners over the cobalt header. A page that draws its own cobalt band
+ * (Discover, Saved, Activity: data-sig-band) opens its own sheet under that band instead, so the shell's sheet and skirt
+ * step aside there (CSS :has, no route list to keep in step).
+ */
+const SHEET_PAGE = 'max-tab:[&:not(:has([data-sig-band]))]:relative max-tab:[&:not(:has([data-sig-band]))]:-mt-[18px] max-tab:[&:not(:has([data-sig-band]))]:min-h-[60dvh] max-tab:[&:not(:has([data-sig-band]))]:rounded-t-[20px] max-tab:[&:not(:has([data-sig-band]))]:bg-surface-card'
 
 const NAV = [
   { to: '/app', label: 'Home', icon: NavIcons.home, end: true, tour: 'home' },
@@ -798,7 +803,7 @@ function MemberLayout() {
   const signature = useSignatureOn()
   // SP-PRODUCT-006A (Signature): on phones the content starts as a rounded sheet overlapping the cobalt band.
   const { pathname } = useLocation()
-  const sheet = v2 && SHEET_ROUTES.includes(pathname)
+  const sheet = v2
   // SP-PRODUCT-006A: on phones a page's cobalt band puts its top row (title or Back) here, in the header's row.
   const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null)
   // SP-PRODUCT-007F (Porcelain Create: composer_v2, design_v2 and live_camera on): Create, Capture, Publish. A tap on
@@ -853,8 +858,9 @@ function MemberLayout() {
             Skip to content
           </a>
 
-          {/* The header band: 14px 16px 10px, full width on every screen. SP-PRODUCT-007 Porcelain (design_v2): ivory, the
-              official badge (no wordmark), the Connection Points control beside it, then Search, Insights and the Activity bell. */}
+          {/* The header band: 14px 16px 10px, full width on every screen. SP-PRODUCT-007 Cobalt (design_v2, Dec 23, final):
+              Splitpost brand blue with white type and icons, the official badge in a fine white ring (no wordmark), the
+              Connection Points control beside it, then Activity, Insights and Settings. */}
           <header
             hidden={chromeHidden}
             data-testid="member-header"
@@ -865,7 +871,7 @@ function MemberLayout() {
               {v2 ? (
                 // SP-PRODUCT-006A: the lead slot (a band page's title or Back, phones only), then the wordmark, which a
                 // page title stands in for (the bar's Home is the way home there).
-                <div className="group/lead flex min-w-0 items-center gap-1">
+                <div className="group/lead flex min-w-0 items-center gap-1 has-[[data-replaces-brand]]:shrink-0">
                   <div ref={setLeadSlot} className="flex min-w-0 empty:hidden" data-testid="header-lead" />
                   <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-accent-edge group-has-[[data-replaces-brand]]/lead:hidden" data-testid="member-brand">
                     <SplitpostLogo className="size-[30px]" />
@@ -934,7 +940,7 @@ function MemberLayout() {
             </div>
           </header>
           {/* SP-PRODUCT-006A: the band continues 18px below the sticky header (phones), under the content's rounded top. */}
-          {sheet && !chromeHidden && <div aria-hidden="true" className="h-[18px] bg-surface-header tab:hidden" data-testid="header-skirt" />}
+          {sheet && !chromeHidden && <div aria-hidden="true" className="h-[18px] bg-surface-header tab:hidden [:has([data-sig-band])>&]:hidden" data-testid="header-skirt" />}
 
           <div className={clsx(v2 && 'tab:grid tab:grid-cols-[88px_minmax(0,1fr)]', DESK_GRID)} data-testid="member-grid">
             {v2 && (
@@ -972,7 +978,7 @@ function MemberLayout() {
             {/* The content (.app-body, .view-inner): 0 8px from 900px, a 600px column; room for the floating bar on phones. */}
             <main id="main" tabIndex={-1} className={clsx('min-w-0 pb-[calc(env(safe-area-inset-bottom)+100px)] outline-none desk:px-2 desk:pb-12', v2 && 'tab:pb-12')}>
               <div
-                className={clsx('mx-auto w-full max-w-[600px] px-3 pt-3', sheet && 'max-tab:relative max-tab:-mt-[18px] max-tab:min-h-[60dvh] max-tab:rounded-t-[20px] max-tab:bg-surface-card')}
+                className={clsx('mx-auto w-full max-w-[600px] px-3 pt-3', sheet && SHEET_PAGE)}
                 data-testid="member-column"
                 data-sheet={sheet ? 'true' : undefined}
               >
@@ -1018,7 +1024,7 @@ function MemberLayout() {
         </div>
       )}
       </MemberChromeProvider>
-      <CreateSheet open={createSheet && cameraCreate} onClose={() => setCreateSheet(false)} photos={photosOn} videos={videosOn} camera={features?.liveCamera === true} />
+      <CreateSheet open={createSheet && cameraCreate} onClose={() => setCreateSheet(false)} photos={photosOn} videos={videosOn} camera={features?.liveCamera === true} text={features?.visualFirst !== true} />
       </HeaderLeadContext.Provider>
       </ContextRailProvider>
       </PublishingProvider>

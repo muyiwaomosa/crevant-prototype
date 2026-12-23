@@ -228,7 +228,11 @@ const makePhoto = (page, w, h) =>
   await pageP.waitForURL(/\/app\/post\//)
   await pageP.getByText(`Wide one (${RUN})`).waitFor()
   check('a photo with a caption posts from Create, and View post opens its post page', true)
-  // SP-PRODUCT-007 (visual first, Dec 23): text alone no longer posts. Publish waits and says why; nothing is stored.
+  // SP-PRODUCT-007 (visual first, Dec 23): with visual_first on (as on Staging), text alone no longer posts. Publish
+  // waits and says why; nothing is stored. The switch is created off; it is set here as the founder sets it, recorded.
+  const setVisualFirst = (on) => sql(`update ops.feature_switches set enabled = ${on}, updated_at = now(), updated_by = 'journey' where feature = 'visual_first';
+    insert into ops.feature_switch_events (feature, enabled, reason, changed_by) values ('visual_first', ${on}, 'Local e2e only: photo journey', 'journey')`)
+  setVisualFirst(true)
   await pageP.goto(`${APP}/app/new`)
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Just text (${RUN})`)
   await pageP.getByTestId('composer-needs-media').waitFor()
@@ -238,6 +242,17 @@ const makePhoto = (page, w, h) =>
   await pageP.getByRole('button', { name: 'Publish', exact: true }).click({ force: true })
   await pageP.waitForTimeout(800)
   check('and nothing was stored', pageP.url().endsWith('/app/new') && sql(`select count(*) from social.posts where body = 'Just text (${RUN})'`) === '0')
+  // Founder decision B1 (Dec 23): with visual_first off (as created, and Production today), text alone posts as before.
+  setVisualFirst(false)
+  await pageP.goto(`${APP}/app/new`)
+  await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Words alone (${RUN})`)
+  await pageP.waitForTimeout(800)
+  const publishOff = pageP.getByRole('button', { name: 'Publish', exact: true })
+  check('visual_first off: nothing asks for a photo or video and Publish is ready for text alone',
+    (await pageP.getByTestId('composer-needs-media').count()) === 0 && !(await publishOff.isDisabled()))
+  await publishOff.click()
+  await pageP.waitForURL(`${APP}/app`)
+  check('…and the text post is stored, as before the release', sql(`select count(*) from social.posts where body = 'Words alone (${RUN})' and deleted_at is null`) === '1')
 
   // 3. Q sees both photos, opens the full photo, and reports one.
   const ctxQ = await newContext(browser, { viewport: { width: 1280, height: 900 } })

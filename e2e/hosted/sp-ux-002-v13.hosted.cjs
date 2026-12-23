@@ -351,9 +351,10 @@ async function testPhoto(page) {
 }
 // SP-PRODUCT-007 (visual first): a two second H.264 test pattern made at run time with ffmpeg, for J7 when photos are not
 // open to members. Written to the system's temporary folder, never to the repository.
-function testVideo() {
-  const file = path.join(os.tmpdir(), `ux13-acceptance-${RUN}.mp4`)
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
+// MW passes a portrait size (9:16) so a real portrait video is measured on Staging every run.
+function testVideo(size = '640x360', tag = '') {
+  const file = path.join(os.tmpdir(), `ux13-acceptance-${RUN}${tag}.mp4`)
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=${size}:rate=30`, '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
     '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-c:a', 'aac', '-movflags', '+faststart', file])
   return file
 }
@@ -505,8 +506,9 @@ async function established(browser, vp) {
       const strip = page.getByTestId('clique-row')
       await strip.waitFor({ timeout: TIMEOUT })
       if ((await strip.getAttribute('data-design')) !== 'porcelain') return ['skip', 'design_v2 is off on Staging (the Clique strip is not the Porcelain one)']
-      // The strip (Fine Frame, Dec 23 second review): no heading; framed portraits (84 by 108 at default text size, within
-      // 84-96 by 104-128), a thin cobalt frame with an ivory inset, the first name beneath the frame, each named in full,
+      // The strip (Fine Frame, Dec 23 second review; Cobalt, Dec 23 final): no heading; framed portraits (76 by 92 at default
+      // text size, within 72-84 by 86-104), a fine cobalt frame (1 to 2px) with a white inset (at least 2px, the white
+      // card surface), initials (no picture) on soft blue, the first name beneath the frame, each named in full,
       // newest post first; Manage Clique last (replacing Add to Clique), a tile of the same frame and size with a sliders
       // icon, opening the Clique management (/app/clique).
       const s = await strip.evaluate((el) => {
@@ -515,8 +517,11 @@ async function established(browser, vp) {
         const last = links[links.length - 1]
         const frameOf = (a) => a && a.querySelector('[data-testid="clique-frame"]')
         const box = (n) => n.getBoundingClientRect()
-        const sized = (f) => { if (!f) return false; const b = box(f); return b.width >= 84 && b.width <= 96 && b.height >= 104 && b.height <= 128 }
-        const framed = (f) => { if (!f) return false; const c = getComputedStyle(f); return parseFloat(c.borderTopWidth) >= 1 && parseFloat(c.borderTopWidth) <= 3 && c.borderTopStyle === 'solid' && parseFloat(c.paddingTop) >= 1 && c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+        const sized = (f) => { if (!f) return false; const b = box(f); return b.width >= 72 && b.width <= 84 && b.height >= 86 && b.height <= 104 }
+        const sheet = getComputedStyle(document.querySelector('[data-testid="member-column"]')).backgroundColor
+        const framed = (f) => { if (!f) return false; const c = getComputedStyle(f); return parseFloat(c.borderTopWidth) >= 1 && parseFloat(c.borderTopWidth) <= 2 && c.borderTopStyle === 'solid' && c.borderTopColor === 'rgb(36, 71, 166)' && parseFloat(c.paddingTop) >= 2 && c.backgroundColor === 'rgb(255, 255, 255)' }
+        const initials = [...el.querySelectorAll('[data-testid="clique-frame"] [data-avatar="initials"]')]
+        const softBlue = initials.every((n) => getComputedStyle(n).backgroundColor === 'rgb(228, 234, 250)')
         const times = cards.map((a) => a.getAttribute('data-latest') || '')
         let ordered = true
         for (let i = 1; i < times.length; i++) {
@@ -537,13 +542,16 @@ async function established(browser, vp) {
           manageLast: !!last && last.getAttribute('data-testid') === 'clique-manage' && last.textContent.trim() === 'Manage Clique' && last.getAttribute('href') === '/app/clique' && !!last.querySelector('svg'),
           manageFramed: framed(frameOf(last)),
           manageSize: sized(frameOf(last)),
+          initials: initials.length,
+          softBlue,
+          sheet,
           noAdd: !/Add to Clique/.test(el.textContent),
           scrolls: getComputedStyle(el.querySelector('ul')).overflowX === 'auto',
         }
       })
       const named = s.names.every((n) => / has (nothing new|\d+ new posts?|more than 9 new posts)$/.test(n))
-      notes.push(`strip: heading ${s.heading}, ${s.cards} framed portraits (sized ${s.sizes}, cobalt frame and inset ${s.framed}, names beneath ${s.beneath}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Manage Clique last ${s.manageLast} (framed ${s.manageFramed}, sized ${s.manageSize}), no Add to Clique ${s.noAdd}, scrolls sideways ${s.scrolls}`)
-      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && s.framed && s.beneath && named && s.ordered && s.grace && s.manageLast && s.manageFramed && s.manageSize && s.noAdd && s.scrolls
+      notes.push(`strip: heading ${s.heading}, ${s.cards} framed portraits (sized ${s.sizes}, fine cobalt frame and white inset ${s.framed}, ${s.initials} initials tiles on soft blue ${s.softBlue}, names beneath ${s.beneath}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Manage Clique last ${s.manageLast} (framed ${s.manageFramed}, sized ${s.manageSize}), no Add to Clique ${s.noAdd}, scrolls sideways ${s.scrolls}; sheet ${s.sheet}`)
+      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && s.framed && s.softBlue && s.beneath && named && s.ordered && s.grace && s.manageLast && s.manageFramed && s.manageSize && s.noAdd && s.scrolls
       // Text posts on Home: a size from the three tiers (computed font size within its tier's range at default zoom);
       // tags (where present) above the actions; the loyalty line (where shown) below them.
       const t = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
@@ -882,15 +890,47 @@ async function established(browser, vp) {
         const pointsShown = (await header.getByTestId('header-points').count()) === 1
         const bar = !pointsShown || ((await header.getByTestId('header-points-bar').count()) === 1 && (await header.getByTestId('header-ring').count()) === 0)
         const bell = hrefs.some((h) => /^\/app\/activity/.test(h || ''))
+        // SP-PRODUCT-007 Cobalt (Dec 23, final): the header is brand blue (#2448AB) with white type and icons, the badge
+        // in a fine white ring, no "+N today" (My Split keeps it), and on phones a 4-5px rounded bar 32-34% of the screen
+        // wide, mint on a translucent white track; white text on the band at AA.
+        const cobalt = await header.evaluate((h) => {
+          const cs = (n) => getComputedStyle(n)
+          const rgb = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const [r, g, b] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [r, g, b] }
+          const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+          const ratio = (x, y) => { if (!x || !y) return 0; const [l1, l2] = [lum(x), lum(y)].sort((p, q) => q - p); return (l1 + 0.05) / (l2 + 0.05) }
+          const bg = cs(h).backgroundColor
+          const icons = [...h.querySelectorAll('[data-testid="header-actions"] svg')].map((n) => cs(n).color)
+          const points = h.querySelector('[data-testid="header-points"]')
+          const balance = h.querySelector('[data-testid="header-points-balance"]')
+          const barEl = h.querySelector('[data-testid="header-points-bar"]')
+          const fill = barEl && barEl.firstElementChild
+          const logo = h.querySelector('[data-testid="member-brand"] img')
+          const mobile = window.innerWidth < 700
+          const share = barEl ? barEl.getBoundingClientRect().width / window.innerWidth : 0
+          const barH = barEl ? barEl.getBoundingClientRect().height : 0
+          return {
+            bg,
+            icons: icons.length === 3 && icons.every((c) => c === 'rgb(255, 255, 255)'),
+            noToday: !points || (!/today/i.test(points.textContent) && !h.querySelector('[data-testid="header-points-today"]')),
+            balanceRatio: balance ? Math.round(ratio(rgb(cs(balance).color), rgb(bg)) * 10) / 10 : null,
+            share: Math.round(share * 1000) / 10,
+            barH,
+            barOk: !barEl || ((!mobile || (share >= 0.32 && share <= 0.34)) && barH >= 4 && barH <= 5 && parseFloat(cs(barEl).borderTopLeftRadius) >= 2 && cs(fill).backgroundColor === 'rgb(168, 217, 207)' && /^rgba\(255, 255, 255, 0\.[0-9]+\)$/.test(cs(barEl).backgroundColor)),
+            ring: !!logo && /rgb\(255, 255, 255\)/.test(cs(logo).boxShadow),
+          }
+        })
+        const cobaltOk = cobalt.bg === 'rgb(36, 72, 171)' && cobalt.icons && cobalt.noToday && (cobalt.balanceRatio === null || cobalt.balanceRatio >= 4.5) && cobalt.barOk && cobalt.ring
+        notes.push(`Cobalt header: background ${cobalt.bg}, white icons ${cobalt.icons}, logo white ring ${cobalt.ring}, no "+N today" ${cobalt.noToday}, balance contrast ${cobalt.balanceRatio}:1, bar ${cobalt.share}% of the screen wide and ${cobalt.barH}px tall (mint on translucent white ${cobalt.barOk})`)
         const insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
         await page.getByTestId('profile-owner-menu').click()
         const settingsLink = page.getByTestId('profile-menu-settings')
         const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
         await page.keyboard.press('Escape')
-        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && bell && order && targets && fits && insights && settings
+        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && cobaltOk && bell && order && targets && fits && insights && settings
         notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Activity, Insights, Settings in order and no Search ${order} (${actions.map((a) => `${a.id || a.href} ${a.w}x${a.h}`).join(', ')}), 44px targets ${targets}, no sideways scroll ${fits}. Header links ${hrefs.join(', ')}; feedback, messages, Saved and Search out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
         // Activity (Dec 23 second review, the approved mockup): the app header stays the first row (badge, points, bell);
-        // row two is Back, the full Activity title and Mark all as read in cobalt; the filters follow. Back and the action
+        // row two is Back, the full Activity title and Mark all as read (white on the cobalt band since Cobalt, Dec 23 final);
+        // the filters follow. Back and the action
         // are readable on the band (3:1 for the icon, 4.5:1 for the enabled action's text), the title is not cut off, and
         // nothing overlaps.
         await page.goto(appUrl('/app/activity'))
@@ -1097,8 +1137,11 @@ async function established(browser, vp) {
         if (await visible(sheet, 8000)) {
           await sleep(600)
           const picks = (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map(flat)
-          const sheetOk = picks[0] === 'Library' && !picks.includes('Text') && (await sheet.getByText(/text/i).count()) === 0 &&
-            picks.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await page.getByTestId('live-camera').count()) === 0 && pickers === 0
+          // Founder decision B1 (Dec 23): Text is offered (last) only while visual_first is off; on, there is no Text.
+          const vfSheet = appSwitches.visual_first === true
+          const textOk = vfSheet ? !picks.includes('Text') && (await sheet.getByText(/text/i).count()) === 0 : picks[picks.length - 1] === 'Text'
+          const sheetOk = picks[0] === 'Library' && textOk &&
+            picks.every((t) => ['Library', 'Photo', 'Video', 'Text'].includes(t)) && (await page.getByTestId('live-camera').count()) === 0 && pickers === 0
           const tile = picks.includes('Photo') ? 'photo' : picks.includes('Video') ? 'video' : null
           let notice = 'no camera tile (photos and videos off for the camera)'
           let noticeOk = true
@@ -1117,7 +1160,7 @@ async function established(browser, vp) {
             }
           }
           fallbackOk = sheetOk && noticeOk
-          fallbackSeen = `one tap on Create: the Create a post sheet offers ${picks.join(', ')}, no Text, nothing asked for or opened ${sheetOk}; ${notice}`
+          fallbackSeen = `one tap on Create: the Create a post sheet offers ${picks.join(', ')}, ${vfSheet ? 'no Text' : 'Text last (visual first off)'}, nothing asked for or opened ${sheetOk}; ${notice}`
         } else {
           await page.locator('[data-testid="post-composer"]').first().waitFor({ timeout: TIMEOUT })
           fallbackOk = (await page.getByTestId('live-camera').count()) === 0
@@ -1141,19 +1184,27 @@ async function established(browser, vp) {
         const library = page.getByTestId('create-modes').getByTestId('quick-pick-library')
         await library.waitFor({ timeout: TIMEOUT }).catch(() => {})
         const offered = (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
-        const create = offered[0] === 'Library' && !offered.includes('Text') && offered.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await onScreen(page, library)) && (await onScreen(page, composer.publish))
-        porcelainSeen.push(`Create offers ${offered.join(', ')} (no Text), Library and Publish on screen ${create}`)
+        // Founder decision B1 (Dec 23): Text (last) only while visual_first is off.
+        const vfCreate = appSwitches.visual_first === true
+        const textRight = vfCreate ? !offered.includes('Text') : offered[offered.length - 1] === 'Text'
+        const create = offered[0] === 'Library' && textRight && offered.every((t) => ['Library', 'Photo', 'Video', 'Text'].includes(t)) && (await onScreen(page, library)) && (await onScreen(page, composer.publish))
+        porcelainSeen.push(`Create offers ${offered.join(', ')} (${vfCreate ? 'no Text' : 'Text, visual first off'}), Library and Publish on screen ${create}`)
         porcelainOk = porcelainOk && create
       }
       await composer.text.fill(text)
-      // SP-PRODUCT-007: Create has no text option (Quick Picks, Dec 23, whatever visual_first says; with visual_first on
-      // the server refuses a caption-only post too), so the caption alone cannot be published: Publish waits and says
-      // why. A composer that still takes words alone (Quick Picks off as the app reads it) is checked as before.
+      // SP-PRODUCT-007: with visual_first on, Create has no text option and the server refuses a caption-only post, so
+      // the caption alone cannot be published: Publish waits and says why. Founder decision B1 (Dec 23): with it off,
+      // words alone post as before the release: no "needs a photo or video" line, Publish ready, and Text offered.
       const visualFirst = appSwitches.visual_first === true
       const hint = page.getByTestId('composer-needs-media')
-      const needsMedia = (await visible(hint, visualFirst || porcelain ? TIMEOUT : 3000))
+      const needsMedia = (await visible(hint, visualFirst ? TIMEOUT : 3000))
       let vfOk = true
-      if (needsMedia || visualFirst || porcelain) {
+      if (!visualFirst) {
+        const ready = !(await composer.publish.isDisabled())
+        const textOffered = !porcelain || (await page.getByTestId('create-modes').getByTestId('quick-pick-text').count()) === 1
+        vfOk = !needsMedia && ready && textOffered
+        notes.push(`visual first off: no photo or video asked for ${!needsMedia}, Publish ready with words alone ${ready}${porcelain ? `, Text offered on Create ${textOffered}` : ''}`)
+      } else {
         const said = needsMedia && flat(await hint.innerText()) === 'Add a photo or video to post. The caption is optional.'
         const waits = await composer.publish.isDisabled()
         const noText = (await page.getByRole('button', { name: /^Text$/ }).count()) === 0 && (await page.getByTestId('quick-pick-text').count()) === 0
@@ -1418,10 +1469,13 @@ async function established(browser, vp) {
             const v = f.querySelector('video')
             const img = f.querySelector('img')
             const shown = v ?? img
+            // A video frame without its player yet: still asking for the video's link (the pulse), or the link failed.
+            const state = v ? 'player' : f.querySelector('.animate-pulse') ? 'loading' : /isn.t available/.test(f.textContent || '') ? 'unavailable' : 'no player'
             const sr = shown ? shown.getBoundingClientRect() : null
             const dur = a.querySelector('[data-testid="post-video-duration"]')
             out.push({
               kind: f.getAttribute('data-media-frame'),
+              state,
               left: Math.round(r.left),
               width: Math.round(r.width),
               col: Math.round(col.width),
@@ -1437,20 +1491,54 @@ async function established(browser, vp) {
           }
           return out
         })
-      const widths = vp === 'mobile' ? [320, 360, 390, 430] : [null]
+      // Each video frame near the screen has its player (or says it is unavailable) before it is measured: a frame is
+      // measured as the member sees it once the link has arrived, never mid-load. A frame still loading after 15 s is
+      // reported as a problem below, not skipped.
+      const settle = () =>
+        page.waitForFunction(() => [...document.querySelectorAll('[data-media-frame="video"]')].every((f) => {
+          const r = f.getBoundingClientRect()
+          return r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3 || !!f.querySelector('video') || !f.querySelector('.animate-pulse')
+        }), null, { timeout: 15_000 }).catch(() => {})
       const problems = []
+      // A real portrait (9:16) video, made at run time and published by the acceptance member, so every run measures
+      // one on Staging (feed cards may hold none). Own posts are not on Home (UX-43): it is measured on its post page.
+      // It is deleted again at the end of this journey.
+      let portraitUrl = null
+      let portraitNote = 'portrait run-time video: not offered (videos closed to members)'
+      {
+        const c = await openComposer(page)
+        if (c.simple ? await c.accepts('video', TIMEOUT) : await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT)) {
+          await c.text.fill(`Staging acceptance portrait video ${vp} ${RUN} (test data, removed after each run)`)
+          await page.getByTestId('media-input').setInputFiles(testVideo('720x1280', '-portrait'))
+          const ready = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          if (ready && !(await c.publish.isDisabled())) {
+            await c.publish.click()
+            await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
+            await page.getByRole('button', { name: 'View post' }).click()
+            await openedPost(page)
+            portraitUrl = new URL(page.url()).pathname
+            portraitNote = 'portrait run-time video published'
+          } else {
+            portraitNote = `portrait run-time video: not ready (${ready})`
+            problems.push(portraitNote)
+          }
+        }
+      }
+      const screens = [['Home', '/app'], ['Kofi', `/app/u/${KOFI.username}`], ...(portraitUrl ? [['Portrait post', portraitUrl]] : [])]
+      const widths = vp === 'mobile' ? [320, 360, 390, 430] : [null]
       let photos = 0
       let videos = 0
       for (const scheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: scheme })
         for (const w of widths) {
           if (w) await page.setViewportSize({ width: w, height: 844 })
-          for (const [label, url] of [['Home', '/app'], ['Kofi', `/app/u/${KOFI.username}`]]) {
+          for (const [label, url] of screens) {
             await page.goto(appUrl(url))
             await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
             await sleep(1000)
             const seen = []
             for (let i = 0; i < 4; i++) {
+              await settle()
               seen.push(...(await measure()))
               await page.mouse.wheel(0, 1400)
               await sleep(500)
@@ -1461,7 +1549,8 @@ async function established(browser, vp) {
             for (const m of seen) {
               if (Math.abs(m.width - m.col) > 1) problems.push(`${where}: a ${m.kind} frame is ${m.width}px wide in a ${m.col}px column`)
               // SP-PRODUCT-007 correction (Dec 23): feed videos fill the frame (cover), like photos; no coloured bands.
-              if (m.kind === 'video' && m.fit !== 'cover') problems.push(`${where}: a video is fitted with ${m.fit}, not cover`)
+              if (m.kind === 'video' && m.state !== 'player') problems.push(`${where}: a video frame has no player (${m.state === 'loading' ? 'still loading after 15 s' : m.state})`)
+              else if (m.kind === 'video' && m.fit !== 'cover') problems.push(`${where}: a video is fitted with ${m.fit}, not cover`)
               if (m.kind === 'photo' && m.imgFit && m.imgFit !== 'cover') problems.push(`${where}: a photo is fitted with ${m.imgFit}, not cover`)
               if (m.mediaBox && m.mediaBox.some((d) => Math.abs(d) > 1)) problems.push(`${where}: the visible ${m.kind} does not fill its frame (offsets ${m.mediaBox.join(', ')})`)
               if (m.durationShown) problems.push(`${where}: the "Video, m:ss" line is shown under the player`)
@@ -1490,7 +1579,7 @@ async function established(browser, vp) {
       for (const scheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: scheme })
         if (vp === 'mobile') await page.setViewportSize({ width: 390, height: 844 })
-        for (const url of ['/app', `/app/u/${KOFI.username}`]) {
+        for (const [, url] of screens) {
           await page.goto(appUrl(url))
           await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
           const frames = page.locator('[data-media-frame="video"]')
@@ -1499,6 +1588,8 @@ async function established(browser, vp) {
             const f = frames.nth(i)
             await f.scrollIntoViewIfNeeded().catch(() => {})
             await sleep(1500)
+            // Wait for this frame's player and its poster (the link arrives separately), then photograph it.
+            await f.locator('video').waitFor({ timeout: 15_000 }).catch(() => {})
             const info = await f.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, ratio: Number(el.getAttribute('data-ratio') || 0), poster: !!el.querySelector('video[poster]') }))
             const shot = await f.screenshot().catch(() => null)
             if (!shot || !info.poster) continue
@@ -1538,9 +1629,21 @@ async function established(browser, vp) {
           }
         }
       }
-      notes.push(`edge columns sampled ${sampled}; portrait video screens ${[...portraitSchemes].join(' and ') || 'none (no portrait video found)'}; ${fullscreen}`)
+      notes.push(`${portraitNote}; edge columns sampled ${sampled}; portrait video screens ${[...portraitSchemes].join(' and ') || 'none (no portrait video found)'}; ${fullscreen}`)
       await page.emulateMedia({ colorScheme: null })
       if (vp === 'mobile') await page.setViewportSize(VIEWPORTS.mobile.viewport)
+      // With a portrait video published, it must have been photographed in both themes and its edges sampled.
+      if (portraitUrl) {
+        if (portraitSchemes.size < 2) problems.push(`the run-time portrait video was photographed in ${portraitSchemes.size} of 2 themes`)
+        if (!sampled) problems.push('no video edge column was sampled')
+        // The run-time post is deleted again from its own page.
+        await page.goto(appUrl(portraitUrl))
+        const mine = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
+        await mine.waitFor().catch(() => {})
+        await mine.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+        await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
+        await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
+      }
       notes.push(`photo frames ${photos}, video frames ${videos} measured across widths and themes; ${problems.length} problem(s)`, ...problems.slice(0, 6))
       if (problems.length) return false
       if (!photos && !videos) return ['skip', 'no photo or video post on Home or the profile']

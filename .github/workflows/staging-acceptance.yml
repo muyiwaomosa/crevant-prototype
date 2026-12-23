@@ -286,12 +286,21 @@ jobs:
                                      where u.email = 'acceptance-creator@staging-acceptance.invalid' and l.revoked_at is null
                                      order by l.created_at desc limit 1")"
             echo "required_policies=$(q "select coalesce(ops.required_policies()::text, 'null')")"
-            echo "sample=$(q "select p.username || ' ' || x.id from ops.managed_accounts m join public.profiles p on p.id = m.user_id
-                              join lateral (select s.id from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
-                                            order by s.created_at desc limit 1) x on true
-                              where m.kind = 'sample_creator' and m.retired_at is null
-                              order by p.username = 'acceptance_sample' desc, m.topic limit 1")"
+            # Row 19: an active sample creator, the seeded one first, then one with a live photo or video post (SP-PRODUCT-007
+            # visual first), then one with any live post; the creator's newest such post, or none (the profile badge, the
+            # About link and Help are still checked; the post badge only with a post). Read only.
+            echo "sample=$(q "select trim(p.username || ' ' || coalesce(x.id::text, '')) from ops.managed_accounts m join public.profiles p on p.id = m.user_id
+                              left join lateral (select s.id, s.media_kind from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
+                                            order by (s.media_kind is not null) desc, s.created_at desc limit 1) x on true
+                              where m.kind = 'sample_creator' and m.retired_at is null and p.username is not null
+                              order by p.username = 'acceptance_sample' desc, (x.media_kind is not null) desc, (x.id is not null) desc, m.topic limit 1")"
           } >> "$GITHUB_OUTPUT"
+          # What staging's sample creators have, counted only (read only): so a row 19 without a post is explained by data.
+          echo "::notice::sample creators: $(q "select count(*) || ' active, ' || count(*) filter (where exists (select 1 from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null)) || ' with a live post, '
+                                                || count(*) filter (where exists (select 1 from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null and s.media_kind is not null)) || ' with a live photo or video post; their posts: '
+                                                || (select count(*) from social.posts s join ops.managed_accounts a on a.user_id = s.author_id and a.kind = 'sample_creator' and a.retired_at is null) || ' in all, '
+                                                || (select count(*) from social.posts s join ops.managed_accounts a on a.user_id = s.author_id and a.kind = 'sample_creator' and a.retired_at is null where s.deleted_at is not null or s.hidden_at is not null) || ' removed or hidden'
+                                              from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null")"
 
       - name: Run the hosted browser acceptance
         if: inputs.suite != 'sql'
@@ -318,7 +327,8 @@ jobs:
             node e2e/hosted/sp-product-005.hosted.cjs
           else
             export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
-            [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
+            # "username post-id", or the username alone when the sample creator has no live post.
+            case "$SAMPLE" in *' '*) SAMPLE_POST_ID="${SAMPLE#* }" ;; esac
             node e2e/hosted/sp-act-001.hosted.cjs
           fi
 

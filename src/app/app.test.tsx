@@ -468,7 +468,8 @@ function fakeApi(
     advertising: { requests: [], campaigns: [] } as MyAdvertising,
     adRequests: [] as AdvertisingRequest[],
     report: null as CampaignReport | null,
-    features: { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, followLists: true } as Features,
+    // visualFirst: Staging's state (SP-PRODUCT-007); the off state (Production today, founder decision B1) has its own tests.
+    features: { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, followLists: true, visualFirst: true } as Features,
     switches: [
       { feature: 'ads', enabled: true, updatedAt: '2026-12-01T00:00:00Z' },
       { feature: 'sharing', enabled: true, updatedAt: '2026-12-01T00:00:00Z' },
@@ -3374,6 +3375,22 @@ describe('feed and posting', () => {
     expect(await screen.findByText('My first post')).toBeTruthy()
   })
 
+  it('SP-PRODUCT-007 founder decision B1 (Dec 23): with visual_first off (Production today), the composer posts text alone exactly as before the release, and nothing asks for a photo', async () => {
+    const { api } = fakeApi('me', { photos: true })
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, visualFirst: false })
+    const created = vi.spyOn(api, 'createPost')
+    renderApp('/app', api)
+    await screen.findByTestId('quiet-feed')
+    fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
+    fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: '  My first post  ' } })
+    expect(screen.queryByTestId('composer-needs-media')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    expect(await screen.findByText('My first post')).toBeTruthy()
+    expect(created).toHaveBeenCalledTimes(1)
+  })
+
   it('sends a post once even if the form is submitted twice in the same tick', async () => {
     const { api } = fakeApi('me', { photos: true })
     const sent: string[] = []
@@ -4692,6 +4709,74 @@ describe('feed and posting', () => {
       expect(created).toHaveBeenCalledTimes(1)
       expect(cam.getUserMedia).toHaveBeenCalledTimes(1)
       await waitFor(() => expect(chromeHidden()).toBe(false))
+    } finally {
+      cam.restore()
+      window.sessionStorage.clear()
+    }
+  })
+
+  it('SP-PRODUCT-007 founder decision B1 (Dec 23): with visual_first off (Production today), Create offers Text again and a text post publishes as before; with it on, no Text and the caption alone waits', async () => {
+    window.sessionStorage.clear()
+    seenWelcome()
+    const cam = porcelainCamera()
+    try {
+      for (const visualFirst of [false, true]) {
+        const f = fakeApi('me', { photos: true, video: true })
+        const { api } = f
+        const features = api.features.bind(api)
+        api.features = async () => ({ ...(await features())!, ...porcelainFeatures, visualFirst })
+        const created = vi.spyOn(api, 'createPost')
+        renderApp('/app', api)
+        await waitFor(() => expect(screen.getByTestId('member-header').dataset.design).toBe('signature'))
+        await new Promise((r) => setTimeout(r, 50))
+        fireEvent.click(within(screen.getByTestId('member-bar')).getByRole('link', { name: 'Create' }))
+        const sheet = await screen.findByRole('dialog', { name: 'Create a post' })
+        const tiles = () => within(sheet).getAllByRole('button').filter((b) => b.dataset.testid?.startsWith('quick-pick-')).map((b) => b.textContent!.trim())
+        if (visualFirst) {
+          expect(tiles()).toEqual(['Library', 'Photo', 'Video'])
+          expect(within(sheet).queryByText(/text/i)).toBeNull()
+          cleanup()
+          renderApp('/app/new', api)
+          const modes = await screen.findByTestId('create-modes')
+          expect(within(modes).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo', 'Video'])
+          const text = screen.getByLabelText('Write a post')
+          fireEvent.change(text, { target: { value: 'Words alone' } })
+          const publish = within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement
+          expect(publish.disabled).toBe(true)
+          expect(screen.getByTestId('composer-needs-media').textContent).toBe('Add a photo or video to post. The caption is optional.')
+          fireEvent.click(publish)
+          await new Promise((r) => setTimeout(r, 30))
+          expect(created).not.toHaveBeenCalled()
+        } else {
+          // Off: Library, Photo, Video and Text; nothing is asked for until a tile is tapped.
+          expect(tiles()).toEqual(['Library', 'Photo', 'Video', 'Text'])
+          await new Promise((r) => setTimeout(r, 30))
+          expect(cam.getUserMedia).not.toHaveBeenCalled()
+          expect(cam.picks).not.toHaveBeenCalled()
+          // Text opens Create on its text box (no camera, no picker); Create offers Text too, which goes to that box.
+          fireEvent.click(within(sheet).getByRole('button', { name: 'Text: write a text post' }))
+          const text = await screen.findByLabelText('Write a post')
+          expect(screen.queryByRole('dialog', { name: 'Create a post' })).toBeNull()
+          expect(screen.queryByTestId('live-camera')).toBeNull()
+          expect(cam.getUserMedia).not.toHaveBeenCalled()
+          expect(cam.picks).not.toHaveBeenCalled()
+          expect(text).toBeTruthy()
+          fireEvent.click(within(await screen.findByTestId('create-modes')).getByRole('button', { name: 'Text: write a text post' }))
+          const box = screen.getByLabelText('Write a post')
+          expect(screen.getAllByLabelText('Write a post')).toHaveLength(1)
+          expect(document.activeElement).toBe(box)
+          // The caption alone publishes, as before the release: no "needs a photo or video" line, Publish enabled.
+          fireEvent.change(box, { target: { value: 'Words alone, as before' } })
+          expect(screen.queryByTestId('composer-needs-media')).toBeNull()
+          const publish = within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement
+          expect(publish.disabled).toBe(false)
+          fireEvent.click(publish)
+          await waitFor(() => expect(created).toHaveBeenCalledTimes(1))
+          expect(created.mock.calls[0][0]).toBe('Words alone, as before')
+          expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(0)
+        }
+        cleanup()
+      }
     } finally {
       cam.restore()
       window.sessionStorage.clear()
@@ -6728,6 +6813,24 @@ describe('post-to-profile navigation (UX-004-03)', () => {
     return c.textContent?.trim()
   }
   const links = (el: HTMLElement, href: string) => [...el.querySelectorAll(`a[href="${href}"]`)].map(spoken)
+
+  it('SP-PRODUCT-007 (Clique performance): the Home feed renders while the Clique strip is still loading, and the strip fills in after', async () => {
+    const fake = fakeApi()
+    fake.follows.add(fake.key('me', 'c1'))
+    fake.seedPost('c1', 'The feed does not wait for the Clique')
+    let release: (rows: Awaited<ReturnType<AppApi['unseenCreators']>>) => void = () => undefined
+    const unseenCreators = vi.fn(() => new Promise<Awaited<ReturnType<AppApi['unseenCreators']>>>((r) => (release = r)))
+    const api = { ...fake.api, unseenCreators } as unknown as AppApi
+    renderApp('/app', api)
+    // The post shows although the Clique strip's read has not answered.
+    expect(await screen.findByText('The feed does not wait for the Clique')).toBeTruthy()
+    expect(unseenCreators).toHaveBeenCalled()
+    await act(async () => {
+      release([])
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(screen.getByText('The feed does not wait for the Clique')).toBeTruthy()
+  })
 
   it('on Home, a post’s picture, name and username each link to the author’s profile', async () => {
     const fake = fakeApi()
@@ -11987,7 +12090,10 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(points.getAttribute('href')).toBe('/app/split')
     expect(points.getAttribute('data-tour')).toBe('score')
     expect(within(points).getByTestId('header-points-balance').textContent).toBe('1,234 CP')
-    expect(within(points).getByTestId('header-points-today').textContent).toBe('+12 today')
+    // SP-PRODUCT-007 Cobalt (Dec 23, final): "+N today" is no longer in the header (My Split keeps it).
+    expect(within(points).queryByTestId('header-points-today')).toBeNull()
+    expect(points.textContent).not.toMatch(/today/)
+    expect(points.getAttribute('aria-label')).not.toMatch(/today/)
     await waitFor(() => expect(points.getAttribute('data-goal')).toBe('level'))
     expect(points.getAttribute('aria-label')).toContain('1,266 to Influencer')
     expect(points.getAttribute('aria-label')).toContain('Simulated points, no cash value')
@@ -12010,7 +12116,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const order = [...header.querySelectorAll('[data-testid="member-brand"],[data-testid="header-points"],[data-testid="header-actions"]')].map((el) => el.getAttribute('data-testid'))
     expect(order).toEqual(['member-brand', 'header-points', 'header-actions'])
     // SP-PRODUCT-007B (Porcelain), Fine Frame (second review): no heading; each member a framed portrait (picture in a
-    // thin cobalt frame with an ivory inset, a small dot while unseen) with the first name beneath; Manage Clique (replacing
+    // thin cobalt frame with a white inset since Cobalt, a small dot while unseen) with the first name beneath; Manage Clique (replacing
     // Add to Clique) last, a tile of the same size and frame with a sliders icon, opening the Clique management.
     expect(band.dataset.layout).toBe('ux13')
     expect(band.dataset.design).toBe('porcelain')
@@ -12021,16 +12127,18 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const manage = within(band).getByRole('link', { name: 'Manage Clique' })
     expect(manage).toBe(links.at(-1))
     expect(manage.getAttribute('href')).toBe('/app/clique')
-    expect(manage.className).toMatch(/\bw-\[5\.25rem\]/)
-    expect(within(manage).getByTestId('clique-frame').className).toMatch(/\bh-\[6\.75rem\][\s\S]*\bborder-accent-edge\b/)
+    // SP-PRODUCT-007 Cobalt: the same (slightly smaller) tile as the portraits.
+    expect(manage.className).toMatch(/\bw-\[4\.75rem\]/)
+    expect(within(manage).getByTestId('clique-frame').className).toMatch(/\bh-\[5\.75rem\][\s\S]*\bborder-\[1\.5px\][\s\S]*\bborder-accent-edge\b/)
     expect(within(manage).getByTestId('clique-manage-icon')).toBeTruthy()
     expect(within(band).queryByText('Add to Clique')).toBeNull()
     const portraits = within(band).getAllByTestId('clique-portrait')
     expect(portraits).toHaveLength(1)
     for (const p of portraits) {
-      expect(p.className).toMatch(/\bw-\[5\.25rem\]/)
+      expect(p.className).toMatch(/\bw-\[4\.75rem\]/)
       const frame = within(p).getByTestId('clique-frame')
-      expect(frame.className).toMatch(/\bh-\[6\.75rem\][\s\S]*\brounded-\[14px\][\s\S]*\bborder-accent-edge\b[\s\S]*\bbg-floating-edge\b/)
+      // Cobalt: a finer cobalt frame with a white (card surface) inset.
+      expect(frame.className).toMatch(/\bh-\[5\.75rem\][\s\S]*\brounded-\[14px\][\s\S]*\bborder-\[1\.5px\][\s\S]*\bborder-accent-edge\b[\s\S]*\bbg-surface-card\b[\s\S]*\bp-\[3px\]/)
       expect(p.querySelector('[data-avatar]')!.getAttribute('class')).toMatch(/\bh-full!/)
     }
     expect(portraits[0].getAttribute('data-unseen')).toBe('true')
