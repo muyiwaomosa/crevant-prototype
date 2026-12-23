@@ -717,11 +717,11 @@ begin
                         and pg_catalog.pg_get_constraintdef(c.oid) ~ '''visual_first''')) then
     raise exception 'FAIL: the 20270130500000 social helper must exist exactly when that migration is applied';
   end if;
-  -- SP-PRODUCT-007 extended video (20270130700000) adds the 5-minute check on a reaction's own video (caller's privileges,
+  -- SP-PRODUCT-007 extended video (20270130800000) adds the 5-minute check on a reaction's own video (caller's privileges,
   -- like the rest).
   if (to_regprocedure('social.reaction_video_length()') is null)
      <> (not exists (select 1 from pg_trigger t where t.tgname = 'reactions_video_length' and t.tgrelid = to_regclass('social.reactions') and not t.tgisinternal)) then
-    raise exception 'FAIL: the 20270130700000 reaction length check must exist exactly with its trigger';
+    raise exception 'FAIL: the 20270130800000 reaction length check must exist exactly with its trigger';
   end if;
   if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),

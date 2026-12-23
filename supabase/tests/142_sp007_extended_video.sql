@@ -1,4 +1,4 @@
--- Staging-safe, read-only: SP-PRODUCT-007 extended video (20270130700000).
+-- Staging-safe, read-only: SP-PRODUCT-007 extended video (20270130800000).
 --   * originals: 900 seconds and 314572800 bytes in app_video_status, app_video_upload_begin, svc_video_upload_stored, the
 --     upload columns and the post-videos bucket; photos unchanged (600 KB);
 --   * the member allowance comes from ops.media_settings.video_member_cap_bytes (at least 1 GiB, at most 10 GiB), and
@@ -6,7 +6,7 @@
 --   * video reactions stay at 300 seconds: the trigger on social.reactions runs the caller's-privileges check, which no
 --     member or visitor can call; sequenced clips keep 300 seconds each and in all; moments up to 900000 ms;
 --   * every function keeps its owner rights, empty search path and grants.
--- Catalog reads only. Skipped until 20270130700000 is applied.
+-- Catalog reads only. Skipped until 20270130800000 is applied.
 
 \set ON_ERROR_STOP on
 select exists (select 1 from pg_attribute where attrelid = 'ops.media_settings'::regclass and attname = 'video_member_cap_bytes' and not attisdropped) as evx_applied \gset
@@ -89,5 +89,5 @@ begin
 end $$;
 
 \else
-\echo 'SKIP: 141_sp007_extended_video.sql (20270130700000 not applied)'
+\echo 'SKIP: 142_sp007_extended_video.sql (20270130800000 not applied)'
 \endif

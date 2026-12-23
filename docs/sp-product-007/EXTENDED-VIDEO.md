@@ -153,7 +153,7 @@ simply stays at 5 minutes.
 
 ## 6. Implementation for Staging (approved Dec 23)
 
-Branch `claude/porcelain-extended-video-backend`, migration `20270130700000_sp007_extended_video.sql`. It is held for
+Branch `claude/porcelain-extended-video-backend`, migration `20270130800000_sp007_extended_video.sql`. It is held for
 member Production in `supabase/members-held-migrations.txt` like every SP-PRODUCT-007 migration.
 
 | Part | What it does |
@@ -166,8 +166,8 @@ member Production in `supabase/members-held-migrations.txt` like every SP-PRODUC
 | App | Original posts read the server's limits: `originalLimits(status)` gives 5 minutes and 110 MB until the migration is applied, then 15 minutes and 300 MiB. The camera stops at the limit and its timer, the composer and the device test say 5 or 15 minutes from it. A long video is converted at 2.5 Mbps, lowered only if it would not fit under 300 MiB (`videoBitrateFor`), and a file over the limit is never sent as it is. A video over 15 minutes is refused before anything uploads with "That video is longer than 15 minutes." Reactions and sequenced clips always use 5 minutes and 110 MB. |
 | Rollback | `scripts/db/staging-rollback-sp007-extended-video.sql` (check first, then apply with the phrase). It restores the four functions exactly as `20261213000000` wrote them, drops the trigger and the setting, sets the bucket back to 110 MB and restores the narrower checks only if no stored video is longer or larger (a notice says when it keeps them). It keeps every member, post, upload, reaction and ledger row. Tested by `scripts/db/rollback-sp007-extended-video-test.sh`. |
 
-Tests: `supabase/tests/141_sp007_extended_video.sql` (catalog, safe on Staging and member Production),
-`supabase/tests-local/99992_sp007_extended_video.sql` (899999, 900000 and 900001 ms; 314572799, 314572800 and 314572801
+Tests: `supabase/tests/142_sp007_extended_video.sql` (catalog, safe on Staging and member Production),
+`supabase/tests-local/99993_sp007_extended_video.sql` (899999, 900000 and 900001 ms; 314572799, 314572800 and 314572801
 bytes; the 1 GiB and 3 GiB allowance; a 300001 ms reaction refused and 300000 accepted; sequenced totals; `at_ms`), the
 Edge Function at 899, 900 and 901 s, the app at 899, 900 and 901 s with reactions at 300, and the camera stopping at 15:00.
 No points, views, attribution or economics rule changed.

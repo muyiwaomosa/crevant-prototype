@@ -50,7 +50,7 @@ alter table social.media_uploads add constraint media_uploads_declared_bytes_che
 alter table social.media_uploads drop constraint media_uploads_full_bytes_check;
 alter table social.media_uploads add constraint media_uploads_full_bytes_check
   check (full_bytes is null or full_bytes between 1 and case when kind = 'video' then 314572800 else 614400 end);
-comment on column social.media_uploads.duration_ms is 'Videos: the duration read from the stored file by the server (at most 15 minutes since 20270130700000; reactions at most 5).';
+comment on column social.media_uploads.duration_ms is 'Videos: the duration read from the stored file by the server (at most 15 minutes since 20270130800000; reactions at most 5).';
 
 alter table social.take_segments drop constraint take_segments_at_ms_check;
 alter table social.take_segments add constraint take_segments_at_ms_check check (at_ms is null or at_ms between 0 and 900000);
@@ -102,7 +102,7 @@ begin
     'member_used_bytes', ops.video_member_bytes(v_uid));
 end;
 $$;
-comment on function public.app_video_status() is 'Whether the member can post videos now, whether they may run device tests, and the video limits with what they have used (since 20270130700000: 15 minutes and 300 MiB for originals, 5 minutes for reactions, the member allowance from ops.media_settings).';
+comment on function public.app_video_status() is 'Whether the member can post videos now, whether they may run device tests, and the video limits with what they have used (since 20270130800000: 15 minutes and 300 MiB for originals, 5 minutes for reactions, the member allowance from ops.media_settings).';
 
 create or replace function public.app_video_upload_begin(p_bytes integer, p_duration_ms integer, p_purpose text default 'post')
 returns table (upload_id uuid, video_path text, poster_path text)
@@ -158,7 +158,7 @@ begin
   return query select v_id, v_uid::text || '/' || v_id::text || '.mp4', v_uid::text || '/' || v_id::text || '-poster.jpg';
 end;
 $$;
-comment on function public.app_video_upload_begin(integer, integer, text) is 'Authorises one video upload (post or device test) of the declared size and duration (since 20270130700000: at most 15 minutes and 300 MiB, within the member allowance in ops.media_settings). The database chooses the paths.';
+comment on function public.app_video_upload_begin(integer, integer, text) is 'Authorises one video upload (post or device test) of the declared size and duration (since 20270130800000: at most 15 minutes and 300 MiB, within the member allowance in ops.media_settings). The database chooses the paths.';
 
 -- The stored file's own header, read by the post-media Edge Function: H.264, at most 1280 x 720 either way round, at
 -- most 900 seconds, the size declared and at most 300 MiB; membership re-checked at this moment.
@@ -198,7 +198,7 @@ begin
   where id = p_upload;
 end;
 $$;
-comment on function public.svc_video_upload_stored(uuid, integer, integer, integer, integer, text) is 'Service only: records a video upload once the post-media Edge Function has read its header (H.264 within 1280 x 720; since 20270130700000 at most 15 minutes and 300 MiB, exactly the declared size).';
+comment on function public.svc_video_upload_stored(uuid, integer, integer, integer, integer, text) is 'Service only: records a video upload once the post-media Edge Function has read its header (H.264 within 1280 x 720; since 20270130800000 at most 15 minutes and 300 MiB, exactly the declared size).';
 
 -- ---------------------------------------------------------------------------
 -- 3. Video reactions stay at 5 minutes.
@@ -217,7 +217,7 @@ begin
   return new;
 end;
 $$;
-comment on function social.reaction_video_length() is 'SP-PRODUCT-007 (20270130700000): a reaction''s own video runs at most 5 minutes (original videos may run 15).';
+comment on function social.reaction_video_length() is 'SP-PRODUCT-007 (20270130800000): a reaction''s own video runs at most 5 minutes (original videos may run 15).';
 revoke all on function social.reaction_video_length() from public, anon, authenticated;
 
 create trigger reactions_video_length before insert on social.reactions

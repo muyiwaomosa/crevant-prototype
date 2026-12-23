@@ -1,4 +1,4 @@
--- TEST ONLY (throwaway databases). SP-PRODUCT-007 extended video (20270130700000).
+-- TEST ONLY (throwaway databases). SP-PRODUCT-007 extended video (20270130800000).
 --   1. app_video_status: 900 seconds and 314572800 bytes for originals, 300 seconds for reactions, the member allowance
 --      from ops.media_settings (1 GiB by default).
 --   2. app_video_upload_begin accepts 899999 and 900000 ms and 314572800 bytes; refuses 900001 ms and 314572801 bytes.

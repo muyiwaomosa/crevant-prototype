@@ -988,7 +988,7 @@ begin
                        and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'video/mp4']
                        and pg_catalog.to_regprocedure('ads.creative_ready(uuid)') is not null)
                    -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB;
-                   -- exactly 300 MiB once SP-PRODUCT-007 extended video (20270130700000, which adds the member allowance) is in.
+                   -- exactly 300 MiB once SP-PRODUCT-007 extended video (20270130800000, which adds the member allowance) is in.
                    or (id = 'post-videos' and name = 'post-videos' and public is false
                        and file_size_limit = case when exists (select 1 from pg_catalog.pg_attribute
                                                                 where attrelid = pg_catalog.to_regclass('ops.media_settings')

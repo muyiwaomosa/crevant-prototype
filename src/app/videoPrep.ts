@@ -25,7 +25,7 @@ import { AppApiError, type AppApi, type VideoPurpose, type VideoVerified } from 
 
 /**
  * The video limit before SP-PRODUCT-007 extended video, and the one the app falls back to: 300 s. Original posts follow
- * the server (app_video_status max_seconds: 300 until 20270130700000 is applied, then 900), so the app never promises
+ * the server (app_video_status max_seconds: 300 until 20270130800000 is applied, then 900), so the app never promises
  * more than the server takes (docs/sp-product-007/EXTENDED-VIDEO.md).
  */
 export const MAX_SECONDS = 300
@@ -40,7 +40,7 @@ export const ORIGINAL_MAX_SECONDS_CEILING = 900
  * so the app only offers longer videos once the server says it takes them.
  */
 export function originalMaxSeconds(serverMaxSeconds: number | null | undefined): number {
-  // The server answers 300 (before 20270130700000) or 900 (after): exactly one of the two limits the app explains.
+  // The server answers 300 (before 20270130800000) or 900 (after): exactly one of the two limits the app explains.
   if (typeof serverMaxSeconds !== 'number' || !Number.isFinite(serverMaxSeconds)) return MAX_SECONDS
   return serverMaxSeconds >= ORIGINAL_MAX_SECONDS_CEILING ? ORIGINAL_MAX_SECONDS_CEILING : MAX_SECONDS
 }

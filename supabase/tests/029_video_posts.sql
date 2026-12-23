@@ -48,7 +48,7 @@ begin
     bad := bad || 'a video step is not closed by the switch'::text;
   end if;
   -- The approved limits: 5 minutes, 110 MB, 5 a day, 1 GB a member; H.264 within 1280 x 720. Since SP-PRODUCT-007
-  -- extended video (20270130700000, checked in 141): 15 minutes and 300 MiB, the member allowance from ops.media_settings.
+  -- extended video (20270130800000, checked in 141): 15 minutes and 300 MiB, the member allowance from ops.media_settings.
   if (case when ext_video
         then position('900000' in begin_src) = 0 or position('314572800' in begin_src) = 0 or position('v_member_cap' in begin_src) = 0
              or position('900000' in stored_src) = 0 or position('314572800' in stored_src) = 0

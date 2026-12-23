@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the staging rollback of 20270130700000 (SP-PRODUCT-007 extended video),
+# Tests the staging rollback of 20270130800000 (SP-PRODUCT-007 extended video),
 # scripts/db/staging-rollback-sp007-extended-video.sql, and the Staging-only member allowance script
 # scripts/db/staging-video-member-cap.sql, against a LOCAL Supabase database. Called by scripts/db/rollback-test.sh,
 # newest first.
@@ -8,13 +8,13 @@ cd "$(dirname "$0")/../.."
 NAME='SP-PRODUCT-007 extended video'
 SQL=scripts/db/staging-rollback-sp007-extended-video.sql
 PHRASE='REMOVE STAGING SP007 EXTENDED VIDEO'
-V=20270130700000
+V=20270130800000
 PRESENT="to_regprocedure('social.reaction_video_length()') is not null and exists (select 1 from pg_attribute where attrelid = 'ops.media_settings'::regclass and attname = 'video_member_cap_bytes' and not attisdropped)"
 NEXT_SQL=scripts/db/staging-rollback-sp007-video-poster-backfill.sql
 NEXT_LABEL='SP-PRODUCT-007 video poster backfill'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
-refuses_with "another function using an object" "create function public.zz_uses_sp007_extended_video() returns bigint language sql as \$f\$ select video_member_cap_bytes from ops.media_settings \$f\$;" "another function uses an object of 20270130700000"
+refuses_with "another function using an object" "create function public.zz_uses_sp007_extended_video() returns bigint language sql as \$f\$ select video_member_cap_bytes from ops.media_settings \$f\$;" "another function uses an object of 20270130800000"
 refuses_with "the reaction check's trigger missing" "drop trigger reactions_video_length on social.reactions;" "expected objects are missing"
 refuses_with "the upload step without 15 minutes" "create or replace function public.app_video_upload_begin(p_bytes integer, p_duration_ms integer, p_purpose text default 'post') returns table (upload_id uuid, video_path text, poster_path text) language plpgsql security definer set search_path = '' as \$f\$ begin end \$f\$;" "expected objects are missing"
 

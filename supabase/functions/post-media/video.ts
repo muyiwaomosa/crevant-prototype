@@ -8,7 +8,7 @@
 //   2. every video track is H.264 (avc1 or avc3) and there is one;
 //   3. the video is at most 1280 x 720 either way round (at least 16 px);
 //   4. it lasts at most 900 seconds (15 minutes, SP-PRODUCT-007; the database
-//      still decides: before 20270130700000 it accepts only 300);
+//      still decides: before 20270130800000 it accepts only 300);
 //   5. the audio, if any, is AAC (mp4a);
 //   6. the file is at most 300 MiB (and, checked by the database, exactly the
 //      size the browser declared, within the database's own limit).

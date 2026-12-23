@@ -60,7 +60,7 @@ begin
   return v;
 end; $$;
 
--- SP-PRODUCT-007 extended video (20270130700000, tested in 99992): originals up to 15 minutes and 300 MiB, the member
+-- SP-PRODUCT-007 extended video (20270130800000, tested in 99992): originals up to 15 minutes and 300 MiB, the member
 -- allowance read from ops.media_settings (1 GiB by default). These tests check whichever limits are in force.
 create function pg_temp.ext_video() returns boolean language sql stable as $$
   select exists (select 1 from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
@@ -247,7 +247,7 @@ begin
   execute 'reset role';
   perform pg_temp.as_member('4');
   execute 'set local role authenticated';
-  -- Uploads on their way count at the largest size allowed (110 MB, or 300 MiB since 20270130700000): nine, or four,
+  -- Uploads on their way count at the largest size allowed (110 MB, or 300 MiB since 20270130800000): nine, or four,
   -- leave no room in 1 GB for another.
   for i in 1 .. case when pg_temp.ext_video() then 4 else 9 end loop
     perform public.app_video_upload_begin(110000000, 1000, 'post');

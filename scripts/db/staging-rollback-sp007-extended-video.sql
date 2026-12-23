@@ -1,4 +1,4 @@
--- Staging only: undoes 20270130700000 (SP-PRODUCT-007 extended video). Never run it against a Production project.
+-- Staging only: undoes 20270130800000 (SP-PRODUCT-007 extended video). Never run it against a Production project.
 -- Tested locally by scripts/db/rollback-sp007-extended-video-test.sh.
 --
 --   psql "<url>" -X -q -v ON_ERROR_STOP=1 -v mode=check -v confirm= -f scripts/db/staging-rollback-sp007-extended-video.sql
@@ -41,15 +41,15 @@ begin
   if to_regclass('supabase_migrations.schema_migrations') is null then
     raise exception 'refused: no Supabase migration history here (supabase_migrations.schema_migrations)';
   end if;
-  if not exists (select 1 from supabase_migrations.schema_migrations where version = '20270130700000')
+  if not exists (select 1 from supabase_migrations.schema_migrations where version = '20270130800000')
      or to_regprocedure('social.reaction_video_length()') is null
      or not exists (select 1 from pg_trigger t where t.tgname = 'reactions_video_length' and t.tgrelid = 'social.reactions'::regclass)
      or not exists (select 1 from pg_attribute where attrelid = 'ops.media_settings'::regclass and attname = 'video_member_cap_bytes' and not attisdropped)
      or position('p_duration_ms > 900000' in pg_get_functiondef('public.app_video_upload_begin(integer, integer, text)'::regprocedure)) = 0
      or position('p_duration_ms > 900000' in pg_get_functiondef('public.svc_video_upload_stored(uuid, integer, integer, integer, integer, text)'::regprocedure)) = 0 then
-    raise exception 'refused: expected objects are missing (20270130700000 SP-PRODUCT-007 extended video), so the database is not in the state this rollback was written for';
+    raise exception 'refused: expected objects are missing (20270130800000 SP-PRODUCT-007 extended video), so the database is not in the state this rollback was written for';
   end if;
-  if exists (select 1 from supabase_migrations.schema_migrations where version > '20270130700000') then
+  if exists (select 1 from supabase_migrations.schema_migrations where version > '20270130800000') then
     raise exception 'refused, nothing changed: a later migration is recorded';
   end if;
   if exists (
@@ -58,10 +58,10 @@ begin
       and p.oid not in ('social.reaction_video_length()'::regprocedure, 'public.app_video_status()'::regprocedure,
                         'public.app_video_upload_begin(integer, integer, text)'::regprocedure)
       and (p.prosrc ~ '\mreaction_video_length\M' or p.prosrc ~ '\mvideo_member_cap_bytes\M')) then
-    raise exception 'refused, nothing changed: another function uses an object of 20270130700000';
+    raise exception 'refused, nothing changed: another function uses an object of 20270130800000';
   end if;
   if exists (select 1 from pg_trigger t where t.tgfoid = 'social.reaction_video_length()'::regprocedure and t.tgname <> 'reactions_video_length') then
-    raise exception 'refused, nothing changed: another trigger uses an object of 20270130700000';
+    raise exception 'refused, nothing changed: another trigger uses an object of 20270130800000';
   end if;
   raise notice 'longer than 5 minutes kept: %; larger than 110 MB: %; moments past 5:00: %',
     (select count(*) from social.media_uploads where duration_ms > 300000),
@@ -248,7 +248,7 @@ begin
 end $$;
 comment on column social.media_uploads.duration_ms is 'Videos: the duration read from the stored file by the server.';
 
-delete from supabase_migrations.schema_migrations where version = '20270130700000';
+delete from supabase_migrations.schema_migrations where version = '20270130800000';
 
 select current_setting('crevant.rollback_mode') = 'apply' as apply \gset
 \if :apply
