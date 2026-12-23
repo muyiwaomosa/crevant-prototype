@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Camera, CameraOff, Circle, Images, RefreshCw, RotateCcw, Square, Check, Type, Video, X } from 'lucide-react'
+import { Camera, CameraOff, Circle, Images, RefreshCw, RotateCcw, Square, Check, Video, X } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import type { Post, ReactionOriginal } from './api'
 import { PhotoThumb } from './media'
@@ -44,7 +44,8 @@ export const CAMERA_PROBLEM_TEXT: Record<CameraProblem, string> = {
 /**
  * SP-PRODUCT-007 (founder decision, Dec 23): on Create, when the camera couldn't be reached and the browser's answer
  * is uncertain (a refusal, or a vague error the browser pairs with "denied"), a simple, friendly message, with the
- * device's steps below it and the member's own choices: Try again, Choose from library, Write a text post. The
+ * device's steps below it and the member's own choices: Try again where it can help, and Choose from library (Quick
+ * Picks, Dec 23: there is no text post choice any more). The
  * permission logic itself is unchanged; this is wording only. A device with no camera keeps its own message.
  */
 export const CREATE_CAMERA_UNCERTAIN_TITLE = "We couldn't access your camera."
@@ -567,12 +568,12 @@ export function LiveCamera({
 
 /**
  * SP-PRODUCT-007F (Porcelain Create): the camera on Create, full screen. The header and navigation are hidden while it
- * is up; Close, the timer against the existing limit (MAX_SECONDS, never a duration choice), Photo, Video and Text,
+ * is up; Close, the timer against the existing limit (MAX_SECONDS, never a duration choice), Photo and Video,
  * Choose from library, the shutter (or record and stop) and the camera switch are all on screen at once, at any size.
  *
  * There is no review step here: the photo or recording goes straight to Create's preview (Retake, an optional caption,
- * Publish), which hands it to the same media pipeline, checks and publish as a chosen file. Choose from library and
- * Write a text post are only ever the member's own taps (founder decision, Dec 14 and Dec 23): the camera never opens
+ * Publish), which hands it to the same media pipeline, checks and publish as a chosen file. Choose from library is
+ * only ever the member's own tap (founder decisions, Dec 14 and Dec 23): the camera never opens
  * the file picker by itself, also not when it can't be used; it says why, with the steps for this device.
  */
 export function FullScreenCamera({
@@ -585,7 +586,6 @@ export function FullScreenCamera({
   onFile,
   onClose,
   onLibrary,
-  onText,
   onUnavailable,
 }: {
   photos: boolean
@@ -605,8 +605,6 @@ export function FullScreenCamera({
   onClose: () => void
   /** Choose from library: the member's own tap, never automatic. */
   onLibrary?: () => void
-  /** Write a text post instead. */
-  onText?: () => void
 }) {
   const layer = useRef<HTMLElement>(null)
   const cam = useLiveCamera({
@@ -638,10 +636,9 @@ export function FullScreenCamera({
   const phase = recording ? 'recording' : stream ? 'live' : problem ? 'problem' : 'opening'
   const canRetry = problem !== null && !stream && problem !== 'insecure' && problem !== 'no_camera'
   const blocked = problem !== null && !stream
-  const modes: Array<{ id: CameraKind | 'text'; label: string }> = [
+  const modes: Array<{ id: CameraKind; label: string }> = [
     ...(photos ? [{ id: 'photo' as const, label: 'Photo' }] : []),
     ...(videos ? [{ id: 'video' as const, label: 'Video' }] : []),
-    ...(onText ? [{ id: 'text' as const, label: 'Text' }] : []),
   ]
   // Said once as recording starts (not every second); the timer itself can be read at any time.
   const said = recording ? `Recording. Videos can be up to ${clock(MAX_SECONDS)}.` : ''
@@ -729,14 +726,6 @@ export function FullScreenCamera({
                   }
                 : undefined
             }
-            onText={
-              onText
-                ? () => {
-                    cam.release()
-                    onText()
-                  }
-                : undefined
-            }
           />
         )}
         {!blocked && modes.length > 1 && (
@@ -750,10 +739,7 @@ export function FullScreenCamera({
                   aria-pressed={on}
                   disabled={recording}
                   onClick={() => {
-                    if (m.id === 'text') {
-                      cam.release()
-                      onText?.()
-                    } else if (!on) void open(m.id, facing)
+                    if (!on) void open(m.id, facing)
                   }}
                   className={clsx('min-h-11 min-w-16 rounded-full px-4 text-meta font-semibold disabled:opacity-50', on ? 'bg-on-media text-ink-900' : 'bg-scrim text-on-media')}
                   data-testid={`capture-mode-${m.id}`}
@@ -887,8 +873,8 @@ function FullScreenPanel({ kind, opening, problem }: { kind: CameraKind; opening
   )
 }
 
-/** When the camera can't be used: Try again (where it can help), Photo for a refused microphone, the library, text. */
-function ProblemActions({ onRetry, onPhoto, onLibrary, onText }: { onRetry?: () => void; onPhoto?: () => void; onLibrary?: () => void; onText?: () => void }) {
+/** When the camera can't be used: Try again (where it can help), Photo for a refused microphone, and the library. */
+function ProblemActions({ onRetry, onPhoto, onLibrary }: { onRetry?: () => void; onPhoto?: () => void; onLibrary?: () => void }) {
   const pill = 'flex min-h-12 items-center justify-center gap-2 rounded-full px-3 text-meta font-semibold'
   const primary = onRetry ? 'retry' : onPhoto ? 'photo' : 'library'
   return (
@@ -903,18 +889,11 @@ function ProblemActions({ onRetry, onPhoto, onLibrary, onText }: { onRetry?: () 
           <Camera className="size-4" aria-hidden="true" /> Switch to Photo
         </button>
       )}
-      <div className={clsx('grid gap-2', onLibrary && onText && 'grid-cols-2')}>
-        {onLibrary && (
-          <button type="button" onClick={onLibrary} className={clsx(pill, primary === 'library' ? 'bg-on-media text-ink-900' : 'bg-scrim')} data-testid="capture-problem-library">
-            <Images className="size-4 shrink-0" aria-hidden="true" /> Choose from library
-          </button>
-        )}
-        {onText && (
-          <button type="button" onClick={onText} className={clsx(pill, 'bg-scrim')} data-testid="capture-write">
-            <Type className="size-4 shrink-0" aria-hidden="true" /> Write a text post
-          </button>
-        )}
-      </div>
+      {onLibrary && (
+        <button type="button" onClick={onLibrary} className={clsx(pill, primary === 'library' ? 'bg-on-media text-ink-900' : 'bg-scrim')} data-testid="capture-problem-library">
+          <Images className="size-4 shrink-0" aria-hidden="true" /> Choose from library
+        </button>
+      )}
     </div>
   )
 }
@@ -922,20 +901,18 @@ function ProblemActions({ onRetry, onPhoto, onLibrary, onText }: { onRetry?: () 
 /**
  * SP-PRODUCT-007F: on Create's choices, when the camera opened from the Create tap couldn't be used (refused, no
  * camera, an insecure page or a browser without camera support): why, the steps for this device, and the member's own
- * choices: Try again where it can help, Choose from library and Write a text post. Nothing opens by itself.
+ * choices: Try again where it can help, and Choose from library. Nothing opens by itself.
  */
 export function CameraNotice({
   problem,
   kind = 'photo',
   onRetry,
   onLibrary,
-  onText,
 }: {
   problem: CameraProblem
   kind?: CameraKind
   onRetry?: () => void
   onLibrary?: () => void
-  onText?: () => void
 }) {
   const refused = problem === 'denied' || problem === 'mic_denied'
   const device = typeof navigator === 'undefined' ? 'desktop' : deviceOf(navigator.userAgent, navigator.maxTouchPoints ?? 0)
@@ -964,13 +941,8 @@ export function CameraNotice({
           </button>
         )}
         {onLibrary && (
-          <button type="button" onClick={onLibrary} className={clsx(pill, 'border border-brand-200 text-brand-700')} data-testid="camera-notice-library">
+          <button type="button" onClick={onLibrary} className={clsx(pill, retry ? 'border border-brand-200 text-brand-700' : 'bg-brand-600 text-paper')} data-testid="camera-notice-library">
             <Images className="size-4" aria-hidden="true" /> Choose from library
-          </button>
-        )}
-        {onText && (
-          <button type="button" onClick={onText} className={clsx(pill, 'border border-brand-200 text-brand-700')} data-testid="camera-notice-write">
-            <Type className="size-4" aria-hidden="true" /> Write a text post
           </button>
         )}
       </div>
