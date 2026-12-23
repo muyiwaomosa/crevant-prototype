@@ -4,7 +4,7 @@ Founder decision, Dec 23, 2026: visual first is confirmed for Production (launch
 historical text-only posts from public surfaces; no deletion; captions, written reactions and comments kept; authors
 keep their own posts). This document records the smallest Production-safe way to deliver it without the deferred
 SP-PRODUCT-005 economics, leaderboards or policies, and what still needs the founder. Nothing here is applied to member
-Production: the database release, the switch and the photo audience each need the founder's separate approval.
+Production: the database release, the switch and any thumbnail run each need the founder's separate approval.
 
 ## 1. What is released (the member subset lists only; no new migration)
 
@@ -71,13 +71,17 @@ rollback;
 
 1. Approve the release candidate into main that carries this change (the frontend works against today's database:
    `visual_first` is absent, so the composer allows text exactly as before).
-2. Run `release-db-members-production.yml` on main (plan approval, then apply approval). It applies the five migrations
-   above and every member check (`--require-all`); `visual_first` and `sequenced_mentions` are created off.
+2. Run `release-db-members-production.yml` on main. **Treat starting it as authorizing the whole run:** GitHub
+   required reviewers are disabled on the `members-production` environment (founder decision), so the run does not
+   pause between plan and apply. Review the exact list first: 20270129800000, 20270130500000, 20270130600000,
+   20270130700000, 20270130900000 (and nothing else pending: `appliedThrough` is 20270129200000). Its own safeguards
+   still hold: owner only, main only, expected commit, the typed phrase and backup confirmation, target and identity
+   checks, verification on throwaway databases first, apply refused if the pending list differs from the plan, every
+   member check after (`--require-all`). `visual_first` and `sequenced_mentions` are created off.
 3. Record the apply (`appliedThrough`, the released entries removed from `config/rpc-ahead-of-production.json`).
-4. Confirm the photo audience: `select photos_enabled, photos_audience from ops.media_settings;`. Ordinary members
-   publish photos only with `photos_audience = 'members'` (`ops.set_photo_audience('founder', 'members', 'OPEN PHOTO
-   POSTING TO ALL MEMBERS')`, docs/PHOTOS.md).
-5. Turn `visual_first` on in Control Center. Rollback: turn it off (instant; nothing was deleted).
+4. Photo audience: confirmed by the founder's read-only check (Dec 23): `photos_enabled = true`,
+   `photos_audience = members`, cap set. Nothing to change.
+5. Generate and verify posters for existing videos before visual first (founder preference; section 3), then turn `visual_first` on in Control Center. Rollback: turn it off (instant; nothing was deleted).
 6. Verify: a member publishes a photo and a video with captions; a caption alone is refused; Home, Discover, search,
    profiles and counts show no text-only post; the author still sees their own; posters appear as owners open their
    profiles.
