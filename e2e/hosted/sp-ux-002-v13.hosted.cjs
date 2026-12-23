@@ -1097,8 +1097,11 @@ async function established(browser, vp) {
         if (await visible(sheet, 8000)) {
           await sleep(600)
           const picks = (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map(flat)
-          const sheetOk = picks[0] === 'Library' && !picks.includes('Text') && (await sheet.getByText(/text/i).count()) === 0 &&
-            picks.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await page.getByTestId('live-camera').count()) === 0 && pickers === 0
+          // Founder decision B1 (Dec 23): Text is offered (last) only while visual_first is off; on, there is no Text.
+          const vfSheet = appSwitches.visual_first === true
+          const textOk = vfSheet ? !picks.includes('Text') && (await sheet.getByText(/text/i).count()) === 0 : picks[picks.length - 1] === 'Text'
+          const sheetOk = picks[0] === 'Library' && textOk &&
+            picks.every((t) => ['Library', 'Photo', 'Video', 'Text'].includes(t)) && (await page.getByTestId('live-camera').count()) === 0 && pickers === 0
           const tile = picks.includes('Photo') ? 'photo' : picks.includes('Video') ? 'video' : null
           let notice = 'no camera tile (photos and videos off for the camera)'
           let noticeOk = true
@@ -1117,7 +1120,7 @@ async function established(browser, vp) {
             }
           }
           fallbackOk = sheetOk && noticeOk
-          fallbackSeen = `one tap on Create: the Create a post sheet offers ${picks.join(', ')}, no Text, nothing asked for or opened ${sheetOk}; ${notice}`
+          fallbackSeen = `one tap on Create: the Create a post sheet offers ${picks.join(', ')}, ${vfSheet ? 'no Text' : 'Text last (visual first off)'}, nothing asked for or opened ${sheetOk}; ${notice}`
         } else {
           await page.locator('[data-testid="post-composer"]').first().waitFor({ timeout: TIMEOUT })
           fallbackOk = (await page.getByTestId('live-camera').count()) === 0
@@ -1141,19 +1144,27 @@ async function established(browser, vp) {
         const library = page.getByTestId('create-modes').getByTestId('quick-pick-library')
         await library.waitFor({ timeout: TIMEOUT }).catch(() => {})
         const offered = (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
-        const create = offered[0] === 'Library' && !offered.includes('Text') && offered.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await onScreen(page, library)) && (await onScreen(page, composer.publish))
-        porcelainSeen.push(`Create offers ${offered.join(', ')} (no Text), Library and Publish on screen ${create}`)
+        // Founder decision B1 (Dec 23): Text (last) only while visual_first is off.
+        const vfCreate = appSwitches.visual_first === true
+        const textRight = vfCreate ? !offered.includes('Text') : offered[offered.length - 1] === 'Text'
+        const create = offered[0] === 'Library' && textRight && offered.every((t) => ['Library', 'Photo', 'Video', 'Text'].includes(t)) && (await onScreen(page, library)) && (await onScreen(page, composer.publish))
+        porcelainSeen.push(`Create offers ${offered.join(', ')} (${vfCreate ? 'no Text' : 'Text, visual first off'}), Library and Publish on screen ${create}`)
         porcelainOk = porcelainOk && create
       }
       await composer.text.fill(text)
-      // SP-PRODUCT-007: Create has no text option (Quick Picks, Dec 23, whatever visual_first says; with visual_first on
-      // the server refuses a caption-only post too), so the caption alone cannot be published: Publish waits and says
-      // why. A composer that still takes words alone (Quick Picks off as the app reads it) is checked as before.
+      // SP-PRODUCT-007: with visual_first on, Create has no text option and the server refuses a caption-only post, so
+      // the caption alone cannot be published: Publish waits and says why. Founder decision B1 (Dec 23): with it off,
+      // words alone post as before the release: no "needs a photo or video" line, Publish ready, and Text offered.
       const visualFirst = appSwitches.visual_first === true
       const hint = page.getByTestId('composer-needs-media')
-      const needsMedia = (await visible(hint, visualFirst || porcelain ? TIMEOUT : 3000))
+      const needsMedia = (await visible(hint, visualFirst ? TIMEOUT : 3000))
       let vfOk = true
-      if (needsMedia || visualFirst || porcelain) {
+      if (!visualFirst) {
+        const ready = !(await composer.publish.isDisabled())
+        const textOffered = !porcelain || (await page.getByTestId('create-modes').getByTestId('quick-pick-text').count()) === 1
+        vfOk = !needsMedia && ready && textOffered
+        notes.push(`visual first off: no photo or video asked for ${!needsMedia}, Publish ready with words alone ${ready}${porcelain ? `, Text offered on Create ${textOffered}` : ''}`)
+      } else {
         const said = needsMedia && flat(await hint.innerText()) === 'Add a photo or video to post. The caption is optional.'
         const waits = await composer.publish.isDisabled()
         const noText = (await page.getByRole('button', { name: /^Text$/ }).count()) === 0 && (await page.getByTestId('quick-pick-text').count()) === 0

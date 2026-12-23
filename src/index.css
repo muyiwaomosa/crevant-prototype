@@ -237,6 +237,8 @@
   --color-pick-library: #d6eee8;
   --color-pick-photo: #fbe0cb;
   --color-pick-video: #e4dff7;
+  /* Text, offered only while visual_first is off (founder decision B1): soft cobalt. */
+  --color-pick-text: #dde5f8;
   --color-on-pick: #0b123f;
 }
 
