@@ -13,7 +13,6 @@ import { fmt, qualifyingScore, useConnection } from './connection'
 import { useFeaturesState } from './onboarding'
 import { useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
-import { ProgressRing } from './splitJourney'
 import { goalSentence, journeyBalance, journeyGoal, journeyLevels } from './splitJourneyModel'
 
 /**
@@ -68,11 +67,11 @@ export function HeaderActions() {
   )
 }
 
-/** A Signature header control: 44px, white on cobalt, a white focus ring. */
+/** A Porcelain header control: 44px, midnight on the ivory header, a cobalt focus ring. */
 const signatureItem = ({ isActive }: { isActive: boolean }) =>
   clsx(
-    'grid size-11 place-items-center rounded-full text-on-header transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white [&_svg]:size-6 [&_svg]:stroke-2',
-    isActive && 'bg-white/15',
+    'grid size-11 place-items-center rounded-full text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-edge [&_svg]:size-6 [&_svg]:stroke-[1.75]',
+    isActive && 'bg-nav-active-bg',
   )
 
 /**
@@ -116,9 +115,9 @@ function useQualification(on: boolean, balance: number | null): MyQualification 
 }
 
 /**
- * SP-PRODUCT-006A (design_v2, Signature): the header's Connection Points control, one link to My Split: a mint ring,
- * the balance ("1,240 CP") and "+N today" under it. The balance, today's points and the ring's goal are exactly My
- * Split's (journeyBalance, journeyGoal and ProgressRing over the same reads), so Home and My Split never disagree:
+ * SP-PRODUCT-006A (design_v2), restyled for SP-PRODUCT-007 Porcelain: the header's Connection Points control, one link
+ * to My Split: the balance ("1,240 CP") and "+N today" over a thin horizontal bar to the milestone. The balance, today's points and the ring's goal are exactly My
+ * Split's (journeyBalance and journeyGoal over the same reads), so Home and My Split never disagree:
  * qualification at the server's threshold while it applies (with live_points on, app_my_qualification), else the next
  * membership level. With no goal from the server, or while points are paused, the ring has no fill (no invented
  * milestone). Nothing while the points are unknown or unavailable.
@@ -156,24 +155,34 @@ export function HeaderPoints() {
     <Link
       to="/app/split"
       aria-label={said}
-      className="flex min-h-11 min-w-0 shrink items-center gap-2 rounded-full py-1 pl-1 pr-2 text-on-header transition-colors duration-150 ease-out hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+      className="ml-auto flex min-h-11 min-w-0 shrink items-center rounded-full px-2 py-1 text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-accent-edge"
       data-testid="header-points"
       data-tour="score"
       data-goal={goal?.kind ?? 'pending'}
       data-paused={paused ? 'true' : undefined}
     >
-      <span className="grid shrink-0 text-accent-2" data-testid="header-points-ring" data-progress={progress ?? undefined}>
-        <ProgressRing pct={progress ?? 0} size={34} stroke={6} testId="header-ring" />
-      </span>
-      <span className="grid min-w-0 leading-tight">
-        <span className="whitespace-nowrap font-display text-body font-extrabold tabular-nums tracking-[-0.01em]" data-testid="header-points-balance" data-value={balance}>
-          {fmt(shown)} CP
-        </span>
-        {todayText && (
-          <span className={clsx('truncate text-caption font-medium opacity-90', !paused && 'tabular-nums')} aria-hidden="true" data-testid="header-points-today">
-            {paused ? 'Points paused' : todayText}
+      <span className="grid min-w-0 gap-1 leading-tight">
+        <span className="flex items-baseline justify-end gap-1.5">
+          <span className="whitespace-nowrap font-display text-body tabular-nums" data-testid="header-points-balance" data-value={balance}>
+            {fmt(shown)} CP
           </span>
-        )}
+          {todayText && (
+            <span className={clsx('truncate text-caption font-medium text-text-secondary', !paused && 'tabular-nums')} aria-hidden="true" data-testid="header-points-today">
+              {paused ? 'Points paused' : todayText}
+            </span>
+          )}
+        </span>
+        {/* SP-PRODUCT-007 Porcelain: a thin horizontal bar to the same real milestone the ring showed (no ring). No goal
+            from the server, or points paused: an empty track, never an invented milestone. */}
+        <span
+          className="block h-[3px] w-full min-w-16 overflow-hidden rounded-full bg-accent-2/45"
+          data-testid="header-points-bar"
+          data-pct={Math.round(progress ?? 0)}
+          data-progress={progress ?? undefined}
+          aria-hidden="true"
+        >
+          <span className="block h-full rounded-full bg-accent transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, progress ?? 0))}%` }} />
+        </span>
       </span>
     </Link>
   )
