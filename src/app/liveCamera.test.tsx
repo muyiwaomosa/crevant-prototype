@@ -2,8 +2,9 @@
 // SP-PRODUCT-004 (founder decision, Dec 14): the shared live camera behind Create Post's Camera button and Add Your
 // Take. Fake stream and recorder: these prove the logic, not real devices (iPhone and Android checks are acceptance).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { LiveCamera } from './liveCamera'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { FullScreenCamera, LiveCamera } from './liveCamera'
+import { MAX_SECONDS } from './videoPrep'
 
 class FakeTrack {
   stopped = false
@@ -166,6 +167,189 @@ describe('LiveCamera', () => {
     expect(onFile).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+  })
+})
+
+describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
+  const full = (props: Partial<Parameters<typeof FullScreenCamera>[0]> = {}) => {
+    const p = { onFile: vi.fn(), onClose: vi.fn(), onLibrary: vi.fn(), onText: vi.fn() }
+    render(<FullScreenCamera photos videos facing="environment" name="post" {...p} {...props} />)
+    return p
+  }
+  let canvas: { restore: () => void }
+  beforeEach(() => {
+    const ctx = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ({ drawImage() {} })) as unknown as HTMLCanvasElement['getContext'])
+    const blob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob(['jpeg'], { type: 'image/jpeg' }))
+    })
+    canvas = { restore: () => (ctx.mockRestore(), blob.mockRestore()) }
+  })
+  afterEach(() => canvas.restore())
+
+  it('is a labelled modal layer over the whole page (outside the page itself), focused as it opens, with every control at once', async () => {
+    full()
+    const layer = screen.getByRole('dialog', { name: 'Camera, photo' })
+    expect(layer.getAttribute('aria-modal')).toBe('true')
+    expect(layer.parentElement).toBe(document.body)
+    expect(layer.className).toContain('fixed')
+    expect(layer.className).toContain('inset-0')
+    expect(document.activeElement).toBe(layer)
+    await within(layer).findByRole('button', { name: 'Take photo' })
+    expect(within(layer).getByRole('button', { name: 'Close camera' })).toBeTruthy()
+    expect(within(layer).getByRole('group', { name: 'What to make' })).toBeTruthy()
+    expect(['photo', 'video', 'text'].map((m) => within(layer).getByTestId(`capture-mode-${m}`).textContent)).toEqual(['Photo', 'Video', 'Text'])
+    expect(within(layer).getByTestId('capture-library').textContent).toContain('choose a photo or video you already have')
+    expect(await within(layer).findByRole('button', { name: 'Switch to the front camera' })).toBeTruthy()
+    // No duration choice and no review step of its own.
+    expect(within(layer).queryByRole('radiogroup')).toBeNull()
+    expect(within(layer).queryByTestId('capture-use')).toBeNull()
+  })
+
+  it('hands the photo over the moment it is taken, the camera already released', async () => {
+    const p = full()
+    fireEvent.click(await screen.findByRole('button', { name: 'Take photo' }))
+    await waitFor(() => expect(p.onFile).toHaveBeenCalledTimes(1))
+    const file = p.onFile.mock.calls[0][0] as File
+    expect(file.name).toBe('post-photo.jpg')
+    expect(file.type).toBe('image/jpeg')
+    expect(p.onFile.mock.calls[0][1]).toBeUndefined()
+    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+    expect(p.onClose).not.toHaveBeenCalled()
+  })
+
+  it('records with the microphone, shows the time against the limit, stops at the limit by itself and hands the recording over with its length', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const p = full({ startKind: 'video' })
+      expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: true })
+      const limit = `${Math.floor(MAX_SECONDS / 60)}:${String(MAX_SECONDS % 60).padStart(2, '0')}`
+      expect((await screen.findByTestId('capture-timer')).textContent).toBe(`Up to ${limit}`)
+      fireEvent.click(screen.getByRole('button', { name: 'Start recording' }))
+      expect(screen.getByTestId('capture-timer').textContent).toBe(`0:00 / ${limit}`)
+      expect((screen.getByTestId('capture-mode-photo') as HTMLButtonElement).disabled).toBe(true)
+      expect((screen.getByTestId('capture-switch') as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.queryByTestId('capture-library')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Stop recording' })).toBeTruthy()
+      await act(async () => {
+        vi.advanceTimersByTime((MAX_SECONDS + 1) * 1000)
+      })
+      expect(p.onFile).toHaveBeenCalledTimes(1)
+      const [file, meta] = p.onFile.mock.calls[0] as [File, { durationMs: number }]
+      expect(file.name).toBe('post-video.webm')
+      expect(meta.durationMs).toBeGreaterThanOrEqual(MAX_SECONDS * 1000)
+      expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Close and Escape release the camera and close; Escape while recording hands nothing over', async () => {
+    const p = full({ startKind: 'video' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Start recording' }))
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Stop recording' }), { key: 'Escape' })
+    expect(p.onClose).toHaveBeenCalledTimes(1)
+    expect(p.onFile).not.toHaveBeenCalled()
+    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+    cleanup()
+    stream = new FakeStream()
+    const q = full()
+    fireEvent.click(await screen.findByRole('button', { name: 'Close camera' }))
+    expect(q.onClose).toHaveBeenCalledTimes(1)
+    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+  })
+
+  it('keeps Tab inside the layer', async () => {
+    full()
+    const layer = screen.getByRole('dialog')
+    const close = within(layer).getByRole('button', { name: 'Close camera' })
+    await within(layer).findByRole('button', { name: 'Switch to the front camera' })
+    const flip = within(layer).getByRole('button', { name: 'Switch to the front camera' })
+    flip.focus()
+    fireEvent.keyDown(flip, { key: 'Tab' })
+    expect(document.activeElement).toBe(close)
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(flip)
+  })
+
+  it('Library and Text are the member own taps: the camera is released first; nothing is opened by itself', async () => {
+    const p = full()
+    await screen.findByRole('button', { name: 'Take photo' })
+    expect(p.onLibrary).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('capture-library'))
+    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+    expect(p.onLibrary).toHaveBeenCalledTimes(1)
+    cleanup()
+    stream = new FakeStream()
+    const q = full()
+    await screen.findByRole('button', { name: 'Take photo' })
+    fireEvent.click(screen.getByTestId('capture-mode-text'))
+    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
+    expect(q.onText).toHaveBeenCalledTimes(1)
+    expect(q.onLibrary).not.toHaveBeenCalled()
+  })
+
+  it('opened by the tap on Create: a camera that can\u2019t be used as it opens is handed back once, so Create can show its choices', async () => {
+    getUserMedia.mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    const onUnavailable = vi.fn()
+    full({ onUnavailable })
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1))
+    expect(onUnavailable).toHaveBeenCalledWith('denied')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(onUnavailable).toHaveBeenCalledTimes(1)
+    cleanup()
+    // A camera that opens is never handed back, even if a later switch fails: that is explained in the camera itself.
+    const onUnavailable2 = vi.fn()
+    full({ onUnavailable: onUnavailable2 })
+    await screen.findByRole('button', { name: 'Take photo' })
+    getUserMedia.mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    fireEvent.click(screen.getByTestId('capture-mode-video'))
+    expect(await screen.findByTestId('capture-problem')).toBeTruthy()
+    expect(onUnavailable2).not.toHaveBeenCalled()
+  })
+
+  it('a refused camera: the steps for this device, Try again, Choose from library and Write a text post; a refused microphone offers Photo', async () => {
+    getUserMedia.mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    const p = full()
+    const panel = await screen.findByTestId('capture-permission')
+    expect(panel.dataset.state).toBe('refused')
+    expect(screen.getByTestId('capture-problem').dataset.problem).toBe('denied')
+    expect(within(panel).getByRole('heading', { name: "We couldn't access your camera." })).toBeTruthy()
+    expect(screen.getByTestId('capture-problem').textContent).toBe('Check your camera permissions or choose another way to post.')
+    expect(within(panel).getByTestId('capture-enable-steps')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Take photo' })).toBeNull()
+    expect(p.onLibrary).not.toHaveBeenCalled()
+    // The choices sit at the bottom, in reach, under the steps (which may scroll on a small screen).
+    const actions = screen.getByTestId('capture-problem-actions')
+    expect(panel.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId('capture-library')).toBeNull()
+    fireEvent.click(within(actions).getByRole('button', { name: /Choose from library/ }))
+    expect(p.onLibrary).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(actions).getByRole('button', { name: /Write a text post/ }))
+    expect(p.onText).toHaveBeenCalledTimes(1)
+    getUserMedia.mockReset()
+    getUserMedia.mockImplementation(async () => stream)
+    fireEvent.click(within(actions).getByRole('button', { name: /Try again/ }))
+    expect(await screen.findByRole('button', { name: 'Take photo' })).toBeTruthy()
+    cleanup()
+    getUserMedia.mockImplementation(async (c: { audio: boolean }) => {
+      if (c.audio) throw Object.assign(new Error('no'), { name: 'NotAllowedError' })
+      return stream
+    })
+    full({ startKind: 'video' })
+    expect((await screen.findByTestId('capture-problem')).dataset.problem).toBe('mic_denied')
+    fireEvent.click(screen.getByRole('button', { name: /Switch to Photo/ }))
+    expect(await screen.findByRole('button', { name: 'Take photo' })).toBeTruthy()
+  })
+
+  it('no camera on the device: no Try again, but the library and a text post are offered', async () => {
+    getUserMedia.mockRejectedValue(Object.assign(new Error('none'), { name: 'NotFoundError' }))
+    full()
+    const panel = await screen.findByTestId('capture-permission')
+    expect(panel.dataset.state).toBe('unavailable')
+    const actions = screen.getByTestId('capture-problem-actions')
+    expect(within(actions).queryByRole('button', { name: /Try again/ })).toBeNull()
+    expect(within(actions).getByRole('button', { name: /Choose from library/ })).toBeTruthy()
+    expect(within(actions).getByRole('button', { name: /Write a text post/ })).toBeTruthy()
   })
 })
 
