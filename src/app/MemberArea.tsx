@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { SplitpostLogo } from '../logo/SplitpostLogo'
@@ -27,7 +27,7 @@ import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
-import { ConnectionProvider } from './connection'
+import { ConnectionProvider, prefersReducedMotion } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { EducationMoments, EducationProvider } from './education'
@@ -183,6 +183,29 @@ function Gate() {
 
 /** Home, where a member who signs in lands; first run moves on from here to Discover. */
 const onHome = (path: string) => path.replace(/\/+$/, '') === '/app'
+
+/**
+ * SP-PRODUCT-007B (Porcelain): Home tapped again while Home is open returns to the top of the feed in place: no
+ * navigation (no history entry, no reload, nothing fetched again, no duplicate posts, nothing awarded again), only the
+ * window scrolled to the top, smoothly, or at once under reduced motion. Anything else (another page, Home with a query
+ * or a hash, a modified click that opens a new tab) goes on as an ordinary link.
+ */
+export function useHomeRetap() {
+  const { pathname, search, hash } = useLocation()
+  return useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return
+      if (!onHome(pathname) || search !== '' || hash !== '') return
+      e.preventDefault()
+      try {
+        window.scrollTo({ top: 0, left: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
+      } catch {
+        /* scrolling is a nicety */
+      }
+    },
+    [pathname, search, hash],
+  )
+}
 
 /**
  * The rest of first run (firstRun.tsx), shown once, after the name step,
@@ -776,6 +799,9 @@ function MemberLayout() {
   const sheet = v2 && SHEET_ROUTES.includes(pathname)
   // SP-PRODUCT-006A: on phones a page's cobalt band puts its top row (title or Back) here, in the header's row.
   const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null)
+  // SP-PRODUCT-007B: Home again, on Home, returns to the top in place (every renderer of the five destinations).
+  const homeRetap = useHomeRetap()
+  const navClick = (to: string) => (to === '/app' ? homeRetap : undefined)
   return (
     <ToastProvider>
       <PublishingProvider>
@@ -895,6 +921,7 @@ function MemberLayout() {
                     end={item.end}
                     title={item.label}
                     data-tour={item.tour}
+                    onClick={navClick(item.to)}
                     className={({ isActive }) => tabRailItemClass(lit(item, isActive), item.to === '/app/new')}
                   >
                     <item.icon />
@@ -909,7 +936,7 @@ function MemberLayout() {
               className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4`}
             >
               {NAV.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} className={({ isActive }) => railItemClass(lit(item, isActive))}>
+                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} onClick={navClick(item.to)} className={({ isActive }) => railItemClass(lit(item, isActive))}>
                   <item.icon />
                   <span>{item.label}</span>
                 </NavLink>
@@ -955,7 +982,7 @@ function MemberLayout() {
             className={clsx('fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden', v2 && 'tab:hidden')}
           >
             {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => barItemClass(lit(item, isActive))}>
+              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} onClick={navClick(item.to)} className={({ isActive }) => barItemClass(lit(item, isActive))}>
                 <item.icon />
                 <span>{item.label}</span>
               </NavLink>
