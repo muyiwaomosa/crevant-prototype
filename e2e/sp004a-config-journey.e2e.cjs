@@ -85,10 +85,6 @@ const adminHeaders = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Con
 
 const AXE = readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8')
 async function axe(page) {
-  // The screen as it settles, not mid-update: the card's own reads answered (the reaction's split, permanence and
-  // creator arrive after it shows and can re-wrap its header), fonts swapped in, and finite animations done.
-  await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => null)
-  await page.evaluate(() => document.fonts.ready.then(() => null))
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))))
   await page.evaluate(AXE)
   return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id} x${v.nodes.length} [${v.nodes.map((n) => n.target.join(' ')).join('; ').slice(0, 160)}]`))
@@ -296,7 +292,9 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
   const embedded = n === 1 && (await embed.count()) === 1 && (await embed.locator(`a[href="/app/post/${originalId}"]`).count()) >= 1
   const credit = embedded ? (await card.first().getByTestId('reaction-attribution').innerText().catch(() => '')).replace(/\s+/g, ' ').trim() : ''
   check(`${label}: on Home once, embedding the original and crediting ${creatorName}`, embedded && credit.includes(creatorName), `${n} card(s), "${credit}"`)
-  if (n === 1) await card.first().scrollIntoViewIfNeeded()
+  // As in showCard: with its header clear of the sticky member bar. A tall reaction card (it embeds the original)
+  // can be left with its header under the bar, and axe then reads the partly covered name link as a small target.
+  if (n === 1) await showCard(page, card.first())
 }
 
 ;(async () => {

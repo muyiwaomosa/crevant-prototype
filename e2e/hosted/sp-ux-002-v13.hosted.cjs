@@ -48,6 +48,51 @@ const path = require('node:path')
 const os = require('node:os')
 const { execFileSync } = require('node:child_process')
 const crypto = require('node:crypto')
+const zlib = require('node:zlib')
+// A small PNG reader for screenshot pixel checks (8-bit RGB or RGBA, not interlaced, as Chromium writes them).
+function decodePng(buf) {
+  let pos = 8
+  let width = 0
+  let height = 0
+  let channels = 4
+  const idat = []
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos)
+    const type = buf.toString('ascii', pos + 4, pos + 8)
+    const data = buf.subarray(pos + 8, pos + 8 + len)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      height = data.readUInt32BE(4)
+      if (data[8] !== 8 || data[12] !== 0) throw new Error('unsupported PNG')
+      channels = data[9] === 6 ? 4 : data[9] === 2 ? 3 : 0
+      if (!channels) throw new Error('unsupported PNG colour type')
+    } else if (type === 'IDAT') idat.push(data)
+    else if (type === 'IEND') break
+    pos += 12 + len
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat))
+  const stride = width * channels
+  const out = Buffer.alloc(width * height * 3)
+  let prev = Buffer.alloc(stride)
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (stride + 1)]
+    const line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)))
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? line[x - channels] : 0
+      const b = prev[x]
+      const c = x >= channels ? prev[x - channels] : 0
+      const p = a + b - c
+      const pa = Math.abs(p - a)
+      const pb = Math.abs(p - b)
+      const pc = Math.abs(p - c)
+      const add = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : f === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0
+      line[x] = (line[x] + add) & 255
+    }
+    for (let x = 0; x < width; x++) line.copy(out, (y * width + x) * 3, x * channels, x * channels + 3)
+    prev = line
+  }
+  return { width, height, px: (x, y) => { const i = (y * width + x) * 3; return [out[i], out[i + 1], out[i + 2]] } }
+}
 
 const STAGING_HOST = 'splitpost-app-git-staging-crevant.vercel.app'
 const APP = `https://${STAGING_HOST}`
@@ -1371,6 +1416,10 @@ async function established(browser, vp) {
             if (r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3) continue
             const col = (f.closest('[data-testid="post-video"]') ?? f).parentElement.getBoundingClientRect()
             const v = f.querySelector('video')
+            const img = f.querySelector('img')
+            const shown = v ?? img
+            const sr = shown ? shown.getBoundingClientRect() : null
+            const dur = a.querySelector('[data-testid="post-video-duration"]')
             out.push({
               kind: f.getAttribute('data-media-frame'),
               left: Math.round(r.left),
@@ -1378,6 +1427,11 @@ async function established(browser, vp) {
               col: Math.round(col.width),
               radius: getComputedStyle(f).borderTopLeftRadius,
               fit: v ? getComputedStyle(v).objectFit : null,
+              imgFit: img ? getComputedStyle(img).objectFit : null,
+              // The visible media element's own box: it must be the frame's box (it fills the frame edge to edge).
+              mediaBox: sr ? [Math.round(sr.left - r.left), Math.round(sr.top - r.top), Math.round(sr.width - r.width), Math.round(sr.height - r.height)] : null,
+              durationShown: dur ? dur.getBoundingClientRect().height > 2 && getComputedStyle(dur).clip !== 'rect(0px, 0px, 0px, 0px)' && !/sr-only/.test(dur.className) : false,
+              ratio: Number(f.getAttribute('data-ratio') || 0),
               overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
             })
           }
@@ -1406,7 +1460,11 @@ async function established(browser, vp) {
             videos += seen.filter((m) => m.kind === 'video').length
             for (const m of seen) {
               if (Math.abs(m.width - m.col) > 1) problems.push(`${where}: a ${m.kind} frame is ${m.width}px wide in a ${m.col}px column`)
-              if (m.fit && m.fit !== 'contain') problems.push(`${where}: a video is fitted with ${m.fit}, not contain`)
+              // SP-PRODUCT-007 correction (Dec 23): feed videos fill the frame (cover), like photos; no coloured bands.
+              if (m.kind === 'video' && m.fit !== 'cover') problems.push(`${where}: a video is fitted with ${m.fit}, not cover`)
+              if (m.kind === 'photo' && m.imgFit && m.imgFit !== 'cover') problems.push(`${where}: a photo is fitted with ${m.imgFit}, not cover`)
+              if (m.mediaBox && m.mediaBox.some((d) => Math.abs(d) > 1)) problems.push(`${where}: the visible ${m.kind} does not fill its frame (offsets ${m.mediaBox.join(', ')})`)
+              if (m.durationShown) problems.push(`${where}: the "Video, m:ss" line is shown under the player`)
               if (m.overflowX) problems.push(`${where}: the page scrolls sideways`)
             }
             const ph = seen.filter((m) => m.kind === 'photo')
@@ -1423,6 +1481,64 @@ async function established(browser, vp) {
           }
         }
       }
+      // The pixels themselves: a video frame's left and right edge columns are not one flat band of the frame's
+      // background colour (no navy, black or white padding). Then full screen shows the whole original (contain).
+      // A portrait video is photographed at 390 px (phones) or desktop, light and dark, for the before and after set.
+      let sampled = 0
+      const portraitSchemes = new Set()
+      let fullscreen = 'not tried'
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        if (vp === 'mobile') await page.setViewportSize({ width: 390, height: 844 })
+        for (const url of ['/app', `/app/u/${KOFI.username}`]) {
+          await page.goto(appUrl(url))
+          await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+          const frames = page.locator('[data-media-frame="video"]')
+          const n = Math.min(await frames.count(), 3)
+          for (let i = 0; i < n; i++) {
+            const f = frames.nth(i)
+            await f.scrollIntoViewIfNeeded().catch(() => {})
+            await sleep(1500)
+            const info = await f.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, ratio: Number(el.getAttribute('data-ratio') || 0), poster: !!el.querySelector('video[poster]') }))
+            const shot = await f.screenshot().catch(() => null)
+            if (!shot || !info.poster) continue
+            const png = decodePng(shot)
+            const bg = (info.bg.match(/\d+/g) || []).slice(0, 3).map(Number)
+            const near = (c) => bg.length === 3 && Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2]) <= 24
+            for (const x of [4, png.width - 5]) {
+              let flat = 0
+              let total = 0
+              for (let y = Math.round(png.height * 0.15); y < png.height * 0.6; y += 4) {
+                total++
+                if (near(png.px(x, y))) flat++
+              }
+              sampled++
+              if (total && flat / total > 0.9) problems.push(`${url} ${scheme}: video ${i + 1} has a flat ${info.bg} band at its ${x < 10 ? 'left' : 'right'} edge`)
+            }
+            if (info.ratio && info.ratio < 0.79 && !portraitSchemes.has(scheme)) {
+              await step(page, vp, 'MW', `portrait-video-${scheme}`)
+              portraitSchemes.add(scheme)
+            }
+            if (fullscreen === 'not tried') {
+              fullscreen = await f.locator('video').evaluate(async (v) => {
+                try {
+                  await v.requestFullscreen()
+                } catch {
+                  // No user activation in this context: read the rule the app ships instead.
+                  const rule = [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules] } catch { return [] } })
+                    .find((r) => r.selectorText && /:fullscreen/.test(r.selectorText) && r.style && r.style.objectFit === 'contain')
+                  return rule ? 'rule contain' : 'no rule'
+                }
+                const fit = getComputedStyle(v).objectFit
+                await document.exitFullscreen().catch(() => {})
+                return `full screen ${fit}`
+              }).catch((e) => `error ${String(e).slice(0, 80)}`)
+              if (!/contain$/.test(fullscreen)) problems.push(`full screen does not show the whole video (${fullscreen})`)
+            }
+          }
+        }
+      }
+      notes.push(`edge columns sampled ${sampled}; portrait video screens ${[...portraitSchemes].join(' and ') || 'none (no portrait video found)'}; ${fullscreen}`)
       await page.emulateMedia({ colorScheme: null })
       if (vp === 'mobile') await page.setViewportSize(VIEWPORTS.mobile.viewport)
       notes.push(`photo frames ${photos}, video frames ${videos} measured across widths and themes; ${problems.length} problem(s)`, ...problems.slice(0, 6))
