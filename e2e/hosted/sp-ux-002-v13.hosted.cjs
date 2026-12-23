@@ -1239,6 +1239,81 @@ async function established(browser, vp) {
       return true
     })
 
+    // SP-PRODUCT-007 media consistency (Dec 23 amendment): photo and video posts use one frame. On Home and a creator's
+    // profile, every feed media frame fills its card's media column, and photo and video frames share the same left
+    // edge, width and corner radius; a video is never stretched (object-fit contain inside the frame). Phones at 320,
+    // 360, 390 and 430 px, light and dark; desktop at its own width.
+    await journey('MW', vp, page, async (notes) => {
+      const measure = () =>
+        page.evaluate(() => {
+          const out = []
+          for (const a of document.querySelectorAll('article[data-testid="post"]')) {
+            const f = a.querySelector('[data-media-frame]')
+            if (!f) continue
+            const r = f.getBoundingClientRect()
+            if (r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3) continue
+            const col = (f.closest('[data-testid="post-video"]') ?? f).parentElement.getBoundingClientRect()
+            const v = f.querySelector('video')
+            out.push({
+              kind: f.getAttribute('data-media-frame'),
+              left: Math.round(r.left),
+              width: Math.round(r.width),
+              col: Math.round(col.width),
+              radius: getComputedStyle(f).borderTopLeftRadius,
+              fit: v ? getComputedStyle(v).objectFit : null,
+              overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+            })
+          }
+          return out
+        })
+      const widths = vp === 'mobile' ? [320, 360, 390, 430] : [null]
+      const problems = []
+      let photos = 0
+      let videos = 0
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        for (const w of widths) {
+          if (w) await page.setViewportSize({ width: w, height: 844 })
+          for (const [label, url] of [['Home', '/app'], ['Kofi', `/app/u/${KOFI.username}`]]) {
+            await page.goto(appUrl(url))
+            await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+            await sleep(1000)
+            const seen = []
+            for (let i = 0; i < 4; i++) {
+              seen.push(...(await measure()))
+              await page.mouse.wheel(0, 1400)
+              await sleep(500)
+            }
+            const where = `${label} ${w ?? 'desktop'}px ${scheme}`
+            photos += seen.filter((m) => m.kind === 'photo').length
+            videos += seen.filter((m) => m.kind === 'video').length
+            for (const m of seen) {
+              if (Math.abs(m.width - m.col) > 1) problems.push(`${where}: a ${m.kind} frame is ${m.width}px wide in a ${m.col}px column`)
+              if (m.fit && m.fit !== 'contain') problems.push(`${where}: a video is fitted with ${m.fit}, not contain`)
+              if (m.overflowX) problems.push(`${where}: the page scrolls sideways`)
+            }
+            const ph = seen.filter((m) => m.kind === 'photo')
+            const vi = seen.filter((m) => m.kind === 'video')
+            if (ph.length && vi.length) {
+              const p0 = ph[0]
+              for (const m of vi) {
+                if (Math.abs(m.width - p0.width) > 1 || Math.abs(m.left - p0.left) > 1)
+                  problems.push(`${where}: video frame ${m.left}+${m.width}px, photo frame ${p0.left}+${p0.width}px`)
+                if (m.radius !== p0.radius) problems.push(`${where}: video corners ${m.radius}, photo corners ${p0.radius}`)
+              }
+            }
+            if (w === 390 || !w) await step(page, vp, 'MW', `${label.toLowerCase()}-${scheme}`)
+          }
+        }
+      }
+      await page.emulateMedia({ colorScheme: null })
+      if (vp === 'mobile') await page.setViewportSize(VIEWPORTS.mobile.viewport)
+      notes.push(`photo frames ${photos}, video frames ${videos} measured across widths and themes; ${problems.length} problem(s)`, ...problems.slice(0, 6))
+      if (problems.length) return false
+      if (!photos && !videos) return ['skip', 'no photo or video post on Home or the profile']
+      return true
+    })
+
     // Help Shape Splitpost (m08) and J8.
     await journey('J8', vp, page, async (notes) => {
       await openHome(page)
