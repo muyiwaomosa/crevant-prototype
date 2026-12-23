@@ -679,6 +679,70 @@ async function established(browser, vp) {
       return value === 'foot' && still && topic && backfill.lists + backfill.posters === 0
     })
 
+    // SP-PRODUCT-007 (posters for existing videos, 20270130700000): evidence at 390 px, light and dark. Discover, the
+    // Discover video filter, a search, and the profile of the creator of the first video in Discover: how many video tiles
+    // show their poster and how many the branded placeholder, each with its length badge, and no <video> in any grid.
+    // Screenshots only: nothing is played or opened beyond the creator's profile.
+    if (vp === 'mobile') {
+      await journey('POSTERS', vp, page, async (notes) => {
+        const tally = async () => page.locator('[data-testid="mosaic-tile"][data-kind="video"], [data-testid="grid-tile"][data-kind="video"]').evaluateAll((els) => ({
+          videos: els.length,
+          // A poster is an image in the tile; the profile grid keeps its placeholder under the image, so count images.
+          posters: els.filter((e) => e.querySelector('[data-testid="mosaic-poster"], [data-testid="video-thumb-poster"]')).length,
+          placeholders: els.filter((e) => !e.querySelector('[data-testid="mosaic-poster"], [data-testid="video-thumb-poster"]')).length,
+          badges: els.filter((e) => e.querySelector('[data-testid="mosaic-video-badge"], [data-testid="mosaic-video-length"]') || /\d:\d\d/.test(e.textContent || '')).length,
+        }))
+        const both = async (name, settle) => {
+          const out = {}
+          for (const scheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: scheme })
+            await page.reload()
+            await settle()
+            await sleep(1500)
+            const first = page.locator('[data-testid="mosaic-tile"][data-kind="video"], [data-testid="grid-tile"][data-kind="video"]').first()
+            await first.scrollIntoViewIfNeeded().catch(() => {})
+            await sleep(800)
+            await step(page, vp, 'POSTERS', `${name}-${scheme}`)
+            out[scheme] = await tally()
+          }
+          await page.emulateMedia({ colorScheme: 'light' })
+          const gridVideos = await page.locator('main video').count()
+          notes.push(`${name}: ${out.light.videos} video tiles, ${out.light.posters} with a poster, ${out.light.placeholders} placeholders, ${out.light.badges} length badges (dark: ${out.dark.posters} posters of ${out.dark.videos}); <video> in the page ${gridVideos}`)
+          return { ...out.light, gridVideos }
+        }
+        const gridReady = () => page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor().catch(() => {})
+        await page.goto(appUrl('/app/discover'))
+        const discover = await both('discover', gridReady)
+        await page.goto(appUrl('/app/discover?kind=video'))
+        const filtered = await both('discover-videos', gridReady)
+        await page.goto(appUrl('/app/discover?q=foot'))
+        const search = await both('search', gridReady)
+        // The creator of the first video in Discover: open its post, then the author's profile.
+        let profile = { videos: 0, posters: 0, placeholders: 0, badges: 0, gridVideos: 0 }
+        await page.goto(appUrl('/app/discover?kind=video'))
+        await gridReady()
+        const tile = page.getByTestId('discover-grid').locator('[data-testid="mosaic-tile"][data-kind="video"]').first()
+        if (await visible(tile, 5000)) {
+          await tile.locator('a').first().click().catch(() => tile.click())
+          const { post } = await openedPost(page)
+          const author = await post.locator('a[href^="/app/u/"]').first().getAttribute('href').catch(() => null)
+          if (author) {
+            await page.goto(appUrl(author))
+            profile = await both('profile', () => page.locator('main [data-testid="grid-tile"]').first().waitFor().catch(() => {}))
+          } else notes.push('no creator link on the first video post')
+        } else notes.push('no video in Discover')
+        const all = [discover, filtered, search, profile]
+        const videos = all.reduce((s, x) => s + x.videos, 0)
+        const placeholders = all.reduce((s, x) => s + x.placeholders, 0)
+        // Discover's grids never hold a <video> (the profile grid may draw a posterless video's first frame, noted above).
+        const noVideoEls = [discover, filtered, search].every((x) => x.gridVideos === 0)
+        if (!noVideoEls) return false
+        if (videos === 0) return ['skip', 'no video tiles on Discover, search or the profile']
+        if (placeholders > 0) return ['review', `${placeholders} of ${videos} video tiles still show the placeholder (posters not yet added for those videos)`]
+        return true
+      })
+    }
+
     // Profile (m04, d04), J3 and J10.
     await journey('J3', vp, page, async (notes) => {
       // SP-PRODUCT-007 (poster backfill): on the owner's own profile the app asks once, after it settles, for at most
