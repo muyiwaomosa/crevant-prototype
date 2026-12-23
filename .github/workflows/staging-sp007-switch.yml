@@ -1,0 +1,95 @@
+name: Set an SP-007 switch on staging
+
+# Turns one approved SP-PRODUCT-007 feature switch on or off on the Crevant
+# STAGING Supabase project (scripts/db/staging-sp007-switch.sh), recorded the
+# way Control Center records it: the switch row and an append-only
+# ops.feature_switch_events row with the reason ("staging workflow: ..."), in
+# one transaction. Founder authorisation, Dec 23, 2026: "you may enable
+# approved SP-007 feature switches on Staging without requiring my individual
+# approval". Production switches still need the founder's explicit approval
+# and are not reachable from here.
+#
+# Safeguards, none of which depend on the others:
+#   * Started by hand only, from the protected staging branch, by the repository owner, and only
+#     re-run by the repository owner (github.actor and github.triggering_actor).
+#   * The release gate (scripts/staging-release.mjs) and the staging environment.
+#   * The typed project reference must match the staging project, as must the
+#     environment variable and the project inside the connection string
+#     (scripts/db/verify-staging-target.sh). A Production project can never match.
+#   * Only the switches listed below (and in the script's APPROVED_SWITCHES); adding one needs a reviewed PR.
+#   * Refuses a switch whose migration is not applied. A reason is required and recorded.
+#   * Full TLS certificate and host name verification (sslmode=verify-full).
+#   * Only the STAGING_DATABASE_URL secret. No Production secret, workflow,
+#     Supabase CLI, migration, Edge Function, Vercel or app build.
+#   * Shares the database deploy queue, so it never overlaps a deploy or rollback.
+
+on:
+  workflow_dispatch:
+    inputs:
+      switch:
+        description: "The approved SP-007 switch to change."
+        type: choice
+        options:
+          - visual_first
+        required: true
+      state:
+        description: "on or off."
+        type: choice
+        options:
+          - 'on'
+          - 'off'
+        required: true
+      reason:
+        description: "Why (recorded with the change, 3 to 282 characters)."
+        type: string
+        required: true
+      confirm_project_ref:
+        description: "Type the staging project reference to confirm: kpudeppgokpjhvaqrprn"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-database-staging
+  cancel-in-progress: false
+
+env:
+  # The one project this workflow may ever touch. Changing it requires a reviewed PR.
+  EXPECTED_PROJECT_REF: kpudeppgokpjhvaqrprn
+
+jobs:
+  set-switch:
+    name: Set ${{ inputs.switch }} ${{ inputs.state }} on staging
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+      - name: Verify the target is the approved staging project
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-staging-target.sh
+
+      - name: Set the switch (recorded, one transaction)
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SWITCH: ${{ inputs.switch }}
+          STATE: ${{ inputs.state }}
+          REASON: ${{ inputs.reason }}
+          PGCONNECT_TIMEOUT: '15'
+        run: scripts/db/staging-sp007-switch.sh
