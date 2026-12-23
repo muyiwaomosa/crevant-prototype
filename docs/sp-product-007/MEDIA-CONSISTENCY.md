@@ -16,13 +16,9 @@ preserved without distortion; portrait, landscape and square are verified.
 
 - One frame for both, in `src/app/mediaFrame.ts`: full card width, `rounded-media`, the same top margin, shape held to
   4:5 to 1.91:1, height capped at `min(80vh, 680px)`.
-- Inside the frame: photos and videos follow the same rule, `object-fit: cover`, centred. The media fills the frame edge
-  to edge, with no coloured bands and no stretching; a shape outside the frame's bounds is cropped from the centre in the
-  feed only (for a 9:16 clip in a 4:5 frame, some of the top and bottom). The whole original is always one step away: a
-  photo opens whole on tap, and a video's full screen shows it uncropped (`object-fit: contain` under `:fullscreen`).
-  (Correction of Dec 23, after the first version, #410, showed portrait videos whole with navy side bands.)
-- The visible "Video, m:ss" line under the player is gone (the player shows the duration); the same words stay for
-  screen readers (`sr-only`, `data-testid="post-video-duration"`).
+- Inside the frame: a photo keeps the approved centre crop for shapes outside the bounds (opens whole on tap); a video
+  is never cropped or stretched (`object-fit: contain` on the media surface), so a 9:16 clip shows whole inside a 4:5
+  frame with quiet side bands.
 - Bleed players (the take screen's original, the floating reaction player, the reaction-permanence preview) keep their
   own sizing; they are not feed cards.
 - The reaction card's extra margin is removed.
@@ -33,19 +29,11 @@ preserved without distortion; portrait, landscape and square are verified.
 | --- | --- |
 | BL-003: a portrait video's frame took the video's own shape (down to 1:2), up to 75vh tall | The frame is the photo frame (4:5 at its tallest); the video shows whole inside it, its own shape kept (`data-ratio`), the frame's shape in `data-frame` |
 | A video frame could be narrower than the card | Every feed media frame fills the card's media column |
-| #410 (Dec 23): a feed video sat whole inside the frame (`contain`), with navy bands beside portrait clips | A feed video fills the frame (`cover`, centred), like a photo; full screen shows the whole original (`contain`) |
-| "Video, m:ss" shown under every feed video | Spoken only (screen readers); the player shows the duration |
-| Floating reaction player, take screen original, permanence preview | Unchanged: they keep their own frame and `contain` (the PiP is untouched) |
 
 ## Verification
 
 - Unit: `src/app/app.test.tsx`, "SP-PRODUCT-007 media consistency" (portrait, square, landscape, photo and video: same
-  frame shape, width rule, radius and height cap; the feed video is fitted with cover and contain under full screen; the
-  duration line is screen-reader only); BL-003 still holds (`data-ratio` 0.563).
+  frame shape, width rule, radius and height cap; video kept whole); BL-003 still holds (`data-ratio` 0.563).
 - Hosted: `e2e/hosted/sp-ux-002-v13.hosted.cjs` journey MW measures every photo and video frame on Home and a profile at
   320, 360, 390 and 430 px (phone) and desktop, light and dark: each fills its column, photo and video share the left
-  edge, width and corner radius, and no page scrolls sideways. It measures the visible media itself: the `<video>` or
-  `<img>` box equals the frame box, both are fitted with `cover`, and no "Video, m:ss" line is shown. It then photographs
-  each video frame and reads the pixels of its left and right edge columns: a column that is one flat band of the
-  frame's background colour fails. Full screen is entered for real and must report `contain`. A portrait video is
-  saved at 390 px (phone) or desktop, light and dark (`MW portrait-video-light` and `-dark`).
+  edge, width and corner radius, videos are fitted with contain, and no page scrolls sideways.

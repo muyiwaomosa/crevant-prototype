@@ -252,7 +252,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   return (
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       {/* SP-PRODUCT-007 media consistency: in a feed card the frame is the photo's frame (full width, same radius, same
-          shape bounds and height cap), and the video fills it (cover, centred), never stretched; full screen shows it whole. Bleed players
+          shape bounds and height cap), and the video sits whole inside it, never cropped or stretched. Bleed players
           (the take screen's original, the floating reaction player) keep their own sizing. */}
       <div
         className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`}
@@ -310,11 +310,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
-            // SP-PRODUCT-007 correction (Dec 23): in a feed card the video fills the frame edge to edge (cover, centred),
-            // the same rule as photos, with no coloured bands; full screen always shows the whole original (contain).
-            // Bleed players (the floating reaction player, the take screen's original) keep contain.
-            className={`absolute inset-0 h-full w-full ${bleed ? 'object-contain' : 'object-cover object-center [&:fullscreen]:object-contain [&:-webkit-full-screen]:object-contain'} ${links.poster || frameOf === links.src ? 'bg-surface-media' : 'bg-transparent'}`}
-            data-fit={bleed ? 'contain' : 'cover'}
+            className={`absolute inset-0 h-full w-full object-contain ${links.poster || frameOf === links.src ? 'bg-surface-media' : 'bg-transparent'}`}
             onLoadedData={() => setFrameOf(links.src)}
             onError={failed}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
@@ -358,8 +354,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
           </div>
         )}
       </div>
-      {/* The player shows the duration itself; the line stays for screen readers only (SP-PRODUCT-007 correction). */}
-      <p className="sr-only" data-testid="post-video-duration">Video, {formatDuration(media.durationMs)}</p>
+      <p className="mt-1 text-meta text-ink-600">Video, {formatDuration(media.durationMs)}</p>
     </div>
   )
 }
