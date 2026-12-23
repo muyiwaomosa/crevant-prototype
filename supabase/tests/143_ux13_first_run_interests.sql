@@ -4,7 +4,9 @@
 -- no trigger was added to social.member_topics. Catalog reads only. Skipped until 20270131000000 is applied.
 
 \set ON_ERROR_STOP on
-select position('20270131000000' in pg_get_functiondef('public.app_set_profile_details(text, text, text, text[])'::regprocedure)) > 0 as applied \gset
+-- The function may not exist yet (a database before 20261205000000, such as the activation tests' early checks).
+select coalesce(position('20270131000000' in (select p.prosrc from pg_proc p
+                 where p.oid = to_regprocedure('public.app_set_profile_details(text, text, text, text[])'))) > 0, false) as applied \gset
 \if :applied
 
 do $$
