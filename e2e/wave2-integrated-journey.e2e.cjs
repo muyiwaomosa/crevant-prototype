@@ -442,6 +442,10 @@ async function body(browser) {
   const card = M.page.locator('[data-testid="post"]', { hasText: `W2 read home ${RUN}` }).first()
   await card.waitFor({ timeout: 15000 })
   await card.scrollIntoViewIfNeeded()
+  // SP-PRODUCT-007 (visual first): C's earlier posts now carry photos, and a photo card shows more of itself on screen
+  // than this short text post, so the reading tracker's leader (the most of its height in view) would be a photo. M
+  // reads this one with focus on it (the tracker's own rule: its page, then focus, then the most in view).
+  await card.locator('a[href], button').first().focus()
   await beActive(M.page, 10)
   const a1 = await awardEventually(m, r1)
   check('Home: the read qualified and the award was issued, base 4, loyalty-eb2', a1 === 'issued:-:4+0:loyalty-eb2', a1 || 'no award')
