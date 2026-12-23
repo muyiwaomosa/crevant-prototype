@@ -667,7 +667,7 @@ describe('Clique strip (AC-3.3, ux13_layout)', () => {
 describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits', () => {
   const V2 = { ...LAYOUT, designV2: true }
 
-  it('no heading; portrait cards newest post first (seen or not), members with no posts after; Add to Clique last in an open dashed slot (Dec 23 amendment: replacing Edit Clique); a dot while unseen', async () => {
+  it('no heading; Fine Frame portraits newest post first (seen or not), members with no posts after, names beneath; Manage Clique last with a sliders icon (second review: replacing Add to Clique); a dot while unseen', async () => {
     const none = { ...rel(4, true), latestPostAt: null }
     const { api } = makeApi(V2, {
       // c1 posted 1h ago, c2 2h ago, c3 3h ago (but has an unseen post from 30 minutes ago), c4 never; c5 is followed only.
@@ -680,8 +680,8 @@ describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits'
     expect(strip.dataset.design).toBe('porcelain')
     expect(within(strip).queryByRole('heading')).toBeNull()
     const links = within(strip).getAllByRole('link')
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/catch-up/c3', '/app/catch-up/c1', '/app/catch-up/c2', '/app/catch-up/c4', '/app/discover?tab=creators&from=clique'])
-    // Named in full to assistive technology; the first name shown over the picture.
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/catch-up/c3', '/app/catch-up/c1', '/app/catch-up/c2', '/app/catch-up/c4', '/app/clique'])
+    // Named in full to assistive technology; the first name shown beneath the picture.
     expect(links[0].textContent).toContain('Creator3')
     expect(within(strip).getByRole('link', { name: /^Creator3 Person has more than 9 new posts$/ })).toBe(links[0])
     expect(within(strip).getByRole('link', { name: /^Creator1 Person has nothing new$/ })).toBe(links[1])
@@ -696,42 +696,70 @@ describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits'
     expect(within(links[1]).queryByTestId('unseen-dot')).toBeNull()
     for (const a of links.slice(0, 4)) {
       expect(a.dataset.testid).toBe('clique-portrait')
-      expect(a.className).toMatch(/\bh-\[7\.5rem\][\s\S]*\bw-\[5\.5rem\]/)
-      // The name sits over a scrim from the theme's tokens, never a hard-coded colour.
-      const scrim = a.querySelector('.from-scrim')!
-      expect(scrim.className).toMatch(/\bto-transparent\b/)
-      expect(scrim.getAttribute('style')).toBeNull()
-      expect(scrim.nextElementSibling!.className).toMatch(/\btext-on-media\b/)
+      expect(a.className).toMatch(/\bw-\[5\.25rem\]/)
+      // Fine Frame: a rectangular portrait with softly rounded corners, a thin cobalt frame and an ivory inset, all from
+      // the theme's tokens (never a hard-coded colour); the first name beneath it, not over the picture.
+      const frame = within(a).getByTestId('clique-frame')
+      expect(frame.className).toMatch(/\bh-\[6\.75rem\]/)
+      expect(frame.className).toMatch(/\brounded-\[14px\]/)
+      expect(frame.className).toMatch(/\bborder-2\b/)
+      expect(frame.className).toMatch(/\bborder-accent-edge\b/)
+      expect(frame.className).toMatch(/\bbg-floating-edge\b/)
+      expect(frame.className).toMatch(/\bp-\[2px\]/)
+      expect(frame.getAttribute('style')).toBeNull()
+      expect(frame.nextElementSibling!.textContent).toMatch(/^Creator\d$/)
+      expect(frame.contains(a.querySelector('.text-on-media'))).toBe(false)
+      expect(a.querySelector('.from-scrim')).toBeNull()
     }
-    const add = links[4]
-    expect(add.dataset.testid).toBe('clique-add')
-    expect(add.textContent).toBe('Add to Clique')
-    expect(add.dataset.full).toBe('false')
-    expect(add.className).toMatch(/\bborder-dashed\b/)
-    expect(within(add).getByTestId('clique-add-slot')).toBeTruthy()
+    expect(within(links[0]).getByTestId('clique-frame').nextElementSibling!.textContent).toBe('Creator3')
+    const manage = links[4]
+    expect(manage.dataset.testid).toBe('clique-manage')
+    expect(manage.textContent).toBe('Manage Clique')
+    expect(manage.dataset.full).toBe('false')
+    expect(manage.className).not.toMatch(/\bborder-dashed\b/)
+    expect(within(manage).getByTestId('clique-frame').className).toMatch(/\bborder-accent-edge\b/)
+    expect(within(manage).getByTestId('clique-manage-icon')).toBeTruthy()
+    expect(within(strip).queryByText('Add to Clique')).toBeNull()
     expect(within(strip).queryByText('Edit Clique')).toBeNull()
     // Keyboard: every card and the slot is a link in order (Tab reaches each), with a visible focus style.
     for (const a of links) expect(a.className).toMatch(/focus-visible:outline/)
     expect(within(strip).queryByTestId('clique-hint')).toBeNull()
   })
 
-  it('an empty Clique: the hint line, then Add to Clique (still last)', async () => {
+  it('an empty Clique: the hint line, then Manage Clique (still last)', async () => {
     const { api } = makeApi(V2)
     renderAt('/app', api)
     const strip = await screen.findByTestId('clique-row')
     const items = [...within(strip).getByTestId('clique-strip').children]
-    expect(items.map((li) => (li.querySelector('a') ? li.querySelector('a')!.dataset.testid : li.getAttribute('data-testid')))).toEqual(['clique-hint', 'clique-add'])
-    expect(within(strip).getByRole('link', { name: 'Add to Clique' }).getAttribute('href')).toBe('/app/discover?tab=creators&from=clique')
+    expect(items.map((li) => (li.querySelector('a') ? li.querySelector('a')!.dataset.testid : li.getAttribute('data-testid')))).toEqual(['clique-hint', 'clique-manage'])
+    expect(within(strip).getByRole('link', { name: 'Manage Clique' }).getAttribute('href')).toBe('/app/clique')
   })
 
-  it('a full Clique: Add to Clique says so and still opens the creators (where adding opens the replacement sheet)', async () => {
+  it('a full Clique: Manage Clique still opens the existing management (where members are replaced within the limit)', async () => {
     const { api } = makeApi(V2, { relationships: async () => [rel(1, true), rel(2, true)], cliqueLimit: async () => 2 } as never)
     renderAt('/app', api)
     const strip = await screen.findByTestId('clique-row')
-    const add = await within(strip).findByTestId('clique-add')
-    await waitFor(() => expect(add.dataset.full).toBe('true'))
-    expect(within(add).getByTestId('clique-add-full').textContent).toBe('Full: swap someone')
-    expect(add.getAttribute('href')).toBe('/app/discover?tab=creators&from=clique')
+    const manage = await within(strip).findByTestId('clique-manage')
+    await waitFor(() => expect(manage.dataset.full).toBe('true'))
+    expect(manage.textContent).toBe('Manage Clique')
+    expect(manage.getAttribute('href')).toBe('/app/clique')
+  })
+
+  it('header Option A (second review): Activity, Insights and Settings, left to right, each 44px; no Search on Home', async () => {
+    const { api } = makeApi({ ...V2, activityCentre: true, activityCentreAvailable: true }, { activitySummary: async () => ({ fresh: 2, unreadReplies: 0 }) } as never)
+    renderAt('/app', api)
+    const header = await screen.findByTestId('member-header')
+    // The Porcelain header replaces the ux13 one once the switches are read: wait for it (and its bell) first.
+    await waitFor(() => expect(header.querySelector('[data-testid="header-actions"][data-design="signature"] [data-testid="header-activity"]')).not.toBeNull())
+    const end = header.querySelector<HTMLElement>('[data-testid="header-actions"][data-design="signature"]')!
+    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-activity', 'header-insights', 'header-settings'])
+    expect(within(end).getByTestId('header-activity').getAttribute('href')).toBe('/app/activity')
+    expect(within(end).getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
+    expect(within(end).getByTestId('header-settings').getAttribute('href')).toBe('/app/settings')
+    for (const el of end.querySelectorAll('a')) expect(el.className).toMatch(/\bsize-11\b/)
+    await waitFor(() => expect(within(end).getByTestId('activity-badge').textContent).toBe('2'))
+    expect(within(header).queryByTestId('header-search')).toBeNull()
+    expect(within(header).queryByRole('link', { name: 'Search' })).toBeNull()
   })
 
   it('with ux13_navigation, Back returns the strip to where it was scrolled', async () => {
