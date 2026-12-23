@@ -224,6 +224,19 @@ async function signIn(page, email) {
 const rootTheme = (page) =>
   page.evaluate(() => ({ design: document.documentElement.getAttribute('data-design'), theme: document.documentElement.getAttribute('data-theme') }))
 const cardFor = (page, postId) => page.getByTestId('post').filter({ has: page.locator(`[data-testid="post-permalink"][href="/app/post/${postId}"]`) })
+// Brings a card into view with its header clear of the sticky member bar. scrollIntoViewIfNeeded can leave a tall
+// card's top under the bar (its height settles as media loads), and axe then reads the card's partly covered
+// "More options" button as a small target. Only the scroll position changes; the scan still covers the whole page.
+async function showCard(page, card) {
+  await card.scrollIntoViewIfNeeded()
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))))
+  await card.evaluate((el) => {
+    const bar = document.querySelector('[data-testid="member-header"]')
+    const clear = bar ? bar.getBoundingClientRect().bottom : 0
+    const top = el.getBoundingClientRect().top
+    if (top < clear + 8) window.scrollBy(0, top - clear - 8)
+  })
+}
 async function waitFor(fn, ms = 15000) {
   const until = Date.now() + ms
   for (;;) {
@@ -463,7 +476,7 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
     check('dark: the device\'s dark setting gives the dark theme (data-theme="dark", design v2)', JSON.stringify(await rootTheme(pd)) === JSON.stringify({ design: 'v2', theme: 'dark' }), JSON.stringify(await rootTheme(pd)))
     const card2 = cardFor(pd, post2).first()
     await card2.waitFor({ timeout: 20000 })
-    await card2.scrollIntoViewIfNeeded()
+    await showCard(pd, card2)
     await screenChecks(pd, 'Home (dark)')
     // The card's own React to this (a full-width action below the row).
     const add = card2.getByTestId('add-take')

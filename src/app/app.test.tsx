@@ -7631,6 +7631,30 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const body = src.slice(src.indexOf('export interface AppApi'), src.indexOf('\n}\n', src.indexOf('export interface AppApi')))
     return Array.from(body.matchAll(/^ {2}([a-zA-Z]+)\(/gm)).map((m) => m[1])
   }
+  /**
+   * Moves the tour, then lets the overlay finish looking for the stop's anchor on a fake clock.
+   *
+   * The overlay looks for the anchor every 100 ms and gives up after 15 tries (tour.tsx), so a stop whose anchor is
+   * not on the screen waits 1.5 s of wall time before it shows centred, and longer on a loaded machine. That real
+   * wait pushed these tests past their time limit when the suite ran alongside other work. Here only setTimeout is
+   * faked: `act` lets the screen behind the tour settle (the fake data layer answers through promises, not timers),
+   * then the clock moves 100 ms at a time until the overlay has found the anchor or given up. The assertions that
+   * follow are unchanged.
+   */
+  async function searchOnFakeClock(action: () => void) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      action()
+      await act(async () => undefined)
+      for (let i = 0; i < 30 && screen.getByTestId('app-tour').getAttribute('data-anchor') === 'searching'; i++) {
+        await act(async () => {
+          vi.advanceTimersByTime(100)
+        })
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  }
   /** SP-ACT-001 R1.10: Home no longer offers the tour; it starts from Help (or Settings), and its first stop takes the member to Home. */
   async function startFromHelp(api: AppApi) {
     renderApp('/app/help', api)
@@ -7706,7 +7730,8 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
       expect(card().getByTestId('tour-exit').textContent).toBe('Exit tour')
       expect(card().getByTestId('tour-count').textContent).toBe(`Tour · ${i + 1} of 6`)
       expect(screen.getByTestId('app-tour').textContent).not.toMatch(/Skip/)
-      if (i < 5) next()
+      // A new member has no Clique row, so the Connect stop gives up looking for it (see searchOnFakeClock).
+      if (i < 5) await searchOnFakeClock(next)
     }
     expect(seen).toEqual(['home', 'discover', 'connect', 'engage', 'points', 'split'])
     // It moved between the real screens.
@@ -7732,7 +7757,7 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     const fake = fakeApi()
     await startFromHelp(fake.api)
     next()
-    next()
+    await searchOnFakeClock(next)
     await waitFor(() => expect(stop()).toBe('connect'))
     // A new member follows nobody yet, so there is no Clique row: the stop reads on its own, centred.
     await waitFor(() => expect(screen.getByTestId('app-tour').getAttribute('data-anchor')).toBe('missing'), { timeout: 3000 })
@@ -8003,7 +8028,12 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     TOUR_STEPS[0].anchors = ['nowhere-on-this-screen']
     try {
       const fake = fakeApi()
-      await startFromHelp(fake.api)
+      // startFromHelp, with the first stop's search on a fake clock: its anchor is nowhere, so the overlay gives up.
+      renderApp('/app/help', fake.api)
+      const launch = await screen.findByTestId('help-tour')
+      await searchOnFakeClock(() => fireEvent.click(launch))
+      await waitFor(() => expect(stop()).toBe('home'))
+      await screen.findByRole('heading', { name: 'Home', level: 1 })
       await waitFor(() => expect(screen.getByTestId('tour-overlay').getAttribute('data-mode')).toBe('missing'), { timeout: 3000 })
       expect(screen.queryByTestId('tour-spotlight')).toBeNull()
       expect(card().getByTestId('tour-missing')).toBeTruthy()
@@ -8030,45 +8060,48 @@ describe('the interactive tour (SP-UX-001 UX-21): real screens, a sandbox, remem
     }
   })
 
-  it('resumes members saved part way through the twelve-stop tour (interactive-1) at the matching stop of six, from the account and from this device', async () => {
-    const expected: Record<string, string> = {
-      home: 'home', clique: 'connect', discover: 'discover', create: 'connect', engage: 'engage', repost: 'engage', share: 'engage',
-      points: 'points', boost: 'points', split: 'split', insights: 'split', settings: 'split',
-    }
-    expect(LEGACY_STEPS['interactive-1']).toEqual(expected)
+  // The twelve stops of interactive-1 and where each resumes in the six of this version. Each saved stop, from the
+  // account and from this device, is its own case: run as one test, the 24 full app starts took about 2 s on an idle
+  // machine and ran past the time limit when the suite shared the CPU with other work.
+  const LEGACY_TO_NOW: Record<string, string> = {
+    home: 'home', clique: 'connect', discover: 'discover', create: 'connect', engage: 'engage', repost: 'engage', share: 'engage',
+    points: 'points', boost: 'points', split: 'split', insights: 'split', settings: 'split',
+  }
+  const LEGACY_CASES = Object.entries(LEGACY_TO_NOW).flatMap(([old, now]) => (['account', 'device'] as const).map((where) => [old, now, where] as const))
+
+  it('the twelve-stop tour (interactive-1) maps onto the six stops of this version', () => {
+    expect(LEGACY_STEPS['interactive-1']).toEqual(LEGACY_TO_NOW)
     expect(TOUR_VERSION).toBe('interactive-2')
+  })
+
+  it.each(LEGACY_CASES)('resumes members saved part way through the twelve-stop tour (interactive-1) at the matching stop of six: %s resumes at %s, from the %s', async (old, now, where) => {
     const order = TOUR_STEPS.map((s) => s.key)
-    for (const [old, now] of Object.entries(expected)) {
-      for (const where of ['account', 'device'] as const) {
-        window.localStorage.clear()
-        const fake = fakeApi()
-        fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
-        if (where === 'account') fake.ux.tourProgress = { tourVersion: 'interactive-1', tourStep: old, tourStepAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
-        else window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: old }))
-        renderApp('/app', fake.api)
-        const at = order.indexOf(now)
-        if (at === 0) {
-          // Saved at the first stop: nothing to resume (no card on Home); the tour starts from the beginning from Help.
-          await screen.findByRole('heading', { name: 'Home', level: 1 })
-          await settle()
-          expect(screen.queryByTestId('home-tour-entry')).toBeNull()
-          cleanup()
-          await startFromHelp(fake.api)
-        } else {
-          const entry = await screen.findByTestId('home-tour-entry')
-          await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
-          expect(entry.textContent).toContain(`Pick up at stop ${at + 1} of 6.`)
-          fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
-        }
-        expect(stop()).toBe(now)
-        // The next save is in this version, on the account and on this device.
-        expect(JSON.parse(window.localStorage.getItem('splitpost.tour-step.me') ?? 'null')).toEqual({ version: TOUR_VERSION, step: now })
-        if (where === 'account') {
-          await waitFor(() => expect(fake.ux.tourProgress?.tourVersion).toBe(TOUR_VERSION))
-          expect(fake.ux.tourProgress?.tourStep).toBe(now)
-        }
-        cleanup()
-      }
+    window.localStorage.clear()
+    const fake = fakeApi()
+    fake.ux.milestones = { welcomeCompletedAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    if (where === 'account') fake.ux.tourProgress = { tourVersion: 'interactive-1', tourStep: old, tourStepAt: '2026-11-30T10:00:00Z', tourCompletedAt: null, tourDismissedAt: null }
+    else window.localStorage.setItem('splitpost.tour-step.me', JSON.stringify({ version: 'interactive-1', step: old }))
+    renderApp('/app', fake.api)
+    const at = order.indexOf(now)
+    if (at === 0) {
+      // Saved at the first stop: nothing to resume (no card on Home); the tour starts from the beginning from Help.
+      await screen.findByRole('heading', { name: 'Home', level: 1 })
+      await settle()
+      expect(screen.queryByTestId('home-tour-entry')).toBeNull()
+      cleanup()
+      await startFromHelp(fake.api)
+    } else {
+      const entry = await screen.findByTestId('home-tour-entry')
+      await waitFor(() => expect(entry.getAttribute('data-state')).toBe('resume'))
+      expect(entry.textContent).toContain(`Pick up at stop ${at + 1} of 6.`)
+      fireEvent.click(within(entry).getByRole('button', { name: 'Resume' }))
+    }
+    expect(stop()).toBe(now)
+    // The next save is in this version, on the account and on this device.
+    expect(JSON.parse(window.localStorage.getItem('splitpost.tour-step.me') ?? 'null')).toEqual({ version: TOUR_VERSION, step: now })
+    if (where === 'account') {
+      await waitFor(() => expect(fake.ux.tourProgress?.tourVersion).toBe(TOUR_VERSION))
+      expect(fake.ux.tourProgress?.tourStep).toBe(now)
     }
   })
 
