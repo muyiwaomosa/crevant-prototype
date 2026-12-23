@@ -706,7 +706,9 @@ begin
   end if;
   -- SP-PRODUCT-007 (20270130500000) adds which posts member surfaces list (caller's privileges, like the rest).
   if (to_regprocedure('social.post_listable(uuid)') is null)
-     <> (not exists (select 1 from ops.feature_switches where feature = 'visual_first')) then
+     <> (to_regclass('ops.feature_switches') is null
+         or not exists (select 1 from pg_catalog.pg_constraint c where c.conrelid = to_regclass('ops.feature_switches')
+                        and pg_catalog.pg_get_constraintdef(c.oid) ~ '''visual_first''')) then
     raise exception 'FAIL: the 20270130500000 social helper must exist exactly when that migration is applied';
   end if;
   if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),

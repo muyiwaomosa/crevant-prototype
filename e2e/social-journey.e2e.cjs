@@ -287,6 +287,9 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   // SP-PRODUCT-007 (visual first): a new post has a photo or video; the caption is A's text. Photos open to members for
   // these posts (as Production has them) and close again after, as the later journeys expect.
   openPhotos(sql)
+  // The app reads photo availability when it loads: load it again now that photos are open.
+  await pageA.reload()
+  await pageA.getByRole('heading', { name: 'Home' }).waitFor()
   await pageA.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' }).first().click()
   await pageA.getByLabel('Write a post').fill(postText)
   await attachPhoto(pageA)

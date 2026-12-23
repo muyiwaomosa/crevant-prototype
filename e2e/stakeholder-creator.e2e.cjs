@@ -96,6 +96,8 @@ J.run(async (browser) => {
   step('4. The first post, with the first-post guide before it')
   // SP-PRODUCT-007 (visual first): the first post has a photo; its caption is the text below.
   openPhotos(sql)
+  // The app reads photo availability when it loads: load it again now that photos are open.
+  await cleo.page.reload()
   await nav(cleo.page).getByTitle('Create').click()
   await cleo.page.waitForURL(`${APP}/app/new`)
   const guide = cleo.page.getByTestId('first-post-guide')
