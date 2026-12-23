@@ -280,8 +280,7 @@ create function pg_temp.ux_post(p_author uuid, p_body text, p_hours numeric, p_t
 declare
   v_id uuid;
 begin
-  v_id := (pg_temp.sa_get(p_author, pg_catalog.format('select public.app_create_post(%L, gen_random_uuid())',
-             p_body || ' (Staging acceptance test data, removed after each run.)')) #>> '{}')::uuid;
+  v_id := pg_temp.sa_post(p_author, p_body || ' (Staging acceptance test data, removed after each run.)');
   update social.posts set created_at = pg_catalog.now() - pg_catalog.make_interval(mins => (p_hours * 60)::integer)
   where id = v_id and author_id = p_author;
   if pg_catalog.cardinality(p_topics) > 0 then

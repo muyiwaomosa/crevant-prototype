@@ -136,8 +136,8 @@ begin
   end if;
   -- Ana's two posts, through her own function.
   insert into sa_ids values
-    ('a1', (pg_temp.sa_get(pg_temp.sa_p('ana'), 'select public.app_create_post(''Ana''''s first post for the B to F acceptance (test data).'', gen_random_uuid())') #>> '{}')::uuid),
-    ('a2', (pg_temp.sa_get(pg_temp.sa_p('ana'), 'select public.app_create_post(''Ana''''s second post for the B to F acceptance (test data).'', gen_random_uuid())') #>> '{}')::uuid);
+    ('a1', pg_temp.sa_post(pg_temp.sa_p('ana'), 'Ana''s first post for the B to F acceptance (test data).')),
+    ('a2', pg_temp.sa_post(pg_temp.sa_p('ana'), 'Ana''s second post for the B to F acceptance (test data).'));
   -- Ben and Cy follow Ana.
   perform pg_temp.sa_get(pg_temp.sa_p(k), pg_catalog.format('select public.app_follow(%L, %L)', pg_temp.sa_p('ana'), 'search')) from unnest(array['ben', 'cy']) k;
 end $$;

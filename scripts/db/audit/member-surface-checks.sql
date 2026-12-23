@@ -652,6 +652,11 @@ begin
   if to_regprocedure('public.app_champions_category(text, text)') is not null then
     expected := expected || array['public.app_champions_category(text,text)'];
   end if;
+  -- SP-PRODUCT-007 poster backfill (20270130600000): the member's own live video posts without a poster (owner only,
+  -- read only, while video_playback is on); tested in 99991 and checked in 140.
+  if to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then
+    expected := expected || array['public.app_my_videos_without_poster(integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
