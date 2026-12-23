@@ -361,10 +361,13 @@ if [ $code -eq 0 ] && grep -q '(0 skipped, ' <<<"$out" && grep -q 'external memb
   ok "after the activation, every check runs and passes; the gate is closed, photos are off"
 else bad "checks after activation (exit $code): $(grep -E 'ERROR|FAIL' <<<"$out" | head -3)"; fi
 # Each independent migration's own check ran (not held, not skipped) without the held migrations.
+# Held checks, not held migrations: one migration may have two checks (20270105000000, 20270106000000) or none.
+# Counted once: the held list can't change inside the loop, and members-subset.sh held re-verifies every set
+# (about a minute on a runner), so counting it per migration pushed the plan run past its 90 minute limit
+# (run 50651142307, every check passing when it was cancelled).
+nheld=$(awk 'NR == FNR { h[$1]; next } !/^#/ && ($2 in h)' <(scripts/db/members-subset.sh held) supabase/members-checks.txt | wc -l | tr -d ' ')
 for v in $ind; do
   c=$(awk -v v="$v" '$2 == v {print $1}' supabase/members-checks.txt)
-  # Held checks, not held migrations: one migration may have two checks (20270105000000, 20270106000000) or none.
-  nheld=$(awk 'NR == FNR { h[$1]; next } !/^#/ && ($2 in h)' <(scripts/db/members-subset.sh held) supabase/members-checks.txt | wc -l | tr -d ' ')
   if [ -n "$c" ] && grep -q "^Running supabase/tests/$c" <<<"$out" && grep -qF "checks passed (0 skipped, $nheld held)" <<<"$out"; then
     ok "independent migration $v: its check $c ran and passed with the held migrations left out"
   else bad "independent migration $v: its check did not run"; fi
