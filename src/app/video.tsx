@@ -25,6 +25,7 @@ import { useConnection } from './connection'
 import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 import { NavBack } from './navigation'
+import { VideoPlaceholder } from './videoPlaceholder'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
@@ -123,7 +124,7 @@ export function useVideoLinks(id: string | null): VideoLinks | null {
  * A video's thumbnail for grid tiles (BL-004): its poster, or for a video without
  * one (posted before posters worked everywhere) the first frame, read from the
  * start of the file only. Nothing plays and there is no sound. Until the link
- * arrives, or if the video can't be shown, the tile keeps its designed cobalt.
+ * arrives, or if the video can't be shown, the tile shows the branded placeholder (SP-PRODUCT-007).
  */
 export function VideoThumb({ post }: { post: Post }) {
   const ctx = useContext(Ctx)
@@ -147,7 +148,8 @@ export function VideoThumb({ post }: { post: Post }) {
     return () => io.disconnect()
   }, [near])
   return (
-    <span ref={box} className="absolute inset-0 bg-linear-to-br from-brand-600 to-brand-800" aria-hidden="true" data-testid="video-thumb">
+    <span ref={box} className="absolute inset-0" aria-hidden="true" data-testid="video-thumb">
+      <VideoPlaceholder />
       {links && !failed && links.poster && (
         <img src={links.poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} data-testid="video-thumb-poster" />
       )}
