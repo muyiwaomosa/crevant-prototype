@@ -188,6 +188,49 @@ describe('the whole pipeline', () => {
     expect(r).toMatchObject({ uploadId: 'v1', poster: true })
     expect(r.ms.convert).toBe(0)
   })
+  it('SP-PRODUCT-007: a poster that fails once is tried again near the start, from the original file when converted', async () => {
+    const calls: string[] = []
+    let sends = 0
+    const api = {
+      beginVideoUpload: async () => ({ uploadId: 'v2', bucket: 'post-videos', path: 'u/v2.mp4', token: 't', chunkBytes: 6 }),
+      uploadVideoFile: async () => void calls.push('upload'),
+      verifyVideo: async () => ({ width: 1280, height: 720, durationMs: 60000, bytes: 3 }),
+      uploadVideoPoster: async () => {
+        sends += 1
+        calls.push(`poster ${sends}`)
+      },
+    }
+    const original = new Blob(['original'])
+    const converted = new Blob(['converted'])
+    const tries: Array<[Blob, number | undefined]> = []
+    const r = await prepareAndUpload(api as never, original, 'post', { stage: () => {}, progress: () => {} }, undefined, {
+      check: async () => check({ bytes: 8 }),
+      convert: async (_f, c) => ({ file: converted, check: c, converted: true, output: { width: 1280, height: 720, bytes: 9 }, dropped: [] }),
+      poster: async (f, at) => (tries.push([f, at]), tries.length === 1 ? null : new Blob(['jpeg'], { type: 'image/jpeg' })),
+    })
+    expect(tries).toEqual([[converted, undefined], [original, 0.1]])
+    expect(calls).toEqual(['upload', 'poster 1'])
+    expect(r.poster).toBe(true)
+  })
+  it('SP-PRODUCT-007: a refused poster upload is sent once more, never more; the post still publishes without one', async () => {
+    let sends = 0
+    const api = {
+      beginVideoUpload: async () => ({ uploadId: 'v3', bucket: 'post-videos', path: 'u/v3.mp4', token: 't', chunkBytes: 6 }),
+      uploadVideoFile: async () => {},
+      verifyVideo: async () => ({ width: 1280, height: 720, durationMs: 60000, bytes: 3 }),
+      uploadVideoPoster: async () => {
+        sends += 1
+        throw new AppApiError('storage_unavailable')
+      },
+    }
+    const r = await prepareAndUpload(api as never, new Blob(['abc']), 'post', { stage: () => {}, progress: () => {} }, undefined, {
+      check: async () => check({ bytes: 3 }),
+      convert: async (file, c) => ({ file, check: c, converted: false, output: { width: 1280, height: 720, bytes: 3 }, dropped: [] }),
+      poster: async () => new Blob(['jpeg'], { type: 'image/jpeg' }),
+    })
+    expect(sends).toBe(2)
+    expect(r.poster).toBe(false)
+  })
   it('a refusal at the check stops before anything is uploaded', async () => {
     const calls: string[] = []
     const api = { beginVideoUpload: async () => void calls.push('begin') }
