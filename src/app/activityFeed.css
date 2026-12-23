@@ -3,13 +3,15 @@
  * design tokens (src/index.css, designV2.css, designV2Dark.css), so the page follows whichever palette and theme is in
  * force with no colour of its own. Only the design_v2 markup of activityFeed.tsx uses these classes.
  *
- * Contrast rules kept from 006A: the band carries on-header text on the header surface; counts and the unread dot are
+ * Contrast rules kept from 006A: the band carries primary text on the header surface; counts and the unread dot are
  * the accent fill with on-accent text (white on cobalt); the chosen chip is accent-2 (seafoam) with on-accent-2 text
  * (midnight), never white on seafoam; other chips are a soft tint of the text colour under text-primary.
  */
 .sp-act-band {
   background: var(--color-surface-header);
-  color: var(--color-on-header);
+  /* Primary text, not on-header: on-header is light text everywhere but inside the member header itself, and this band
+     has the header's ivory (light) or midnight (dark) ground. */
+  color: var(--color-text-primary);
 }
 .sp-act-sheet {
   background: var(--color-surface-card);
@@ -46,6 +48,12 @@
 }
 :root[data-theme='dark'] .sp-act-chip:hover {
   background: color-mix(in srgb, var(--color-text-primary) 8%, var(--color-surface-elevated));
+}
+:root[data-theme='dark'] .sp-act-chip[aria-pressed='true'] {
+  /* The chosen chip stays seafoam with midnight text in dark (the dark chip ground above would otherwise win and leave
+     midnight on midnight). */
+  background: var(--color-accent-2);
+  color: var(--color-on-accent-2);
 }
 :root[data-theme='dark'] .sp-act-count {
   background: var(--color-accent-edge);
