@@ -271,8 +271,11 @@ const makePhoto = (page, w, h) =>
     && (await dialog.getByText('A white square on a sunset gradient').count()) === 0
     && (await qPost.getByText('A white square on a sunset gradient').count()) === 0)
   {
+    // Measured once the dialog has finished opening (its fade-in would otherwise be read as low contrast).
+    await dialog.evaluate((el) => Promise.all(el.ownerDocument.getAnimations().map((a) => a.finished.catch(() => {}))))
     const v = await axe(pageQ, '[role="dialog"]')
-    check('the photo dialog has no WCAG 2.2 AA violations', v.length === 0, v.join(', '))
+    const who = v.length ? await pageQ.evaluate(() => [...document.querySelectorAll('[role="dialog"] [id]')].map((e) => `${e.id}:${e.tagName}:${(e.textContent || '').slice(0, 30)}`).join(' | ')) : ''
+    check('the photo dialog has no WCAG 2.2 AA violations', v.length === 0, `${v.join(', ')} ${who}`)
   }
   await pageQ.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
