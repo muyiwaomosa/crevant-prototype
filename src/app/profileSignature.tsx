@@ -21,22 +21,24 @@ import { RepostMuteButton, SupportButton } from './relationships'
 import { ReportButton } from './moderation'
 import { BlockButton } from './governance'
 import { SplitpostReactionIcon } from './reactionIcon'
-import { SupportCreatorButton } from './supportPrototype'
+import { SupportCreatorButton } from './supportCreator'
 import './profileSignature.css'
 import { HeaderLead, useHeaderLead } from './headerLead'
 
 /**
- * SP-PRODUCT-006A, Option C "Signature" profile (founder approved), with design_v2 on.
+ * SP-PRODUCT-006A "Signature" profile, replaced in place by SP-PRODUCT-007 "Porcelain" (007E, one profile layout),
+ * with design_v2 on.
  *
- * A cobalt band: Back (on someone else's profile), Share and the menu; the circular picture in a mint ring with,
- * beside it in white, the name with its badges, @username, the bio and the website. A white sheet with rounded top
- * corners overlaps the band and holds the counts (Posts, Followers, Following), the actions, and then the tabs.
+ * On the page's own ground: the centred portrait (over the member's cover, where they have one), the name in the
+ * display face with its badges, @username, the bio, why follow and the website; then the aligned counts (Posts,
+ * Followers, Following), the actions and the tabs. Share and the menu sit at the top right; Back (on someone else's
+ * profile) at the top left, or in the header's row on phones.
  *
- * Visitors: Follow, "+ Clique" (the existing follow and Clique logic, limits and eligibility) and, on Staging only, the
- * mint Support prototype; Support (membership interest), Mute reposts, Report and Block stay in the band's menu.
- * Owners: Edit Profile, Share Profile and Creator Insights (the Insights page, with the founder's Control Center for
- * the founder, under today's checks); the band's menu holds Settings and Help Shape Splitpost, which left the app
- * header. Nothing is removed: everything the earlier header had is here or in Edit profile.
+ * Visitors: Follow, "+ Clique" (the existing follow and Clique logic, limits and eligibility) and Support, which opens
+ * the nonfinancial Support sheet (supportCreator.tsx: follow, Clique, share and browse; no payment of any kind). The
+ * menu keeps today's membership interest Support, Mute reposts, Report and Block.
+ * Owners: Edit profile, Share and Insights (the Insights page, with the founder's Control Center for the founder,
+ * under today's checks); the menu holds Settings and Help Shape Splitpost.
  */
 
 /** Share profile: the share sheet where there is one, else the link is copied. */
@@ -84,14 +86,17 @@ export function SignatureProfileHeader({
   website,
   postCounts,
   onSeePosts,
+  onSeeReactions,
 }: {
   member: Member
   onChange: () => Promise<void>
   details: ProfileDetails | null | undefined
   website: string | null | undefined
   postCounts?: MemberPostCounts | null
-  /** Shows the Posts tab and brings it into view (the Support preview's "See their posts"). */
+  /** Shows the Posts tab and brings it into view (Support's "See their posts"). */
   onSeePosts: () => void
+  /** Shows the Reactions tab, where the profile has one (Support's "See their reactions"). */
+  onSeeReactions?: () => void
 }) {
   const ux = useUx13()
   const features = useFeatures()
@@ -121,59 +126,55 @@ export function SignatureProfileHeader({
   )
 
   return (
-    <header data-testid="profile-header" data-design="signature" className="relative">
-      <div data-sig-band="" className={clsx('sig-band relative -mx-3 -mt-3 overflow-hidden px-3 pb-[34px]', lead ? 'pt-2' : 'pt-1.5')} data-testid="profile-cover-band">
-        <BandCover id={member.id} name={member.displayName} />
-        {lead ? (
-          // One compact header on phones: Back stands in the header's row before the wordmark ("← splitpost", as the
-          // reference); Share and More sit at the top right of the identity, so no empty row is left above the picture.
-          ux.navigation && !member.isMe && (
-            <HeaderLead slot={lead}>
-              <BackButton parent="/app/discover" className="sig-band-icon -ml-1 size-11! bg-transparent! text-white!" />
-            </HeaderLead>
-          )
-        ) : (
-          <div className="relative flex min-h-11 items-center justify-between gap-2">
-            <div>{ux.navigation && !member.isMe && <BackButton parent="/app/discover" className="sig-band-icon size-11! bg-transparent! text-white!" />}</div>
-            {bandTools}
-          </div>
-        )}
-        <div className={clsx('relative flex items-start gap-3.5 px-1 tab:gap-5', !lead && 'mt-1')}>
-          <div className="relative shrink-0" data-testid="profile-picture">
+    <header data-testid="profile-header" data-design="signature" data-layout="centred" className="relative">
+      <div className="sig-sheet relative -mx-3 -mt-3 px-4 pb-1 pt-2" data-testid="profile-identity-block">
+        {lead
+          ? // One compact header on phones: Back stands in the header's row before the wordmark.
+            ux.navigation &&
+            !member.isMe && (
+              <HeaderLead slot={lead}>
+                <BackButton parent="/app/discover" className="sig-band-icon -ml-1 size-11! bg-transparent! text-on-header!" />
+              </HeaderLead>
+            )
+          : ux.navigation && !member.isMe && <BackButton parent="/app/discover" className="sig-band-icon absolute left-2 top-2 z-10 size-11!" />}
+        {/* Share and the menu at the top right, beside the portrait (never above it, so no empty row). */}
+        <div className="absolute right-2 top-2 z-10">{bandTools}</div>
+        <ProfileCover id={member.id} name={member.displayName} />
+        <div className="relative flex flex-col items-center text-center">
+          <div className="relative" data-testid="profile-picture">
             <span className="sig-ring block">
               {member.isMe && !official ? (
                 // A tap on the picture opens the sheet too; keyboards and screen readers have the camera button.
                 <span className="block cursor-pointer rounded-full" onClick={() => setPhoto(true)} data-testid="profile-picture-open">
-                  <PictureAvatar id={member.id} name={member.displayName} size={84} />
+                  <PictureAvatar id={member.id} name={member.displayName} size={104} />
                 </span>
               ) : (
-                <PictureAvatar id={member.id} name={member.displayName} size={84} />
+                <PictureAvatar id={member.id} name={member.displayName} size={104} />
               )}
             </span>
-            {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-2 -right-2.5" />}
+            {member.isMe && !official && <PictureCameraButton onClick={() => setPhoto(true)} hasPicture={hasPicture === true} className="absolute -bottom-1 -right-1.5" />}
           </div>
-          <div className="min-w-0 flex-1 border-l border-white/30 pl-3.5 tab:pl-5" data-testid="profile-identity">
-            {lead && <div className="float-right -mr-2 -mt-1 ml-1">{bandTools}</div>}
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <h1 className="min-w-0 max-w-full break-words font-display text-title font-extrabold leading-[1.15] tracking-[-0.02em] text-white tab:text-title-lg">
+          <div className="mt-3 flex w-full min-w-0 flex-col items-center" data-testid="profile-identity">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              <h1 className="sig-ink min-w-0 max-w-full break-words font-display text-title-lg leading-[1.1] tracking-[-0.01em] tab:text-display">
                 {member.displayName}
               </h1>
-              <OfficialBadge memberId={member.id} size="sm" className="ring-1 ring-white" />
+              <OfficialBadge memberId={member.id} size="sm" />
               <SampleCreatorBadge memberId={member.id} size="sm" />
               {!ux.layout && <LevelBadge c={connection} memberId={member.id} />}
             </div>
-            <p className="mt-0.5 break-all text-body font-medium text-white/85">@{member.username}</p>
+            <p className="sig-muted mt-0.5 max-w-full break-all text-body font-medium">@{member.username}</p>
             {cliqueSince && (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-semibold text-white" data-testid="profile-clique-since">
+              <p className="sig-ink mt-1 inline-flex items-center gap-1.5 text-meta font-semibold" data-testid="profile-clique-since">
                 <span aria-hidden="true" className="sig-mark-mint size-2 rounded-full" />
                 {cliqueSince}
               </p>
             )}
             {(bio || followReason || website) && (
-              <div className="mt-1.5 grid gap-1" data-testid="member-about">
-                {bio && <p className="text-meta leading-snug text-white tab:text-body">{bio}</p>}
+              <div className="mt-2 grid max-w-[36ch] justify-items-center gap-1" data-testid="member-about">
+                {bio && <p className="sig-ink whitespace-pre-line text-meta leading-snug tab:text-body">{bio}</p>}
                 {followReason && (
-                  <p className="text-meta leading-snug text-white/85" data-testid="member-follow-reason">
+                  <p className="sig-muted text-meta leading-snug" data-testid="member-follow-reason">
                     <span className="sr-only">Why follow: </span>
                     {followReason}
                   </p>
@@ -183,7 +184,7 @@ export function SignatureProfileHeader({
                     href={website}
                     target="_blank"
                     rel="nofollow ugc noopener noreferrer"
-                    className="inline-flex min-h-8 max-w-full items-center gap-1.5 text-meta font-semibold text-white underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-white"
+                    className="sig-accent inline-flex min-h-8 max-w-full items-center gap-1.5 text-meta font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-[var(--sig-accent)]"
                     data-testid="member-website"
                   >
                     <Link2 className="size-4 shrink-0" aria-hidden="true" />
@@ -195,7 +196,7 @@ export function SignatureProfileHeader({
           </div>
         </div>
       </div>
-      <div className="sig-sheet relative -mx-3 -mt-[18px] rounded-t-[20px] px-4 pt-4">
+      <div className="sig-sheet relative -mx-3 px-4 pt-3">
         <div className="grid gap-4">
           <SampleCreatorDisclosure memberId={member.id} />
           <SignatureStats counts={counts} username={member.username} open={(label) => (listsOpen ? (listOf[label] ?? null) : null)} />
@@ -213,7 +214,16 @@ export function SignatureProfileHeader({
                 source="profile"
                 postsHref={member.postCount > 0 ? '#posts' : undefined}
                 variant="signature"
-                extra={<SupportCreatorButton creator={member} onShare={share} onEngage={onSeePosts} className="w-full" />}
+                extra={
+                  <SupportCreatorButton
+                    creator={member}
+                    onChange={onChange}
+                    onShare={share}
+                    onSeePosts={onSeePosts}
+                    onSeeReactions={onSeeReactions}
+                    className="w-full"
+                  />
+                }
               />
             )}
             {/* As on the classic profile: with ux13_layout your own profile has no "Add profile picture" (FA-01); the camera
@@ -233,13 +243,16 @@ export function SignatureProfileHeader({
   )
 }
 
-/** A custom cover (profile_covers), where the member has one: a texture under a cobalt veil, so white text stays AA. */
-function BandCover({ id, name }: { id: string; name: string }) {
+/**
+ * A custom cover (profile_covers), where the member has one: a short rounded banner the centred portrait overlaps,
+ * so the cover stays without a coloured band on the page.
+ */
+function ProfileCover({ id, name }: { id: string; name: string }) {
   const link = useCoverLink(id)
   const [failed, setFailed] = useState<string | null>(null)
   if (!link || failed === link.url) return null
   return (
-    <>
+    <div className="sig-soft relative -mx-1 mb-[-52px] h-[120px] overflow-hidden rounded-[20px] tab:h-[160px]" data-testid="profile-cover">
       <img
         src={link.url}
         alt={`Cover image for ${name}`}
@@ -249,8 +262,7 @@ function BandCover({ id, name }: { id: string; name: string }) {
         data-testid="custom-cover"
         draggable={false}
       />
-      <span aria-hidden="true" className="sig-band absolute inset-0 opacity-[0.86]" />
-    </>
+    </div>
   )
 }
 
@@ -291,20 +303,23 @@ function SignatureStats({ counts, username, open }: { counts: Array<[string, num
   )
 }
 
-/** Your own profile: Edit Profile, Share Profile and Creator Insights; three equal buttons, or two over one on phones (never a wrapped label). */
+/**
+ * Your own profile: Edit profile, Share and Insights (SP-PRODUCT-007: "Creator Insights" is now "Insights"), one row
+ * of three where the labels fit (never a wrapped label; the row wraps on narrow screens with large text instead).
+ */
 function OwnerActions({ member, onShare }: { member: Member; onShare: () => Promise<void> }) {
-  const wrap = 'sig-btn sig-btn-wrap w-full'
+  const wrap = 'sig-btn sig-btn-wrap'
   return (
     <div className="sig-owner-actions" data-testid="profile-owner-actions">
       <Link to="/app/profile?edit=1" className={clsx(wrap, 'sig-btn-primary')} data-testid="profile-edit">
-        <Pencil className="size-4 shrink-0" aria-hidden="true" /> Edit Profile
+        <Pencil className="size-4 shrink-0" aria-hidden="true" /> Edit profile
       </Link>
       <button type="button" onClick={() => void onShare()} className={clsx(wrap, 'sig-btn-quiet')} data-testid="profile-share">
-        <Share2 className="size-4 shrink-0" aria-hidden="true" /> Share Profile<span className="sr-only">{member.isMe ? '' : ` ${member.displayName}`}</span>
+        <Share2 className="size-4 shrink-0" aria-hidden="true" /> Share<span className="sr-only">{member.isMe ? ' profile' : ` ${member.displayName}'s profile`}</span>
       </button>
       {/* What the header's Insights opened: /app/insights, whose own checks give the founder the Control Center. */}
-      <Link to="/app/insights" className={clsx(wrap, 'sig-btn-outline')} data-testid="profile-insights">
-        <BarChart3 className="size-4 shrink-0" aria-hidden="true" /> Creator Insights
+      <Link to="/app/insights" className={clsx(wrap, 'sig-btn-quiet')} data-testid="profile-insights">
+        <BarChart3 className="size-4 shrink-0" aria-hidden="true" /> Insights
       </Link>
     </div>
   )

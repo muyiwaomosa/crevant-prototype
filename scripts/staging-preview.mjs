@@ -10,6 +10,13 @@ import { REF, loadProjectRefs } from './supabase-projects.mjs'
 /** In the preview's code only (src/app/splitPreview.tsx): its presence in a Production bundle fails the build. */
 export const STAGING_PREVIEW_MARKER = 'splitpost-staging-sample-preview'
 
+/**
+ * SP-PRODUCT-007: in the Staging-only Support Creator prototype's code only (src/app/supportPrototype.tsx): its
+ * presence in a Production bundle fails the build. The nonfinancial Support sheet loads the prototype only behind
+ * __CREVANT_STAGING_PREVIEW__, so a Production build never contains it.
+ */
+export const SUPPORT_PROTOTYPE_MARKER = 'splitpost-staging-support-prototype'
+
 export function stagingPreviewBuild(env, mode = 'app', refs = loadProjectRefs()) {
   if (mode === 'site') return false
   if ((env.VERCEL_ENV || '').trim().toLowerCase() === 'production') return false

@@ -9,11 +9,13 @@ import MemberRoutes from './MemberRoutes'
 import { clearLoadCache } from './loadCache'
 import { forgetKeptGrids, mosaicLayout } from './profileGrid'
 import { SUPPORT_PREVIEW_NOTE, supportPrototypeGate } from './supportPrototype'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { AppApi, Features, Member, Post } from './api'
 
 /**
- * SP-PRODUCT-006A, workstream D: the Signature profile (Option C) with design_v2 on, the Staging-only Support
- * prototype, and the mosaic. Against the real members area with an in-memory data layer that logs every call.
+ * SP-PRODUCT-006A, workstream D: the Signature profile (Option C) with design_v2 on, now SP-PRODUCT-007 Porcelain (one
+ * profile layout, the nonfinancial Support sheet), the Staging-only Support prototype behind it, and the mosaic. Against the real members area with an in-memory data layer that logs every call.
  */
 
 // The build-time Staging flag (vite.config.ts compiles it in); tests set it per case: both the exported flag and the
@@ -171,15 +173,23 @@ describe('Support Creator prototype: the Staging gate', () => {
     expect(supportPrototypeGate(`${STAGING_SUPABASE_URL}.evil.example`, true)).toBe(false)
   })
 
-  it('Production URL: no prototype; Support stays in the More menu exactly as today', async () => {
+  it('Production URL: Support opens the nonfinancial sheet with no prototype link; the More menu keeps today\'s Support', async () => {
     flags.staging = true
     vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
     vi.stubEnv('VITE_SUPABASE_URL', PRODUCTION_URL)
     const { api } = makeApi(V2)
     renderAt('/app/u/grace', api)
     const row = await screen.findByTestId('signature-relationship-row')
-    expect(within(row).getAllByRole('button')).toHaveLength(2)
+    // Follow, + Clique and Support: one row of three.
+    expect(within(row).getAllByRole('button')).toHaveLength(3)
+    expect(within(row).getByTestId('support-creator-button').textContent).toBe('Support Grace Mensah')
+    fireEvent.click(within(row).getByTestId('support-creator-button'))
+    const sheet = await screen.findByTestId('support-creator-sheet')
+    expect(within(sheet).getByTestId('support-share')).toBeTruthy()
+    await act(async () => {})
     expect(screen.queryByTestId('support-prototype-button')).toBeNull()
+    expect(screen.queryByTestId('support-prototype-sheet')).toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     fireEvent.click(screen.getByTestId('profile-more-button'))
     const more = await screen.findByTestId('profile-more')
     expect(await within(more).findByTestId('support-button')).toBeTruthy()
@@ -189,20 +199,24 @@ describe('Support Creator prototype: the Staging gate', () => {
     vi.stubEnv('VITE_SUPABASE_URL', STAGING_SUPABASE_URL)
     const { api } = makeApi(V2)
     renderAt('/app/u/grace', api)
-    await screen.findByTestId('signature-relationship-row')
+    fireEvent.click(await screen.findByTestId('support-creator-button'))
+    await screen.findByTestId('support-creator-sheet')
     await act(async () => {})
     expect(screen.queryByTestId('support-prototype-button')).toBeNull()
   })
 
-  it('Staging: the mint Support opens the preview; paid options are "Coming later", nothing is collected, nothing is written', async () => {
+  it('Staging: the Support sheet links to the preview; paid options are "Coming later", nothing is collected, nothing is written', async () => {
     flags.staging = true
     vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
     vi.stubEnv('VITE_SUPABASE_URL', STAGING_SUPABASE_URL)
     const { api, log } = makeApi(V2)
     renderAt('/app/u/grace', api)
-    const button = await screen.findByTestId('support-prototype-button')
-    expect(button.className).toContain('sig-btn-mint')
-    expect(button.querySelector('svg')).toBeTruthy()
+    fireEvent.click(await screen.findByTestId('support-creator-button'))
+    const support = await screen.findByTestId('support-creator-sheet')
+    // Loaded on demand (its own chunk), at the foot of the nonfinancial sheet, labelled Staging only.
+    const button = await within(support).findByTestId('support-prototype-button')
+    expect(button.textContent).toMatch(/Staging preview: paid support ideas/)
+    expect(button.textContent).toMatch(/Staging only/)
     await act(async () => {})
     const before = log.length
     fireEvent.click(button)
@@ -223,12 +237,108 @@ describe('Support Creator prototype: the Staging gate', () => {
   })
 })
 
+describe('Support Creator (SP-PRODUCT-007, every build): functional and nonfinancial', () => {
+  it('no money anywhere: no prices, payment, paid plans or "coming later"; no form fields; no intent read or written', async () => {
+    const { api, log } = makeApi(V2)
+    renderAt('/app/u/grace', api)
+    const button = await screen.findByTestId('support-creator-button')
+    await act(async () => {})
+    const before = log.length
+    fireEvent.click(button)
+    const sheet = await screen.findByTestId('support-creator-sheet')
+    expect(within(sheet).getByRole('heading', { name: 'Support Grace' })).toBeTruthy()
+    expect(sheet.textContent).not.toMatch(/\$|€|£|\bpay|paid|price|money|tip\b|donat|subscri|membership|monthly|one-time|coming later|card|billing|checkout|wallet/i)
+    expect(sheet.querySelectorAll('input, select, textarea')).toHaveLength(0)
+    await act(async () => {})
+    expect(log.slice(before).filter((k) => WRITES.test(k) || /support/i.test(k))).toEqual([])
+  })
+
+  it('Follow, then Add to Clique from the sheet: the profile\'s own follow and Clique logic, and the profile refreshes', async () => {
+    const follow = vi.fn(async () => undefined)
+    const cliqueAdd = vi.fn(async () => undefined)
+    let following = false
+    const { api } = makeApi(V2, {
+      follow: vi.fn(async (...a: unknown[]) => {
+        following = true
+        return follow(...(a as []))
+      }),
+      cliqueAdd,
+      member: async (u: string) => (u === ME.username ? member(ME) : u === GRACE.username ? member(GRACE, { followedByMe: following }) : null),
+    })
+    renderAt('/app/u/grace', api)
+    fireEvent.click(await screen.findByTestId('support-creator-button'))
+    const sheet = await screen.findByTestId('support-creator-sheet')
+    const connect = within(sheet).getByTestId('support-connect')
+    expect(within(connect).getByRole('heading').textContent).toBe('Follow Grace')
+    // Eligibility: no Clique button before following (the Clique only takes creators you follow).
+    expect(within(connect).queryByRole('button', { name: /Clique/ })).toBeNull()
+    fireEvent.click(within(connect).getByRole('button', { name: 'Follow Grace Mensah' }))
+    await waitFor(() => expect(follow).toHaveBeenCalled())
+    const join = await within(connect).findByRole('button', { name: /Join Clique/ })
+    fireEvent.click(join)
+    await waitFor(() => expect(cliqueAdd).toHaveBeenCalledWith(GRACE.id))
+    // The profile behind the sheet follows (it reloaded the member).
+    await waitFor(() => expect(screen.getByTestId('profile-follow').textContent).toMatch(/Following/))
+  })
+
+  it('Share their profile, See their posts and See their reactions: real actions that close the sheet', async () => {
+    const shared: unknown[] = []
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: unknown) => void shared.push(d) })
+    try {
+      const { api } = makeApi(V2)
+      renderAt('/app/u/grace', api)
+      fireEvent.click(await screen.findByTestId('support-creator-button'))
+      let sheet = await screen.findByTestId('support-creator-sheet')
+      fireEvent.click(within(sheet).getByTestId('support-share'))
+      await waitFor(() => expect(shared).toEqual([{ title: 'Grace Mensah on Splitpost', url: `${window.location.origin}/app/u/grace` }]))
+      await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions']))
+      fireEvent.click(within(sheet).getByTestId('support-see-reactions'))
+      await waitFor(() => expect(screen.queryByTestId('support-creator-sheet')).toBeNull())
+      expect(screen.getByRole('tab', { name: 'Reactions' }).getAttribute('aria-selected')).toBe('true')
+      fireEvent.click(screen.getByTestId('support-creator-button'))
+      sheet = await screen.findByTestId('support-creator-sheet')
+      fireEvent.click(within(sheet).getByTestId('support-see-posts'))
+      await waitFor(() => expect(screen.queryByTestId('support-creator-sheet')).toBeNull())
+      expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
+    } finally {
+      delete (navigator as { share?: unknown }).share
+    }
+  })
+
+  it('never for the official account; never on your own profile', async () => {
+    const OFFICIAL = { id: '00000000-0000-4000-8000-0000000000ff', username: 'splitpost', displayName: 'Splitpost' }
+    const { api } = makeApi(V2, {
+      officialAccount: async () => OFFICIAL as never,
+      member: async (u: string) => (u === 'splitpost' ? member(OFFICIAL as typeof ME, { followedByMe: true }) : u === ME.username ? member(ME) : null),
+    })
+    renderAt('/app/u/splitpost', api)
+    await screen.findByTestId('profile-actions')
+    await act(async () => {})
+    expect(screen.queryByTestId('support-creator-button')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    renderAt('/app/profile', makeApi(V2).api)
+    await screen.findByTestId('profile-owner-actions')
+    expect(screen.queryByTestId('support-creator-button')).toBeNull()
+  })
+})
+
 describe('Signature profile (SP-PRODUCT-006A, design_v2 on)', () => {
-  it('visitor: band identity, Posts, Followers, Following compacted, Follow and + Clique; tabs Posts and Reactions, never Saved', async () => {
-    const { api } = makeApi(V2)
+  it('visitor: centred identity, Posts, Followers, Following compacted, Follow, + Clique and Support; tabs Posts and Reactions only, never Reposts or Saved', async () => {
+    // profile_reposts on and reposts to show: still no Reposts tab for a visitor (Porcelain, 007E), and none is read.
+    const { api, log } = makeApi({ ...V2, profileReposts: true }, { memberShares: async () => [post('r1', 'A repost')] })
     renderAt('/app/u/grace?tab=saved', api)
     const header = await screen.findByTestId('profile-header')
     expect(header.dataset.design).toBe('signature')
+    expect(header.dataset.layout).toBe('centred')
+    // No coloured band: the portrait, then the name, centred on the page's ground.
+    expect(header.querySelector('[data-sig-band]')).toBeNull()
+    const identity = within(header).getByTestId('profile-identity')
+    expect(identity.className).toContain('items-center')
+    expect(within(header).getByTestId('profile-picture').compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(header).getByRole('heading', { level: 1 }).className).toContain('font-display')
+    expect(within(header).getByText('@grace')).toBeTruthy()
+    expect(await within(header).findByText('Choir director in Accra.')).toBeTruthy()
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe('Grace Mensah')
     expect(await within(header).findByTestId('member-website')).toBeTruthy()
     await waitFor(() => expect(screen.getAllByTestId('profile-stat').map((s) => s.textContent)).toEqual(['Posts128', 'Followers24.8K24,812', 'Following312']))
@@ -237,10 +347,22 @@ describe('Signature profile (SP-PRODUCT-006A, design_v2 on)', () => {
     expect(screen.getByTestId('profile-clique').textContent).toContain('Clique')
     expect(screen.queryByTestId('profile-edit')).toBeNull()
     expect(screen.queryByTestId('profile-insights')).toBeNull()
+    expect(screen.getByTestId('support-creator-button')).toBeTruthy()
     await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions']))
     // ?tab=saved on someone else's profile shows Posts.
     expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByTestId('profile-saved')).toBeNull()
+    expect(screen.queryByTestId('profile-shared')).toBeNull()
+    expect(log).not.toContain('memberShares')
+    // The reaction tab uses the Splitpost reaction icon.
+    expect(within(screen.getByRole('tab', { name: 'Reactions' })).getByTestId('splitpost-reaction-icon')).toBeTruthy()
+  })
+
+  it('visitor with ?tab=reposts: Posts (a visitor has no Reposts tab whatever the address says)', async () => {
+    const { api } = makeApi({ ...V2, profileReposts: true }, { memberShares: async () => [post('r1', 'A repost')] })
+    renderAt('/app/u/grace?tab=reposts', api)
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions']))
+    expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('visitor: "+ Clique" before following explains and sends nothing; after following it adds to the Clique', async () => {
@@ -260,13 +382,18 @@ describe('Signature profile (SP-PRODUCT-006A, design_v2 on)', () => {
     await waitFor(() => expect(cliqueAdd).toHaveBeenCalledWith(GRACE.id))
   })
 
-  it('owner: Edit Profile, Share Profile, Creator Insights; the menu holds Settings and Help Shape Splitpost; tabs Posts, Reactions, Reposts, Saved', async () => {
+  it('owner: Edit profile, Share, Insights (not "Creator Insights"); the menu holds Settings and Help Shape Splitpost; tabs Posts, Reactions, Reposts, Saved', async () => {
     const { api } = makeApi(V2)
     renderAt('/app/profile', api)
     const actions = await screen.findByTestId('profile-owner-actions')
     expect(within(actions).getByTestId('profile-edit').getAttribute('href')).toBe('/app/profile?edit=1')
+    expect(within(actions).getByTestId('profile-edit').textContent).toBe(' Edit profile')
     expect(within(actions).getByTestId('profile-share').tagName).toBe('BUTTON')
+    expect(within(actions).getByRole('button', { name: 'Share profile' })).toBe(within(actions).getByTestId('profile-share'))
     expect(within(actions).getByTestId('profile-insights').getAttribute('href')).toBe('/app/insights')
+    expect(within(actions).getByTestId('profile-insights').textContent).toBe(' Insights')
+    expect(screen.queryByText(/Creator Insights/)).toBeNull()
+    expect(screen.getByTestId('profile-header').dataset.layout).toBe('centred')
     expect(screen.queryByTestId('profile-follow')).toBeNull()
     expect(screen.queryByTestId('support-prototype-button')).toBeNull()
     fireEvent.click(screen.getByTestId('profile-owner-menu'))
@@ -274,8 +401,64 @@ describe('Signature profile (SP-PRODUCT-006A, design_v2 on)', () => {
     expect(within(menu).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/app/settings')
     expect(within(menu).getByRole('link', { name: 'Help Shape Splitpost' }).getAttribute('href')).toBe('/app/feedback')
     await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Reposts', 'Saved']))
+    // Four labelled tabs, each an icon over its label, sharing the row equally (no scrolling at 320px).
+    const tabs = within(screen.getByTestId('profile-tabs')).getAllByRole('tab')
+    for (const t of tabs) {
+      expect(t.className).toMatch(/\bflex-1\b/)
+      expect(t.className).toMatch(/\bflex-col\b/)
+      expect(t.className).toMatch(/\bmin-w-0\b/)
+      expect(t.querySelector('svg')).toBeTruthy()
+    }
+    expect(screen.getByTestId('profile-tabs').className).not.toMatch(/overflow-x-auto|overflow-x-scroll/)
+    fireEvent.click(screen.getByRole('tab', { name: 'Reposts' }))
+    // Only the owner sees Reposts now, so the note says no one else can.
+    expect(await screen.findByTestId('profile-shared')).toBeTruthy()
+    expect(screen.queryByTestId('profile-shared-visible')).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Saved' }))
     expect(await screen.findByTestId('profile-saved-private')).toBeTruthy()
+  })
+
+  it('tokens: every --sig-* variable of the profile is a shared design_v2 token, no colour of its own; pairs pass WCAG AA in light and dark', () => {
+    const css = readFileSync(join(__dirname, 'profileSignature.css'), 'utf8')
+    const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
+    const darkCss = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
+    const blockOf = (src: string, open: string) => src.slice(src.indexOf(open), src.indexOf('}', src.indexOf(open)))
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+    expect(rules).not.toContain("data-theme='dark'")
+    const light = blockOf(lightCss, ":root[data-design='v2'] {")
+    const dark = blockOf(darkCss, ":root[data-design='v2'][data-theme='dark'] {")
+    const color = (name: string, inDark: boolean, depth = 0): string => {
+      const find = (src: string) => src.match(new RegExp(`--color-${name}:\\s*([^;]+);`, 'i'))?.[1].trim().toLowerCase()
+      const v = (inDark ? find(dark) : undefined) ?? find(light)
+      if (!v) throw new Error(`no token ${name}`)
+      const ref = v.match(/^var\(--color-([a-z0-9-]+)\)$/)
+      return ref && depth < 6 ? color(ref[1], inDark, depth + 1) : v
+    }
+    const lum = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    }
+    const ratio = (a: string, b: string) => {
+      const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m)
+      return (x + 0.05) / (y + 0.05)
+    }
+    for (const open of ['.sig-profile {', '.sig-tokens {']) {
+      const block = blockOf(rules, open)
+      const vars = [...block.matchAll(/--sig-([a-z-]+):\s*([^;]+);/g)]
+      expect(vars.length).toBeGreaterThan(8)
+      for (const [, n, v] of vars) expect(v.trim(), `${open} --sig-${n}`).toMatch(/^var\(--color-[a-z0-9-]+\)$/)
+      const of = (n: string, inDark: boolean) => color(block.match(new RegExp(`--sig-${n}:\\s*var\\(--color-([a-z0-9-]+)\\)`))![1], inDark)
+      for (const inDark of [false, true]) {
+        const pairs: Array<[string, string]> = [['on-cobalt', 'cobalt'], ['on-mint', 'mint'], ['ink', 'soft'], ['muted', 'soft']]
+        if (open === '.sig-profile {') pairs.push(['ink', 'surface'], ['muted', 'surface'], ['accent', 'surface'])
+        for (const [fg, bg] of pairs) {
+          const [f, b] = [of(fg, inDark), of(bg, inDark)]
+          if (/^#[0-9a-f]{6}$/.test(f) && /^#[0-9a-f]{6}$/.test(b)) expect(ratio(f, b), `${open} ${inDark ? 'dark' : 'light'} --sig-${fg} on --sig-${bg}`).toBeGreaterThanOrEqual(4.5)
+          else throw new Error(`not a colour: ${f} / ${b}`)
+        }
+      }
+    }
   })
 
   it('owner without a picture (FA-01): no "Add profile picture" button; the camera on the picture stays', async () => {
