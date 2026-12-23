@@ -8,6 +8,10 @@
 // checked with axe. Sample people, posts and numbers only; nothing is sent
 // anywhere. /sign-in is signed out; every /app address is signed in.
 import '@fontsource-variable/inter'
+// SP-PRODUCT-007 Porcelain: DM Sans for controls and text, DM Serif Display for editorial headings (OFL, self-hosted).
+import '@fontsource-variable/dm-sans'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/dm-serif-display/400-italic.css'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
 import './harness.css'

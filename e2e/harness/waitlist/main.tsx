@@ -8,6 +8,10 @@
 // token the test function accepts ("pass:<hostname>:join"), or a failing one
 // with ?turnstile=fail.
 import '@fontsource-variable/inter'
+// SP-PRODUCT-007 Porcelain: DM Sans for controls and text, DM Serif Display for editorial headings (OFL, self-hosted).
+import '@fontsource-variable/dm-sans'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/dm-serif-display/400-italic.css'
 import '@fontsource-variable/archivo/wdth.css'
 import './harness.css'
 import { StrictMode } from 'react'

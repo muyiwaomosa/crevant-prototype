@@ -33,50 +33,6 @@
       "migration": "20270126400000_ux13_feedback_recognition.sql",
       "note": "Held migration (economic, feedback_recognition off). myFeedbackRecognition returns null when missing or switched off, so My Split shows no recognition note. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
     },
-    "app_mention_suggestions": {
-      "migration": "20270127900000_sp004_mentions.sql",
-      "note": "SP-PRODUCT-004 v1.1 B1, behind mentions (off). Called while an @handle is being written in either composer and in the shared comment, reply and conversation box, and only when app_features names mentions and it is on (member Production names neither). mentionSuggestions returns null when missing and the box then offers nothing. Tests: src/app/api.sp004mentions.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 B1); src/app/mentionSuggest.test.ts."
-    },
-    "app_post_styles": {
-      "migration": "20270128200000_sp004_creator_styling.sql",
-      "note": "SP-PRODUCT-004 v1.1 2.7, behind creator_styling (off). Read only for editorial text posts while app_features names design_v2 and creator_styling and both are on (member Production names neither). postStyles returns {} when missing, and every post then shows as plain text. Tests: src/app/api.sp004styling.test.ts; src/app/app.test.tsx (SP-PRODUCT-004 2.7)."
-    },
-    "app_set_post_style": {
-      "migration": "20270128200000_sp004_creator_styling.sql",
-      "note": "SP-PRODUCT-004 v1.1 2.7, behind creator_styling (off). Called only from the composer's Aa panel, which shows only while app_features names creator_styling and it is on (member Production shows no Aa). Tests: src/app/api.sp004styling.test.ts."
-    },
-    "app_create_sequenced_reaction": {
-      "migration": "20270128300000_sp004_take_sequence.sql",
-      "note": "SP-PRODUCT-004 v1.1 3.3, behind take_sequencing (off). Called only from the take screen's sequence editor, shown only while app_features names take_sequencing and it is on (member Production names neither). Tests: supabase/tests-local/960_sp004_take_sequence.sql; src/app/api.sp004sequence.test.ts."
-    },
-    "app_take_segments": {
-      "migration": "20270128300000_sp004_take_sequence.sql",
-      "note": "SP-PRODUCT-004 v1.1 3.3, behind take_sequencing (off). Read only for take cards while take_sequencing is on; takeSegments returns {} when missing, and takes then show as ordinary takes. Tests: src/app/api.sp004sequence.test.ts."
-    },
-    "app_clique_limit": {
-      "migration": "20270128700000_sp004_clique_limit.sql",
-      "note": "SP-PRODUCT-004, the 25-creator My Clique limit (founder decision, Dec 15). Read on the Clique page for \"n of 25 in your Clique\"; cliqueLimit returns null when missing, and the page then shows no limit, exactly as before (member Production). Tests: supabase/tests-local/991_sp004_clique_limit.sql; src/app/api.sp004cliqueLimit.test.ts; src/app/app.test.tsx (Following and My Clique)."
-    },
-    "app_member_posts_kind_page": {
-      "migration": "20270129000000_sp005_interface.sql",
-      "note": "SP-PRODUCT-005F, behind profile_reactions (off). Called for the profile Posts and Reactions tabs only while app_features names profile_reactions and it is on (member Production names neither). memberPostsOfKind returns null when missing, and the profile then shows its grid exactly as today. Tests: src/app/api.sp005interface.test.ts; src/app/profileReactions.test.tsx; supabase/tests-local/994_sp005_interface.sql."
-    },
-    "app_member_post_counts": {
-      "migration": "20270129000000_sp005_interface.sql",
-      "note": "SP-PRODUCT-005F, behind profile_reactions (off). Read for the profile tab counts only while profile_reactions is on; memberPostCounts returns null when missing, and the stats row shows today's post count. Tests: src/app/api.sp005interface.test.ts; src/app/profileReactions.test.tsx."
-    },
-    "app_activity_feed": {
-      "migration": "20270129000000_sp005_interface.sql",
-      "note": "SP-PRODUCT-005F, behind activity_centre and activity_feed (both needed; activity_feed off). Read only while app_features names activity_feed and it is on (member Production names neither). activityFeed returns null when missing, and Activity then shows its tabs exactly as today. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
-    },
-    "app_mark_activity_read": {
-      "migration": "20270129000000_sp005_interface.sql",
-      "note": "SP-PRODUCT-005F, behind activity_feed (off). Called only from the feed, which needs app_activity_feed; markActivityRead does nothing when missing. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
-    },
-    "app_mark_all_activity_read": {
-      "migration": "20270129000000_sp005_interface.sql",
-      "note": "SP-PRODUCT-005F, behind activity_feed (off). Called only from the feed's Mark all as read; markAllActivityRead does nothing when missing. Tests: src/app/api.sp005interface.test.ts; src/app/activityFeed.test.tsx."
-    },
     "app_champions_period": {
       "migration": "20270129400000_sp005_split_journey.sql",
       "note": "SP-PRODUCT-005 005D, behind champions_periods (off) and community_champions. championsPeriod returns null when missing (or not_available); the Champions board then falls back to app_champions for Weekly, Monthly and All-time and offers no My Clique view. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx (Champions periods)."

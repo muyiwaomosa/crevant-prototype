@@ -606,14 +606,20 @@ async function established(browser, vp) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
         const moved = ['/app/insights', '/app/settings', '/app/feedback', '/app/messages'].filter((h) => hrefs.includes(h))
         const brand = (await header.getByTestId('member-brand').count()) === 1
+        // SP-PRODUCT-007 Porcelain: the official badge alone (no visible wordmark), and a thin bar, never a ring, under
+        // the Connection Points balance when the balance shows.
+        const badge = brand && (await header.locator('[data-testid="member-brand"] img').isVisible())
+        const noWordmark = brand && !(await header.locator('[data-testid="member-brand"] span').isVisible())
+        const pointsShown = (await header.getByTestId('header-points').count()) === 1
+        const bar = !pointsShown || ((await header.getByTestId('header-points-bar').count()) === 1 && (await header.getByTestId('header-ring').count()) === 0)
         const bell = hrefs.some((h) => /^\/app\/activity/.test(h || ''))
         const insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
         await page.getByTestId('profile-owner-menu').click()
         const settingsLink = page.getByTestId('profile-menu-settings')
         const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
         await page.keyboard.press('Escape')
-        headerOk = moved.length === 0 && brand && bell && insights && settings
-        notes.push(`Signature header links ${hrefs.join(', ')}; moved out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
+        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && bell && insights && settings
+        notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Signature header links ${hrefs.join(', ')}; moved out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
       } else {
         await header.getByTestId('header-feedback').waitFor({ timeout: TIMEOUT }).catch(() => {})
         const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
