@@ -147,10 +147,11 @@ export function SideCard({ title, children, testId }: { title: string; children:
 const sideText = 'm-0 text-meta leading-[1.5] text-muted'
 
 /** children: the shell's own cards after the page's (SP-UX-002 v1.3: Creators to Discover, while ux13_layout is on). */
-export function ContextRail({ slotRef, children }: { slotRef: (el: HTMLDivElement | null) => void; children?: ReactNode }) {
+export function ContextRail({ slotRef, hidden, children }: { slotRef: (el: HTMLDivElement | null) => void; hidden?: boolean; children?: ReactNode }) {
   return (
     <aside
       aria-label="Context"
+      hidden={hidden}
       data-testid="context-rail"
       className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-3.5 desk:self-start desk:overflow-y-auto desk:border-l desk:border-hairline desk:p-4`}
     >

@@ -302,6 +302,12 @@ async function testPhoto(page) {
   return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
 const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
+// Whether an element is wholly on screen, with no scrolling (SP-PRODUCT-007F: Publish and the capture controls).
+async function onScreen(page, loc) {
+  const b = await loc.boundingBox().catch(() => null)
+  const v = page.viewportSize()
+  return !!b && b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width + 0.5 && b.y + b.height <= v.height + 0.5
+}
 // SP-PRODUCT-006A (design_v2): the Signature Discover. The page renders once the switches are read, so this is settled
 // as soon as it shows. Its Explore Topics row is in the Filters panel.
 async function signatureDiscover(page) {
@@ -731,6 +737,18 @@ async function established(browser, vp) {
     await journey('J7', vp, page, async (notes) => {
       const composer = await openComposer(page)
       const text = `Staging acceptance photo post ${vp} ${RUN} (test data, removed after each run)`
+      // SP-PRODUCT-007F (Porcelain Create, design_v2 with composer_v2): Photo / Video / Text and Choose from library on
+      // Create, each one tap, with Publish on screen; a chosen photo opens the full-screen preview (header and navigation
+      // hidden, Change and Publish on screen) and the header and navigation come back once it is published.
+      const porcelain = composer.simple && (await page.getByTestId('create-modes').count()) > 0
+      const porcelainSeen = []
+      let porcelainOk = true
+      if (porcelain) {
+        const offered = (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
+        const create = offered.includes('Text') && offered.includes('Choose from library') && (await onScreen(page, page.getByTestId('create-library'))) && (await onScreen(page, composer.publish))
+        porcelainSeen.push(`Create offers ${offered.join(', ')}, Choose from library and Publish on screen ${create}`)
+        porcelainOk = porcelainOk && create
+      }
       await composer.text.fill(text)
       let photo = 'not offered (photos are off on staging)'
       let photoAbove = null
@@ -743,6 +761,15 @@ async function established(browser, vp) {
           const c = await page.getByLabel('Caption').boundingBox().catch(() => null)
           photoAbove = !!(a && c && a.y + a.height <= c.y + 1)
           photo = `added, ${photoAbove ? 'above' : 'NOT above'} the caption`
+          if (porcelain) {
+            const review = page.getByRole('dialog', { name: 'Review' })
+            const layer = (await review.count()) > 0 && (await review.locator('[data-testid="post-composer"][data-layout="review"]').count()) > 0
+            const hidden = !(await page.getByTestId('member-header').isVisible()) && !(await page.getByTestId('member-bar').isVisible())
+            const reach = (await onScreen(page, composer.publish)) && (await onScreen(page, page.getByTestId('review-retake')))
+            const change = layer && flat(await page.getByTestId('review-retake').innerText()) === 'Change'
+            porcelainSeen.push(`the photo opens the full-screen preview ${layer}, header and navigation hidden ${hidden}, Change and Publish on screen ${reach && change}`)
+            porcelainOk = porcelainOk && layer && hidden && reach && change
+          }
         } else photo = 'did not attach'
       }
       const format = composer.simple ? 'none shown (simple composer)' : flat(await page.getByTestId('composer-format').innerText())
@@ -772,6 +799,12 @@ async function established(browser, vp) {
       await composer.publish.click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await homeLoaded(page)
+      if (porcelain) {
+        const back = (await page.getByTestId('member-header').isVisible()) && (await page.getByTestId('member-bar').isVisible().catch(() => false)) === (vp === 'mobile')
+        porcelainSeen.push(`after Publish the header and navigation are back ${back}`)
+        porcelainOk = porcelainOk && back
+        notes.push(`Porcelain Create: ${porcelainSeen.join('; ')}`)
+      }
       const top = (await homeRows(page))[0]
       const onTop = !!top && /Acceptance Ama/.test(top.author)
       await page.getByRole('button', { name: 'View post' }).click()
@@ -793,7 +826,7 @@ async function established(browser, vp) {
       await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
-      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order))
+      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk
       if (!ok) return false
       if (photoAbove === null) return ['skip', 'the photo step needs photos on (the rest passed)']
       // Home never shows the member's own posts (UX-43, founder decision); the prototype shows it at the top.

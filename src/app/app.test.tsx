@@ -106,6 +106,7 @@ import { ControlCenterPage, InsightsPage, attentionStory, contributionStory, fou
 import { FeedbackEntryPage, FeedbackInboxPage, FeedbackPage, featureFor } from './feedback'
 import { MyFeedbackPage } from './quickFeedback'
 import { fitWithin } from './photoPrep'
+import { MAX_SECONDS } from './videoPrep'
 import { mediaKindOf } from './media'
 import { VideoTestPage, clampRatio } from './video'
 
@@ -3459,6 +3460,8 @@ describe('feed and posting', () => {
     expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'Create post' })).toBeTruthy()
     const bar = within(screen.getByTestId('composer-toolbar'))
     expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera: take a photo or record a video', 'Library: upload a photo or video', 'Mention someone', 'Topic: add a topic'])
+    // Without design_v2 (Porcelain replaces Signature in place), Create keeps this layout: no Photo / Video / Text choices.
+    expect(screen.queryByTestId('create-modes')).toBeNull()
     // Post sits at the top right (founder decision, Dec 17).
     const head = within(screen.getByTestId('composer-bar'))
     expect((head.getByRole('button', { name: 'Post' }) as HTMLButtonElement).disabled).toBe(true)
@@ -4235,16 +4238,20 @@ describe('feed and posting', () => {
     expect([...preview.querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
     expect(screen.getByTestId('style-bg-midnight').getAttribute('aria-checked')).toBe('true')
     // A photo makes it a photo post: no Aa while it is attached, and the style comes back when it is removed.
+    // SP-PRODUCT-007F (Porcelain, design_v2): the photo opens Create's full-screen preview; its Close removes the photo.
     fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
     await screen.findByTestId('photo-attachment')
+    expect(screen.getByTestId('post-composer').dataset.layout).toBe('review')
     expect(screen.queryByTestId('composer-style')).toBeNull()
     expect(screen.queryByTestId('composer-style-panel')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }))
     await waitFor(() => expect(screen.getByTestId('composer-style-preview').dataset.surface).toBe('midnight'))
-    // Words written before the bold word move it along.
-    fireEvent.change(text, { target: { value: 'Now Start over, quietly.' } })
+    expect(screen.getByTestId('post-composer').dataset.layout).toBe('create')
+    expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Start over, quietly.')
+    // Words written before the bold word move it along (Create's text box again, after the full-screen preview).
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Now Start over, quietly.' } })
     expect([...screen.getByTestId('composer-style-preview').querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
-    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(created).toHaveBeenCalledTimes(1)
     expect(created.mock.calls[0][0]).toBe('Now Start over, quietly.')
@@ -4265,7 +4272,7 @@ describe('feed and posting', () => {
     fireEvent.click(await screen.findByTestId('composer-style'))
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Still here.' } })
     fireEvent.click(screen.getByTestId('style-bg-seafoam'))
-    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }))
     await screen.findByRole('button', { name: 'View post' })
     cleanup()
     window.sessionStorage.clear()
@@ -4279,7 +4286,7 @@ describe('feed and posting', () => {
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     expect(screen.queryByTestId('composer-style')).toBeNull()
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Plain again' } })
-    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
+    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(set3).not.toHaveBeenCalled()
     window.sessionStorage.clear()
@@ -4348,7 +4355,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('composer-toolbar')).toBeNull()
   })
 
-  it('SP-PRODUCT-004 (Create, founder decision Dec 17): one row of round tools with short labels, Post at the top right, and no tips card while composing', async () => {
+  it('SP-PRODUCT-004 (Create, founder decision Dec 17) and 007F (Porcelain): one row of round tools with short labels, Publish at the top right, Photo, Video, Text and Choose from library above, and no tips card while composing', async () => {
     window.sessionStorage.clear()
     const { api } = fakeApi('me', { photos: true })
     const features = api.features.bind(api)
@@ -4357,15 +4364,21 @@ describe('feed and posting', () => {
     api.myCreatorSetup = async () => ({ posts: 0 }) as Awaited<ReturnType<NonNullable<typeof api.myCreatorSetup>>>
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+    // Camera and Library moved up into Create's own choices (SP-PRODUCT-007F); the row keeps the writing tools.
     const actions = within(screen.getByTestId('composer-actions')).getAllByRole('button')
-    expect(actions.map((b) => b.textContent)).toEqual(['Camera', 'Library', 'Mention', 'Style', 'Topic'])
+    expect(actions.map((b) => b.textContent)).toEqual(['Mention', 'Style', 'Topic'])
     // Each is named starting with what it shows (WCAG 2.5.3).
     for (const b of actions) expect(b.getAttribute('aria-label')!.toLowerCase().startsWith(b.textContent!.toLowerCase())).toBe(true)
-    // Post, at the top right of the bar; nothing to submit in the tool row.
+    const modes = within(screen.getByTestId('create-modes')).getAllByRole('button')
+    // Photos only on this fake (no video posts): Photo, Text, then Choose from library.
+    expect(modes.map((b) => b.textContent!.trim())).toEqual(['Photo', 'Text', 'Choose from library'])
+    for (const b of modes) expect((b.getAttribute('aria-label') ?? b.textContent!).trim().toLowerCase().startsWith(b.textContent!.trim().toLowerCase())).toBe(true)
+    // Publish, at the top right of the bar; nothing to submit in the tool row (no keyboard in jsdom).
     const head = screen.getByTestId('composer-bar')
-    expect(within(head).getByRole('button', { name: 'Post' }).getAttribute('type')).toBe('submit')
+    expect(within(head).getByRole('heading', { name: 'Create' })).toBeTruthy()
+    expect(within(head).getByRole('button', { name: 'Publish' }).getAttribute('type')).toBe('submit')
     expect(head.lastElementChild?.getAttribute('data-testid')).toBe('composer-publish')
-    expect(within(screen.getByTestId('composer-toolbar')).queryByRole('button', { name: 'Post' })).toBeNull()
+    expect(within(screen.getByTestId('composer-toolbar')).queryByRole('button', { name: 'Publish' })).toBeNull()
     // No tips card under the simplified composer.
     await new Promise((r) => setTimeout(r, 30))
     expect(screen.queryByTestId('first-post-guide')).toBeNull()
@@ -4395,6 +4408,249 @@ describe('feed and posting', () => {
     expect(screen.getByTestId('composer-bar').compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(status.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await act(async () => release())
+  })
+
+  // SP-PRODUCT-007F (Porcelain Create, design_v2): a fake camera (a stream, a recorder and a canvas that can make a JPEG).
+  // These prove the logic; real iPhone and Android checks are acceptance.
+  function porcelainCamera(opts: { refuse?: string } = {}) {
+    const track = { stop: vi.fn() }
+    const getUserMedia = vi.fn(async () => {
+      if (opts.refuse) throw Object.assign(new Error('no'), { name: opts.refuse })
+      return { getTracks: () => [track] }
+    })
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: async () => [{ kind: 'videoinput' }, { kind: 'videoinput' }] }, configurable: true })
+    HTMLMediaElement.prototype.play = vi.fn(async () => undefined) as unknown as HTMLMediaElement['play']
+    const ctx = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ({ drawImage() {} })) as unknown as HTMLCanvasElement['getContext'])
+    const blob = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (cb: BlobCallback) {
+      cb(new Blob(['jpeg'], { type: 'image/jpeg' }))
+    })
+    class Recorder {
+      static isTypeSupported = (t: string) => t === 'video/webm;codecs=vp9,opus'
+      state = 'inactive'
+      ondataavailable: ((e: { data: Blob }) => void) | null = null
+      onstop: (() => void) | null = null
+      onerror: (() => void) | null = null
+      start() {
+        this.state = 'recording'
+      }
+      stop() {
+        this.state = 'inactive'
+        this.ondataavailable?.({ data: new Blob(['frames'], { type: 'video/webm' }) })
+        this.onstop?.()
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder)
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    return {
+      track,
+      getUserMedia,
+      picks,
+      restore() {
+        ctx.mockRestore()
+        blob.mockRestore()
+        picks.mockRestore()
+        vi.unstubAllGlobals()
+        Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+      },
+    }
+  }
+  const porcelainFeatures = { composerV2: true, designV2: true, liveCamera: true, photos: true, videoPosts: true }
+  const chromeHidden = () => screen.getByTestId('member-header').hidden && screen.getByTestId('member-bar').hidden
+
+  it('SP-PRODUCT-007F (Porcelain Create): Photo opens a full-screen camera with the header and navigation hidden, a photo goes straight to its preview, Retake reopens the camera, and Publish uploads and publishes through the same path', async () => {
+    window.sessionStorage.clear()
+    const cam = porcelainCamera()
+    try {
+      const f = fakeApi('me', { photos: true, video: true })
+      const { api } = f
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, ...porcelainFeatures })
+      const created = vi.spyOn(api, 'createPhotoPost')
+      renderApp('/app/new', api)
+      await waitFor(() => expect(screen.getByTestId('post-composer').dataset.layout).toBe('create'))
+      // Photo, Video and Text are one tap each, then Choose from library; nothing asks for the camera before a tap.
+      await waitFor(() => expect(within(screen.getByTestId('create-modes')).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Photo', 'Video', 'Text', 'Choose from library']))
+      expect(cam.getUserMedia).not.toHaveBeenCalled()
+      expect(chromeHidden()).toBe(false)
+      const photoTile = screen.getByRole('button', { name: 'Photo: take a photo' })
+      photoTile.focus()
+      fireEvent.click(photoTile)
+      // The permission is asked inside the tap itself (rear camera, no microphone for a photo).
+      expect(cam.getUserMedia).toHaveBeenCalledTimes(1)
+      expect(cam.getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      const layer = await screen.findByRole('dialog', { name: 'Camera, photo' })
+      expect(layer.dataset.layout).toBe('fullscreen')
+      expect(chromeHidden()).toBe(true)
+      expect(screen.getByTestId('member-shell').dataset.chrome).toBe('hidden')
+      expect(document.activeElement).toBe(layer)
+      // Close, the modes, Library, the shutter and flip, all at once.
+      await within(layer).findByRole('button', { name: 'Take photo' })
+      expect(within(layer).getByRole('button', { name: 'Close camera' })).toBeTruthy()
+      expect(within(layer).getByTestId('capture-mode-photo').getAttribute('aria-pressed')).toBe('true')
+      expect(within(layer).getByTestId('capture-library').textContent).toContain('Library')
+      await within(layer).findByRole('button', { name: 'Switch to the front camera' })
+      // Escape closes it: the camera is released, the header and navigation come back, focus returns to Photo.
+      fireEvent.keyDown(within(layer).getByRole('button', { name: 'Take photo' }), { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByTestId('live-camera')).toBeNull())
+      expect(cam.track.stop).toHaveBeenCalled()
+      expect(chromeHidden()).toBe(false)
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Photo: take a photo' }))
+      // Again, and take the photo: straight to the preview (no Use photo step), still full screen.
+      fireEvent.click(screen.getByRole('button', { name: 'Photo: take a photo' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Take photo' }))
+      const review = await screen.findByRole('dialog', { name: 'Review' })
+      expect(within(review).getByTestId('post-composer').dataset.layout).toBe('review')
+      expect(review.parentElement).toBe(document.body)
+      expect(screen.queryByTestId('live-camera')).toBeNull()
+      expect(screen.queryByTestId('capture-use')).toBeNull()
+      expect(within(review).getByTestId('review-photo')).toBeTruthy()
+      expect(chromeHidden()).toBe(true)
+      expect(cam.picks).not.toHaveBeenCalled()
+      // Retake: the photo goes and the camera opens again, in Photo.
+      fireEvent.click(within(review).getByRole('button', { name: 'Retake' }))
+      expect((await screen.findByTestId('live-camera')).dataset.kind).toBe('photo')
+      expect(screen.queryByTestId('photo-attachment')).toBeNull()
+      fireEvent.click(await screen.findByRole('button', { name: 'Take photo' }))
+      const again = await screen.findByRole('dialog', { name: 'Review' })
+      // An optional caption, then a deliberate Publish: the same upload and publish as a chosen photo.
+      fireEvent.change(within(again).getByLabelText('Caption'), { target: { value: 'Captured on Create' } })
+      expect(within(again).getByLabelText('Caption').getAttribute('placeholder')).toBe('Add a caption (optional)')
+      expect(f.photo.calls).toEqual([])
+      fireEvent.click(within(again).getByRole('button', { name: 'Publish' }))
+      await screen.findByRole('button', { name: 'View post' })
+      expect(f.photo.calls.filter((c) => c === 'upload')).toHaveLength(1)
+      expect(created).toHaveBeenCalledTimes(1)
+      expect(created.mock.calls[0][0]).toBe('Captured on Create')
+      // Live: Create closes, and the header and navigation are back.
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Review' })).toBeNull())
+      expect(chromeHidden()).toBe(false)
+    } finally {
+      cam.restore()
+      window.sessionStorage.clear()
+    }
+  })
+
+  it('SP-PRODUCT-007F (Porcelain Create): Video records against the existing limit, Stop goes straight to a playable preview, and the recording runs through the video pipeline before Publish', async () => {
+    window.sessionStorage.clear()
+    const cam = porcelainCamera()
+    try {
+      const f = fakeApi('me', { photos: true, video: true })
+      const { api } = f
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, ...porcelainFeatures })
+      const created = vi.spyOn(api, 'createVideoPost')
+      renderApp('/app/new', api)
+      fireEvent.click(await screen.findByRole('button', { name: 'Video: record a video' }))
+      expect(cam.getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: true })
+      const layer = await screen.findByRole('dialog', { name: 'Camera, video' })
+      // The limit is the existing one (no duration choice), shown before and while recording.
+      expect((await within(layer).findByTestId('capture-timer')).textContent).toBe(`Up to ${Math.floor(MAX_SECONDS / 60)}:${String(MAX_SECONDS % 60).padStart(2, '0')}`)
+      expect(within(layer).queryByRole('radiogroup')).toBeNull()
+      fireEvent.click(within(layer).getByRole('button', { name: 'Start recording' }))
+      expect(layer.dataset.phase).toBe('recording')
+      expect(within(layer).getByTestId('capture-timer').textContent).toMatch(/^0:00 \/ \d+:\d\d$/)
+      // Modes, Library and flip are locked while recording.
+      expect((within(layer).getByTestId('capture-mode-photo') as HTMLButtonElement).disabled).toBe(true)
+      expect(within(layer).queryByTestId('capture-library')).toBeNull()
+      fireEvent.click(within(layer).getByRole('button', { name: 'Stop recording' }))
+      const review = await screen.findByRole('dialog', { name: 'Review' })
+      expect(within(review).getByTestId('review-video').getAttribute('controls')).not.toBeNull()
+      await within(review).findByText(/Ready to post/)
+      expect(f.video.calls.some((c) => c.startsWith('upload:'))).toBe(true)
+      expect(within(review).getByRole('button', { name: 'Retake' })).toBeTruthy()
+      fireEvent.click(within(review).getByRole('button', { name: 'Publish' }))
+      await screen.findByRole('button', { name: 'View post' })
+      expect(created).toHaveBeenCalledTimes(1)
+    } finally {
+      cam.restore()
+      window.sessionStorage.clear()
+    }
+  })
+
+  it('SP-PRODUCT-007F (Porcelain Create): a refused camera explains the device steps and offers Try again, Choose from library and Write a text post, and never opens the picker on its own', async () => {
+    window.sessionStorage.clear()
+    const cam = porcelainCamera({ refuse: 'NotAllowedError' })
+    try {
+      const { api } = fakeApi('me', { photos: true, video: true })
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, ...porcelainFeatures })
+      renderApp('/app/new', api)
+      fireEvent.click(await screen.findByRole('button', { name: 'Photo: take a photo' }))
+      const layer = await screen.findByRole('dialog', { name: 'Camera, photo' })
+      expect((await within(layer).findByTestId('capture-problem')).dataset.problem).toBe('denied')
+      expect(within(layer).getByRole('heading', { name: 'Camera access is off' })).toBeTruthy()
+      expect(within(layer).getByTestId('capture-enable-steps').querySelectorAll('li').length).toBeGreaterThan(1)
+      expect(within(layer).getByRole('button', { name: /Try again/ })).toBeTruthy()
+      expect(within(layer).queryByRole('button', { name: 'Take photo' })).toBeNull()
+      // Nothing opened by itself.
+      await new Promise((r) => setTimeout(r, 30))
+      expect(cam.picks).not.toHaveBeenCalled()
+      // Write a text post: back to Create, the text ready to type.
+      fireEvent.click(within(layer).getByRole('button', { name: /Write a text post/ }))
+      await waitFor(() => expect(screen.queryByTestId('live-camera')).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Write a post')))
+      expect(chromeHidden()).toBe(false)
+      // Choose from library, only when tapped: the camera closes and the device's picker opens.
+      fireEvent.click(screen.getByRole('button', { name: 'Photo: take a photo' }))
+      const second = await screen.findByRole('dialog', { name: 'Camera, photo' })
+      fireEvent.click(await within(second).findByRole('button', { name: /Choose from library/ }))
+      expect(cam.picks).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('live-camera')).toBeNull()
+    } finally {
+      cam.restore()
+      window.sessionStorage.clear()
+    }
+  })
+
+  it('SP-PRODUCT-007F (Porcelain Create): Choose from library lands in the same preview with Change; Close (or Escape) removes the photo and keeps the caption; a text post is unchanged; reactions keep their own screen', async () => {
+    window.sessionStorage.clear()
+    const cam = porcelainCamera()
+    try {
+      const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, ...porcelainFeatures, reactions: true, reactionsAvailable: true })
+      api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+      const created = vi.spyOn(api, 'createPost')
+      renderApp('/app/new', api)
+      fireEvent.click(await screen.findByRole('button', { name: 'Choose from library' }))
+      expect(cam.picks).toHaveBeenCalledTimes(1)
+      expect(cam.getUserMedia).not.toHaveBeenCalled()
+      fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Kept caption' } })
+      fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+      const review = await screen.findByRole('dialog', { name: 'Review' })
+      expect(chromeHidden()).toBe(true)
+      expect((within(review).getByLabelText('Caption') as HTMLTextAreaElement).value).toBe('Kept caption')
+      // A chosen file is changed from the library, not retaken.
+      expect(within(review).queryByRole('button', { name: 'Retake' })).toBeNull()
+      fireEvent.click(within(review).getByRole('button', { name: 'Change' }))
+      expect(cam.picks).toHaveBeenCalledTimes(2)
+      expect(cam.getUserMedia).not.toHaveBeenCalled()
+      // Tab stays inside the preview.
+      const publish = within(review).getByRole('button', { name: 'Publish' })
+      publish.focus()
+      fireEvent.keyDown(publish, { key: 'Tab' })
+      expect(review.contains(document.activeElement)).toBe(true)
+      // Escape removes the photo; the caption stays and Create is back, with its header and navigation.
+      fireEvent.keyDown(within(review).getByLabelText('Caption'), { key: 'Escape' })
+      await waitFor(() => expect(screen.getByTestId('post-composer').dataset.layout).toBe('create'))
+      expect(screen.queryByTestId('photo-attachment')).toBeNull()
+      expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Kept caption')
+      expect(chromeHidden()).toBe(false)
+      // A text post publishes as before.
+      fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }))
+      await screen.findByRole('button', { name: 'View post' })
+      expect(created.mock.calls[0][0]).toBe('Kept caption')
+      cleanup()
+      // A reaction keeps its own composer: Camera in the tool row, no Photo / Video / Text choices.
+      const id = seedPost('c1', 'The original thought')
+      renderApp(`/app/new?take=${id}`, api)
+      await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      expect(screen.queryByTestId('create-modes')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Camera: take a photo or record a video' })).toBeTruthy()
+    } finally {
+      cam.restore()
+      window.sessionStorage.clear()
+    }
   })
 
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {

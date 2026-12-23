@@ -49,6 +49,7 @@ import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell, MessagesLink } from './activity'
 import { useDesignV2, useDesignV2On } from './designV2'
 import { HeaderLeadContext } from './headerLead'
+import { MemberChromeProvider } from './memberChrome'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -781,6 +782,9 @@ function MemberLayout() {
       <PublishingProvider>
       <ContextRailProvider value={railSlot}>
       <HeaderLeadContext.Provider value={v2 ? leadSlot : null}>
+      {/* SP-PRODUCT-007F: a full-screen layer (Create's camera and review) hides the header and navigation. */}
+      <MemberChromeProvider>
+      {(chromeHidden) => (
         <div
           className={clsx(
             'min-h-dvh bg-paper text-body leading-[1.5]',
@@ -788,6 +792,7 @@ function MemberLayout() {
             v2 && 'max-tab:[&:has([data-sig-band])>header]:border-b-0',
           )}
           data-testid="member-shell"
+          data-chrome={chromeHidden ? 'hidden' : undefined}
         >
           {/* SP-UX-002 v1.3 (ux13_navigation): where each entry was opened from, and each entry's scroll position. */}
           {ux.navigation && (
@@ -798,6 +803,7 @@ function MemberLayout() {
           )}
           <a
             href="#main"
+            hidden={chromeHidden}
             className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink-900 focus:shadow"
           >
             Skip to content
@@ -806,6 +812,7 @@ function MemberLayout() {
           {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. SP-PRODUCT-006A
               (design_v2, Signature): the wordmark, the Connection Points control and the Activity bell. */}
           <header
+            hidden={chromeHidden}
             data-testid="member-header"
             data-design={v2 ? 'signature' : undefined}
             className={clsx('sticky top-0 z-40 border-b border-header-edge bg-surface-header pt-[env(safe-area-inset-top)] text-on-header', sheet && 'max-tab:border-b-0')}
@@ -883,11 +890,11 @@ function MemberLayout() {
             </div>
           </header>
           {/* SP-PRODUCT-006A: the band continues 18px below the sticky header (phones), under the content's rounded top. */}
-          {sheet && <div aria-hidden="true" className="h-[18px] bg-surface-header tab:hidden" data-testid="header-skirt" />}
+          {sheet && !chromeHidden && <div aria-hidden="true" className="h-[18px] bg-surface-header tab:hidden" data-testid="header-skirt" />}
 
           <div className={clsx(v2 && 'tab:grid tab:grid-cols-[88px_minmax(0,1fr)]', DESK_GRID)} data-testid="member-grid">
             {v2 && (
-              <nav aria-label="Main" className={TAB_RAIL} data-testid="tablet-rail">
+              <nav aria-label="Main" hidden={chromeHidden} className={TAB_RAIL} data-testid="tablet-rail">
                 {NAV.map((item) => (
                   <NavLink
                     key={item.to}
@@ -906,6 +913,7 @@ function MemberLayout() {
             {/* The left rail (.rail): 16px 12px, a hairline on the right, the five destinations 4px apart. */}
             <nav
               aria-label="Main"
+              hidden={chromeHidden}
               className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4`}
             >
               {NAV.map((item) => (
@@ -938,7 +946,7 @@ function MemberLayout() {
 
             {/* SP-UX-002 v1.3 (ux13_layout, AC-3.5-3; baseline d01): My Interests (while ux13_my_interests is on), then
                 Creators to Discover, except on Discover and its See All pages. */}
-            <ContextRail slotRef={setRailSlot}>
+            <ContextRail slotRef={setRailSlot} hidden={chromeHidden}>
               {ux.layout && (
                 <>
                   <RailInterestsCard />
@@ -951,6 +959,7 @@ function MemberLayout() {
           {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. */}
           <nav
             aria-label="Main"
+            hidden={chromeHidden}
             data-testid="member-bar"
             className={clsx('fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden', v2 && 'tab:hidden')}
           >
@@ -962,6 +971,8 @@ function MemberLayout() {
             ))}
           </nav>
         </div>
+      )}
+      </MemberChromeProvider>
       </HeaderLeadContext.Provider>
       </ContextRailProvider>
       </PublishingProvider>

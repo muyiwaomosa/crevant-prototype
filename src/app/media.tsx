@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { UploadBadge } from "./uploadBadge";
-import { AtSign, Camera, Clapperboard, Hash, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, Clapperboard, Hash, ImagePlus, ImageOff, Images, Maximize2, PenLine, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -36,7 +36,9 @@ import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicLis
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
-import { LiveCamera, firstKind, requestCamera } from "./liveCamera";
+import { FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind } from "./liveCamera";
+import { createPortal, flushSync } from "react-dom";
+import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
 import { StylePanel } from "./stylePanel";
 import { PLAIN, fitMarks, isPlain, shiftMarks, type TextStyle } from "./textStyle";
@@ -492,6 +494,10 @@ function PhotoComposer({
   const threeTopics = features?.ux13ThreeTopics === true;
   // SP-PRODUCT-004 v1.1 (composer_v2): the simplified composer on Create. Same pipeline, checks, limits and attribution.
   const simple = full && features?.composerV2 === true;
+  // SP-PRODUCT-007F (Porcelain, which replaces Signature in place: design_v2): Create Post opens on Photo, Video, Text
+  // and Choose from library; the camera is full screen and goes straight to a full-screen preview (Retake, an optional
+  // caption, Publish). The same pick(), checks, uploads and publish as before. Reactions keep their own screen.
+  const porcelain = simple && features?.designV2 === true && !reactionTo;
   const universal = full && threeTopics && !simple;
   const { profile } = useMyProfile();
   const textId = useId();
@@ -518,6 +524,10 @@ function PhotoComposer({
   const [cameraOpen, setCameraOpen] = useState(false);
   // SP-PRODUCT-004: the camera permission request made in the Camera tap itself (see requestCamera).
   const [cameraRequest, setCameraRequest] = useState<Promise<MediaStream> | undefined>(undefined);
+  // SP-PRODUCT-007F: the full-screen camera on Create, in the mode the member tapped; and where the media came from
+  // (Retake reopens the camera; a chosen file is changed from the library instead).
+  const [capture, setCapture] = useState<CameraKind | null>(null);
+  const [source, setSource] = useState<"camera" | "library">("library");
   const [textCaret, setTextCaret] = useState<number | null>(null);
   const topics = useTopicList();
   const labelOptions = usePostLabelOptions();
@@ -736,7 +746,8 @@ function PhotoComposer({
         </div>
       )}
       {video && videoState && (
-        <div data-composer-section="media">
+        <div className={clsx(porcelain && "space-y-2")} data-composer-section="media">
+          {porcelain && <ReviewVideo file={video.file} />}
           <VideoDraft
             task={video}
             state={videoState}
@@ -754,10 +765,12 @@ function PhotoComposer({
             <img
               src={photo.preview}
               alt="The photo you're adding"
-              className="max-h-80 w-full object-contain"
+              className={clsx("w-full object-contain", porcelain ? "max-h-[min(48dvh,440px)]" : "max-h-80")}
+              data-testid="review-photo"
             />
           </div>
-          <div className="flex flex-wrap gap-2">
+          {/* Porcelain: Retake (or Change) and Close in the review layer stand in for these. */}
+          {!porcelain && <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => openPicker("any")}
@@ -774,7 +787,7 @@ function PhotoComposer({
             >
               <X className="h-4 w-4" aria-hidden="true" /> Remove photo
             </button>
-          </div>
+          </div>}
         </div>
       )}
     </>
@@ -835,6 +848,41 @@ function PhotoComposer({
         }}
         cameraOpen={cameraOpen}
         cameraOn={features?.liveCamera === true}
+        porcelain={
+          porcelain
+            ? {
+                capture,
+                photoCamera: features?.liveCamera === true && photosEnabled,
+                videoCamera: features?.liveCamera === true && videoEnabled,
+                request: cameraRequest,
+                openCapture: (k) => {
+                  // Asked inside the member's own tap, so the browser shows its prompt reliably (see requestCamera).
+                  setCameraRequest(requestCamera(k, "environment") ?? undefined);
+                  setCapture(k);
+                },
+                closeCapture: () => {
+                  setCapture(null);
+                  setCameraRequest(undefined);
+                },
+                captured: (file) => {
+                  setCapture(null);
+                  setCameraRequest(undefined);
+                  setSource("camera");
+                  pick(file);
+                },
+                fromLibrary: (file) => {
+                  if (file) setSource("library");
+                  pick(file);
+                },
+                source,
+                mediaKind: photo || reading ? "photo" : withVideo ? "video" : null,
+                discard: () => {
+                  if (photo) removePhoto();
+                  if (video) removeVideo();
+                },
+              }
+            : null
+        }
         topicPicker={
           hasTopics ? <SubjectPicker value={category} onChange={setCategory} topics={topics!} options={labelOptions} /> : null
         }
@@ -1070,6 +1118,8 @@ function SimpleComposer(p: {
   topicLabel: string | null;
   status: React.ReactNode;
   styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
+  /** SP-PRODUCT-007F: Porcelain Create (design_v2, not a reaction); null keeps the composer as it was. */
+  porcelain?: PorcelainCreate | null;
 }) {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -1084,7 +1134,8 @@ function SimpleComposer(p: {
     if (!el) return;
     el.style.height = "auto";
     if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight}px`;
-  }, [p.text]);
+    // SP-PRODUCT-007F: and again when Create switches between its page and the full-screen preview (a new text box).
+  }, [p.text, Boolean(p.porcelain) && (p.hasMedia || p.reading)]);
   // "@" at the cursor (with a space before it when it would join a word), then back to writing.
   function mention() {
     const el = textRef.current;
@@ -1127,10 +1178,10 @@ function SimpleComposer(p: {
     pressed?: boolean;
     testId: string;
   }> = [
-    ...(mediaOn && p.cameraOn
+    ...(mediaOn && p.cameraOn && !p.porcelain
       ? [{ id: "camera", Icon: Camera, short: "Camera", name: "Camera: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
       : []),
-    ...(mediaOn
+    ...(mediaOn && !p.porcelain
       ? [{ id: "library", Icon: Images, short: "Library", name: "Library: upload a photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
       : []),
     { id: "mention", Icon: AtSign, short: "Mention", name: "Mention someone", onClick: mention, disabled: p.publishing, testId: "composer-mention" },
@@ -1141,13 +1192,120 @@ function SimpleComposer(p: {
       ? [{ id: "topic", Icon: Hash, short: "Topic", name: p.topicChosen ? "Topic: change your topic" : "Topic: add a topic", onClick: () => setTopicOpen((o) => !o), disabled: p.publishing, pressed: topicOpen, testId: "composer-topic" }]
       : []),
   ];
+  const pc = p.porcelain ?? null;
+  const publishWord = pc ? (p.publishing ? "Publishing…" : "Publish") : p.publishing ? "Posting…" : p.publishLabel;
+  const fileInput = mediaOn && (
+    <input
+      ref={p.fileRef}
+      type="file"
+      accept={p.mediaAccept}
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={(e) => (pc ? pc.fromLibrary(e.target.files?.[0]) : p.pick(e.target.files?.[0]))}
+      data-testid="media-input"
+    />
+  );
+  const textField = (
+    <div data-composer-section="text">
+      <label htmlFor={textId} className="sr-only">
+        {p.hasMedia ? "Caption" : p.label}
+      </label>
+      <textarea
+        id={textId}
+        ref={textRef}
+        value={p.text}
+        onChange={(e) => {
+          p.setText(e.target.value);
+          setCaret(e.target.selectionStart ?? null);
+        }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? null)}
+        readOnly={p.publishing}
+        rows={pc && p.hasMedia ? 2 : 3}
+        placeholder={p.hasMedia ? (pc ? "Add a caption (optional)" : "Write a caption") : p.placeholder}
+        className={clsx(
+          "block w-full resize-none overflow-hidden bg-transparent px-1 py-1 leading-relaxed text-ink-900 outline-none placeholder:text-ink-400",
+          pc && p.hasMedia ? "min-h-16 rounded-2xl border border-ink-200 bg-card px-3 py-2 text-body" : "min-h-24 text-subhead",
+        )}
+        data-testid="composer-text"
+      />
+      {typing !== null && <MentionSuggestions query={typing} onChoose={choose} />}
+      {(near || p.over) && (
+        <p className="text-right">
+          <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
+            {p.length}/{LIMITS.post}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+  const topicSection = p.topicPicker && (p.topicChosen || topicOpen) && (
+    <div data-composer-section="topic">
+      {p.topicChosen && (
+        <button
+          type="button"
+          onClick={() => setTopicOpen((o) => !o)}
+          aria-expanded={topicOpen}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-meta font-semibold text-brand-700"
+          data-testid="composer-topic-chip"
+        >
+          <Tag className="size-4" aria-hidden="true" />
+          {p.topicLabel ?? "Topics added"}
+        </button>
+      )}
+      {topicOpen && (
+        <div className={clsx("space-y-2", p.topicChosen && "mt-3")} data-testid="composer-topic-panel">
+          {p.topicPicker}
+        </div>
+      )}
+    </div>
+  );
+  const backupNote = p.hasMedia && (
+    <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
+      Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
+    </p>
+  );
+  // SP-PRODUCT-007F: with a photo or video (or one being got ready), Create is its full-screen preview.
+  if (pc && (p.hasMedia || p.reading))
+    return (
+      <ReviewLayer
+        p={p}
+        pc={pc}
+        publishWord={publishWord}
+        textField={textField}
+        topicSection={topicSection}
+        backupNote={backupNote}
+        fileInput={fileInput}
+        inset={inset}
+        topicOpen={topicOpen}
+        toggleTopic={() => setTopicOpen((o) => !o)}
+        mention={mention}
+        focusText={() => requestAnimationFrame(() => textRef.current?.focus())}
+      />
+    );
+  const modes = pc && (
+    <CreateModes
+      pc={pc}
+      library={mediaOn}
+      busy={p.busy}
+      onText={() => textRef.current?.focus()}
+      onLibrary={p.openLibrary}
+    />
+  );
   return (
-    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple">
+    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined}>
       <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
-        <LeaveComposer dirty={p.dirty && !p.publishing} className="flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700">
-          Cancel
+        <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel={pc ? "Close" : undefined} className={pc ? "grid size-11 place-items-center rounded-full text-ink-800" : "flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700"}>
+          {pc ? <X className="size-6" aria-hidden="true" /> : "Cancel"}
         </LeaveComposer>
-        <h1 className="font-display text-subhead font-extrabold text-ink-900">{p.title}</h1>
+        {pc ? (
+          <div className="mr-auto min-w-0 leading-tight">
+            <h1 className="font-display text-title font-extrabold text-ink-900">Create</h1>
+            <p className="text-caption text-ink-600">Start a new post</p>
+          </div>
+        ) : (
+          <h1 className="font-display text-subhead font-extrabold text-ink-900">{p.title}</h1>
+        )}
         {/* Founder decision (Dec 17): Post sits at the top right, always in reach without scrolling to the tools. */}
         <button
           type="submit"
@@ -1155,96 +1313,34 @@ function SimpleComposer(p: {
           className={clsx(buttonClass("primary", "sm"), "h-10 min-w-[68px] rounded-full px-4")}
           data-testid="composer-publish"
         >
-          {p.publishing ? "Posting…" : p.publishLabel}
+          {publishWord}
         </button>
       </div>
       {/* Publishing shows right under Post, where the member just tapped (founder report, Dec 17: below the photo it was off screen). */}
       {p.status}
+      {modes}
       <div className="flex items-center gap-2.5" data-composer-section="identity">
         <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
         <p className="min-w-0 truncate text-body font-semibold text-ink-900">{p.profile.displayName}</p>
       </div>
       {p.media}
       {p.reading && <Spinner label="Getting your photo ready…" />}
-      <div data-composer-section="text">
-        <label htmlFor={textId} className="sr-only">
-          {p.hasMedia ? "Caption" : p.label}
-        </label>
-        <textarea
-          id={textId}
-          ref={textRef}
-          value={p.text}
-          onChange={(e) => {
-            p.setText(e.target.value);
-            setCaret(e.target.selectionStart ?? null);
-          }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? null)}
-          readOnly={p.publishing}
-          rows={3}
-          placeholder={p.hasMedia ? "Write a caption" : p.placeholder}
-          className="block min-h-24 w-full resize-none overflow-hidden bg-transparent px-1 py-1 text-subhead leading-relaxed text-ink-900 outline-none placeholder:text-ink-400"
-          data-testid="composer-text"
-        />
-        {typing !== null && <MentionSuggestions query={typing} onChoose={choose} />}
-        {(near || p.over) && (
-          <p className="text-right">
-            <span className={clsx("text-meta tabular-nums", p.over ? "font-semibold text-danger" : "text-ink-500")} aria-live="polite" data-testid="composer-count">
-              {p.length}/{LIMITS.post}
-            </span>
-          </p>
-        )}
-      </div>
+      {textField}
       {/* The chosen topic shows as a small chip beneath the text (a tap changes it); Topic in the row opens the picker. */}
-      {p.topicPicker && (p.topicChosen || topicOpen) && (
-        <div data-composer-section="topic">
-          {p.topicChosen && (
-            <button
-              type="button"
-              onClick={() => setTopicOpen((o) => !o)}
-              aria-expanded={topicOpen}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-meta font-semibold text-brand-700"
-              data-testid="composer-topic-chip"
-            >
-              <Tag className="size-4" aria-hidden="true" />
-              {p.topicLabel ?? "Topics added"}
-            </button>
-          )}
-          {topicOpen && (
-            <div className={clsx("space-y-2", p.topicChosen && "mt-3")} data-testid="composer-topic-panel">
-              {p.topicPicker}
-            </div>
-          )}
-        </div>
-      )}
+      {topicSection}
       {p.styling && styleOpen && (
         <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
       )}
-      {p.hasMedia && (
-        <p className="text-meta leading-snug text-ink-500" data-testid="media-backup-note">
-          Keep your original. During the pilot, Splitpost does not keep a separate backup of photos and videos.
-        </p>
-      )}
-      {mediaOn && (
-        <>
-          <input
-            ref={p.fileRef}
-            type="file"
-            accept={p.mediaAccept}
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(e) => p.pick(e.target.files?.[0])}
-            data-testid="media-input"
-          />
-        </>
-      )}
+      {backupNote}
+      {fileInput}
       {/* One row of round tools, kept above the keyboard (or above the app's bar when there is no keyboard). */}
       <div
         className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 border-t border-hairline bg-card px-2 sm:-mx-5 desk:bottom-0"
         style={inset > 0 ? { bottom: inset } : undefined}
         data-testid="composer-toolbar"
       >
-        <ul className="flex justify-around gap-1 py-2" data-testid="composer-actions">
+        <div className="flex items-center gap-1">
+        <ul className="flex flex-1 justify-around gap-1 py-2" data-testid="composer-actions">
           {actions.map((a) => (
             <li key={a.id}>
               <button
@@ -1267,8 +1363,294 @@ function SimpleComposer(p: {
             </li>
           ))}
         </ul>
+        {/* SP-PRODUCT-007F: with the keyboard up, Publish is here too, so it is in reach without scrolling back up. */}
+        {pc && inset > 0 && (
+          <button
+            type="submit"
+            disabled={p.cannotPost}
+            className={clsx(buttonClass("primary", "sm"), "h-10 shrink-0 rounded-full px-4")}
+            data-testid="composer-publish-keyboard"
+          >
+            {publishWord}
+          </button>
+        )}
+        </div>
+      </div>
+      {pc?.capture && (
+        <FullScreenCamera
+          photos={pc.photoCamera}
+          videos={pc.videoCamera}
+          startKind={pc.capture}
+          facing="environment"
+          request={pc.request}
+          name="post"
+          onFile={(file) => pc.captured(file)}
+          onClose={pc.closeCapture}
+          onLibrary={
+            mediaOn
+              ? () => {
+                  // The member's own tap: the camera closes first, then the picker opens (never on its own).
+                  flushSync(() => pc.closeCapture());
+                  p.openLibrary();
+                }
+              : undefined
+          }
+          onText={() => {
+            pc.closeCapture();
+            requestAnimationFrame(() => textRef.current?.focus());
+          }}
+        />
+      )}
+    </form>
+  );
+}
+
+/** SP-PRODUCT-007F: what Porcelain Create adds to the simplified composer (PhotoComposer holds the state). */
+type PorcelainCreate = {
+  /** The full-screen camera, open in this mode; null when it is closed. */
+  capture: CameraKind | null;
+  /** Whether the camera offers photos and videos (live_camera on, and photos or video posts open). */
+  photoCamera: boolean;
+  videoCamera: boolean;
+  request?: Promise<MediaStream>;
+  /** Opens the camera from the member's tap (the permission is asked inside it). */
+  openCapture: (k: CameraKind) => void;
+  closeCapture: () => void;
+  /** The camera's photo or recording: straight to pick(), then the preview. */
+  captured: (file: File) => void;
+  /** A file the member chose from the library: the same pick(). */
+  fromLibrary: (file: File | undefined) => void;
+  source: "camera" | "library";
+  mediaKind: "photo" | "video" | null;
+  /** Removes the photo or video (the caption stays). */
+  discard: () => void;
+};
+
+/**
+ * SP-PRODUCT-007F: Create's choices, each one tap: Photo and Video open the full-screen camera (only while live_camera
+ * is on and that kind is open), Text is the composer itself, and Choose from library opens the device's own picker.
+ */
+function CreateModes({ pc, library, busy, onText, onLibrary }: { pc: PorcelainCreate; library: boolean; busy: boolean; onText: () => void; onLibrary: () => void }) {
+  const tile = "flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl text-meta font-semibold transition-colors disabled:opacity-50";
+  const items = [
+    ...(pc.photoCamera ? [{ id: "photo", label: "Photo", name: "Photo: take a photo", Icon: Camera, onClick: () => pc.openCapture("photo") }] : []),
+    ...(pc.videoCamera ? [{ id: "video", label: "Video", name: "Video: record a video", Icon: Video, onClick: () => pc.openCapture("video") }] : []),
+    { id: "text", label: "Text", name: "Text: write a text post", Icon: PenLine, onClick: onText },
+  ];
+  return (
+    <div className="grid gap-2" data-testid="create-modes">
+      <div role="group" aria-label="What to make" className={clsx("grid gap-2", items.length === 3 ? "grid-cols-3" : items.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
+        {items.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={m.onClick}
+            disabled={busy && m.id !== "text"}
+            aria-label={m.name}
+            aria-pressed={m.id === "text" ? true : undefined}
+            className={clsx(tile, m.id === "text" ? "bg-brand-600 text-paper" : "bg-brand-50 text-brand-700")}
+            data-testid={`create-mode-${m.id}`}
+          >
+            <m.Icon className="size-6" aria-hidden="true" />
+            <span>{m.label}</span>
+          </button>
+        ))}
+      </div>
+      {library && (
+        <button
+          type="button"
+          onClick={onLibrary}
+          disabled={busy}
+          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-brand-200 text-body font-semibold text-brand-700 disabled:opacity-50"
+          data-testid="create-library"
+        >
+          <Images className="size-5" aria-hidden="true" /> Choose from library
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The recording or chosen video, playable in the preview before it is published. */
+function ReviewVideo({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (typeof URL.createObjectURL !== "function") return;
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  if (!url) return null;
+  return (
+    <video
+      src={url}
+      controls
+      playsInline
+      preload="metadata"
+      aria-label="Your video, ready to check before you publish"
+      className="block max-h-[min(44dvh,420px)] w-full rounded-2xl bg-surface-media object-contain"
+      data-testid="review-video"
+    />
+  );
+}
+
+/**
+ * SP-PRODUCT-007F: Create's preview, full screen with the header and navigation hidden: Close, the photo or video, an
+ * optional caption (and the topic, if wanted), then Retake (or Change for a chosen file) and Publish in a bar that
+ * stays above the keyboard. It is the same form: Publish is PhotoComposer's submit, with every check and status.
+ */
+function ReviewLayer({
+  p,
+  pc,
+  publishWord,
+  textField,
+  topicSection,
+  backupNote,
+  fileInput,
+  inset,
+  topicOpen,
+  toggleTopic,
+  mention,
+  focusText,
+}: {
+  p: Parameters<typeof SimpleComposer>[0];
+  pc: PorcelainCreate;
+  publishWord: string;
+  textField: ReactNode;
+  topicSection: ReactNode;
+  backupNote: ReactNode;
+  fileInput: ReactNode;
+  inset: number;
+  topicOpen: boolean;
+  toggleTopic: () => void;
+  mention: () => void;
+  focusText: () => void;
+}) {
+  const layer = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const navigate = useNavigate();
+  const video = pc.mediaKind === "video";
+  // Close: while it publishes, Create is left (the publish carries on in the members area); otherwise the photo or
+  // video goes and Create is back, with the caption kept.
+  function close() {
+    if (p.publishing) {
+      navigate("/app");
+      return;
+    }
+    if (p.reading) return;
+    pc.discard();
+    focusText();
+  }
+  const keys = useFullScreenLayer(layer, { onEscape: close });
+  // As the keyboard comes up, the caption being written stays in view above it (the bar with Publish is pinned there).
+  useEffect(() => {
+    const a = typeof document !== "undefined" ? document.activeElement : null;
+    if (inset > 0 && a instanceof HTMLTextAreaElement && layer.current?.contains(a)) a.scrollIntoView?.({ block: "nearest" });
+  }, [inset]);
+  const camera = pc.source === "camera" && (video ? pc.videoCamera : pc.photoCamera);
+  function again() {
+    if (camera) {
+      pc.discard();
+      pc.openCapture(video ? "video" : "photo");
+    } else p.openLibrary();
+  }
+  return createPortal(
+    <div
+      ref={layer}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      {...keys}
+      className="fixed inset-x-0 top-0 z-[60] flex flex-col bg-surface-page text-text-primary outline-none"
+      style={{ bottom: inset, height: inset > 0 ? undefined : "100dvh" }}
+      data-testid="review-layer"
+    >
+    <form
+      onSubmit={p.submit}
+      noValidate
+      aria-busy={p.publishing || undefined}
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="post-composer"
+      data-variant="simple"
+      data-layout="review"
+    >
+      <div className="flex items-center gap-2 border-b border-hairline px-3 pb-2 pt-[max(10px,env(safe-area-inset-top))] tab:px-[max(12px,calc(50%-320px))]" data-testid="composer-bar">
+        <button
+          type="button"
+          onClick={close}
+          disabled={p.reading}
+          className="grid size-11 shrink-0 place-items-center rounded-full text-ink-800 disabled:opacity-50"
+          aria-label={p.publishing ? "Close, your post keeps publishing" : video ? "Remove video" : "Remove photo"}
+          data-testid="review-close"
+        >
+          <X className="size-6" aria-hidden="true" />
+        </button>
+        <div className="min-w-0 leading-tight">
+          <h1 id={titleId} className="font-display text-title font-extrabold text-ink-900">
+            Review
+          </h1>
+          <p className="text-caption text-ink-600">Add a caption and publish</p>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 tab:px-[max(16px,calc(50%-320px))]" data-testid="review-body">
+        {p.media}
+        {p.reading && <Spinner label="Getting your photo ready…" />}
+        {textField}
+        {topicSection}
+        {backupNote}
+        {fileInput}
+      </div>
+      <div className="grid gap-2 border-t border-hairline bg-card px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] tab:px-[max(12px,calc(50%-320px))]" data-testid="composer-toolbar">
+        {p.status}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={again}
+            disabled={p.busy}
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-body font-semibold text-ink-800 disabled:opacity-50"
+            data-testid="review-retake"
+          >
+            {camera ? <RotateCcw className="size-5" aria-hidden="true" /> : <Images className="size-5" aria-hidden="true" />}
+            {camera ? "Retake" : "Change"}
+          </button>
+          {p.topicPicker && (
+            <button
+              type="button"
+              onClick={toggleTopic}
+              disabled={p.publishing}
+              aria-pressed={topicOpen}
+              aria-label={p.topicChosen ? "Topic: change your topic" : "Topic: add a topic"}
+              className={clsx("grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-50", topicOpen ? "bg-brand-600 text-paper" : "bg-brand-50 text-brand-700")}
+              data-testid="composer-topic"
+            >
+              <Hash className="size-5" aria-hidden="true" />
+            </button>
+          )}
+          {p.mentionsOn && (
+            <button
+              type="button"
+              onClick={mention}
+              disabled={p.publishing}
+              aria-label="Mention someone"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700 disabled:opacity-50"
+              data-testid="composer-mention"
+            >
+              <AtSign className="size-5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={p.cannotPost}
+            className={clsx(buttonClass("primary", "sm"), "ml-auto h-11 min-w-[96px] shrink-0 rounded-full px-5")}
+            data-testid="composer-publish"
+          >
+            {publishWord}
+          </button>
+        </div>
       </div>
     </form>
+    </div>,
+    document.body,
   );
 }
 

@@ -241,7 +241,9 @@ const noneOf = async (page, testIds) => {
 // 004B's reaction surfaces (the React to this sheet, the recorder, the stronger take screen, sequencing, capture).
 const B_REACTION_UI = ['reaction-choice-record', 'reaction-choice-upload', 'reaction-choice-write', 'reaction-flow', 'reaction-recorder', 'reaction-camera', 'live-camera', 'take-capture', 'take-yours-heading', 'take-original-hero', 'take-kind']
 // composer_v2 and creator styling (the simplified composer's bar and its Aa panel).
-const B_COMPOSER_UI = ['composer-toolbar', 'composer-actions', 'composer-publish', 'composer-text', 'composer-topic-chip', 'composer-style-panel', 'live-camera']
+// SP-PRODUCT-007F (Porcelain Create) lives in the simplified composer too: its Photo / Video / Text choices, the full-screen
+// camera and preview, and Publish above the keyboard never show while composer_v2 and live_camera are off.
+const B_COMPOSER_UI = ['composer-toolbar', 'composer-actions', 'composer-publish', 'composer-text', 'composer-topic-chip', 'composer-style-panel', 'live-camera', 'create-modes', 'create-library', 'review-layer', 'composer-publish-keyboard', 'capture-problem-actions']
 
 // The reaction screen as 004A has it: the existing composer, the original credited, Share reaction, nothing of 004B.
 async function reactionScreen(page, creatorName, label) {
