@@ -749,8 +749,9 @@ describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits'
     const { api } = makeApi({ ...V2, activityCentre: true, activityCentreAvailable: true }, { activitySummary: async () => ({ fresh: 2, unreadReplies: 0 }) } as never)
     renderAt('/app', api)
     const header = await screen.findByTestId('member-header')
-    const end = within(header).getByTestId('header-actions')
-    await within(end).findByTestId('header-activity')
+    // The Porcelain header replaces the ux13 one once the switches are read: wait for it (and its bell) first.
+    await waitFor(() => expect(header.querySelector('[data-testid="header-actions"][data-design="signature"] [data-testid="header-activity"]')).not.toBeNull())
+    const end = header.querySelector<HTMLElement>('[data-testid="header-actions"][data-design="signature"]')!
     expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-activity', 'header-insights', 'header-settings'])
     expect(within(end).getByTestId('header-activity').getAttribute('href')).toBe('/app/activity')
     expect(within(end).getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
