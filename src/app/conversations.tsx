@@ -201,7 +201,10 @@ export function ConversationSection({
   useEffect(() => {
     if (!c || !c.enabled || marked.current || !api.markConversationRead) return
     marked.current = true
-    void api.markConversationRead(post.id).catch(() => undefined)
+    void api
+      .markConversationRead(post.id)
+      .then(() => window.dispatchEvent(new Event('splitpost:conversation-read')))
+      .catch(() => undefined)
   }, [api, c, post.id])
   // A comment link: once the conversation is on screen, bring that comment into view.
   useEffect(() => {

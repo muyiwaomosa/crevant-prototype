@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
-import type { AppApi, EarningRules, Features, MembershipInterestReport, SupportChoice } from './api'
+import type { AppApi, EarningRules, Features, MembershipInterestReport } from './api'
 import { AppApiProvider } from './AppApiContext'
-import { RepostMuteButton, SupportButton } from './relationships'
+import { RepostMuteButton } from './relationships'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { MembershipInterestPanel } from './control'
 import { HowToEarn } from './earningRules'
 
@@ -27,85 +29,27 @@ function show(over: Partial<AppApi>, node: ReactNode) {
   )
 }
 
-const creator = { id: 'c1', displayName: 'Nadia Okafor' }
+describe('Package A: membership interest, removed from the member experience (SP-PRODUCT-007, founder Dec 23)', () => {
+  // The founder removed the paid Support option ("how much would you be willing to pay?", Support Intent) from every
+  // member screen. Support is the nonfinancial Support sheet. The founder's Control Center keeps its counts
+  // (control.tsx, below); the Staging-only prototype is compiled out of Production (supportPrototype.tsx).
+  const dir = join(__dirname)
+  const memberFiles = readdirSync(dir).filter((n) => /\.tsx?$/.test(n) && !/\.test\.|\.fixture\./.test(n) && !['api.ts', 'control.tsx', 'supportPrototype.tsx'].includes(n))
 
-function supportServer(on: boolean, initial: SupportChoice | null = null) {
-  const state = { choice: initial as SupportChoice | null }
-  const recordSupportIntent = vi.fn(async (_id: string, c: SupportChoice | 'withdrawn') => {
-    state.choice = c === 'withdrawn' ? null : c
-  })
-  const recordSupportInterestStep = vi.fn(async () => undefined)
-  const api: Partial<AppApi> = {
-    features: features({ membershipInterest: on }),
-    supportIntent: vi.fn(async () => state.choice),
-    recordSupportIntent,
-    recordSupportInterestStep,
-  }
-  return { api, state, recordSupportIntent, recordSupportInterestStep }
-}
-
-describe('Package A: membership interest', () => {
-  it('with the switch off, Support keeps today’s sheet and counts nothing', async () => {
-    const s = supportServer(false)
-    show(s.api, <SupportButton creator={creator} />)
-    fireEvent.click(await screen.findByTestId('support-button'))
-    expect(await screen.findByTestId('support-sheet')).toBeTruthy()
-    expect(screen.queryByTestId('membership-interest-sheet')).toBeNull()
-    expect(s.recordSupportInterestStep).not.toHaveBeenCalled()
-  })
-
-  it('with the switch on: $5, $10, $15, $25, another amount or not sure, then a confirmation step', async () => {
-    const s = supportServer(true)
-    show(s.api, <SupportButton creator={creator} />)
-    fireEvent.click(await screen.findByTestId('support-button'))
-    const sheet = await screen.findByTestId('membership-interest-sheet')
-    for (const v of ['usd_5', 'usd_10', 'usd_15', 'usd_25', 'custom', 'not_sure']) expect(within(sheet).getByTestId(`membership-option-${v}`)).toBeTruthy()
-    expect(within(sheet).getByTestId('membership-disclosure').textContent).toMatch(/nothing is charged/i)
-    await waitFor(() => expect(s.recordSupportInterestStep).toHaveBeenCalledWith('c1', 'opened'))
-    fireEvent.click(within(sheet).getByTestId('membership-option-usd_15').querySelector('input') ?? within(sheet).getByTestId('membership-option-usd_15'))
-    expect(s.recordSupportInterestStep).toHaveBeenCalledWith('c1', 'amount_selected')
-    // Nothing is recorded before the member confirms.
-    fireEvent.click(within(sheet).getByTestId('membership-continue'))
-    expect(s.recordSupportIntent).not.toHaveBeenCalled()
-    expect(within(sheet).getByTestId('membership-confirm').textContent).toContain('$15 a month')
-    fireEvent.click(within(sheet).getByTestId('membership-confirm-button'))
-    await waitFor(() => expect(s.recordSupportIntent).toHaveBeenCalledWith('c1', 'usd_15'))
-    await waitFor(() => expect(s.recordSupportInterestStep).toHaveBeenCalledWith('c1', 'confirmed'))
-    expect(await within(sheet).findByText(/Recorded: interested in \$15 a month/)).toBeTruthy()
-  })
-
-  it('another amount takes whole dollars from 1 to 500 only', async () => {
-    const s = supportServer(true)
-    show(s.api, <SupportButton creator={creator} />)
-    fireEvent.click(await screen.findByTestId('support-button'))
-    const sheet = await screen.findByTestId('membership-interest-sheet')
-    fireEvent.click(within(sheet).getByTestId('membership-option-custom').querySelector('input') ?? within(sheet).getByTestId('membership-option-custom'))
-    const input = within(sheet).getByTestId('membership-custom-amount') as HTMLInputElement
-    const cont = within(sheet).getByTestId('membership-continue') as HTMLButtonElement
-    for (const bad of ['0', '501', '012', 'abc', '']) {
-      fireEvent.change(input, { target: { value: bad } })
-      expect(cont.disabled).toBe(true)
+  it('no member screen asks what a member would pay, offers amounts a month, or records a support intention', () => {
+    expect(memberFiles.length).toBeGreaterThan(50)
+    for (const n of memberFiles) {
+      const src = readFileSync(join(dir, n), 'utf8')
+      expect(src, n).not.toMatch(/willing to pay|Would you join|Record my support intent|Withdraw my (support intent|interest)|membership-interest-sheet|data-testid="support-sheet"|data-testid="support-button"/)
+      // The data layer keeps its reads and writes for the founder's records; no member screen calls them.
+      expect(src, n).not.toMatch(/\.(supportIntent|recordSupportIntent|recordSupportInterestStep)\(/)
     }
-    // Only digits are kept, at most three.
-    fireEvent.change(input, { target: { value: '7.5' } })
-    expect(input.value).toBe('75')
-    fireEvent.change(input, { target: { value: '12345' } })
-    expect(input.value).toBe('123')
-    fireEvent.change(input, { target: { value: '40' } })
-    expect(cont.disabled).toBe(false)
-    fireEvent.click(cont)
-    fireEvent.click(within(sheet).getByTestId('membership-confirm-button'))
-    await waitFor(() => expect(s.recordSupportIntent).toHaveBeenCalledWith('c1', 'usd_40'))
   })
 
-  it('closing without confirming is counted as cancelled', async () => {
-    const s = supportServer(true)
-    show(s.api, <SupportButton creator={creator} />)
-    fireEvent.click(await screen.findByTestId('support-button'))
-    const sheet = await screen.findByTestId('membership-interest-sheet')
-    fireEvent.click(within(sheet).getByRole('button', { name: /not now/i }))
-    expect(s.recordSupportInterestStep).toHaveBeenCalledWith('c1', 'cancelled')
-    expect(s.recordSupportIntent).not.toHaveBeenCalled()
+  it('the paid option is gone from the data-free Support sheet too: it names no amount, plan or payment', () => {
+    const sheet = readFileSync(join(dir, 'supportCreator.tsx'), 'utf8')
+    const shown = sheet.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+    expect(shown).not.toMatch(/\$\d|a month|per month|membership|pay|price|subscri|donat|coming later/i)
   })
 })
 

@@ -212,6 +212,10 @@ async function openHome(page) {
   await page.evaluate(() => window.scrollTo(0, 0))
 }
 // ---------------------------------------------------------------------------
+// SP-PRODUCT-007H: with design_v2 on (the Signature/Porcelain header, no separate Conversations icon) the one bell also
+// counts unread conversations, which reading them clears; opening Activity clears only the notifications. Read from the
+// app's own switches in ready().
+let mergedBell = false
 // Ready: what the app itself reads, once signed in. The four member switches of Packages C to F on.
 async function ready(page) {
   await page.goto('about:blank')
@@ -221,6 +225,7 @@ async function ready(page) {
   await page.goto(appUrl('/app/split'))
   const f = await features
   const off = f ? BF_SWITCHES.filter((k) => f[k] !== true) : BF_SWITCHES
+  mergedBell = !!f && f.design_v2 === true
   const problems = []
   if (!f) problems.push('the app did not read its switches (app_features)')
   else if (off.length) problems.push(`switches off: ${off.join(', ')}`)
@@ -284,11 +289,19 @@ async function member(browser, vp) {
       const listed = await visible(item)
       const words = listed ? flat(await item.innerText()) : ''
       await step(page, vp, 'notifications')
+      // 007H: with the one bell (design_v2), Grace's comment also stays unread in its conversation until it is read, so
+      // the conversation is opened (marking it read) before the count must be gone; otherwise as before.
+      let read = 'not needed (separate Conversations icon)'
+      if (mergedBell && listed) {
+        await item.getByRole('link').last().click()
+        await page.waitForURL(/\/app\/post\//)
+        read = String(await visible(page.getByTestId('conversation')))
+      }
       await openHome(page)
       await sleep(1500)
       const cleared = !(await page.getByTestId('activity-badge').first().isVisible().catch(() => false))
       await step(page, vp, 'bell-cleared')
-      notes.push(`bell count "${count}"; Grace's comment listed ${listed} ("${words.slice(0, 90)}"); after opening, the count is gone ${cleared}`)
+      notes.push(`bell count "${count}"; Grace's comment listed ${listed} ("${words.slice(0, 90)}"); one bell ${mergedBell}, its conversation read ${read}; after opening, the count is gone ${cleared}`)
       return counted && Number(count.replace(/\D/g, '')) >= 1 && listed && cleared
     })
 

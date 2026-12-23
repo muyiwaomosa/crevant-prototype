@@ -66,6 +66,29 @@ export function unreadTotal(summary: ActivitySummary | null | undefined): number
   return Math.max(0, summary.fresh) + Math.max(0, summary.unreadReplies)
 }
 
+/**
+ * SP-PRODUCT-007H (Porcelain): where the header has the bell alone (design_v2: no separate Conversations icon), Activity
+ * is the one destination for conversations too, so the bell also counts the conversations still unread, each thing once:
+ *   - with the server's conversations_beyond (the v2 summary): the notifications since Activity was opened, plus every
+ *     unread comment in followed conversations that no notification since then lists. Exact; nothing counted twice.
+ *   - without it (member Production and Staging before that migration): the larger of today's bell (unreadTotal) and the
+ *     conversations' unread count. Both are parts of the same set, so the larger never counts anything twice; it can only
+ *     be lower than the exact count, never higher.
+ *   - a server without conversations_unread: exactly today's bell.
+ * Where the separate Conversations icon is still in the header (MessagesLink), the bell stays unreadTotal.
+ */
+export function bellTotal(summary: ActivitySummary | null | undefined, merged: boolean): number {
+  if (!summary) return 0
+  const base = unreadTotal(summary)
+  if (!merged) return base
+  if (typeof summary.conversationsBeyond === 'number') return Math.max(0, summary.fresh) + Math.max(0, summary.conversationsBeyond)
+  if (typeof summary.conversationsUnread === 'number') return Math.max(base, summary.conversationsUnread)
+  return base
+}
+
+/** Fired when a conversation was marked read, so the bell reads its count again at once (conversations.tsx). */
+export const CONVERSATION_READ_EVENT = 'splitpost:conversation-read'
+
 /** With the feed on, conversations are reached as Activity's Conversations filter (the old /app/messages still works). */
 export function useMessagesOn(): boolean {
   const feed = useActivityFeedOn()
@@ -77,6 +100,8 @@ export function useMessagesOn(): boolean {
 export function ActivityBell({ className }: { className?: (a: { isActive: boolean }) => string }) {
   const api = useAppApi()
   const on = useActivityCentreOn()
+  // SP-PRODUCT-007H: the Signature/Porcelain header (design_v2) has no separate Conversations icon.
+  const merged = useDesignV2On()
   const [summary, setSummary] = useState<ActivitySummary | null>(null)
   useEffect(() => {
     listeners.add(setSummary)
@@ -94,9 +119,15 @@ export function ActivityBell({ className }: { className?: (a: { isActive: boolea
   useEffect(() => {
     void read()
   }, [read])
+  useEffect(() => {
+    if (!merged) return
+    const again = () => void read()
+    window.addEventListener(CONVERSATION_READ_EVENT, again)
+    return () => window.removeEventListener(CONVERSATION_READ_EVENT, again)
+  }, [merged, read])
   useBackgroundRefresh(read)
   if (!on) return null
-  const total = unreadTotal(summary)
+  const total = bellTotal(summary, merged)
   const label = total > 0 ? `Activity, ${countLabel(total)} new` : 'Activity'
   return (
     <NavLink to="/app/activity" aria-label={label} title="Activity" data-testid="header-activity" className={className}>

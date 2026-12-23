@@ -434,6 +434,49 @@ if (SP === 'signature') {
     activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
   })
 }
+// SP-PRODUCT-007 (?sp=porcelain): Porcelain Discover (Posts, Topics, Creators tabs) and the one profile layout, with
+// design_v2, ux13_discover and profile_reactions on. Sample people, topics and posts only.
+if (SP === 'porcelain') {
+  const features = known.features
+  const people = [PRIYA, LENA, MARCUS, JORDAN, NOOR, THEO]
+  const bios: Record<string, string> = {
+    [PRIYA.id]: 'Street photographer in Toronto. Hidden coastlines and the stories behind each shot.',
+    [LENA.id]: 'Bakes bread at dawn, writes about it by noon.',
+    [MARCUS.id]: 'Choir director. Rehearsal notes and Sunday recordings.',
+    [NOOR.id]: 'Long-distance runner and trail mapper.',
+  }
+  const card = (p: typeof PRIYA, i: number) => ({
+    ...p,
+    statement: bios[p.id] ?? null,
+    statementSource: bios[p.id] ? ('bio' as const) : null,
+    postingTopics: [[{ id: 'top.photo', label: 'Photography', legacySlug: null }], [{ id: 'top.bread', label: 'Baking', legacySlug: null }], [], [{ id: 'top.run', label: 'Running', legacySlug: null }]][i % 4],
+    reason: 'new_to_explore' as const,
+    followedByMe: i === 1,
+    inMyClique: false,
+    isNewCreator: i % 3 === 2,
+  })
+  const interest = (id: string, label: string, n: number) => ({ id, label, sensitivity: 'standard' as const, synonyms: [], description: null, legacySlug: null, topics: Array.from({ length: n }, (_, k) => ({ id: `${id}.${k}`, label: `${label} ${k + 1}`, sensitivity: 'standard' as const, synonyms: [] })) })
+  const q = new URLSearchParams(window.location.search)
+  Object.assign(known, {
+    features: async () => ({ ...(await features!()), designV2: true, ux13Discover: true, profileReactions: true, profileReposts: true, activityCentre: true, activityCentreAvailable: true }),
+    activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
+    memberPostsOfKind: async (mid: string, kind: string, before?: unknown) =>
+      before ? [] : kind === 'reactions' ? [] : mid === ME.id ? myPosts : feedPosts.filter((p) => p.author.id === mid),
+    memberPostCounts: async () => ({ originals: 284, reactions: 12, reposts: 3 }),
+    memberDetails: async (mid: string) => ({ identity: null, bio: mid === ME.id ? 'Lagos-born, London-based food writer. Weeknight recipes, market finds and the occasional supper club.' : (bios[mid] ?? null), followReason: null, topics: [] }),
+    memberWebsite: async (mid: string) => (q.get('nolink') ? null : mid === ME.id ? 'https://example.com/ada' : 'https://example.com/priya'),
+    savedPosts: async () => feedPosts.slice(0, 4),
+    ux13Topics: {
+      topicCatalog: async () => ({ available: true, interests: [interest('int.food', 'Food & cooking', 6), interest('int.sports', 'Sports', 9), interest('int.music', 'Music', 7), interest('int.travel', 'Travel', 4), interest('int.books', 'Books & writing', 5), interest('int.faith', 'Faith', 3)] }),
+      myInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+      setMyInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+      topicPosts: async () => [],
+      popularPosts: async () => feedPosts.slice(0, 12),
+      searchAll: async () => ({ creators: people.slice(0, 3).map((p) => ({ ...p, followedByMe: false, inMyClique: false })), topics: [], posts: feedPosts.slice(0, 4) }),
+      discoverCreators: async () => people.map(card),
+    },
+  })
+}
 const api = new Proxy(known, {
   get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null),
 }) as AppApi

@@ -95,6 +95,26 @@ describe('Package D: a conversation on the post page', () => {
     expect(screen.queryByTestId('comment-hide')).toBeNull()
   })
 
+  it('SP-PRODUCT-007H: once the conversation is marked read, the bell is told to read its count again', async () => {
+    const heard = vi.fn()
+    window.addEventListener('splitpost:conversation-read', heard)
+    try {
+      const api = { features: on, conversation: vi.fn(async () => conv()), markConversationRead: vi.fn(async () => undefined) }
+      show(api, <ConversationSection post={post()} onChanged={async () => undefined} />)
+      await waitFor(() => expect(heard).toHaveBeenCalledTimes(1))
+      // A failed mark tells nobody.
+      cleanup()
+      heard.mockClear()
+      const failing = { features: on, conversation: vi.fn(async () => conv()), markConversationRead: vi.fn(async () => Promise.reject(new Error('offline'))) }
+      show(failing, <ConversationSection post={post()} onChanged={async () => undefined} />)
+      await waitFor(() => expect(failing.markConversationRead).toHaveBeenCalled())
+      await new Promise((r) => setTimeout(r, 20))
+      expect(heard).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('splitpost:conversation-read', heard)
+    }
+  })
+
   it('follows and mutes, and replies to a comment directly', async () => {
     let state = conv({ unread: 0 })
     const api = {

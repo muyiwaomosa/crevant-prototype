@@ -14,9 +14,16 @@ import {
   journeyGoal,
   journeyLevels,
   nextActions,
+  pointsDay,
+  pointsDayZone,
   sideLabels,
+  snapshotNextAction,
   sourceLabel,
+  todayByCliqueMember,
+  zoneCity,
   type ActionInputs,
+  type DayEntry,
+  type JourneyGoal,
 } from './splitJourneyModel'
 
 const RULES: EarningRules = {
@@ -272,5 +279,84 @@ describe('005I revised: points by source labels', () => {
     expect(sideLabels({ livePoints: false, inForce: true })).toEqual(SIDE_LABELS)
     expect(sideLabels()).toEqual(SIDE_LABELS)
     expect(Object.keys(REVISED_SOURCE_LABELS)).toEqual(['supporter', 'creator', 'reaction_author_share', 'reaction_original_share'])
+  })
+})
+
+describe('SP-PRODUCT-007G: the My Split snapshot', () => {
+  const level = (remaining: number): JourneyGoal => ({ kind: 'level', value: 1240, target: 1240 + remaining, remaining, pct: 80, name: 'Influencer' })
+  const base = { engine: 'today' as const, paused: false, goal: level(10), basePoints: 4, bonusInForce: false, cliqueSize: 3 }
+
+  it('pointsDayZone: the engine’s own zone from the server, a valid one only, else none (never guessed)', () => {
+    expect(pointsDayZone({ loyaltyEngine: true, loyaltyZone: 'America/Toronto', rulesZone: 'Europe/London' })).toBe('America/Toronto')
+    expect(pointsDayZone({ loyaltyEngine: false, loyaltyZone: 'America/Toronto', rulesZone: 'Europe/London' })).toBe('Europe/London')
+    expect(pointsDayZone({ loyaltyEngine: true, loyaltyZone: 'Not/AZone', rulesZone: 'America/Vancouver' })).toBe('America/Vancouver')
+    expect(pointsDayZone({ loyaltyEngine: false, loyaltyZone: null, rulesZone: null })).toBeNull()
+    expect(pointsDayZone({ loyaltyEngine: true, loyaltyZone: '', rulesZone: undefined })).toBeNull()
+  })
+
+  it('pointsDay: the calendar day in the points day’s zone, not the device’s', () => {
+    expect(pointsDay('2026-12-18T04:30:00Z', 'America/Toronto')).toBe('2026-12-17')
+    expect(pointsDay('2026-12-18T05:30:00Z', 'America/Toronto')).toBe('2026-12-18')
+    expect(zoneCity('America/Port_of_Spain')).toBe('Port of Spain')
+  })
+
+  it('snapshotNextAction: "N more qualified views" only under today’s fixed engine, with the server’s base and no bonus', () => {
+    expect(snapshotNextAction(base)).toEqual({ kind: 'views', views: 3, each: 4, total: 12 })
+    expect(snapshotNextAction({ ...base, goal: level(8) })).toEqual({ kind: 'views', views: 2, each: 4, total: 8 })
+    expect(snapshotNextAction({ ...base, goal: { kind: 'qualify', value: 480, target: 500, remaining: 20, pct: 96, qualified: false, provisional: false } })).toEqual({ kind: 'views', views: 5, each: 4, total: 20 })
+  })
+
+  it('snapshotNextAction: nothing under multipliers, the weekly progression, a bonus, an unknown base or bonus, or the earlier schedule', () => {
+    for (const engine of ['revised', 'live', 'legacy'] as const) expect(snapshotNextAction({ ...base, engine })).toBeNull()
+    expect(snapshotNextAction({ ...base, bonusInForce: true })).toBeNull()
+    expect(snapshotNextAction({ ...base, bonusInForce: null })).toBeNull()
+    expect(snapshotNextAction({ ...base, basePoints: null })).toBeNull()
+    expect(snapshotNextAction({ ...base, basePoints: 0 })).toBeNull()
+  })
+
+  it('snapshotNextAction: paused, reached, no numeric goal or an unknown goal: nothing; an empty Clique: build it first', () => {
+    expect(snapshotNextAction({ ...base, paused: true })).toBeNull()
+    expect(snapshotNextAction({ ...base, paused: true, cliqueSize: 0 })).toBeNull()
+    expect(snapshotNextAction({ ...base, goal: { kind: 'qualify', value: 500, target: 500, remaining: 0, pct: 100, qualified: true, provisional: false } })).toBeNull()
+    expect(snapshotNextAction({ ...base, goal: { kind: 'qualify-pending', value: 10 } })).toBeNull()
+    expect(snapshotNextAction({ ...base, goal: { kind: 'none', value: 10 } })).toBeNull()
+    expect(snapshotNextAction({ ...base, goal: null })).toBeNull()
+    expect(snapshotNextAction({ ...base, cliqueSize: 0 })).toEqual({ kind: 'clique' })
+    expect(snapshotNextAction({ ...base, engine: 'revised', cliqueSize: 0 })).toEqual({ kind: 'clique' })
+  })
+
+  it('todayByCliqueMember: the points day’s entries per Clique member; pending apart, rejected and others left out', () => {
+    const clique = [
+      { id: 'u1', username: 'maya', displayName: 'Maya James' },
+      { id: 'u2', username: 'jordan', displayName: 'Jordan Lee' },
+      { id: 'u3', username: 'ava', displayName: 'Ava Park' },
+    ]
+    const e = (over: Partial<DayEntry>): DayEntry => ({ at: '2026-12-18T15:00:00Z', points: 4, creatorId: 'u1', creatorUsername: 'maya', postId: 'p1', state: 'confirmed', ...over })
+    const now = new Date('2026-12-18T20:00:00Z')
+    const rows = todayByCliqueMember(
+      [
+        e({ postId: 'p1' }),
+        e({ postId: 'p2' }),
+        e({ postId: 'p2', points: 2 }), // a bonus on the same post: points, not another post
+        e({ creatorId: 'u2', creatorUsername: 'jordan', postId: 'p3' }),
+        e({ creatorId: 'u2', creatorUsername: 'jordan', postId: 'p4', state: 'pending' }),
+        e({ creatorId: 'u3', creatorUsername: 'ava', postId: 'p5', state: 'excluded' }),
+        e({ creatorId: null, creatorUsername: 'AVA', postId: 'p6', points: 4 }), // the history names creators by username only
+        e({ creatorId: 'u9', creatorUsername: 'stranger', postId: 'p7' }), // not in the Clique
+        e({ creatorId: null, creatorUsername: null, postId: null, points: 10 }), // a referral: no creator
+        e({ at: '2026-12-18T04:59:00Z', postId: 'p8' }), // 23:59 the day before in Toronto
+      ],
+      clique,
+      'America/Toronto',
+      now,
+    )
+    expect(rows.map((r) => [r.member.username, r.confirmed, r.pending, r.posts])).toEqual([
+      ['maya', 10, 0, 2],
+      ['jordan', 4, 4, 1], // a tie on confirmed points: more pending first
+      ['ava', 4, 0, 1],
+    ])
+    // A reversal cancels its award; a member with nothing left is left out.
+    expect(todayByCliqueMember([e({}), e({ points: -4, postId: 'p1' })], clique, 'America/Toronto', now)).toEqual([])
+    expect(todayByCliqueMember([], clique, 'America/Toronto', now)).toEqual([])
   })
 })
