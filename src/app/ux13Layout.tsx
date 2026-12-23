@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { MessageSquareHeart, Plus } from 'lucide-react'
 import { NavIcons } from './shell'
+import { useKeptScrollX } from './navigation'
 import type { MyQualification, Relationship } from './api'
 import { MemberAvatar } from './components'
 import { featureFor, useFeedbackAccess } from './feedback'
@@ -191,7 +192,19 @@ export function HeaderPoints() {
 /** "9+" above nine; the server caps counts at 10 (meaning more than 9). */
 const badge = (n: number) => (n > 9 ? '9+' : String(n))
 
-export type StripMember = Relationship & { unseenCount: number }
+export type StripMember = Relationship & { unseenCount: number; latestUnseenAt?: string | null }
+
+/**
+ * SP-PRODUCT-007B (Porcelain): when a strip member last posted, in epoch ms: the later of their latest post and their
+ * latest unseen post (so a post that arrived since the list was read still counts); -Infinity for no post.
+ */
+export function latestPostTime(m: Pick<StripMember, 'latestPostAt' | 'latestUnseenAt'>): number {
+  const t = (iso: string | null | undefined) => {
+    const v = iso ? Date.parse(iso) : NaN
+    return Number.isNaN(v) ? -Infinity : v
+  }
+  return Math.max(t(m.latestPostAt), t(m.latestUnseenAt))
+}
 
 /**
  * The compact Clique strip (AC-3.3-1, AC-3.3-2): Edit Clique first, then each
@@ -204,6 +217,7 @@ export type StripMember = Relationship & { unseenCount: number }
  * bold, in one horizontal scroll.
  */
 export function CliqueStrip({ clique, samples, signature = false }: { clique: StripMember[]; samples: ReadonlySet<string>; signature?: boolean }) {
+  if (signature) return <PortraitCliqueStrip clique={clique} samples={samples} />
   const cell = signature ? 'w-[68px] gap-1.5 text-meta font-bold' : 'w-[60px] gap-1 text-micro font-medium'
   return (
     <section
@@ -286,6 +300,70 @@ export function CliqueStrip({ clique, samples, signature = false }: { clique: St
             Your Clique is the few creators you never want to miss. Add them from any profile.
           </li>
         )}
+      </ul>
+    </section>
+  )
+}
+
+/** What a strip member is called to assistive technology: the full name, the sample label, and whether there is something new. */
+function stripMemberLabel(c: StripMember, samples: ReadonlySet<string>): string {
+  const count = c.unseenCount > 9 ? 'more than 9' : String(c.unseenCount)
+  return `${c.displayName}${samples.has(c.id) ? SAMPLE_LABEL_SUFFIX : ''}${c.unseenCount > 0 ? ` has ${count} new ${c.unseenCount === 1 ? 'post' : 'posts'}` : ' has nothing new'}`
+}
+
+/**
+ * SP-PRODUCT-007B (Porcelain, design_v2): the Clique as larger portraits, scrolled sideways. No heading. Each member is a
+ * rounded portrait card (88 by 120, growing with text size) filled by their picture (or their initials on a brand tint),
+ * their first name at the bottom over a quiet scrim, and a small dot while they have unseen posts. The order is the
+ * caller's (newest post first, pagesClique stripMembers). Edit Clique comes last, in an open dashed slot of the same size
+ * with a plus. The row keeps its scroll position per history entry (Back returns to it), every card is a link reachable
+ * by keyboard, and each is named in full to assistive technology.
+ */
+function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; samples: ReadonlySet<string> }) {
+  const row = useKeptScrollX<HTMLUListElement>('clique-strip')
+  const card = 'relative block h-[7.5rem] w-[5.5rem] overflow-hidden rounded-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
+  return (
+    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-3 pt-3" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain">
+      <ul ref={row} className="no-scrollbar relative flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]" data-testid="clique-strip">
+        {clique.map((c) => {
+          const fresh = c.unseenCount > 0
+          const latest = latestPostTime(c)
+          return (
+            <li key={c.id} className="shrink-0">
+              <Link
+                to={`/app/catch-up/${c.username}`}
+                data-unseen={fresh ? 'true' : 'false'}
+                data-latest={Number.isFinite(latest) ? new Date(latest).toISOString() : ''}
+                title={c.displayName}
+                className={clsx(card, 'bg-surface-tint')}
+                data-testid="clique-portrait"
+              >
+                <MemberAvatar member={c} size={96} ring="none" className="absolute! inset-0 h-full! w-full! rounded-none!" />
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-scrim to-transparent" />
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 flex items-center gap-1 px-2 pb-1.5 text-meta font-semibold leading-tight text-on-media">
+                  <span className="min-w-0 truncate">{c.displayName.split(/\s+/)[0]}</span>
+                  {fresh && <span className="ml-auto size-2 shrink-0 rounded-full bg-accent-2 ring-2 ring-on-media" data-testid="unseen-dot" />}
+                </span>
+                <span className="sr-only">{stripMemberLabel(c, samples)}</span>
+              </Link>
+            </li>
+          )
+        })}
+        {clique.length === 0 && (
+          <li className="max-w-[230px] shrink-0 self-center text-meta leading-[1.4] text-text-secondary" data-testid="clique-hint">
+            Your Clique is the few creators you never want to miss. Add them from any profile.
+          </li>
+        )}
+        <li className="shrink-0">
+          <Link
+            to="/app/clique"
+            className={clsx(card, 'flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-accent-edge px-1 text-center text-meta font-semibold leading-tight text-accent-edge hover:bg-surface-tint')}
+            data-testid="clique-edit"
+          >
+            <Plus aria-hidden="true" className="size-6" strokeWidth={2} data-testid="clique-edit-slot" />
+            <span>Edit Clique</span>
+          </Link>
+        </li>
       </ul>
     </section>
   )

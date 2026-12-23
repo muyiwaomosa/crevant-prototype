@@ -289,6 +289,10 @@ test('unit: the ledger is strict, and holds exactly the approved deployments', (
     ['member-production', 'brfdqkondnnzsguailcc', 'post-media', 'db1ef754084d7884cf45e723cb2d33b97beeac78', 6, 'db1ef754084d7884cf45e723cb2d33b97beeac78.7463ea393e813d1ca045f084a9888ba076ad541cd29cec007a7202f5272fe5ec', 48328038988],
     // SP-PRODUCT-004A/004B combined release (Dec 17): staging post-media v16 at 7f2ec9b (PR #345's merge, the protected staging tip), verify run 50053621766.
     ['staging', 'kpudeppgokpjhvaqrprn', 'post-media', '7f2ec9baf23b146ad7990586e7cc1e8593a7af71', 16, '7f2ec9baf23b146ad7990586e7cc1e8593a7af71.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311', 50053621766],
+    // SP-PRODUCT-004A/004B combined release (Dec 17): member Production post-media v9 at 1d3a1f9 (PR #358's merge), verify run 50180251688.
+    // The same source digest as staging v16. v9 is the version deploy.mjs observed and posted on the commit; the platform had counted
+    // v7 and v8 for the unchanged v6 build (served build confirmed db1ef75 on Dec 17, 456 checks), so ledger versions are never inferred.
+    ['member-production', 'brfdqkondnnzsguailcc', 'post-media', '1d3a1f9b79067eedb9c815140cf414d17b053c97', 9, '1d3a1f9b79067eedb9c815140cf414d17b053c97.044858bab9c938c300cd303326b5b521fd4626fb63704d90375e8a5756a58311', 50180251688],
   ])
   assert.ok(ledger.deployments.filter((e) => e.function === 'post-media').every((e) => ['staging', 'member-production'].includes(e.target)), 'post-media is approved on staging and member Production only')
   const c = 'c'.repeat(40)

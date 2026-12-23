@@ -325,8 +325,8 @@ guard "staging deploy: before activation, check mode skips only the post-gate ch
   "grep -q 'GATE_PENDING: \${{ steps.gate.outputs.gate_pending }}' $dw && grep -q 'if \[ \"\$GATE_PENDING\" != \"false\" \]; then' $dw && grep -q '002_\*|005_\*|007_\*) echo' $dw"
 guard "staging deploy protection: refuses apply while 20261122000000 is pending, and fails closed" \
   "grep -q '^GATE=20261122000000\$' scripts/db/staging-membership-gate.sh && grep -q 'if \[ \"\$MODE\" = apply \]; then' scripts/db/staging-membership-gate.sh && grep -q '^set -euo pipefail\$' scripts/db/staging-membership-gate.sh && grep -q 'Unknown or missing mode' scripts/db/staging-membership-gate.sh && grep -q 'default_transaction_read_only=on' scripts/db/staging-pending-migrations.sh"
-guard "no other path pushes migrations: only the staging, waitlist Production and member Production deploy workflows run db push" \
-  "[ \"\$(grep -lE 'supabase .*db push' .github/workflows/*.yml | sort | paste -sd,)\" = '.github/workflows/deploy-db-members-production.yml,.github/workflows/deploy-db-production.yml,.github/workflows/deploy-db-staging.yml' ]"
+guard "no other path pushes migrations: only the staging, waitlist Production and member Production deploy and release workflows run db push" \
+  "[ \"\$(grep -lE 'supabase .*db push' .github/workflows/*.yml | sort | paste -sd,)\" = '.github/workflows/deploy-db-members-production.yml,.github/workflows/deploy-db-production.yml,.github/workflows/deploy-db-staging.yml,.github/workflows/release-db-members-production.yml' ]"
 guard "Production never receives the pilot membership migration (not on the Production list)" \
   "! grep -q '^20261122000000' supabase/production-migrations.txt && grep -q 'production-migrations.txt' .github/workflows/deploy-db-production.yml"
 
@@ -403,9 +403,9 @@ guard "member deploy: apply-foundation pushes only the foundation set, apply ref
 guard "member activation: only the activation workflow runs the member activation SQL" \
   "[ \"\$(grep -l 'members-activate-member-access.sql' .github/workflows/*.yml | paste -sd,)\" = '.github/workflows/members-activate-member-access.yml' ]"
 guard "member workflows: never name the staging or waitlist secrets, environments or target checks" \
-  "! grep -qE 'STAGING_DATABASE_URL|(^|[^A-Z_])PRODUCTION_DATABASE_URL|WAITLIST_ADMIN_DATABASE_URL|environment: (staging|production)\$|verify-(staging|production)-target' $mw .github/workflows/members-activate-member-access.yml .github/workflows/members-photo-cleanup.yml .github/workflows/deploy-db-members-production-out-of-order.yml .github/workflows/members-sample-media-upload.yml"
+  "! grep -qE 'STAGING_DATABASE_URL|(^|[^A-Z_])PRODUCTION_DATABASE_URL|WAITLIST_ADMIN_DATABASE_URL|environment: (staging|production)\$|verify-(staging|production)-target' $mw .github/workflows/members-activate-member-access.yml .github/workflows/members-photo-cleanup.yml .github/workflows/deploy-db-members-production-out-of-order.yml .github/workflows/members-sample-media-upload.yml .github/workflows/release-db-members-production.yml"
 guard "staging and waitlist workflows: never name a member Production secret, environment or script" \
-  "! grep -lE 'MEMBERS_|members-production|verify-members-|members-subset|members-lock' \$(ls .github/workflows/*.yml | grep -v -e deploy-db-members-production.yml -e deploy-db-members-production-out-of-order.yml -e members-activate-member-access.yml -e members-photo-cleanup.yml -e members-sample-media-upload.yml)"
+  "! grep -lE 'MEMBERS_|members-production|verify-members-|members-subset|members-lock' \$(ls .github/workflows/*.yml | grep -v -e deploy-db-members-production.yml -e deploy-db-members-production-out-of-order.yml -e members-activate-member-access.yml -e members-photo-cleanup.yml -e members-sample-media-upload.yml -e release-db-members-production.yml)"
 
 # The activation installs membership and the launch gate in one transaction:
 # the sets check refuses an activation without the gate, or with the gate

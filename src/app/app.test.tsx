@@ -4176,6 +4176,10 @@ describe('feed and posting', () => {
     const marked = [...card.querySelectorAll('[data-marks]')].map((e) => [e.textContent, e.getAttribute('data-marks')])
     expect(marked).toEqual([['Start', 'bold'], ['quietly', 'cobalt']])
     expect(within(card).getByTestId('post-caption').textContent).toContain('Start over, quietly.')
+    // SP-PRODUCT-007B-C (Porcelain): the creator's emphasis follows the same sizes as every text post (short: display).
+    expect(within(card).getByTestId('post-caption').dataset.tier).toBe('short')
+    expect(within(card).getByTestId('post-caption').className).toMatch(/\bfont-display\b/)
+    expect(within(card).getByTestId('post-caption').contains(card.querySelector('[data-marks="bold"]'))).toBe(true)
     cleanup()
     clearLoadCache()
     // A mark past the end of the text: shown plain, never guessed.
@@ -11288,15 +11292,31 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.queryByTestId('score-chip')).toBeNull()
     expect(screen.queryByTestId('points-strip-fold')).toBeNull()
     expect(within(header).queryByTestId('header-messages')).toBeNull()
-    // The Clique strip: no heading, Edit Clique first, a mint ring on every member (heavier with a count while unseen).
+    // SP-PRODUCT-007B (Porcelain): no heading; each member a portrait card (picture, first name over a scrim, a small
+    // dot while unseen); Edit Clique last, in an open dashed slot of the same size with a plus.
     expect(band.dataset.layout).toBe('ux13')
-    expect(band.dataset.design).toBe('signature')
+    expect(band.dataset.design).toBe('porcelain')
     expect(within(band).queryByRole('heading')).toBeNull()
-    expect(within(band).getByRole('link', { name: 'Edit Clique' }).getAttribute('href')).toBe('/app/clique')
-    expect(within(band).getByTestId('clique-edit-circle').className).toMatch(/\bborder-dashed\b[\s\S]*\bborder-accent-edge\b/)
-    for (const ring of within(band).getAllByTestId('clique-ring')) expect(ring.className).toMatch(/\bborder-accent-2\b/)
-    expect(within(band).getByTestId('unseen-badge').textContent).toBe('1')
-    expect(band.querySelector('[data-unseen="true"] .truncate')!.textContent!.length).toBeGreaterThan(0)
+    const links = within(band).getAllByRole('link')
+    expect(links.at(-1)!.getAttribute('data-testid')).toBe('clique-edit')
+    const edit = within(band).getByRole('link', { name: 'Edit Clique' })
+    expect(edit).toBe(links.at(-1))
+    expect(edit.getAttribute('href')).toBe('/app/clique')
+    expect(edit.className).toMatch(/\bborder-dashed\b[\s\S]*\bborder-accent-edge\b/)
+    expect(edit.className).toMatch(/\bh-\[7\.5rem\][\s\S]*\bw-\[5\.5rem\]/)
+    expect(within(edit).getByTestId('clique-edit-slot')).toBeTruthy()
+    const portraits = within(band).getAllByTestId('clique-portrait')
+    expect(portraits).toHaveLength(1)
+    for (const p of portraits) {
+      expect(p.className).toMatch(/\bh-\[7\.5rem\][\s\S]*\bw-\[5\.5rem\]/)
+      expect(p.className).toMatch(/\brounded-\[14px\]/)
+      expect(p.querySelector('[data-avatar]')!.getAttribute('class')).toMatch(/\bh-full!/)
+    }
+    expect(portraits[0].getAttribute('data-unseen')).toBe('true')
+    expect(within(portraits[0]).getByTestId('unseen-dot')).toBeTruthy()
+    expect(within(band).queryByTestId('unseen-badge')).toBeNull()
+    expect(portraits[0].querySelector('.truncate')!.textContent!.length).toBeGreaterThan(0)
+    expect(within(band).getByRole('link', { name: 'Creator 1 has 1 new post' })).toBe(portraits[0])
     const posts = await screen.findAllByTestId('post')
     expect(band.compareDocumentPosition(posts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -14447,6 +14467,33 @@ describe('the loyalty member experience (L1 to L7)', () => {
     expect(calls.filter((c) => c === `award:${id}`)).toHaveLength(1)
   }, 15000)
 
+  it('SP-PRODUCT-007B-C (Porcelain, design_v2): the loyalty line is quiet (no filled ground) and sits below the action row, never between the caption and the actions', async () => {
+    const f = fakeApi()
+    const calls = loyal(f, { ...ON, designV2: true })
+    f.follows.add(f.key('me', 'c1'))
+    f.clique.add(f.key('me', 'c1'))
+    const id = f.seedPost('c1', 'Slow Sunday, last frames on a roll')
+    renderApp(`/app/post/${id}`, f.api)
+    const line = await screen.findByTestId('loyalty-card-line', {}, { timeout: 8000 })
+    expect(line.getAttribute('data-tone')).toBe('confirmed')
+    expect(line.textContent).toBe('+4 points · confirmed')
+    expect(line.getAttribute('data-subtle')).toBe('true')
+    expect(line.getAttribute('role')).toBe('status')
+    expect(line.className).not.toMatch(/\bbg-/)
+    expect(line.className).toMatch(/\btext-sp-secondary-text\b/)
+    const article = line.closest('article')!
+    const actions = within(article).getByTestId('post-actions')
+    const caption = within(article).getByTestId('post-caption')
+    const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(follows(caption, actions)).toBe(true)
+    expect(follows(actions, line)).toBe(true)
+    expect(actions.contains(line)).toBe(false)
+    // Exactly one line, and the award asked once, as before.
+    expect(screen.getAllByTestId('loyalty-card-line')).toHaveLength(1)
+    await settle(1500)
+    expect(calls.filter((c) => c === `award:${id}`)).toHaveLength(1)
+  }, 15000)
+
   it('L2: the server issues the award inside the qualification, so it answers replayed; this visit qualified it, so it is said as new', async () => {
     const f = fakeApi()
     const calls = loyal(f, ON, (post) => AWARD({ post, replayed: true }))
@@ -15147,7 +15194,7 @@ describe('SP-PRODUCT-004A refined minimalist feed (Dec 16 founder decision)', ()
   }
   const card = (t: string) => screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!
 
-  it('every post in the list is flat (no card, no immersive variant, no inset panel, body-size text) with a fine divider below it', async () => {
+  it('every post in the list is flat (no card, no immersive variant, no inset panel) with a fine divider below it; a short text post is a Porcelain statement', async () => {
     const { f } = setup()
     renderApp('/app', f.api)
     await screen.findByText('Market morning')
@@ -15166,9 +15213,13 @@ describe('SP-PRODUCT-004A refined minimalist feed (Dec 16 founder decision)', ()
     expect(document.querySelector('[data-variant="immersive"]')).toBeNull()
     const panel = within(card('A plain thought')).getByTestId('post-text-panel')
     expect(panel.className).not.toMatch(/bg-surface-inset|rounded-media|border-card-edge/)
+    // SP-PRODUCT-007B-C (Porcelain): a short text post is set as a statement in the display face (30-36px).
     const caption = within(card('A plain thought')).getByTestId('post-caption')
-    expect(caption.className).toMatch(/\btext-body\b/)
-    expect(caption.className).not.toMatch(/text-title|text-display|font-display/)
+    expect(caption.dataset.tier).toBe('short')
+    expect(caption.className).toMatch(/\bfont-display\b/)
+    expect(caption.className).toContain('text-[clamp(1.875rem,')
+    expect(caption.className).not.toMatch(/\btext-body\b|\bline-clamp/)
+    expect(caption.textContent).toBe('A plain thought')
     // Photos and videos as on Production: rounded media, the caption below it.
     const photo = within(card('Sunday jollof')).getByTestId('post-photo')
     expect(photo.matches('.rounded-media') || photo.querySelector('.rounded-media') !== null).toBe(true)
@@ -15233,6 +15284,107 @@ describe('SP-PRODUCT-004A refined minimalist feed (Dec 16 founder decision)', ()
     expect((text.compareDocumentPosition(photo) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true)
     expect(within(article).queryByTestId('post-time')).toBeNull()
     expect(screen.queryByTestId('caption-more')).toBeNull()
+  })
+
+  describe('SP-PRODUCT-007B-C (Porcelain): text post sizes', () => {
+    const MEDIUM = 'I got up early to catch the sunrise. By the time I found the right angle, the best light was gone.\n\nTomorrow I am going back to the same spot. This time, the camera stays in my bag.'
+    const LONG = Array.from({ length: 6 }, (_, i) => `Paragraph ${i + 1}: my dad used to wake us up before dawn on Saturdays, pack a blanket and drive us to the lake.`).join('\n\n')
+    // jsdom lays nothing out: each caption reports a line height and a height from the lines the test gives it.
+    function layout(lines: (el: HTMLElement) => number) {
+      const sh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
+      const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+      const real = window.getComputedStyle.bind(window)
+      const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+        const s = real(el, pseudo)
+        if (!(el as HTMLElement).dataset?.tier) return s
+        return new Proxy(s, { get: (t, k) => (k === 'lineHeight' ? '20px' : k === 'fontSize' ? '16px' : Reflect.get(t, k)) })
+      })
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.dataset?.tier ? lines(this) * 20 : 0 } })
+      Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return this.dataset?.tier ? Math.min(lines(this), this.classList.contains('line-clamp-10') ? 10 : 999) * 20 : 0 } })
+      return () => {
+        style.mockRestore()
+        if (sh) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', sh)
+        if (ch) Object.defineProperty(HTMLElement.prototype, 'clientHeight', ch)
+      }
+    }
+
+    it('short, medium and long text posts each get their own size; paragraphs are kept, the text is selectable, and only long prose folds behind Read more', async () => {
+      const { f } = setup()
+      f.seedPost('c1', MEDIUM)
+      f.seedPost('c1', LONG)
+      const restore = layout((el) => (el.textContent!.startsWith('Paragraph') ? 24 : 3))
+      try {
+        renderApp('/app', f.api)
+        await screen.findByText('Market morning')
+        await settle()
+        const cap = (t: string) => within(card(t)).getByTestId('post-caption')
+        const short = cap('A plain thought')
+        const medium = cap('I got up early')
+        const long = cap('Paragraph 1')
+        expect([short, medium, long].map((c) => c.dataset.tier)).toEqual(['short', 'medium', 'long'])
+        expect(short.className).toContain('text-[clamp(1.875rem,')
+        expect(medium.className).toContain('text-[clamp(1.25rem,')
+        expect(medium.className).toMatch(/\bfont-display\b/)
+        expect(long.className).toContain('text-[clamp(1.0625rem,')
+        expect(long.className).not.toMatch(/\bfont-display\b/)
+        for (const c of [short, medium, long]) {
+          expect(c.className).toMatch(/\bwhitespace-pre-wrap\b/)
+          expect(c.className).toMatch(/\bselect-text\b/)
+          expect(c.className).not.toMatch(/\bselect-none\b/)
+        }
+        // Paragraphs kept exactly as written.
+        expect(medium.textContent).toBe(MEDIUM)
+        expect(long.textContent).toBe(LONG)
+        // Only long prose folds; short and medium never offer Read more.
+        expect(within(card('A plain thought')).queryByTestId('caption-more')).toBeNull()
+        expect(within(card('I got up early')).queryByTestId('caption-more')).toBeNull()
+        expect(long.className).toMatch(/\bline-clamp-10\b/)
+        expect(long.dataset.clamped).toBe('true')
+        const posts = screen.getAllByTestId('post').length
+        const more = within(card('Paragraph 1')).getByRole('button', { name: 'Read more' })
+        expect(more.getAttribute('aria-expanded')).toBe('false')
+        expect(more.getAttribute('aria-controls')).toBe(long.id)
+        fireEvent.click(more)
+        // Opened in place: the same element, the whole text, nothing navigated or added.
+        expect(cap('Paragraph 1')).toBe(long)
+        expect(long.className).not.toMatch(/\bline-clamp-10\b/)
+        expect(long.textContent).toBe(LONG)
+        expect(within(card('Paragraph 1')).getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true')
+        expect(screen.getAllByTestId('post')).toHaveLength(posts)
+        fireEvent.click(within(card('Paragraph 1')).getByRole('button', { name: 'Show less' }))
+        expect(long.className).toMatch(/\bline-clamp-10\b/)
+      } finally {
+        restore()
+      }
+    })
+
+    it('a post that wraps past its size\'s line budget (a narrow screen, text zoom) steps down a size, one at a time', async () => {
+      const { f } = setup()
+      f.seedPost('c1', MEDIUM)
+      // Short text wrapping to 8 lines (over 6) steps to medium; the medium post wrapping to 14 lines (over 11) steps to long.
+      const restore = layout((el) => (el.textContent === 'A plain thought' ? (el.dataset.tier === 'short' ? 8 : 4) : el.dataset.tier === 'medium' ? 14 : 9))
+      try {
+        renderApp('/app', f.api)
+        await screen.findByText('Market morning')
+        await settle()
+        await waitFor(() => expect(within(card('A plain thought')).getByTestId('post-caption').dataset.tier).toBe('medium'))
+        await waitFor(() => expect(within(card('I got up early')).getByTestId('post-caption').dataset.tier).toBe('long'))
+        // Stepped to long but within the fold: no Read more.
+        expect(within(card('I got up early')).queryByTestId('caption-more')).toBeNull()
+      } finally {
+        restore()
+      }
+    })
+
+    it('on the post page a long text post is whole (never folded) and keeps its size', async () => {
+      const { f } = setup()
+      const id = f.seedPost('c1', LONG)
+      renderApp(`/app/post/${id}`, f.api)
+      const c = await screen.findByTestId('post-caption')
+      expect(c.dataset.tier).toBe('long')
+      expect(c.className).not.toMatch(/\bline-clamp/)
+      expect(screen.queryByTestId('caption-more')).toBeNull()
+    })
   })
 
   it('defect 1: a topic chip on a photo or video post in the list sits on the page ground with the readable chip token, never on the immersive dark media ground', async () => {

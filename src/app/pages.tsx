@@ -56,7 +56,7 @@ import { useDesignV2On } from './designV2'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
-import { CliqueStrip } from './ux13Layout'
+import { CliqueStrip, latestPostTime } from './ux13Layout'
 import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
@@ -487,7 +487,7 @@ function CliqueRow() {
   // SP-PRODUCT-004 final Home decision (Dec 15, hybrid): with design_v2 the original Clique strip stays exactly as it
   // was (pictures, first names, unseen counts, seafoam rings, Edit Clique), right above the original Connection Points
   // card. The cobalt band of the earlier concept is not used.
-  if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} signature={v2} />
+  if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [], v2)} samples={samples} signature={v2} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
   const clique = relationships.data
@@ -557,13 +557,31 @@ function CliqueRow() {
   )
 }
 
-/** The Clique strip's order (SP-UX-002 v1.3): those with unseen posts first, newest unseen first, then by latest post. */
-function stripMembers(relationships: Relationship[], unseen: Array<{ id: string; unseenCount: number; latestUnseenAt?: string | null }>) {
+/**
+ * The Clique strip's order. SP-UX-002 v1.3: those with unseen posts first, newest unseen first, then by latest post.
+ * SP-PRODUCT-007B (Porcelain, design_v2, `chronological`; founder decision): newest post first, whether seen or not
+ * (the later of the member's latest post and their latest unseen post, so a post that arrived since the list was read
+ * still counts); members with no posts after them, in the list's own order.
+ */
+function stripMembers(
+  relationships: Relationship[],
+  unseen: Array<{ id: string; unseenCount: number; latestUnseenAt?: string | null }>,
+  chronological = false,
+) {
   const counts = new Map(unseen.map((c) => [c.id, c]))
-  return relationships
+  const members = relationships
     .filter((r) => r.inMyClique)
     .map((r) => ({ ...r, unseenCount: counts.get(r.id)?.unseenCount ?? 0, latestUnseenAt: counts.get(r.id)?.latestUnseenAt ?? '' }))
-    .sort(
+  if (chronological) {
+    // Array.prototype.sort is stable: members with the same time (or none) keep the list's order.
+    return members.sort((x, y) => {
+      const lx = latestPostTime(x)
+      const ly = latestPostTime(y)
+      if (lx === ly) return 0
+      return ly > lx ? 1 : -1
+    })
+  }
+  return members.sort(
       (x, y) =>
         (y.unseenCount > 0 ? 1 : 0) - (x.unseenCount > 0 ? 1 : 0) ||
         y.latestUnseenAt.localeCompare(x.latestUnseenAt) ||
