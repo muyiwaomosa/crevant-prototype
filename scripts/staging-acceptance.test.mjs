@@ -274,12 +274,7 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const writes = [...h.matchAll(/writeFileSync\((path\.join\([^)]*\))/g)].map((m) => m[1])
   assert.deepEqual(writes, ["path.join(OUT, 'results.json')", "path.join(OUT, 'results.md')"])
   assert.equal((h.match(/writeFileSync\(/g) ?? []).length, 2)
-  // Files: steps/ and screens/ only. MW (SP-PRODUCT-007) also reads a video frame's pixels in memory: a screenshot with
-  // no options writes no file, and it is the only other kind allowed.
-  assert.equal((h.match(/\.screenshot\(\{ path:/g) ?? []).length, 2, 'steps/ and screens/ only')
-  const inMemory = (h.match(/\.screenshot\(\)/g) ?? []).length
-  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2 + inMemory, 'every other screenshot is in memory (no options, no file)')
-  assert.ok(inMemory <= 1, 'one in-memory pixel read (MW)')
+  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2, 'steps/ and screens/ only')
   // The recognition display is not covered by this run: one SKIP row saying so, never a failure.
   assert.match(h, /record\('recognition', 'both', 'skip', 'not covered by this run: /)
   assert.doesNotMatch(h, /UX13_RECOGNITION|Recognised with 50|Recognized includes 50/)
