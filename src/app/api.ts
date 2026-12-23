@@ -2835,6 +2835,8 @@ const MESSAGES: Record<string, string> = {
   not_tester: 'Only the founder and testers can run the video device test.',
   video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
   video_too_long: 'That video is longer than five minutes. Please trim it and try again.',
+  // SP-PRODUCT-007 extended video: an original video over 15 minutes (refused before anything uploads).
+  video_too_long_15: 'That video is longer than 15 minutes. Please trim it and try again.',
   video_limit: 'You can post 5 videos a day. Please try again tomorrow.',
   // SP-PRODUCT-004 3.3 (sequenced takes).
   invalid_segments: "Something in your sequence isn't right. Check each piece and try again.",

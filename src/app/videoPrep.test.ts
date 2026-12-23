@@ -4,9 +4,17 @@ import { AppApiError, tusUpload } from './api'
 import {
   canPassThrough,
   isFragmentedMp4,
+  MAX_OUTPUT_BYTES,
   MAX_SECONDS,
+  ORIGINAL_MAX_BYTES_CEILING,
   ORIGINAL_MAX_SECONDS_CEILING,
+  originalLimits,
+  originalMaxBytes,
   originalMaxSeconds,
+  REACTION_LIMITS,
+  tooLongCode,
+  TARGET_AUDIO_BPS,
+  videoBitrateFor,
   prepareAndUpload,
   REACTION_MAX_SECONDS,
   targetSize,
@@ -257,8 +265,9 @@ describe('video duration limits', () => {
     expect(originalMaxSeconds(null)).toBe(300)
     expect(originalMaxSeconds(Number.NaN)).toBe(300)
     expect(originalMaxSeconds(300)).toBe(300)
-    // Never below the existing limit, never above 15 minutes, whatever the answer says.
+    // Never below the existing limit, never above 15 minutes, whatever the answer says: 5 or 15, nothing between.
     expect(originalMaxSeconds(120)).toBe(300)
+    expect(originalMaxSeconds(600)).toBe(300)
     expect(originalMaxSeconds(3600)).toBe(ORIGINAL_MAX_SECONDS_CEILING)
     expect(ORIGINAL_MAX_SECONDS_CEILING).toBe(900)
   })
@@ -283,6 +292,64 @@ describe('video duration limits', () => {
     expect(REACTION_MAX_SECONDS).toBe(300)
     expect(MAX_TOTAL_CLIP_MS).toBe(300_000)
     expect(withinLimit(301, REACTION_MAX_SECONDS)).toBe(false)
+  })
+
+  it('follows the server size limit for originals, 110 MB or 300 MiB in actual bytes, and never more', () => {
+    expect(ORIGINAL_MAX_BYTES_CEILING).toBe(314_572_800)
+    expect(originalMaxBytes(undefined)).toBe(MAX_OUTPUT_BYTES)
+    expect(originalMaxBytes(115_343_360)).toBe(115_343_360)
+    expect(originalMaxBytes(314_572_800)).toBe(314_572_800)
+    expect(originalMaxBytes(10_000_000_000)).toBe(314_572_800)
+    expect(originalLimits({ maxSeconds: 900, maxBytes: 314_572_800 })).toEqual({ maxSeconds: 900, maxBytes: 314_572_800 })
+    expect(originalLimits(null)).toEqual({ maxSeconds: 300, maxBytes: MAX_OUTPUT_BYTES })
+    // Reactions never move, whatever the server allows originals.
+    expect(REACTION_LIMITS).toEqual({ maxSeconds: 300, maxBytes: 115_343_360 })
+  })
+
+  it('a long video is always prepared to fit: 2.5 Mbps up to 15 minutes, lower only when it would not fit', () => {
+    const size = (seconds: number, bps: number) => ((bps + TARGET_AUDIO_BPS) * seconds) / 8
+    for (const seconds of [60, 299, 300, 600, 899, 900, 900.5]) {
+      const bps = videoBitrateFor(seconds, 314_572_800)
+      expect(bps).toBeLessThanOrEqual(2_500_000)
+      expect(size(seconds, bps)).toBeLessThan(314_572_800 * 0.95)
+    }
+    expect(videoBitrateFor(900, 314_572_800)).toBe(2_500_000)
+    // Today's 110 MB limit: five minutes keep 2.5 Mbps, as before.
+    expect(videoBitrateFor(300, 115_343_360)).toBe(2_500_000)
+  })
+
+  it('a 15-minute file at 3 Mbps (about 352 MB) is converted, never sent as it is', () => {
+    const long = check({ seconds: 900, bytes: 352_000_000, bitsPerSecond: 3_000_000 })
+    expect(canPassThrough(long, 314_572_800)).toBe(false)
+    expect(canPassThrough(check({ seconds: 900, bytes: 280_000_000, bitsPerSecond: 2_480_000 }), 314_572_800)).toBe(true)
+    expect(canPassThrough(check({ seconds: 900, bytes: 280_000_000, bitsPerSecond: 2_480_000 }))).toBe(false)
+  })
+
+  it('names the limit in the refusal: 5 or 15 minutes', () => {
+    expect(tooLongCode(300)).toBe('video_too_long')
+    expect(tooLongCode(900)).toBe('video_too_long_15')
+  })
+
+  it('hands the limits to each step: an original 15 minutes and 300 MiB, a reaction (no limits given) 5 minutes and 110 MB', async () => {
+    const seen: Array<[number | undefined, number | undefined]> = []
+    const api = {
+      beginVideoUpload: async () => ({ uploadId: 'u', token: 't', path: 'p', chunkBytes: 6 }),
+      uploadVideoFile: async () => undefined,
+      verifyVideo: async () => ({ durationMs: 1000, width: 1280, height: 720 }),
+      uploadVideoPoster: async () => undefined,
+    } as unknown as Parameters<typeof prepareAndUpload>[0]
+    let maxSeconds: number | undefined
+    const steps = {
+      check: (async (_f: Blob, s?: number) => ((maxSeconds = s), check())) as never,
+      convert: (async (f: Blob, c: VideoCheck, _p: unknown, _s: unknown, b?: number) => (
+        seen.push([maxSeconds, b]), { file: f, check: c, converted: false, output: { width: 1280, height: 720, bytes: f.size }, dropped: [] }
+      )) as never,
+      poster: (async () => null) as never,
+    }
+    const on = { stage() {}, progress() {} }
+    await prepareAndUpload(api, new Blob(['x']), 'post', on, undefined, steps, originalLimits({ maxSeconds: 900, maxBytes: 314_572_800 }))
+    await prepareAndUpload(api, new Blob(['x']), 'post', on, undefined, steps)
+    expect(seen).toEqual([[900, 314_572_800], [300, 115_343_360]])
   })
 
   it('refuses unreadable lengths', () => {

@@ -60,6 +60,14 @@ begin
   return v;
 end; $$;
 
+-- SP-PRODUCT-007 extended video (20270130700000, tested in 99992): originals up to 15 minutes and 300 MiB, the member
+-- allowance read from ops.media_settings (1 GiB by default). These tests check whichever limits are in force.
+create function pg_temp.ext_video() returns boolean language sql stable as $$
+  select exists (select 1 from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'ops' and c.relname = 'media_settings' and a.attname = 'video_member_cap_bytes' and not a.attisdropped) $$;
+create function pg_temp.max_ms() returns integer language sql stable as $$ select case when pg_temp.ext_video() then 900000 else 300000 end $$;
+create function pg_temp.max_bytes() returns integer language sql stable as $$ select case when pg_temp.ext_video() then 314572800 else 115343360 end $$;
+
 -- 1. Off by default: members can neither upload nor publish; only the founder and testers make private test uploads.
 begin;
 do $$
@@ -69,7 +77,7 @@ begin
   if (public.app_video_status()->>'enabled')::boolean or (public.app_video_status()->>'can_test')::boolean then
     raise exception 'FAIL: a member sees video posts on, or may test: %', public.app_video_status();
   end if;
-  if (public.app_video_status()->>'max_seconds')::int <> 300 or (public.app_video_status()->>'max_bytes')::int <> 115343360
+  if (public.app_video_status()->>'max_seconds')::int <> pg_temp.max_ms() / 1000 or (public.app_video_status()->>'max_bytes')::int <> pg_temp.max_bytes()
      or (public.app_video_status()->>'daily_limit')::int <> 5 or (public.app_video_status()->>'member_cap_bytes')::bigint <> 1073741824 then
     raise exception 'FAIL: the approved video limits are wrong: %', public.app_video_status();
   end if;
@@ -100,8 +108,8 @@ begin
   if not (public.app_video_status()->>'can_test')::boolean then
     raise exception 'FAIL: the tester may not test';
   end if;
-  perform pg_temp.expect_error('select * from public.app_video_upload_begin(115343361, 1000, ''device_test'')', 'video_too_large', 'a test upload over 110 MB');
-  perform pg_temp.expect_error('select * from public.app_video_upload_begin(1000, 300001, ''device_test'')', 'video_too_long', 'a test upload over five minutes');
+  perform pg_temp.expect_error(format('select * from public.app_video_upload_begin(%s, 1000, ''device_test'')', pg_temp.max_bytes() + 1), 'video_too_large', 'a test upload over the size limit');
+  perform pg_temp.expect_error(format('select * from public.app_video_upload_begin(1000, %s, ''device_test'')', pg_temp.max_ms() + 1), 'video_too_long', 'a test upload over the length limit');
   select * into v_paths from public.app_video_upload_paths((select id from vu where name = 'test1'));
   if v_paths.video_path <> (pg_temp.g('2')::text || '/' || (select id from vu where name = 'test1')::text || '.mp4')
      or v_paths.poster_path not like '%-poster.jpg' or v_paths.status <> 'pending' or v_paths.purpose <> 'device_test' or v_paths.declared_bytes <> 5000000 then
@@ -120,7 +128,7 @@ begin
   perform pg_temp.expect_error(format('select public.svc_video_upload_stored(%L, 5000000, 1280, 720, 20000, ''hvc1'')', (select id from vu where name = 'test1')), 'video_codec', 'an HEVC video');
   perform pg_temp.expect_error(format('select public.svc_video_upload_stored(%L, 5000000, 1920, 1080, 20000, ''avc1'')', (select id from vu where name = 'test1')), 'video_dimensions', 'a 1080p video');
   perform pg_temp.expect_error(format('select public.svc_video_upload_stored(%L, 5000000, 1280, 1280, 20000, ''avc1'')', (select id from vu where name = 'test1')), 'video_dimensions', 'a square video over 720');
-  perform pg_temp.expect_error(format('select public.svc_video_upload_stored(%L, 5000000, 1280, 720, 300001, ''avc1'')', (select id from vu where name = 'test1')), 'video_too_long', 'a video over five minutes');
+  perform pg_temp.expect_error(format('select public.svc_video_upload_stored(%L, 5000000, 1280, 720, %s, ''avc1'')', (select id from vu where name = 'test1'), pg_temp.max_ms() + 1), 'video_too_long', 'a video over the length limit');
   perform pg_temp.expect_error(format('select public.svc_video_upload_stored(%L, 5000001, 1280, 720, 20000, ''avc1'')', (select id from vu where name = 'test1')), 'video_size', 'a video bigger than declared');
   perform public.svc_video_upload_stored((select id from vu where name = 'test1'), 5000000, 720, 1280, 20000, 'avc1');
   perform public.svc_video_poster_stored((select id from vu where name = 'test1'), 50000);
@@ -239,15 +247,11 @@ begin
   execute 'reset role';
   perform pg_temp.as_member('4');
   execute 'set local role authenticated';
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
-  perform public.app_video_upload_begin(110000000, 1000, 'post');
+  -- Uploads on their way count at the largest size allowed (110 MB, or 300 MiB since 20270130700000): nine, or four,
+  -- leave no room in 1 GB for another.
+  for i in 1 .. case when pg_temp.ext_video() then 4 else 9 end loop
+    perform public.app_video_upload_begin(110000000, 1000, 'post');
+  end loop;
   perform pg_temp.expect_error('select * from public.app_video_upload_begin(110000000, 1000, ''post'')', 'video_quota', 'more than 1 GB of video');
   execute 'reset role';
   raise notice 'PASS: five video posts a day, and 1 GB of video a member, counting uploads on their way';

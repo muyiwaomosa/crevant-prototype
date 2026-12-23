@@ -19,6 +19,7 @@ declare
   post_src text := (select prosrc from pg_proc where oid = 'public.app_create_post(text, uuid, uuid, text)'::regprocedure);
   links_src text := (select prosrc from pg_proc where oid = 'public.app_post_videos(uuid[])'::regprocedure);
   stored_src text := (select prosrc from pg_proc where oid = 'public.svc_video_upload_stored(uuid, integer, integer, integer, integer, text)'::regprocedure);
+  ext_video boolean := exists (select 1 from pg_attribute where attrelid = 'ops.media_settings'::regclass and attname = 'video_member_cap_bytes' and not attisdropped);
 begin
   -- The device tests are private and append-only.
   if not (select relrowsecurity from pg_class where oid = 'ops.video_device_tests'::regclass)
@@ -46,8 +47,12 @@ begin
      or position($s$'video_posts', 'video_playback'$s$ in (select prosrc from pg_proc where oid = 'public.app_founder_video_emergency_stop(text)'::regprocedure)) = 0 then
     bad := bad || 'a video step is not closed by the switch'::text;
   end if;
-  -- The approved limits: 5 minutes, 110 MB, 5 a day, 1 GB a member; H.264 within 1280 x 720.
-  if position('300000' in begin_src) = 0 or position('115343360' in begin_src) = 0 or position('1073741824' in begin_src) = 0
+  -- The approved limits: 5 minutes, 110 MB, 5 a day, 1 GB a member; H.264 within 1280 x 720. Since SP-PRODUCT-007
+  -- extended video (20270130700000, checked in 141): 15 minutes and 300 MiB, the member allowance from ops.media_settings.
+  if (case when ext_video
+        then position('900000' in begin_src) = 0 or position('314572800' in begin_src) = 0 or position('v_member_cap' in begin_src) = 0
+             or position('900000' in stored_src) = 0 or position('314572800' in stored_src) = 0
+        else position('300000' in begin_src) = 0 or position('115343360' in begin_src) = 0 or position('1073741824' in begin_src) = 0 end)
      or position('>= 5' in post_src) = 0 or position('avc1' in stored_src) = 0 or position('1280' in stored_src) = 0 or position('720' in stored_src) = 0 then
     bad := bad || 'a video limit is missing'::text;
   end if;
@@ -76,7 +81,7 @@ begin
     end if;
   end loop;
   if exists (select 1 from pg_catalog.pg_namespace where nspname = 'storage') and pg_catalog.to_regclass('storage.buckets') is not null then
-    if (select count(*) from storage.buckets b where b.id = 'post-videos' and b.public is false and b.file_size_limit = 115343360) <> 1 then
+    if (select count(*) from storage.buckets b where b.id = 'post-videos' and b.public is false and b.file_size_limit = case when ext_video then 314572800 else 115343360 end) <> 1 then
       bad := bad || 'the private post-videos bucket is missing or changed'::text;
     end if;
   end if;

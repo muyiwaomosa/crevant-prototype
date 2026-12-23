@@ -72,8 +72,15 @@ begin
   if (select count(*) from public.app_video_upload_begin(5000000, 20000, 'post')) <> 1 then
     raise exception 'FAIL: a member could not begin a video upload once video was on';
   end if;
-  perform pg_temp.expect_error('select * from public.app_video_upload_begin(115343361, 1000, ''post'')', 'video_too_large', 'an upload over 110 MB');
-  perform pg_temp.expect_error('select * from public.app_video_upload_begin(1000, 300001, ''post'')', 'video_too_long', 'an upload over five minutes');
+  -- 110 MB and five minutes; since SP-PRODUCT-007 extended video (20270130700000, tested in 99992) 300 MiB and 15 minutes.
+  if exists (select 1 from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'ops' and c.relname = 'media_settings' and a.attname = 'video_member_cap_bytes' and not a.attisdropped) then
+    perform pg_temp.expect_error('select * from public.app_video_upload_begin(314572801, 1000, ''post'')', 'video_too_large', 'an upload over 300 MiB');
+    perform pg_temp.expect_error('select * from public.app_video_upload_begin(1000, 900001, ''post'')', 'video_too_long', 'an upload over 15 minutes');
+  else
+    perform pg_temp.expect_error('select * from public.app_video_upload_begin(115343361, 1000, ''post'')', 'video_too_large', 'an upload over 110 MB');
+    perform pg_temp.expect_error('select * from public.app_video_upload_begin(1000, 300001, ''post'')', 'video_too_long', 'an upload over five minutes');
+  end if;
   perform pg_temp.expect_error('select ops.video_ready()', 'permission denied', 'a member reading the video gate');
   perform pg_temp.expect_error('select public.app_founder_set_switch(''video_posts'', false, ''x'')', 'not_founder', 'a member using the switch');
   execute 'reset role';

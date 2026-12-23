@@ -246,6 +246,34 @@ describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
     }
   })
 
+  it('SP-PRODUCT-007: with the 15-minute limit, it says so, keeps recording past 5:00 and at 14:59, and stops at 15:00', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const p = full({ startKind: 'video', maxSeconds: 900 })
+      expect((await screen.findByTestId('capture-timer')).textContent).toBe('Up to 15:00')
+      fireEvent.click(screen.getByRole('button', { name: 'Start recording' }))
+      expect(screen.getByTestId('capture-timer').textContent).toBe('0:00 / 15:00')
+      await act(async () => {
+        vi.advanceTimersByTime(301 * 1000)
+      })
+      expect(p.onFile).not.toHaveBeenCalled()
+      await act(async () => {
+        vi.advanceTimersByTime((899 - 301) * 1000)
+      })
+      expect(screen.getByTestId('capture-timer').textContent).toBe('14:59 / 15:00')
+      expect(p.onFile).not.toHaveBeenCalled()
+      await act(async () => {
+        vi.advanceTimersByTime(1500)
+      })
+      expect(p.onFile).toHaveBeenCalledTimes(1)
+      const [, meta] = p.onFile.mock.calls[0] as [File, { durationMs: number }]
+      expect(meta.durationMs).toBeGreaterThanOrEqual(900 * 1000)
+      expect(meta.durationMs).toBeLessThan(902 * 1000)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('Close and Escape release the camera and close; Escape while recording hands nothing over', async () => {
     const p = full({ startKind: 'video' })
     fireEvent.click(await screen.findByRole('button', { name: 'Start recording' }))

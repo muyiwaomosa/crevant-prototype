@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { readVideoHeader, VideoRejected, type ReadRange } from './video.ts'
+import { MAX_VIDEO_BYTES, MAX_VIDEO_MS, readVideoHeader, VideoRejected, type ReadRange } from './video.ts'
 
 const fixture = (name: string) => new Uint8Array(readFileSync(join(__dirname, '..', '..', '..', 'e2e', 'fixtures', 'video', name)))
 const reader = (bytes: Uint8Array): { read: ReadRange; reads: Array<[number, number]> } => {
@@ -83,6 +83,25 @@ describe('real files', () => {
   })
 })
 
+describe('SP-PRODUCT-007 extended video: 15 minutes and 300 MiB', () => {
+  const lasting = (ms: number) => {
+    const f = file(trak('vide', 'avc1', 1280, 720), trak('soun', 'mp4a'))
+    f.set(u32(ms), DURATION) // in ms (timescale 1000)
+    return f
+  }
+  it('accepts 14:59 and 15:00, refuses 15:01', async () => {
+    expect(MAX_VIDEO_MS).toBe(900_000)
+    expect(await code(lasting(899_000))).toBe('accepted')
+    expect(await code(lasting(900_000))).toBe('accepted')
+    expect(await code(lasting(901_000))).toBe('video_too_long')
+  })
+  it('accepts a file of exactly 300 MiB, refuses one byte more', async () => {
+    expect(MAX_VIDEO_BYTES).toBe(314_572_800)
+    expect(await code(lasting(900_000), 314_572_800)).toBe('accepted')
+    expect(await code(lasting(900_000), 314_572_801)).toBe('video_too_large')
+  })
+})
+
 describe('synthetic headers', () => {
   it('accepts portrait 720 x 1280 and audio-less video', async () => {
     expect(await code(file(trak('vide', 'avc1', 720, 1280)))).toBe('accepted')
@@ -95,7 +114,7 @@ describe('synthetic headers', () => {
     expect(await code(file(trak('vide', 'avc1', 1280, 1280)))).toBe('video_dimensions')
     expect(await code(file(trak('vide', 'avc1', 8, 8)))).toBe('video_dimensions')
     const long = file(trak('vide', 'avc1', 1280, 720))
-    long.set(u32(300_001), DURATION) // in ms (timescale 1000)
+    long.set(u32(900_001), DURATION) // in ms (timescale 1000)
     expect(await code(long)).toBe('video_too_long')
   })
   it('refuses files that are not MP4, broken or too large, without following bad lengths', async () => {
@@ -107,7 +126,7 @@ describe('synthetic headers', () => {
     const inner = file(trak('vide', 'avc1', 1280, 720))
     inner.set(u32(0x7fffffff), FIRST_TRAK) // a trak inside moov claims more than moov holds
     expect(await code(inner)).toBe('not_mp4')
-    expect(await code(file(trak('vide', 'avc1', 1280, 720)), 115_343_361)).toBe('video_too_large')
+    expect(await code(file(trak('vide', 'avc1', 1280, 720)), 314_572_801)).toBe('video_too_large')
     const noTimescale = file(trak('vide', 'avc1', 1280, 720))
     noTimescale.set(u32(0), TIMESCALE)
     expect(await code(noTimescale)).toBe('not_mp4')
