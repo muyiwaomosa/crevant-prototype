@@ -34,8 +34,9 @@ import { ReactToThis } from './reactionChooser'
 import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { ReactionPostView } from './reactionCard'
 import { useDesignV2On } from './designV2'
-import { formatTextPost } from './textPostFormat'
+import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
+import type { Mark } from './textStyle'
 import { MentionSuggestions, activeMention, insertMention } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
 
@@ -503,7 +504,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           />
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
           {layout && <PostTags tags={tags} className="mt-2.5" />}
-          <LoyaltyCardLine post={post} />
+          {!v2 && <LoyaltyCardLine post={post} />}
           {deleteSheet}
           {/* One shared interaction row beneath the whole reaction. */}
           <footer className={clsx('-mx-2 mt-2 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
@@ -516,6 +517,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             {!layout && <PostViewsButton post={post} />}
           </footer>
           {reactAction}
+          {/* SP-PRODUCT-007B-C (Porcelain): the loyalty line, quiet, below the actions. */}
+          {v2 && <LoyaltyCardLine post={post} subtle />}
           {error !== null && (
             <div className="mt-2">
               <ErrorNote error={error} />
@@ -528,24 +531,14 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   }
 
   if (editorial) {
-    const f = formatTextPost(body)
-    const soft = f.kind !== 'statement'
-    const cs = creatorStyle
-    // Text in a segment, with the creator's emphasis when they chose some.
-    const words = (text: string, from = 0) =>
-      cs && cs.marks.length > 0 ? <StyledText text={text} offset={charOffset(body, text, from)} marks={cs.marks} /> : <LinkedText text={text} />
-    const headlineAt = f.kind === 'headline' ? body.indexOf(f.headline) + f.headline.length : 0
+    const cs = creatorStyle!
     return (
       <div
-        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-surface-tint' : 'bg-card')}
+        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', SURFACE[cs.background])}
         data-testid="post-editorial"
-        data-format={f.kind}
-        data-surface={cs ? cs.background : undefined}
-        data-align={cs ? cs.align : undefined}
+        data-surface={cs.background}
+        data-align={cs.align}
       >
-        {!cs && f.kind === 'headline' && (
-          <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-10 size-44 rounded-full bg-sp-secondary/25" />
-        )}
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
           {repostLine}
           {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
@@ -574,37 +567,10 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </div>
             {menus('below')}
           </header>
-          <div className={clsx('mt-4', cs?.align === 'center' && 'text-center')} data-testid="post-caption">
-            {/* A seafoam accent, decoration only. */}
-            <span aria-hidden="true" className={clsx('mb-3 flex items-center gap-2', cs?.align === 'center' && 'justify-center')}>
-              {f.kind === 'statement' && <span className="size-4 rounded-full bg-[linear-gradient(90deg,var(--color-sp-secondary)_50%,var(--color-sp-secondary-text)_50%)]" />}
-              <span className="h-1 w-14 rounded-full bg-sp-secondary" />
-            </span>
-            {f.kind === 'statement' && (
-              <p
-                className={clsx(
-                  'whitespace-pre-wrap break-words font-display font-extrabold leading-[1.08] tracking-[-0.025em] text-pretty text-sp-ink',
-                  f.size === 'xl' ? 'text-display' : 'text-title-lg',
-                )}
-              >
-                {words(f.text)}
-              </p>
-            )}
-            {f.kind === 'headline' && (
-              <>
-                <p className="whitespace-pre-wrap break-words font-display text-display font-extrabold leading-[1.05] tracking-[-0.03em] text-pretty text-brand-600">
-                  {words(f.headline)}
-                </p>
-                <p className="mt-3 whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
-                  {words(f.rest, headlineAt)}
-                </p>
-              </>
-            )}
-            {f.kind === 'reading' && (
-              <p className="whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
-                {words(f.text)}
-              </p>
-            )}
+          {/* SP-PRODUCT-007B-C (Porcelain): the creator keeps their background, alignment and emphasis; the size follows
+              the same three tiers as every other text post. */}
+          <div className={clsx('mt-4', cs.align === 'center' && 'text-center')}>
+            <PostText body={body} marks={cs.marks} collapsible={linkToPost} />
           </div>
           {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
           <footer className={clsx('-mx-2 mt-3 flex items-center', v2 ? v2RowClass : 'gap-0.5', actionRowClass)} data-testid="post-actions">
@@ -616,7 +582,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <SaveButton post={post} />
           </footer>
           {reactAction}
-          <LoyaltyCardLine post={post} />
+          <LoyaltyCardLine post={post} subtle />
           <PostReactionLines post={post} />
           {error !== null && (
             <div className="mt-2">
@@ -731,11 +697,15 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
                   className={clsx('flex flex-col gap-3', flat ? 'mt-2' : 'mt-3 rounded-media border border-card-edge bg-surface-inset px-3.5 pb-3 pt-3.5')}
                   data-testid="post-text-panel"
                 >
-                  {body !== '' && (
-                    <p className={clsx('whitespace-pre-wrap break-words leading-normal text-pretty text-sp-ink', flat ? 'text-body leading-[1.55]' : 'text-subhead')} data-testid="post-caption">
-                      <LinkedText text={body} />
-                    </p>
-                  )}
+                  {body !== '' &&
+                    (v2 ? (
+                      // SP-PRODUCT-007B-C (Porcelain): every text post in three sizes by length and wrapping.
+                      <PostText body={body} collapsible={linkToPost} />
+                    ) : (
+                      <p className="whitespace-pre-wrap break-words text-subhead leading-normal text-pretty text-sp-ink" data-testid="post-caption">
+                        <LinkedText text={body} />
+                      </p>
+                    ))}
                   <PostViewsButton post={post} placement="panel" />
                 </div>
               )
@@ -762,8 +732,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             {post.media?.kind === 'video' && <PostVideo post={post} />}
           </>
         )}
-        {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). */}
-        <LoyaltyCardLine post={post} />
+        {/* L2: the server's loyalty answer for this post, once it has one (09a, 09c, 09d). SP-PRODUCT-007B-C (Porcelain):
+            with design_v2 it is a quiet line below the actions instead (after the row). */}
+        {!v2 && <LoyaltyCardLine post={post} />}
         {/* SP-PRODUCT-003 Package C: a take's original and its creator; any post's take count. */}
         <PostReactionLines post={post} />
         {/* SP-PRODUCT-004: the confirmation opens in view (sheet or centred dialog), however long the post. */}
@@ -838,6 +809,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         </footer>
         {/* React to this: a full-width action of its own below the row (never one of Like, Comment, Repost or Share). */}
         {reactAction}
+        {v2 && <LoyaltyCardLine post={post} subtle />}
         {error !== null && (
           <div className="mt-2">
             <ErrorNote error={error} />
@@ -892,6 +864,94 @@ function PostCaption({ body, collapsible }: { body: string; collapsible: boolean
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
           className="-ml-1 inline-flex min-h-11 items-center rounded-full px-1 text-meta font-bold text-brand-600 hover:underline focus-visible:outline-2 focus-visible:outline-accent-edge"
+          data-testid="caption-more"
+        >
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** The element's line height in pixels (a unitless line height is resolved against its font size). */
+function lineHeightPx(el: HTMLElement): number {
+  const s = window.getComputedStyle(el)
+  const lh = parseFloat(s.lineHeight)
+  if (!(lh > 0)) return 0
+  return s.lineHeight.endsWith('px') ? lh : lh * (parseFloat(s.fontSize) || 0)
+}
+
+/**
+ * SP-PRODUCT-007B-C (Porcelain, design_v2): a text post's words, in one of three sizes (textPostFormat.ts): short
+ * statements in the display face at 30-36px, medium posts at 20-24px, long prose at 17-19px. The length picks the
+ * first size; if the words then wrap past that size's line budget (a narrow screen, text zoom, long words) they step
+ * down a size, measured as drawn, and are measured again when the width changes. Paragraphs and line breaks are kept,
+ * links and @handles stay live, the creator's own emphasis (creator_styling marks) is drawn where there is some, and the
+ * text stays selectable. In a list, long prose is clamped with "Read more", which opens it in place: the words above
+ * stay where they are, so the reader keeps their position, and "Show less" brings the post's top back into view.
+ */
+export function PostText({ body, marks, collapsible }: { body: string; marks?: Mark[]; collapsible: boolean }) {
+  const text = body.trim()
+  const base = textTier(text)
+  const ref = useRef<HTMLParagraphElement>(null)
+  const id = useId()
+  const [fit, setFit] = useState<{ text: string; tier: TextTier }>({ text, tier: base })
+  const tier = fit.text === text ? fit.tier : base
+  const [open, setOpen] = useState(false)
+  const [long, setLong] = useState(false)
+  const clamped = collapsible && tier === 'long' && !open
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      if (clamped) setLong(el.scrollHeight > el.clientHeight + 1)
+      const lh = lineHeightPx(el)
+      if (lh > 0 && overBudget(tier, Math.round(el.scrollHeight / lh))) setFit({ text, tier: stepDown(tier) })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    let width = el.clientWidth
+    const watch = new ResizeObserver(() => {
+      const now = el.clientWidth
+      const wider = now > width + 1
+      width = now
+      // More room (rotation, a wider window, zoom out): start again from the length's own size.
+      if (wider && tier !== base) setFit({ text, tier: base })
+      else measure()
+    })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [text, tier, base, clamped])
+  const toggle = () => {
+    const closing = open
+    setOpen(!open)
+    if (!closing) return
+    // Folding again: if the post's top has scrolled away, bring it back rather than leave the reader further down.
+    requestAnimationFrame(() => {
+      const el = ref.current
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' })
+    })
+  }
+  return (
+    <>
+      <p
+        ref={ref}
+        id={id}
+        className={clsx('scroll-mt-24 select-text whitespace-pre-wrap break-words text-pretty text-sp-ink', TIER_CLASS[tier], clamped && 'line-clamp-10')}
+        style={clamped ? { WebkitLineClamp: LONG_CLAMP_LINES } : undefined}
+        data-testid="post-caption"
+        data-tier={tier}
+        data-clamped={clamped && long ? 'true' : undefined}
+      >
+        {marks && marks.length > 0 ? <StyledText text={text} offset={charOffset(body, text)} marks={marks} /> : <LinkedText text={text} />}
+      </p>
+      {collapsible && tier === 'long' && (long || open) && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={toggle}
+          className="-ml-1 inline-flex min-h-11 items-center self-start rounded-full px-1 text-meta font-bold text-brand-600 hover:underline focus-visible:outline-2 focus-visible:outline-accent-edge"
           data-testid="caption-more"
         >
           {open ? 'Show less' : 'Read more'}

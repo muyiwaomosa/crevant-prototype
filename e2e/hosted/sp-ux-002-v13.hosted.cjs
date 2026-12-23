@@ -81,6 +81,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
+  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): portrait Clique strip, no heading, newest post first, Edit Clique last; text posts in three sizes; tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
   'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions']
@@ -429,6 +430,101 @@ async function established(browser, vp) {
         await screen(page, vp, 'suggested')
       }
       return cliqueFirst && followedFirst && sugg.length >= 1 && labelled && windowOk && repost
+    })
+
+    // SP-PRODUCT-007B-C (Porcelain, design_v2 only): the Clique strip, text post sizes, the placement of tags and the
+    // loyalty line, and Home tapped again. Skipped, with the reason, where design_v2 is off on Staging.
+    await journey('P7', vp, page, async (notes) => {
+      await openHome(page)
+      const strip = page.getByTestId('clique-row')
+      await strip.waitFor({ timeout: TIMEOUT })
+      if ((await strip.getAttribute('data-design')) !== 'porcelain') return ['skip', 'design_v2 is off on Staging (the Clique strip is not the Porcelain one)']
+      // The strip: no heading; portrait cards (88 by 120 at default text size, within the 84-96 by 112-128 brief), each
+      // named in full, newest post first; Edit Clique last, an open dashed slot of the same size.
+      const s = await strip.evaluate((el) => {
+        const links = [...el.querySelectorAll('a')]
+        const cards = links.filter((a) => a.getAttribute('data-testid') === 'clique-portrait')
+        const last = links[links.length - 1]
+        const box = (a) => a.getBoundingClientRect()
+        const times = cards.map((a) => a.getAttribute('data-latest') || '')
+        let ordered = true
+        for (let i = 1; i < times.length; i++) {
+          const a = times[i - 1] ? Date.parse(times[i - 1]) : -Infinity
+          const b = times[i] ? Date.parse(times[i]) : -Infinity
+          if (b > a) ordered = false
+        }
+        const lb = last ? box(last) : null
+        return {
+          heading: el.querySelectorAll('h1,h2,h3,h4,[role="heading"]').length,
+          cards: cards.length,
+          sizes: cards.every((a) => { const b = box(a); return b.width >= 84 && b.width <= 96 && b.height >= 112 && b.height <= 128 }),
+          names: cards.map((a) => (a.querySelector('.sr-only')?.textContent || '').trim()),
+          ordered,
+          grace: cards.some((a) => (a.getAttribute('title') || '').startsWith('Acceptance Grace')),
+          editLast: !!last && last.getAttribute('data-testid') === 'clique-edit' && last.textContent.trim() === 'Edit Clique' && last.getAttribute('href') === '/app/clique',
+          editDashed: !!last && getComputedStyle(last).borderTopStyle === 'dashed',
+          editSize: !!lb && lb.width >= 84 && lb.width <= 96 && lb.height >= 112 && lb.height <= 128,
+          scrolls: getComputedStyle(el.querySelector('ul')).overflowX === 'auto',
+        }
+      })
+      const named = s.names.every((n) => / has (nothing new|\d+ new posts?|more than 9 new posts)$/.test(n))
+      notes.push(`strip: heading ${s.heading}, ${s.cards} portraits (sized ${s.sizes}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Edit Clique last ${s.editLast} (dashed ${s.editDashed}, sized ${s.editSize}), scrolls sideways ${s.scrolls}`)
+      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && named && s.ordered && s.grace && s.editLast && s.editDashed && s.editSize && s.scrolls
+      // Text posts on Home: a size from the three tiers (computed font size within its tier's range at default zoom);
+      // tags (where present) above the actions; the loyalty line (where shown) below them.
+      const t = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
+        const range = { short: [30, 36], medium: [20, 24], long: [17, 19] }
+        const out = { text: 0, bad: [], tagsBelow: 0, loyaltyAbove: 0, folded: 0, foldOk: true }
+        const before = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        for (const a of feed.querySelectorAll('article[data-testid="post"]')) {
+          const bar = a.querySelector('[data-testid="post-actions"]')
+          const tags = a.querySelector('[data-testid="post-tags"]')
+          const loyalty = a.querySelector('[data-testid="loyalty-card-line"]')
+          if (bar && tags && !before(tags, bar)) out.tagsBelow++
+          if (bar && loyalty && !before(bar, loyalty)) out.loyaltyAbove++
+          const c = a.querySelector('[data-testid="post-caption"][data-tier]')
+          if (!c) continue
+          out.text++
+          const tier = c.getAttribute('data-tier')
+          const px = parseFloat(getComputedStyle(c).fontSize)
+          const r = range[tier]
+          if (!r || px < r[0] - 0.5 || px > r[1] + 0.5) out.bad.push(`${tier}:${px}`)
+          const more = a.querySelector('[data-testid="caption-more"]')
+          if (more) {
+            out.folded++
+            if (tier !== 'long' || c.getAttribute('data-clamped') !== 'true') out.foldOk = false
+          }
+        }
+        return out
+      })
+      notes.push(`text posts ${t.text} (sizes outside their tier: ${t.bad.join(', ') || 'none'}; folded ${t.folded}, only long prose ${t.foldOk}); tags below the actions ${t.tagsBelow}; loyalty line above the actions ${t.loyaltyAbove}`)
+      const postsOk = t.bad.length === 0 && t.foldOk && t.tagsBelow === 0 && t.loyaltyAbove === 0
+      // Home again, scrolled down: back at the top, the same address and history, the same posts once each.
+      const ids = () => page.locator('[data-testid="home-feed"] article[data-testid="post"]').evaluateAll((as) => as.map((a) => a.getAttribute('data-post-id')))
+      const beforeIds = await ids()
+      const url = page.url()
+      const hist = await page.evaluate(() => history.length)
+      await page.evaluate(() => window.scrollTo(0, Math.min(1600, document.documentElement.scrollHeight)))
+      await sleep(400)
+      const down = await page.evaluate(() => window.scrollY)
+      await page.locator('nav[aria-label="Main"] a[href="/app"]:visible').first().click()
+      let top = false
+      for (let i = 0; i < 20 && !top; i++) {
+        await sleep(150)
+        top = (await page.evaluate(() => window.scrollY)) <= 1
+      }
+      await sleep(600)
+      const afterIds = await ids()
+      const same = page.url() === url && (await page.evaluate(() => history.length)) === hist
+      const unique = new Set(afterIds).size === afterIds.length
+      const kept = afterIds.length === beforeIds.length && afterIds.every((id, i) => id === beforeIds[i])
+      notes.push(`Home again from ${Math.round(down)}px: at the top ${top}, same address and history ${same}, the same ${afterIds.length} posts ${kept}, no duplicates ${unique}`)
+      const retapOk = down > 50 && top && same && unique && kept
+      await step(page, vp, 'P7', 'home-again')
+      if (!(stripOk && postsOk && retapOk)) return false
+      // Every check above passed; the sizes were only checked if Home showed a text post.
+      if (t.text === 0) return ['skip', 'no text post on Home to check the three sizes on (the strip, placement and Home again passed)']
+      return true
     })
 
     // J5: My Interests: remove Football (Soccer), then Suggested posts on Home off.
