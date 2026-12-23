@@ -574,11 +574,17 @@ export function FullScreenCamera({
   onClose,
   onLibrary,
   onText,
+  onUnavailable,
 }: {
   photos: boolean
   videos: boolean
   startKind?: CameraKind
   facing?: Facing
+  /**
+   * Opened straight from a tap on Create: when the camera can't be used as it first opens (refused, no camera), this
+   * is called instead of showing the problem here, and Create shows its choices with the same help and actions.
+   */
+  onUnavailable?: (problem: CameraProblem) => void
   /** The request made in the member's tap (requestCamera), answered here; without it the camera asks as it opens. */
   request?: Promise<MediaStream>
   name?: string
@@ -604,6 +610,18 @@ export function FullScreenCamera({
     onClose()
   }
   const keys = useFullScreenLayer(layer, { onEscape: close })
+  // Only the first opening hands a problem back; later ones (a mode or camera switch, Try again) explain it here.
+  const firstOpen = useRef(true)
+  useEffect(() => {
+    if (!firstOpen.current) return
+    if (stream) firstOpen.current = false
+    else if (problem && onUnavailable) {
+      firstOpen.current = false
+      cam.release()
+      onUnavailable(problem)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream, problem])
   const front = facing === 'user'
   const phase = recording ? 'recording' : stream ? 'live' : problem ? 'problem' : 'opening'
   const canRetry = problem !== null && !stream && problem !== 'insecure' && problem !== 'no_camera'
@@ -886,6 +904,65 @@ function ProblemActions({ onRetry, onPhoto, onLibrary, onText }: { onRetry?: () 
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * SP-PRODUCT-007F: on Create's choices, when the camera opened from the Create tap couldn't be used (refused, no
+ * camera, an insecure page or a browser without camera support): why, the steps for this device, and the member's own
+ * choices: Try again where it can help, Choose from library and Write a text post. Nothing opens by itself.
+ */
+export function CameraNotice({
+  problem,
+  kind = 'photo',
+  onRetry,
+  onLibrary,
+  onText,
+}: {
+  problem: CameraProblem
+  kind?: CameraKind
+  onRetry?: () => void
+  onLibrary?: () => void
+  onText?: () => void
+}) {
+  const refused = problem === 'denied' || problem === 'mic_denied'
+  const device = typeof navigator === 'undefined' ? 'desktop' : deviceOf(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+  const retry = onRetry && problem !== 'insecure' && problem !== 'no_camera'
+  const pill = 'flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-meta font-semibold'
+  return (
+    <section className="grid gap-2 rounded-2xl border border-hairline bg-ink-50 p-3" aria-labelledby="camera-notice-title" data-testid="camera-notice" data-problem={problem}>
+      <h2 id="camera-notice-title" className="flex items-center gap-2 text-body font-bold text-ink-900">
+        <CameraOff className="size-5 shrink-0" aria-hidden="true" />
+        {problem === 'mic_denied' ? 'Microphone access is off' : refused ? 'Camera access is off' : "The camera isn't available"}
+      </h2>
+      <p role="alert" className="text-meta text-ink-700" data-testid="camera-notice-text">
+        {CAMERA_PROBLEM_TEXT[problem]}
+      </p>
+      {refused && (
+        <ol className="grid list-decimal gap-1 pl-5 text-meta text-ink-700" data-testid="capture-enable-steps" data-device={device}>
+          {enableSteps(device, problem === 'mic_denied' || kind === 'video').map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {retry && (
+          <button type="button" onClick={onRetry} className={clsx(pill, 'bg-brand-600 text-paper')} data-testid="camera-notice-retry">
+            <RefreshCw className="size-4" aria-hidden="true" /> Try again
+          </button>
+        )}
+        {onLibrary && (
+          <button type="button" onClick={onLibrary} className={clsx(pill, 'border border-brand-200 text-brand-700')} data-testid="camera-notice-library">
+            <Images className="size-4" aria-hidden="true" /> Choose from library
+          </button>
+        )}
+        {onText && (
+          <button type="button" onClick={onText} className={clsx(pill, 'border border-brand-200 text-brand-700')} data-testid="camera-notice-write">
+            <Type className="size-4" aria-hidden="true" /> Write a text post
+          </button>
+        )}
+      </div>
+    </section>
   )
 }
 

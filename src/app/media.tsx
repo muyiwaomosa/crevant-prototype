@@ -36,7 +36,8 @@ import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicLis
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
-import { FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind } from "./liveCamera";
+import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind, type CameraProblem } from "./liveCamera";
+import { releaseCreateCamera, takeCreateCamera, useCreateCameraSignal } from "./createCamera";
 import { createPortal, flushSync } from "react-dom";
 import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
@@ -497,7 +498,8 @@ function PhotoComposer({
   // SP-PRODUCT-007F (Porcelain, which replaces Signature in place: design_v2): Create Post opens on Photo, Video, Text
   // and Choose from library; the camera is full screen and goes straight to a full-screen preview (Retake, an optional
   // caption, Publish). The same pick(), checks, uploads and publish as before. Reactions keep their own screen.
-  const porcelain = simple && features?.designV2 === true && !reactionTo;
+  // Founder decision (Dec 23): with composer_v2, live_camera or design_v2 off, Create stays exactly as before.
+  const porcelain = simple && features?.designV2 === true && features?.liveCamera === true && !reactionTo;
   const universal = full && threeTopics && !simple;
   const { profile } = useMyProfile();
   const textId = useId();
@@ -528,6 +530,10 @@ function PhotoComposer({
   // (Retake reopens the camera; a chosen file is changed from the library instead).
   const [capture, setCapture] = useState<CameraKind | null>(null);
   const [source, setSource] = useState<"camera" | "library">("library");
+  // Create, Capture, Publish: the camera opened by the tap on Create itself (see createCamera.ts). If it can't be used
+  // as it opens, Create shows its choices with why and what to do instead (notice), never the file picker by itself.
+  const [auto, setAuto] = useState(false);
+  const [notice, setNotice] = useState<{ problem: CameraProblem; kind: CameraKind } | null>(null);
   const [textCaret, setTextCaret] = useState<number | null>(null);
   const topics = useTopicList();
   const labelOptions = usePostLabelOptions();
@@ -556,6 +562,24 @@ function PhotoComposer({
   const dirty = length > 0 || photo !== null || video !== null;
   const over = length > LIMITS.post;
   const busy = reading || publishing;
+  const createSignal = useCreateCameraSignal();
+  useEffect(() => {
+    if (!porcelain) return;
+    const t = takeCreateCamera();
+    if (!t) return;
+    // Media already here, or a publish on its way: Create stays as it is.
+    if (photo || video || reading || publishing) return releaseCreateCamera(t);
+    if (t.unsupported) {
+      setNotice({ problem: t.unsupported, kind: t.kind });
+      return;
+    }
+    setNotice(null);
+    setCameraRequest(t.request);
+    setCapture(t.kind);
+    setAuto(true);
+    // Once per tap on Create (and once the switches are read); the rest is read as it is then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [porcelain, createSignal]);
   // One publish at a time from Create: another post may be drafted meanwhile, and posted once the first is live.
   const otherPublishing = held && store!.entries.some((e) => e.job !== job && isActive(e.job.snapshot.phase));
   const cannotPost =
@@ -859,21 +883,38 @@ function PhotoComposer({
                   // Asked inside the member's own tap, so the browser shows its prompt reliably (see requestCamera).
                   setCameraRequest(requestCamera(k, "environment") ?? undefined);
                   setCapture(k);
+                  setAuto(false);
+                  setNotice(null);
                 },
                 closeCapture: () => {
                   setCapture(null);
                   setCameraRequest(undefined);
+                  setAuto(false);
                 },
                 captured: (file) => {
                   setCapture(null);
                   setCameraRequest(undefined);
+                  setAuto(false);
+                  setNotice(null);
                   setSource("camera");
                   pick(file);
                 },
                 fromLibrary: (file) => {
-                  if (file) setSource("library");
+                  if (file) {
+                    setSource("library");
+                    setNotice(null);
+                  }
                   pick(file);
                 },
+                auto,
+                notice,
+                unavailable: (problem) => {
+                  setNotice({ problem, kind: capture ?? "photo" });
+                  setCapture(null);
+                  setCameraRequest(undefined);
+                  setAuto(false);
+                },
+                clearNotice: () => setNotice(null),
                 source,
                 mediaKind: photo || reading ? "photo" : withVideo ? "video" : null,
                 discard: () => {
@@ -1283,6 +1324,18 @@ function SimpleComposer(p: {
         focusText={() => requestAnimationFrame(() => textRef.current?.focus())}
       />
     );
+  const cameraNotice = pc?.notice && (
+    <CameraNotice
+      problem={pc.notice.problem}
+      kind={pc.notice.kind}
+      onRetry={() => pc.openCapture(pc.notice!.kind)}
+      onLibrary={mediaOn ? p.openLibrary : undefined}
+      onText={() => {
+        pc.clearNotice();
+        textRef.current?.focus();
+      }}
+    />
+  );
   const modes = pc && (
     <CreateModes
       pc={pc}
@@ -1293,7 +1346,7 @@ function SimpleComposer(p: {
     />
   );
   return (
-    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined}>
+    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} inert={pc?.capture ? true : undefined}>
       <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
         <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel={pc ? "Close" : undefined} className={pc ? "grid size-11 place-items-center rounded-full text-ink-800" : "flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700"}>
           {pc ? <X className="size-6" aria-hidden="true" /> : "Cancel"}
@@ -1318,6 +1371,7 @@ function SimpleComposer(p: {
       </div>
       {/* Publishing shows right under Post, where the member just tapped (founder report, Dec 17: below the photo it was off screen). */}
       {p.status}
+      {cameraNotice}
       {modes}
       <div className="flex items-center gap-2.5" data-composer-section="identity">
         <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
@@ -1386,6 +1440,7 @@ function SimpleComposer(p: {
           name="post"
           onFile={(file) => pc.captured(file)}
           onClose={pc.closeCapture}
+          onUnavailable={pc.auto ? pc.unavailable : undefined}
           onLibrary={
             mediaOn
               ? () => {
@@ -1424,6 +1479,12 @@ type PorcelainCreate = {
   mediaKind: "photo" | "video" | null;
   /** Removes the photo or video (the caption stays). */
   discard: () => void;
+  /** The camera was opened by the tap on Create itself (not from Create's choices). */
+  auto: boolean;
+  /** Why the camera opened from Create couldn't be used, shown on Create's choices. */
+  notice: { problem: CameraProblem; kind: CameraKind } | null;
+  unavailable: (problem: CameraProblem) => void;
+  clearNotice: () => void;
 };
 
 /**

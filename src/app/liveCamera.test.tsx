@@ -288,6 +288,25 @@ describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
     expect(q.onLibrary).not.toHaveBeenCalled()
   })
 
+  it('opened by the tap on Create: a camera that can\u2019t be used as it opens is handed back once, so Create can show its choices', async () => {
+    getUserMedia.mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    const onUnavailable = vi.fn()
+    full({ onUnavailable })
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1))
+    expect(onUnavailable).toHaveBeenCalledWith('denied')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(onUnavailable).toHaveBeenCalledTimes(1)
+    cleanup()
+    // A camera that opens is never handed back, even if a later switch fails: that is explained in the camera itself.
+    const onUnavailable2 = vi.fn()
+    full({ onUnavailable: onUnavailable2 })
+    await screen.findByRole('button', { name: 'Take photo' })
+    getUserMedia.mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
+    fireEvent.click(screen.getByTestId('capture-mode-video'))
+    expect(await screen.findByTestId('capture-problem')).toBeTruthy()
+    expect(onUnavailable2).not.toHaveBeenCalled()
+  })
+
   it('a refused camera: the steps for this device, Try again, Choose from library and Write a text post; a refused microphone offers Photo', async () => {
     getUserMedia.mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
     const p = full()

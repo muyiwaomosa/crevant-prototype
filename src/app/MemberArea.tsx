@@ -20,8 +20,8 @@ import { WelcomeGate } from './welcomeScreens'
 import { useFeaturesState } from './onboarding'
 import { ModerationProvider } from './moderation'
 import { FeedbackProvider } from './feedback'
-import { MediaProvider } from './media'
-import { VideoProvider } from './video'
+import { MediaProvider, usePhotosEnabled } from './media'
+import { VideoProvider, useVideoStatus } from './video'
 import { PublishingIndicator, PublishingProvider } from './publishingStore'
 import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
@@ -50,6 +50,7 @@ import { ActivityBell, MessagesLink } from './activity'
 import { useDesignV2, useDesignV2On } from './designV2'
 import { HeaderLeadContext } from './headerLead'
 import { MemberChromeProvider } from './memberChrome'
+import { startCreateCamera } from './createCamera'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -777,6 +778,14 @@ function MemberLayout() {
   const sheet = v2 && SHEET_ROUTES.includes(pathname)
   // SP-PRODUCT-006A: on phones a page's cobalt band puts its top row (title or Back) here, in the header's row.
   const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null)
+  // SP-PRODUCT-007F (Porcelain Create: composer_v2, design_v2 and live_camera on): Create, Capture, Publish. A tap on
+  // Create asks for the camera inside the tap, and Create opens on the full-screen camera (Photo first). Off: a link.
+  const features = useFeaturesState()
+  const photosOn = usePhotosEnabled()
+  const videosOn = useVideoStatus()?.enabled === true
+  const cameraCreate = features?.composerV2 === true && features?.designV2 === true && features?.liveCamera === true && (photosOn || videosOn)
+  const onCreateTap = cameraCreate ? () => startCreateCamera(photosOn ? 'photo' : 'video') : undefined
+  const tapFor = (item: (typeof NAV)[number]) => (item.to === '/app/new' ? onCreateTap : undefined)
   return (
     <ToastProvider>
       <PublishingProvider>
@@ -902,6 +911,7 @@ function MemberLayout() {
                     end={item.end}
                     title={item.label}
                     data-tour={item.tour}
+                    onClick={tapFor(item)}
                     className={({ isActive }) => tabRailItemClass(lit(item, isActive), item.to === '/app/new')}
                   >
                     <item.icon />
@@ -917,7 +927,7 @@ function MemberLayout() {
               className={`hidden ${RAIL_STICKY} desk:grid desk:content-start desk:gap-1 desk:self-start desk:overflow-y-auto desk:border-r desk:border-hairline desk:px-3 desk:py-4`}
             >
               {NAV.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} className={({ isActive }) => railItemClass(lit(item, isActive))}>
+                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} onClick={tapFor(item)} className={({ isActive }) => railItemClass(lit(item, isActive))}>
                   <item.icon />
                   <span>{item.label}</span>
                 </NavLink>
@@ -964,7 +974,7 @@ function MemberLayout() {
             className={clsx('fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden', v2 && 'tab:hidden')}
           >
             {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => barItemClass(lit(item, isActive))}>
+              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} onClick={tapFor(item)} className={({ isActive }) => barItemClass(lit(item, isActive))}>
                 <item.icon />
                 <span>{item.label}</span>
               </NavLink>

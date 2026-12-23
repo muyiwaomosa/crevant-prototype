@@ -741,6 +741,34 @@ async function established(browser, vp) {
 
     // The composer (m05, d05) and J7.
     await journey('J7', vp, page, async (notes) => {
+      // SP-PRODUCT-007F (Create, Capture, Publish; composer_v2, design_v2 and live_camera on): a tap on Create asks for
+      // the camera inside the tap and opens it full screen. This browser has no camera (the fake camera runs only in the
+      // local journey, sp004b step 7, which counts the three taps to a published photo), so staging shows the fallback:
+      // Create's choices, explained, with Choose from library and Write a text post on screen and nothing opened by
+      // itself. Phones only (the Create tab of the bar); with any of the three switches off, Create opens as before.
+      let fallbackOk = true
+      let fallbackSeen = null
+      if (vp === 'mobile') {
+        await page.goto(appUrl('/app'))
+        await homeLoaded(page)
+        let pickers = 0
+        const onPicker = () => pickers++
+        page.on('filechooser', onPicker)
+        await page.getByTestId('member-bar').getByRole('link', { name: 'Create' }).click()
+        await page.locator('[data-testid="post-composer"]').first().waitFor({ timeout: TIMEOUT })
+        const notice = page.getByTestId('camera-notice')
+        if (await visible(notice, 8000)) {
+          const problem = await notice.getAttribute('data-problem')
+          fallbackOk = ['denied', 'no_camera'].includes(problem) && (await page.getByTestId('live-camera').count()) === 0 &&
+            (await onScreen(page, page.getByTestId('camera-notice-library'))) && (await onScreen(page, page.getByTestId('camera-notice-write'))) && pickers === 0
+          fallbackSeen = `one tap on Create with no camera: Create's choices, explained (${problem}), Choose from library and Write a text post on screen, no picker opened ${fallbackOk}`
+        } else {
+          fallbackOk = (await page.getByTestId('live-camera').count()) === 0
+          fallbackSeen = `one tap on Create: no camera asked for (composer_v2, design_v2 or live_camera off as the app reads them), no camera layer ${fallbackOk}`
+        }
+        page.off('filechooser', onPicker)
+        notes.push(fallbackSeen)
+      }
       const composer = await openComposer(page)
       const text = `Staging acceptance photo post ${vp} ${RUN} (test data, removed after each run)`
       // SP-PRODUCT-007F (Porcelain Create, design_v2 with composer_v2): Photo / Video / Text and Choose from library on
@@ -832,7 +860,7 @@ async function established(browser, vp) {
       await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
-      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk
+      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk && fallbackOk
       if (!ok) return false
       if (photoAbove === null) return ['skip', 'the photo step needs photos on (the rest passed)']
       // Home never shows the member's own posts (UX-43, founder decision); the prototype shows it at the top.
