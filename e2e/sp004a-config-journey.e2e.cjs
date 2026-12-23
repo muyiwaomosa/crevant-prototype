@@ -30,6 +30,7 @@ const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
+const { openPhotos, closePhotos, attachPhoto } = require('./lib/visual-post.cjs')
 
 const env = (k) => {
   const v = process.env[k]
@@ -358,7 +359,9 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
     await cardFor(page, post1).first().waitFor({ timeout: 20000 })
     await screenChecks(page, 'Home (light)')
 
-    // b. Create: the existing composer.
+    // b. Create: the existing composer. SP-PRODUCT-007 (visual first): the post below has a photo, so photos open for
+    // members first (closed again after it), as Production has them.
+    openPhotos(sql)
     await page.goto(`${APP}/app/new`)
     const form = page.locator('form[data-testid="post-composer"]')
     await form.waitFor()
@@ -368,12 +371,14 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
       check('…with no Camera button and no live camera', (await page.getByRole('button', { name: /camera/i }).count()) === 0 && (await page.getByTestId('live-camera').count()) === 0)
     }
     await screenChecks(page, 'Create (light)')
-    // A text post naming M (accepted 1.4-interim) and N (not); it ends on a plain word, so no suggestion list is open.
+    // A post whose caption names M (accepted 1.4-interim) and N (not); it ends on a plain word, so no suggestion list is
+    // open. SP-PRODUCT-007: with a photo (text alone no longer publishes).
     const postText = `Config check ${RUN}: thanks @${user('m')} and @${user('n')} for the walk today`
     await form.locator('[data-composer-section="text"] textarea').fill(postText)
+    await attachPhoto(page, 'walk.jpg')
     await form.locator('button[type="submit"]').click()
     const ownPost = await waitFor(() => sql(`select coalesce((select id::text from social.posts where author_id = '${id.a}' and body = '${postText.replace(/'/g, "''")}' and deleted_at is null), '')`), 20000)
-    check('…publishing a text post from Create works', Boolean(ownPost))
+    check('…publishing a post (a photo with its caption) from Create works', Boolean(ownPost))
     await page.waitForURL(`${APP}/app`, { timeout: 20000 }).catch(() => {})
     await homeLoaded(page)
     const atOnce = await cardFor(page, ownPost).first().waitFor({ timeout: 10000 }).then(() => true, () => false)
@@ -384,6 +389,7 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
     check('…and still there, once, after a reload', afterReload && (await cardFor(page, ownPost).count()) === 1)
     await screenChecks(page, 'Home with the member\'s own post (light)')
     check('the post records no camera request', (await cameraAsked(page)) === 0)
+    closePhotos(sql)
 
     // e. Mentions: M (accepted) recorded and notified; N (not accepted) never recorded.
     const recordedFor = (who) => sql(`select count(*) from social.mentions where item_kind = 'post' and item_id = '${ownPost}' and mentioned_id = '${who}'`)
