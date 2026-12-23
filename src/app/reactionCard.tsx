@@ -228,11 +228,8 @@ function ReactionWords({ post, body, editing }: { post: Post; body: string; edit
         </p>
       )}
       {post.media?.kind === 'photo' && <PostPhoto post={post} />}
-      {post.media?.kind === 'video' && (
-        <div className="mt-3">
-          <PostVideo post={post} />
-        </div>
-      )}
+      {/* PostVideo keeps its own top margin, the same as PostPhoto's (SP-PRODUCT-007 media consistency). */}
+      {post.media?.kind === 'video' && <PostVideo post={post} />}
     </>
   )
 }
