@@ -11866,19 +11866,32 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.queryByTestId('score-chip')).toBeNull()
     expect(screen.queryByTestId('points-strip-fold')).toBeNull()
     expect(within(header).queryByTestId('header-messages')).toBeNull()
+    // Dec 23 amendment, section 2: logo, the points (balance over the bar), then Search, Insights and the bell, in that
+    // order; Saved and Settings are not in the header (Saved stays in the Profile).
+    const end = within(header).getByTestId('header-actions')
+    // (The bell follows them when the Activity Centre is on; it is off in this fixture.)
+    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-search', 'header-insights'])
+    expect(within(end).getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
+    expect(within(end).getByRole('link', { name: 'Search' }).getAttribute('href')).toMatch(/^\/app\/discover(\/search)?$/)
+    for (const el of end.querySelectorAll('a,button')) expect(el.className).toMatch(/\bsize-11\b/)
+    expect(within(header).queryByTestId('header-settings')).toBeNull()
+    expect(within(header).queryByRole('link', { name: /Saved/ })).toBeNull()
+    const order = [...header.querySelectorAll('[data-testid="member-brand"],[data-testid="header-points"],[data-testid="header-actions"]')].map((el) => el.getAttribute('data-testid'))
+    expect(order).toEqual(['member-brand', 'header-points', 'header-actions'])
     // SP-PRODUCT-007B (Porcelain): no heading; each member a portrait card (picture, first name over a scrim, a small
-    // dot while unseen); Edit Clique last, in an open dashed slot of the same size with a plus.
+    // dot while unseen); Add to Clique (Dec 23 amendment, replacing Edit Clique) last, in an open dashed slot of the
+    // same size with a plus.
     expect(band.dataset.layout).toBe('ux13')
     expect(band.dataset.design).toBe('porcelain')
     expect(within(band).queryByRole('heading')).toBeNull()
     const links = within(band).getAllByRole('link')
-    expect(links.at(-1)!.getAttribute('data-testid')).toBe('clique-edit')
-    const edit = within(band).getByRole('link', { name: 'Edit Clique' })
+    expect(links.at(-1)!.getAttribute('data-testid')).toBe('clique-add')
+    const edit = within(band).getByRole('link', { name: 'Add to Clique' })
     expect(edit).toBe(links.at(-1))
-    expect(edit.getAttribute('href')).toBe('/app/clique')
+    expect(edit.getAttribute('href')).toBe('/app/discover?tab=creators&from=clique')
     expect(edit.className).toMatch(/\bborder-dashed\b[\s\S]*\bborder-accent-edge\b/)
     expect(edit.className).toMatch(/\bh-\[7\.5rem\][\s\S]*\bw-\[5\.5rem\]/)
-    expect(within(edit).getByTestId('clique-edit-slot')).toBeTruthy()
+    expect(within(edit).getByTestId('clique-add-slot')).toBeTruthy()
     const portraits = within(band).getAllByTestId('clique-portrait')
     expect(portraits).toHaveLength(1)
     for (const p of portraits) {

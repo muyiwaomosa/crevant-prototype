@@ -312,6 +312,27 @@ describe('Signature Discover (design_v2 with ux13_discover)', () => {
     expect(cohorts).toEqual([null, 'new'])
   })
 
+  it('Dec 23 amendment: opened from Add to Clique, the Creators tab shows the Clique count and Manage Clique; full, it says adding means choosing who they replace', async () => {
+    const inClique = (id: string) => ({ id, username: id, displayName: id, avatarUrl: null, inMyClique: true, followedByMe: true }) as never
+    const first = makeApi(SIG, { relationships: async () => [inClique('a'), inClique('b')], cliqueLimit: async () => 25 } as never)
+    renderAt('/app/discover?tab=creators&from=clique', first.api)
+    const note = await screen.findByTestId('clique-capacity')
+    expect(note.dataset.full).toBe('false')
+    expect(note.textContent).toContain('2 of 25 in your Clique')
+    expect(within(note).getByRole('link', { name: 'Manage Clique' }).getAttribute('href')).toBe('/app/clique')
+    cleanup()
+    const full = makeApi(SIG, { relationships: async () => [inClique('a'), inClique('b')], cliqueLimit: async () => 2 } as never)
+    renderAt('/app/discover?tab=creators&from=clique', full.api)
+    const fullNote = await screen.findByTestId('clique-capacity')
+    expect(fullNote.dataset.full).toBe('true')
+    expect(fullNote.textContent).toContain('Your Clique is full (2 of 2). Adding someone lets you choose who they replace.')
+    cleanup()
+    // Not from the Clique: no note.
+    renderAt('/app/discover?tab=creators', makeApi(SIG).api)
+    await screen.findByRole('tablist', { name: 'Discover' })
+    expect(screen.queryByTestId('clique-capacity')).toBeNull()
+  })
+
   it('Back from a post restores the chip, the filter and the scroll position (ux13_navigation off: kept here)', async () => {
     const { api } = makeApi(SIG)
     renderAt('/app/discover?feed=latest&kind=photo', api)

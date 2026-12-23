@@ -12,6 +12,7 @@ import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
 import { railShowsCreators } from './ux13Layout'
 import { useDesignV2On } from './designV2'
+import { capacityLabel, useCliqueLimit } from './cliqueLimit'
 import { MosaicGrid, MosaicSkeleton, mosaicKind, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './profileSignature.css'
@@ -987,6 +988,29 @@ const CREATOR_FILTERS: Array<[CreatorCohort | null, string]> = [
 ]
 
 /**
+ * SP-PRODUCT-007 Porcelain refinement (Dec 23 amendment, section 3): opened from the Clique strip's Add to Clique, the
+ * Creators tab says how full the Clique is and keeps the way to the existing Clique management (Manage Clique). When
+ * it is full it says that adding someone means choosing who they replace (the existing replacement sheet, opened by
+ * a card's Add to Clique). Nothing until both reads are in; no limit from the server shows the count alone.
+ */
+function CliqueCapacityNote() {
+  const api = useAppApi()
+  const limit = useCliqueLimit()
+  const rel = useLoad(() => api.relationships(), [api])
+  if (limit === undefined || !rel.data) return null
+  const count = rel.data.filter((r) => r.inMyClique).length
+  const full = !!limit && count >= limit
+  return (
+    <p className="m-0 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta leading-snug text-[var(--sig-muted)]" data-testid="clique-capacity" data-full={full ? 'true' : 'false'}>
+      <span>{full ? `Your Clique is full (${capacityLabel(count, limit).replace(' in your Clique', '')}). Adding someone lets you choose who they replace.` : capacityLabel(count, limit)}</span>
+      <Link to="/app/clique" className="inline-flex min-h-11 items-center font-semibold text-[var(--sig-accent)] underline underline-offset-2" data-testid="clique-manage">
+        Manage Clique
+      </Link>
+    </p>
+  )
+}
+
+/**
  * Creators to Discover with the cohort filter: See All Creators, and (porcelain) Discover's Creators tab, where each
  * creator is a card with their bio, Follow and Add to Clique (the existing follow and Clique logic, limits and
  * eligibility), its answer and scroll kept for the way back.
@@ -1022,6 +1046,7 @@ function AllCreators({ porcelain = false }: { porcelain?: boolean } = {}) {
             </button>
           ))}
         </div>
+        {params.get('from') === 'clique' && <CliqueCapacityNote />}
         {list.error !== null && <ErrorNote error={list.error} />}
         {list.loading && !list.data && list.error === null && <CreatorsSkeleton />}
         {list.data && list.data.length === 0 && (

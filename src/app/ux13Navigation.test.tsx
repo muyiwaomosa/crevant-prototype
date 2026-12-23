@@ -667,7 +667,7 @@ describe('Clique strip (AC-3.3, ux13_layout)', () => {
 describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits', () => {
   const V2 = { ...LAYOUT, designV2: true }
 
-  it('no heading; portrait cards newest post first (seen or not), members with no posts after; Edit Clique last in an open dashed slot; a dot while unseen', async () => {
+  it('no heading; portrait cards newest post first (seen or not), members with no posts after; Add to Clique last in an open dashed slot (Dec 23 amendment: replacing Edit Clique); a dot while unseen', async () => {
     const none = { ...rel(4, true), latestPostAt: null }
     const { api } = makeApi(V2, {
       // c1 posted 1h ago, c2 2h ago, c3 3h ago (but has an unseen post from 30 minutes ago), c4 never; c5 is followed only.
@@ -680,7 +680,7 @@ describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits'
     expect(strip.dataset.design).toBe('porcelain')
     expect(within(strip).queryByRole('heading')).toBeNull()
     const links = within(strip).getAllByRole('link')
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/catch-up/c3', '/app/catch-up/c1', '/app/catch-up/c2', '/app/catch-up/c4', '/app/clique'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/catch-up/c3', '/app/catch-up/c1', '/app/catch-up/c2', '/app/catch-up/c4', '/app/discover?tab=creators&from=clique'])
     // Named in full to assistive technology; the first name shown over the picture.
     expect(links[0].textContent).toContain('Creator3')
     expect(within(strip).getByRole('link', { name: /^Creator3 Person has more than 9 new posts$/ })).toBe(links[0])
@@ -703,23 +703,35 @@ describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits'
       expect(scrim.getAttribute('style')).toBeNull()
       expect(scrim.nextElementSibling!.className).toMatch(/\btext-on-media\b/)
     }
-    const edit = links[4]
-    expect(edit.dataset.testid).toBe('clique-edit')
-    expect(edit.textContent).toBe('Edit Clique')
-    expect(edit.className).toMatch(/\bborder-dashed\b/)
-    expect(within(edit).getByTestId('clique-edit-slot')).toBeTruthy()
+    const add = links[4]
+    expect(add.dataset.testid).toBe('clique-add')
+    expect(add.textContent).toBe('Add to Clique')
+    expect(add.dataset.full).toBe('false')
+    expect(add.className).toMatch(/\bborder-dashed\b/)
+    expect(within(add).getByTestId('clique-add-slot')).toBeTruthy()
+    expect(within(strip).queryByText('Edit Clique')).toBeNull()
     // Keyboard: every card and the slot is a link in order (Tab reaches each), with a visible focus style.
     for (const a of links) expect(a.className).toMatch(/focus-visible:outline/)
     expect(within(strip).queryByTestId('clique-hint')).toBeNull()
   })
 
-  it('an empty Clique: the hint line, then Edit Clique (still last)', async () => {
+  it('an empty Clique: the hint line, then Add to Clique (still last)', async () => {
     const { api } = makeApi(V2)
     renderAt('/app', api)
     const strip = await screen.findByTestId('clique-row')
     const items = [...within(strip).getByTestId('clique-strip').children]
-    expect(items.map((li) => (li.querySelector('a') ? li.querySelector('a')!.dataset.testid : li.getAttribute('data-testid')))).toEqual(['clique-hint', 'clique-edit'])
-    expect(within(strip).getByRole('link', { name: 'Edit Clique' }).getAttribute('href')).toBe('/app/clique')
+    expect(items.map((li) => (li.querySelector('a') ? li.querySelector('a')!.dataset.testid : li.getAttribute('data-testid')))).toEqual(['clique-hint', 'clique-add'])
+    expect(within(strip).getByRole('link', { name: 'Add to Clique' }).getAttribute('href')).toBe('/app/discover?tab=creators&from=clique')
+  })
+
+  it('a full Clique: Add to Clique says so and still opens the creators (where adding opens the replacement sheet)', async () => {
+    const { api } = makeApi(V2, { relationships: async () => [rel(1, true), rel(2, true)], cliqueLimit: async () => 2 } as never)
+    renderAt('/app', api)
+    const strip = await screen.findByTestId('clique-row')
+    const add = await within(strip).findByTestId('clique-add')
+    await waitFor(() => expect(add.dataset.full).toBe('true'))
+    expect(within(add).getByTestId('clique-add-full').textContent).toBe('Full: swap someone')
+    expect(add.getAttribute('href')).toBe('/app/discover?tab=creators&from=clique')
   })
 
   it('with ux13_navigation, Back returns the strip to where it was scrolled', async () => {
