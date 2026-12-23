@@ -423,7 +423,9 @@ jobs:
       # This normally takes about ten seconds, but the package mirror has stalled for
       # 20 minutes or more, which used up the job's time before any journey ran. Each
       # attempt is capped at four minutes and tried up to three times, so a stalled
-      # mirror fails fast instead. The libx264 check is unchanged.
+      # mirror fails fast instead. The libx264 check is unchanged. An attempt cut off
+      # mid-install leaves dpkg interrupted, which made every later attempt fail at once
+      # (#414, Dec 23), so the next attempt first finishes the interrupted install.
       - name: Install ffmpeg
         timeout-minutes: 13
         run: |
@@ -436,6 +438,7 @@ jobs:
               echo "ffmpeg install attempt $attempt did not finish; trying again"
               [ "$attempt" -lt 3 ] || exit 1
               sleep 10
+              sudo timeout 240 dpkg --configure -a || true
             done
           fi
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
