@@ -256,7 +256,7 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
       data-testid="activity-mark-all"
       className={
         signature
-          ? 'min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-meta font-bold text-accent-edge transition-colors hover:bg-ink-100 disabled:text-text-secondary disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-edge motion-reduce:transition-none'
+          ? 'min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-meta font-bold text-on-header transition-colors hover:bg-header-hover disabled:text-header-muted disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-header-focus motion-reduce:transition-none'
           : 'min-h-9 rounded-full px-3 text-meta font-semibold text-brand-700 hover:bg-brand-50 disabled:text-sp-muted disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500'
       }
     >
@@ -349,9 +349,9 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
     <div data-testid="activity-feed" data-filter={filter} data-look="signature">
       {/* SP-PRODUCT-007 Porcelain (founder amendment, Dec 23, second review: the approved Activity mockup): the app's own
           header stays as the first row (badge, points and bar, the bell); this second row is Back, the full Activity
-          title and Mark all as read in cobalt; the filters follow on the sheet. Everything here is drawn in the page's primary
-          text colour on the header's ground (on-header is light text outside the header itself, which made Back and
-          the title invisible on the ivory band), so Back and the action are visible in both themes, and the title never truncates. */}
+          title and Mark all as read; the filters follow on the sheet. SP-PRODUCT-007 Cobalt (Dec 23, final): the band
+          continues the cobalt header, so Back, the title and Mark all as read are the header's white (7.9:1, the
+          disabled action white at 80%, 5.3:1) with a white focus ring, in both themes; the title never truncates. */}
       <div data-sig-band="" className="sp-act-band -mx-3 -mt-3 px-3 pb-[30px] pt-2 sm:rounded-t-[24px]" data-testid="activity-band">
         <div className="flex min-h-14 items-center gap-1" data-testid="activity-title-row">
           <button
@@ -360,11 +360,11 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
             aria-label="Back"
             title="Back"
             data-testid="activity-back"
-            className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-text-primary transition-colors hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-edge motion-reduce:transition-none"
+            className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-on-header transition-colors hover:bg-header-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-header-focus motion-reduce:transition-none"
           >
             <ArrowLeft className="size-[22px]" strokeWidth={2} aria-hidden="true" />
           </button>
-          <h1 className="m-0 min-w-0 flex-1 font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em] text-text-primary" data-testid="activity-title">
+          <h1 className="m-0 min-w-0 flex-1 font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em] text-on-header" data-testid="activity-title">
             Activity
           </h1>
           {markAllButton}

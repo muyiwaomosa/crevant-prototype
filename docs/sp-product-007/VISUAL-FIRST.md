@@ -2,6 +2,15 @@
 
 ## Status (Dec 23, 2026): D1 to D4 approved for Staging; implemented
 
+**Founder decision B1 (Dec 23, release mode): the composer rule follows the switch.** The client reads `visual_first`
+from `app_features` (`visualFirst`). On: exactly as below (Create offers Library, Photo and Video; the caption alone
+waits). Off, or absent where the migration isn't applied (member Production today): members post exactly as before this
+release: text alone publishes, the "Add a photo or video" line never shows, creator styling (Aa) is offered as before,
+and Create's Quick Picks add a fourth tile, **Text** (soft cobalt, `--color-pick-text`), which opens Create on its text
+box. No database change: the server refusal already keys off the switch. Tests: `src/app/app.test.tsx` (both states, the
+classic and the Porcelain composer), `e2e/photo-journey.e2e.cjs` (off then on), `e2e/sp004b-reaction-journey.e2e.cjs`
+step 7 and hosted J7 (Text expected only while off).
+
 The founder approved D1 to D4 for a Staging build. Member Production is not approved.
 
 * Migration `supabase/migrations/20270130500000_sp007_visual_first.sql`, behind a new switch **visual_first, created off**.
@@ -27,8 +36,8 @@ The founder approved D1 to D4 for a Staging build. Member Production is not appr
 * Nothing stored changes and nothing is deleted. Rollback: switch off; full removal
   `scripts/db/staging-rollback-sp007-visual-first.sql` (tested by `scripts/db/rollback-sp007-visual-first-test.sh`).
 * Tests: `supabase/tests/139_sp007_visual_first.sql` (member check), `supabase/tests-local/99990_sp007_visual_first.sql`.
-* Hosted suites: `sp-ux-002-v13` J7 never publishes words alone (Create has had no text option since Quick Picks,
-  whatever visual_first says): it checks that Publish waits and says why, then posts a photo made in the browser at run
+* Hosted suites: `sp-ux-002-v13` J7 never publishes words alone. With visual_first on it checks there is no text option
+  on Create (with it off, B1: Text is offered last and Publish is ready for words alone), and that Publish waits and says why, then posts a photo made in the browser at run
   time when photos are open, or a two second video made at run time with ffmpeg when they are not, and checks the
   caption on the posted card; with photos open it then publishes a run-time video post too (videos open) and checks
   its caption and the video above it the same way. P7's "text posts in three sizes" is superseded by visual first: with no text post on
@@ -165,7 +174,7 @@ because no row is written. Safe to run at any time; the client works with either
 
 ## Frontend change in this PR (no database)
 
-- `src/app/media.tsx`: an original post needs a photo or video in every composer variant (classic, simple, porcelain,
+- `src/app/media.tsx`: while visual_first is on (founder decision B1: only then), an original post needs a photo or video in every composer variant (classic, simple, porcelain,
   Home inline). Publish stays disabled with the line "Add a photo or video to post. The caption is optional." (or a
   paused wording if media is off). Reactions keep text. Control Center Official posts pass `allowText`.
 - The creator styling panel (Aa) is no longer offered on Create, because it styled standalone text posts only.

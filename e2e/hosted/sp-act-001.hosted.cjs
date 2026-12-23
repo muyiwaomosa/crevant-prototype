@@ -192,6 +192,13 @@ async function firstVisible(choices, ms = 20000) {
     await sleep(250)
   }
 }
+// SP-UX-002 v1.3 S4: whether My Interests is on as the app reads it. /app/interests is My Interests while
+// ux13_my_interests is on and sends the member to Settings otherwise (myInterests.tsx, MyInterestsRoute).
+async function myInterestsOn(page) {
+  await page.goto(`${APP}/app/interests`)
+  const shown = await firstVisible({ mine: page.getByTestId('my-interests'), settings: page.getByTestId('settings-list') })
+  return shown === 'mine' && new URL(page.url()).pathname === '/app/interests'
+}
 // Active use of the page: small scrolls and pointer moves, as a member reading does.
 async function beActive(page, seconds) {
   for (let i = 0; i < seconds * 2; i++) {
@@ -400,6 +407,8 @@ async function phaseB(browser, vp) {
   const page = await newPage(ctx)
   let picked = []
   let onDiscover = false
+  // Whether first run asked "What brings you to Splitpost?" (the 08 switches on) and the member answered it.
+  let introAnswered = false
   try {
     await row('9', vp, page, 'first-run', async () => {
       const steps = []
@@ -434,6 +443,7 @@ async function phaseB(browser, vp) {
         await intention.getByRole('button', { name: 'Learn and explore', exact: true }).click()
         await intention.getByRole('button', { name: 'Continue', exact: true }).click()
         steps.push('what brings you')
+        introAnswered = true
       }
       await interestsHeading.waitFor()
       steps.push('interests')
@@ -473,6 +483,19 @@ async function phaseB(browser, vp) {
       return
     }
     await row('10', vp, page, 'interests-kept', async () => {
+      // SP-UX-002 v1.3 S4: while ux13_my_interests is on (on on staging), My Interests (/app/interests, Settings › My
+      // Interests) is the one place interests are kept and changed; Settings › Discover is "Your Discover choices"
+      // and holds neither the old interests list nor Make Splitpost yours. The picks from first run must be there.
+      if (await myInterestsOn(page)) {
+        const selected = page.getByTestId('interests-selected')
+        const kept = []
+        for (const p of picked) {
+          if (await visible(selected.getByRole('button', { name: `Remove ${p}`, exact: true }), 15000)) kept.push(p)
+        }
+        const shown = flat(await selected.innerText().catch(() => ''))
+        return [picked.length === 2 && kept.length === 2 ? 'pass' : 'fail',
+          `picked ${picked.join(' and ')}; My Interests (Settings › My Interests) shows them selected: ${kept.length}/2 (selected: ${shown.slice(0, 160) || 'none'})`]
+      }
       await page.goto(`${APP}/app/settings/discover`)
       const listed = page.getByTestId('discover-settings-interests')
       const yours = page.getByTestId('yours-about')
@@ -492,6 +515,26 @@ async function phaseB(browser, vp) {
       return [picked.length === 2 && kept.length === 2 ? 'pass' : 'fail', `picked ${picked.join(' and ')}; Settings (Make Splitpost yours) leads to Edit profile, which shows them chosen: ${kept.length}/2`]
     })
     await row('13', vp, page, 'tune-for-you', async () => {
+      // SP-UX-002 v1.3 S4: while ux13_my_interests is on, My Interests takes the place of Tune For you
+      // (progressive.tsx, TuneDiscoverPrompt; the v1.3 Discover has no such nudge). Tuning is never nagged for: Discover
+      // shows no Tune For you on any visit, and the member reaches My Interests from Settings.
+      if (await myInterestsOn(page)) {
+        const seen = []
+        let nudged = false
+        for (let i = 0; i < 4; i++) {
+          await page.goto(`${APP}/app/discover`)
+          await page.getByRole('heading', { name: 'Discover', level: 1 }).waitFor()
+          const tune = await visible(page.getByTestId('tune-discover'), 3000)
+          nudged = nudged || tune
+          seen.push(`visit ${i + 1}: ${tune ? 'Tune For you' : 'none'}`)
+        }
+        await page.goto(`${APP}/app/settings`)
+        await page.getByTestId('settings-list').getByRole('link', { name: 'My Interests', exact: true }).click()
+        await page.waitForURL(`${APP}/app/interests`)
+        const reached = await visible(page.getByTestId('my-interests'), 15000)
+        return [!nudged && reached ? 'pass' : 'fail',
+          `My Interests on: ${seen.join('; ')}; Settings › My Interests opens My Interests ${reached}`]
+      }
       // Discover visits are counted on this device; first run's landing on Discover was the first.
       const seen = []
       let shownAt = null
@@ -514,21 +557,34 @@ async function phaseB(browser, vp) {
       return [shownAt >= 3 && !again ? 'pass' : 'fail', `${seen.join('; ')}; after Not now and a reload: ${again ? 'shown again' : 'not shown'}`]
     })
     await row('12', vp, page, 'create-prompts', async () => {
+      // Create asks "What brings you to Splitpost?" only of a member who hasn't answered it (progressive.tsx,
+      // CreatePrompts). With the 08 switches on, first run asks it (row 9), so Create must not ask it again; the
+      // question Create then asks is what you share (sharing-prompt), and Not now must put that off across a reload,
+      // as it does the intent question when first run did not ask it.
       await page.goto(`${APP}/app/new`)
       const box = page.getByLabel('Write a post')
       await box.waitFor()
       const intent = await visible(page.getByTestId('intent-prompt'), 8000)
+      const sharingFirst = await visible(page.getByTestId('sharing-prompt'), introAnswered ? 8000 : 1000)
       await box.fill(`Acceptance draft ${RUN}`)
       // SP-PRODUCT-007 (visual first): text alone waits for a photo or video; the only thing holding Publish is that
-      // hint, never the intent question.
+      // hint, never a question.
       const publish = (await page.getByRole('button', { name: 'Publish', exact: true }).isEnabled())
         || (await page.getByTestId('composer-needs-media').count()) === 1
       await box.fill('')
-      if (intent) await page.getByTestId('intent-prompt').getByRole('button', { name: 'Not now' }).last().click()
+      // The question this member should be asked, and put off with Not now.
+      const askedId = introAnswered ? 'sharing-prompt' : 'intent-prompt'
+      const asked = introAnswered ? sharingFirst : intent
+      if (asked) await page.getByTestId(askedId).getByRole('button', { name: 'Not now' }).last().click()
       await page.reload()
       await page.getByLabel('Write a post').waitFor()
       const intentAgain = await visible(page.getByTestId('intent-prompt'), 4000)
+      const askedAgain = askedId === 'intent-prompt' ? intentAgain : await visible(page.getByTestId(askedId), 4000)
       const sharing = await page.getByTestId('sharing-prompt').count()
+      if (introAnswered) {
+        return [!intent && !intentAgain && asked && publish && !askedAgain ? 'pass' : 'fail',
+          `first run answered what brings you: intent question on Create ${intent ? 'asked again' : 'not asked again'}; what you share asked ${asked}, posting not blocked ${publish}; after Not now and a reload what you share ${askedAgain ? 'shown again' : 'not shown'}, intent ${intentAgain ? 'shown' : 'not shown'}`]
+      }
       return [intent && publish && !intentAgain ? 'pass' : 'fail', `intent question ${intent}, posting not blocked ${publish}; after Not now and a reload intent ${intentAgain ? 'shown again' : 'not shown'}, sharing question ${sharing ? 'shown' : 'not shown'}`]
     })
     let followed = false
