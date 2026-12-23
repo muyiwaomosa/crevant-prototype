@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { CalendarHeart, Gift, Heart, Info, MessageCircleHeart, Share2 } from 'lucide-react'
+import { CalendarHeart, Gift, Info, MessageCircleHeart, Share2 } from 'lucide-react'
 import { Sheet } from '../components/ui'
 import { STAGING_SUPABASE_URL } from '../auth/config'
 import { STAGING_PREVIEW_BUILD } from '../build-flags'
@@ -10,18 +10,19 @@ import './profileSignature.css'
 /**
  * SP-PRODUCT-006A: the Support Creator prototype (Staging only, no financial activation).
  *
- * On another creator's Signature profile the mint Support button opens a sheet that previews the ways to support a
- * creator: one-time support and monthly membership (both marked "Coming later", no prices, no payment fields, no
- * dates), support with engagement (free) and sharing the creator's profile. Nothing here reaches the server: the
- * component takes no data layer at all, and "Tell me when paid support opens" only shows a local confirmation.
+ * SP-PRODUCT-007: the profile's Support button now opens the nonfinancial Support sheet on every build
+ * (supportCreator.tsx). On a Staging build only, that sheet ends with a link to this prototype, which previews the
+ * ways to support a creator: one-time support and monthly membership (both marked "Coming later", no prices, no
+ * payment fields, no dates), support with engagement (free) and sharing the creator's profile. Nothing here reaches
+ * the server: the component takes no data layer at all, and "Tell me when paid support opens" only shows a local
+ * confirmation.
  *
  * The prototype exists only on a build configured for the Staging project: VITE_SUPABASE_URL equal to
  * STAGING_SUPABASE_URL, and (belt and braces) the build-time Staging flag that already gates the My Split sample
- * preview (STAGING_PREVIEW_BUILD: never true for a Vercel Production build). Any other build, member Production
- * included, renders nothing, and the profile keeps today's Support (the More menu's SupportButton and its membership
- * interest sheet).
+ * preview (STAGING_PREVIEW_BUILD: never true for a Vercel Production build). The Support sheet imports this module only
+ * behind that compile-time flag, so a Production bundle does not contain it at all, and its marker
+ * (SUPPORT_PROTOTYPE_MARKER) makes scripts/check-member-app-bundle.mjs refuse a Production bundle that does.
  */
-
 /** The gate itself (pure, for tests): the Staging project's URL on a Staging build. */
 export function supportPrototypeGate(url: unknown, stagingBuild: boolean): boolean {
   if (!stagingBuild || typeof url !== 'string') return false
@@ -39,20 +40,23 @@ export function isSupportPrototypeEnabled(): boolean {
 
 export const SUPPORT_PREVIEW_NOTE = 'Preview only. Paid support is not available yet. Nothing is charged and no payment details are collected.'
 
-/** The mint Support button and its preview sheet; nothing on any build but Staging, and never for the official account. */
-export function SupportCreatorButton({
-  creator,
-  onShare,
-  onEngage,
-  className,
-}: {
+/** In the prototype's code only: a member Production bundle that contains it is refused (scripts/staging-preview.mjs). */
+export const SUPPORT_PROTOTYPE_MARKER = 'splitpost-staging-support-prototype'
+
+export type SupportPrototypeEntryProps = {
   creator: { id: string; displayName: string }
   /** Shares the creator's profile (the profile's own Share). */
   onShare: () => void | Promise<void>
-  /** Brings the creator's posts into view (closing the sheet first). */
+  /** Brings the creator's posts into view (closing the sheets first). */
   onEngage?: () => void
-  className?: string
-}) {
+}
+
+/**
+ * SP-PRODUCT-007: the prototype's way in, at the foot of the nonfinancial Support sheet (supportCreator.tsx), which the
+ * profile's Support button opens on every build. Loaded on demand only by a Staging build; renders nothing on any other
+ * build, and never for the official account.
+ */
+export function SupportPrototypeEntry({ creator, onShare, onEngage }: SupportPrototypeEntryProps) {
   const official = useIsOfficial(creator.id)
   const [open, setOpen] = useState(false)
   if (official || !isSupportPrototypeEnabled()) return null
@@ -62,11 +66,15 @@ export function SupportCreatorButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className={clsx('sig-btn sig-btn-mint', className)}
+        className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-dashed px-4 py-2.5 text-left sig-line sig-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-accent)]"
         data-testid="support-prototype-button"
+        data-preview={SUPPORT_PROTOTYPE_MARKER}
       >
-        <Heart className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
-        Support<span className="sr-only">{` ${creator.displayName}`}</span>
+        <Info className="size-5 shrink-0" aria-hidden="true" />
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="text-body font-semibold">Staging preview: paid support ideas</span>
+          <span className="text-meta leading-snug sig-muted">Staging only. Never shown to members in Production.</span>
+        </span>
       </button>
       <SupportPrototypeSheet
         open={open}
@@ -108,7 +116,7 @@ export function SupportPrototypeSheet({
   }
   return (
     <Sheet open={open} onClose={close} title={`Support ${first}`} description="A preview of ways to support creators on Splitpost." testId="support-prototype-sheet">
-      <div className="sig-tokens grid gap-3">
+      <div className="sig-tokens grid gap-3" data-preview={SUPPORT_PROTOTYPE_MARKER}>
         <p className="flex items-start gap-2 rounded-2xl px-4 py-3 text-meta leading-snug sig-soft sig-ink" data-testid="support-prototype-note">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{SUPPORT_PREVIEW_NOTE}</span>

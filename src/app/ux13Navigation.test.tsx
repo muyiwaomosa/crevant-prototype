@@ -146,10 +146,12 @@ const auth = {
 } as unknown as SupabaseClient
 
 let here = ''
+let hereKey = ''
 let go: (n: number) => void = () => undefined
 function Probe() {
   const l = useLocation()
   here = l.pathname + l.search
+  hereKey = l.key
   const navigate = useNavigate()
   go = (n) => navigate(n)
   return null
@@ -659,6 +661,172 @@ describe('Clique strip (AC-3.3, ux13_layout)', () => {
     await screen.findByTestId('home-feed')
     await act(async () => {})
     expect(screen.queryByTestId('clique-row')).toBeNull()
+  })
+})
+
+describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits', () => {
+  const V2 = { ...LAYOUT, designV2: true }
+
+  it('no heading; portrait cards newest post first (seen or not), members with no posts after; Edit Clique last in an open dashed slot; a dot while unseen', async () => {
+    const none = { ...rel(4, true), latestPostAt: null }
+    const { api } = makeApi(V2, {
+      // c1 posted 1h ago, c2 2h ago, c3 3h ago (but has an unseen post from 30 minutes ago), c4 never; c5 is followed only.
+      relationships: async () => [none, rel(2, true), rel(3, true), rel(1, true), rel(5, false)],
+      unseenCreators: async () => [{ ...rel(3, true), unseenCount: 12, latestUnseenAt: ago(0.5) }, { ...rel(2, true), unseenCount: 1, latestUnseenAt: ago(2) }] as never,
+    })
+    renderAt('/app', api)
+    const strip = await screen.findByTestId('clique-row')
+    await waitFor(() => expect(within(strip).getAllByTestId('unseen-dot')).toHaveLength(2))
+    expect(strip.dataset.design).toBe('porcelain')
+    expect(within(strip).queryByRole('heading')).toBeNull()
+    const links = within(strip).getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/app/catch-up/c3', '/app/catch-up/c1', '/app/catch-up/c2', '/app/catch-up/c4', '/app/clique'])
+    // Named in full to assistive technology; the first name shown over the picture.
+    expect(links[0].textContent).toContain('Creator3')
+    expect(within(strip).getByRole('link', { name: /^Creator3 Person has more than 9 new posts$/ })).toBe(links[0])
+    expect(within(strip).getByRole('link', { name: /^Creator1 Person has nothing new$/ })).toBe(links[1])
+    expect(within(strip).getByRole('link', { name: /^Creator2 Person has 1 new post$/ })).toBe(links[2])
+    expect(links.slice(0, 4).map((a) => a.getAttribute('data-unseen'))).toEqual(['true', 'false', 'true', 'false'])
+    // Each card carries the time it is ordered by (newest first; none for a member with no posts).
+    const times = links.slice(0, 4).map((a) => a.getAttribute('data-latest'))
+    expect(times[3]).toBe('')
+    expect(times.slice(0, 3).every((t) => t && !Number.isNaN(Date.parse(t)))).toBe(true)
+    expect(Date.parse(times[0]!)).toBeGreaterThan(Date.parse(times[1]!))
+    expect(Date.parse(times[1]!)).toBeGreaterThan(Date.parse(times[2]!))
+    expect(within(links[1]).queryByTestId('unseen-dot')).toBeNull()
+    for (const a of links.slice(0, 4)) {
+      expect(a.dataset.testid).toBe('clique-portrait')
+      expect(a.className).toMatch(/\bh-\[7\.5rem\][\s\S]*\bw-\[5\.5rem\]/)
+      // The name sits over a scrim from the theme's tokens, never a hard-coded colour.
+      const scrim = a.querySelector('.from-scrim')!
+      expect(scrim.className).toMatch(/\bto-transparent\b/)
+      expect(scrim.getAttribute('style')).toBeNull()
+      expect(scrim.nextElementSibling!.className).toMatch(/\btext-on-media\b/)
+    }
+    const edit = links[4]
+    expect(edit.dataset.testid).toBe('clique-edit')
+    expect(edit.textContent).toBe('Edit Clique')
+    expect(edit.className).toMatch(/\bborder-dashed\b/)
+    expect(within(edit).getByTestId('clique-edit-slot')).toBeTruthy()
+    // Keyboard: every card and the slot is a link in order (Tab reaches each), with a visible focus style.
+    for (const a of links) expect(a.className).toMatch(/focus-visible:outline/)
+    expect(within(strip).queryByTestId('clique-hint')).toBeNull()
+  })
+
+  it('an empty Clique: the hint line, then Edit Clique (still last)', async () => {
+    const { api } = makeApi(V2)
+    renderAt('/app', api)
+    const strip = await screen.findByTestId('clique-row')
+    const items = [...within(strip).getByTestId('clique-strip').children]
+    expect(items.map((li) => (li.querySelector('a') ? li.querySelector('a')!.dataset.testid : li.getAttribute('data-testid')))).toEqual(['clique-hint', 'clique-edit'])
+    expect(within(strip).getByRole('link', { name: 'Edit Clique' }).getAttribute('href')).toBe('/app/clique')
+  })
+
+  it('with ux13_navigation, Back returns the strip to where it was scrolled', async () => {
+    const left = new WeakMap<Element, number>()
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
+    Object.defineProperty(Element.prototype, 'scrollLeft', { configurable: true, get() { return left.get(this) ?? 0 }, set(v: number) { left.set(this, v) } })
+    try {
+      const { api } = makeApi({ ...V2, ...NAV }, { relationships: async () => [rel(1, true), rel(2, true), rel(3, true)] })
+      renderAt('/app', api)
+      const row = await screen.findByTestId('clique-strip')
+      await within(row).findAllByTestId('clique-portrait')
+      row.scrollLeft = 140
+      fireEvent.scroll(row)
+      fireEvent.click(within(row).getAllByTestId('clique-portrait')[1])
+      await waitFor(() => expect(here).toBe('/app/catch-up/c2'))
+      act(() => go(-1))
+      await waitFor(() => expect(here).toBe('/app'))
+      const back = await screen.findByTestId('clique-strip')
+      await waitFor(() => expect(back.scrollLeft).toBe(140))
+    } finally {
+      if (desc) Object.defineProperty(Element.prototype, 'scrollLeft', desc)
+    }
+  })
+})
+
+describe('SP-PRODUCT-007B (Porcelain): Home tapped again returns to the top in place', () => {
+  const V2 = { ...LAYOUT, designV2: true }
+  const homeLinks = () => screen.getAllByRole('link', { name: 'Home' }).filter((a) => a.closest('nav[aria-label="Main"]'))
+
+  it('every navigation (bar, tablet rail, desktop rail): no navigation, no refetch, the same posts (not remounted), scrolled smoothly to the top', async () => {
+    const { api, calls } = makeApi(V2)
+    renderAt('/app', api)
+    await screen.findByText('A post on Home')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    const article = screen.getByText('A post on Home').closest('article')!
+    const links = homeLinks()
+    // The bar, the tablet rail and the desktop rail each render Home.
+    expect(links).toHaveLength(3)
+    const key = hereKey
+    const fetched = calls.homeFeed
+    for (const a of links) {
+      scrollPageTo(1200)
+      const spy = vi.mocked(window.scrollTo)
+      spy.mockClear()
+      fireEvent.click(a)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'smooth' })
+      expect(window.scrollY).toBe(0)
+      expect(here).toBe('/app')
+      expect(hereKey).toBe(key)
+    }
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(calls.homeFeed).toBe(fetched)
+    expect(screen.getAllByText('A post on Home')).toHaveLength(1)
+    expect(screen.getByText('A post on Home').closest('article')).toBe(article)
+  })
+
+  it('under reduced motion it jumps to the top at once', async () => {
+    const had = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (q: string) => ({ matches: q.includes('prefers-reduced-motion: reduce'), media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
+    })
+    try {
+      const { api } = makeApi(V2)
+      renderAt('/app', api)
+      await screen.findByText('A post on Home')
+      scrollPageTo(800)
+      vi.mocked(window.scrollTo).mockClear()
+      fireEvent.click(homeLinks()[0])
+      expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' })
+      expect(window.scrollY).toBe(0)
+    } finally {
+      if (had) Object.defineProperty(window, 'matchMedia', had)
+      else delete (window as { matchMedia?: unknown }).matchMedia
+    }
+  })
+
+  it('from another page Home is an ordinary link; a modified click (new tab) is left to the browser', async () => {
+    const { api } = makeApi(V2)
+    renderAt('/app/discover', api)
+    await screen.findAllByRole('link', { name: 'Home' })
+    const modified = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })
+    // On Discover: Home navigates to /app as before.
+    fireEvent.click(homeLinks()[0])
+    await waitFor(() => expect(here).toBe('/app'))
+    await screen.findByText('A post on Home')
+    // On Home, a modified click is not taken over (no scroll, not prevented by the app).
+    vi.mocked(window.scrollTo).mockClear()
+    // Read whether the app prevented it after every handler ran, then stop jsdom's own navigation (not implemented).
+    let prevented: boolean | null = null
+    const after = (e: Event) => {
+      prevented = e.defaultPrevented
+      e.preventDefault()
+    }
+    window.addEventListener('click', after)
+    try {
+      homeLinks()[0].dispatchEvent(modified)
+    } finally {
+      window.removeEventListener('click', after)
+    }
+    expect(prevented).toBe(false)
+    expect(window.scrollTo).not.toHaveBeenCalled()
   })
 })
 
