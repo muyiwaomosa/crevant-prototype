@@ -50,7 +50,7 @@ import { ActivityBell, MessagesLink } from './activity'
 import { useDesignV2, useDesignV2On } from './designV2'
 import { HeaderLeadContext } from './headerLead'
 import { MemberChromeProvider } from './memberChrome'
-import { startCreateCamera } from './createCamera'
+import { CreateSheet } from './quickPicks'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -807,7 +807,17 @@ function MemberLayout() {
   const photosOn = usePhotosEnabled()
   const videosOn = useVideoStatus()?.enabled === true
   const cameraCreate = features?.composerV2 === true && features?.designV2 === true && features?.liveCamera === true && (photosOn || videosOn)
-  const onCreateTap = cameraCreate ? () => startCreateCamera(photosOn ? 'photo' : 'video') : undefined
+  // SP-PRODUCT-007 refinements (founder amendment, Dec 23), Quick Picks: the tap opens the Create sheet (Library, Photo,
+  // Video) where the member is. Nothing else happens until a tile is tapped: no camera, no prompt, no picker.
+  const [createSheet, setCreateSheet] = useState(false)
+  const onCreateTap = cameraCreate
+    ? (e: MouseEvent) => {
+        e.preventDefault()
+        // Focus goes back to this tab when the sheet closes (Safari doesn't focus a tapped link by itself).
+        ;(e.currentTarget as HTMLElement).focus({ preventScroll: true })
+        setCreateSheet(true)
+      }
+    : undefined
   // SP-PRODUCT-007B: Home again, on Home, returns to the top in place (every renderer of the five destinations).
   const homeRetap = useHomeRetap()
   const navClick = (to: string) => (to === '/app' ? homeRetap : to === '/app/new' ? onCreateTap : undefined)
@@ -1008,6 +1018,7 @@ function MemberLayout() {
         </div>
       )}
       </MemberChromeProvider>
+      <CreateSheet open={createSheet && cameraCreate} onClose={() => setCreateSheet(false)} photos={photosOn} videos={videosOn} camera={features?.liveCamera === true} />
       </HeaderLeadContext.Provider>
       </ContextRailProvider>
       </PublishingProvider>

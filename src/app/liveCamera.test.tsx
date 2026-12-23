@@ -172,7 +172,7 @@ describe('LiveCamera', () => {
 
 describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
   const full = (props: Partial<Parameters<typeof FullScreenCamera>[0]> = {}) => {
-    const p = { onFile: vi.fn(), onClose: vi.fn(), onLibrary: vi.fn(), onText: vi.fn() }
+    const p = { onFile: vi.fn(), onClose: vi.fn(), onLibrary: vi.fn() }
     render(<FullScreenCamera photos videos facing="environment" name="post" {...p} {...props} />)
     return p
   }
@@ -197,7 +197,10 @@ describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
     await within(layer).findByRole('button', { name: 'Take photo' })
     expect(within(layer).getByRole('button', { name: 'Close camera' })).toBeTruthy()
     expect(within(layer).getByRole('group', { name: 'What to make' })).toBeTruthy()
-    expect(['photo', 'video', 'text'].map((m) => within(layer).getByTestId(`capture-mode-${m}`).textContent)).toEqual(['Photo', 'Video', 'Text'])
+    // Quick Picks (Dec 23): Photo and Video only; there is no text post choice any more.
+    expect(['photo', 'video'].map((m) => within(layer).getByTestId(`capture-mode-${m}`).textContent)).toEqual(['Photo', 'Video'])
+    expect(within(layer).queryByTestId('capture-mode-text')).toBeNull()
+    expect(within(layer).queryByText(/text post/i)).toBeNull()
     expect(within(layer).getByTestId('capture-library').textContent).toContain('choose a photo or video you already have')
     expect(await within(layer).findByRole('button', { name: 'Switch to the front camera' })).toBeTruthy()
     // No duration choice and no review step of its own.
@@ -271,21 +274,13 @@ describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
     expect(document.activeElement).toBe(flip)
   })
 
-  it('Library and Text are the member own taps: the camera is released first; nothing is opened by itself', async () => {
+  it('Library is the member own tap: the camera is released first; nothing is opened by itself', async () => {
     const p = full()
     await screen.findByRole('button', { name: 'Take photo' })
     expect(p.onLibrary).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('capture-library'))
     expect(stream.tracks.every((t) => t.stopped)).toBe(true)
     expect(p.onLibrary).toHaveBeenCalledTimes(1)
-    cleanup()
-    stream = new FakeStream()
-    const q = full()
-    await screen.findByRole('button', { name: 'Take photo' })
-    fireEvent.click(screen.getByTestId('capture-mode-text'))
-    expect(stream.tracks.every((t) => t.stopped)).toBe(true)
-    expect(q.onText).toHaveBeenCalledTimes(1)
-    expect(q.onLibrary).not.toHaveBeenCalled()
   })
 
   it('opened by the tap on Create: a camera that can\u2019t be used as it opens is handed back once, so Create can show its choices', async () => {
@@ -307,7 +302,7 @@ describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
     expect(onUnavailable2).not.toHaveBeenCalled()
   })
 
-  it('a refused camera: the steps for this device, Try again, Choose from library and Write a text post; a refused microphone offers Photo', async () => {
+  it('a refused camera: the steps for this device, Try again and Choose from library (no text post); a refused microphone offers Photo', async () => {
     getUserMedia.mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' }))
     const p = full()
     const panel = await screen.findByTestId('capture-permission')
@@ -324,8 +319,7 @@ describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
     expect(screen.queryByTestId('capture-library')).toBeNull()
     fireEvent.click(within(actions).getByRole('button', { name: /Choose from library/ }))
     expect(p.onLibrary).toHaveBeenCalledTimes(1)
-    fireEvent.click(within(actions).getByRole('button', { name: /Write a text post/ }))
-    expect(p.onText).toHaveBeenCalledTimes(1)
+    expect(within(actions).queryByRole('button', { name: /text post/ })).toBeNull()
     getUserMedia.mockReset()
     getUserMedia.mockImplementation(async () => stream)
     fireEvent.click(within(actions).getByRole('button', { name: /Try again/ }))
@@ -341,15 +335,15 @@ describe('SP-PRODUCT-007F: the full-screen camera on Create', () => {
     expect(await screen.findByRole('button', { name: 'Take photo' })).toBeTruthy()
   })
 
-  it('no camera on the device: no Try again, but the library and a text post are offered', async () => {
+  it('no camera on the device: no Try again, the library is offered first, and no text post', async () => {
     getUserMedia.mockRejectedValue(Object.assign(new Error('none'), { name: 'NotFoundError' }))
     full()
     const panel = await screen.findByTestId('capture-permission')
     expect(panel.dataset.state).toBe('unavailable')
     const actions = screen.getByTestId('capture-problem-actions')
     expect(within(actions).queryByRole('button', { name: /Try again/ })).toBeNull()
-    expect(within(actions).getByRole('button', { name: /Choose from library/ })).toBeTruthy()
-    expect(within(actions).getByRole('button', { name: /Write a text post/ })).toBeTruthy()
+    expect(within(actions).getByRole('button', { name: /Choose from library/ }).className).toContain('bg-on-media')
+    expect(within(actions).queryByRole('button', { name: /text post/ })).toBeNull()
   })
 })
 

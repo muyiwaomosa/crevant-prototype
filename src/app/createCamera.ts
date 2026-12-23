@@ -31,6 +31,7 @@ export function startCreateCamera(kind: CameraKind): void {
   const unsupported = cameraUnsupported()
   const mine: CreateCamera = { kind, request: unsupported ? undefined : requestCamera(kind, 'environment'), unsupported, at: Date.now() }
   pending = mine
+  pendingFile = null
   signal++
   listeners.forEach((f) => f())
   setTimeout(() => {
@@ -67,4 +68,32 @@ export function useCreateCameraSignal(): number {
     () => signal,
     () => signal,
   )
+}
+
+/**
+ * SP-PRODUCT-007 Quick Picks (founder amendment, Dec 23): Library on the Create sheet opens the device's picker inside
+ * the member's own tap, and the one photo or video chosen is handed to Create here, which opens straight on its
+ * preview. Held only in memory, taken once, and dropped after a short while if Create doesn't take it.
+ */
+let pendingFile: { file: File; at: number } | null = null
+
+/** Called once the member has chosen a file on the Create sheet. */
+export function handCreateFile(file: File): void {
+  release(pending)
+  pending = null
+  const mine = { file, at: Date.now() }
+  pendingFile = mine
+  signal++
+  listeners.forEach((f) => f())
+  setTimeout(() => {
+    if (pendingFile === mine) pendingFile = null
+  }, RELEASE_MS)
+}
+
+/** Create takes the chosen file (once); null when there is none, or it is stale. */
+export function takeCreateFile(): File | null {
+  const p = pendingFile
+  pendingFile = null
+  if (!p || Date.now() - p.at > RELEASE_MS) return null
+  return p.file
 }
