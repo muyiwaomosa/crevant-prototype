@@ -482,6 +482,8 @@ describe('SP-PRODUCT-006A: the bell has one honest count', () => {
     show({ ...ON, designV2: true, conversations: true, conversationsAvailable: true }, { activitySummary }, <ActivityBell />)
     await waitFor(() => expect(screen.getByTestId('activity-badge').textContent).toBe('9'))
     expect(screen.getByTestId('header-activity').getAttribute('aria-label')).toBe('Activity, 9 new')
+    // Porcelain: a cobalt dot with white figures (cobalt on midnight was too faint).
+    expect(screen.getByTestId('activity-badge').className).toMatch(/\bbg-accent-fill\b[\s\S]*\btext-on-accent\b/)
     summary = { fresh: 2, unreadReplies: 1, conversationsUnread: 1 }
     window.dispatchEvent(new Event('splitpost:conversation-read'))
     await waitFor(() => expect(screen.getByTestId('activity-badge').textContent).toBe('3'))
@@ -558,7 +560,22 @@ describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
     expect(within(band).getByRole('heading', { level: 1, name: 'Activity' })).toBeTruthy()
     expect(within(band).getByRole('button', { name: 'Back' })).toBeTruthy()
     expect(within(band).getByRole('button', { name: 'Mark all as read' })).toBeTruthy()
+    // Porcelain (Dec 23, second review, the approved mockup): row two is Back, the full title and Mark all as read in
+    // cobalt, all in the primary text colour (never white or on-header on the ivory band); the title never truncates. Nothing
+    // here moves into the app header's row.
+    const row = within(band).getByTestId('activity-title-row')
+    expect([...row.children].map((el) => el.getAttribute('data-testid'))).toEqual(['activity-back', 'activity-title', 'activity-mark-all'])
+    expect(within(band).getByTestId('activity-back').className).toMatch(/\btext-text-primary\b/)
+    expect(within(band).getByTestId('activity-back').className).toMatch(/\bsize-11\b/)
+    expect(within(band).getByTestId('activity-title').className).toMatch(/\btext-text-primary\b/)
+    expect(within(band).getByTestId('activity-title').className).not.toMatch(/\btruncate\b/)
+    const markAll = within(band).getByTestId('activity-mark-all')
+    expect(markAll.className).toMatch(/\btext-accent-edge\b/)
+    expect(markAll.className).toMatch(/\bdisabled:text-text-secondary\b/)
+    expect(markAll.className).toMatch(/\bmin-h-11\b/)
+    for (const el of band.querySelectorAll('button,h1')) expect(el.className).not.toMatch(/\btext-(white|on-header)\b/)
     const group = screen.getByRole('group', { name: 'Show' })
+    expect(band.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const chips = within(group).getAllByRole('button')
     // 007H: All and Conversations only.
     expect(chips.map((b) => b.getAttribute('data-testid'))).toEqual(['activity-filter-all', 'activity-filter-conversations'])
