@@ -603,11 +603,31 @@ before=$(state)
 out=$(run) || { echo "$out" | grep -E "FAIL|ERROR" | head -20 >&2; fail "the runner failed when every subject already has a sample creator"; }
 grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPTANCE: PASS" <<<"$out" || fail "no PASS line when every subject already has a sample creator"
 [ "$(state)" = "$before" ] || fail "the runner kept a change when every subject already has a sample creator"
-out=$(acc seed "$PW" || true)
-grep -q "refused: every content subject already has an active sample creator; nothing was changed" <<<"$out" \
-  || fail "the accounts seed did not refuse when every subject already has a sample creator"
-[ "$(state)" = "$before" ] || fail "a refused seed changed something"
-echo "PASS: when every subject already has a sample creator, row 15 retires one for its rolled back transaction only (nothing kept), and the accounts seed refuses, changing nothing"
+samples() { q "select coalesce(md5(string_agg(format('%s|%s|%s|%s|%s', m.user_id, m.topic, m.retired_at, m.publishing_paused, p.username), ',' order by m.user_id)), '')
+                from ops.managed_accounts m left join public.profiles p on p.id = m.user_id"; }
+sample_posts() { q "select count(*) || '/' || coalesce(md5(string_agg(q.id::text || q.status, ',' order by q.id)), '') from ops.sample_post_queue q"; }
+samples_before=$(samples)
+sample_posts_before=$(sample_posts)
+out=$(acc seed "$PW") || { echo "$out" >&2; fail "the accounts seed failed when every subject already has a sample creator"; }
+grep -q "STAGING ACCEPTANCE ACCOUNTS: SEEDED" <<<"$out" || fail "the accounts seed did not seed the other accounts when every subject already has a sample creator"
+grep -q "every content subject already has an active sample creator: no acceptance sample creator made, none touched" <<<"$out" \
+  || fail "the accounts seed did not say it made no acceptance sample creator"
+[ "$(samples)" = "$samples_before" ] || fail "the accounts seed changed a real sample creator"
+[ "$(sample_posts)" = "$sample_posts_before" ] || fail "the accounts seed queued or changed a sample post"
+[ "$(q "select count(*) from public.profiles where username = 'acceptance_sample'")" = 0 ] || fail "an acceptance sample creator was made with no free subject"
+acc remove "" >/dev/null || fail "remove failed after a seed with no free subject"
+# What an account deletion keeps, as above, less everything the sample creator would have added: 8 deletion register
+# rows, the 7 members' audit trail, the gate's one open and close pair and the 6 marked test product events. With
+# visual_first on, the creator's setup post is stored as a photo post with no file behind it (pg_temp.sa_post), so its
+# deletion queues the usual 2 file removals (full and feed sizes), as any deleted photo post does.
+expected=$(echo "$before" | awk -F= -v OFS== '
+  $1 == "ops.deletion_register" { $2 += 8 } $1 == "ops.member_access_events" { $2 += 14 } $1 == "ops.media_deletions" { $2 += 2 }
+  $1 == "ops.member_launch_events" { $2 += 2 } $1 == "analytics.events" { $2 += 6 } { print }' | sed '$d')
+after=$(state)
+[ "$(sed '$d' <<<"$after")" = "$expected" ] || { diff <(echo "$expected") <(sed '$d' <<<"$after") >&2 || true; fail "seed then remove with no free subject left something behind"; }
+[ "$(tail -1 <<<"$after")" = "$(tail -1 <<<"$before")" ] || fail "seed then remove with no free subject changed a control in force"
+[ "$(samples)" = "$samples_before" ] || fail "remove changed a real sample creator"
+echo "PASS: when every subject already has a sample creator, row 15 retires one for its rolled back transaction only (nothing kept), and the accounts seed seeds the other accounts without making an acceptance sample creator or touching a real one; remove leaves every count as it was"
 
 # 6. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null
