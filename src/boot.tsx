@@ -4,6 +4,10 @@ import { createRoot } from 'react-dom/client'
 // Google Fonts, so visitors' browsers contact no third party for them. Each
 // family is split by script, so a page downloads only the subsets it shows.
 import '@fontsource-variable/inter'
+// SP-PRODUCT-007 Porcelain: DM Sans for controls and text, DM Serif Display for editorial headings (OFL, self-hosted).
+import '@fontsource-variable/dm-sans'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/dm-serif-display/400-italic.css'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import './index.css'
