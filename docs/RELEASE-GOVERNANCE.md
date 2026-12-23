@@ -273,6 +273,47 @@ its owner, not silently counted as done.
 Harness screenshots cited as acceptance in older records
 (`ACCEPTANCE-CORRECTIONS.md`) are design evidence only.
 
+## Keeping Staging in step with main's release records
+
+`main` and `staging` both take squash merges only, so git history can never
+show that a release on `main` is also on `staging`: comparing commits always
+reports drift. `scripts/branch-drift.mjs` compares file contents instead
+(`git diff --name-status` between the two trees) and sorts every differing
+path into:
+
+- **(a) staging-ahead**, expected: product work not released yet (`src/`,
+  `e2e/`, `public/`, the build files), migrations newer than `main`'s
+  `appliedThrough` with their checks, rollback tests and record entries, the
+  staging acceptance suites and staging workflows, product documentation, and
+  CI or tooling changes that reach `main` with the next release;
+- **(b) release records**, must match `main`: the member Production schema,
+  policies and approvals JSON, the held and independent migration lists,
+  `supabase/members-checks.txt`, `config/rpc-ahead-of-production.json`,
+  `config/function-deployments.json`, the evidence logs,
+  docs/MEMBER-PRODUCTION.md and release closure records,
+  `supabase/approved-migrations.sha256` for released migrations, every
+  migration at or before `appliedThrough`, the Production deploy and release
+  workflows, and the guard and test scripts for them;
+- **(c) unexpected**: anything else, such as `vercel.json` or the Production
+  targets in `config/`.
+
+It exits 1 on any (b) or (c) path, 0 otherwise, and 2 when a ref is missing.
+It needs no secrets and reads only refs already fetched. `--json` gives the
+same result for tools.
+
+The procedure, after every release merged to `main` (and whenever in doubt):
+
+1. `git fetch origin main staging && node scripts/branch-drift.mjs`
+2. If it reports (b) paths, open a pull request into `staging` titled
+   **"Staging: bring main's release records back"** that takes `main`'s side
+   for every (b) path (`git checkout origin/main -- <path>`, or for a record
+   compared entry by entry, `main`'s entries plus the staging-ahead entries the
+   report lists), keeps every (a) change, and names each (c) path with a
+   decision.
+3. Squash merge it once its checks pass, under the usual repository rules (no
+   ruleset exception).
+4. Fetch again and rerun the script: it must report zero (b) and (c) paths.
+
 ## What the checks don't cover
 
 They check RPC names and argument names, and the pages a sweep reaches. Table
