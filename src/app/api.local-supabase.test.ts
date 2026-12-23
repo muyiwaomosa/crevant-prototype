@@ -26,6 +26,7 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270130700000', name: 'sp007_extended_video', file: 'supabase/migrations/20270130700000_sp007_extended_video.sql', rollback: 'scripts/db/staging-rollback-sp007-extended-video.sql', phrase: 'REMOVE STAGING SP007 EXTENDED VIDEO' },
   { version: '20270130400000', name: 'sp007_conversations_v2', file: 'supabase/migrations/20270130400000_sp007_conversations_v2.sql', rollback: 'scripts/db/staging-rollback-sp007-conversations-v2.sql', phrase: 'REMOVE STAGING SP007 CONVERSATIONS V2' },
   { version: '20270130300000', name: 'sp005_dashboard_glance', file: 'supabase/migrations/20270130300000_sp005_dashboard_glance.sql', rollback: 'scripts/db/staging-rollback-sp005-dashboard-glance.sql', phrase: 'REMOVE STAGING SP005 DASHBOARD GLANCE' },
   { version: '20270130200000', name: 'sp005_dashboard_components', file: 'supabase/migrations/20270130200000_sp005_dashboard_components.sql', rollback: 'scripts/db/staging-rollback-sp005-dashboard-components.sql', phrase: 'REMOVE STAGING SP005 DASHBOARD COMPONENTS' },

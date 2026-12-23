@@ -982,8 +982,13 @@ begin
                    or (id = 'ad-creatives' and name = 'ad-creatives' and public is true and file_size_limit = 8388608
                        and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'video/mp4']
                        and pg_catalog.to_regprocedure('ads.creative_ready(uuid)') is not null)
-                   -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB.
-                   or (id = 'post-videos' and name = 'post-videos' and public is false and file_size_limit = 115343360
+                   -- Video posts (20261213000000): the private post-videos bucket, MP4 videos and JPEG posters, at most 110 MB;
+                   -- exactly 300 MiB once SP-PRODUCT-007 extended video (20270130700000, which adds the member allowance) is in.
+                   or (id = 'post-videos' and name = 'post-videos' and public is false
+                       and file_size_limit = case when exists (select 1 from pg_catalog.pg_attribute
+                                                                where attrelid = pg_catalog.to_regclass('ops.media_settings')
+                                                                  and attname = 'video_member_cap_bytes' and not attisdropped)
+                                                  then 314572800 else 115343360 end
                        and allowed_mime_types = array['video/mp4', 'image/jpeg'] and pg_catalog.to_regclass('ops.video_device_tests') is not null)
                    -- Profile covers (20261231500000): the private profile-covers bucket, JPEG only, at most 300 KB.
                    or (id = 'profile-covers' and name = 'profile-covers' and public is false and file_size_limit = 307200
