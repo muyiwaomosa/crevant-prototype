@@ -81,7 +81,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
-  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): portrait Clique strip, no heading, newest post first, Edit Clique last; text posts in three sizes; tags above and loyalty below the actions; Home again returns to the top in place',
+  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): portrait Clique strip, no heading, newest post first, Add to Clique last (Dec 23 amendment); text posts in three sizes; tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
   'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions']
@@ -442,7 +442,8 @@ async function established(browser, vp) {
       await strip.waitFor({ timeout: TIMEOUT })
       if ((await strip.getAttribute('data-design')) !== 'porcelain') return ['skip', 'design_v2 is off on Staging (the Clique strip is not the Porcelain one)']
       // The strip: no heading; portrait cards (88 by 120 at default text size, within the 84-96 by 112-128 brief), each
-      // named in full, newest post first; Edit Clique last, an open dashed slot of the same size.
+      // named in full, newest post first; Add to Clique last (Dec 23 amendment, replacing Edit Clique), an open dashed slot
+      // of the same size, opening Discover's Creators.
       const s = await strip.evaluate((el) => {
         const links = [...el.querySelectorAll('a')]
         const cards = links.filter((a) => a.getAttribute('data-testid') === 'clique-portrait')
@@ -463,14 +464,14 @@ async function established(browser, vp) {
           names: cards.map((a) => (a.querySelector('.sr-only')?.textContent || '').trim()),
           ordered,
           grace: cards.some((a) => (a.getAttribute('title') || '').startsWith('Acceptance Grace')),
-          editLast: !!last && last.getAttribute('data-testid') === 'clique-edit' && last.textContent.trim() === 'Edit Clique' && last.getAttribute('href') === '/app/clique',
+          editLast: !!last && last.getAttribute('data-testid') === 'clique-add' && /^Add to Clique/.test(last.textContent.trim()) && last.getAttribute('href') === '/app/discover?tab=creators&from=clique',
           editDashed: !!last && getComputedStyle(last).borderTopStyle === 'dashed',
           editSize: !!lb && lb.width >= 84 && lb.width <= 96 && lb.height >= 112 && lb.height <= 128,
           scrolls: getComputedStyle(el.querySelector('ul')).overflowX === 'auto',
         }
       })
       const named = s.names.every((n) => / has (nothing new|\d+ new posts?|more than 9 new posts)$/.test(n))
-      notes.push(`strip: heading ${s.heading}, ${s.cards} portraits (sized ${s.sizes}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Edit Clique last ${s.editLast} (dashed ${s.editDashed}, sized ${s.editSize}), scrolls sideways ${s.scrolls}`)
+      notes.push(`strip: heading ${s.heading}, ${s.cards} portraits (sized ${s.sizes}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Add to Clique last ${s.editLast} (dashed ${s.editDashed}, sized ${s.editSize}), scrolls sideways ${s.scrolls}`)
       const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && named && s.ordered && s.grace && s.editLast && s.editDashed && s.editSize && s.scrolls
       // Text posts on Home: a size from the three tiers (computed font size within its tier's range at default zoom);
       // tags (where present) above the actions; the loyalty line (where shown) below them.
@@ -705,7 +706,13 @@ async function established(browser, vp) {
       let headerOk
       if (signature) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
-        const moved = ['/app/insights', '/app/settings', '/app/feedback', '/app/messages'].filter((h) => hrefs.includes(h))
+        // Dec 23 amendment, section 2: Search, Insights and the bell, in that order after the points; Settings, Help
+        // Shape Splitpost and Messages stay out of the header (Saved stays in the Profile).
+        const moved = ['/app/settings', '/app/feedback', '/app/messages', '/app/saved'].filter((h) => hrefs.includes(h))
+        const actions = await header.locator('[data-testid="header-actions"] a, [data-testid="header-actions"] button').evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-testid') || '', href: e.getAttribute('href') || '', w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) })))
+        const order = actions.length >= 3 && actions[0].id === 'header-search' && /^\/app\/discover(\/search)?$/.test(actions[0].href) && actions[1].id === 'header-insights' && actions[1].href === '/app/insights' && /^\/app\/activity/.test(actions[2].href)
+        const targets = actions.every((a) => a.w >= 44 && a.h >= 44)
+        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
         const brand = (await header.getByTestId('member-brand').count()) === 1
         // SP-PRODUCT-007 Porcelain: the official badge alone (no visible wordmark), and a thin bar, never a ring, under
         // the Connection Points balance when the balance shows.
@@ -719,8 +726,8 @@ async function established(browser, vp) {
         const settingsLink = page.getByTestId('profile-menu-settings')
         const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
         await page.keyboard.press('Escape')
-        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && bell && insights && settings
-        notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Signature header links ${hrefs.join(', ')}; moved out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
+        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && bell && order && targets && fits && insights && settings
+        notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Search, Insights, bell in order ${order} (${actions.map((a) => `${a.id || a.href} ${a.w}x${a.h}`).join(', ')}), 44px targets ${targets}, no sideways scroll ${fits}. Header links ${hrefs.join(', ')}; Settings, feedback, messages and Saved out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
       } else {
         await header.getByTestId('header-feedback').waitFor({ timeout: TIMEOUT }).catch(() => {})
         const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))

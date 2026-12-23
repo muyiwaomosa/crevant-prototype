@@ -14,7 +14,7 @@ import { UPLOAD_ALIGNMENT, WRITE_SHOW_AT } from './reactionQuestions'
 import { RecordReaction, type RecordedClip, type RecorderPolicy } from './reactionRecorder'
 import { clock, encodePieces, pieceInputs, reactionTimeline, spokenTime } from './reactionTimeline'
 import { MAX_TEXT } from './takeSequence'
-import { MAX_SECONDS, prepareAndUpload } from './videoPrep'
+import { REACTION_MAX_SECONDS, prepareAndUpload } from './videoPrep'
 import { useVideoLinks } from './video'
 import { useKeyboardInset } from './media'
 import { useDesignV2On } from './designV2'
@@ -569,7 +569,7 @@ export function UploadReaction({
     if (!file.type.startsWith('video/')) return setProblem('Choose a video. Photos and other files can’t be a video reaction.')
     const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : `blob:${file.name}`
     const ms = await measure(url)
-    if (ms > MAX_SECONDS * 1000) {
+    if (ms > REACTION_MAX_SECONDS * 1000) {
       URL.revokeObjectURL?.(url)
       return setProblem('This video is longer than 5 minutes. Choose a shorter one.')
     }
