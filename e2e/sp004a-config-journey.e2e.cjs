@@ -85,6 +85,8 @@ const adminHeaders = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Con
 
 const AXE = readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8')
 async function axe(page) {
+  // Scan the settled screen: web fonts in and animations done (text metrics and positions are final).
+  await page.evaluate(() => document.fonts.ready.then(() => null))
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))))
   await page.evaluate(AXE)
   return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id} x${v.nodes.length} [${v.nodes.map((n) => n.target.join(' ')).join('; ').slice(0, 160)}]`))
