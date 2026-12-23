@@ -30,7 +30,8 @@ The founder approved D1 to D4 for a Staging build. Member Production is not appr
 * Hosted suites: `sp-ux-002-v13` J7 never publishes words alone (Create has had no text option since Quick Picks,
   whatever visual_first says): it checks that Publish waits and says why, then posts a photo made in the browser at run
   time when photos are open, or a two second video made at run time with ffmpeg when they are not, and checks the
-  caption on the posted card. P7's "text posts in three sizes" is superseded by visual first: with no text post on
+  caption on the posted card; with photos open it then publishes a run-time video post too (videos open) and checks
+  its caption and the video above it the same way. P7's "text posts in three sizes" is superseded by visual first: with no text post on
   Home, it checks that every card leads with its photo or video and the caption sits beneath (with visual_first on,
   Home must list no text post); the size check still runs on any text post Home shows. `sp-act-001` row 21 reports skip
   when no photo is offered.

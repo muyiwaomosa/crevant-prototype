@@ -1098,8 +1098,41 @@ async function established(browser, vp) {
       await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
+      // With photos open, a video post too (made at run time), when videos are open: caption written first, the video
+      // ready, Publish, and on the posted card the video above the caption, which shows; then it is deleted again.
+      let videoPost = null
+      if (photoAbove !== null && (needsMedia || visualFirst || porcelain)) {
+        const c2 = await openComposer(page)
+        if (c2.simple && (await c2.accepts('video', TIMEOUT))) {
+          const text2 = `Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`
+          await c2.text.fill(text2)
+          await page.getByTestId('media-input').setInputFiles(testVideo())
+          const ready2 = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          let above2 = false
+          let caption2 = false
+          if (ready2 && !(await c2.publish.isDisabled())) {
+            await c2.publish.click()
+            await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
+            await homeLoaded(page)
+            await page.getByRole('button', { name: 'View post' }).click()
+            const { post: p2 } = await openedPost(page)
+            const cap2 = p2.getByTestId('post-caption')
+            await cap2.first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+            caption2 = (await cap2.count()) > 0 && flat(await cap2.first().innerText()).includes(text2)
+            const v2 = await p2.getByTestId('post-video').boundingBox().catch(() => null)
+            const b2 = await cap2.first().boundingBox().catch(() => null)
+            above2 = !!(v2 && b2 && v2.y + v2.height <= b2.y + 1)
+            await step(page, vp, 'J7', 'published-video')
+            await p2.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+            await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
+            await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
+          }
+          videoPost = ready2 && above2 && caption2
+          notes.push(`and a run-time video post: ready ${ready2}, the video above the caption ${above2}, the caption shows on the posted card ${caption2}`)
+        } else notes.push('videos not open to members: the photo post stands for both')
+      }
       const media = photoAbove !== null || videoAbove !== null
-      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk && fallbackOk
+      const ok = three && most && noMore && implied && videoPost !== false && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk && fallbackOk
         && vfOk && (videoAbove === null || videoAbove) && (!media || caption)
       if (!ok) return false
       // Reached only by a composer that still takes words alone (no photos open there): the rest passed.
