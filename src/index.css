@@ -232,6 +232,12 @@
   /* "reacted to": a subtle cobalt-tinted pill with cobalt text. */
   --color-reaction-pill: #e4eafa;
   --color-on-reaction-pill: #2447a6;
+  /* SP-PRODUCT-007 Quick Picks (Dec 23): Create's three tiles, soft seafoam, apricot and lavender with midnight navy
+     text and icons (13:1 or better). Dark values are in designV2Dark.css. */
+  --color-pick-library: #d6eee8;
+  --color-pick-photo: #fbe0cb;
+  --color-pick-video: #e4dff7;
+  --color-on-pick: #0b123f;
 }
 
 @keyframes badge-spin {

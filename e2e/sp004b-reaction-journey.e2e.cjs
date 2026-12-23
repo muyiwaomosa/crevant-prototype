@@ -20,11 +20,13 @@
 //     the small window swaps them; Move puts it in another corner; full screen opens and Escape closes it.
 //  6. Nothing earns: no viewing session for Vic or Sam, no "played" view of the original, no Connection Points for
 //     watching, before or after Play.
-//  7. SP-PRODUCT-007F (Porcelain Create): Create, Capture, Publish. A tap on Create opens the full-screen camera in
-//     Photo (asked for inside the tap); at 390 px exactly three taps from Home publish a photo; at 320 and 360 px a video
-//     with the existing limit, Retake, controls and Publish on screen, WCAG 2.2 AA, published through the real upload
-//     path; a refused camera or no camera falls back to Create's choices (Choose from library, Write a text post, never
-//     on their own); with live_camera or composer_v2 off, Create is today's composer (rollback).
+//  7. SP-PRODUCT-007 Porcelain Create with Quick Picks (founder amendment, Dec 23, superseding "a tap on Create opens
+//     the camera"): a tap on Create opens the Create a post sheet (Library, Photo, Video; no Text) and nothing else
+//     happens; Photo asks for the camera inside its own tap and opens the full-screen camera; at 390 px four taps from
+//     Home publish a photo (Create, Photo, Capture, Publish); at 320 and 360 px a video with the existing limit, Retake,
+//     controls and Publish on screen, WCAG 2.2 AA, published through the real upload path; a refused camera or no
+//     camera falls back to Create's choices (Try again where it helps, Choose from library, never on their own; no text
+//     post); with live_camera or composer_v2 off, Create is today's composer (rollback).
 // Run by scripts/e2e/auth-journey.sh. Needs ffmpeg.
 const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
@@ -544,34 +546,54 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
             await loc.click()
           }
           check(`7. ${label}: nothing asks for the camera before Create is tapped`, (await page.evaluate(() => window.__cameraAsked)) === 0)
-          // Tap 1: Create.
+          // Tap 1: Create opens the Quick Picks sheet, and nothing else happens.
           await tap(createTab(page))
+          const sheet = page.getByTestId('create-sheet')
+          await sheet.waitFor({ timeout: 30000 })
+          await sleep(600)
+          const picks = (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map((t) => t.trim())
+          check(`7. ${label}: Create opens the Create a post sheet with Library, Photo and Video on screen, and no Text`,
+            picks.join(',') === 'Library,Photo,Video' && (await sheet.getByText(/text/i).count()) === 0 && (await inView(page, sheet.getByTestId('quick-pick-video'))), picks.join(', '))
+          check(`7. ${label}: the sheet asks for nothing: no camera, no picker, no camera layer`,
+            (await page.evaluate(() => window.__cameraAsked)) === 0 && pickers === 0 && (await page.getByTestId('live-camera').count()) === 0)
+          const sheetViolations = await axe(page, '[data-testid="create-sheet"]')
+          check(`7. ${label}: the Create sheet meets WCAG 2.2 AA (axe)`, sheetViolations.length === 0, sheetViolations.join(', '))
+          if (width === 360) {
+            // Escape closes it; nothing was asked for; Create opens it again.
+            await page.keyboard.press('Escape')
+            await sheet.waitFor({ state: 'detached', timeout: 10000 })
+            check(`7. ${label}: Escape closes the sheet, with nothing asked for`, (await page.evaluate(() => window.__cameraAsked)) === 0)
+            await createTab(page).click()
+            await sheet.waitFor({ timeout: 10000 })
+          }
+          // Tap 2: Photo. The camera is asked for inside this tap.
+          await tap(sheet.getByTestId('quick-pick-photo'))
           const layer = page.locator('[data-testid="live-camera"][data-layout="fullscreen"]')
           await layer.waitFor({ timeout: 30000 })
           await until(async () => (await layer.getAttribute('data-phase')) === 'live', 30000)
           const shutter = page.getByRole('button', { name: 'Take photo' })
           const modes = (await layer.getByRole('group', { name: 'What to make' }).getByRole('button').allInnerTexts()).map((t) => t.trim())
-          check(`7. ${label}: Create opens the full-screen camera directly, in Photo, with Photo, Video and Text inside it`,
-            (await layer.getAttribute('data-kind')) === 'photo' && ['Photo', 'Video', 'Text'].every((m) => modes.includes(m)) && (await page.getByTestId('capture-mode-photo').getAttribute('aria-pressed')) === 'true', modes.join(', '))
-          check(`7. ${label}: the camera was asked for once, inside the Create tap`, (await page.evaluate(() => window.__cameraAsked)) === 1)
-          check(`7. ${label}: the header and navigation are hidden; Close, Take photo, Library and Text are on screen`,
-            (await chromeHidden(page)) && (await inView(page, page.getByRole('button', { name: 'Close camera' }))) && (await inView(page, shutter)) && (await inView(page, page.getByTestId('capture-library'))) && (await inView(page, page.getByTestId('capture-mode-text'))))
+          check(`7. ${label}: Photo opens the full-screen camera in Photo, with Photo and Video inside it and no Text`,
+            (await layer.getAttribute('data-kind')) === 'photo' && modes.join(',') === 'Photo,Video' && (await page.getByTestId('capture-mode-photo').getAttribute('aria-pressed')) === 'true', modes.join(', '))
+          check(`7. ${label}: the camera was asked for once, inside the Photo tap`, (await page.evaluate(() => window.__cameraAsked)) === 1)
+          check(`7. ${label}: the header and navigation are hidden; Close, Take photo and Library are on screen`,
+            (await chromeHidden(page)) && (await inView(page, page.getByRole('button', { name: 'Close camera' }))) && (await inView(page, shutter)) && (await inView(page, page.getByTestId('capture-library'))))
           const camViolations = await axe(page, '[data-testid="live-camera"]')
           check(`7. ${label}: the camera layer meets WCAG 2.2 AA (axe)`, camViolations.length === 0, camViolations.join(', '))
           const review = page.getByRole('dialog', { name: 'Review' })
           if (width === 390) {
-            // Tap 2: Capture, straight to the preview.
+            // Tap 3: Capture, straight to the preview.
             await tap(shutter)
             await review.waitFor({ timeout: 30000 })
             check(`7. ${label}: Take photo goes straight to the preview, full screen, with Retake and Publish on screen`,
               (await chromeHidden(page)) && (await review.getByTestId('review-photo').isVisible()) && (await inView(page, review.getByTestId('review-retake'))) && (await inView(page, review.getByTestId('composer-publish'))))
             const reviewViolations = await axe(page, '[data-testid="review-layer"]')
             check(`7. ${label}: the photo preview meets WCAG 2.2 AA (axe)`, reviewViolations.length === 0, reviewViolations.join(', '))
-            // Tap 3: Publish, with no caption.
+            // Tap 4: Publish, with no caption.
             await tap(review.getByTestId('composer-publish'))
             await page.getByRole('button', { name: 'View post' }).waitFor({ timeout: 120000 })
             const stored = sql(`select count(*) from social.posts p where p.author_id = '${S.id}' and p.media_kind = 'photo' and p.created_at > now() - interval '10 minutes'`)
-            check(`7. ${label}: Create, Capture, Publish: exactly three taps from Home to a published photo`, taps === 3 && stored === '1', `taps ${taps}, photo posts ${stored}`)
+            check(`7. ${label}: Create, Photo, Capture, Publish: exactly four taps from Home to a published photo`, taps === 4 && stored === '1', `taps ${taps}, photo posts ${stored}`)
             check(`7. ${label}: the camera was asked for only once, and no picker opened`, (await page.evaluate(() => window.__cameraAsked)) === 1 && pickers === 0)
             check(`7. ${label}: once published the header and navigation are back`, (await page.getByTestId('member-header').isVisible()) && (await page.getByTestId('member-bar').isVisible()))
           } else {
@@ -633,6 +655,7 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
           let pickers = 0
           page.on('filechooser', () => pickers++)
           await createTab(page).click()
+          await page.getByTestId('create-sheet').getByTestId('quick-pick-photo').click()
           const notice = page.getByTestId('camera-notice')
           await notice.waitFor({ timeout: 30000 })
           await sleep(800)
@@ -640,7 +663,7 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
             (await notice.getAttribute('data-problem')) === problem && (await page.getByTestId('live-camera').count()) === 0 && (await page.getByTestId('create-modes').isVisible()) && (await page.getByTestId('member-bar').isVisible()) && (await page.evaluate(() => window.__cameraAsked)) === 1)
           if (problem === 'denied') check(`${label}: the device steps and Try again`, (await page.getByTestId('capture-enable-steps').isVisible()) && (await inView(page, page.getByTestId('camera-notice-retry'))))
           else check(`${label}: no Try again (it can't help)`, (await page.getByTestId('camera-notice-retry').count()) === 0)
-          check(`${label}: Choose from library and Write a text post are on screen`, (await inView(page, page.getByTestId('camera-notice-library'))) && (await inView(page, page.getByTestId('camera-notice-write'))))
+          check(`${label}: Choose from library is on screen, and there is no text post choice`, (await inView(page, page.getByTestId('camera-notice-library'))) && (await page.getByTestId('camera-notice-write').count()) === 0 && (await page.getByText(/text post/i).count()) === 0)
           const v = await axe(page, 'main')
           check(`${label}: Create's choices with the notice meet WCAG 2.2 AA (axe)`, v.length === 0, v.join(', '))
           check(`${label}: the picker is never opened by itself`, pickers === 0)
