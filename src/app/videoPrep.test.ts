@@ -1,7 +1,19 @@
 // Video preparation and the resumable upload (IP-5): the parts that run without a real browser encoder.
 import { describe, expect, it } from 'vitest'
 import { AppApiError, tusUpload } from './api'
-import { canPassThrough, isFragmentedMp4, prepareAndUpload, targetSize, type VideoCheck } from './videoPrep'
+import {
+  canPassThrough,
+  isFragmentedMp4,
+  MAX_SECONDS,
+  ORIGINAL_MAX_SECONDS_CEILING,
+  originalMaxSeconds,
+  prepareAndUpload,
+  REACTION_MAX_SECONDS,
+  targetSize,
+  withinLimit,
+  type VideoCheck,
+} from './videoPrep'
+import { MAX_TOTAL_CLIP_MS } from './takeSequence'
 
 const check = (c: Partial<VideoCheck> = {}): VideoCheck => ({
   container: 'mp4',
@@ -234,5 +246,48 @@ describe('the whole pipeline', () => {
       }),
     ).rejects.toMatchObject({ code: 'video_too_long' })
     expect(calls).toEqual([])
+  })
+})
+
+// SP-PRODUCT-007 Extended video support: originals follow the server's limit up to 15 minutes; reactions stay at 5.
+describe('video duration limits', () => {
+  it('keeps the existing limit until the server reports a longer one', () => {
+    expect(MAX_SECONDS).toBe(300)
+    expect(originalMaxSeconds(undefined)).toBe(300)
+    expect(originalMaxSeconds(null)).toBe(300)
+    expect(originalMaxSeconds(Number.NaN)).toBe(300)
+    expect(originalMaxSeconds(300)).toBe(300)
+    // Never below the existing limit, never above 15 minutes, whatever the answer says.
+    expect(originalMaxSeconds(120)).toBe(300)
+    expect(originalMaxSeconds(3600)).toBe(ORIGINAL_MAX_SECONDS_CEILING)
+    expect(ORIGINAL_MAX_SECONDS_CEILING).toBe(900)
+  })
+
+  it('accepts 14:59 and 15:00 and refuses 15:01 once the server allows 15 minutes', () => {
+    const max = originalMaxSeconds(900)
+    expect(max).toBe(900)
+    expect(withinLimit(899, max)).toBe(true)
+    expect(withinLimit(900, max)).toBe(true)
+    expect(withinLimit(901, max)).toBe(false)
+  })
+
+  it('refuses anything over 5 minutes while the server still says 300 seconds', () => {
+    const max = originalMaxSeconds(300)
+    expect(withinLimit(299, max)).toBe(true)
+    expect(withinLimit(300, max)).toBe(true)
+    expect(withinLimit(301, max)).toBe(false)
+    expect(withinLimit(899, max)).toBe(false)
+  })
+
+  it('leaves reaction limits as they are, whatever the original limit becomes', () => {
+    expect(REACTION_MAX_SECONDS).toBe(300)
+    expect(MAX_TOTAL_CLIP_MS).toBe(300_000)
+    expect(withinLimit(301, REACTION_MAX_SECONDS)).toBe(false)
+  })
+
+  it('refuses unreadable lengths', () => {
+    expect(withinLimit(0, 900)).toBe(false)
+    expect(withinLimit(Number.NaN, 900)).toBe(false)
+    expect(withinLimit(-1, 900)).toBe(false)
   })
 })
