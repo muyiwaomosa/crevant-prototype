@@ -65,3 +65,20 @@ test('SP-PRODUCT-007: the Support Creator prototype carries its marker, loads on
   const stagingBundle = { 'index.html': html, 'assets/index.js': `const u="${staging}";const m="${SUPPORT_PROTOTYPE_MARKER}";` }
   assert.deepEqual(checkMemberAppBundle(stagingBundle, REFS, 'preview'), [])
 })
+
+test('SP-PRODUCT-007: a Production member app bundle with any paid Support prompt is refused', () => {
+  const html = `<!doctype html><html><head>${MEMBER_APP_MARKER}</head></html>`
+  const base = `const u="${memberProduction}";`
+  for (const prompt of [
+    'If ${a} offered a monthly membership, how much would you be willing to pay?',
+    "Would you join ${a}'s membership?",
+    'Record my support intent',
+    'Tell me when paid support opens',
+  ]) {
+    const prod = { 'index.html': html, 'assets/index.js': `${base}const t=\`${prompt}\`;` }
+    assert.ok(checkMemberAppBundle(prod, REFS, 'production').some((p) => /a paid Support prompt \(what a member would pay\), in a Production build/.test(p)), prompt)
+  }
+  // The nonfinancial Support sheet's own words are fine.
+  const clean = { 'index.html': html, 'assets/index.js': `${base}const t="Free ways to help Priya grow on Splitpost.";` }
+  assert.deepEqual(checkMemberAppBundle(clean, REFS, 'production'), [])
+})

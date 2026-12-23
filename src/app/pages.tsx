@@ -36,7 +36,7 @@ import { useUx13Discover } from './discover13'
 import { cliqueSinceLabel, useCliqueAddedAt } from './cliqueSince'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
-import { RepostMuteButton, SupportButton } from './relationships'
+import { RepostMuteButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize, usePostMeta } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { PermanenceSettingPanel } from './reactionPermanence'
@@ -1750,8 +1750,7 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
       </button>
       {open && (
         <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-surface-elevated p-2 text-left shadow-lg ring-1 ring-border" data-testid="profile-more">
-          {/* Support Intent (non-binding) moved here from the action row, which holds Follow, Join Clique and Share only (directive D). */}
-          <SupportButton creator={member} size="sm" />
+          {/* SP-PRODUCT-007 (founder, Dec 23): no paid Support option (Support Intent, membership interest) anywhere. */}
           {/* SP-PRODUCT-003 v3.1 Package A: Mute reposts, while repost_mutes is on. */}
           <RepostMuteButton member={member} />
           <ReportButton target="profile" targetId={member.id} name={member.displayName} />

@@ -15,9 +15,10 @@
   /* The connection colour (seafoam in Porcelain) and the ink it carries. */
   --sig-mint: var(--color-accent-2);
   --sig-ink: var(--color-on-accent-2);
-  /* The band behind a screen's title and search: the app header's own surface and text. */
+  /* The band behind a screen's title and search continues the app header: its surface, with the primary text that
+     the header itself carries (Porcelain's header is ivory; on-header stays the light text of cobalt heroes). */
   --sig-band: var(--color-surface-header);
-  --sig-on-band: var(--color-on-header);
+  --sig-on-band: var(--color-text-primary);
   --sig-surface: var(--color-surface-card);
   --sig-ground: var(--color-surface-page);
   --sig-soft: var(--color-sp-topic-chip);

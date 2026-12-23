@@ -307,8 +307,11 @@ test('the pkga hosted script checks Package A at both viewports, reads the switc
   // How to Earn shows the referral value the app reads as in force, and no money figure.
   assert.match(h, /r\.url\(\)\.endsWith\('\/rest\/v1\/rpc\/app_earning_rules'\)/)
   assert.match(h, /return rows\.length > 0 && referralOk && notEarn && noCash && !money/)
-  // The run leaves nothing of its own behind: the interest is withdrawn and the mute lifted, as the run's accounts.
-  assert.match(h, /name: 'Withdraw my interest'/)
+  // The run leaves nothing of its own behind: A3 records nothing (the paid Support option is gone, SP-PRODUCT-007, and
+  // it asserts that), and the mute is lifted, as the run's accounts.
+  assert.match(h, /return noMenuSupport && noAmounts/)
+  assert.match(h, /getByTestId\('support-button'\)\.count\(\)/)
+  assert.doesNotMatch(h, /membership-confirm-button|recordSupportIntent/)
   assert.match(h, /reposts\(restored\) > 0/)
   assert.match(h, /acceptance-ux13-established-\$\{vp\}@staging-acceptance\.invalid/)
   // The founder-only panel is a SKIP with its reason, never a failure.

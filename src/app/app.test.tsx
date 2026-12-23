@@ -4836,36 +4836,40 @@ describe('Discover, follow, add to Clique, read their posts', () => {
     expect(fake.followSources.get(fake.key('me', 'c2'))).toBe('discover')
   })
 
-  it('a profile shows Followers and Following, and a labelled Support button (in the profile menu) with the non-binding sheet', async () => {
-    const fake = fakeApi('me', { creators: 2 })
-    fake.follows.add(fake.key('me', 'c1'))
-    renderApp('/app/u/creator_1', fake.api)
-    const counts = await screen.findByTestId('profile-counts')
-    expect(counts.textContent).toBe('Followers1Following0')
-    fireEvent.click(screen.getByRole('button', { name: 'More options for Creator 1' }))
-    fireEvent.click(await screen.findByTestId('support-button'))
-    const sheet = within(await screen.findByRole('dialog', { name: "Show Creator you'd support their work" }))
-    expect(sheet.getByTestId('support-disclosure').textContent).toMatch(/Non-binding\. Nothing is charged, now or later\./)
-    expect(sheet.getAllByRole('radio').map((r) => (r.closest('label') as HTMLElement).textContent)).toEqual([
-      '$3 a month',
-      '$5 a month',
-      '$10 a month',
-      'Not sure yet',
-    ])
-    const record = sheet.getByRole('button', { name: 'Record my support intent' }) as HTMLButtonElement
-    expect(record.disabled).toBe(true)
-    fireEvent.click(sheet.getByRole('radio', { name: '$5 a month' }))
-    fireEvent.click(record)
-    expect(await sheet.findByText(/Recorded: \$5 a month/)).toBeTruthy()
-    // The confirmation stays on screen after the saved choice updates the button.
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20))
-    })
-    expect(sheet.getByText(/Recorded: \$5 a month/)).toBeTruthy()
-    expect(fake.supportIntents.get(fake.key('me', 'c1'))).toBe('usd_5')
-    fireEvent.click(sheet.getByRole('button', { name: 'Withdraw my support intent' }))
-    expect(await sheet.findByText('Your support intent was withdrawn.')).toBeTruthy()
-    expect(fake.supportIntents.has(fake.key('me', 'c1'))).toBe(false)
+  it('a profile shows Followers and Following; its menu has no paid Support option (SP-PRODUCT-007), with membership_interest on or off', async () => {
+    for (const membershipInterest of [false, true]) {
+      const fake = fakeApi('me', { creators: 2 })
+      fake.follows.add(fake.key('me', 'c1'))
+      const reads: string[] = []
+      const api = new Proxy(fake.api, {
+        get: (t, k: string) => {
+          if (k === 'features') return async () => ({ ...(await t.features()), membershipInterest })
+          const f = t[k as keyof typeof t] as unknown
+          if (typeof f !== 'function') return f
+          return (...a: unknown[]) => {
+            reads.push(k)
+            return (f as (...x: unknown[]) => unknown).apply(t, a)
+          }
+        },
+      })
+      renderApp('/app/u/creator_1', api)
+      const counts = await screen.findByTestId('profile-counts')
+      expect(counts.textContent).toBe('Followers1Following0')
+      fireEvent.click(screen.getByRole('button', { name: 'More options for Creator 1' }))
+      const menu = await screen.findByTestId('profile-more')
+      // Report and Block are there; Support (and any amount, plan or payment) is not.
+      expect(within(menu).getByRole('button', { name: /Report/ })).toBeTruthy()
+      expect(within(menu).getByRole('button', { name: /Block/ })).toBeTruthy()
+      expect(within(menu).queryByTestId('support-button')).toBeNull()
+      expect(menu.textContent).not.toMatch(/Support|\$\d|a month|membership|pay/i)
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20))
+      })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      // No support intention is read or written from the profile.
+      expect(reads.filter((k) => /support/i.test(k))).toEqual([])
+      cleanup()
+    }
   })
 
   it('decision 5: support intentions are not on Insights; My Split shows them apart, collapsed, as Potential monthly support', async () => {
@@ -5215,7 +5219,7 @@ describe('member-facing copy never says "Inner Clique"', () => {
     expect(within(await screen.findByTestId('post')).getByText('Clique')).toBeTruthy()
     cleanup()
 
-    // The Clique page, joining with no limit, mute, and the Support sheet.
+    // The Clique page, joining with no limit, mute, and the profile menu.
     renderApp('/app/clique', fake.api)
     const followingList = within(await screen.findByRole('region', { name: 'Following' }))
     expect(shownCopy()).not.toMatch(OLD)
@@ -5227,8 +5231,7 @@ describe('member-facing copy never says "Inner Clique"', () => {
     cleanup()
     renderApp('/app/u/creator_1', fake.api)
     fireEvent.click(await screen.findByRole('button', { name: 'More options for Creator 1' }))
-    fireEvent.click(await screen.findByTestId('support-button'))
-    await screen.findByTestId('support-sheet')
+    await screen.findByTestId('profile-more')
     expect(shownCopy()).not.toMatch(OLD)
   })
 
@@ -10405,7 +10408,7 @@ describe('one consolidated member profile (UX-004-04)', () => {
     expect(countLabels()).toEqual(['Followers', 'Following'])
   })
 
-  it('only the actions change: Edit profile and Share for you; Follow, Join Clique and Share for someone else, Support in their menu', async () => {
+  it('only the actions change: Edit profile and Share for you; Follow, Join Clique and Share for someone else, and no paid Support in their menu', async () => {
     const f = profiled()
     await ready('/app/profile', f.api)
     const own = within(screen.getByTestId('profile-actions'))
@@ -10421,11 +10424,15 @@ describe('one consolidated member profile (UX-004-04)', () => {
     const theirs = within(screen.getByTestId('profile-actions'))
     expect(theirs.getByRole('button', { name: 'Follow Creator 2' }).className).toMatch(/bg-brand-600 text-paper/)
     expect(theirs.getByRole('button', { name: "Share Creator 2's profile" })).toBeTruthy()
-    // Join Clique only once following (eligibility unchanged); Support is in the profile menu.
+    // Join Clique only once following (eligibility unchanged). SP-PRODUCT-007: no paid Support option, in the actions or
+    // the profile menu (Report and Block stay there).
     expect(theirs.queryByRole('button', { name: /Join Clique/ })).toBeNull()
     expect(theirs.queryByTestId('support-button')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'More options for Creator 2' }))
-    expect(await within(screen.getByTestId('profile-more')).findByTestId('support-button')).toBeTruthy()
+    const menu = within(screen.getByTestId('profile-more'))
+    expect(await menu.findByRole('button', { name: /Report/ })).toBeTruthy()
+    expect(menu.queryByTestId('support-button')).toBeNull()
+    expect(screen.getByTestId('profile-more').textContent).not.toMatch(/Support|\$\d|a month|membership|pay/i)
     expect(theirs.queryByRole('link', { name: 'Edit profile' })).toBeNull()
     // No editing control for visitors: no camera buttons, no Add profile picture.
     for (const id of ['profile-picture-camera', 'profile-picture-open', 'profile-add-picture', 'cover-edit']) expect(screen.queryByTestId(id)).toBeNull()

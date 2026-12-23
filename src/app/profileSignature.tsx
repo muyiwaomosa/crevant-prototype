@@ -17,7 +17,7 @@ import { objectPosition, useCoverLink } from './covers'
 import { useFeatures } from './onboarding'
 import { BackButton, useUx13 } from './navigation'
 import { featureFor, useFeedbackAccess } from './feedback'
-import { RepostMuteButton, SupportButton } from './relationships'
+import { RepostMuteButton } from './relationships'
 import { ReportButton } from './moderation'
 import { BlockButton } from './governance'
 import { SplitpostReactionIcon } from './reactionIcon'
@@ -36,7 +36,7 @@ import { HeaderLead, useHeaderLead } from './headerLead'
  *
  * Visitors: Follow, "+ Clique" (the existing follow and Clique logic, limits and eligibility) and Support, which opens
  * the nonfinancial Support sheet (supportCreator.tsx: follow, Clique, share and browse; no payment of any kind). The
- * menu keeps today's membership interest Support, Mute reposts, Report and Block.
+ * menu holds Mute reposts, Report and Block (no paid Support option: removed by the founder, Dec 23).
  * Owners: Edit profile, Share and Insights (the Insights page, with the founder's Control Center for the founder,
  * under today's checks); the menu holds Settings and Help Shape Splitpost.
  */
@@ -359,13 +359,13 @@ function BandMenu({ label, testId, menuTestId, children }: { label: string; test
   )
 }
 
-/** Someone else's profile: Support (today's membership interest), Mute reposts, Report and Block, as before. */
+/** Someone else's profile: Mute reposts, Report and Block (the paid Support option is gone, SP-PRODUCT-007). */
 function VisitorMenu({ member, onChange }: { member: Member; onChange: () => Promise<void> }) {
   return (
     <BandMenu label={`More options for ${member.displayName}`} testId="profile-more-button" menuTestId="profile-more">
       {() => (
         <>
-          <SupportButton creator={member} size="sm" />
+          {/* SP-PRODUCT-007: no paid Support option here; Support is the nonfinancial sheet beside Follow and + Clique. */}
           <RepostMuteButton member={member} />
           <ReportButton target="profile" targetId={member.id} name={member.displayName} />
           <BlockButton memberId={member.id} name={member.displayName} onBlocked={() => void onChange()} />

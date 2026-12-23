@@ -173,7 +173,7 @@ describe('Support Creator prototype: the Staging gate', () => {
     expect(supportPrototypeGate(`${STAGING_SUPABASE_URL}.evil.example`, true)).toBe(false)
   })
 
-  it('Production URL: Support opens the nonfinancial sheet with no prototype link; the More menu keeps today\'s Support', async () => {
+  it('Production URL: Support opens the nonfinancial sheet with no prototype link; the More menu has no paid Support option', async () => {
     flags.staging = true
     vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
     vi.stubEnv('VITE_SUPABASE_URL', PRODUCTION_URL)
@@ -192,7 +192,13 @@ describe('Support Creator prototype: the Staging gate', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     fireEvent.click(screen.getByTestId('profile-more-button'))
     const more = await screen.findByTestId('profile-more')
-    expect(await within(more).findByTestId('support-button')).toBeTruthy()
+    // SP-PRODUCT-007 (founder, Dec 23): the paid Support option (membership interest, on in V2) is gone from the menu.
+    expect(within(more).getByRole('button', { name: /Block/ })).toBeTruthy()
+    expect(within(more).getByRole('button', { name: /Report/ })).toBeTruthy()
+    await act(async () => {})
+    expect(within(more).queryByTestId('support-button')).toBeNull()
+    expect(more.textContent).not.toMatch(/Support|\$\d|a month|membership|pay/i)
+    expect(screen.queryByTestId('membership-interest-sheet')).toBeNull()
   })
 
   it('a Staging URL on a build that is not a Staging build: no prototype', async () => {
