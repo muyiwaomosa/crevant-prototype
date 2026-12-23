@@ -27,8 +27,14 @@ The founder approved D1 to D4 for a Staging build. Member Production is not appr
 * Nothing stored changes and nothing is deleted. Rollback: switch off; full removal
   `scripts/db/staging-rollback-sp007-visual-first.sql` (tested by `scripts/db/rollback-sp007-visual-first-test.sh`).
 * Tests: `supabase/tests/139_sp007_visual_first.sql` (member check), `supabase/tests-local/99990_sp007_visual_first.sql`.
-* Hosted suites: `sp-ux-002-v13` J7 publishes text when photos are off on Staging and will need the acceptance
-  accounts to have photos (or video) once visual_first is on; `sp-act-001` row 21 reports skip when no photo is offered.
+* Hosted suites: `sp-ux-002-v13` J7 never publishes words alone (Create has had no text option since Quick Picks,
+  whatever visual_first says): it checks that Publish waits and says why, then posts a photo made in the browser at run
+  time when photos are open, or a two second video made at run time with ffmpeg when they are not, and checks the
+  caption on the posted card; with photos open it then publishes a run-time video post too (videos open) and checks
+  its caption and the video above it the same way. P7's "text posts in three sizes" is superseded by visual first: with no text post on
+  Home, it checks that every card leads with its photo or video and the caption sits beneath (with visual_first on,
+  Home must list no text post); the size check still runs on any text post Home shows. `sp-act-001` row 21 reports skip
+  when no photo is offered.
 
 
 Status: PROPOSAL. No migration file is added. The database change below needs the founder's separate approval
@@ -204,8 +210,7 @@ was read.
 The other acceptance scripts and the hosted account seeds publish their setup posts through `pg_temp.sa_post`
 (scripts/db/staging-acceptance/accounts-lib.sql): the member's own app_create_post first, and, only when visual first
 refuses it with media_required, the same post stored as the member's photo post (an upload record with no file, so
-the app shows its missing-picture state). The browser suites that publish a text post through the app (SP-UX-002 v1.3
-J7) still need a photo step before they can pass with visual_first on.
+the app shows its missing-picture state). SP-UX-002 v1.3 J7 publishes through the app with a run-time photo or video (above).
 
 ## Clique strip performance (Dec 23, 2026; Production blocker; Staging-scoped migration 20270130900000)
 
