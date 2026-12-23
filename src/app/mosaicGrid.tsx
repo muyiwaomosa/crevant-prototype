@@ -5,6 +5,8 @@ import { ImageOff, Play } from 'lucide-react'
 import type { Post } from './api'
 import { usePhotoLinks } from './media'
 import { useVideoLinks } from './video'
+import { VideoPlaceholder } from './videoPlaceholder'
+import { formatDuration } from './videoPrep'
 import { usePostReaction } from './reactions'
 import { SplitpostReactionIcon } from './reactionIcon'
 import { tileExcerpt, tileLabel } from './profileGrid'
@@ -189,7 +191,7 @@ export function MosaicTile({ post, ratio, linkState, unavailable = false, reserv
   const reaction = !!usePostReaction(post.id)?.reaction
   const r = ratio ?? tileRatio(post)
   // The text tile shows @username under the words; the label says it too, in the same order (WCAG 2.5.3).
-  const label = tileLabel(post, { take: reaction, handle: kind === 'text' })
+  const label = tileLabel(post, { take: reaction, handle: kind === 'text', length: kind === 'video' && videoMs(post) > 0 })
   if (unavailable) return <UnavailableTile ratio={r} />
   return (
     <Link
@@ -213,8 +215,9 @@ export function MosaicTile({ post, ratio, linkState, unavailable = false, reserv
             </span>
           )}
           {kind === 'video' && (
-            <span className="grid h-6 w-7 place-items-center rounded-[7px] bg-[var(--sig-chip)] text-[var(--sig-chip-text)] shadow-sm" data-testid="mosaic-video-badge">
-              <Play className="size-3.5 fill-current" strokeWidth={2} />
+            <span className="inline-flex h-6 min-w-7 items-center justify-center gap-1 rounded-[7px] bg-[var(--sig-chip)] px-1.5 text-caption font-semibold tabular-nums text-[var(--sig-chip-text)] shadow-sm" data-testid="mosaic-video-badge">
+              <Play className="size-3.5 shrink-0 fill-current" strokeWidth={2} />
+              {videoMs(post) > 0 && <span data-testid="mosaic-video-length">{formatDuration(videoMs(post))}</span>}
             </span>
           )}
         </span>
@@ -222,6 +225,9 @@ export function MosaicTile({ post, ratio, linkState, unavailable = false, reserv
     </Link>
   )
 }
+
+/** A video's length in ms, or 0 when it isn't known. */
+const videoMs = (post: Post) => (post.media?.kind === 'video' && post.media.durationMs > 0 ? post.media.durationMs : 0)
 
 function TilePhoto({ post }: { post: Post }) {
   const { links, failed } = usePhotoLinks(post.id)
@@ -242,18 +248,13 @@ function TilePhoto({ post }: { post: Post }) {
 
 function TileVideo({ post }: { post: Post }) {
   const media = post.media?.kind === 'video' ? post.media : null
-  // Only the poster's link is asked for (never the video file); a video without a poster stays a neutral tile.
+  // Only the poster's link is asked for (never the video file). A video without a poster, or whose poster fails, shows
+  // the branded placeholder (SP-PRODUCT-007): never an empty tile, and nothing plays or is downloaded.
   const links = useVideoLinks(media?.poster ? post.id : null)
   const [broken, setBroken] = useState(false)
   if (links?.poster && !broken)
     return <img src={links.poster} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="sig-tile-media absolute inset-0 h-full w-full object-cover" data-testid="mosaic-poster" />
-  return (
-    <span className="absolute inset-0 grid place-items-center bg-[var(--sig-video-tile)]" aria-hidden="true" data-testid="mosaic-video-neutral">
-      <span className="grid size-11 place-items-center rounded-full bg-[var(--sig-chip)] text-[var(--sig-chip-text)] shadow-sm">
-        <Play className="ml-0.5 size-5 fill-current" strokeWidth={2} />
-      </span>
-    </span>
-  )
+  return <VideoPlaceholder testId="mosaic-video-neutral" />
 }
 
 function TileText({ post, badged, reserveCorner }: { post: Post; badged: boolean; reserveCorner: boolean }) {
