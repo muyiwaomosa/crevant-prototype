@@ -58,6 +58,37 @@ A just-published video showed a dark box on its post page.
 - Unit tests: `videoPrep.test.ts`, "a poster that fails once is tried again" and "a refused poster upload is sent once
   more".
 
+## Implemented on Staging: P1 and P2 (founder approval, Dec 23)
+
+The founder approved P1 and P2 for Staging. What was built, against the proposals below:
+
+- **Migration** `20270130600000_sp007_video_poster_backfill.sql`, held from member Production (development and Staging
+  only; Production needs separate approval). Rollback: `scripts/db/staging-rollback-sp007-video-poster-backfill.sql`,
+  tested by `scripts/db/rollback-sp007-video-poster-backfill-test.sh`.
+  - `app_video_upload_paths` also answers for the caller's own published video with no poster, on a live post (not
+    deleted, not hidden by moderation). Open uploads keep their 24 hours.
+  - `svc_video_poster_stored` also records that poster, only while there is none: a poster is never replaced.
+  - `app_my_videos_without_poster(p_limit)` lists at most three of the caller's own live posterless video posts,
+    newest first. Read only, owner only, nothing while video playback is off.
+- **Edge Function: no change and no deploy.** The `video-poster` action has no status check of its own. It asks
+  `app_video_upload_paths` as the caller, so widening that answer in the database is enough. Its other two callers stay
+  closed to a published video: `video-test-link` needs a stored device test, and `video-verify`'s only write accepts a
+  pending upload alone (`scripts/post-media-function.test.mjs` pins all three).
+- **Backfill** (`src/app/posterBackfill.ts`): on the owner's own profile only, about 4 seconds after it opens, at most
+  three posters, one at a time. Each one uses the video's own signed link with `preload="metadata"` and one seek (never
+  played, never the whole file), then the existing poster upload. It is skipped under Save Data, in a hidden tab, and
+  where the database doesn't have the list (member Production). Nothing records a view or earns points. Viewers never
+  run it, and grids still never load a video.
+- **Post page:** a posterless video shows the branded placeholder until its first frame is drawn, instead of a dark box.
+- **Tests:**
+  - SQL: `supabase/tests/140_sp007_video_poster_backfill.sql` (catalog, Staging safe) and
+    `supabase/tests-local/99991_sp007_video_poster_backfill.sql` (owner only, at most three, never replaced, removed
+    posts refused, playback off, nothing else written)
+  - unit: `src/app/posterBackfill.test.tsx`, `src/app/api.posterBackfill.test.ts`, the post page case in
+    `src/app/app.test.tsx`
+  - hosted: J2 (a visitor's browser makes no backfill request in 5 seconds on another profile) and J3 (the owner's
+    profile asks at most once and uploads at most three) in `e2e/hosted/sp-ux-002-v13.hosted.cjs`
+
 ### Proposal P1: the owner can add a poster after publishing (migration + Edge Function deploy, approval needed)
 
 This removes the "no second chance" gap. It is also what the backfill below needs.

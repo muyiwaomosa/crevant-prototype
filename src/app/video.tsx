@@ -203,6 +203,9 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   // The shape the browser actually shows (BL-003): rotation applied, from the poster
   // before play and the video itself once it loads. Starts from the server's record.
   const [shown, setShown] = useState<number | null>(null)
+  // SP-PRODUCT-007: without a poster, the branded placeholder shows until the video's first frame is drawn (the link
+  // it was drawn from), instead of a dark box.
+  const [frameOf, setFrameOf] = useState<string | null>(null)
   useEffect(() => {
     ctx.request(post.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -284,6 +287,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             </button>
           </div>
         )}
+        {links && !links.poster && frameOf !== links.src && <VideoPlaceholder testId="post-video-placeholder" />}
         {links && (
           <video
             ref={ref}
@@ -295,10 +299,12 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
-            className="absolute inset-0 h-full w-full bg-surface-media object-contain"
+            className={`absolute inset-0 h-full w-full object-contain ${links.poster || frameOf === links.src ? 'bg-surface-media' : 'bg-transparent'}`}
+            onLoadedData={() => setFrameOf(links.src)}
             onError={failed}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
             onPlay={() => {
+              setFrameOf(links.src)
               if (auto.takeProgrammaticPlay()) return
               auto.engage()
               completion.onPlay()

@@ -303,6 +303,12 @@ async function testPhoto(page) {
   return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
 const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
+// SP-PRODUCT-007 (poster backfill): how many times this document asked for the owner's posterless videos and uploaded a
+// poster, from the page's own resource timing (addresses only).
+const backfillRequests = (page) => page.evaluate(() => {
+  const names = performance.getEntriesByType('resource').map((e) => e.name)
+  return { lists: names.filter((n) => /\/rpc\/app_my_videos_without_poster/.test(n)).length, posters: names.filter((n) => /\/post-media\/video-poster/.test(n)).length }
+})
 // Whether an element is wholly on screen, with no scrolling (SP-PRODUCT-007F: Publish and the capture controls).
 async function onScreen(page, loc) {
   const b = await loc.boundingBox().catch(() => null)
@@ -630,22 +636,35 @@ async function established(browser, vp) {
       await creator.waitFor()
       const topic = await visible(page.getByRole('link', { name: /Football \(Soccer\)/ }))
       await step(page, vp, 'J2', 'results')
+      // SP-PRODUCT-007 (poster backfill): a visitor's browser never asks for, or adds, another member's posters, however
+      // long it stays on their profile (the owner's own profile waits about 4 seconds before it asks).
+      // Read from the page's own resource timing (addresses only, nothing the requests carry).
+      await page.evaluate(() => (performance.setResourceTimingBufferSize(2000), performance.clearResourceTimings()))
       await creator.click()
       await page.waitForURL(new RegExp(`/app/u/${KOFI.username}$`))
       await page.getByRole('heading', { name: KOFI.name }).first().waitFor()
+      await sleep(5000)
+      const backfill = await backfillRequests(page)
       await backButton(page).click()
       await page.waitForURL(results)
       const value = await field.inputValue()
       const still = await visible(page.getByRole('link', { name: new RegExp(KOFI.name) }), 1500)
       notes.push(`results: Kofi, Football (Soccer) topic ${topic}; after Back the query "${value}", results shown at once ${still}`)
-      return value === 'foot' && still && topic
+      notes.push(`poster backfill requests during 5 s on Kofi's profile (a visitor): ${backfill.lists + backfill.posters}`)
+      return value === 'foot' && still && topic && backfill.lists + backfill.posters === 0
     })
 
     // Profile (m04, d04), J3 and J10.
     await journey('J3', vp, page, async (notes) => {
+      // SP-PRODUCT-007 (poster backfill): on the owner's own profile the app asks once, after it settles, for at most
+      // three posterless videos and adds at most three posters (the owner's own; the server accepts each once).
       await page.goto(appUrl('/app/profile'))
+      await page.evaluate(() => performance.setResourceTimingBufferSize(2000))
       await page.getByTestId('profile-edit').waitFor()
-      await sleep(800)
+      await sleep(5000)
+      const { lists, posters } = await backfillRequests(page)
+      notes.push(`poster backfill on the owner's own profile: ${lists} list request(s), ${posters} poster upload(s)`)
+      const backfillOk = lists <= 1 && posters <= 3
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'profile')
       const { link } = await profilePostLink(page)
@@ -664,7 +683,7 @@ async function established(browser, vp) {
         await sleep(250)
       }
       notes.push(`back on ${here(page)}; scroll ${y0} then ${y1}`)
-      return near(y1, y0, 12)
+      return near(y1, y0, 12) && backfillOk
     })
     await journey('J10', vp, page, async (notes) => {
       await page.goto(appUrl('/app/profile'))
