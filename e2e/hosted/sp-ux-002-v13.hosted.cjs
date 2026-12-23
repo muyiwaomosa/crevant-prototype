@@ -858,10 +858,11 @@ async function established(browser, vp) {
 
     // The composer (m05, d05) and J7.
     await journey('J7', vp, page, async (notes) => {
-      // SP-PRODUCT-007F (Create, Capture, Publish; composer_v2, design_v2 and live_camera on): a tap on Create asks for
-      // the camera inside the tap and opens it full screen. This browser has no camera (the fake camera runs only in the
-      // local journey, sp004b step 7, which counts the three taps to a published photo), so staging shows the fallback:
-      // Create's choices, explained, with Choose from library and Write a text post on screen and nothing opened by
+      // SP-PRODUCT-007 Quick Picks (founder amendment, Dec 23; composer_v2, design_v2 and live_camera on): a tap on Create
+      // opens the Create a post sheet (Library, and Photo and Video as the app's photo and video status allow; never
+      // Text) and nothing else: no camera, no picker. A camera tile then asks for the camera inside its own tap. This
+      // browser has no camera (the fake camera runs only in the local journey, sp004b step 7), so staging shows the
+      // fallback: Create's choices, explained, with Choose from library on screen, no text post, nothing opened by
       // itself. Phones only (the Create tab of the bar); with any of the three switches off, Create opens as before.
       let fallbackOk = true
       let fallbackSeen = null
@@ -872,24 +873,43 @@ async function established(browser, vp) {
         const onPicker = () => pickers++
         page.on('filechooser', onPicker)
         await page.getByTestId('member-bar').getByRole('link', { name: 'Create' }).click()
-        await page.locator('[data-testid="post-composer"]').first().waitFor({ timeout: TIMEOUT })
-        const notice = page.getByTestId('camera-notice')
-        if (await visible(notice, 8000)) {
-          const problem = await notice.getAttribute('data-problem')
-          fallbackOk = ['denied', 'no_camera'].includes(problem) && (await page.getByTestId('live-camera').count()) === 0 &&
-            (await onScreen(page, page.getByTestId('camera-notice-library'))) && (await onScreen(page, page.getByTestId('camera-notice-write'))) && pickers === 0
-          fallbackSeen = `one tap on Create with no camera: Create's choices, explained (${problem}), Choose from library and Write a text post on screen, no picker opened ${fallbackOk}`
+        const sheet = page.getByTestId('create-sheet')
+        if (await visible(sheet, 8000)) {
+          await sleep(600)
+          const picks = (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map(flat)
+          const sheetOk = picks[0] === 'Library' && !picks.includes('Text') && (await sheet.getByText(/text/i).count()) === 0 &&
+            picks.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await page.getByTestId('live-camera').count()) === 0 && pickers === 0
+          const tile = picks.includes('Photo') ? 'photo' : picks.includes('Video') ? 'video' : null
+          let notice = 'no camera tile (photos and videos off for the camera)'
+          let noticeOk = true
+          if (tile) {
+            await sheet.getByTestId(`quick-pick-${tile}`).click()
+            const n = page.getByTestId('camera-notice')
+            if (await visible(n, TIMEOUT)) {
+              const problem = await n.getAttribute('data-problem')
+              noticeOk = ['denied', 'no_camera'].includes(problem) && (await page.getByTestId('live-camera').count()) === 0 &&
+                (await onScreen(page, page.getByTestId('camera-notice-library'))) && (await page.getByTestId('camera-notice-write').count()) === 0 &&
+                (await page.getByText(/text post/i).count()) === 0 && pickers === 0
+              notice = `${tile} with no camera: Create's choices, explained (${problem}), Choose from library on screen, no text post, no picker opened ${noticeOk}`
+            } else {
+              noticeOk = false
+              notice = `${tile}: no explanation shown`
+            }
+          }
+          fallbackOk = sheetOk && noticeOk
+          fallbackSeen = `one tap on Create: the Create a post sheet offers ${picks.join(', ')}, no Text, nothing asked for or opened ${sheetOk}; ${notice}`
         } else {
+          await page.locator('[data-testid="post-composer"]').first().waitFor({ timeout: TIMEOUT })
           fallbackOk = (await page.getByTestId('live-camera').count()) === 0
-          fallbackSeen = `one tap on Create: no camera asked for (composer_v2, design_v2 or live_camera off as the app reads them), no camera layer ${fallbackOk}`
+          fallbackSeen = `one tap on Create: no sheet and no camera asked for (composer_v2, design_v2 or live_camera off as the app reads them), no camera layer ${fallbackOk}`
         }
         page.off('filechooser', onPicker)
         notes.push(fallbackSeen)
       }
       const composer = await openComposer(page)
       const text = `Staging acceptance photo post ${vp} ${RUN} (test data, removed after each run)`
-      // SP-PRODUCT-007F (Porcelain Create, design_v2 with composer_v2): Photo / Video / Text and Choose from library on
-      // Create, each one tap, with Publish on screen; a chosen photo opens the full-screen preview (header and navigation
+      // SP-PRODUCT-007 Quick Picks (Dec 23): Library, Photo and Video on Create (as photos and videos allow), each one
+      // tap, no Text, with Publish on screen; a chosen photo opens the full-screen preview (header and navigation
       // hidden, Change and Publish on screen) and the header and navigation come back once it is published.
       const porcelain = composer.simple && (await page.getByTestId('create-modes').count()) > 0
       const porcelainSeen = []
@@ -898,10 +918,11 @@ async function established(browser, vp) {
         // The camera and library choices follow the app's photo and video status, read after the form shows: wait for
         // that status (as the photo step below does) before reading what Create offers.
         await composer.accepts('video', TIMEOUT)
-        await page.getByTestId('create-library').waitFor({ timeout: TIMEOUT }).catch(() => {})
+        const library = page.getByTestId('create-modes').getByTestId('quick-pick-library')
+        await library.waitFor({ timeout: TIMEOUT }).catch(() => {})
         const offered = (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
-        const create = offered.includes('Text') && offered.includes('Choose from library') && (await onScreen(page, page.getByTestId('create-library'))) && (await onScreen(page, composer.publish))
-        porcelainSeen.push(`Create offers ${offered.join(', ')}, Choose from library and Publish on screen ${create}`)
+        const create = offered[0] === 'Library' && !offered.includes('Text') && offered.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await onScreen(page, library)) && (await onScreen(page, composer.publish))
+        porcelainSeen.push(`Create offers ${offered.join(', ')} (no Text), Library and Publish on screen ${create}`)
         porcelainOk = porcelainOk && create
       }
       await composer.text.fill(text)

@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { UploadBadge } from "./uploadBadge";
-import { AtSign, Camera, Clapperboard, Hash, ImagePlus, ImageOff, Images, Maximize2, PenLine, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, Clapperboard, Hash, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -37,7 +37,8 @@ import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
 import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind, type CameraProblem } from "./liveCamera";
-import { releaseCreateCamera, takeCreateCamera, useCreateCameraSignal } from "./createCamera";
+import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
+import { QuickPickTiles } from "./quickPicks";
 import { createPortal, flushSync } from "react-dom";
 import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
@@ -565,6 +566,15 @@ function PhotoComposer({
   const createSignal = useCreateCameraSignal();
   useEffect(() => {
     if (!porcelain) return;
+    // Quick Picks: a photo or video chosen from Library on the Create sheet opens straight on its preview.
+    const chosen = takeCreateFile();
+    if (chosen) {
+      if (photo || video || reading || publishing) return;
+      setNotice(null);
+      setSource("library");
+      pick(chosen);
+      return;
+    }
     const t = takeCreateCamera();
     if (!t) return;
     // Media already here, or a publish on its way: Create stays as it is.
@@ -1330,19 +1340,15 @@ function SimpleComposer(p: {
       kind={pc.notice.kind}
       onRetry={() => pc.openCapture(pc.notice!.kind)}
       onLibrary={mediaOn ? p.openLibrary : undefined}
-      onText={() => {
-        pc.clearNotice();
-        textRef.current?.focus();
-      }}
     />
   );
+  // Quick Picks (founder amendment, Dec 23): Library, Photo and Video, each one tap; there is no Text choice.
   const modes = pc && (
-    <CreateModes
-      pc={pc}
-      library={mediaOn}
+    <QuickPickTiles
+      offered={{ library: mediaOn, photo: pc.photoCamera, video: pc.videoCamera }}
       busy={p.busy}
-      onText={() => textRef.current?.focus()}
-      onLibrary={p.openLibrary}
+      testId="create-modes"
+      onPick={(k) => (k === "library" ? p.openLibrary() : pc.openCapture(k))}
     />
   );
   return (
@@ -1450,10 +1456,6 @@ function SimpleComposer(p: {
                 }
               : undefined
           }
-          onText={() => {
-            pc.closeCapture();
-            requestAnimationFrame(() => textRef.current?.focus());
-          }}
         />
       )}
     </form>
@@ -1487,50 +1489,6 @@ type PorcelainCreate = {
   clearNotice: () => void;
 };
 
-/**
- * SP-PRODUCT-007F: Create's choices, each one tap: Photo and Video open the full-screen camera (only while live_camera
- * is on and that kind is open), Text is the composer itself, and Choose from library opens the device's own picker.
- */
-function CreateModes({ pc, library, busy, onText, onLibrary }: { pc: PorcelainCreate; library: boolean; busy: boolean; onText: () => void; onLibrary: () => void }) {
-  const tile = "flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl text-meta font-semibold transition-colors disabled:opacity-50";
-  const items = [
-    ...(pc.photoCamera ? [{ id: "photo", label: "Photo", name: "Photo: take a photo", Icon: Camera, onClick: () => pc.openCapture("photo") }] : []),
-    ...(pc.videoCamera ? [{ id: "video", label: "Video", name: "Video: record a video", Icon: Video, onClick: () => pc.openCapture("video") }] : []),
-    { id: "text", label: "Text", name: "Text: write a text post", Icon: PenLine, onClick: onText },
-  ];
-  return (
-    <div className="grid gap-2" data-testid="create-modes">
-      <div role="group" aria-label="What to make" className={clsx("grid gap-2", items.length === 3 ? "grid-cols-3" : items.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
-        {items.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={m.onClick}
-            disabled={busy && m.id !== "text"}
-            aria-label={m.name}
-            aria-pressed={m.id === "text" ? true : undefined}
-            className={clsx(tile, m.id === "text" ? "bg-brand-600 text-paper" : "bg-brand-50 text-brand-700")}
-            data-testid={`create-mode-${m.id}`}
-          >
-            <m.Icon className="size-6" aria-hidden="true" />
-            <span>{m.label}</span>
-          </button>
-        ))}
-      </div>
-      {library && (
-        <button
-          type="button"
-          onClick={onLibrary}
-          disabled={busy}
-          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-brand-200 text-body font-semibold text-brand-700 disabled:opacity-50"
-          data-testid="create-library"
-        >
-          <Images className="size-5" aria-hidden="true" /> Choose from library
-        </button>
-      )}
-    </div>
-  );
-}
 
 /** The recording or chosen video, playable in the preview before it is published. */
 function ReviewVideo({ file }: { file: File }) {

@@ -63,6 +63,11 @@
      the ORIGINAL label are Signature mint with ink text, as in light. */
   --color-reaction-tint: #1a2560;
   --color-original-tint: #15343a;
+  /* Quick Picks tiles: deep tints of the same three hues, light text (11:1 or better). */
+  --color-pick-library: #173f38;
+  --color-pick-photo: #47301f;
+  --color-pick-video: #2d2852;
+  --color-on-pick: #f4f1ea;
   --color-reaction-divider: #cdd7ea;
   --color-reaction-emblem: #1b2561;
   --color-mint: #a8d9cf;
