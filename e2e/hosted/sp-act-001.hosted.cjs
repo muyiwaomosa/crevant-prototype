@@ -182,6 +182,16 @@ async function closeMoments(page) {
     if (await m.isVisible().catch(() => false)) await m.getByRole('button', { name: /^Close: / }).click().catch(() => {})
   }
 }
+// The first of several screens that can come next (each a locator), polled up to ms; null when none showed. A poll
+// rather than Promise.race of waitFor calls, so no wait is left running (and later rejecting) after the race.
+async function firstVisible(choices, ms = 20000) {
+  const until = Date.now() + ms
+  for (;;) {
+    for (const [key, locator] of Object.entries(choices)) if (await locator.first().isVisible().catch(() => false)) return key
+    if (Date.now() >= until) return null
+    await sleep(250)
+  }
+}
 // Active use of the page: small scrolls and pointer moves, as a member reading does.
 async function beActive(page, seconds) {
   for (let i = 0; i < seconds * 2; i++) {
@@ -331,21 +341,33 @@ async function phaseA(browser, vp) {
     })
     await row('22', vp, cpage, 'my-split-referrals', async () => {
       await cpage.goto(`${APP}/app/split`)
-      await cpage.getByTestId('split-more-referrals').locator('summary').click()
+      // My Split shows Referrals in one of three approved layouts, by staging's switches: the classic page's "More about
+      // My Split" row (split-more-referrals), Package A's Earn tab (my_split_tabs), or SP-005's journey fold "Invite
+      // friends" (split_journey). Each holds the same referral card (referral-joined, referral-places), checked below.
+      const layouts = {
+        classic: cpage.getByTestId('split-more-referrals').locator('summary'),
+        tabs: cpage.getByTestId('split-tab-button-earn'),
+        journey: cpage.getByTestId('split-journey-referrals').locator('summary'),
+      }
+      const layout = await firstVisible(layouts)
+      if (!layout) throw new Error('My Split showed none of its referral entries (More about My Split, the Earn tab, Invite friends)')
+      await layouts[layout].click()
       const joined = flat(await cpage.getByTestId('referral-joined').innerText().catch(() => ''))
       const places = cpage.getByTestId('referral-places')
       const placesText = flat(await places.innerText().catch(() => ''))
       return [joined.includes('Acceptance Follower 1') && placesText.length > 0 ? 'pass' : 'fail',
-        `joined: ${joined.includes('Acceptance Follower 1') ? 'Acceptance Follower 1' : 'not shown'}; places (${await places.getAttribute('data-state').catch(() => '-')}): ${placesText.slice(0, 120)}`]
+        `${layout} layout; joined: ${joined.includes('Acceptance Follower 1') ? 'Acceptance Follower 1' : 'not shown'}; places (${await places.getAttribute('data-state').catch(() => '-')}): ${placesText.slice(0, 120)}`]
     })
     await row('19', vp, cpage, 'sample-creator', async () => {
-      if (!SAMPLE_USER) return ['skip', 'no active sample creator with a published post on staging']
+      if (!SAMPLE_USER) return ['skip', 'no active sample creator on staging']
       await cpage.goto(`${APP}/app/u/${encodeURIComponent(SAMPLE_USER)}`)
       const identity = cpage.getByTestId('profile-identity')
       const badge = await visible(identity.getByTestId('sample-creator-badge'))
       const disclosure = cpage.getByTestId('sample-creator-disclosure')
       const link = await disclosure.getByRole('link', { name: 'About sample creators' }).count()
-      let postBadge = 'no post given'
+      // The workflow gives the creator's newest live photo or video post, else any live post, else none (data: the
+      // creator has no live post; the profile, About link and Help are still checked).
+      let postBadge = 'no live post by any active sample creator (data)'
       if (SAMPLE_POST) {
         await cpage.goto(`${APP}/app/post/${encodeURIComponent(SAMPLE_POST)}`)
         const post = cpage.getByTestId('post').first()
@@ -380,8 +402,16 @@ async function phaseB(browser, vp) {
   let onDiscover = false
   try {
     await row('9', vp, page, 'first-run', async () => {
-      await signIn(page, me.email)
       const steps = []
+      try {
+        return await firstRun(steps)
+      } catch (e) {
+        // Which screen did not come: the steps reached so far go with the error.
+        throw new Error(`${String(e && e.message ? e.message : e).split('\n')[0]} (reached: sign-in${steps.length ? `, ${steps.join(', ')}` : ''})`)
+      }
+    })
+    async function firstRun(steps) {
+      await signIn(page, me.email)
       // Onboarding correction: the four welcome screens, once, before the name.
       const region = page.locator('[data-testid="welcome-screens"][data-first-run="true"]')
       await region.waitFor({ timeout: 20000 })
@@ -396,8 +426,10 @@ async function phaseB(browser, vp) {
       await page.getByRole('button', { name: 'Continue' }).click()
       // With the 08 switches on, what brings you comes next.
       const intention = page.getByTestId('first-run-intention')
-      const interestsHeading = page.getByRole('heading', { name: 'What are you into?' })
-      await Promise.race([intention.waitFor(), interestsHeading.waitFor()])
+      // The interests step's heading: "What are you into?", or under design_v2 (Porcelain, on on staging) "What do you
+      // want to see more of?" (profileDetails.tsx, InterestsSetup). Same step, same chips and two Skip for now.
+      const interestsHeading = page.getByTestId('first-run-interests').getByRole('heading', { level: 1, name: /^(What are you into\?|What do you want to see more of\?)$/ })
+      if (!(await firstVisible({ intention, interests: interestsHeading }))) throw new Error('neither what brings you nor the interests step came after the name')
       if (await intention.isVisible().catch(() => false)) {
         await intention.getByRole('button', { name: 'Learn and explore', exact: true }).click()
         await intention.getByRole('button', { name: 'Continue', exact: true }).click()
@@ -415,11 +447,19 @@ async function phaseB(browser, vp) {
       }
       await page.getByRole('button', { name: 'Skip for now' }).first().click()
       const matters = page.getByTestId('first-run-aspirations')
+      // Founder directive B3: first run ends with the optional profile picture step, always last, right before
+      // Discover (firstRun.tsx, PhotoStep). The member here leaves it for later ("I'll do this later").
+      const photo = page.getByTestId('first-run-photo')
       const discover = page.getByRole('heading', { name: 'Discover', level: 1 })
-      await Promise.race([matters.waitFor(), discover.waitFor()])
-      if (await matters.isVisible().catch(() => false)) {
+      let next = await firstVisible({ matters, photo, discover })
+      if (next === 'matters') {
         await matters.getByRole('button', { name: 'Skip for now' }).click()
         steps.push('what matters')
+        next = await firstVisible({ photo, discover })
+      }
+      if (next === 'photo') {
+        await photo.getByTestId('photo-later').click()
+        steps.push('photo (later)')
       }
       await discover.waitFor()
       steps.push('discover')
@@ -427,7 +467,7 @@ async function phaseB(browser, vp) {
       const tour = (await page.getByTestId('app-tour').count()) + welcome
       return [prefilled && skips === 2 && tour === 0 && page.url() === `${APP}/app/discover` ? 'pass' : 'fail',
         `sign-in, ${steps.join(', ')}; name prefilled and username suggested ${prefilled}; Skip for now x${skips}; welcome left over or tour ${tour}. The confirmation link step is by hand (row 4)`]
-    })
+    }
     if (!onDiscover) {
       for (const n of ['10', '12', '13', '20', '21']) record(n, vp, 'skip', 'first run did not reach Discover (row 9)')
       return
