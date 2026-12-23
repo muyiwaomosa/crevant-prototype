@@ -26,6 +26,7 @@ import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, originalLimits, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
+import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
@@ -224,6 +225,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
     ctx.request(post.id, true)
   }
   const ratio = clampRatio(shown ?? media.width / media.height)
+  const frame = mediaFrameRatio(ratio)
   const posterUrl = links ? links.poster : null
   useEffect(() => {
     if (!posterUrl || typeof Image === 'undefined') return
@@ -249,7 +251,16 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   }
   return (
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
+      {/* SP-PRODUCT-007 media consistency: in a feed card the frame is the photo's frame (full width, same radius, same
+          shape bounds and height cap), and the video sits whole inside it, never cropped or stretched. Bleed players
+          (the take screen's original, the floating reaction player) keep their own sizing. */}
+      <div
+        className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`}
+        style={bleed ? { aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` } : { aspectRatio: String(frame.ratio), maxHeight: MEDIA_MAX_HEIGHT }}
+        data-ratio={ratio.toFixed(3)}
+        data-frame={(bleed ? ratio : frame.ratio).toFixed(3)}
+        data-media-frame={bleed ? undefined : 'video'}
+      >
         {links === undefined && <div className="absolute inset-0 animate-pulse bg-on-media/10" aria-hidden="true" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-1/3 h-0" aria-hidden="true">
           <PointsFloat target={{ postId: post.id, action: 'video_completion' }} />

@@ -34,6 +34,7 @@ import { ConfirmSheet } from "./confirm";
 import { preparePhoto } from "./photoPrep";
 import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
+import { MEDIA_MAX_HEIGHT, MEDIA_RATIO_MAX, MEDIA_RATIO_MIN, mediaFrameRatio } from "./mediaFrame";
 import { REACTION_LIMITS, originalLimits } from "./videoPrep";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
@@ -240,11 +241,11 @@ export function usePhotoLinks(postId: string): {
 // ---------------------------------------------------------------------------
 // A post's photo, and the larger view.
 
-/** UX-35: the shape a photo card reserves: the stored ratio, held between 4:5 and 1.91:1. */
-export const PHOTO_RATIO_MIN = 4 / 5;
-export const PHOTO_RATIO_MAX = 1.91;
+/** UX-35: the shape a photo card reserves: the stored ratio, held between 4:5 and 1.91:1 (shared with videos). */
+export const PHOTO_RATIO_MIN = MEDIA_RATIO_MIN;
+export const PHOTO_RATIO_MAX = MEDIA_RATIO_MAX;
 /** The tallest a photo card's box gets: 80% of the screen, and 680px on wide screens (SP-UX-003 UX-04). */
-const PHOTO_MAX_HEIGHT = "min(80vh, 680px)";
+const PHOTO_MAX_HEIGHT = MEDIA_MAX_HEIGHT;
 export function photoFrame(
   width: number | null | undefined,
   height: number | null | undefined,
@@ -252,9 +253,7 @@ export function photoFrame(
   // No usable dimensions (an older or partial record): a calm 4:3 box, the whole photo inside.
   if (!width || !height || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
     return { ratio: 4 / 3, clamped: true };
-  const r = width / height;
-  const ratio = Math.min(PHOTO_RATIO_MAX, Math.max(PHOTO_RATIO_MIN, r));
-  return { ratio, clamped: ratio !== r };
+  return mediaFrameRatio(width / height);
 }
 
 export function PostPhoto({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
@@ -278,6 +277,7 @@ export function PostPhoto({ post, bleed = false, overlay }: { post: Post; bleed?
         style={{ aspectRatio: String(ratio), maxHeight: PHOTO_MAX_HEIGHT }}
         data-testid="post-photo"
         data-ratio={ratio.toFixed(3)}
+        data-media-frame={bleed ? undefined : "photo"}
         data-cropped={clamped ? "true" : "false"}
       >
         {links === undefined && (
