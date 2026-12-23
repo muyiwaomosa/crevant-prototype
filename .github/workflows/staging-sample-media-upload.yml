@@ -15,6 +15,17 @@ run-name: sample media upload on staging (${{ inputs.batch }})
 #   * The upload script takes the project only from config/supabase-projects.json and sends the key only to
 #     that project's functions address; it never prints it.
 #   * The batch must be a committed folder under docs/sp-act-001/media/batches/ with a manifest.
+#
+# Video posters (SP-PRODUCT-007, 20270130700000; docs/sp-product-007/VIDEO-THUMBNAILS.md): two reserved batch names,
+# never folder names, run the poster steps instead of staging a batch. They use the same key, guards and environment,
+# and need no new input, so the workflow registered on main starts them from staging as it is:
+#   posters-count      read only: live post videos with and without a poster, and the view and award counts.
+#   posters-run-<N>    those counts, then at most N (1 to 25) posters for existing videos without one
+#                      (scripts/media/poster-backfill.mjs: one representative frame of each read with ffmpeg on the runner,
+#                      stored through post-media's keyed poster-backfill route, which records a poster only while there is
+#                      none and refuses on member Production), then the counts again: the run fails if any view, video
+#                      session, qualification, points or loyalty count moved.
+#   The database URL (counts, read only) and the key (posters) are never given to the same step. Nothing is played.
 
 on:
   workflow_dispatch:
@@ -66,6 +77,7 @@ jobs:
         run: scripts/db/verify-staging-target.sh
 
       - name: Stage the batch
+        if: ${{ !startsWith(inputs.batch, 'posters-') }}
         env:
           SAMPLE_MEDIA_KEY: ${{ secrets.STAGING_SAMPLE_MEDIA_KEY }}
           BATCH: ${{ inputs.batch }}
@@ -75,3 +87,78 @@ jobs:
           dir="docs/sp-act-001/media/batches/$BATCH"
           [ -f "$dir/manifest.json" ] && [ -d "$dir/upload" ] || { echo "::error::$dir has no prepared batch (manifest.json and upload/). Nothing was done."; exit 1; }
           node scripts/media/sample-media-upload.mjs --target staging --batch "$dir"
+
+      # Video posters (20270130700000): only for the two reserved names.
+      - name: Which poster step
+        id: posters
+        if: startsWith(inputs.batch, 'posters-')
+        env:
+          BATCH: ${{ inputs.batch }}
+        run: |
+          set -euo pipefail
+          if [ "$BATCH" = posters-count ]; then echo "limit=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [[ "$BATCH" =~ ^posters-run-([0-9]{1,2})$ ]] && [ "${BASH_REMATCH[1]}" -ge 1 ] && [ "${BASH_REMATCH[1]}" -le 25 ] \
+            || { echo "::error::poster steps are posters-count or posters-run-1 to posters-run-25. Nothing was done."; exit 1; }
+          echo "limit=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - name: Video poster counts before (read only)
+        id: before
+        if: startsWith(inputs.batch, 'posters-')
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f scripts/db/staging-poster-counts.sql)"
+          videos="$(sed -n 1p <<<"$out")"; views="$(sed -n 2p <<<"$out")"
+          [[ "$videos" =~ ^[0-9]+\|[0-9]+\|[0-9]+$ && "$views" =~ ^[0-9]+(\|[0-9]+){7}$ ]] || { echo "::error::unexpected counts"; exit 1; }
+          echo "videos=$videos" >> "$GITHUB_OUTPUT"; echo "views=$views" >> "$GITHUB_OUTPUT"
+          IFS='|' read -r all with without <<<"$videos"
+          {
+            echo "## Live post videos on staging (before)"
+            echo "| all | with a poster | without |"; echo "|---:|---:|---:|"; echo "| $all | $with | $without |"
+            echo; echo "View and award counts (post views, video sessions, qualifications, decisions, points, loyalty, CP awards, shadow): \`$views\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "live post videos: $all, with a poster: $with, without: $without"
+
+      - name: Add video posters
+        if: startsWith(inputs.batch, 'posters-run-')
+        env:
+          SAMPLE_MEDIA_KEY: ${{ secrets.STAGING_SAMPLE_MEDIA_KEY }}
+          LIMIT: ${{ steps.posters.outputs.limit }}
+        run: |
+          set -euo pipefail
+          [[ "$LIMIT" =~ ^[0-9]{1,2}$ ]] && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 25 ] || { echo "::error::limit must be 1 to 25. Nothing was done."; exit 1; }
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          mkdir -p poster-report
+          node scripts/media/poster-backfill.mjs --limit "$LIMIT" --out poster-report
+
+      - name: Video poster counts after, and nothing recorded a view or an award
+        if: startsWith(inputs.batch, 'posters-run-')
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          VIEWS_BEFORE: ${{ steps.before.outputs.views }}
+          VIDEOS_BEFORE: ${{ steps.before.outputs.videos }}
+        run: |
+          set -euo pipefail
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f scripts/db/staging-poster-counts.sql)"
+          videos="$(sed -n 1p <<<"$out")"; views="$(sed -n 2p <<<"$out")"
+          IFS='|' read -r all with without <<<"$videos"
+          {
+            echo "## Live post videos on staging (after)"
+            echo "| all | with a poster | without |"; echo "|---:|---:|---:|"; echo "| $all | $with | $without |"
+            echo; echo "Before: \`$VIDEOS_BEFORE\`. View and award counts after: \`$views\` (before \`$VIEWS_BEFORE\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "after: live post videos $all, with a poster $with, without $without"
+          if [ "$views" != "$VIEWS_BEFORE" ]; then
+            echo "::error::view or award counts moved during the run: $VIEWS_BEFORE then $views"; exit 1
+          fi
+          echo "view, session, qualification, points and loyalty counts unchanged: $views"
+
+      - name: Keep the poster run's report (no links, paths or members)
+        if: always() && startsWith(inputs.batch, 'posters-run-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: poster-backfill-${{ github.run_id }}
+          path: poster-report/
+          retention-days: 14
+          if-no-files-found: ignore

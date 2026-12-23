@@ -1480,7 +1480,7 @@ test('the SP-PRODUCT-005A member Production release: the interface foundations a
   // their own release: exactly these, and every one held (held migrations must be the newest).
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > newestBefore)
   assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > newestBefore))
-  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), ['20270130400000', '20270130500000', '20270130600000'])
+  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), ['20270130400000', '20270130500000', '20270130600000', '20270130700000'])
   const heldNow = lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l))
   // Exactly the two leave the hold; every other line stays, word for word.
   assert.deepEqual(before.filter((l) => !SP005A_RELEASE.includes(l.slice(0, 14))), heldNow)
@@ -1555,7 +1555,7 @@ test('the SP-PRODUCT-005A member Production release: the interface foundations a
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
   const unheld = run('unheld').trim().split('\n')
   for (const v of SP005A_RELEASE) assert.ok(unheld.includes(v), `${v} is released`)
-  for (const v of ['20270126500000', '20270129300000', '20270129400000', '20270129600000', '20270130000000', '20270130400000', '20270130500000', '20270130600000']) assert.ok(!unheld.includes(v), `${v} stays held`)
+  for (const v of ['20270126500000', '20270129300000', '20270129400000', '20270129600000', '20270130000000', '20270130400000', '20270130500000', '20270130600000', '20270130700000']) assert.ok(!unheld.includes(v), `${v} stays held`)
   const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
   for (const v of SP005A_RELEASE) {
     const c = checks.find((l) => l.endsWith(` ${v}`))
