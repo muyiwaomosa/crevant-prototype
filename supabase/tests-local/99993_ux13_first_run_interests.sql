@@ -7,7 +7,9 @@
 --   3. saving again, and rerunning social.member_interests_copy_legacy, adds nothing (idempotent);
 --   4. a pick the member removed in My Interests is not re-added by a later rerun of the copy, and saving details
 --      without it does not re-add it; saving details never removes a My Interests pick;
---   5. only the caller's own rows change.
+--   5. only the caller's own rows change;
+--   6. a member who chose only some of an interest's topics in My Interests keeps that choice: neither a details save
+--      nor the migration's one-time repair (rerun here) adds the whole interest.
 --
 --   01 founder   02 joins with My Interests on   03 joins with My Interests off   04 bystander
 \set ON_ERROR_STOP on
@@ -92,6 +94,10 @@ declare
 begin
   perform pg_temp.ok((select count(*) from social.topics where slug in ('food', 'money', 'sports', 'music') and active) = 4,
                      'the test topics exist');
+  -- Switching My Interests on (step 1) runs the global legacy copy for every member, by design (20270126300000). In the
+  -- full sequence, earlier tests leave other members with legacy picks not yet copied, so settle them first: the
+  -- snapshot then shows that nothing this migration adds (details saves, the one-time repair) touches anyone else.
+  perform social.member_interests_copy_legacy(taxonomy.active_version());
   other := (select string_agg(member_id::text || node_id, ',' order by member_id, node_id) from social.member_interest_nodes
             where member_id not in (select pg_temp.u(n) from unnest(array['02', '03']) n));
 
@@ -127,17 +133,40 @@ begin
   perform pg_temp.ok(pg_temp.mine('02') = array['int.food'] and not ('sports' = any (pg_temp.legacy('02'))),
                      'My Interests removed sports from both lists');
   perform pg_temp.ok(social.member_interests_copy_legacy(taxonomy.active_version()) = 0, 'the rerun does not re-add sports');
+  -- The bystander gains a legacy pick not yet in My Interests: a details save by anyone else must not copy it.
+  insert into social.member_topics (user_id, topic) values (pg_temp.u('04'), 'sports');
   r := pg_temp.details('02', array['food', 'money']);
   perform pg_temp.ok(pg_temp.mine('02') = array['int.food', 'int.money'], 'a details save adds money, not sports: '
                      || array_to_string(pg_temp.mine('02'), ','));
   r := pg_temp.details('02', array['money']);
   perform pg_temp.ok(pg_temp.mine('02') = array['int.food', 'int.money'], 'a details save never removes a My Interests pick');
 
-  -- 5. Only the caller's own rows changed.
+  -- 5. Only the caller's own rows changed (the bystander's pending sports pick was not copied by anyone's save).
+  perform pg_temp.ok(pg_temp.mine('04') = array['int.money'], 'a details save copies only the caller''s picks: '
+                     || array_to_string(pg_temp.mine('04'), ','));
   perform pg_temp.ok(other is not distinct from (select string_agg(member_id::text || node_id, ',' order by member_id, node_id)
                      from social.member_interest_nodes where member_id not in (select pg_temp.u(n) from unnest(array['02', '03']) n)),
                      'no one else''s My Interests changed');
+  -- 6. Topic picks are kept as chosen (03 picks only Home cooking in My Interests: member_topics gets food).
+  r := pg_temp.q('03', 'select to_jsonb(public.app_set_my_interests(array[''top.recipes'']::text[], false, null))');
+  perform pg_temp.ok(r ->> 'error' is null, 'My Interests topic save: ' || coalesce(r ->> 'error', ''));
+  perform pg_temp.ok(pg_temp.mine('03') = array['top.recipes'] and pg_temp.legacy('03') = array['food'],
+                     'a topic pick stores the topic and the interest''s legacy slug: ' || array_to_string(pg_temp.mine('03'), ','));
+  r := pg_temp.details('03', array['food']);
+  perform pg_temp.ok(pg_temp.mine('03') = array['top.recipes'], 'a details save does not widen a topic pick to its interest: '
+                     || array_to_string(pg_temp.mine('03'), ','));
   raise notice 'PASS: first-run interests reach My Interests while it is on (20270131000000): added by legacy slug, never deprecated; untouched while off; idempotent; a removed pick stays removed; only the caller';
+end $$;
+
+-- 6 (continued). The migration's one-time repair, rerun: adds nothing for 02 or 03, widens no topic pick.
+\o /dev/null
+\i supabase/migrations/20270131000000_ux13_first_run_interests.sql
+\o
+do $$
+begin
+  perform pg_temp.ok(pg_temp.mine('03') = array['top.recipes'], 'the repair does not widen a topic pick: ' || array_to_string(pg_temp.mine('03'), ','));
+  perform pg_temp.ok(pg_temp.mine('02') = array['int.food', 'int.money'], 'the repair adds nothing for 02: ' || array_to_string(pg_temp.mine('02'), ','));
+  raise notice 'PASS: the one-time repair is idempotent and keeps topic picks as chosen';
 end $$;
 
 rollback;

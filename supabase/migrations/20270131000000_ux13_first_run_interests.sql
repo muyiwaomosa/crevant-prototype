@@ -12,9 +12,12 @@
 --      (by legacy slug, active taxonomy version, never a deprecated interest, source 'legacy_copy', adding only), filtered
 --      to the caller. With the switch off it writes exactly what it wrote before. Nothing is removed from My Interests:
 --      a member edits My Interests itself to remove one (app_set_my_interests removes it from both tables).
---   2. The additive copy is rerun once for everyone, which repairs members who joined after the switch went on. It
+--   2. The same additive insert runs once for everyone, which repairs members who joined after the switch went on. It
 --      only adds missing rows; a pick a member removed in My Interests is not re-added, because that removal also
 --      removed it from social.member_topics.
+--   Both carry one guard social.member_interests_copy_legacy lacks: an interest is not added for a member who holds
+--   some of its topics in My Interests (My Interests writes the interest's slug to social.member_topics for a topic
+--   pick, so adding the whole interest would widen "Football" to "All of Sports").
 -- No trigger on social.member_topics (check 008 forbids one), no table change, no client change, no switch change.
 -- Forward only. Rollback: scripts/db/staging-rollback-ux13-first-run-interests.sql restores the function exactly as
 -- 20270116000000 wrote it; rows already added to My Interests are kept (they are the member's own interests).
@@ -83,6 +86,11 @@ begin
     join taxonomy.nodes n on n.version_id = taxonomy.active_version() and n.kind = 'interest' and n.legacy_slug = t.topic
      and n.status <> 'deprecated'
     where t.user_id = v_uid
+      -- A member who chose only some of an interest's topics in My Interests keeps that choice: their legacy topic is the
+      -- interest's slug (the dual write), and adding the whole interest would widen it.
+      and not exists (select 1 from social.member_interest_nodes x
+                      join taxonomy.nodes c on c.version_id = n.version_id and c.id = x.node_id and c.parent_id = n.id
+                      where x.member_id = t.user_id)
     on conflict (member_id, node_id) do nothing;
   end if;
 
@@ -95,5 +103,14 @@ end;
 $$;
 comment on function public.app_set_profile_details(text, text, text, text[]) is 'Saves the member''s own details and interests (at most 5, or 200 while member_preferences is on; a longer list is refused only when it adds an interest, 20270116000000) and marks setup done. The identity preference is descriptive only and grants nothing. The first time, the member follows the official Splitpost account (disclosed on screen) and receives the welcome post. While ux13_my_interests is on, the interests are also added to My Interests (additive, as social.member_interests_copy_legacy, 20270131000000).';
 
--- Repair members who saved interests after My Interests was switched on (additive and idempotent).
-select social.member_interests_copy_legacy(taxonomy.active_version());
+-- Repair members who saved interests after My Interests was switched on: the same additive insert for everyone, with
+-- the same guard (an interest is never added for a member who holds some of its topics). Idempotent.
+insert into social.member_interest_nodes (member_id, node_id, source, created_at)
+select t.user_id, n.id, 'legacy_copy', t.added_at
+from social.member_topics t
+join taxonomy.nodes n on n.version_id = taxonomy.active_version() and n.kind = 'interest' and n.legacy_slug = t.topic
+ and n.status <> 'deprecated'
+where not exists (select 1 from social.member_interest_nodes x
+                  join taxonomy.nodes c on c.version_id = n.version_id and c.id = x.node_id and c.parent_id = n.id
+                  where x.member_id = t.user_id)
+on conflict (member_id, node_id) do nothing;
