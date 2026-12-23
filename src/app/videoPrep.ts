@@ -209,8 +209,12 @@ export async function convertVideo(file: Blob, check: VideoCheck, onProgress: (f
   return { file: blob, check, converted: true, output: { width: size.width, height: size.height, bytes: blob.size }, dropped }
 }
 
-/** Step 5: one frame (about a second in) as a JPEG of at most 1280 px, or null if the browser can't. */
-export async function posterFrom(file: Blob): Promise<Blob | null> {
+/**
+ * Step 5: one frame (about a second in, or `at` seconds) as a JPEG of at most 1280 px, or null if the browser can't.
+ * SP-PRODUCT-007: where the browser offers requestVideoFrameCallback, it waits for the frame to be presented before
+ * drawing it, so a slow decoder (iPhone Safari) no longer gives a blank or missing poster.
+ */
+export async function posterFrom(file: Blob, at?: number): Promise<Blob | null> {
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null
   const url = URL.createObjectURL(file)
   const video = document.createElement('video')
@@ -235,8 +239,16 @@ export async function posterFrom(file: Blob): Promise<Blob | null> {
     await new Promise<void>((resolve) => {
       const t = setTimeout(resolve, 5_000)
       video.onseeked = () => (clearTimeout(t), resolve())
-      video.currentTime = Math.min(1, (video.duration || 2) / 2)
+      const d = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 2
+      video.currentTime = Math.min(at ?? 1, d / 2)
     })
+    const rvfc = (video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback
+    if (typeof rvfc === 'function') {
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, 1_500)
+        rvfc.call(video, () => (clearTimeout(t), resolve()))
+      })
+    }
     const w = video.videoWidth
     const h = video.videoHeight
     if (!w || !h) return null
@@ -312,16 +324,21 @@ export async function prepareAndUpload(
     t = now()
     const verified = await api.verifyVideo(ticket.uploadId)
     const verifyMs = now() - t
-    // The poster is a nicety: a post without one still plays.
+    // A post without a poster still plays, but its tiles then show only the placeholder (SP-PRODUCT-007), so the poster
+    // gets a second try: the first frame near the start, from the original file when it was converted (some browsers
+    // decode the device's own file more readily), and the upload is sent again if it failed.
     let poster = false
-    try {
-      const jpeg = await steps.poster(prepared.file)
-      if (jpeg) {
-        await api.uploadVideoPoster(ticket.uploadId, jpeg)
-        poster = true
+    for (const [source, at] of [[prepared.file, undefined], [prepared.converted ? file : prepared.file, 0.1]] as const) {
+      if (poster || signal?.aborted) break
+      try {
+        const jpeg = await steps.poster(source, at)
+        if (jpeg) {
+          await api.uploadVideoPoster(ticket.uploadId, jpeg)
+          poster = true
+        }
+      } catch {
+        poster = false
       }
-    } catch {
-      poster = false
     }
     on.stage('done')
     return { uploadId: ticket.uploadId, prepared, verified, poster, ms: { check: checkMs, convert: convertMs, upload: uploadMs, verify: verifyMs } }
