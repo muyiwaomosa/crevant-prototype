@@ -45,6 +45,8 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const os = require('node:os')
+const { execFileSync } = require('node:child_process')
 const crypto = require('node:crypto')
 
 const STAGING_HOST = 'splitpost-app-git-staging-crevant.vercel.app'
@@ -75,13 +77,13 @@ const JOURNEYS = {
   J4: 'Profile › Settings › My Interests › Back: back on Settings',
   J5: 'My Interests: remove Football (Soccer), the Football suggestion leaves Home; Suggested posts on Home off, all suggestions go',
   J6: 'My Interests: a Health & wellness topic asks once, in plain words, before it is used',
-  J7: 'Create: write, add a photo (above the caption), up to 3 topics (categories added), Publish; no view count under 5 views',
+  J7: 'Create: add a photo (or, with photos closed, a run-time video) above the caption, write the caption, up to 3 topics (categories added), Publish; no caption-only post; the caption on the posted card; no view count under 5 views',
   J8: 'Help Shape Splitpost › send an idea › Track it in My feedback; the "dark mode" duplicate is handled',
   J9: 'My Split › Community Champions › Weekly, Monthly, All-time; Show me off: hidden at once, no reload',
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
-  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes; tags above and loyalty below the actions; Home again returns to the top in place',
+  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
   'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions']
@@ -302,6 +304,14 @@ async function testPhoto(page) {
   })
   return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
+// SP-PRODUCT-007 (visual first): a two second H.264 test pattern made at run time with ffmpeg, for J7 when photos are not
+// open to members. Written to the system's temporary folder, never to the repository.
+function testVideo() {
+  const file = path.join(os.tmpdir(), `ux13-acceptance-${RUN}.mp4`)
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
+    '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-c:a', 'aac', '-movflags', '+faststart', file])
+  return file
+}
 const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
 // SP-PRODUCT-007 (poster backfill): how many times this document asked for the owner's posterless videos and uploaded a
 // poster, from the page's own resource timing (addresses only).
@@ -375,6 +385,8 @@ async function openComposer(page) {
 
 // ---------------------------------------------------------------------------
 // Ready: what the app itself reads, once signed in. Every v1.3 switch on, tx-0.3 active.
+// The switches the app read at the last ready() (visual_first is read from here; it is not a v1.3 switch).
+let appSwitches = {}
 async function ready(page) {
   // A fresh load, so the reads seen are this page's own (a read left from the page before has no body to read).
   await page.goto('about:blank')
@@ -385,6 +397,7 @@ async function ready(page) {
     .then(body).catch(() => null)
   await page.goto(appUrl('/app/discover'))
   const f = await features
+  if (f) appSwitches = f
   const off = f ? V13_SWITCHES.filter((k) => f[k] !== true) : V13_SWITCHES
   const c = await catalog
   const interests = c && Array.isArray(c.interests) ? c.interests : []
@@ -490,7 +503,7 @@ async function established(browser, vp) {
       // tags (where present) above the actions; the loyalty line (where shown) below them.
       const t = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
         const range = { short: [30, 36], medium: [20, 24], long: [17, 19] }
-        const out = { text: 0, bad: [], tagsBelow: 0, loyaltyAbove: 0, folded: 0, foldOk: true }
+        const out = { text: 0, bad: [], tagsBelow: 0, loyaltyAbove: 0, folded: 0, foldOk: true, media: 0, captionAbove: 0 }
         const before = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
         for (const a of feed.querySelectorAll('article[data-testid="post"]')) {
           const bar = a.querySelector('[data-testid="post-actions"]')
@@ -498,6 +511,13 @@ async function established(browser, vp) {
           const loyalty = a.querySelector('[data-testid="loyalty-card-line"]')
           if (bar && tags && !before(tags, bar)) out.tagsBelow++
           if (bar && loyalty && !before(bar, loyalty)) out.loyaltyAbove++
+          // Visual first: a card that leads with its photo or video, its caption (where written) beneath it.
+          const m = a.querySelector('[data-testid="post-photo"], [data-testid="post-video"]')
+          if (m) {
+            out.media++
+            const cap = a.querySelector('[data-testid="post-caption"]')
+            if (cap && !before(m, cap)) out.captionAbove++
+          }
           const c = a.querySelector('[data-testid="post-caption"][data-tier]')
           if (!c) continue
           out.text++
@@ -513,8 +533,10 @@ async function established(browser, vp) {
         }
         return out
       })
-      notes.push(`text posts ${t.text} (sizes outside their tier: ${t.bad.join(', ') || 'none'}; folded ${t.folded}, only long prose ${t.foldOk}); tags below the actions ${t.tagsBelow}; loyalty line above the actions ${t.loyaltyAbove}`)
-      const postsOk = t.bad.length === 0 && t.foldOk && t.tagsBelow === 0 && t.loyaltyAbove === 0
+      notes.push(`media cards ${t.media} (caption above its photo or video: ${t.captionAbove}); text posts ${t.text} (sizes outside their tier: ${t.bad.join(', ') || 'none'}; folded ${t.folded}, only long prose ${t.foldOk}); tags below the actions ${t.tagsBelow}; loyalty line above the actions ${t.loyaltyAbove}`)
+      // Visual first on (as the app reads it): Home lists no text post at all.
+      const vfHome = appSwitches.visual_first === true
+      const postsOk = t.bad.length === 0 && t.foldOk && t.tagsBelow === 0 && t.loyaltyAbove === 0 && t.captionAbove === 0 && (!vfHome || t.text === 0)
       // Home again, scrolled down: back at the top, the same address and history, the same posts once each.
       const ids = () => page.locator('[data-testid="home-feed"] article[data-testid="post"]').evaluateAll((as) => as.map((a) => a.getAttribute('data-post-id')))
       const beforeIds = await ids()
@@ -538,8 +560,11 @@ async function established(browser, vp) {
       const retapOk = down > 50 && top && same && unique && kept
       await step(page, vp, 'P7', 'home-again')
       if (!(stripOk && postsOk && retapOk)) return false
-      // Every check above passed; the sizes were only checked if Home showed a text post.
-      if (t.text === 0) return ['skip', 'no text post on Home to check the three sizes on (the strip, placement and Home again passed)']
+      // Every check above passed. Text posts in three sizes is superseded by visual first (SP-PRODUCT-007, Dec 23: no
+      // new text posts; with visual_first on Home lists none): with no text post on Home, the equivalent is that the
+      // cards lead with their photo or video, the caption beneath (checked above). Only a Home with neither is a skip.
+      if (t.text === 0 && t.media === 0) return ['skip', 'no post on Home to check (the strip, placement and Home again passed)']
+      if (t.text === 0) notes.push(`text posts in three sizes: superseded by visual first; ${t.media} cards lead with their photo or video, captions beneath`)
       return true
     })
 
@@ -1076,9 +1101,38 @@ async function established(browser, vp) {
         porcelainOk = porcelainOk && create
       }
       await composer.text.fill(text)
+      // SP-PRODUCT-007: Create has no text option (Quick Picks, Dec 23, whatever visual_first says; with visual_first on
+      // the server refuses a caption-only post too), so the caption alone cannot be published: Publish waits and says
+      // why. A composer that still takes words alone (Quick Picks off as the app reads it) is checked as before.
+      const visualFirst = appSwitches.visual_first === true
+      const hint = page.getByTestId('composer-needs-media')
+      const needsMedia = (await visible(hint, visualFirst || porcelain ? TIMEOUT : 3000))
+      let vfOk = true
+      if (needsMedia || visualFirst || porcelain) {
+        const said = needsMedia && flat(await hint.innerText()) === 'Add a photo or video to post. The caption is optional.'
+        const waits = await composer.publish.isDisabled()
+        const noText = (await page.getByRole('button', { name: /^Text$/ }).count()) === 0 && (await page.getByTestId('quick-pick-text').count()) === 0
+        vfOk = said && waits && noText
+        notes.push(`visual first ${visualFirst ? 'on' : 'off'}: no text option on Create ${noText}; the caption alone cannot be published (Publish waits ${waits}, says why ${said})`)
+      }
       let photo = 'not offered (photos are off on staging)'
       let photoAbove = null
+      let videoAbove = null
       const photosOn = composer.simple ? await composer.accepts('image', 5000) : await visible(page.getByRole('button', { name: 'Add photo' }), 5000)
+      if (!photosOn && (needsMedia || visualFirst || porcelain)) {
+        // Photos not open to members: the post goes out as a video (made at run time) through the same media input.
+        const videosOn = composer.simple ? await composer.accepts('video', TIMEOUT) : await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT)
+        if (videosOn) {
+          await page.getByTestId('media-input').setInputFiles(testVideo())
+          const readyVideo = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          photo = `photos not open: a run-time test video, ready ${readyVideo}`
+          vfOk = vfOk && readyVideo && !(await composer.publish.isDisabled())
+          videoAbove = readyVideo
+        } else {
+          photo = 'neither photos nor videos open to members'
+          vfOk = false
+        }
+      }
       if (photosOn) {
         await page.getByTestId('media-input').setInputFiles(await testPhoto(page))
         const att = page.getByTestId('photo-attachment')
@@ -1146,15 +1200,60 @@ async function established(browser, vp) {
         const cap = await post.getByTestId('post-caption').boundingBox().catch(() => null)
         order = !!(ph && cap && ph.y + ph.height <= cap.y + 1)
       }
+      // The caption shows on the posted card, under its picture or video.
+      const captionEl = post.getByTestId('post-caption')
+      const caption = (await captionEl.count()) > 0 && flat(await captionEl.first().innerText()).includes(text)
+      if (videoAbove !== null) {
+        const v = await post.getByTestId('post-video').boundingBox().catch(() => null)
+        const cap = await captionEl.boundingBox().catch(() => null)
+        videoAbove = !!(v && cap && v.y + v.height <= cap.y + 1)
+      }
+      notes.push(`the caption shows on the posted card ${caption}${videoAbove === null ? '' : `; the video above it ${videoAbove}`}`)
       await step(page, vp, 'J7', 'published')
       notes.push(`published: tags ${tags.map(flat).join(', ')}; ${order === null ? 'no photo' : `photo above the caption ${order}`}; a view count number ${count}; at the top of Home ${onTop}`)
       // The photo post is deleted again (its files are queued for deletion); the rest goes with the account.
       await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
-      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk && fallbackOk
+      // With photos open, a video post too (made at run time), when videos are open: caption written first, the video
+      // ready, Publish, and on the posted card the video above the caption, which shows; then it is deleted again.
+      let videoPost = null
+      if (photoAbove !== null && (needsMedia || visualFirst || porcelain)) {
+        const c2 = await openComposer(page)
+        if (c2.simple && (await c2.accepts('video', TIMEOUT))) {
+          const text2 = `Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`
+          await c2.text.fill(text2)
+          await page.getByTestId('media-input').setInputFiles(testVideo())
+          const ready2 = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          let above2 = false
+          let caption2 = false
+          if (ready2 && !(await c2.publish.isDisabled())) {
+            await c2.publish.click()
+            await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
+            await homeLoaded(page)
+            await page.getByRole('button', { name: 'View post' }).click()
+            const { post: p2 } = await openedPost(page)
+            const cap2 = p2.getByTestId('post-caption')
+            await cap2.first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+            caption2 = (await cap2.count()) > 0 && flat(await cap2.first().innerText()).includes(text2)
+            const v2 = await p2.getByTestId('post-video').boundingBox().catch(() => null)
+            const b2 = await cap2.first().boundingBox().catch(() => null)
+            above2 = !!(v2 && b2 && v2.y + v2.height <= b2.y + 1)
+            await step(page, vp, 'J7', 'published-video')
+            await p2.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+            await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
+            await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
+          }
+          videoPost = ready2 && above2 && caption2
+          notes.push(`and a run-time video post: ready ${ready2}, the video above the caption ${above2}, the caption shows on the posted card ${caption2}`)
+        } else notes.push('videos not open to members: the photo post stands for both')
+      }
+      const media = photoAbove !== null || videoAbove !== null
+      const ok = three && most && noMore && implied && videoPost !== false && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk && fallbackOk
+        && vfOk && (videoAbove === null || videoAbove) && (!media || caption)
       if (!ok) return false
-      if (photoAbove === null) return ['skip', 'the photo step needs photos on (the rest passed)']
+      // Reached only by a composer that still takes words alone (no photos open there): the rest passed.
+      if (!media) return ['skip', 'the photo step needs photos on (the rest passed)']
       // Home never shows the member's own posts (UX-43, founder decision); the prototype shows it at the top.
       if (!onTop) return ['review', 'the new post is not at the top of Home: the app never shows your own posts on Home (UX-43); the prototype does (journey 7). For the founder at visual acceptance']
       return true

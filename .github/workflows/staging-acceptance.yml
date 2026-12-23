@@ -196,6 +196,25 @@ jobs:
           npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
           npx playwright install --with-deps chromium
 
+      # SP-PRODUCT-007 (visual first): J7 makes a two second H.264 test video at run time when photos are not open to
+      # members (nothing is committed). The same bounded install as CI's.
+      - name: Install ffmpeg (J7's run-time test video)
+        if: inputs.suite == 'ux13'
+        timeout-minutes: 13
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            for attempt in 1 2 3; do
+              if sudo timeout 240 sh -c 'apt-get update -qq -o Acquire::http::Timeout=30 -o Acquire::Retries=2 && apt-get install -y -qq --no-install-recommends -o Acquire::http::Timeout=30 -o Acquire::Retries=2 ffmpeg'; then
+                break
+              fi
+              echo "ffmpeg install attempt $attempt did not finish; trying again"
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 10
+            done
+          fi
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+
       - name: Make this run's test account password (masked, never printed)
         if: inputs.suite != 'sql'
         run: |
