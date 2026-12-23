@@ -854,7 +854,7 @@ function MemberLayout() {
           </a>
 
           {/* The header band: 14px 16px 10px, full width on every screen. SP-PRODUCT-007 Porcelain (design_v2): ivory, the
-              official badge (no wordmark), the Connection Points control and the Activity bell. */}
+              official badge (no wordmark), the Connection Points control beside it, then Search, Insights and the Activity bell. */}
           <header
             hidden={chromeHidden}
             data-testid="member-header"

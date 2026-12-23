@@ -177,6 +177,15 @@ async function walkWelcome() {
   await waitFor(() => expect(screen.queryByTestId('welcome-screens')).toBeNull())
 }
 
+/**
+ * SP-PRODUCT-007 (visual first, Dec 23): every new original post has a photo or a video. Attaches a photo in the
+ * composer (fakeApi with photos: true) and waits until Publish no longer asks for one.
+ */
+async function attachPhoto(name = 'a.jpg') {
+  fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], name, { type: 'image/jpeg' })] } })
+  await waitFor(() => expect(screen.queryByTestId('composer-needs-media')).toBeNull())
+}
+
 /** Founder directive B3: the optional photo step ends first run; "I'll do this later" goes straight in without a picture. */
 async function skipPhotoStep() {
   const step = await screen.findByTestId('first-run-photo')
@@ -3344,7 +3353,7 @@ async function pickTopic(name: string | RegExp, scope: ReturnType<typeof within>
 
 describe('feed and posting', () => {
   it('starts quiet, points to Discover, and shows your own post after posting', async () => {
-    const { api } = fakeApi()
+    const { api } = fakeApi('me', { photos: true })
     renderApp('/app', api)
     const quiet = within(await screen.findByTestId('quiet-feed'))
     expect(quiet.getByText('Your feed is quiet')).toBeTruthy()
@@ -3356,21 +3365,26 @@ describe('feed and posting', () => {
     expect(screen.queryByLabelText('Write a post')).toBeNull()
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: '  My first post  ' } })
+    // Visual first: text alone never posts; Publish waits, and says why, until a photo or video is attached.
+    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('composer-needs-media').textContent).toBe('Add a photo or video to post. The caption is optional.')
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('My first post')).toBeTruthy()
   })
 
   it('sends a post once even if the form is submitted twice in the same tick', async () => {
-    const { api } = fakeApi()
+    const { api } = fakeApi('me', { photos: true })
     const sent: string[] = []
-    const createPost = api.createPost.bind(api)
-    api.createPost = async (body, requestId) => {
+    const createPhotoPost = api.createPhotoPost.bind(api)
+    api.createPhotoPost = async (body, requestId, uploadId, description) => {
       sent.push(body)
-      return createPost(body, requestId)
+      return createPhotoPost(body, requestId, uploadId, description)
     }
     renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Only once, please' } })
+    await attachPhoto()
     const form = screen.getByLabelText('Write a post').closest('form')!
     // Both events land before React re-renders, as with a fast double click.
     act(() => {
@@ -3386,10 +3400,11 @@ describe('feed and posting', () => {
 
   it('SP-PRODUCT-004: a new post appears on Home straight after publishing, once, and is still there after a refresh', async () => {
     window.sessionStorage.clear()
-    const { api } = fakeApi()
+    const { api } = fakeApi('me', { photos: true })
     const view = renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Fresh from Create' } })
+    await attachPhoto()
     fireEvent.submit(screen.getByLabelText('Write a post').closest('form')!)
     // Home opens with the post in it: no manual refresh, no second copy.
     await screen.findByRole('button', { name: 'View post' })
@@ -3458,7 +3473,7 @@ describe('feed and posting', () => {
     const { api } = fakeApi('me', { photos: true })
     const features = api.features.bind(api)
     api.features = async () => ({ ...(await features())!, composerV2: true, liveCamera: true })
-    const created = vi.spyOn(api, 'createPost')
+    const created = vi.spyOn(api, 'createPhotoPost')
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
@@ -3479,6 +3494,9 @@ describe('feed and posting', () => {
     fireEvent.click(bar.getByRole('button', { name: 'Mention someone' }))
     expect(text.value).toBe('Thanks @')
     fireEvent.change(text, { target: { value: 'Simplified and published' } })
+    // Visual first: the caption alone never posts.
+    expect((head.getByRole('button', { name: 'Post' }) as HTMLButtonElement).disabled).toBe(true)
+    await attachPhoto()
     fireEvent.click(head.getByRole('button', { name: 'Post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(created).toHaveBeenCalledTimes(1)
@@ -4220,7 +4238,7 @@ describe('feed and posting', () => {
     expect(asked.length).toBeGreaterThan(0)
   })
 
-  it('SP-PRODUCT-004 2.7 (creator_styling on): Aa styles a text post with a live preview, the marks follow edits, and the style is saved once the post is live; off or with a photo, no Aa', async () => {
+  it('SP-PRODUCT-004 2.7 superseded by SP-PRODUCT-007 (visual first, Dec 23): creator styling was for standalone text posts, so Create offers no Aa even with creator_styling on, and a photo post saves no style', async () => {
     window.sessionStorage.clear()
     const { api } = fakeApi('me', { photos: true })
     const features = api.features.bind(api)
@@ -4228,73 +4246,20 @@ describe('feed and posting', () => {
     const saved: [string, unknown][] = []
     api.postStyles = async () => ({})
     api.setPostStyle = async (postId, style) => void saved.push([postId, style])
-    const created = vi.spyOn(api, 'createPost')
+    const created = vi.spyOn(api, 'createPhotoPost')
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-    const text = screen.getByLabelText('Write a post') as HTMLTextAreaElement
-    const aa = await screen.findByTestId('composer-style')
-    expect(screen.queryByTestId('composer-style-panel')).toBeNull()
-    fireEvent.click(aa)
-    expect(aa.getAttribute('aria-pressed')).toBe('true')
-    fireEvent.change(text, { target: { value: 'Start over, quietly.' } })
-    // Bold on "Start", then the background and alignment.
-    text.setSelectionRange(0, 5)
-    fireEvent.click(screen.getByTestId('style-mark-bold'))
-    fireEvent.click(screen.getByTestId('style-bg-midnight'))
-    fireEvent.click(screen.getByTestId('style-align-center'))
-    const preview = screen.getByTestId('composer-style-preview')
-    expect(preview.dataset.surface).toBe('midnight')
-    expect(preview.dataset.align).toBe('center')
-    expect([...preview.querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
-    expect(screen.getByTestId('style-bg-midnight').getAttribute('aria-checked')).toBe('true')
-    // A photo makes it a photo post: no Aa while it is attached, and the style comes back when it is removed.
-    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
-    await screen.findByTestId('photo-attachment')
+    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Start over, quietly.' } })
     expect(screen.queryByTestId('composer-style')).toBeNull()
     expect(screen.queryByTestId('composer-style-panel')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }))
-    await waitFor(() => expect(screen.getByTestId('composer-style-preview').dataset.surface).toBe('midnight'))
-    // Words written before the bold word move it along.
-    fireEvent.change(text, { target: { value: 'Now Start over, quietly.' } })
-    expect([...screen.getByTestId('composer-style-preview').querySelectorAll('[data-marks]')].map((e) => e.textContent)).toEqual(['Start'])
+    await attachPhoto()
+    expect(screen.queryByTestId('composer-style')).toBeNull()
     fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
     await screen.findByRole('button', { name: 'View post' })
     expect(created).toHaveBeenCalledTimes(1)
-    expect(created.mock.calls[0][0]).toBe('Now Start over, quietly.')
-    await waitFor(() => expect(saved).toHaveLength(1))
-    expect(saved[0][1]).toEqual({ v: 1, background: 'midnight', align: 'center', marks: [{ start: 4, end: 9, kind: 'bold' }] })
-    cleanup()
-    window.sessionStorage.clear()
-    // A refused save leaves the post published, as plain.
-    const f2 = fakeApi()
-    const features2 = f2.api.features.bind(f2.api)
-    f2.api.features = async () => ({ ...(await features2())!, composerV2: true, designV2: true, creatorStyling: true })
-    f2.api.postStyles = async () => ({})
-    f2.api.setPostStyle = async () => {
-      throw new AppApiError('not_available')
-    }
-    renderApp('/app/new', f2.api)
-    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-    fireEvent.click(await screen.findByTestId('composer-style'))
-    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Still here.' } })
-    fireEvent.click(screen.getByTestId('style-bg-seafoam'))
-    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
-    await screen.findByRole('button', { name: 'View post' })
-    cleanup()
-    window.sessionStorage.clear()
-    // Off: no Aa, and nothing is saved.
-    const f3 = fakeApi()
-    const features3 = f3.api.features.bind(f3.api)
-    f3.api.features = async () => ({ ...(await features3())!, composerV2: true, designV2: true, creatorStyling: false })
-    const set3 = vi.fn(async () => undefined)
-    f3.api.setPostStyle = set3
-    renderApp('/app/new', f3.api)
-    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
-    expect(screen.queryByTestId('composer-style')).toBeNull()
-    fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Plain again' } })
-    fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Post' }))
-    await screen.findByRole('button', { name: 'View post' })
-    expect(set3).not.toHaveBeenCalled()
+    expect(created.mock.calls[0][0]).toBe('Start over, quietly.')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(saved).toEqual([])
     window.sessionStorage.clear()
   })
 
@@ -4372,7 +4337,8 @@ describe('feed and posting', () => {
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     // Camera and Library moved up into Create's own choices (SP-PRODUCT-007F); the row keeps the writing tools.
     const actions = within(screen.getByTestId('composer-actions')).getAllByRole('button')
-    expect(actions.map((b) => b.textContent)).toEqual(['Mention', 'Style', 'Topic'])
+    // Visual first (Dec 23): Style was for standalone text posts, so the row is Mention and Topic.
+    expect(actions.map((b) => b.textContent)).toEqual(['Mention', 'Topic'])
     // Each is named starting with what it shows (WCAG 2.5.3).
     for (const b of actions) expect(b.getAttribute('aria-label')!.toLowerCase().startsWith(b.textContent!.toLowerCase())).toBe(true)
     const modes = within(screen.getByTestId('create-modes')).getAllByRole('button')
@@ -4398,14 +4364,15 @@ describe('feed and posting', () => {
     api.postStyles = async () => ({})
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
-    const createPost = api.createPost.bind(api)
-    api.createPost = async (...args: Parameters<typeof createPost>) => {
+    const createPhotoPost = api.createPhotoPost.bind(api)
+    api.createPhotoPost = async (...args: Parameters<typeof createPhotoPost>) => {
       await gate
-      return createPost(...args)
+      return createPhotoPost(...args)
     }
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     fireEvent.change(screen.getByTestId('composer-text'), { target: { value: 'Badge check' } })
+    await attachPhoto()
     fireEvent.click(screen.getByTestId('composer-publish'))
     const status = await screen.findByTestId('publishing-status')
     expect(within(status).getByRole('progressbar').closest('[data-badge]') ?? status.querySelector('[data-badge]')).not.toBeNull()
@@ -4643,10 +4610,12 @@ describe('feed and posting', () => {
       expect(screen.queryByTestId('photo-attachment')).toBeNull()
       expect((screen.getByLabelText('Write a post') as HTMLTextAreaElement).value).toBe('Kept caption')
       expect(chromeHidden()).toBe(false)
-      // A text post publishes as before.
+      // Visual first (Dec 23): with the photo removed, the caption alone never posts; Publish waits and says why.
+      expect((within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+      expect(screen.getByTestId('composer-needs-media')).toBeTruthy()
       fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }))
-      await screen.findByRole('button', { name: 'View post' })
-      expect(created.mock.calls[0][0]).toBe('Kept caption')
+      await new Promise((r) => setTimeout(r, 30))
+      expect(created).not.toHaveBeenCalled()
       cleanup()
       // A reaction keeps its own composer: Camera in the tool row, no Photo / Video / Text choices.
       const id = seedPost('c1', 'The original thought')
@@ -4998,13 +4967,13 @@ describe('feed and posting', () => {
   })
 
   it('a retry after a lost answer reuses the request id, so the post is stored once', async () => {
-    const { api } = fakeApi()
+    const { api } = fakeApi('me', { photos: true })
     const ids: string[] = []
-    const createPost = api.createPost.bind(api)
+    const createPhotoPost = api.createPhotoPost.bind(api)
     let loseNext = true
-    api.createPost = async (body, requestId) => {
+    api.createPhotoPost = async (body, requestId, uploadId, description) => {
       ids.push(requestId ?? 'none')
-      const id = await createPost(body, requestId)
+      const id = await createPhotoPost(body, requestId, uploadId, description)
       // The first time, the server stores the post but the answer never arrives.
       if (loseNext) {
         loseNext = false
@@ -5015,6 +4984,7 @@ describe('feed and posting', () => {
     renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Sent on a bad connection' } })
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
@@ -5027,21 +4997,22 @@ describe('feed and posting', () => {
   })
 
   it('uses a new request id once the text changes after an error, and after each success', async () => {
-    const { api } = fakeApi()
+    const { api } = fakeApi('me', { photos: true })
     const ids: string[] = []
-    const createPost = api.createPost.bind(api)
+    const createPhotoPost = api.createPhotoPost.bind(api)
     let failNext = true
-    api.createPost = async (body, requestId) => {
+    api.createPhotoPost = async (body, requestId, uploadId, description) => {
       ids.push(requestId ?? 'none')
       if (failNext) {
         failNext = false
         throw new AppApiError('network')
       }
-      return createPost(body, requestId)
+      return createPhotoPost(body, requestId, uploadId, description)
     }
     renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'First draft' } })
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")
     fireEvent.change(screen.getByLabelText('Write a post'), { target: { value: 'Second draft' } })
@@ -5050,6 +5021,7 @@ describe('feed and posting', () => {
     // Publishing returns to Home (UX-46); the next one starts again from Create.
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Another post' } })
+    await attachPhoto('b.jpg')
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await screen.findByText('Another post')
     expect(ids).toHaveLength(3)
@@ -6565,9 +6537,10 @@ describe('photo posts (Build 5.3)', () => {
 
 describe('content (20261202000000): topics, saves, reposts, editing', () => {
   it('a post can carry a topic from the composer, shown on its card', async () => {
-    const fake = fakeApi()
+    const fake = fakeApi('me', { photos: true })
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'My weekly budget, explained' } })
+    await attachPhoto()
     await pickTopic('Money & business')
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     // Home after publishing (UX-46) never shows your own post (UX-43): View post opens it.
@@ -7359,7 +7332,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
   })
 
   it('SP-UX-002 v1.3 journey 7: on Create (ux13_three_topics) three topics from two categories are saved with the post', async () => {
-    const fake = fakeApi()
+    const fake = fakeApi('me', { photos: true })
     fake.onb.features = { ...fake.onb.features, ux13ThreeTopics: true }
     fake.labels.options = {
       ...options(),
@@ -7386,6 +7359,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
     await add('Home', /^Home cooking/)
     await add('Gad', /^Gadgets/)
     expect(within(screen.getByTestId('post-topics')).getByText('3 of 3')).toBeTruthy()
+    await attachPhoto()
     fireEvent.click(within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(saved.length).toBe(1))
     expect(saved[0]).toEqual({ subject: 'int.tech', topics: ['top.ai', 'top.recipes', 'top.gadgets'], purpose: null })
@@ -7393,7 +7367,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
   })
 
   it('a topic on its own (one without a legacy topic) is enough; tags up to two and a purpose are optional', async () => {
-    const fake = fakeApi()
+    const fake = fakeApi('me', { photos: true })
     fake.labels.options = options()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'What I learned in my first year as a manager' } })
@@ -7417,6 +7391,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
     expect(purpose.getAllByRole('button').map((b) => b.textContent)).toEqual(['Tells a story', 'Teaches something'])
     fireEvent.click(purpose.getByRole('button', { name: 'Teaches something' }))
     expect(purpose.getByRole('button', { name: 'Teaches something' }).getAttribute('aria-pressed')).toBe('true')
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(fake.labels.calls.length).toBe(1))
     expect(fake.labels.calls[0].labels).toEqual({ subject: 'int.career', topics: ['top.leadership', 'top.interviews'], purpose: 'pur.teach' })
@@ -7425,7 +7400,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
   })
 
   it('tags are removable chips, and choosing another topic drops tags that are not under it', async () => {
-    const fake = fakeApi()
+    const fake = fakeApi('me', { photos: true })
     fake.labels.options = options()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Interview day' } })
@@ -7443,6 +7418,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
     await pickTopic('Food & cooking')
     // Food has no specific topics here: the tags go, the purpose stays.
     expect(screen.queryByRole('group', { name: 'Add tags (optional)' })).toBeNull()
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(fake.labels.calls.length).toBe(1))
     expect([...fake.postTopics.values()]).toEqual(['food'])
@@ -7450,11 +7426,12 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
   })
 
   it('a topic with a legacy topic sets the topic first, then the label', async () => {
-    const fake = fakeApi()
+    const fake = fakeApi('me', { photos: true })
     fake.labels.options = options()
     renderApp('/app/new', fake.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Sunday soup' } })
     await pickTopic('Food & cooking')
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(fake.labels.calls.length).toBe(1))
     expect([...fake.postTopics.values()]).toEqual(['food'])
@@ -7462,7 +7439,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
   })
 
   it("before the migration the sheet offers the legacy topics, with the creator's own first, and posts without labels", async () => {
-    const fake = fakeApi()
+    const fake = fakeApi('me', { photos: true })
     fake.onb.setup = { postingTopics: ['travel'], posts: 0, followers: 0, joinedThroughMyLink: 0 }
     renderApp('/app/new', fake.api)
     const picker = within(await screen.findByRole('group', { name: 'What is your post about?' }))
@@ -7477,6 +7454,7 @@ describe('creator post labels (Wave 2, 20270117000000)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Choose a topic' }))
     fireEvent.click(within((await sheet()).getByRole('region', { name: 'Your topics' })).getByRole('button', { name: 'Travel' }))
     expect(screen.getByRole('button', { name: 'Choose a topic, Travel chosen' })).toBeTruthy()
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect([...fake.postTopics.values()]).toEqual(['travel']))
     expect(fake.labels.calls).toEqual([])
@@ -10847,9 +10825,9 @@ describe('video posts (20261213000000)', () => {
     expect(input.accept).not.toMatch(/image/)
     expect(click).toHaveBeenCalledTimes(2)
     click.mockRestore()
-    // Text alone can still be posted, with no media chosen.
+    // SP-PRODUCT-007 (visual first, Dec 23): text alone no longer posts; Publish waits for a photo or video.
     fireEvent.change(screen.getByRole('textbox', { name: 'Write a post' }), { target: { value: 'Just words' } })
-    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
     // A video goes through the video pipeline.
     fireEvent.click(add)
     fireEvent.change(input, { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
@@ -11940,19 +11918,32 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(screen.queryByTestId('score-chip')).toBeNull()
     expect(screen.queryByTestId('points-strip-fold')).toBeNull()
     expect(within(header).queryByTestId('header-messages')).toBeNull()
+    // Dec 23 amendment, section 2: logo, the points (balance over the bar), then Search, Insights and the bell, in that
+    // order; Saved and Settings are not in the header (Saved stays in the Profile).
+    const end = within(header).getByTestId('header-actions')
+    // (The bell follows them when the Activity Centre is on; it is off in this fixture.)
+    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-search', 'header-insights'])
+    expect(within(end).getByTestId('header-insights').getAttribute('href')).toBe('/app/insights')
+    expect(within(end).getByRole('link', { name: 'Search' }).getAttribute('href')).toMatch(/^\/app\/discover(\/search)?$/)
+    for (const el of end.querySelectorAll('a,button')) expect(el.className).toMatch(/\bsize-11\b/)
+    expect(within(header).queryByTestId('header-settings')).toBeNull()
+    expect(within(header).queryByRole('link', { name: /Saved/ })).toBeNull()
+    const order = [...header.querySelectorAll('[data-testid="member-brand"],[data-testid="header-points"],[data-testid="header-actions"]')].map((el) => el.getAttribute('data-testid'))
+    expect(order).toEqual(['member-brand', 'header-points', 'header-actions'])
     // SP-PRODUCT-007B (Porcelain): no heading; each member a portrait card (picture, first name over a scrim, a small
-    // dot while unseen); Edit Clique last, in an open dashed slot of the same size with a plus.
+    // dot while unseen); Add to Clique (Dec 23 amendment, replacing Edit Clique) last, in an open dashed slot of the
+    // same size with a plus.
     expect(band.dataset.layout).toBe('ux13')
     expect(band.dataset.design).toBe('porcelain')
     expect(within(band).queryByRole('heading')).toBeNull()
     const links = within(band).getAllByRole('link')
-    expect(links.at(-1)!.getAttribute('data-testid')).toBe('clique-edit')
-    const edit = within(band).getByRole('link', { name: 'Edit Clique' })
+    expect(links.at(-1)!.getAttribute('data-testid')).toBe('clique-add')
+    const edit = within(band).getByRole('link', { name: 'Add to Clique' })
     expect(edit).toBe(links.at(-1))
-    expect(edit.getAttribute('href')).toBe('/app/clique')
+    expect(edit.getAttribute('href')).toBe('/app/discover?tab=creators&from=clique')
     expect(edit.className).toMatch(/\bborder-dashed\b[\s\S]*\bborder-accent-edge\b/)
     expect(edit.className).toMatch(/\bh-\[7\.5rem\][\s\S]*\bw-\[5\.5rem\]/)
-    expect(within(edit).getByTestId('clique-edit-slot')).toBeTruthy()
+    expect(within(edit).getByTestId('clique-add-slot')).toBeTruthy()
     const portraits = within(band).getAllByTestId('clique-portrait')
     expect(portraits).toHaveLength(1)
     for (const p of portraits) {
@@ -14085,9 +14076,10 @@ describe('UX-46: after publishing from Create', () => {
   const where = () => screen.getByTestId('where').textContent
 
   it('closes the composer for Home, confirms with View post, and Back never reopens it', async () => {
-    const { api } = fakeApi()
+    const { api } = fakeApi('me', { photos: true })
     renderCreate(api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Published from Create' } })
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
     expect(screen.getByTestId('toast-region').textContent).toContain(POSTED_TOAST)
@@ -14107,20 +14099,22 @@ describe('UX-46: after publishing from Create', () => {
   })
 
   it('posting again from Create publishes a second post, each once with its own request id', async () => {
-    const { api } = fakeApi()
+    const { api } = fakeApi('me', { photos: true })
     const sent: [string, string][] = []
-    const createPost = api.createPost.bind(api)
-    api.createPost = async (body, requestId) => {
+    const createPhotoPost = api.createPhotoPost.bind(api)
+    api.createPhotoPost = async (body, requestId, uploadId, description) => {
       sent.push([body, requestId ?? ''])
-      return createPost(body, requestId)
+      return createPhotoPost(body, requestId, uploadId, description)
     }
     renderCreate(api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'First' } })
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
     fireEvent.click(screen.getAllByRole('link', { name: 'Create' })[0])
     await waitFor(() => expect(where()).toBe('/app/new'))
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Second' } })
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     await waitFor(() => expect(where()).toBe('/app'))
     // The newest confirmation's View post opens the second one.
@@ -14134,12 +14128,13 @@ describe('UX-46: after publishing from Create', () => {
   })
 
   it('a failed publication stays on Create with the text and the error, and no confirmation', async () => {
-    const { api } = fakeApi()
-    api.createPost = async () => {
+    const { api } = fakeApi('me', { photos: true })
+    api.createPhotoPost = async () => {
       throw new AppApiError('network')
     }
     renderCreate(api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Keep me' } })
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText("We couldn't reach Splitpost. Check your connection and try again.")).toBeTruthy()
     expect(where()).toBe('/app/new')
@@ -14589,13 +14584,14 @@ describe('publishing refinement: Create publishes without holding the member', (
     await act(async () => new Promise((r) => setTimeout(r, 5)))
   }
 
-  it('text: "Publishing your post…" with an indeterminate Cobalt line; "Your post is live!" only after the server confirms', async () => {
-    const f = fakeApi()
+  it('caption (visual first: with its photo, held at the create step): "Publishing your post…" with an indeterminate Cobalt line; "Your post is live!" only after the server confirms', async () => {
+    const f = fakeApi('me', { photos: true })
     const h = hold()
-    const create = f.api.createPost.bind(f.api)
-    f.api.createPost = async (b, r) => (await h.gate, create(b, r))
+    const create = f.api.createPhotoPost.bind(f.api)
+    f.api.createPhotoPost = async (b, r, u, d) => (await h.gate, create(b, r, u, d))
     renderApp('/app/new', f.api)
     fireEvent.change(await screen.findByLabelText('Write a post'), { target: { value: 'Hello there' } })
+    await attachPhoto()
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
     const status = await screen.findByTestId('publishing-status')
     expect(within(status).getByRole('status').textContent).toBe('Publishing your post…')
@@ -14779,7 +14775,7 @@ describe('publishing refinement: Create publishes without holding the member', (
 
 describe('publishing refinement: across every destination, and a second post meanwhile', () => {
   it('a video keeps publishing across Home, Discover, Clique, My Split, Profile and Settings; a second post can be drafted but waits, then posts once', async () => {
-    const f = fakeApi('me', { video: true })
+    const f = fakeApi('me', { video: true, photos: true })
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
     f.api.uploadVideoFile = async (_t, _file, onProgress) => {
@@ -14787,9 +14783,10 @@ describe('publishing refinement: across every destination, and a second post mea
       await gate
       onProgress(1)
     }
+    // Visual first (Dec 23): the second post carries a photo too.
     const sent: string[] = []
-    const createPost = f.api.createPost.bind(f.api)
-    f.api.createPost = async (b, r) => (sent.push(`${b}|${r}`), createPost(b, r))
+    const createPhotoPost = f.api.createPhotoPost.bind(f.api)
+    f.api.createPhotoPost = async (b, r, u, d) => (sent.push(`${b}|${r}`), createPhotoPost(b, r, u, d))
     renderApp('/app/new', f.api)
     fireEvent.click(await screen.findByRole('button', { name: 'Add video' }))
     fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'IMG_0001.MOV', { type: 'video/quicktime' })] } })
@@ -14814,6 +14811,8 @@ describe('publishing refinement: across every destination, and a second post mea
     // The first post's line is still there, on Create too.
     expect(screen.getByTestId('publishing-row')).toBeTruthy()
     fireEvent.change(box, { target: { value: 'Second, words' } })
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'b.jpg', { type: 'image/jpeg' })] } })
+    await screen.findByTestId('photo-attachment')
     const post = screen.getByRole('button', { name: 'Publish' })
     expect(post.hasAttribute('disabled')).toBe(true)
     expect(screen.getByTestId('other-publishing').textContent).toBe("Your other post is still publishing. You can post this one as soon as it's live.")

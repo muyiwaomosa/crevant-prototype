@@ -27,6 +27,7 @@ const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
   { version: '20270130600000', name: 'sp007_video_poster_backfill', file: 'supabase/migrations/20270130600000_sp007_video_poster_backfill.sql', rollback: 'scripts/db/staging-rollback-sp007-video-poster-backfill.sql', phrase: 'REMOVE STAGING SP007 VIDEO POSTER BACKFILL' },
+  { version: '20270130500000', name: 'sp007_visual_first', file: 'supabase/migrations/20270130500000_sp007_visual_first.sql', rollback: 'scripts/db/staging-rollback-sp007-visual-first.sql', phrase: 'REMOVE STAGING SP007 VISUAL FIRST' },
   { version: '20270130400000', name: 'sp007_conversations_v2', file: 'supabase/migrations/20270130400000_sp007_conversations_v2.sql', rollback: 'scripts/db/staging-rollback-sp007-conversations-v2.sql', phrase: 'REMOVE STAGING SP007 CONVERSATIONS V2' },
   { version: '20270130300000', name: 'sp005_dashboard_glance', file: 'supabase/migrations/20270130300000_sp005_dashboard_glance.sql', rollback: 'scripts/db/staging-rollback-sp005-dashboard-glance.sql', phrase: 'REMOVE STAGING SP005 DASHBOARD GLANCE' },
   { version: '20270130200000', name: 'sp005_dashboard_components', file: 'supabase/migrations/20270130200000_sp005_dashboard_components.sql', rollback: 'scripts/db/staging-rollback-sp005-dashboard-components.sql', phrase: 'REMOVE STAGING SP005 DASHBOARD COMPONENTS' },

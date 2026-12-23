@@ -9,8 +9,8 @@ SQL=scripts/db/staging-rollback-sp007-video-poster-backfill.sql
 PHRASE='REMOVE STAGING SP007 VIDEO POSTER BACKFILL'
 V=20270130600000
 PRESENT="to_regprocedure('public.app_my_videos_without_poster(integer)') is not null and position('''published''' in pg_get_functiondef('public.svc_video_poster_stored(uuid, integer)'::regprocedure)) > 0"
-NEXT_SQL=scripts/db/staging-rollback-sp007-conversations-v2.sql
-NEXT_LABEL='SP-PRODUCT-007H conversations v2'
+NEXT_SQL=scripts/db/staging-rollback-sp007-visual-first.sql
+NEXT_LABEL='SP-PRODUCT-007 visual first'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "another function using an object" "create function public.zz_uses_sp007_poster_backfill() returns bigint language sql as \$f\$ select count(*) from public.app_my_videos_without_poster(3) \$f\$;" "another function uses an object of 20270130600000"

@@ -1549,6 +1549,8 @@ export type SwitchFeature =
   | 'founder_intelligence'
   /** SP-PRODUCT-005 B3.5 (20270129800000): @mentions in the lines of text of sequenced reactions (created off). */
   | 'sequenced_mentions'
+  /** SP-PRODUCT-007 (20270130500000): new original posts need a photo or video; standalone text posts leave shared lists (created off). */
+  | 'visual_first'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -2672,6 +2674,8 @@ const MESSAGES: Record<string, string> = {
   empty: 'Write something first.',
   too_long: "That's longer than allowed. Please shorten it.",
   posts_body_valid: 'Remove any special control characters and try again.',
+  // SP-PRODUCT-007 (visual_first, 20270130500000): a new original post needs a photo or video.
+  media_required: 'Add a photo or video to post. The caption is optional.',
   comments_body_valid: 'Remove any special control characters and try again.',
   cannot_follow_self: "You can't follow yourself.",
   cannot_add_self: "You can't add yourself to your Clique.",

@@ -535,7 +535,8 @@ test('an independent migration redefines nothing and uses nothing that only a he
   ])
   // (20261225000000, held when the baseline was pushed, is now released; the baseline still never touches its function.)
   assert.ok(definedObjects(read(`supabase/migrations/${file('20261225000000')}`)).some((o) => o.name === 'public.app_feed_items_page') && !/app_feed_items_page/.test(read(`supabase/migrations/${file('20261231400000')}`).replace(/--.*$/gm, '')))
-  assert.ok(!heldNames.has('public.app_feed_resurfaced'))
+  // (Only held migrations older than the baseline constrain it: the held SP-PRODUCT-007 20270130500000 replaces it long after.)
+  assert.ok(!heldNamesBefore('20261231400000').has('public.app_feed_resurfaced'))
   // The SP-UX-001 refinement (M2) creates its own objects and replaces only three functions no held migration defines:
   // M's app_feed_resurfaced and app_discover_feed (same signatures) and the drain claim of 20261213000000. It never
   // touches app_feed_items_page.
@@ -592,18 +593,20 @@ test('an independent migration redefines nothing and uses nothing that only a he
     'function public.app_member_follow_list',
   ])
   // Held migrations older than M4 only: the held 20270106000000 replaces app_features after it, and the held SP-PRODUCT-003
-  // Package A (20270126900000) replaces app_home_feed_page after it (see heldNamesBefore). A newer held replacement
+  // Package A (20270126900000) replaces app_home_feed_page after it, and the held SP-PRODUCT-007 visual first (20270130500000)
+  // replaces app_member_shares_page after it (see heldNamesBefore). A newer held replacement
   // can't make M4 depend on it; hold rule R1 refuses any pushed migration that redefines either while they are held.
   const heldBeforeM4 = heldNamesBefore('20261231700000')
-  assert.ok(!heldBeforeM4.has('public.app_features') && !heldNames.has('public.app_member_shares_page') && !heldBeforeM4.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
+  assert.ok(!heldBeforeM4.has('public.app_features') && !heldBeforeM4.has('public.app_member_shares_page') && !heldBeforeM4.has('public.app_home_feed_page') && !heldNames.has('public.app_member_follow_list'))
   // Package A replaced app_home_feed_page among the held migrations and is released with SP-PRODUCT-003; SP-PRODUCT-004's
   // own posts on Home (20270127700000, held, newer than M4) is now the only held migration that replaces it.
   assert.ok(PRODUCT003_RELEASE.includes('20270126900000'))
   // 20270127700000 is released with SP-PRODUCT-004A: no held migration replaces app_home_feed_page any more, and the only
-  // migrations after Package A that replace it are exactly 20270127700000.
-  assert.deepEqual(held.filter((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).some((o) => o.name === 'public.app_home_feed_page')), [])
+  // migrations after Package A that replace it are exactly 20270127700000 and, since, the held SP-PRODUCT-007 visual first
+  // (20270130500000, which adds its listing rule to the same signature).
+  assert.deepEqual(held.filter((v) => definedObjects(read(`supabase/migrations/${file(v)}`)).some((o) => o.name === 'public.app_home_feed_page')), ['20270130500000'])
   assert.ok(SP004A_RELEASE.includes('20270127700000') && !held.includes('20270127700000'))
-  assert.deepEqual(readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql') && f.slice(0, 14) > '20270126900000' && definedObjects(read(`supabase/migrations/${f}`)).some((o) => o.name === 'public.app_home_feed_page')).map((f) => f.slice(0, 14)), ['20270127700000'])
+  assert.deepEqual(readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql') && f.slice(0, 14) > '20270126900000' && definedObjects(read(`supabase/migrations/${f}`)).some((o) => o.name === 'public.app_home_feed_page')).map((f) => f.slice(0, 14)), ['20270127700000', '20270130500000'])
   const m4code = m4sql.replace(/--.*$/gm, '')
   assert.ok(!/ads\.|app_feed_items_page|app_founder_set_switch|social\.official_account|social\.is_official/.test(m4code))
   assert.deepEqual([...new Set(m4code.match(/\bsim\.[a-z_]+/g))], ['sim.reward_settings'])
@@ -1477,7 +1480,7 @@ test('the SP-PRODUCT-005A member Production release: the interface foundations a
   // their own release: exactly these, and every one held (held migrations must be the newest).
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > newestBefore)
   assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > newestBefore))
-  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), ['20270130400000', '20270130600000'])
+  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), ['20270130400000', '20270130500000', '20270130600000'])
   const heldNow = lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l))
   // Exactly the two leave the hold; every other line stays, word for word.
   assert.deepEqual(before.filter((l) => !SP005A_RELEASE.includes(l.slice(0, 14))), heldNow)
@@ -1552,7 +1555,7 @@ test('the SP-PRODUCT-005A member Production release: the interface foundations a
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
   const unheld = run('unheld').trim().split('\n')
   for (const v of SP005A_RELEASE) assert.ok(unheld.includes(v), `${v} is released`)
-  for (const v of ['20270126500000', '20270129300000', '20270129400000', '20270129600000', '20270130000000', '20270130400000', '20270130600000']) assert.ok(!unheld.includes(v), `${v} stays held`)
+  for (const v of ['20270126500000', '20270129300000', '20270129400000', '20270129600000', '20270130000000', '20270130400000', '20270130500000', '20270130600000']) assert.ok(!unheld.includes(v), `${v} stays held`)
   const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
   for (const v of SP005A_RELEASE) {
     const c = checks.find((l) => l.endsWith(` ${v}`))
