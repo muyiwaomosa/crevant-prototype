@@ -771,7 +771,8 @@ async function established(browser, vp) {
         sameSize = cards.length > 0 && new Set(cards).size === 1
       }
       const rows = signatureD ? page.locator('[data-testid="discover-tabs"], [data-testid="discover-sheet"] [role="group"]') : page.getByTestId('discover-row')
-      const bars = await rows.evaluateAll((els) => els.map((e) => e.offsetHeight - e.clientHeight))
+      // A scrollbar's height: the box less its inside and its borders (the Porcelain tab list has a bottom border).
+      const bars = await rows.evaluateAll((els) => els.map((e) => { const c = getComputedStyle(e); return Math.round(e.offsetHeight - e.clientHeight - parseFloat(c.borderTopWidth) - parseFloat(c.borderBottomWidth)) }))
       const noBars = bars.length > 0 && bars.every((b) => b === 0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       let moved
@@ -894,6 +895,10 @@ async function established(browser, vp) {
       const porcelainSeen = []
       let porcelainOk = true
       if (porcelain) {
+        // The camera and library choices follow the app's photo and video status, read after the form shows: wait for
+        // that status (as the photo step below does) before reading what Create offers.
+        await composer.accepts('video', TIMEOUT)
+        await page.getByTestId('create-library').waitFor({ timeout: TIMEOUT }).catch(() => {})
         const offered = (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
         const create = offered.includes('Text') && offered.includes('Choose from library') && (await onScreen(page, page.getByTestId('create-library'))) && (await onScreen(page, composer.publish))
         porcelainSeen.push(`Create offers ${offered.join(', ')}, Choose from library and Publish on screen ${create}`)
