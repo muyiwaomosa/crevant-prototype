@@ -1036,7 +1036,9 @@ async function run(browser, w, theme) {
       await toTop(post)
       const split = await post.getByTestId('reaction-split-card').count()
       const embed = await post.getByTestId('reaction-embed').count()
-      notes.push(`split card ${split > 0}, embedded original ${embed > 0}`)
+      // SP-PRODUCT-007 (Floating): words to a photo or video original are immersive now; the Split Card is for text originals.
+      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"]').count()
+      notes.push(`split card ${split > 0}, embedded original ${embed > 0}, Floating identity ${floating > 0}`)
       if (split) {
         const hd = await reactionHeader(post)
         notes.push(`header: REACTION ${hd.badge}, 50/50 ${hd.chip}${hd.chip ? `, apart ${!hd.overlap}, 50/50 to the right ${hd.chipRight}` : ''}, name width ${hd.nameWidth}px`)
@@ -1066,6 +1068,24 @@ async function run(browser, w, theme) {
       }
       await toTop(immersive)
       notes.push(`layout ${await immersive.getAttribute('data-layout')}`)
+      // SP-PRODUCT-007 refinements (Floating, founder approved Dec 23): the editorial "X reacted to Y" header with the
+      // Splitpost reaction symbol, the window labelled "Reaction · X" on an ivory pill, the caption under the media.
+      const fl = await immersive.evaluate((el) => {
+        const head = el.querySelector('[data-testid="reaction-attribution-header"]')
+        const own = el.querySelector('[data-testid="reaction-own"][data-position="small"] [data-testid="reaction-own-credit"]')
+        const frame = el.querySelector('[data-testid="reaction-frame"], [data-testid="reaction-original-media"]')
+        const cap = el.querySelector('[data-testid="post-caption"]')
+        return {
+          floating: head?.getAttribute('data-style') === 'floating',
+          symbol: !!el.querySelector('[data-testid="reaction-symbol"] [data-testid="splitpost-reaction-icon"]'),
+          label: own ? own.textContent : null,
+          captionBelow: cap && frame ? cap.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom - 1 : null,
+        }
+      })
+      notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+      if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      if (fl.label !== null && !/^(Reaction · |Your reaction)/.test(fl.label)) problems.push(`the floating window is labelled "${fl.label}", not "Reaction · <name>"`)
+      if (fl.captionBelow === false) problems.push('the reaction caption sits above the media')
       // SP-PRODUCT-005 UI corrections: the media ends above the bottom navigation; before playback the floating window
       // is locked (no move handle) and inside the video. Nothing is played or moved here (the run only looks).
       const g = await immersive.evaluate((el) => {

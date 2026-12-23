@@ -112,6 +112,14 @@ const IMMERSIVE_CORNER: Record<Corner, string> = {
   'bottom-right': 'bottom-16 right-3',
 }
 const IMMERSIVE_LABEL = 'truncate rounded-full bg-scrim py-1 text-caption font-semibold leading-none text-on-media backdrop-blur-sm'
+/**
+ * SP-PRODUCT-007 refinements (Floating, founder approved Dec 23): the floating window has a refined ivory border and
+ * soft rounded corners, and its label is an ivory pill in midnight type ("Reaction · Jordan"), the same in light and
+ * dark (it sits on the media, not on the page).
+ */
+export const FLOATING_WINDOW = 'rounded-2xl border-[3px] border-floating-edge'
+export const FLOATING_LABEL = 'bg-floating-edge text-on-floating-edge shadow-sm'
+const FLOATING_SMALL_LABEL = 'truncate rounded-full py-1 text-caption font-semibold leading-none ' + FLOATING_LABEL
 /** The centre of the picture above the immersive controls bar (2.75rem high, 0.5rem from the foot). */
 export const PLAY_ABOVE_BAR = 'top-[calc(50%-1.625rem)]'
 const IMMERSIVE_BAR = 'absolute inset-x-2 bottom-2 z-30 flex items-center gap-1 rounded-full bg-scrim px-1 text-on-media backdrop-blur-md'
@@ -445,7 +453,7 @@ export function ReactionPlayer({
   const PIP_BOX = identity
     ? clsx('absolute aspect-[4/5] max-w-[42%]', PIP_IMMERSIVE_HEIGHT, IMMERSIVE_CORNER[pos])
     : clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
-  const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden shadow-lg', identity ? 'rounded-2xl border-2 border-on-media' : 'rounded-xl')
+  const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden shadow-lg', identity ? FLOATING_WINDOW : 'rounded-xl')
   const pipStyle = drag && dragged.current ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined
   // The original's frame at the moment the reaction begins (its poster when that is the very start): a media fragment
   // the browser seeks to when it reads the video's header, so nothing plays and nothing beyond the header is read.
@@ -574,13 +582,13 @@ export function ReactionPlayer({
             <p
               className={clsx(
                 'absolute',
-                IMMERSIVE_LABEL,
+                originalSmall ? FLOATING_SMALL_LABEL : IMMERSIVE_LABEL,
                 originalSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', creditRight ? 'right-3' : 'left-3'),
               )}
               data-testid="reaction-original-credit"
               data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
             >
-              {originalSmall ? originalFirst : `Original · ${originalFirst}`}
+              Original · {originalFirst}
             </p>
           ) : (
             <p
@@ -638,14 +646,14 @@ export function ReactionPlayer({
             <p
               className={clsx(
                 'absolute',
-                IMMERSIVE_LABEL,
+                reactionSmall ? FLOATING_SMALL_LABEL : IMMERSIVE_LABEL,
                 reactionSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', ownRight ? 'right-3' : 'left-3'),
               )}
               aria-hidden="true"
               data-testid="reaction-own-credit"
               data-side={reactionSmall ? 'small' : ownRight ? 'right' : 'left'}
             >
-              {reactionSmall || reactorNameGiven === undefined ? reactorFirst : `Reaction · ${reactorFirst}`}
+              {reactorNameGiven === undefined ? reactorFirst : `Reaction · ${reactorFirst}`}
             </p>
           )}
         </div>

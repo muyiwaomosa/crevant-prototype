@@ -136,7 +136,8 @@ async function renderCard(f: Partial<Features>, reaction: PostReaction) {
   show(api, <PostItem post={post(T)} />)
   await waitFor(() => expect(api.features).toHaveBeenCalled())
   await waitFor(() => expect(api.postReactions).toHaveBeenCalled())
-  await screen.findByTestId(f.reactionIdentity ? 'reaction-split-card' : 'reaction-embed')
+  // SP-PRODUCT-007 (Floating): a reaction to a photo or video original shows the immersive view, a text one the card.
+  await screen.findByTestId(f.reactionIdentity ? /^reaction-(split-card|immersive)$/ : 'reaction-embed')
   await settle()
   return markup()
 }
