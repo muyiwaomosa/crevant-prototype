@@ -129,7 +129,7 @@ describe('MosaicGrid', () => {
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['/app/post/p1', '/app/post/t1', '/app/post/v1'])
     expect(links[0].getAttribute('aria-label')).toBe('Photo by Grace Mensah: Photo p1')
     expect(links[1].getAttribute('aria-label')).toBe('Post by Grace Mensah: Sunday reading list: three books on slow travel. @grace')
-    expect(links[2].getAttribute('aria-label')).toBe('Video by Grace Mensah: Video v1')
+    expect(links[2].getAttribute('aria-label')).toBe('Video by Grace Mensah, 0:12: Video v1')
     const img = (await within(links[0]).findByTestId('mosaic-photo')) as HTMLImageElement
     expect(img.getAttribute('src')).toBe('/feed/p1.jpg')
     expect(img.getAttribute('loading')).toBe('lazy')
@@ -137,7 +137,7 @@ describe('MosaicGrid', () => {
     expect(img.getAttribute('alt')).toBe('')
   })
 
-  it('videos: the poster (lazy) with the video badge; without a poster a neutral tile, and no video link is even asked for', async () => {
+  it('videos: the poster (lazy) with the video badge; without a poster the branded placeholder, and no video link is even asked for', async () => {
     const { api, asked } = makeApi()
     show([video('v1', true), video('v2', false)], api)
     const [withPoster, without] = screen.getAllByTestId('mosaic-tile')
@@ -147,7 +147,12 @@ describe('MosaicGrid', () => {
     expect(within(withPoster).getByTestId('mosaic-video-badge')).toBeTruthy()
     expect(within(without).getByTestId('mosaic-video-neutral')).toBeTruthy()
     expect(within(without).getByTestId('mosaic-video-badge')).toBeTruthy()
+    // SP-PRODUCT-007: the length on the video badge, and in the tile's name (WCAG 2.5.3).
+    expect(within(withPoster).getByTestId('mosaic-video-length').textContent).toBe('0:12')
+    expect(withPoster.getAttribute('aria-label')).toBe('Video by Grace Mensah, 0:12: Video v1')
     expect(within(without).queryByTestId('mosaic-poster')).toBeNull()
+    // The placeholder is branded (midnight to cobalt with a play disc), never an empty tile.
+    expect(within(without).getByTestId('mosaic-video-neutral').className).toContain('from-brand-700')
     // Never a <video> element: nothing plays and no file is read.
     expect(document.querySelector('video')).toBeNull()
     await waitFor(() => expect(asked.videos).toEqual(['v1']))

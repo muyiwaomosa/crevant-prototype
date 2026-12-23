@@ -1,0 +1,99 @@
+# SP-PRODUCT-007: video thumbnails (investigation and proposal)
+
+Status: the frontend part is on Staging. The backfill and the server-side poster are **proposals only**: they need a
+migration and an Edge Function deploy, which wait for founder approval. Nothing here touches Production.
+
+## What the hosted run showed
+
+In hosted v1.3 run 51318176796 (Staging 79c516a4), the video tiles in Discover were flat beige with a small play mark.
+A just-published video showed a dark box on its post page.
+
+## How posters work today
+
+1. The browser makes the poster at upload time (`posterFrom` in `src/app/videoPrep.ts`). It takes one frame about a
+   second in, draws it to a canvas, and sends a JPEG to `post-media/video-poster`.
+2. The Edge Function runs the photo checks, stores an 800 px copy in the private `post-videos` bucket, and calls
+   `svc_video_poster_stored`. That sets `media_uploads.feed_bytes`.
+3. Feeds report `media.poster = feed_bytes is not null` (`social.post_media_json`). Links are signed for 30 minutes and
+   only for viewers allowed to see the post.
+4. Grids ask only for the poster link, never for the video:
+   - The Porcelain mosaic (Discover, Saved, Search) showed a **neutral tile** whenever there was no poster.
+   - The classic tiles and profile grids (`VideoThumb`) fall back to the first frame, reading only the start of the
+     file once the tile is near the screen.
+
+## Findings
+
+| Finding | Kind | Evidence |
+|---|---|---|
+| The Porcelain mosaic painted videos without a poster as a flat `ink-200` tile, which reads as empty. | Confirmed defect (design) | `TileVideo` in `mosaicGrid.tsx` before this change; the m03-discover screenshot. |
+| Making the poster is best effort and fails silently. If `posterFrom` returns null (no frame loaded in 15 s, seek timeout, no canvas) or the upload is refused, the post publishes with no poster, and nothing retries or records it. | Confirmed (code) | `prepareAndUpload`: "The poster is a nicety". The catch sets `poster = false`. |
+| A poster can't be added once a video is published. `svc_video_poster_stored` only accepts uploads that are `pending` or `stored`. | Confirmed (code) | `20261213000000_video_posts.sql`, line 755. |
+| Posters do work on desktop Chromium. The local video journey asserts a signed poster on the published post. | Confirmed | `e2e/video-journey.e2e.cjs`, line 291. |
+| Why the Staging videos in Discover have no poster: iPhone Safari frame loading, posts made before posters, or refused uploads. | Insufficient data | Needs a read-only count of `media_uploads` where `kind = 'video'` and `feed_bytes is null`, by date and user agent. There is no read path without new secrets. |
+| Signed links, storage permissions and expiry as the cause. | Unlikely (potential risk only) | Tiles with no poster never ask for a link. An expired poster link falls back to the placeholder via `onError`. |
+| The dark box on the post page right after publishing is the player's `surface-media` background while metadata loads, for a video with no poster. | Potential risk | `PostVideo` uses `#t=0.1` with `preload="metadata"` when there's no poster. |
+
+## Shipped on Staging (frontend only)
+
+- A shared, branded `VideoPlaceholder`: midnight to cobalt, with a seafoam play disc.
+  - It is used by the mosaic (Discover, Saved, Search) when there's no poster, or when the poster fails to load.
+  - `VideoThumb` (profile grids, Reactions, Reposts, Home tiles) uses it as the layer under the poster or first frame.
+- The video badge on mosaic tiles now shows the length, and the length is in the tile's accessible name.
+- Unchanged:
+  - grids never hold a `<video>` element in the mosaic, and never download a video file
+  - thumbnails never open a playback session, so no qualified view is counted
+  - every link stays signed, short-lived and authorized
+
+## Posters for new uploads
+
+### Shipped on Staging in this PR (client only, no approval needed)
+
+- `posterFrom` waits for the frame to be presented (`requestVideoFrameCallback`, where the browser has it) before it
+  draws. That is the most likely cause of blank or missing posters on slower decoders.
+- `prepareAndUpload` makes a second attempt:
+  - It uses a frame near the start (0.1 s).
+  - When the file was converted, it reads the device's original file.
+  - It sends a refused poster upload once more. Two attempts at most, then the post publishes without a poster, as
+    before.
+- Unit tests: `videoPrep.test.ts`, "a poster that fails once is tried again" and "a refused poster upload is sent once
+  more".
+
+### Proposal P1: the owner can add a poster after publishing (migration + Edge Function deploy, approval needed)
+
+This removes the "no second chance" gap. It is also what the backfill below needs.
+
+- **Migration** (new file, Staging first; member Production only on separate approval):
+  - `create or replace function public.svc_video_poster_stored(p_upload uuid, p_bytes integer)` keeps its checks.
+  - Status widened from `('pending', 'stored')` to `('pending', 'stored', 'published')`. The status names come from
+    the `media_uploads` check constraint.
+  - Only uploads whose `feed_bytes is null` can be set this way, so a published poster is never replaced.
+  - New `public.app_my_videos_without_poster(p_limit int default 3)`: security definer, read only, returns
+    `(post_id, upload_id)` for the caller's own published videos with no poster, newest first.
+- **Edge Function** `post-media/video-poster`: unchanged. It already checks that the caller owns the upload
+  (`ownUpload`) and runs the photo checks. The only change is the status it accepts (through the migration). No deploy
+  is needed unless the handler's own status check also needs widening; that is confirmed when written.
+- **Rollback:**
+  - Re-apply the previous body of `svc_video_poster_stored`.
+  - Drop `app_my_videos_without_poster`.
+  - Posters already added stay valid. Removing them would be a separate, optional queued deletion.
+- **Cost:** none. Posters are 800 px JPEGs, under 200 KB each, in the existing bucket. No new services.
+- **Tests:**
+  - an SQL acceptance case: the owner can add a poster to their published video; another member can't; a second poster
+    is refused
+  - an Edge handler unit test for the published status
+  - an integration test that publishes with no poster, adds one, and checks the feed reports `poster: true`
+
+## Proposal P2: safe backfill for existing videos (needs P1)
+
+1. When the owner opens their own profile, their browser asks `app_my_videos_without_poster(3)`.
+   - For each result, it opens the signed link with `preload="metadata"`, waits for one frame, draws it and sends it
+     through the existing upload.
+   - At most three a visit, one at a time, skipped under Save Data. It reads only what one frame needs.
+2. Viewers never generate thumbnails. They see the branded placeholder until the owner's poster exists.
+3. Nothing runs server-side and nothing is bulk-downloaded. No Production run without approval.
+4. Progress is measurable with a read-only count of videos without posters, before and after, on Staging.
+
+## Rollback
+
+- The frontend change is a pure render change: revert the PR.
+- The proposals add no data that would need removing.
