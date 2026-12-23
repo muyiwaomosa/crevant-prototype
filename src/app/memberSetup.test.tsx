@@ -17,6 +17,12 @@ import type { TaxonomyNode } from './api/taxonomy'
 import { focusToSave, mattersGroups, postKinds, preferencesFlow, purposesOf, relevantGroupsFirst, topicLimit, topicLimitProblem } from './preferencesModel'
 import { TUNE_AFTER_VISITS } from './progressive'
 
+// The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it (visual first: a post has a photo).
+vi.mock('./photoPrep', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./photoPrep')>()),
+  preparePhoto: vi.fn(async () => ({ blob: new Blob(['jpeg'], { type: 'image/jpeg' }), preview: 'blob:preview', width: 1600, height: 1067 })),
+}))
+
 /**
  * SP-MVP-EXT-001, 08-UX-PREVIEWS revision 3: Make Splitpost yours, What you
  * share and the interest limit, and (SP-ACT-001 R1.10) first run and the
@@ -1001,7 +1007,11 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
 
   it('the intent prompt on Create never blocks composing or publishing: a post goes out while it is open and unanswered', async () => {
     const { api, calls } = makeApi({ features: ALL_ON })
-    ;(api as unknown as { createPost: AppApi['createPost'] }).createPost = async (body: string) => {
+    // SP-PRODUCT-007 (visual first): an original post has a photo, so photos are on and the post carries one.
+    const photoApi = api as unknown as Pick<AppApi, 'photoStatus' | 'uploadPhoto' | 'createPhotoPost'>
+    photoApi.photoStatus = async () => true
+    photoApi.uploadPhoto = async () => ({ uploadId: 'u1', width: 1600, height: 1067 })
+    photoApi.createPhotoPost = async (body: string) => {
       calls.push(['createPost', body])
       return 'p-new'
     }
@@ -1012,6 +1022,8 @@ describe('R1.10 follow-ups: in-context questions never block, are put off per de
     // The prompt comes after the composer, so it never sits between the member and Publish.
     expect(box.compareDocumentPosition(intent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.change(box, { target: { value: 'Posting without answering anything' } })
+    fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(screen.queryByTestId('composer-needs-media')).toBeNull())
     const publish = screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement
     expect(publish.disabled).toBe(false)
     fireEvent.click(publish)

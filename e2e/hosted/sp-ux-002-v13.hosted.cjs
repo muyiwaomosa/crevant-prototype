@@ -45,7 +45,54 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const os = require('node:os')
+const { execFileSync } = require('node:child_process')
 const crypto = require('node:crypto')
+const zlib = require('node:zlib')
+// A small PNG reader for screenshot pixel checks (8-bit RGB or RGBA, not interlaced, as Chromium writes them).
+function decodePng(buf) {
+  let pos = 8
+  let width = 0
+  let height = 0
+  let channels = 4
+  const idat = []
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos)
+    const type = buf.toString('ascii', pos + 4, pos + 8)
+    const data = buf.subarray(pos + 8, pos + 8 + len)
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0)
+      height = data.readUInt32BE(4)
+      if (data[8] !== 8 || data[12] !== 0) throw new Error('unsupported PNG')
+      channels = data[9] === 6 ? 4 : data[9] === 2 ? 3 : 0
+      if (!channels) throw new Error('unsupported PNG colour type')
+    } else if (type === 'IDAT') idat.push(data)
+    else if (type === 'IEND') break
+    pos += 12 + len
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat))
+  const stride = width * channels
+  const out = Buffer.alloc(width * height * 3)
+  let prev = Buffer.alloc(stride)
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (stride + 1)]
+    const line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)))
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? line[x - channels] : 0
+      const b = prev[x]
+      const c = x >= channels ? prev[x - channels] : 0
+      const p = a + b - c
+      const pa = Math.abs(p - a)
+      const pb = Math.abs(p - b)
+      const pc = Math.abs(p - c)
+      const add = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : f === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0
+      line[x] = (line[x] + add) & 255
+    }
+    for (let x = 0; x < width; x++) line.copy(out, (y * width + x) * 3, x * channels, x * channels + 3)
+    prev = line
+  }
+  return { width, height, px: (x, y) => { const i = (y * width + x) * 3; return [out[i], out[i + 1], out[i + 2]] } }
+}
 
 const STAGING_HOST = 'splitpost-app-git-staging-crevant.vercel.app'
 const APP = `https://${STAGING_HOST}`
@@ -75,12 +122,13 @@ const JOURNEYS = {
   J4: 'Profile › Settings › My Interests › Back: back on Settings',
   J5: 'My Interests: remove Football (Soccer), the Football suggestion leaves Home; Suggested posts on Home off, all suggestions go',
   J6: 'My Interests: a Health & wellness topic asks once, in plain words, before it is used',
-  J7: 'Create: write, add a photo (above the caption), up to 3 topics (categories added), Publish; no view count under 5 views',
+  J7: 'Create: add a photo (or, with photos closed, a run-time video) above the caption, write the caption, up to 3 topics (categories added), Publish; no caption-only post; the caption on the posted card; no view count under 5 views',
   J8: 'Help Shape Splitpost › send an idea › Track it in My feedback; the "dark mode" duplicate is handled',
   J9: 'My Split › Community Champions › Weekly, Monthly, All-time; Show me off: hidden at once, no reload',
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
+  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
   'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions']
@@ -301,17 +349,39 @@ async function testPhoto(page) {
   })
   return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
+// SP-PRODUCT-007 (visual first): a two second H.264 test pattern made at run time with ffmpeg, for J7 when photos are not
+// open to members. Written to the system's temporary folder, never to the repository.
+function testVideo() {
+  const file = path.join(os.tmpdir(), `ux13-acceptance-${RUN}.mp4`)
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
+    '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-c:a', 'aac', '-movflags', '+faststart', file])
+  return file
+}
 const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
-// SP-PRODUCT-006A (design_v2): the Signature Discover. The page renders once the switches are read, so this is settled
-// as soon as it shows. Its Explore Topics row is in the Filters panel.
+// SP-PRODUCT-007 (poster backfill): how many times this document asked for the owner's posterless videos and uploaded a
+// poster, from the page's own resource timing (addresses only).
+const backfillRequests = (page) => page.evaluate(() => {
+  const names = performance.getEntriesByType('resource').map((e) => e.name)
+  return { lists: names.filter((n) => /\/rpc\/app_my_videos_without_poster/.test(n)).length, posters: names.filter((n) => /\/post-media\/video-poster/.test(n)).length }
+})
+// Whether an element is wholly on screen, with no scrolling (SP-PRODUCT-007F: Publish and the capture controls).
+async function onScreen(page, loc) {
+  const b = await loc.boundingBox().catch(() => null)
+  const v = page.viewportSize()
+  return !!b && b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width + 0.5 && b.y + b.height <= v.height + 0.5
+}
+// SP-PRODUCT-006A (design_v2): the Signature Discover, now SP-PRODUCT-007 Porcelain. The page renders once the switches
+// are read, so this is settled as soon as it shows. Posts, Topics and Creators are always-visible tabs (?tab=).
 async function signatureDiscover(page) {
   await page.getByTestId('discover13').waitFor()
   return (await page.locator('[data-testid="discover13"][data-design="signature"]').count()) > 0
 }
-async function openDiscoverFilters(page) {
-  const filters = page.getByTestId('discover-filters')
-  if ((await filters.getAttribute('aria-expanded')) !== 'true') await filters.click()
-  await page.getByTestId('discover-filter-panel').waitFor()
+// SP-PRODUCT-007: the Topics tab (the topics grid, in place); choosing it replaces the history entry.
+async function openDiscoverTopics(page) {
+  const tab = page.getByTestId('discover-tab-topics')
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+  await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/)
+  await page.getByTestId('topics-grid').getByTestId('topic-tile').first().waitFor()
 }
 // A post on your own profile: a grid tile while profile_grid is on (SP-PRODUCT-004), else the card's permalink.
 async function profilePostLink(page) {
@@ -323,6 +393,17 @@ async function profilePostLink(page) {
 // Create: the universal composer (ux13_three_topics), or the simple composer (composer_v2, SP-PRODUCT-004 v1.1): its
 // text is "Write a post" ("Caption" once media is added), Post at the top, one media input (Library) for a photo or a
 // video, and Topic opens the same topic picker.
+// The post page opened from "View post": the router changes the address first and draws the page in a React
+// transition, so Home (which also shows the new post, with its tags) can still be on screen when the address already
+// names the post. Wait for Home to go, then return this post's own article (by its id), never Home's card.
+async function openedPost(page) {
+  await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+  const id = new URL(page.url()).pathname.split('/').pop()
+  await page.locator('[data-testid="home-feed"]').waitFor({ state: 'detached' })
+  const post = page.locator(`article[data-testid="post"][data-post-id="${id}"]`).first()
+  await post.waitFor()
+  return { post, id }
+}
 async function openComposer(page) {
   await page.goto(appUrl('/app/new'))
   const simpleForm = page.locator('[data-testid="post-composer"][data-variant="simple"]')
@@ -349,6 +430,8 @@ async function openComposer(page) {
 
 // ---------------------------------------------------------------------------
 // Ready: what the app itself reads, once signed in. Every v1.3 switch on, tx-0.3 active.
+// The switches the app read at the last ready() (visual_first is read from here; it is not a v1.3 switch).
+let appSwitches = {}
 async function ready(page) {
   // A fresh load, so the reads seen are this page's own (a read left from the page before has no body to read).
   await page.goto('about:blank')
@@ -359,6 +442,7 @@ async function ready(page) {
     .then(body).catch(() => null)
   await page.goto(appUrl('/app/discover'))
   const f = await features
+  if (f) appSwitches = f
   const off = f ? V13_SWITCHES.filter((k) => f[k] !== true) : V13_SWITCHES
   const c = await catalog
   const interests = c && Array.isArray(c.interests) ? c.interests : []
@@ -414,6 +498,121 @@ async function established(browser, vp) {
       return cliqueFirst && followedFirst && sugg.length >= 1 && labelled && windowOk && repost
     })
 
+    // SP-PRODUCT-007B-C (Porcelain, design_v2 only): the Clique strip, text post sizes, the placement of tags and the
+    // loyalty line, and Home tapped again. Skipped, with the reason, where design_v2 is off on Staging.
+    await journey('P7', vp, page, async (notes) => {
+      await openHome(page)
+      const strip = page.getByTestId('clique-row')
+      await strip.waitFor({ timeout: TIMEOUT })
+      if ((await strip.getAttribute('data-design')) !== 'porcelain') return ['skip', 'design_v2 is off on Staging (the Clique strip is not the Porcelain one)']
+      // The strip (Fine Frame, Dec 23 second review): no heading; framed portraits (84 by 108 at default text size, within
+      // 84-96 by 104-128), a thin cobalt frame with an ivory inset, the first name beneath the frame, each named in full,
+      // newest post first; Manage Clique last (replacing Add to Clique), a tile of the same frame and size with a sliders
+      // icon, opening the Clique management (/app/clique).
+      const s = await strip.evaluate((el) => {
+        const links = [...el.querySelectorAll('a')]
+        const cards = links.filter((a) => a.getAttribute('data-testid') === 'clique-portrait')
+        const last = links[links.length - 1]
+        const frameOf = (a) => a && a.querySelector('[data-testid="clique-frame"]')
+        const box = (n) => n.getBoundingClientRect()
+        const sized = (f) => { if (!f) return false; const b = box(f); return b.width >= 84 && b.width <= 96 && b.height >= 104 && b.height <= 128 }
+        const framed = (f) => { if (!f) return false; const c = getComputedStyle(f); return parseFloat(c.borderTopWidth) >= 1 && parseFloat(c.borderTopWidth) <= 3 && c.borderTopStyle === 'solid' && parseFloat(c.paddingTop) >= 1 && c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+        const times = cards.map((a) => a.getAttribute('data-latest') || '')
+        let ordered = true
+        for (let i = 1; i < times.length; i++) {
+          const a = times[i - 1] ? Date.parse(times[i - 1]) : -Infinity
+          const b = times[i] ? Date.parse(times[i]) : -Infinity
+          if (b > a) ordered = false
+        }
+        const beneath = cards.every((a) => { const f = frameOf(a); const n = f && f.nextElementSibling; return !!n && n.textContent.trim().length > 0 && box(n).top >= box(f).bottom - 1 })
+        return {
+          heading: el.querySelectorAll('h1,h2,h3,h4,[role="heading"]').length,
+          cards: cards.length,
+          sizes: cards.every((a) => sized(frameOf(a))),
+          framed: cards.every((a) => framed(frameOf(a))),
+          beneath,
+          names: cards.map((a) => (a.querySelector('.sr-only')?.textContent || '').trim()),
+          ordered,
+          grace: cards.some((a) => (a.getAttribute('title') || '').startsWith('Acceptance Grace')),
+          manageLast: !!last && last.getAttribute('data-testid') === 'clique-manage' && last.textContent.trim() === 'Manage Clique' && last.getAttribute('href') === '/app/clique' && !!last.querySelector('svg'),
+          manageFramed: framed(frameOf(last)),
+          manageSize: sized(frameOf(last)),
+          noAdd: !/Add to Clique/.test(el.textContent),
+          scrolls: getComputedStyle(el.querySelector('ul')).overflowX === 'auto',
+        }
+      })
+      const named = s.names.every((n) => / has (nothing new|\d+ new posts?|more than 9 new posts)$/.test(n))
+      notes.push(`strip: heading ${s.heading}, ${s.cards} framed portraits (sized ${s.sizes}, cobalt frame and inset ${s.framed}, names beneath ${s.beneath}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Manage Clique last ${s.manageLast} (framed ${s.manageFramed}, sized ${s.manageSize}), no Add to Clique ${s.noAdd}, scrolls sideways ${s.scrolls}`)
+      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && s.framed && s.beneath && named && s.ordered && s.grace && s.manageLast && s.manageFramed && s.manageSize && s.noAdd && s.scrolls
+      // Text posts on Home: a size from the three tiers (computed font size within its tier's range at default zoom);
+      // tags (where present) above the actions; the loyalty line (where shown) below them.
+      const t = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
+        const range = { short: [30, 36], medium: [20, 24], long: [17, 19] }
+        const out = { text: 0, bad: [], tagsBelow: 0, loyaltyAbove: 0, folded: 0, foldOk: true, media: 0, captionAbove: 0 }
+        const before = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        for (const a of feed.querySelectorAll('article[data-testid="post"]')) {
+          const bar = a.querySelector('[data-testid="post-actions"]')
+          const tags = a.querySelector('[data-testid="post-tags"]')
+          const loyalty = a.querySelector('[data-testid="loyalty-card-line"]')
+          if (bar && tags && !before(tags, bar)) out.tagsBelow++
+          if (bar && loyalty && !before(bar, loyalty)) out.loyaltyAbove++
+          // Visual first: a card that leads with its photo or video, its caption (where written) beneath it.
+          const m = a.querySelector('[data-testid="post-photo"], [data-testid="post-video"]')
+          if (m) {
+            out.media++
+            const cap = a.querySelector('[data-testid="post-caption"]')
+            if (cap && !before(m, cap)) out.captionAbove++
+          }
+          const c = a.querySelector('[data-testid="post-caption"][data-tier]')
+          if (!c) continue
+          out.text++
+          const tier = c.getAttribute('data-tier')
+          const px = parseFloat(getComputedStyle(c).fontSize)
+          const r = range[tier]
+          if (!r || px < r[0] - 0.5 || px > r[1] + 0.5) out.bad.push(`${tier}:${px}`)
+          const more = a.querySelector('[data-testid="caption-more"]')
+          if (more) {
+            out.folded++
+            if (tier !== 'long' || c.getAttribute('data-clamped') !== 'true') out.foldOk = false
+          }
+        }
+        return out
+      })
+      notes.push(`media cards ${t.media} (caption above its photo or video: ${t.captionAbove}); text posts ${t.text} (sizes outside their tier: ${t.bad.join(', ') || 'none'}; folded ${t.folded}, only long prose ${t.foldOk}); tags below the actions ${t.tagsBelow}; loyalty line above the actions ${t.loyaltyAbove}`)
+      // Visual first on (as the app reads it): Home lists no text post at all.
+      const vfHome = appSwitches.visual_first === true
+      const postsOk = t.bad.length === 0 && t.foldOk && t.tagsBelow === 0 && t.loyaltyAbove === 0 && t.captionAbove === 0 && (!vfHome || t.text === 0)
+      // Home again, scrolled down: back at the top, the same address and history, the same posts once each.
+      const ids = () => page.locator('[data-testid="home-feed"] article[data-testid="post"]').evaluateAll((as) => as.map((a) => a.getAttribute('data-post-id')))
+      const beforeIds = await ids()
+      const url = page.url()
+      const hist = await page.evaluate(() => history.length)
+      await page.evaluate(() => window.scrollTo(0, Math.min(1600, document.documentElement.scrollHeight)))
+      await sleep(400)
+      const down = await page.evaluate(() => window.scrollY)
+      await page.locator('nav[aria-label="Main"] a[href="/app"]:visible').first().click()
+      let top = false
+      for (let i = 0; i < 20 && !top; i++) {
+        await sleep(150)
+        top = (await page.evaluate(() => window.scrollY)) <= 1
+      }
+      await sleep(600)
+      const afterIds = await ids()
+      const same = page.url() === url && (await page.evaluate(() => history.length)) === hist
+      const unique = new Set(afterIds).size === afterIds.length
+      const kept = afterIds.length === beforeIds.length && afterIds.every((id, i) => id === beforeIds[i])
+      notes.push(`Home again from ${Math.round(down)}px: at the top ${top}, same address and history ${same}, the same ${afterIds.length} posts ${kept}, no duplicates ${unique}`)
+      const retapOk = down > 50 && top && same && unique && kept
+      await step(page, vp, 'P7', 'home-again')
+      if (!(stripOk && postsOk && retapOk)) return false
+      // Every check above passed. Text posts in three sizes is superseded by visual first (SP-PRODUCT-007, Dec 23: no
+      // new text posts; with visual_first on Home lists none): with no text post on Home, the equivalent is that the
+      // cards lead with their photo or video, the caption beneath (checked above). Only a Home with neither is a skip.
+      if (t.text === 0 && t.media === 0) return ['skip', 'no post on Home to check (the strip, placement and Home again passed)']
+      if (t.text === 0) notes.push(`text posts in three sizes: superseded by visual first; ${t.media} cards lead with their photo or video, captions beneath`)
+      return true
+    })
+
     // J5: My Interests: remove Football (Soccer), then Suggested posts on Home off.
     await journey('J5', vp, page, async (notes) => {
       await openHome(page)
@@ -450,25 +649,25 @@ async function established(browser, vp) {
     await journey('J1', vp, page, async (notes) => {
       await page.goto(appUrl('/app/discover'))
       await page.getByTestId('discover13').waitFor()
-      // SP-PRODUCT-006A (Signature): the grid first; Explore Topics is in the Filters panel, which Back keeps open.
+      // SP-PRODUCT-007 (Porcelain): the grid first; Topics is an always-visible tab, which Back returns to.
       const signature = await signatureDiscover(page)
       if (signature) {
         await page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor().catch(() => {})
         await sleep(800)
         await screen(page, vp, 'discover')
-        await openDiscoverFilters(page)
-        await page.getByTestId('topic-tile').first().waitFor()
+        await openDiscoverTopics(page)
       } else {
         await page.getByTestId('topic-tile').first().waitFor()
         await page.getByTestId('popular-preview').first().waitFor().catch(() => {})
         await sleep(800)
         await screen(page, vp, 'discover')
       }
-      const row = page.getByRole('group', { name: 'Explore Topics' })
+      const row = signature ? page.getByTestId('topics-grid') : page.getByRole('group', { name: 'Explore Topics' })
       const tile = row.getByRole('link', { name: /^Sports\b/ })
       await tile.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
       await sleep(500)
       const y0 = await page.evaluate(() => window.scrollY)
+      // The topics grid does not scroll sideways (0 then 0); the classic Explore Topics row does.
       const x0 = await row.evaluate((el) => el.scrollLeft)
       await tile.click()
       await page.waitForURL(/\/app\/topics\/int\.sports$/)
@@ -480,18 +679,21 @@ async function established(browser, vp) {
       await backButton(page).click()
       await page.waitForURL(/\/app\/topics\/int\.sports$/)
       await backButton(page).click()
-      await page.waitForURL(/\/app\/discover$/)
+      // Porcelain: Back returns to Discover on the Topics tab (the tab is in the address).
+      await page.waitForURL(signature ? /\/app\/discover\?tab=topics$/ : /\/app\/discover$/)
       let y1 = -1
       let x1 = -1
+      const rowBack = () => (signature ? page.getByTestId('topics-grid') : page.getByRole('group', { name: 'Explore Topics' }))
       for (let i = 0; i < 12; i++) {
         y1 = await page.evaluate(() => window.scrollY)
-        x1 = await page.getByRole('group', { name: 'Explore Topics' }).evaluate((el) => el.scrollLeft).catch(() => -1)
+        x1 = await rowBack().evaluate((el) => el.scrollLeft).catch(() => -1)
         if (near(y1, y0) && near(x1, x0)) break
         await sleep(250)
       }
-      const panel = signature ? `; Filters open after Back ${(await page.getByTestId('discover-filters').getAttribute('aria-expanded')) === 'true'}` : ''
+      const topicsOn = signature ? (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true' : true
+      const panel = signature ? `; Topics tab chosen after Back ${topicsOn}` : ''
       notes.push(`Football (Soccer) lists Kofi's posts ${posts}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
-      return posts && near(y1, y0) && near(x1, x0)
+      return posts && near(y1, y0) && near(x1, x0) && topicsOn
     })
 
     // J2: search "foot", open Kofi, Back.
@@ -511,22 +713,99 @@ async function established(browser, vp) {
       await creator.waitFor()
       const topic = await visible(page.getByRole('link', { name: /Football \(Soccer\)/ }))
       await step(page, vp, 'J2', 'results')
+      // SP-PRODUCT-007 (poster backfill): a visitor's browser never asks for, or adds, another member's posters, however
+      // long it stays on their profile (the owner's own profile waits about 4 seconds before it asks).
+      // Read from the page's own resource timing (addresses only, nothing the requests carry).
+      await page.evaluate(() => (performance.setResourceTimingBufferSize(2000), performance.clearResourceTimings()))
       await creator.click()
       await page.waitForURL(new RegExp(`/app/u/${KOFI.username}$`))
       await page.getByRole('heading', { name: KOFI.name }).first().waitFor()
+      await sleep(5000)
+      const backfill = await backfillRequests(page)
       await backButton(page).click()
       await page.waitForURL(results)
       const value = await field.inputValue()
       const still = await visible(page.getByRole('link', { name: new RegExp(KOFI.name) }), 1500)
       notes.push(`results: Kofi, Football (Soccer) topic ${topic}; after Back the query "${value}", results shown at once ${still}`)
-      return value === 'foot' && still && topic
+      notes.push(`poster backfill requests during 5 s on Kofi's profile (a visitor): ${backfill.lists + backfill.posters}`)
+      return value === 'foot' && still && topic && backfill.lists + backfill.posters === 0
     })
+
+    // SP-PRODUCT-007 (posters for existing videos, 20270130700000): evidence at 390 px, light and dark. Discover, the
+    // Discover video filter, a search, and the profile of the creator of the first video in Discover: how many video tiles
+    // show their poster and how many the branded placeholder, each with its length badge, and no <video> in any grid.
+    // Screenshots only: nothing is played or opened beyond the creator's profile.
+    if (vp === 'mobile') {
+      await journey('POSTERS', vp, page, async (notes) => {
+        const tally = async () => page.locator('[data-testid="mosaic-tile"][data-kind="video"], [data-testid="grid-tile"][data-kind="video"]').evaluateAll((els) => ({
+          videos: els.length,
+          // A poster is an image in the tile; the profile grid keeps its placeholder under the image, so count images.
+          posters: els.filter((e) => e.querySelector('[data-testid="mosaic-poster"], [data-testid="video-thumb-poster"]')).length,
+          placeholders: els.filter((e) => !e.querySelector('[data-testid="mosaic-poster"], [data-testid="video-thumb-poster"]')).length,
+          badges: els.filter((e) => e.querySelector('[data-testid="mosaic-video-badge"], [data-testid="mosaic-video-length"]') || /\d:\d\d/.test(e.textContent || '')).length,
+        }))
+        const both = async (name, settle) => {
+          const out = {}
+          for (const scheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: scheme })
+            await page.reload()
+            await settle()
+            await sleep(1500)
+            const first = page.locator('[data-testid="mosaic-tile"][data-kind="video"], [data-testid="grid-tile"][data-kind="video"]').first()
+            await first.scrollIntoViewIfNeeded().catch(() => {})
+            await sleep(800)
+            await step(page, vp, 'POSTERS', `${name}-${scheme}`)
+            out[scheme] = await tally()
+          }
+          await page.emulateMedia({ colorScheme: 'light' })
+          const gridVideos = await page.locator('main video').count()
+          notes.push(`${name}: ${out.light.videos} video tiles, ${out.light.posters} with a poster, ${out.light.placeholders} placeholders, ${out.light.badges} length badges (dark: ${out.dark.posters} posters of ${out.dark.videos}); <video> in the page ${gridVideos}`)
+          return { ...out.light, gridVideos }
+        }
+        const gridReady = () => page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor().catch(() => {})
+        await page.goto(appUrl('/app/discover'))
+        const discover = await both('discover', gridReady)
+        await page.goto(appUrl('/app/discover?kind=video'))
+        const filtered = await both('discover-videos', gridReady)
+        await page.goto(appUrl('/app/discover?q=foot'))
+        const search = await both('search', gridReady)
+        // The creator of the first video in Discover: open its post, then the author's profile.
+        let profile = { videos: 0, posters: 0, placeholders: 0, badges: 0, gridVideos: 0 }
+        await page.goto(appUrl('/app/discover?kind=video'))
+        await gridReady()
+        const tile = page.getByTestId('discover-grid').locator('[data-testid="mosaic-tile"][data-kind="video"]').first()
+        if (await visible(tile, 5000)) {
+          await tile.locator('a').first().click().catch(() => tile.click())
+          const { post } = await openedPost(page)
+          const author = await post.locator('a[href^="/app/u/"]').first().getAttribute('href').catch(() => null)
+          if (author) {
+            await page.goto(appUrl(author))
+            profile = await both('profile', () => page.locator('main [data-testid="grid-tile"]').first().waitFor().catch(() => {}))
+          } else notes.push('no creator link on the first video post')
+        } else notes.push('no video in Discover')
+        const all = [discover, filtered, search, profile]
+        const videos = all.reduce((s, x) => s + x.videos, 0)
+        const placeholders = all.reduce((s, x) => s + x.placeholders, 0)
+        // Discover's grids never hold a <video> (the profile grid may draw a posterless video's first frame, noted above).
+        const noVideoEls = [discover, filtered, search].every((x) => x.gridVideos === 0)
+        if (!noVideoEls) return false
+        if (videos === 0) return ['skip', 'no video tiles on Discover, search or the profile']
+        if (placeholders > 0) return ['review', `${placeholders} of ${videos} video tiles still show the placeholder (posters not yet added for those videos)`]
+        return true
+      })
+    }
 
     // Profile (m04, d04), J3 and J10.
     await journey('J3', vp, page, async (notes) => {
+      // SP-PRODUCT-007 (poster backfill): on the owner's own profile the app asks once, after it settles, for at most
+      // three posterless videos and adds at most three posters (the owner's own; the server accepts each once).
       await page.goto(appUrl('/app/profile'))
+      await page.evaluate(() => performance.setResourceTimingBufferSize(2000))
       await page.getByTestId('profile-edit').waitFor()
-      await sleep(800)
+      await sleep(5000)
+      const { lists, posters } = await backfillRequests(page)
+      notes.push(`poster backfill on the owner's own profile: ${lists} list request(s), ${posters} poster upload(s)`)
+      const backfillOk = lists <= 1 && posters <= 3
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'profile')
       const { link } = await profilePostLink(page)
@@ -545,7 +824,7 @@ async function established(browser, vp) {
         await sleep(250)
       }
       notes.push(`back on ${here(page)}; scroll ${y0} then ${y1}`)
-      return near(y1, y0, 12)
+      return near(y1, y0, 12) && backfillOk
     })
     await journey('J10', vp, page, async (notes) => {
       await page.goto(appUrl('/app/profile'))
@@ -587,16 +866,74 @@ async function established(browser, vp) {
       let headerOk
       if (signature) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
-        const moved = ['/app/insights', '/app/settings', '/app/feedback', '/app/messages'].filter((h) => hrefs.includes(h))
+        // Header Option A (Dec 23 second review, superseding section 2): Activity, Insights and Settings, in that order after
+        // the points; no Search on the header (it stays in Discover); Help Shape Splitpost, Messages and Saved stay out
+        // of the header (Saved stays in the Profile).
+        const moved = ['/app/feedback', '/app/messages', '/app/saved', '/app/discover', '/app/discover/search'].filter((h) => hrefs.includes(h))
+        const actions = await header.locator('[data-testid="header-actions"] a, [data-testid="header-actions"] button').evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-testid') || '', href: e.getAttribute('href') || '', w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) })))
+        const order = JSON.stringify(actions.map((a) => a.id)) === JSON.stringify(['header-activity', 'header-insights', 'header-settings']) && /^\/app\/activity/.test(actions[0].href) && actions[1].href === '/app/insights' && actions[2].href === '/app/settings' && (await header.getByTestId('header-search').count()) === 0
+        const targets = actions.every((a) => a.w >= 44 && a.h >= 44)
+        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
         const brand = (await header.getByTestId('member-brand').count()) === 1
+        // SP-PRODUCT-007 Porcelain: the official badge alone (no visible wordmark), and a thin bar, never a ring, under
+        // the Connection Points balance when the balance shows.
+        const badge = brand && (await header.locator('[data-testid="member-brand"] img').isVisible())
+        const noWordmark = brand && !(await header.locator('[data-testid="member-brand"] span').isVisible())
+        const pointsShown = (await header.getByTestId('header-points').count()) === 1
+        const bar = !pointsShown || ((await header.getByTestId('header-points-bar').count()) === 1 && (await header.getByTestId('header-ring').count()) === 0)
         const bell = hrefs.some((h) => /^\/app\/activity/.test(h || ''))
         const insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
         await page.getByTestId('profile-owner-menu').click()
         const settingsLink = page.getByTestId('profile-menu-settings')
         const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
         await page.keyboard.press('Escape')
-        headerOk = moved.length === 0 && brand && bell && insights && settings
-        notes.push(`Signature header links ${hrefs.join(', ')}; moved out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
+        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && bell && order && targets && fits && insights && settings
+        notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Activity, Insights, Settings in order and no Search ${order} (${actions.map((a) => `${a.id || a.href} ${a.w}x${a.h}`).join(', ')}), 44px targets ${targets}, no sideways scroll ${fits}. Header links ${hrefs.join(', ')}; feedback, messages, Saved and Search out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
+        // Activity (Dec 23 second review, the approved mockup): the app header stays the first row (badge, points, bell);
+        // row two is Back, the full Activity title and Mark all as read in cobalt; the filters follow. Back and the action
+        // are readable on the band (3:1 for the icon, 4.5:1 for the enabled action's text), the title is not cut off, and
+        // nothing overlaps.
+        await page.goto(appUrl('/app/activity'))
+        const actBand = page.getByTestId('activity-band')
+        const hasBand = await actBand.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+        let activityOk = false
+        if (hasBand) {
+          await page.getByTestId('activity-filter').waitFor({ timeout: TIMEOUT }).catch(() => {})
+          const a = await page.evaluate(() => {
+            const rgb = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const [r, g, b] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [r, g, b] }
+            const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+            const ratio = (x, y) => { if (!x || !y) return 0; const [l1, l2] = [lum(x), lum(y)].sort((p, q) => q - p); return (l1 + 0.05) / (l2 + 0.05) }
+            const q = (id) => document.querySelector(`[data-testid="${id}"]`)
+            const band = q('activity-band'), back = q('activity-back'), title = q('activity-title'), mark = q('activity-mark-all'), filters = q('activity-filter')
+            const bg = rgb(getComputedStyle(band).backgroundColor)
+            const r = (n) => n.getBoundingClientRect()
+            const overlap = (x, y) => { const p = r(x), o = r(y); return !(p.right <= o.left || o.right <= p.left || p.bottom <= o.top || o.bottom <= p.top) }
+            const header = document.querySelector('[data-testid="member-header"]')
+            const brand = header.querySelector('[data-testid="member-brand"]')
+            return {
+              backRatio: Math.round(ratio(rgb(getComputedStyle(back).color), bg) * 10) / 10,
+              markRatio: Math.round(ratio(rgb(getComputedStyle(mark).color), bg) * 10) / 10,
+              markEnabled: !mark.disabled,
+              title: title.textContent.trim(),
+              titleWhole: title.scrollWidth <= title.clientWidth + 1,
+              rowOrder: [...q('activity-title-row').children].map((n) => n.getAttribute('data-testid')).join(','),
+              noOverlap: !overlap(back, title) && !overlap(title, mark) && !overlap(back, mark),
+              filtersBelow: r(filters).top >= r(title).bottom,
+              targets: r(back).width >= 44 && r(back).height >= 44 && r(mark).height >= 44,
+              brandShown: !!brand && brand.getBoundingClientRect().width > 0,
+              bellInHeader: !!header.querySelector('[data-testid="header-activity"]'),
+              fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+            }
+          })
+          await step(page, vp, 'FA', 'activity')
+          activityOk = a.title === 'Activity' && a.titleWhole && a.rowOrder === 'activity-back,activity-title,activity-mark-all' && a.backRatio >= 3 && (!a.markEnabled || a.markRatio >= 4.5) && a.noOverlap && a.filtersBelow && a.targets && a.brandShown && a.bellInHeader && a.fits
+          notes.push(`Activity: header keeps badge ${a.brandShown} and bell ${a.bellInHeader}; row ${a.rowOrder}; title "${a.title}" whole ${a.titleWhole}; Back contrast ${a.backRatio}:1; Mark all as read contrast ${a.markRatio}:1 (enabled ${a.markEnabled}); no overlap ${a.noOverlap}; filters below ${a.filtersBelow}; 44px targets ${a.targets}; no sideways scroll ${a.fits}`)
+        } else {
+          notes.push('Activity: the Porcelain Activity band did not show (activity_feed or design_v2 off on Staging)')
+        }
+        headerOk = headerOk && activityOk
+        await page.goto(appUrl('/app/profile'))
+        await page.getByTestId('profile-edit').waitFor()
       } else {
         await header.getByTestId('header-feedback').waitFor({ timeout: TIMEOUT }).catch(() => {})
         const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
@@ -628,8 +965,9 @@ async function established(browser, vp) {
       // FA-02 and FA-03: Discover previews all one size; rows without a visible scrollbar; the page never wider than the screen.
       await page.goto(appUrl('/app/discover'))
       // SP-PRODUCT-006A (Signature): Discover is the approved masonry grid, whose tiles are not all one size by design, so
-      // FA-02 "previews all one size" does not apply: the grid has its posts instead. FA-03 is checked on the Explore
-      // Topics row in the Filters panel.
+      // FA-02 "previews all one size" does not apply: the grid has its posts instead. SP-PRODUCT-007 (Porcelain): Discover
+      // has no sideways rows any more (Topics and Creators are tabs), so FA-03 is checked on what is there: the tab list
+      // and the chip rows show no scrollbar, and the keyboard moves between the tabs (the arrow keys, replacing the entry).
       const signatureD = await signatureDiscover(page)
       let cards = []
       let sameSize
@@ -637,28 +975,50 @@ async function established(browser, vp) {
         await page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor()
         await sleep(800)
         const tiles = await page.getByTestId('discover-grid').getByTestId('mosaic-tile').count()
-        sameSize = tiles >= 1
-        await openDiscoverFilters(page)
-        await page.getByRole('group', { name: 'Explore Topics' }).waitFor()
-        notes.push(`Signature Discover: FA-02 (previews all one size) does not apply to the approved masonry grid; ${tiles} mosaic tiles in the grid`)
+        // SP-PRODUCT-007 (thumbnails): every video tile shows its poster or the branded placeholder, never an empty tile,
+        // and no grid tile holds a <video> element (nothing is downloaded to make a thumbnail).
+        const vids = await page.getByTestId('discover-grid').locator('[data-testid="mosaic-tile"][data-kind="video"]').evaluateAll((els) =>
+          els.map((e) => !!e.querySelector('[data-testid="mosaic-poster"], [data-testid="mosaic-video-neutral"]')))
+        const gridVideos = await page.getByTestId('discover-grid').locator('video').count()
+        const thumbsOk = vids.every(Boolean) && gridVideos === 0
+        notes.push(`video tiles ${vids.length}, each with a poster or the branded placeholder ${vids.every(Boolean)}, <video> elements in the grid ${gridVideos}`)
+        sameSize = tiles >= 1 && thumbsOk
+        notes.push(`Porcelain Discover: FA-02 (previews all one size) does not apply to the approved masonry grid; ${tiles} mosaic tiles in the grid`)
       } else {
         await page.getByTestId('popular-preview').first().waitFor()
         await sleep(800)
         cards = await page.getByTestId('post-preview').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
         sameSize = cards.length > 0 && new Set(cards).size === 1
       }
-      const bars = await page.getByTestId('discover-row').evaluateAll((els) => els.map((e) => e.offsetHeight - e.clientHeight))
+      const rows = signatureD ? page.locator('[data-testid="discover-tabs"], [data-testid="discover-sheet"] [role="group"]') : page.getByTestId('discover-row')
+      // A scrollbar's height: the box less its inside and its borders (the Porcelain tab list has a bottom border).
+      const bars = await rows.evaluateAll((els) => els.map((e) => { const c = getComputedStyle(e); return Math.round(e.offsetHeight - e.clientHeight - parseFloat(c.borderTopWidth) - parseFloat(c.borderBottomWidth)) }))
       const noBars = bars.length > 0 && bars.every((b) => b === 0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      // The keyboard still moves a row: focus it, press the right arrow.
-      const row = signatureD ? page.getByRole('group', { name: 'Explore Topics' }) : page.getByTestId('discover-row').nth(1)
-      await row.focus()
-      const before = await row.evaluate((e) => e.scrollLeft)
-      await page.keyboard.press('ArrowRight')
-      await sleep(400)
-      const moved = (await row.evaluate((e) => e.scrollLeft)) > before || (await row.evaluate((e) => e.scrollWidth <= e.clientWidth))
+      let moved
+      if (signatureD) {
+        // The keyboard moves between the tabs: focus Posts, press the right arrow; Topics is chosen, focused, in the address.
+        const entries = await page.evaluate(() => window.history.length)
+        await page.getByTestId('discover-tab-posts').focus()
+        await page.keyboard.press('ArrowRight')
+        await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/).catch(() => {})
+        await sleep(400)
+        const chosen = (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true'
+        const focused = await page.getByTestId('discover-tab-topics').evaluate((el) => el === document.activeElement)
+        const replaced = (await page.evaluate(() => window.history.length)) === entries
+        moved = chosen && focused && replaced
+        notes.push(`keyboard: Topics chosen ${chosen}, focused ${focused}, the entry replaced (no new history entry) ${replaced}`)
+      } else {
+        // The keyboard still moves a row: focus it, press the right arrow.
+        const row = page.getByTestId('discover-row').nth(1)
+        await row.focus()
+        const before = await row.evaluate((e) => e.scrollLeft)
+        await page.keyboard.press('ArrowRight')
+        await sleep(400)
+        moved = (await row.evaluate((e) => e.scrollLeft)) > before || (await row.evaluate((e) => e.scrollWidth <= e.clientWidth))
+      }
       await step(page, vp, 'FA', 'discover')
-      notes.push(`Discover previews ${signatureD ? 'not applicable (masonry grid)' : `${[...new Set(cards)].join(', ') || 'none'} (${cards.length})`}; scrollbar heights ${bars.join('/')}; page overflow ${overflow} px; keyboard moves a row ${moved}`)
+      notes.push(`Discover previews ${signatureD ? 'not applicable (masonry grid)' : `${[...new Set(cards)].join(', ') || 'none'} (${cards.length})`}; scrollbar heights ${bars.join('/')}; page overflow ${overflow} px; keyboard moves ${signatureD ? 'between the tabs' : 'a row'} ${moved}`)
       return headerOk && profileOk && sameSize && noBars && overflow <= 0 && moved
     })
 
@@ -718,12 +1078,106 @@ async function established(browser, vp) {
 
     // The composer (m05, d05) and J7.
     await journey('J7', vp, page, async (notes) => {
+      // SP-PRODUCT-007 Quick Picks (founder amendment, Dec 23; composer_v2, design_v2 and live_camera on): a tap on Create
+      // opens the Create a post sheet (Library, and Photo and Video as the app's photo and video status allow; never
+      // Text) and nothing else: no camera, no picker. A camera tile then asks for the camera inside its own tap. This
+      // browser has no camera (the fake camera runs only in the local journey, sp004b step 7), so staging shows the
+      // fallback: Create's choices, explained, with Choose from library on screen, no text post, nothing opened by
+      // itself. Phones only (the Create tab of the bar); with any of the three switches off, Create opens as before.
+      let fallbackOk = true
+      let fallbackSeen = null
+      if (vp === 'mobile') {
+        await page.goto(appUrl('/app'))
+        await homeLoaded(page)
+        let pickers = 0
+        const onPicker = () => pickers++
+        page.on('filechooser', onPicker)
+        await page.getByTestId('member-bar').getByRole('link', { name: 'Create' }).click()
+        const sheet = page.getByTestId('create-sheet')
+        if (await visible(sheet, 8000)) {
+          await sleep(600)
+          const picks = (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map(flat)
+          const sheetOk = picks[0] === 'Library' && !picks.includes('Text') && (await sheet.getByText(/text/i).count()) === 0 &&
+            picks.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await page.getByTestId('live-camera').count()) === 0 && pickers === 0
+          const tile = picks.includes('Photo') ? 'photo' : picks.includes('Video') ? 'video' : null
+          let notice = 'no camera tile (photos and videos off for the camera)'
+          let noticeOk = true
+          if (tile) {
+            await sheet.getByTestId(`quick-pick-${tile}`).click()
+            const n = page.getByTestId('camera-notice')
+            if (await visible(n, TIMEOUT)) {
+              const problem = await n.getAttribute('data-problem')
+              noticeOk = ['denied', 'no_camera'].includes(problem) && (await page.getByTestId('live-camera').count()) === 0 &&
+                (await onScreen(page, page.getByTestId('camera-notice-library'))) && (await page.getByTestId('camera-notice-write').count()) === 0 &&
+                (await page.getByText(/text post/i).count()) === 0 && pickers === 0
+              notice = `${tile} with no camera: Create's choices, explained (${problem}), Choose from library on screen, no text post, no picker opened ${noticeOk}`
+            } else {
+              noticeOk = false
+              notice = `${tile}: no explanation shown`
+            }
+          }
+          fallbackOk = sheetOk && noticeOk
+          fallbackSeen = `one tap on Create: the Create a post sheet offers ${picks.join(', ')}, no Text, nothing asked for or opened ${sheetOk}; ${notice}`
+        } else {
+          await page.locator('[data-testid="post-composer"]').first().waitFor({ timeout: TIMEOUT })
+          fallbackOk = (await page.getByTestId('live-camera').count()) === 0
+          fallbackSeen = `one tap on Create: no sheet and no camera asked for (composer_v2, design_v2 or live_camera off as the app reads them), no camera layer ${fallbackOk}`
+        }
+        page.off('filechooser', onPicker)
+        notes.push(fallbackSeen)
+      }
       const composer = await openComposer(page)
       const text = `Staging acceptance photo post ${vp} ${RUN} (test data, removed after each run)`
+      // SP-PRODUCT-007 Quick Picks (Dec 23): Library, Photo and Video on Create (as photos and videos allow), each one
+      // tap, no Text, with Publish on screen; a chosen photo opens the full-screen preview (header and navigation
+      // hidden, Change and Publish on screen) and the header and navigation come back once it is published.
+      const porcelain = composer.simple && (await page.getByTestId('create-modes').count()) > 0
+      const porcelainSeen = []
+      let porcelainOk = true
+      if (porcelain) {
+        // The camera and library choices follow the app's photo and video status, read after the form shows: wait for
+        // that status (as the photo step below does) before reading what Create offers.
+        await composer.accepts('video', TIMEOUT)
+        const library = page.getByTestId('create-modes').getByTestId('quick-pick-library')
+        await library.waitFor({ timeout: TIMEOUT }).catch(() => {})
+        const offered = (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
+        const create = offered[0] === 'Library' && !offered.includes('Text') && offered.every((t) => ['Library', 'Photo', 'Video'].includes(t)) && (await onScreen(page, library)) && (await onScreen(page, composer.publish))
+        porcelainSeen.push(`Create offers ${offered.join(', ')} (no Text), Library and Publish on screen ${create}`)
+        porcelainOk = porcelainOk && create
+      }
       await composer.text.fill(text)
+      // SP-PRODUCT-007: Create has no text option (Quick Picks, Dec 23, whatever visual_first says; with visual_first on
+      // the server refuses a caption-only post too), so the caption alone cannot be published: Publish waits and says
+      // why. A composer that still takes words alone (Quick Picks off as the app reads it) is checked as before.
+      const visualFirst = appSwitches.visual_first === true
+      const hint = page.getByTestId('composer-needs-media')
+      const needsMedia = (await visible(hint, visualFirst || porcelain ? TIMEOUT : 3000))
+      let vfOk = true
+      if (needsMedia || visualFirst || porcelain) {
+        const said = needsMedia && flat(await hint.innerText()) === 'Add a photo or video to post. The caption is optional.'
+        const waits = await composer.publish.isDisabled()
+        const noText = (await page.getByRole('button', { name: /^Text$/ }).count()) === 0 && (await page.getByTestId('quick-pick-text').count()) === 0
+        vfOk = said && waits && noText
+        notes.push(`visual first ${visualFirst ? 'on' : 'off'}: no text option on Create ${noText}; the caption alone cannot be published (Publish waits ${waits}, says why ${said})`)
+      }
       let photo = 'not offered (photos are off on staging)'
       let photoAbove = null
+      let videoAbove = null
       const photosOn = composer.simple ? await composer.accepts('image', 5000) : await visible(page.getByRole('button', { name: 'Add photo' }), 5000)
+      if (!photosOn && (needsMedia || visualFirst || porcelain)) {
+        // Photos not open to members: the post goes out as a video (made at run time) through the same media input.
+        const videosOn = composer.simple ? await composer.accepts('video', TIMEOUT) : await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT)
+        if (videosOn) {
+          await page.getByTestId('media-input').setInputFiles(testVideo())
+          const readyVideo = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          photo = `photos not open: a run-time test video, ready ${readyVideo}`
+          vfOk = vfOk && readyVideo && !(await composer.publish.isDisabled())
+          videoAbove = readyVideo
+        } else {
+          photo = 'neither photos nor videos open to members'
+          vfOk = false
+        }
+      }
       if (photosOn) {
         await page.getByTestId('media-input').setInputFiles(await testPhoto(page))
         const att = page.getByTestId('photo-attachment')
@@ -732,6 +1186,15 @@ async function established(browser, vp) {
           const c = await page.getByLabel('Caption').boundingBox().catch(() => null)
           photoAbove = !!(a && c && a.y + a.height <= c.y + 1)
           photo = `added, ${photoAbove ? 'above' : 'NOT above'} the caption`
+          if (porcelain) {
+            const review = page.getByRole('dialog', { name: 'Review' })
+            const layer = (await review.count()) > 0 && (await review.locator('[data-testid="post-composer"][data-layout="review"]').count()) > 0
+            const hidden = !(await page.getByTestId('member-header').isVisible()) && !(await page.getByTestId('member-bar').isVisible())
+            const reach = (await onScreen(page, composer.publish)) && (await onScreen(page, page.getByTestId('review-retake')))
+            const change = layer && flat(await page.getByTestId('review-retake').innerText()) === 'Change'
+            porcelainSeen.push(`the photo opens the full-screen preview ${layer}, header and navigation hidden ${hidden}, Change and Publish on screen ${reach && change}`)
+            porcelainOk = porcelainOk && layer && hidden && reach && change
+          }
         } else photo = 'did not attach'
       }
       const format = composer.simple ? 'none shown (simple composer)' : flat(await page.getByTestId('composer-format').innerText())
@@ -761,14 +1224,18 @@ async function established(browser, vp) {
       await composer.publish.click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await homeLoaded(page)
+      if (porcelain) {
+        const back = (await page.getByTestId('member-header').isVisible()) && (await page.getByTestId('member-bar').isVisible().catch(() => false)) === (vp === 'mobile')
+        porcelainSeen.push(`after Publish the header and navigation are back ${back}`)
+        porcelainOk = porcelainOk && back
+        notes.push(`Porcelain Create: ${porcelainSeen.join('; ')}`)
+      }
       const top = (await homeRows(page))[0]
       const onTop = !!top && /Acceptance Ama/.test(top.author)
       await page.getByRole('button', { name: 'View post' }).click()
-      await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
-      const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
-      await post.waitFor()
-      // The tags are read just after the post shows (one batched call): wait for them before reading.
-      await post.getByTestId('post-tag').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+      const { post } = await openedPost(page)
+      // The tags are read just after the post shows (one batched call): wait for all three before reading.
+      await post.getByTestId('post-tag').nth(2).waitFor({ timeout: TIMEOUT }).catch(() => {})
       const tags = await post.getByTestId('post-tag').allInnerTexts()
       const views = post.getByTestId('post-views')
       const count = (await views.count()) ? /\d/.test(flat(await views.first().innerText())) : false
@@ -778,15 +1245,60 @@ async function established(browser, vp) {
         const cap = await post.getByTestId('post-caption').boundingBox().catch(() => null)
         order = !!(ph && cap && ph.y + ph.height <= cap.y + 1)
       }
+      // The caption shows on the posted card, under its picture or video.
+      const captionEl = post.getByTestId('post-caption')
+      const caption = (await captionEl.count()) > 0 && flat(await captionEl.first().innerText()).includes(text)
+      if (videoAbove !== null) {
+        const v = await post.getByTestId('post-video').boundingBox().catch(() => null)
+        const cap = await captionEl.boundingBox().catch(() => null)
+        videoAbove = !!(v && cap && v.y + v.height <= cap.y + 1)
+      }
+      notes.push(`the caption shows on the posted card ${caption}${videoAbove === null ? '' : `; the video above it ${videoAbove}`}`)
       await step(page, vp, 'J7', 'published')
       notes.push(`published: tags ${tags.map(flat).join(', ')}; ${order === null ? 'no photo' : `photo above the caption ${order}`}; a view count number ${count}; at the top of Home ${onTop}`)
       // The photo post is deleted again (its files are queued for deletion); the rest goes with the account.
       await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
-      const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order))
+      // With photos open, a video post too (made at run time), when videos are open: caption written first, the video
+      // ready, Publish, and on the posted card the video above the caption, which shows; then it is deleted again.
+      let videoPost = null
+      if (photoAbove !== null && (needsMedia || visualFirst || porcelain)) {
+        const c2 = await openComposer(page)
+        if (c2.simple && (await c2.accepts('video', TIMEOUT))) {
+          const text2 = `Staging acceptance video post ${vp} ${RUN} (test data, removed after each run)`
+          await c2.text.fill(text2)
+          await page.getByTestId('media-input').setInputFiles(testVideo())
+          const ready2 = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          let above2 = false
+          let caption2 = false
+          if (ready2 && !(await c2.publish.isDisabled())) {
+            await c2.publish.click()
+            await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
+            await homeLoaded(page)
+            await page.getByRole('button', { name: 'View post' }).click()
+            const { post: p2 } = await openedPost(page)
+            const cap2 = p2.getByTestId('post-caption')
+            await cap2.first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+            caption2 = (await cap2.count()) > 0 && flat(await cap2.first().innerText()).includes(text2)
+            const v2 = await p2.getByTestId('post-video').boundingBox().catch(() => null)
+            const b2 = await cap2.first().boundingBox().catch(() => null)
+            above2 = !!(v2 && b2 && v2.y + v2.height <= b2.y + 1)
+            await step(page, vp, 'J7', 'published-video')
+            await p2.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+            await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
+            await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
+          }
+          videoPost = ready2 && above2 && caption2
+          notes.push(`and a run-time video post: ready ${ready2}, the video above the caption ${above2}, the caption shows on the posted card ${caption2}`)
+        } else notes.push('videos not open to members: the photo post stands for both')
+      }
+      const media = photoAbove !== null || videoAbove !== null
+      const ok = three && most && noMore && implied && videoPost !== false && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk && fallbackOk
+        && vfOk && (videoAbove === null || videoAbove) && (!media || caption)
       if (!ok) return false
-      if (photoAbove === null) return ['skip', 'the photo step needs photos on (the rest passed)']
+      // Reached only by a composer that still takes words alone (no photos open there): the rest passed.
+      if (!media) return ['skip', 'the photo step needs photos on (the rest passed)']
       // Home never shows the member's own posts (UX-43, founder decision); the prototype shows it at the top.
       if (!onTop) return ['review', 'the new post is not at the top of Home: the app never shows your own posts on Home (UX-43); the prototype does (journey 7). For the founder at visual acceptance']
       return true
@@ -809,11 +1321,8 @@ async function established(browser, vp) {
       await composer.publish.click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await page.getByRole('button', { name: 'View post' }).click()
-      await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
+      const { post, id: postId } = await openedPost(page)
       const postUrl = page.url()
-      const postId = new URL(postUrl).pathname.split('/').pop()
-      const post = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
-      await post.waitFor()
       const shown = await visible(post.getByTestId('post-video'), TIMEOUT)
       // FA-05: the video above its caption, the caption above the bar (the post page, then your own profile).
       const above = async (card) => {
@@ -872,9 +1381,10 @@ async function established(browser, vp) {
         if (url) await page.goto(appUrl(url))
         else if (label === 'Football (Soccer)') {
           await page.goto(appUrl('/app/discover'))
-          // SP-PRODUCT-006A (Signature): Explore Topics is in the Filters panel.
-          if (await signatureDiscover(page).catch(() => false)) await openDiscoverFilters(page).catch(() => {})
-          await page.getByRole('group', { name: 'Explore Topics' }).getByRole('link', { name: /^Sports\b/ }).click().catch(() => {})
+          // SP-PRODUCT-007 (Porcelain): topics are on the Topics tab.
+          const sig = await signatureDiscover(page).catch(() => false)
+          if (sig) await openDiscoverTopics(page).catch(() => {})
+          await (sig ? page.getByTestId('topics-grid') : page.getByRole('group', { name: 'Explore Topics' })).getByRole('link', { name: /^Sports\b/ }).click().catch(() => {})
           await page.getByRole('link', { name: /^Football \(Soccer\)/ }).first().click().catch(() => {})
         }
         await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
@@ -888,6 +1398,152 @@ async function established(browser, vp) {
       notes.push(`photo cards ${seen.photo}, video cards ${seen.video} (counted per screen); media below its caption or the bar ${seen.bad}; empty caption areas ${seen.emptyCaption}`)
       if (seen.bad || seen.emptyCaption) return false
       if (!seen.photo && !seen.video) return ['skip', 'no photo or video post on these screens (the VIDEO row checks a published video)']
+      return true
+    })
+
+    // SP-PRODUCT-007 media consistency (Dec 23 amendment): photo and video posts use one frame. On Home and a creator's
+    // profile, every feed media frame fills its card's media column, and photo and video frames share the same left
+    // edge, width and corner radius; a video is never stretched (object-fit contain inside the frame). Phones at 320,
+    // 360, 390 and 430 px, light and dark; desktop at its own width.
+    await journey('MW', vp, page, async (notes) => {
+      const measure = () =>
+        page.evaluate(() => {
+          const out = []
+          for (const a of document.querySelectorAll('article[data-testid="post"]')) {
+            const f = a.querySelector('[data-media-frame]')
+            if (!f) continue
+            const r = f.getBoundingClientRect()
+            if (r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3) continue
+            const col = (f.closest('[data-testid="post-video"]') ?? f).parentElement.getBoundingClientRect()
+            const v = f.querySelector('video')
+            const img = f.querySelector('img')
+            const shown = v ?? img
+            const sr = shown ? shown.getBoundingClientRect() : null
+            const dur = a.querySelector('[data-testid="post-video-duration"]')
+            out.push({
+              kind: f.getAttribute('data-media-frame'),
+              left: Math.round(r.left),
+              width: Math.round(r.width),
+              col: Math.round(col.width),
+              radius: getComputedStyle(f).borderTopLeftRadius,
+              fit: v ? getComputedStyle(v).objectFit : null,
+              imgFit: img ? getComputedStyle(img).objectFit : null,
+              // The visible media element's own box: it must be the frame's box (it fills the frame edge to edge).
+              mediaBox: sr ? [Math.round(sr.left - r.left), Math.round(sr.top - r.top), Math.round(sr.width - r.width), Math.round(sr.height - r.height)] : null,
+              durationShown: dur ? dur.getBoundingClientRect().height > 2 && getComputedStyle(dur).clip !== 'rect(0px, 0px, 0px, 0px)' && !/sr-only/.test(dur.className) : false,
+              ratio: Number(f.getAttribute('data-ratio') || 0),
+              overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+            })
+          }
+          return out
+        })
+      const widths = vp === 'mobile' ? [320, 360, 390, 430] : [null]
+      const problems = []
+      let photos = 0
+      let videos = 0
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        for (const w of widths) {
+          if (w) await page.setViewportSize({ width: w, height: 844 })
+          for (const [label, url] of [['Home', '/app'], ['Kofi', `/app/u/${KOFI.username}`]]) {
+            await page.goto(appUrl(url))
+            await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+            await sleep(1000)
+            const seen = []
+            for (let i = 0; i < 4; i++) {
+              seen.push(...(await measure()))
+              await page.mouse.wheel(0, 1400)
+              await sleep(500)
+            }
+            const where = `${label} ${w ?? 'desktop'}px ${scheme}`
+            photos += seen.filter((m) => m.kind === 'photo').length
+            videos += seen.filter((m) => m.kind === 'video').length
+            for (const m of seen) {
+              if (Math.abs(m.width - m.col) > 1) problems.push(`${where}: a ${m.kind} frame is ${m.width}px wide in a ${m.col}px column`)
+              // SP-PRODUCT-007 correction (Dec 23): feed videos fill the frame (cover), like photos; no coloured bands.
+              if (m.kind === 'video' && m.fit !== 'cover') problems.push(`${where}: a video is fitted with ${m.fit}, not cover`)
+              if (m.kind === 'photo' && m.imgFit && m.imgFit !== 'cover') problems.push(`${where}: a photo is fitted with ${m.imgFit}, not cover`)
+              if (m.mediaBox && m.mediaBox.some((d) => Math.abs(d) > 1)) problems.push(`${where}: the visible ${m.kind} does not fill its frame (offsets ${m.mediaBox.join(', ')})`)
+              if (m.durationShown) problems.push(`${where}: the "Video, m:ss" line is shown under the player`)
+              if (m.overflowX) problems.push(`${where}: the page scrolls sideways`)
+            }
+            const ph = seen.filter((m) => m.kind === 'photo')
+            const vi = seen.filter((m) => m.kind === 'video')
+            if (ph.length && vi.length) {
+              const p0 = ph[0]
+              for (const m of vi) {
+                if (Math.abs(m.width - p0.width) > 1 || Math.abs(m.left - p0.left) > 1)
+                  problems.push(`${where}: video frame ${m.left}+${m.width}px, photo frame ${p0.left}+${p0.width}px`)
+                if (m.radius !== p0.radius) problems.push(`${where}: video corners ${m.radius}, photo corners ${p0.radius}`)
+              }
+            }
+            if (w === 390 || !w) await step(page, vp, 'MW', `${label.toLowerCase()}-${scheme}`)
+          }
+        }
+      }
+      // The pixels themselves: a video frame's left and right edge columns are not one flat band of the frame's
+      // background colour (no navy, black or white padding). Then full screen shows the whole original (contain).
+      // A portrait video is photographed at 390 px (phones) or desktop, light and dark, for the before and after set.
+      let sampled = 0
+      const portraitSchemes = new Set()
+      let fullscreen = 'not tried'
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        if (vp === 'mobile') await page.setViewportSize({ width: 390, height: 844 })
+        for (const url of ['/app', `/app/u/${KOFI.username}`]) {
+          await page.goto(appUrl(url))
+          await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+          const frames = page.locator('[data-media-frame="video"]')
+          const n = Math.min(await frames.count(), 3)
+          for (let i = 0; i < n; i++) {
+            const f = frames.nth(i)
+            await f.scrollIntoViewIfNeeded().catch(() => {})
+            await sleep(1500)
+            const info = await f.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, ratio: Number(el.getAttribute('data-ratio') || 0), poster: !!el.querySelector('video[poster]') }))
+            const shot = await f.screenshot().catch(() => null)
+            if (!shot || !info.poster) continue
+            const png = decodePng(shot)
+            const bg = (info.bg.match(/\d+/g) || []).slice(0, 3).map(Number)
+            const near = (c) => bg.length === 3 && Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2]) <= 24
+            for (const x of [4, png.width - 5]) {
+              let flat = 0
+              let total = 0
+              for (let y = Math.round(png.height * 0.15); y < png.height * 0.6; y += 4) {
+                total++
+                if (near(png.px(x, y))) flat++
+              }
+              sampled++
+              if (total && flat / total > 0.9) problems.push(`${url} ${scheme}: video ${i + 1} has a flat ${info.bg} band at its ${x < 10 ? 'left' : 'right'} edge`)
+            }
+            if (info.ratio && info.ratio < 0.79 && !portraitSchemes.has(scheme)) {
+              await step(page, vp, 'MW', `portrait-video-${scheme}`)
+              portraitSchemes.add(scheme)
+            }
+            if (fullscreen === 'not tried') {
+              fullscreen = await f.locator('video').evaluate(async (v) => {
+                try {
+                  await v.requestFullscreen()
+                } catch {
+                  // No user activation in this context: read the rule the app ships instead.
+                  const rule = [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules] } catch { return [] } })
+                    .find((r) => r.selectorText && /:fullscreen/.test(r.selectorText) && r.style && r.style.objectFit === 'contain')
+                  return rule ? 'rule contain' : 'no rule'
+                }
+                const fit = getComputedStyle(v).objectFit
+                await document.exitFullscreen().catch(() => {})
+                return `full screen ${fit}`
+              }).catch((e) => `error ${String(e).slice(0, 80)}`)
+              if (!/contain$/.test(fullscreen)) problems.push(`full screen does not show the whole video (${fullscreen})`)
+            }
+          }
+        }
+      }
+      notes.push(`edge columns sampled ${sampled}; portrait video screens ${[...portraitSchemes].join(' and ') || 'none (no portrait video found)'}; ${fullscreen}`)
+      await page.emulateMedia({ colorScheme: null })
+      if (vp === 'mobile') await page.setViewportSize(VIEWPORTS.mobile.viewport)
+      notes.push(`photo frames ${photos}, video frames ${videos} measured across widths and themes; ${problems.length} problem(s)`, ...problems.slice(0, 6))
+      if (problems.length) return false
+      if (!photos && !videos) return ['skip', 'no photo or video post on Home or the profile']
       return true
     })
 

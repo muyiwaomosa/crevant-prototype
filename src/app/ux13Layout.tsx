@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { MessageSquareHeart, Plus } from 'lucide-react'
+import { MessageSquareHeart, Plus, SlidersHorizontal } from 'lucide-react'
 import { NavIcons } from './shell'
+import { useKeptScrollX } from './navigation'
 import type { MyQualification, Relationship } from './api'
 import { MemberAvatar } from './components'
 import { featureFor, useFeedbackAccess } from './feedback'
@@ -13,8 +14,8 @@ import { fmt, qualifyingScore, useConnection } from './connection'
 import { useFeaturesState } from './onboarding'
 import { useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
-import { ProgressRing } from './splitJourney'
 import { goalSentence, journeyBalance, journeyGoal, journeyLevels } from './splitJourneyModel'
+import { useCliqueLimit } from './cliqueLimit'
 
 /**
  * SP-UX-002 v1.3, stream S3 (04-TECHNICAL-IMPACT §7, decision 3; baseline
@@ -68,22 +69,30 @@ export function HeaderActions() {
   )
 }
 
-/** A Signature header control: 44px, white on cobalt, a white focus ring. */
+/** A Porcelain header control: 44px, midnight on the ivory header, a cobalt focus ring. */
 const signatureItem = ({ isActive }: { isActive: boolean }) =>
   clsx(
-    'grid size-11 place-items-center rounded-full text-on-header transition-colors duration-150 ease-out hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white [&_svg]:size-6 [&_svg]:stroke-2',
-    isActive && 'bg-white/15',
+    'grid size-11 place-items-center rounded-full text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-edge [&_svg]:size-6 [&_svg]:stroke-[1.75]',
+    isActive && 'bg-nav-active-bg',
   )
 
 /**
- * SP-PRODUCT-006A (design_v2, Signature): the header's right side is the Activity bell alone (with its unread count).
- * Conversations become a filter inside Activity, and Settings, Creator Insights and Help Shape Splitpost move to the
- * owner's Profile (its Creator Insights action and its menu).
+ * SP-PRODUCT-007 Porcelain refinement, header Option A (founder amendment, Dec 23, second review; supersedes the
+ * Search, Insights, bell order of section 2): after the badge and the Connection Points control, Activity (the bell, with
+ * its unread dot), Insights and Settings, left to right, each a 44px target. Search is not on Home's header: it stays in
+ * Discover. Insights opens the member's own Insights (/app/insights, the same page and checks as the Profile's Insights
+ * action); Settings opens /app/settings. Saved stays in the Profile.
  */
 export function SignatureHeaderEnd() {
   return (
-    <div className="flex items-center gap-0.5" data-testid="header-actions" data-design="signature">
+    <div className="flex items-center gap-0.5 max-[359.98px]:gap-0" data-testid="header-actions" data-design="signature">
       <ActivityBell className={signatureItem} />
+      <NavLink to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={signatureItem}>
+        <NavIcons.insights />
+      </NavLink>
+      <NavLink to="/app/settings" aria-label="Settings" title="Settings" data-testid="header-settings" data-tour="settings" className={signatureItem}>
+        <NavIcons.settings />
+      </NavLink>
     </div>
   )
 }
@@ -116,9 +125,9 @@ function useQualification(on: boolean, balance: number | null): MyQualification 
 }
 
 /**
- * SP-PRODUCT-006A (design_v2, Signature): the header's Connection Points control, one link to My Split: a mint ring,
- * the balance ("1,240 CP") and "+N today" under it. The balance, today's points and the ring's goal are exactly My
- * Split's (journeyBalance, journeyGoal and ProgressRing over the same reads), so Home and My Split never disagree:
+ * SP-PRODUCT-006A (design_v2), restyled for SP-PRODUCT-007 Porcelain: the header's Connection Points control, one link
+ * to My Split: the balance ("1,240 CP") and "+N today" over a thin horizontal bar to the milestone. The balance, today's points and the ring's goal are exactly My
+ * Split's (journeyBalance and journeyGoal over the same reads), so Home and My Split never disagree:
  * qualification at the server's threshold while it applies (with live_points on, app_my_qualification), else the next
  * membership level. With no goal from the server, or while points are paused, the ring has no fill (no invented
  * milestone). Nothing while the points are unknown or unavailable.
@@ -156,33 +165,61 @@ export function HeaderPoints() {
     <Link
       to="/app/split"
       aria-label={said}
-      className="flex min-h-11 min-w-0 shrink items-center gap-2 rounded-full py-1 pl-1 pr-2 text-on-header transition-colors duration-150 ease-out hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+      className="mr-auto flex min-h-11 min-w-0 shrink items-center rounded-full px-2 py-1 text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-accent-edge"
       data-testid="header-points"
       data-tour="score"
       data-goal={goal?.kind ?? 'pending'}
       data-paused={paused ? 'true' : undefined}
     >
-      <span className="grid shrink-0 text-accent-2" data-testid="header-points-ring" data-progress={progress ?? undefined}>
-        <ProgressRing pct={progress ?? 0} size={34} stroke={6} testId="header-ring" />
-      </span>
-      <span className="grid min-w-0 leading-tight">
-        <span className="whitespace-nowrap font-display text-body font-extrabold tabular-nums tracking-[-0.01em]" data-testid="header-points-balance" data-value={balance}>
-          {fmt(shown)} CP
-        </span>
-        {todayText && (
-          <span className={clsx('truncate text-caption font-medium opacity-90', !paused && 'tabular-nums')} aria-hidden="true" data-testid="header-points-today">
-            {paused ? 'Points paused' : todayText}
+      <span className="grid min-w-0 gap-1 leading-tight">
+        <span className="flex items-baseline gap-1.5">
+          <span className="whitespace-nowrap font-display text-body tabular-nums" data-testid="header-points-balance" data-value={balance}>
+            {fmt(shown)} CP
           </span>
-        )}
+          {todayText && (
+            <span className={clsx('truncate text-caption font-medium text-text-secondary', !paused && 'tabular-nums')} aria-hidden="true" data-testid="header-points-today">
+              {paused ? 'Points paused' : todayText}
+            </span>
+          )}
+        </span>
+        {/* SP-PRODUCT-007 Porcelain: a thin horizontal bar to the same real milestone the ring showed (no ring). No goal
+            from the server, or points paused: an empty track, never an invented milestone. */}
+        <span
+          className="block h-[3px] w-full min-w-16 overflow-hidden rounded-full bg-accent-2/45"
+          data-testid="header-points-bar"
+          data-pct={Math.round(progress ?? 0)}
+          data-progress={progress ?? undefined}
+          aria-hidden="true"
+        >
+          <span className="block h-full rounded-full bg-accent transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, progress ?? 0))}%` }} />
+        </span>
       </span>
     </Link>
   )
 }
 
+/**
+ * Discover's Creators opened for the Clique (its count and Manage Clique at the top). The strip's Add to Clique went
+ * there until the Fine Frame review replaced it with Manage Clique (/app/clique); the address still works.
+ */
+export const CLIQUE_ADD_PATH = '/app/discover?tab=creators&from=clique'
+
 /** "9+" above nine; the server caps counts at 10 (meaning more than 9). */
 const badge = (n: number) => (n > 9 ? '9+' : String(n))
 
-export type StripMember = Relationship & { unseenCount: number }
+export type StripMember = Relationship & { unseenCount: number; latestUnseenAt?: string | null }
+
+/**
+ * SP-PRODUCT-007B (Porcelain): when a strip member last posted, in epoch ms: the later of their latest post and their
+ * latest unseen post (so a post that arrived since the list was read still counts); -Infinity for no post.
+ */
+export function latestPostTime(m: Pick<StripMember, 'latestPostAt' | 'latestUnseenAt'>): number {
+  const t = (iso: string | null | undefined) => {
+    const v = iso ? Date.parse(iso) : NaN
+    return Number.isNaN(v) ? -Infinity : v
+  }
+  return Math.max(t(m.latestPostAt), t(m.latestUnseenAt))
+}
 
 /**
  * The compact Clique strip (AC-3.3-1, AC-3.3-2): Edit Clique first, then each
@@ -195,6 +232,7 @@ export type StripMember = Relationship & { unseenCount: number }
  * bold, in one horizontal scroll.
  */
 export function CliqueStrip({ clique, samples, signature = false }: { clique: StripMember[]; samples: ReadonlySet<string>; signature?: boolean }) {
+  if (signature) return <PortraitCliqueStrip clique={clique} samples={samples} />
   const cell = signature ? 'w-[68px] gap-1.5 text-meta font-bold' : 'w-[60px] gap-1 text-micro font-medium'
   return (
     <section
@@ -277,6 +315,79 @@ export function CliqueStrip({ clique, samples, signature = false }: { clique: St
             Your Clique is the few creators you never want to miss. Add them from any profile.
           </li>
         )}
+      </ul>
+    </section>
+  )
+}
+
+/** What a strip member is called to assistive technology: the full name, the sample label, and whether there is something new. */
+function stripMemberLabel(c: StripMember, samples: ReadonlySet<string>): string {
+  const count = c.unseenCount > 9 ? 'more than 9' : String(c.unseenCount)
+  return `${c.displayName}${samples.has(c.id) ? SAMPLE_LABEL_SUFFIX : ''}${c.unseenCount > 0 ? ` has ${count} new ${c.unseenCount === 1 ? 'post' : 'posts'}` : ' has nothing new'}`
+}
+
+/**
+ * SP-PRODUCT-007B (Porcelain, design_v2), Fine Frame (founder amendment, Dec 23, second review, Option A): the Clique as
+ * portraits, scrolled sideways. No heading. Each member is a rectangular portrait with softly rounded corners in a thin
+ * cobalt frame with a subtle ivory inset, filled by their picture (or their initials on a brand tint), a small dot while
+ * they have unseen posts, and their first name beneath it. The order is the caller's (newest post first, pagesClique
+ * stripMembers). Manage Clique (replacing Add to Clique) comes last, a tile of the same size and frame with a sliders
+ * icon: it opens the existing Clique management (/app/clique), where members are added, removed and replaced within the
+ * existing limit. The row keeps its scroll position per history entry (Back returns to it), every tile is a link
+ * reachable by keyboard, and each is named in full to assistive technology.
+ */
+function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; samples: ReadonlySet<string> }) {
+  const row = useKeptScrollX<HTMLUListElement>('clique-strip')
+  const limit = useCliqueLimit()
+  const full = !!limit && clique.length >= limit
+  // The tile: a 2px cobalt frame (the lifted cobalt in dark), a 2px ivory inset, then the picture with the inner radius.
+  const tile = 'flex w-[5.25rem] flex-col items-center gap-1.5 rounded-[14px] text-meta font-semibold leading-tight text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
+  const frame = 'relative block h-[6.75rem] w-full rounded-[14px] border-2 border-accent-edge bg-floating-edge p-[2px]'
+  return (
+    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-3 pt-3" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain" data-frame="fine">
+      <ul ref={row} className="no-scrollbar relative flex gap-3 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none]" data-testid="clique-strip">
+        {clique.map((c) => {
+          const fresh = c.unseenCount > 0
+          const latest = latestPostTime(c)
+          return (
+            <li key={c.id} className="shrink-0">
+              <Link
+                to={`/app/catch-up/${c.username}`}
+                data-unseen={fresh ? 'true' : 'false'}
+                data-latest={Number.isFinite(latest) ? new Date(latest).toISOString() : ''}
+                title={c.displayName}
+                className={tile}
+                data-testid="clique-portrait"
+              >
+                <span aria-hidden="true" className={frame} data-testid="clique-frame">
+                  <span className="relative block h-full w-full overflow-hidden rounded-[10px] bg-surface-tint">
+                    <MemberAvatar member={c} size={96} ring="none" className="absolute! inset-0 h-full! w-full! rounded-none!" />
+                  </span>
+                  {fresh && <span className="absolute -right-1 -top-1 size-3 rounded-full bg-accent-2 ring-2 ring-surface-card" data-testid="unseen-dot" />}
+                </span>
+                <span aria-hidden="true" className="max-w-full truncate">
+                  {c.displayName.split(/\s+/)[0]}
+                </span>
+                <span className="sr-only">{stripMemberLabel(c, samples)}</span>
+              </Link>
+            </li>
+          )
+        })}
+        {clique.length === 0 && (
+          <li className="max-w-[230px] shrink-0 self-center text-meta leading-[1.4] text-text-secondary" data-testid="clique-hint">
+            Your Clique is the few creators you never want to miss. Add them from any profile.
+          </li>
+        )}
+        <li className="shrink-0">
+          <Link to="/app/clique" className={tile} data-testid="clique-manage" data-full={full ? 'true' : 'false'}>
+            <span aria-hidden="true" className={clsx(frame, 'grid place-items-center text-accent-edge')} data-testid="clique-frame">
+              <span className="grid h-full w-full place-items-center rounded-[10px] bg-surface-card">
+                <SlidersHorizontal className="size-6" strokeWidth={2} data-testid="clique-manage-icon" />
+              </span>
+            </span>
+            <span className="text-center">Manage Clique</span>
+          </Link>
+        </li>
       </ul>
     </section>
   )

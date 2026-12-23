@@ -24,6 +24,7 @@ import { useFeatures, useFeaturesState } from './onboarding'
 import { SplitJourneyPage } from './splitJourney'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { useDesignV2On } from './designV2'
+import { ClassicSplitSnapshot } from './splitSnapshot'
 import { GuideEntry, SplitFirstUseTip } from './guideV2'
 
 /**
@@ -141,6 +142,8 @@ function ClassicSplitPage() {
         {/* SP-PRODUCT-005E (guide_v2): the guide's entry with the next step, and My Split explained once. Nothing while off. */}
         <SplitFirstUseTip />
         <GuideEntry />
+        {/* SP-PRODUCT-007G (Porcelain, design_v2): the snapshot at the top; the header shows the balance. */}
+        {v2 && ready && <ClassicSplitSnapshot historyRows={history.rows} historyHref="#history" />}
         {!ready ? (
           <HeroSkeleton />
         ) : (
@@ -244,6 +247,8 @@ function ClassicSplitPage() {
       {/* SP-PRODUCT-005E (guide_v2): as above. */}
       <SplitFirstUseTip />
       <GuideEntry />
+      {/* SP-PRODUCT-007G (Porcelain, design_v2): the snapshot at the top; the header shows the balance. */}
+      {v2 && ready && <ClassicSplitSnapshot historyRows={history.rows} historyHref="#activity" />}
       {!ready ? (
         <HeroSkeleton />
       ) : (

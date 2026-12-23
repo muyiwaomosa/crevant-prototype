@@ -44,7 +44,11 @@ name: Staging acceptance
 #            the run reports Champions as awaiting the founder's notice version. As the v1.3 test accounts and content
 #            (the same seed, run with -v purpose=sp005, after it has checked that the SP-PRODUCT-005 migrations are
 #            applied; no SP-PRODUCT-005 switch is required), always removed at its end with the others. The browser
-#            run itself writes nothing.
+#            run writes one thing of its own: a real video reaction, made through the app by the run's new members (a
+#            3 second test clip posted through the app's upload path, and a reaction recorded with Chromium's fake
+#            camera), only while every switch it needs is on, then played on Home at 320, 360, 390 and 430 px, light
+#            and dark (real playback, the floating window's lock, handle drag and scroll, the 58vh media cap, and no
+#            points from scrolling past); removed with the accounts.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
@@ -191,6 +195,25 @@ jobs:
           npm ci
           npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
           npx playwright install --with-deps chromium
+
+      # SP-PRODUCT-007 (visual first): J7 makes a two second H.264 test video at run time when photos are not open to
+      # members (nothing is committed). The same bounded install as CI's.
+      - name: Install ffmpeg (J7's run-time test video)
+        if: inputs.suite == 'ux13'
+        timeout-minutes: 13
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            for attempt in 1 2 3; do
+              if sudo timeout 240 sh -c 'apt-get update -qq -o Acquire::http::Timeout=30 -o Acquire::Retries=2 && apt-get install -y -qq --no-install-recommends -o Acquire::http::Timeout=30 -o Acquire::Retries=2 ffmpeg'; then
+                break
+              fi
+              echo "ffmpeg install attempt $attempt did not finish; trying again"
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 10
+            done
+          fi
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
 
       - name: Make this run's test account password (masked, never printed)
         if: inputs.suite != 'sql'

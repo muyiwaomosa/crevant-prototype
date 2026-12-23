@@ -1,7 +1,19 @@
 // Video preparation and the resumable upload (IP-5): the parts that run without a real browser encoder.
 import { describe, expect, it } from 'vitest'
 import { AppApiError, tusUpload } from './api'
-import { canPassThrough, isFragmentedMp4, prepareAndUpload, targetSize, type VideoCheck } from './videoPrep'
+import {
+  canPassThrough,
+  isFragmentedMp4,
+  MAX_SECONDS,
+  ORIGINAL_MAX_SECONDS_CEILING,
+  originalMaxSeconds,
+  prepareAndUpload,
+  REACTION_MAX_SECONDS,
+  targetSize,
+  withinLimit,
+  type VideoCheck,
+} from './videoPrep'
+import { MAX_TOTAL_CLIP_MS } from './takeSequence'
 
 const check = (c: Partial<VideoCheck> = {}): VideoCheck => ({
   container: 'mp4',
@@ -176,6 +188,49 @@ describe('the whole pipeline', () => {
     expect(r).toMatchObject({ uploadId: 'v1', poster: true })
     expect(r.ms.convert).toBe(0)
   })
+  it('SP-PRODUCT-007: a poster that fails once is tried again near the start, from the original file when converted', async () => {
+    const calls: string[] = []
+    let sends = 0
+    const api = {
+      beginVideoUpload: async () => ({ uploadId: 'v2', bucket: 'post-videos', path: 'u/v2.mp4', token: 't', chunkBytes: 6 }),
+      uploadVideoFile: async () => void calls.push('upload'),
+      verifyVideo: async () => ({ width: 1280, height: 720, durationMs: 60000, bytes: 3 }),
+      uploadVideoPoster: async () => {
+        sends += 1
+        calls.push(`poster ${sends}`)
+      },
+    }
+    const original = new Blob(['original'])
+    const converted = new Blob(['converted'])
+    const tries: Array<[Blob, number | undefined]> = []
+    const r = await prepareAndUpload(api as never, original, 'post', { stage: () => {}, progress: () => {} }, undefined, {
+      check: async () => check({ bytes: 8 }),
+      convert: async (_f, c) => ({ file: converted, check: c, converted: true, output: { width: 1280, height: 720, bytes: 9 }, dropped: [] }),
+      poster: async (f, at) => (tries.push([f, at]), tries.length === 1 ? null : new Blob(['jpeg'], { type: 'image/jpeg' })),
+    })
+    expect(tries).toEqual([[converted, undefined], [original, 0.1]])
+    expect(calls).toEqual(['upload', 'poster 1'])
+    expect(r.poster).toBe(true)
+  })
+  it('SP-PRODUCT-007: a refused poster upload is sent once more, never more; the post still publishes without one', async () => {
+    let sends = 0
+    const api = {
+      beginVideoUpload: async () => ({ uploadId: 'v3', bucket: 'post-videos', path: 'u/v3.mp4', token: 't', chunkBytes: 6 }),
+      uploadVideoFile: async () => {},
+      verifyVideo: async () => ({ width: 1280, height: 720, durationMs: 60000, bytes: 3 }),
+      uploadVideoPoster: async () => {
+        sends += 1
+        throw new AppApiError('storage_unavailable')
+      },
+    }
+    const r = await prepareAndUpload(api as never, new Blob(['abc']), 'post', { stage: () => {}, progress: () => {} }, undefined, {
+      check: async () => check({ bytes: 3 }),
+      convert: async (file, c) => ({ file, check: c, converted: false, output: { width: 1280, height: 720, bytes: 3 }, dropped: [] }),
+      poster: async () => new Blob(['jpeg'], { type: 'image/jpeg' }),
+    })
+    expect(sends).toBe(2)
+    expect(r.poster).toBe(false)
+  })
   it('a refusal at the check stops before anything is uploaded', async () => {
     const calls: string[] = []
     const api = { beginVideoUpload: async () => void calls.push('begin') }
@@ -191,5 +246,48 @@ describe('the whole pipeline', () => {
       }),
     ).rejects.toMatchObject({ code: 'video_too_long' })
     expect(calls).toEqual([])
+  })
+})
+
+// SP-PRODUCT-007 Extended video support: originals follow the server's limit up to 15 minutes; reactions stay at 5.
+describe('video duration limits', () => {
+  it('keeps the existing limit until the server reports a longer one', () => {
+    expect(MAX_SECONDS).toBe(300)
+    expect(originalMaxSeconds(undefined)).toBe(300)
+    expect(originalMaxSeconds(null)).toBe(300)
+    expect(originalMaxSeconds(Number.NaN)).toBe(300)
+    expect(originalMaxSeconds(300)).toBe(300)
+    // Never below the existing limit, never above 15 minutes, whatever the answer says.
+    expect(originalMaxSeconds(120)).toBe(300)
+    expect(originalMaxSeconds(3600)).toBe(ORIGINAL_MAX_SECONDS_CEILING)
+    expect(ORIGINAL_MAX_SECONDS_CEILING).toBe(900)
+  })
+
+  it('accepts 14:59 and 15:00 and refuses 15:01 once the server allows 15 minutes', () => {
+    const max = originalMaxSeconds(900)
+    expect(max).toBe(900)
+    expect(withinLimit(899, max)).toBe(true)
+    expect(withinLimit(900, max)).toBe(true)
+    expect(withinLimit(901, max)).toBe(false)
+  })
+
+  it('refuses anything over 5 minutes while the server still says 300 seconds', () => {
+    const max = originalMaxSeconds(300)
+    expect(withinLimit(299, max)).toBe(true)
+    expect(withinLimit(300, max)).toBe(true)
+    expect(withinLimit(301, max)).toBe(false)
+    expect(withinLimit(899, max)).toBe(false)
+  })
+
+  it('leaves reaction limits as they are, whatever the original limit becomes', () => {
+    expect(REACTION_MAX_SECONDS).toBe(300)
+    expect(MAX_TOTAL_CLIP_MS).toBe(300_000)
+    expect(withinLimit(301, REACTION_MAX_SECONDS)).toBe(false)
+  })
+
+  it('refuses unreadable lengths', () => {
+    expect(withinLimit(0, 900)).toBe(false)
+    expect(withinLimit(Number.NaN, 900)).toBe(false)
+    expect(withinLimit(-1, 900)).toBe(false)
   })
 })

@@ -172,6 +172,33 @@ begin
   return p_id;
 end $$;
 
+-- A post by an acceptance member, published through the member's own app_create_post. SP-PRODUCT-007 (visual first):
+-- while visual_first is on, that refuses a post without a photo or video (media_required), and an acceptance account
+-- has no real picture to upload, so the same post is then stored as the member's photo post: an upload record and its
+-- link written here (owner only, test data like the account, removed with it), with no file in Storage (the app shows
+-- its usual missing-picture state). Any other refusal stops the caller. Returns the post's id.
+create function pg_temp.sa_post(p_member uuid, p_body text) returns uuid language plpgsql as $$
+declare
+  r jsonb;
+  v_upload uuid := gen_random_uuid();
+  v_id uuid;
+begin
+  r := pg_temp.sa_try(p_member, pg_catalog.format('select public.app_create_post(%L, gen_random_uuid())', p_body));
+  if pg_catalog.jsonb_typeof(r) = 'string' then
+    return (r #>> '{}')::uuid;
+  end if;
+  if r ->> 'error' is distinct from 'media_required' or not ops.feature_on('visual_first') then
+    raise exception 'the acceptance post was not published: %', coalesce(r ->> 'error', r::text);
+  end if;
+  insert into social.media_uploads (id, user_id, kind, full_path, feed_path, status, width, height, full_bytes, feed_bytes, stored_at, finished_at)
+  values (v_upload, p_member, 'photo', p_member::text || '/' || v_upload::text || '.jpg', p_member::text || '/' || v_upload::text || '-feed.jpg',
+          'published', 1200, 1200, 1000, 500, pg_catalog.now(), pg_catalog.now());
+  insert into social.posts (author_id, body, client_request_id, media_kind) values (p_member, p_body, gen_random_uuid(), 'photo')
+  returning id into v_id;
+  insert into social.post_media (post_id, upload_id, kind) values (v_id, v_upload, 'photo');
+  return v_id;
+end $$;
+
 -- An acceptance account's id, fixed within one run (p_salt) and new for each run: closed ledger rows are kept after
 -- an account deletion on purpose, so ids are never reused.
 create function pg_temp.sa_id(p_salt text, p_what text) returns uuid language sql immutable as $$

@@ -24,7 +24,11 @@
  * 360 px; no console error from the app's own origin (and no uncaught page error); while live_points is off, no text
  * claiming a 50/50 split or reaction or creator-side earning (the 50/50 Split indicator, the points note, the live
  * guide). Gated on the recorded switches, never asserted while the founder has not turned them on: while
- * activity_feed (with activity_centre) is on, Activity's filter offers one labelled exactly "Comments and replies".
+ * activity_feed (with activity_centre) is on, Activity's filter offers exactly "All", and "Conversations" too while
+ * conversations is on (SP-PRODUCT-007H: the kind filters Mentions, Reactions, Comments and replies and Follows are retired).
+ * SP-PRODUCT-007G: with design_v2 on, My Split leads with the snapshot (split-snapshot): no balance repeated under the
+ * header's, a bar only toward a numeric milestone the header agrees with, an "N more qualified views" action only when
+ * its figures multiply out, and today's breakdown rows that are Clique members' entries (each confirmed figure an integer).
  *
  * The packages merged after this suite was first written, each asserted in both states:
  *   - My Split revised (my-split-qualification, my-split-connections; live_points with split_journey). On: the journey
@@ -52,20 +56,47 @@
  * ends above the bottom navigation, and before playback its floating window is locked (no move handle) and inside the
  * video. My Split: the Earn more points section (my-split-earn; split_journey), and the Staging-only "Preview with
  * sample data" for each of the three examples (my-split-preview-new, -progressing, -established; split_journey; shown
- * only while the revised engine is not in force, its banner always on screen). Populated My Split states and a video
- * reaction's playback and handle drag cannot be reproduced by the run's accounts (the seed writes no video): they are
- * proven by the vitest fixtures and the local fixture recording, never by a hosted recording (this run records
- * screenshots only).
+ * only while the revised engine is not in force, its banner always on screen). Populated My Split states cannot be
+ * reproduced by the run's accounts: they are proven by the vitest fixtures and the local fixture recording, never by a
+ * hosted recording (this run records screenshots only).
+ *
+ * SP-PRODUCT-005 real video picture in picture (before the release approval request): before the screens, the run makes
+ * one real video reaction through the app as its own seeded members (no new account, no further secret): Acceptance Nia
+ * Desktop publishes the committed 3 second H.264 test clip (e2e/fixtures/video/h264-720p-3s.mp4) through the app's own
+ * upload path (the post-media function's begin and server check, Storage's resumable upload with the signed token,
+ * app_create_post), with the member's own session as the app sends it, to the staging project's API host only; and
+ * Acceptance Nia Mobile records a reaction to it in the app's own recorder (Chromium's fake camera and microphone: a
+ * generated test picture, nothing real), about 12 seconds while the original is paused at 0:01, and shares it. Every
+ * text says it is test data, and it is removed with the accounts (their posts, uploads and files, queued for deletion
+ * by the database). Each established member follows Nia Mobile (the seed, sp005 only), so the reaction reaches Home.
+ * Each step of making it is named (videoStep): a failure names the step and what it waited for, and logs the page as
+ * text (the reaction screen's parts, the recorder's phase and buttons, headings, alerts, the visible text), since the
+ * run's artifact may not be reachable. Before opening the original, the run waits on the server's own readiness
+ * answers as the reactor (app_post_reactions take_allowed, and a playback link from post-media video-links).
+ * Made only while every switch it needs is on as the app reads it (VIDEO_NEEDS; never changed here): otherwise its row
+ * and the reaction-pip rows are SKIP with the reason, as before; a failure to make it while they are on fails the run.
+ * Then, on the reaction-pip screen at 320, 360, 390 and 430 px, light and dark, on that reaction only (reaction_identity
+ * on): the media frame keeps to its cap (58% of the viewport height, less on a short phone, never under 180 px); before
+ * playback the floating window is locked; Play plays it for real (the reaction's own video in the window advances its
+ * currentTime); while playing the window is unlocked with a 44 px move handle, and a drag on the handle moves it to
+ * another corner, inside the video, while playback carries on; a scroll that starts on the window itself (clear of its
+ * handle; a mouse wheel there, as headless Chromium's synthesized touch scrolls no page at all) scrolls the feed, leaves
+ * the window where it is (no drag, no swap) and playback carries on, and a touch there may pan the feed vertically
+ * (touch-action on the window and its ancestors, as a phone reads it); scrolling past it earns nothing ("Simply
+ * scrolling past a video must never automatically generate Connection Points": no viewing session, no "played" view,
+ * and the member's points, app_my_points and app_connection_progress, unchanged); after a pause it is locked again. At
+ * the end both creators' points are read again: unchanged since the reaction was made. Extra screenshots of those
+ * states: pip-real/pip-real-<width>-<theme>-<ready|playing|scrolled|paused>.png (not in the plan's count).
  *
  * Not covered by this run, reported as SKIP rows with the reason, not failures: a reaction's video picture in picture
- * (the seed writes no video; it is captured if Home shows a video reaction), the reaction card while the seed
+ * while a switch it needs is off (the run then makes no video reaction), the reaction card while the seed
  * could make no reaction (reactions off), a reaction card's original-state label (the seed deletes no original), the
  * founder dashboard (founder_intelligence: the founder's own Insights, which the run's member accounts cannot reach)
  * and @mentions in sequenced reactions (sequenced_mentions: the seed writes no sequenced reaction and the run publishes
  * nothing). Those are on the founder's own checklist.
  *
- * Optional: RESULTS_DIR (default e2e-hosted-results: screens/ one screenshot per screen, width and theme,
- * results.json and results.md, nothing else), SP005_TIMEOUT_MS (default 20000, each wait), SP005_CHAMPIONS_NOTICE
+ * Optional: RESULTS_DIR (default e2e-hosted-results: screens/ one screenshot per screen, width and theme, pip-real/
+ * the playback states above, results.json and results.md, nothing else), SP005_TIMEOUT_MS (default 20000, each wait), SP005_CHAMPIONS_NOTICE
  * (awaiting, recorded or not-applied, as the readiness check read ops.champions_privacy_versions; set by the workflow).
  *
  * The Vercel protection bypass secret is project-wide, so it goes to the approved staging host only, exactly as in
@@ -77,10 +108,13 @@
  *   - no context-wide headers, no bypass cookie, no service workers (every request passes the route);
  *   - a main-frame navigation to any other host fails the run;
  *   - nothing is recorded but screenshots: no HAR file and no video, and no request headers, bodies or console output
- *     are printed or saved (console errors are counted by screen, never kept; the switch answer is reduced to on or off).
+ *     are printed or saved (console errors are counted by screen, never kept; the switch answer is reduced to on or off);
+ *   - the member's own session, as the app sends it to the staging project, is kept in memory for that browser context
+ *     only and sent to SUPABASE_HOST only (the same calls the app makes), never printed or saved.
  *
- * Changes on staging: none of its own. It only signs in as the run's accounts and looks: it publishes, follows, likes
- * and comments nothing; choosing Activity's filter or a tab happens in the page. What the app itself records when a
+ * Changes on staging: only the one video reaction above (its original video post and the reaction), made as the run's
+ * own new members through the app and removed with them. Otherwise it signs in as the run's accounts and looks: it
+ * follows, likes and comments nothing; playing the reaction, choosing Activity's filter or a tab happens in the page. What the app itself records when a
  * member looks (views, Activity seen, a tour or tip closed) is on the run's accounts and removed with them. The funnel
  * recording call is answered locally, so no funnel row is written.
  *
@@ -110,6 +144,8 @@ const SP005_SWITCHES = ['reaction_identity', 'profile_reactions', 'activity_feed
   'champions_periods', 'live_points', 'reaction_permanence', 'founder_intelligence', 'sequenced_mentions']
 // Read too, to explain what is shown (never required): dark mode needs design_v2; the Activity feed needs activity_centre.
 const CONTEXT_SWITCHES = ['design_v2', 'activity_centre', 'reactions', 'conversations']
+// Read too, never required or changed: what a recorded video reaction needs (the run makes one only while all are on).
+const VIDEO_SWITCHES = ['take_v2', 'take_capture', 'take_sequencing', 'live_camera', 'video_posts', 'video_playback']
 // Each screen, the switch whose state names its screenshot (before off, after on), and what it shows.
 const SCREENS = {
   home: { switch: 'reaction_identity', shows: 'Home feed, a reaction post near the top' },
@@ -119,7 +155,7 @@ const SCREENS = {
   profile: { switch: 'profile_reactions', shows: 'a creator\'s profile: header, stats and tabs' },
   'profile-grid': { switch: 'profile_reactions', shows: 'the profile grid' },
   activity: { switch: 'activity_feed', shows: 'Activity: the filter (after) or the tabs (before)' },
-  'activity-conversation': { switch: 'activity_feed', shows: 'Activity: a conversation row (Comments and replies, after; Conversations, before)' },
+  'activity-conversation': { switch: 'activity_feed', shows: 'Activity: a conversation row (the Conversations view where conversations is on, else All, after; the Conversations tab, before)' },
   'my-split': { switch: 'split_journey', shows: 'My Split' },
   'my-split-qualification': { switch: 'live_points', also: ['split_journey'], shows: 'My Split revised: qualification progress (app_my_qualification)' },
   'my-split-connections': { switch: 'live_points', also: ['split_journey'], shows: 'My Split revised: Your connections, relationships and multipliers (app_my_connections)' },
@@ -202,6 +238,26 @@ const ACCOUNT = { 360: 'acceptance-ux13-established-mobile@staging-acceptance.in
 ACCOUNT[320] = ACCOUNT[360]
 ACCOUNT[430] = ACCOUNT[390]
 const REACTOR = { name: 'Acceptance Maya', username: 'acceptance_ux13_maya' }
+// SP-PRODUCT-005 real video picture in picture: the run's two new members (seeded, signing in with the run's password;
+// no new account) make one video reaction through the app before the screens are taken. Nia Desktop publishes the
+// committed 3 second H.264 test clip through the app's own upload path (the post-media function's begin and check,
+// Storage's resumable upload, app_create_post), and Nia Mobile records a reaction to it with Chromium's fake camera in
+// the app's own recorder and shares it. Each established member follows Nia Mobile (the seed, sp005 only), so the
+// reaction reaches Home as Maya's does. Every text says it is test data; all of it is removed with the accounts.
+const VIDEO_CREATOR = { email: 'acceptance-ux13-new-desktop@staging-acceptance.invalid', name: 'Acceptance Nia Desktop' }
+const VIDEO_REACTOR = { email: 'acceptance-ux13-new-mobile@staging-acceptance.invalid', name: 'Acceptance Nia Mobile', username: 'acceptance_ux13_nia_mobile' }
+const VIDEO_FIXTURE = path.join(__dirname, '..', 'fixtures', 'video', 'h264-720p-3s.mp4')
+const VIDEO_FIXTURE_MS = 3000
+const TEST_DATA = '(Staging acceptance test data, removed after each run.)'
+// What a recorded video reaction in the immersive presentation needs, as the app reads it.
+const VIDEO_NEEDS = ['reactions', 'reaction_identity', ...VIDEO_SWITCHES]
+// How long the reaction records while the original is paused (one 'pause' piece, played in the floating window).
+const RECORD_MS = 12000
+// The staging project's API host: the only host the member's own session is ever sent to by this script.
+const SUPABASE_HOST = 'kpudeppgokpjhvaqrprn.supabase.co'
+// The extra screenshots of the playback checks (not in the plan's count): pip-real-<width>-<theme>-<state>.png.
+const PIP_DIR = path.join(OUT, 'pip-real')
+fs.mkdirSync(PIP_DIR, { recursive: true })
 // The app's own theme choice (src/app/theme.ts): kept on the device; dark applies only while design_v2 is on.
 const THEME_KEY = 'splitpost.theme'
 // Requests that could change a switch: refused locally whatever the account (a member cannot anyway).
@@ -223,8 +279,11 @@ function record(row, viewport, outcome, detail) {
 
 // ---------------------------------------------------------------------------
 // The bypass, to the approved host only.
-async function guardedContext(browser, w, theme) {
-  const ctx = await browser.newContext({ ...ALL_WIDTHS[w], colorScheme: theme, serviceWorkers: 'block', locale: 'en-CA' })
+// The signed-in member's own session as the app sends it to the staging project (kept in memory for that context only,
+// never printed or saved), so the run can make the same calls the app makes as that member.
+const memberAuth = new WeakMap()
+async function guardedContext(browser, w, theme, extra = {}) {
+  const ctx = await browser.newContext({ ...ALL_WIDTHS[w], colorScheme: theme, serviceWorkers: 'block', locale: 'en-CA', ...extra })
   // The member's own theme choice, as Settings, Appearance keeps it on the device (only colours change).
   await ctx.addInitScript(([k, v]) => {
     try {
@@ -237,6 +296,10 @@ async function guardedContext(browser, w, theme) {
     if (SWITCH_WRITE.test(url.pathname)) {
       switchWrites.push(url.pathname)
       return route.abort()
+    }
+    if (url.protocol === 'https:' && url.host === SUPABASE_HOST) {
+      const h = request.headers()
+      if (h.authorization && h.apikey && h.authorization !== `Bearer ${h.apikey}`) memberAuth.set(ctx, { apikey: h.apikey, authorization: h.authorization })
     }
     // The funnel recording call is answered here, so the run writes no funnel row.
     if (url.pathname.endsWith('/rest/v1/rpc/app_record_funnel_event')) {
@@ -305,7 +368,8 @@ async function readSwitches(page) {
   await page.goto(appUrl('/app'))
   const f = await features
   if (!f || typeof f !== 'object') return null
-  return Object.fromEntries([...SP005_SWITCHES, ...CONTEXT_SWITCHES].map((k) => [k, f[k] === true]))
+  // video_playback reads as on when the answer leaves it out, as the app reads it (src/app/api.ts).
+  return Object.fromEntries([...SP005_SWITCHES, ...CONTEXT_SWITCHES, ...VIDEO_SWITCHES].map((k) => [k, k === 'video_playback' ? f[k] !== false : f[k] === true]))
 }
 // One answer the app itself reads while a page loads, reduced at once by `reduce` (the answer itself is never kept).
 // Set up before the navigation; 'no answer' when the app did not ask within the wait.
@@ -353,6 +417,506 @@ async function toTop(loc) {
     window.scrollBy(0, -72)
   })
   await sleep(400)
+}
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-005 real video picture in picture: one video reaction made through the app, then played on Home.
+
+// A call the app itself makes as the signed-in member, with that member's own session, to the staging project only.
+// Answers are reduced by the caller; nothing of a request or an answer is printed but its status and an error code.
+async function memberCall(ctx, p, body) {
+  const auth = memberAuth.get(ctx)
+  if (!auth) throw new Error('the app made no signed-in request to the staging project, so the member\'s session could not be used')
+  const r = await ctx.request.post(`https://${SUPABASE_HOST}${p}`, {
+    headers: { apikey: auth.apikey, authorization: auth.authorization, 'content-type': 'application/json' },
+    data: body === undefined ? {} : body, maxRedirects: 0, timeout: TIMEOUT * 3, failOnStatusCode: false,
+  })
+  const text = await r.text().catch(() => '')
+  let json = null
+  try {
+    json = text ? JSON.parse(text) : null
+  } catch {}
+  const code = json && typeof json === 'object' && !Array.isArray(json) ? String(json.code ?? json.error ?? json.message ?? '').slice(0, 60) : ''
+  return { status: r.status(), ok: r.ok(), json, code: code.replace(/[^A-Za-z0-9_ .:-]/g, '') }
+}
+// The member's own points as the app reads them (app_my_points and app_connection_progress), reduced to the totals.
+async function readPoints(ctx) {
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+  const row = (j) => (Array.isArray(j) ? j[0] : j && typeof j === 'object' ? j : null)
+  const a = await memberCall(ctx, '/rest/v1/rpc/app_my_points', {}).catch(() => null)
+  const c = await memberCall(ctx, '/rest/v1/rpc/app_connection_progress', {}).catch(() => null)
+  if (!a?.ok || !c?.ok) return null
+  const p = row(a.json) || {}
+  const q = row(c.json) || {}
+  return { recognized: n(p.recognized), pending: n(p.redeemable_pending), approved: n(p.redeemable_approved), settled: n(p.settled),
+    cpScore: n(q.score), cpToday: n(q.today), cpMonth: n(q.this_month), cpUnsettled: n(q.unsettled), cpSettled: n(q.settled) }
+}
+const POINT_KEYS = ['recognized', 'pending', 'approved', 'settled', 'cpScore', 'cpToday', 'cpMonth', 'cpUnsettled', 'cpSettled']
+const pointsText = (p) => (p ? POINT_KEYS.map((k) => `${k} ${p[k]}`).join(', ') : 'not read')
+const pointsDelta = (a, b) => (a && b ? POINT_KEYS.filter((k) => a[k] !== b[k]).map((k) => `${k} ${a[k]} to ${b[k]}`) : null)
+
+// What the run made, for the screens and the closing rows: state 'created', 'not-possible' (a needed switch is off, as
+// the app reads it) or 'failed'.
+const videoReaction = { state: 'not-tried', reason: '', originalId: null, creatorPoints: null, reactorPoints: null }
+
+// Nia Desktop's video post, through the app's own upload path as that member.
+async function publishOriginalVideo(ctx) {
+  const bytes = fs.readFileSync(VIDEO_FIXTURE)
+  const status = await memberCall(ctx, '/rest/v1/rpc/app_video_status', {})
+  const st = Array.isArray(status.json) ? status.json[0] : status.json
+  if (!status.ok || !st || st.enabled !== true) {
+    return { notPossible: `video posts are not open on Staging (app_video_status ${status.ok ? `enabled ${st?.enabled}` : `error ${status.status} ${status.code}`}: video_posts off or no video storage cap set)` }
+  }
+  const begin = await memberCall(ctx, '/functions/v1/post-media/video-begin', { bytes: bytes.length, durationMs: VIDEO_FIXTURE_MS, purpose: 'post' })
+  const t = begin.json || {}
+  if (!begin.ok || typeof t.uploadId !== 'string' || typeof t.token !== 'string' || typeof t.path !== 'string' || t.bucket !== 'post-videos') {
+    throw new Error(`the upload could not begin (post-media video-begin ${begin.status} ${begin.code})`)
+  }
+  // Storage's resumable upload with the signed token, exactly as the app sends it (src/app/api.ts tusUpload).
+  const endpoint = `https://${SUPABASE_HOST}/storage/v1/upload/resumable/sign`
+  const md = (o) => Object.entries(o).map(([k, v]) => `${k} ${Buffer.from(v).toString('base64')}`).join(',')
+  const create = await ctx.request.post(endpoint, {
+    headers: { 'x-signature': t.token, 'tus-resumable': '1.0.0', 'upload-length': String(bytes.length),
+      'upload-metadata': md({ bucketName: t.bucket, objectName: t.path, contentType: 'video/mp4', cacheControl: '3600' }) },
+    maxRedirects: 0, timeout: TIMEOUT * 3, failOnStatusCode: false,
+  })
+  const loc = create.headers().location
+  if (create.status() !== 201 || !loc) throw new Error(`the upload could not be created (Storage ${create.status()})`)
+  const at = new URL(loc, endpoint)
+  if (at.origin !== new URL(endpoint).origin) throw new Error('Storage answered with an upload address on another host; nothing was sent there')
+  const patch = await ctx.request.patch(at.toString(), {
+    headers: { 'x-signature': t.token, 'tus-resumable': '1.0.0', 'upload-offset': '0', 'content-type': 'application/offset+octet-stream' },
+    data: bytes, maxRedirects: 0, timeout: TIMEOUT * 6, failOnStatusCode: false,
+  })
+  if (![200, 204].includes(patch.status())) throw new Error(`the upload did not complete (Storage ${patch.status()})`)
+  const verify = await memberCall(ctx, '/functions/v1/post-media/video-verify', { uploadId: t.uploadId })
+  if (!verify.ok || verify.json?.stored !== true) throw new Error(`the server did not accept the clip (post-media video-verify ${verify.status} ${verify.code})`)
+  const post = await memberCall(ctx, '/rest/v1/rpc/app_create_post', {
+    p_body: `Nia: a three second test clip for the reaction picture in picture ${TEST_DATA}`,
+    p_request_id: require('node:crypto').randomUUID(), p_media: t.uploadId, p_media_description: null,
+  })
+  const id = typeof post.json === 'string' ? post.json : post.json?.id
+  if (!post.ok || typeof id !== 'string') throw new Error(`the video post was not published (app_create_post ${post.status} ${post.code})`)
+  return { id, verified: `${verify.json.width}x${verify.json.height}, ${Math.round(Number(verify.json.durationMs) / 100) / 10} s` }
+}
+
+// The page as text, for a step that failed (the run's artifact may not be reachable): where it is, which of the
+// recorder flow's parts are on it (and whether each shows), the visible headings, alerts, the recorder's buttons and
+// the start of the visible text. Test accounts and test data only.
+async function pageState(page) {
+  return page.evaluate(() => {
+    const vis = (el) => !!el && el.getClientRects().length > 0
+    const ids = ['post', 'react-icon', 'add-take', 'take-unavailable', 'reaction-flow', 'reaction-modes', 'reaction-recorder', 'camera-help',
+      'reaction-pip-video', 'reaction-record', 'reaction-done', 'reaction-preview', 'reaction-share', 'reaction-share-without', 'error-note', 'tour-overlay']
+    const present = ids.map((id) => {
+      const els = [...document.querySelectorAll(`[data-testid="${id}"]`)]
+      return els.length ? `${id} x${els.length}${els.some(vis) ? '' : ' (not shown)'}` : null
+    }).filter(Boolean)
+    const rec = document.querySelector('[data-testid="reaction-recorder"]')
+    const flow = document.querySelector('[data-testid="reaction-flow"]')
+    const flat = (t) => String(t || '').replace(/\s+/g, ' ').trim()
+    const heads = [...document.querySelectorAll('h1, h2, h3')].filter(vis).map((h) => flat(h.textContent)).filter(Boolean).slice(0, 8)
+    const alerts = [...document.querySelectorAll('[role="alert"], [role="status"]')].filter(vis).map((a) => flat(a.textContent)).filter(Boolean).slice(0, 5)
+    const buttons = [...(rec || document).querySelectorAll('button')].filter(vis).map((b) => flat(b.getAttribute('aria-label') || b.textContent)).filter(Boolean).slice(0, 14)
+    const root = document.querySelector('[role="dialog"]') || document.querySelector('main') || document.body
+    return `url ${location.pathname}${location.search}; parts: ${present.join(', ') || 'none'}; reaction screen ${flow ? flow.getAttribute('data-how') : 'none'}, recorder phase ${rec ? rec.getAttribute('data-phase') : 'none'}; headings: ${heads.join(' | ') || 'none'}; alerts: ${alerts.join(' | ') || 'none'}; buttons${rec ? ' in the recorder' : ''}: ${buttons.join(' | ') || 'none'}; text: ${flat(root.innerText).slice(0, 700)}`
+  }).catch((e) => `the page could not be read (${String(e && e.message ? e.message : e).split('\n')[0]})`)
+}
+// One named step of making the video reaction: on failure the error names the step and what it waited for, and the
+// page as text goes to the log in full (and, shortened, into the row).
+async function videoStep(page, name, waitingFor, fn) {
+  try {
+    return await fn()
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e).split('\n')[0]
+    const st = page ? await pageState(page) : 'no page'
+    console.log(`VIDEO REACTION STEP FAILED: ${name}\n  waiting for: ${waitingFor}\n  error: ${msg}\n  page: ${st}`)
+    throw new Error(`step "${name}" failed waiting for ${waitingFor}: ${msg}; page: ${st.slice(0, 220)}`)
+  }
+}
+// Polls a real readiness answer until it holds or the wait ends (never a fixed pause).
+async function untilReady(fn, ms) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    const r = await fn()
+    if (r.ok) return r
+    await sleep(500)
+  }
+  return fn()
+}
+
+// Nia Mobile records a reaction to it in the app's own recorder (Chromium's fake camera) and shares it.
+async function makeRecordedReaction(page, ctx, originalId) {
+  // Ready as the server says, for the reactor: the post is live and visible, a take is allowed on it, and its video has
+  // a playback link (the recorder plays the original).
+  await videoStep(null, 'the original is ready for a reaction', `app_post_reactions take_allowed and post-media video-links for post ${originalId}`, async () => {
+    const r = await untilReady(async () => {
+      const a = await memberCall(ctx, '/rest/v1/rpc/app_post_reactions', { p_posts: [originalId] })
+      const entry = a.json && typeof a.json === 'object' && !Array.isArray(a.json) ? a.json[originalId] : undefined
+      const l = await memberCall(ctx, '/functions/v1/post-media/video-links', { ids: [originalId] })
+      const src = l.json?.videos?.[originalId]?.src
+      return { ok: a.ok && entry?.take_allowed === true && l.ok && typeof src === 'string',
+        detail: `app_post_reactions ${a.status}${a.ok ? (entry ? `, take_allowed ${entry.take_allowed}` : ', the post is not in the answer (not live, or not visible to the reactor)') : ` ${a.code}`}; video-links ${l.status}${l.ok ? (typeof src === 'string' ? ', a playback link' : ', no playback link') : ` ${l.code}`}` }
+    }, TIMEOUT * 3)
+    if (!r.ok) throw new Error(r.detail)
+  })
+  const post = page.locator(`article[data-post-id="${originalId}"]`).first()
+  await videoStep(page, 'open the original', `article[data-post-id="${originalId}"] on /app/post/${originalId}`, async () => {
+    await page.goto(appUrl(`/app/post/${originalId}`))
+    await settle(page)
+    await post.waitFor({ timeout: TIMEOUT * 1.5 })
+  })
+  await videoStep(page, 'press React', `[data-testid="react-icon"] or [data-testid="add-take"] in article[data-post-id="${originalId}"]`, async () => {
+    const react = post.locator('[data-testid="react-icon"], [data-testid="add-take"]').first()
+    await react.waitFor({ timeout: TIMEOUT * 1.5 })
+    await react.click()
+  })
+  // The reaction screen's wrapper holds no box of its own (the recorder is a full-screen dialog in a portal on the
+  // body), so it is waited for in the DOM, never as "visible".
+  const flow = page.getByTestId('reaction-flow')
+  await videoStep(page, 'the reaction screen opens on Record', '[data-testid="reaction-flow"] attached, with data-how="record"', async () => {
+    await flow.waitFor({ state: 'attached', timeout: TIMEOUT * 1.5 })
+    const how = await flow.getAttribute('data-how')
+    if (how !== 'record') throw new Error(`it opened on ${how || 'nothing'}, not Record (take_capture, live_camera and video posts must all be open)`)
+  })
+  const recorder = page.getByTestId('reaction-recorder')
+  const phase = async () => recorder.getAttribute('data-phase').catch(() => null)
+  const until = async (fn, ms) => {
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+      if (await fn()) return true
+      await sleep(250)
+    }
+    return fn()
+  }
+  await videoStep(page, 'the recorder gets the (fake) camera ready', '[data-testid="reaction-recorder"] with data-phase="ready"', async () => {
+    await recorder.waitFor({ timeout: TIMEOUT * 1.5 })
+    if (!(await until(async () => (await phase()) === 'ready', TIMEOUT * 2))) throw new Error(`phase ${await phase()}`)
+  })
+  // The original to about 0:01, then paused: the reaction is recorded at that moment (a 'pause' piece).
+  const pipVideo = recorder.getByTestId('reaction-pip-video')
+  await videoStep(page, 'the original plays in the recorder', 'button "Play <name>\'s video", then [data-testid="reaction-pip-video"] at 1 s or more', async () => {
+    await recorder.getByRole('button', { name: /^Play .+'s video$/ }).first().click({ timeout: TIMEOUT })
+    if (!(await until(() => pipVideo.evaluate((v) => v.currentTime >= 1).catch(() => false), TIMEOUT))) {
+      throw new Error(`the original is at ${await pipVideo.evaluate((v) => `${v.currentTime} s, readyState ${v.readyState}, error ${v.error ? v.error.code : 'none'}`).catch(() => 'an unreadable time')}`)
+    }
+  })
+  await videoStep(page, 'recording starts with the original paused', 'button "Pause <name>\'s video", button "Start recording", then data-phase="recording"', async () => {
+    await recorder.getByRole('button', { name: /^Pause .+'s video$/ }).first().click({ timeout: TIMEOUT })
+    await recorder.getByRole('button', { name: 'Start recording' }).first().click({ timeout: TIMEOUT })
+    if (!(await until(async () => (await phase()) === 'recording', TIMEOUT))) throw new Error(`phase ${await phase()}`)
+  })
+  // The length of the recording itself (the clip is this long), not a wait for anything.
+  await sleep(RECORD_MS)
+  await videoStep(page, 'recording ends and the preview opens', 'button "Pause recording" then "Done, preview your reaction" (or "Stop recording"), then [data-testid="reaction-preview"]', async () => {
+    const pauseRec = recorder.getByRole('button', { name: 'Pause recording' })
+    if (await pauseRec.isVisible().catch(() => false)) {
+      await pauseRec.click()
+      if (!(await until(async () => (await phase()) === 'paused', TIMEOUT))) throw new Error(`phase ${await phase()} after Pause recording`)
+      await recorder.getByRole('button', { name: 'Done, preview your reaction' }).click({ timeout: TIMEOUT })
+    } else {
+      await recorder.getByRole('button', { name: 'Stop recording' }).click({ timeout: TIMEOUT })
+    }
+    await page.getByTestId('reaction-preview').waitFor({ timeout: TIMEOUT * 3 })
+  })
+  const preview = page.getByTestId('reaction-preview')
+  await videoStep(page, 'share the reaction', 'Caption, [data-testid="reaction-share"] (or reaction-share-without), then the "Reaction shared" confirmation', async () => {
+    await preview.getByLabel(/^Caption/).fill(`Nia: my test video reaction ${TEST_DATA}`)
+    await preview.locator('[data-testid="reaction-share"], [data-testid="reaction-share-without"]').first().click({ timeout: TIMEOUT })
+    // The app confirms only once the server has stored the reaction (its clip uploaded and checked).
+    await page.getByText('Reaction shared', { exact: true }).waitFor({ timeout: TIMEOUT * 9 })
+  })
+}
+
+// Made once, before the screens: the original by Nia Desktop, the recorded reaction by Nia Mobile.
+async function createVideoReaction() {
+  let creatorBrowser
+  let reactorBrowser
+  try {
+    creatorBrowser = await chromium.launch()
+    const cctx = await guardedContext(creatorBrowser, 390, 'light')
+    const cpage = await cctx.newPage()
+    cpage.setDefaultTimeout(TIMEOUT)
+    watchPage(cpage, [])
+    await videoStep(cpage, 'sign in as the creator', `${VIDEO_CREATOR.email} reaching /app`, () => signIn(cpage, VIDEO_CREATOR.email))
+    const sw = await readSwitches(cpage)
+    if (!sw) throw new Error('the app did not read its switches (app_features) for the creator')
+    const off = VIDEO_NEEDS.filter((k) => !sw[k])
+    if (off.length) {
+      Object.assign(videoReaction, { state: 'not-possible', reason: `needed switch(es) off as the app reads them: ${off.join(', ')} (never changed here)` })
+      return
+    }
+    const original = await videoStep(cpage, 'publish the original video', 'app_video_status, post-media video-begin, the Storage upload, video-verify and app_create_post', () => publishOriginalVideo(cctx))
+    if (original.notPossible) {
+      Object.assign(videoReaction, { state: 'not-possible', reason: original.notPossible })
+      return
+    }
+    videoReaction.originalId = original.id
+    // The fake camera and microphone, for the reactor's browser only (nothing real is recorded).
+    reactorBrowser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+    const rctx = await guardedContext(reactorBrowser, 390, 'light', { permissions: ['camera', 'microphone'] })
+    const rpage = await rctx.newPage()
+    rpage.setDefaultTimeout(TIMEOUT)
+    watchPage(rpage, [])
+    await videoStep(rpage, 'sign in as the reactor', `${VIDEO_REACTOR.email} reaching /app with a signed-in request`, async () => {
+      await signIn(rpage, VIDEO_REACTOR.email)
+      await rpage.goto(appUrl('/app'))
+      await settle(rpage)
+      if (!memberAuth.get(rctx)) throw new Error('the app made no signed-in request to the staging project')
+    })
+    await makeRecordedReaction(rpage, rctx, original.id)
+    // Both creators' points right after, to compare with the end of the run (playing and scrolling earn nothing).
+    videoReaction.creatorPoints = await readPoints(cctx)
+    videoReaction.reactorPoints = await readPoints(rctx)
+    Object.assign(videoReaction, { state: 'created', reason: `${VIDEO_CREATOR.name} published the ${original.verified} test clip through the app's upload path (the server checked it); ${VIDEO_REACTOR.name} recorded a reaction to it with the app's recorder (fake camera, about ${RECORD_MS / 1000} s while the original was paused at 0:01) and shared it` })
+  } catch (e) {
+    Object.assign(videoReaction, { state: 'failed', reason: String(e && e.message ? e.message : e).split('\n')[0] })
+  } finally {
+    if (reactorBrowser) await reactorBrowser.close().catch(() => {})
+    if (creatorBrowser) await creatorBrowser.close().catch(() => {})
+  }
+}
+
+// At the end: neither creator's points moved while the reaction was played and scrolled past on Home.
+async function creatorsUnchanged(browser) {
+  if (videoReaction.state !== 'created') return
+  const out = []
+  let ok = true
+  for (const [who, before] of [[VIDEO_CREATOR, videoReaction.creatorPoints], [VIDEO_REACTOR, videoReaction.reactorPoints]]) {
+    const ctx = await guardedContext(browser, 390, 'light')
+    try {
+      const page = await ctx.newPage()
+      page.setDefaultTimeout(TIMEOUT)
+      await signIn(page, who.email)
+      await page.goto(appUrl('/app'))
+      await settle(page)
+      const after = await readPoints(ctx)
+      const d = pointsDelta(before, after)
+      if (!d) {
+        ok = false
+        out.push(`${who.name}: points not read (${before ? 'after' : 'before'})`)
+      } else {
+        if (d.length) ok = false
+        out.push(`${who.name}: ${d.length ? `CHANGED ${d.join(', ')}` : `unchanged (${pointsText(after)})`}`)
+      }
+    } finally {
+      await ctx.close()
+    }
+  }
+  record('video-reaction-points', 'all', ok ? 'pass' : 'fail', `after the reaction was played and scrolled past on Home at every width and theme: ${out.join('; ')}`)
+}
+
+// The real playback checks on the run's own video reaction in Home (reaction_identity on): it plays (each video's
+// currentTime advances), the floating window is locked before playback and after a pause, moves only by its handle
+// while playing, stays inside the video, a scroll that starts on it scrolls the feed with playback carrying on in the
+// window, the media frame keeps to its cap (58% of the viewport height, less on a short phone, never under 180 px), and
+// scrolling past earns nothing (no viewing session, no "played" view, the member's points unchanged).
+async function pipPlayback(page, ctx, immersive, w, theme, notes, problems) {
+  const player = immersive.getByTestId('reaction-player').first()
+  const shot = (state) => page.screenshot({ path: path.join(PIP_DIR, `pip-real-${w}-${theme}-${state}.png`), fullPage: false }).catch(() => {})
+  const times = () => player.evaluate((p) => {
+    const t = (el) => (el ? Math.round(el.currentTime * 1000) : null)
+    return { orig: t(p.querySelector('[data-testid="reaction-original-video"]')), clip: t(p.querySelector('[data-testid="reaction-clip"][data-active]') || p.querySelector('[data-testid="reaction-clip"]')),
+      state: p.dataset.state, corner: p.dataset.corner, primary: p.dataset.primary, scrollY: Math.round(window.scrollY) }
+  })
+  const pipBox = () => player.evaluate((p) => {
+    const r = (s) => p.querySelector(s)?.getBoundingClientRect() || null
+    const f = r('[data-testid="reaction-frame"]')
+    const h = r('[data-testid="reaction-pip-hit"]')
+    const hit = p.querySelector('[data-testid="reaction-pip-hit"]')
+    return { frame: f && { l: f.left, t: f.top, r: f.right, b: f.bottom, h: f.height }, pip: h && { l: h.left, t: h.top, r: h.right, b: h.bottom, cx: h.left + h.width / 2, cy: h.top + h.height / 2 },
+      locked: hit ? hit.hasAttribute('data-locked') : null, dragging: hit ? hit.hasAttribute('data-dragging') : null }
+  })
+  // A scroll that starts at a point: a mouse wheel there, so the page's own hit testing decides whether whatever is at
+  // that point lets the scroll through. Headless Chromium's synthesized touch scrolling moves no page at all (not even
+  // a plain tall page), so a touch swipe cannot be used here; the window's touch behaviour is read from the page
+  // instead (touchPan below).
+  const wheel = async (x, y, dy) => {
+    await page.mouse.move(x, y)
+    await page.mouse.wheel(0, -dy)
+  }
+  // Whether a vertical touch pan may start at a point: touch-action on the element there and every ancestor (the
+  // browser intersects them) allows vertical panning, as a phone would see it.
+  const touchPan = (x, y) => page.evaluate(([px, py]) => {
+    const chain = []
+    for (let el = document.elementFromPoint(px, py); el && el !== document.documentElement; el = el.parentElement) {
+      const v = getComputedStyle(el).touchAction
+      if (v && v !== 'auto') chain.push(`${el.getAttribute('data-testid') || el.tagName.toLowerCase()}: ${v}`)
+    }
+    const blocked = chain.filter((c) => { const v = c.split(': ')[1]; return !(v === 'manipulation' || /pan-y|pan-up|pan-down/.test(v)) })
+    return { allowed: blocked.length === 0, chain: chain.join(', ') || 'auto throughout', blocked: blocked.join(', ') }
+  }, [Math.round(x), Math.round(y)])
+  // A drag by touch (the handle is a touch target: touch-none, pointer capture), where a mouse drag did not move it.
+  const touchDrag = async (x0, y0, x1, y1) => {
+    const cdp = await ctx.newCDPSession(page)
+    const pt = (x, y) => [{ x: Math.round(x), y: Math.round(y), id: 1 }]
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x0, y0) })
+    for (let k = 1; k <= 12; k++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x0 + ((x1 - x0) * k) / 12, y0 + ((y1 - y0) * k) / 12) })
+      await sleep(16)
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach().catch(() => {})
+  }
+  const inside = (b) => !!b.frame && !!b.pip && b.pip.l >= b.frame.l - 1 && b.pip.r <= b.frame.r + 1 && b.pip.t >= b.frame.t - 1 && b.pip.b <= b.frame.b + 1
+  // The 58vh cap (src/index.css .reaction-media-frame): never taller than max(180px, min(58% of the viewport, the viewport less 290px)).
+  const cap = await player.evaluate((p) => {
+    const f = p.querySelector('[data-testid="reaction-frame"]')
+    const vh = window.innerHeight
+    return { h: f ? Math.round(f.getBoundingClientRect().height) : null, max: f ? getComputedStyle(f).maxHeight : null, limit: Math.max(180, Math.min(0.58 * vh, vh - 290)), vh }
+  })
+  notes.push(`media frame ${cap.h}px high, cap ${Math.round(cap.limit)}px (58% of ${cap.vh}px, less 290px on a short phone, at least 180px; max-height ${cap.max})`)
+  if (cap.h === null) problems.push('the reaction has no media frame')
+  else if (cap.h > cap.limit + 1) problems.push(`the media frame is ${cap.h}px high, over its cap of ${Math.round(cap.limit)}px (58vh)`)
+  // Earning: every request the page makes from here on, by name only (and a view's basis), never its body otherwise.
+  const calls = []
+  const onRequest = (r) => {
+    const u = new URL(r.url())
+    if (u.host !== SUPABASE_HOST) return
+    const m = u.pathname.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)$/) || u.pathname.match(/\/functions\/v1\/([a-z0-9_/-]+)$/)
+    if (!m) return
+    let basis = ''
+    if (m[1] === 'app_mark_viewed') {
+      try {
+        basis = String(JSON.parse(r.postData() || '{}').p_basis || '')
+      } catch {}
+    }
+    calls.push(basis ? `${m[1]}:${basis}` : m[1])
+  }
+  const before = await readPoints(ctx)
+  page.on('request', onRequest)
+  try {
+    const b0 = await pipBox()
+    const t0 = await times()
+    await shot('ready')
+    // Play: the run presses Play as a member would.
+    await player.getByTestId('reaction-play').click()
+    const end = Date.now() + TIMEOUT
+    let tA = await times()
+    while (Date.now() < end && tA.state !== 'playing') {
+      await sleep(200)
+      tA = await times()
+    }
+    // Real playback: the reaction's own clip, in the floating window, advances (the original plays to 0:01 first).
+    let clipStart = null
+    let clipNow = null
+    for (const stop = Date.now() + TIMEOUT; Date.now() < stop;) {
+      const t = await times()
+      if (t.clip !== null && t.clip > 0) {
+        if (clipStart === null) clipStart = t.clip
+        else if (t.clip >= clipStart + 600) {
+          clipNow = t.clip
+          break
+        }
+      }
+      await sleep(250)
+    }
+    const tB = await times()
+    notes.push(`before Play ${t0.state} (original ${t0.orig} ms, clip ${t0.clip} ms); playing: ${tA.state}, original ${tB.orig} ms, the window's clip ${clipStart ?? 'not started'} to ${clipNow ?? tB.clip} ms`)
+    if (tA.state !== 'playing') problems.push(`Play did not start playback (state ${tA.state})`)
+    if (clipNow === null) problems.push('the reaction\'s video in the floating window did not play (its currentTime did not advance)')
+    // While playing: unlocked, with its move handle (a 44px target).
+    const b1 = await pipBox()
+    const handle = player.getByTestId('reaction-move').first()
+    const hb = await handle.boundingBox().catch(() => null)
+    notes.push(`while playing: locked ${b1.locked}, move handle ${hb ? `${Math.round(hb.width)}x${Math.round(hb.height)}px` : 'none'}`)
+    if (b1.locked) problems.push('while playing the floating window is still locked')
+    if (!hb) problems.push('while playing the floating window has no move handle')
+    else if (hb.width < 43.5 || hb.height < 43.5) problems.push(`the move handle is ${Math.round(hb.width)}x${Math.round(hb.height)}px, under 44px`)
+    // The drag: by the handle, toward the opposite corner; it settles in a corner, inside the video, still playing.
+    if (hb && b1.frame && b1.pip) {
+      const corner0 = (await times()).corner
+      const goLeft = b1.pip.cx > (b1.frame.l + b1.frame.r) / 2
+      const goUp = b1.pip.cy > (b1.frame.t + b1.frame.b) / 2
+      const tx = goLeft ? b1.frame.l + 20 : b1.frame.r - 20
+      const ty = goUp ? b1.frame.t + 20 : b1.frame.b - 20
+      const hx = hb.x + hb.width / 2
+      const hy = hb.y + hb.height / 2
+      let by = 'mouse'
+      await page.mouse.move(hx, hy)
+      await page.mouse.down()
+      await page.mouse.move(tx, ty, { steps: 12 })
+      await page.mouse.up()
+      await sleep(600)
+      if ((await times()).corner === corner0) {
+        by = 'touch'
+        await touchDrag(hx, hy, tx, ty).catch(() => {})
+        await sleep(600)
+      }
+      const tD = await times()
+      const b2 = await pipBox()
+      await sleep(800)
+      const tE = await times()
+      notes.push(`drag by the handle (${by}): corner ${corner0} to ${tD.corner}, inside the video ${inside(b2)}, clip ${tD.clip} to ${tE.clip} ms`)
+      if (tD.corner === corner0) problems.push(`a drag on the move handle did not move the window (still ${corner0})`)
+      if (!inside(b2)) problems.push('after the drag the floating window reaches outside the video')
+      if (!(tE.clip > tD.clip) && !(tE.orig > tD.orig)) problems.push('playback stopped during the drag')
+    }
+    await shot('playing')
+    // A scroll that starts on the window: the feed scrolls, the window stays put (no drag, no swap), playback carries
+    // on; and a touch there may pan the feed vertically (touch-action), as on a phone.
+    const b3 = await pipBox()
+    const s0 = await times()
+    if (b3.pip) {
+      const vp = page.viewportSize()
+      const dy = -Math.min(120, Math.max(40, Math.round((b3.frame ? b3.frame.t : vp.height / 2) - 60)))
+      // A point on the window itself, clear of its move handle (which drags by design): its lower left quarter.
+      const px = b3.pip.l + (b3.pip.r - b3.pip.l) * 0.25
+      const py = b3.pip.t + (b3.pip.b - b3.pip.t) * 0.75
+      const onHandle = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="reaction-move"]'), [Math.round(px), Math.round(py)])
+      const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - Math.round(window.scrollY))
+      const pan = await touchPan(px, py)
+      await wheel(px, py, dy)
+      await sleep(900)
+      const s1 = await times()
+      const b4 = await pipBox()
+      notes.push(`at ${Math.round(px)},${Math.round(py)} on the window (on its handle ${onHandle}; room to scroll ${room}px)`)
+      if (onHandle) problems.push('the move handle covers the lower left of the floating window, so no point of the window itself was found to scroll from')
+      if (room <= 10) problems.push(`the feed has no room left to scroll (${room}px), so the scroll over the window could not be shown`)
+      notes.push(`touch on the window: vertical pan ${pan.allowed ? 'allowed' : 'BLOCKED'} (touch-action ${pan.chain}); a wheel scroll starting on the window: page ${s0.scrollY} to ${s1.scrollY}px, corner ${s0.corner} to ${s1.corner}, dragging ${b4.dragging}, ${s1.state}, clip ${s0.clip} to ${s1.clip} ms, original ${s0.orig} to ${s1.orig} ms`)
+      if (!pan.allowed) problems.push(`a touch on the floating window cannot scroll the feed (touch-action ${pan.blocked})`)
+      if (!(s1.scrollY > s0.scrollY + 10)) problems.push(`a scroll starting on the floating window did not scroll the feed (${s0.scrollY} to ${s1.scrollY}px)`)
+      if (s1.corner !== s0.corner || b4.dragging) problems.push('a scroll starting on the floating window moved the window')
+      if (s1.primary !== s0.primary) problems.push('a scroll starting on the floating window swapped the two videos (taken as a tap)')
+      if (s1.state !== 'playing' || (!(s1.clip > s0.clip) && !(s1.orig > s0.orig))) problems.push(`scrolling over the window stopped playback (${s1.state})`)
+    }
+    await shot('scrolled')
+    // Scrolling past: the reaction leaves the screen; nothing earns.
+    const fb = await pipBox()
+    const vpp = page.viewportSize()
+    await wheel(vpp.width / 2, Math.round(vpp.height * 0.8), -Math.round((fb.frame ? fb.frame.b : 0) + 160))
+    let pastBy = 'wheel'
+    if (fb.frame && (await player.evaluate((p) => p.getBoundingClientRect().bottom > 0))) {
+      // The page could not scroll that far by the wheel (the end of a short feed): the rest by the page itself.
+      pastBy = 'wheel, then the page'
+      await page.evaluate((y) => window.scrollBy(0, y), Math.round(fb.frame.b + 160))
+    }
+    await sleep(3500)
+    const past = await times()
+    const after = await readPoints(ctx)
+    const d = pointsDelta(before, after)
+    const earning = calls.filter((c) => /^app_video_session_(start|report)$/.test(c) || c === 'app_mark_viewed:played')
+    notes.push(`scrolled past by ${pastBy} (page at ${past.scrollY}px, the reaction ${past.state}); earning calls ${earning.length ? earning.join(', ') : 'none'}; the member's points ${d ? (d.length ? `CHANGED ${d.join(', ')}` : 'unchanged') : 'not read'}`)
+    notes.push(`requests while playing and scrolling: ${[...new Set(calls)].join(', ').slice(0, 300) || 'none'}`)
+    if (earning.length) problems.push(`playing or scrolling past the reaction made an earning call: ${[...new Set(earning)].join(', ')}`)
+    if (!d) problems.push('the member\'s points could not be read before and after')
+    else if (d.length) problems.push(`simply scrolling past the video generated points: ${d.join(', ')}`)
+    // Back to it, paused: locked again, no handle.
+    await toTop(immersive)
+    if ((await times()).state === 'playing') await player.getByTestId('reaction-toggle').click().catch(() => {})
+    await sleep(500)
+    const b5 = await pipBox()
+    const handleAfter = await player.getByTestId('reaction-move').count()
+    const st = (await times()).state
+    notes.push(`after a pause: ${st}, locked ${b5.locked}, move handle ${handleAfter > 0}, inside the video ${inside(b5)}`)
+    if (st === 'playing') problems.push('the reaction could not be paused')
+    else if (!b5.locked || handleAfter) problems.push('after a pause the floating window is not locked again (or its move handle still shows)')
+    if (!inside(b5)) problems.push('after a pause the floating window reaches outside the video')
+    if (!b0.locked) problems.push('before playback the floating window was not locked')
+    await shot('paused')
+  } finally {
+    page.off('request', onRequest)
+  }
 }
 
 // The checks every screen gets, whatever the switches say.
@@ -472,7 +1036,9 @@ async function run(browser, w, theme) {
       await toTop(post)
       const split = await post.getByTestId('reaction-split-card').count()
       const embed = await post.getByTestId('reaction-embed').count()
-      notes.push(`split card ${split > 0}, embedded original ${embed > 0}`)
+      // SP-PRODUCT-007 (Floating): words to a photo or video original are immersive now; the Split Card is for text originals.
+      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"]').count()
+      notes.push(`split card ${split > 0}, embedded original ${embed > 0}, Floating identity ${floating > 0}`)
       if (split) {
         const hd = await reactionHeader(post)
         notes.push(`header: REACTION ${hd.badge}, 50/50 ${hd.chip}${hd.chip ? `, apart ${!hd.overlap}, 50/50 to the right ${hd.chipRight}` : ''}, name width ${hd.nameWidth}px`)
@@ -483,10 +1049,43 @@ async function run(browser, w, theme) {
       return null
     })
     await screen('reaction-pip', openHome, async (notes, problems) => {
-      const immersive = page.locator('[data-testid="home-feed"] [data-testid="reaction-immersive"]').first()
-      if (!(await visible(immersive, TIMEOUT / 4))) return 'not covered: no video reaction on Home (the seed writes no video); the picture in picture (locked before playback, scrolling over it, the handle drag, the bounds) is proven by the vitest tests and the local fixture recording, and is on the founder\'s own checklist'
+      // The run's own video reaction (made before the screens, createVideoReaction), by the member each established
+      // member follows; any other video reaction on Home only while the run could not make one.
+      const ours = page.locator('[data-testid="home-feed"] article[data-testid="post"]').filter({ hasText: VIDEO_REACTOR.name })
+        .locator('[data-testid="reaction-immersive"]').first()
+      const created = videoReaction.state === 'created'
+      const immersive = created ? ours : page.locator('[data-testid="home-feed"] [data-testid="reaction-immersive"]').first()
+      if (!(await visible(immersive, created ? TIMEOUT : TIMEOUT / 4))) {
+        if (created) {
+          problems.push(`the run's video reaction (by ${VIDEO_REACTOR.name}, whom this member follows) is not on Home`)
+          return null
+        }
+        if (videoReaction.state === 'failed') {
+          problems.push(`no video reaction on Home: the run could not make one (${videoReaction.reason})`)
+          return null
+        }
+        return `not covered: no video reaction on Home, and the run could not make one (${videoReaction.reason || 'not tried'}); on the founder's own checklist`
+      }
       await toTop(immersive)
       notes.push(`layout ${await immersive.getAttribute('data-layout')}`)
+      // SP-PRODUCT-007 refinements (Floating, founder approved Dec 23): the editorial "X reacted to Y" header with the
+      // Splitpost reaction symbol, the window labelled "Reaction · X" on an ivory pill, the caption under the media.
+      const fl = await immersive.evaluate((el) => {
+        const head = el.querySelector('[data-testid="reaction-attribution-header"]')
+        const own = el.querySelector('[data-testid="reaction-own"][data-position="small"] [data-testid="reaction-own-credit"]')
+        const frame = el.querySelector('[data-testid="reaction-frame"], [data-testid="reaction-original-media"]')
+        const cap = el.querySelector('[data-testid="post-caption"]')
+        return {
+          floating: head?.getAttribute('data-style') === 'floating',
+          symbol: !!el.querySelector('[data-testid="reaction-symbol"] [data-testid="splitpost-reaction-icon"]'),
+          label: own ? own.textContent : null,
+          captionBelow: cap && frame ? cap.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom - 1 : null,
+        }
+      })
+      notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+      if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      if (fl.label !== null && !/^(Reaction · |Your reaction)/.test(fl.label)) problems.push(`the floating window is labelled "${fl.label}", not "Reaction · <name>"`)
+      if (fl.captionBelow === false) problems.push('the reaction caption sits above the media')
       // SP-PRODUCT-005 UI corrections: the media ends above the bottom navigation; before playback the floating window
       // is locked (no move handle) and inside the video. Nothing is played or moved here (the run only looks).
       const g = await immersive.evaluate((el) => {
@@ -505,6 +1104,11 @@ async function run(browser, w, theme) {
       if (g.frameBottom !== null && g.frameBottom > limit) problems.push(`the reaction media runs under the bottom navigation (${g.frameBottom} > ${limit})`)
       if (g.inside === false) problems.push('the floating window reaches outside the video')
       if (sw.reaction_identity && (g.locked === false || g.handle)) problems.push('before playback the floating window is not locked (or a move handle shows)')
+      // SP-PRODUCT-005 real video picture in picture: played for real, on the run's own reaction only.
+      if (created && sw.reaction_identity) {
+        await pipPlayback(page, ctx, immersive, w, theme, notes, problems)
+        await toTop(immersive)
+      } else if (created) notes.push('reaction_identity off: the floating window is shown as before (the playback checks are for the switch on)')
       return null
     })
     await screen('action-row', openHome, async (notes) => {
@@ -524,10 +1128,43 @@ async function run(browser, w, theme) {
       await settle(page)
       await page.evaluate(() => window.scrollTo(0, 0))
     }
-    await screen('profile', openProfile, async (notes) => {
+    await screen('profile', openProfile, async (notes, problems) => {
       const tabs = await visible(page.getByTestId('profile-tabs'), TIMEOUT / 2)
       const reactionsTab = await page.locator('#profile-tab-reactions').count()
       notes.push(`tabs ${tabs}, Reactions tab ${reactionsTab > 0}`)
+      // SP-PRODUCT-007 (Porcelain, 007E), design_v2 on: a visitor sees Posts and Reactions only (Maya has a repost, so a
+      // Reposts tab would show if it were offered), the tabs never scroll sideways, and Support is the nonfinancial sheet.
+      if (sw.design_v2 && tabs) {
+        const names = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
+        const scrolls = await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth)
+        notes.push(`visitor tabs ${names.join(', ')}; tab row overflow ${scrolls}px`)
+        if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
+        if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
+        const support = page.getByTestId('support-creator-button')
+        if (!(await support.count())) problems.push('no Support button on a visitor profile')
+        else {
+          await support.click()
+          const sheet = page.getByTestId('support-creator-sheet')
+          await sheet.waitFor({ timeout: TIMEOUT / 2 })
+          // The nonfinancial part only (the Staging-only prototype link at its foot is labelled as such).
+          const text = flat(
+            await sheet.evaluate((el) => {
+              const c = el.cloneNode(true)
+              c.querySelectorAll('[data-testid="support-prototype-button"]').forEach((n) => n.remove())
+              return c.textContent || ''
+            }),
+          )
+          const money = text.match(/\$|€|£|\bpay|paid|price|donat|subscri|membership|monthly|coming later|card number|billing|checkout/i)
+          const actions = (await sheet.getByTestId('support-connect').count()) > 0 && (await sheet.getByTestId('support-share').count()) > 0 && (await sheet.getByTestId('support-see-posts').count()) > 0
+          const fields = await sheet.locator('input, select, textarea').count()
+          notes.push(`Support sheet: follow and Clique, share and browse ${actions}; money wording ${money ? `"${money[0]}"` : 'none'}; form fields ${fields}`)
+          if (!actions) problems.push('the Support sheet is missing follow/Clique, share or browse actions')
+          if (money) problems.push(`the Support sheet has money wording ("${money[0]}")`)
+          if (fields) problems.push(`the Support sheet has ${fields} form fields`)
+          await page.keyboard.press('Escape')
+          await sheet.waitFor({ state: 'detached', timeout: TIMEOUT / 2 }).catch(() => {})
+        }
+      }
       return null
     })
     await screen('profile-grid', openProfile, async (notes) => {
@@ -554,24 +1191,42 @@ async function run(browser, w, theme) {
     // Gated: only while the founder has turned the feed on.
     if (uiOnly) {
       // The further UI widths take no Activity screen.
-    } else if (!sw.activity_feed) record('comments-filter', vp, 'skip', 'activity_feed is off: the filter is not asserted until the founder turns it on')
-    else if (!sw.activity_centre) record('comments-filter', vp, 'skip', 'activity_feed is on but activity_centre is off, so the app shows no Activity feed; not asserted')
+    } else if (!sw.activity_feed) record('activity-filters', vp, 'skip', 'activity_feed is off: the filter is not asserted until the founder turns it on')
+    else if (!sw.activity_centre) record('activity-filters', vp, 'skip', 'activity_feed is on but activity_centre is off, so the app shows no Activity feed; not asserted')
     else {
       // SP-PRODUCT-006A: with design_v2 the filter is a row of chips (buttons); without it, the select as before.
+      // SP-PRODUCT-007H: exactly All, then Conversations while conversations is on; nothing else (the count on the
+      // Conversations chip is read apart, so the label is its first line).
       const filter = page.getByTestId('activity-filter')
-      const labels = await filter.locator('option, button').allInnerTexts().catch(() => [])
-      const exact = labels.map((l) => l.trim()).includes('Comments and replies')
-      record('comments-filter', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l.trim()}"`).join(', ') || 'none (no filter)'}`)
+      const labels = (await filter.locator('option, button').allInnerTexts().catch(() => [])).map((l) => l.trim().split(/\s*\n|\s+\(/)[0].replace(/\s*\d+\+?$/, '').trim())
+      const want = sw.conversations ? ['All', 'Conversations'] : ['All']
+      const exact = labels.length === want.length && want.every((w, i) => labels[i] === w)
+      record('activity-filters', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l}"`).join(', ') || 'none (no filter)'}; expected ${want.map((w) => `"${w}"`).join(', ')}`)
     }
-    await screen('activity-conversation', null, async (notes) => {
-      if (feedOn) {
-        const chip = page.getByTestId('activity-filter-comments')
+    await screen('activity-conversation', null, async (notes, problems) => {
+      if (feedOn && sw.conversations) {
+        // SP-PRODUCT-007H: the Conversations view, each row with its title and a link to the post (at its newest unread
+        // comment where the server names it).
+        const chip = page.getByTestId('activity-filter-conversations')
         if (await chip.count()) await chip.click()
-        else await page.getByTestId('activity-filter').selectOption('comments')
+        else await page.getByTestId('activity-filter').selectOption('conversations')
+        const row = page.getByTestId('activity-conversation').first()
+        const has = await visible(row, TIMEOUT / 2)
+        if (has) {
+          await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+          const title = flat(await row.getByTestId('activity-conversation-title').innerText().catch(() => ''))
+          const href = await row.getByTestId('activity-conversation-link').getAttribute('href').catch(() => null)
+          const v2 = { replies: await row.getByTestId('activity-conversation-replies').count(), thumb: await row.getByTestId('activity-conversation-thumb').count(), latest: await row.getByTestId('activity-conversation-reply').count() }
+          notes.push(`Conversations chosen; a row "${title.slice(0, 60)}" opening ${href}; v2 fields: replies ${v2.replies > 0}, thumbnail ${v2.thumb > 0}, latest replies ${v2.latest}`)
+          if (!title) problems.push('a conversation row has no title')
+          if (!href || !/^\/app\/post\/[^/?]+(\?comment=[^&]+)?$/.test(href)) problems.push(`a conversation row links to ${href}`)
+          if (v2.latest > 2) problems.push(`a conversation row shows ${v2.latest} replies (at most 2)`)
+        } else notes.push('Conversations chosen; no conversation on this account (the empty state)')
+      } else if (feedOn) {
         const row = page.getByTestId('activity-row').first()
         const has = await visible(row, TIMEOUT / 2)
         if (has) await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        notes.push(`Comments and replies chosen; a row ${has}${has ? ` (${await row.getAttribute('data-kind')})` : ''}`)
+        notes.push(`All (conversations off); a row ${has}${has ? ` (${await row.getAttribute('data-kind')})` : ''}`)
       } else {
         const tab = page.getByTestId('activity-tab-conversations')
         if (await tab.count()) {
@@ -592,6 +1247,47 @@ async function run(browser, w, theme) {
       await settle(page)
       await page.evaluate(() => window.scrollTo(0, 0))
     })
+    // SP-PRODUCT-007G: the snapshot (design_v2), on the page just shown. Read-only: nothing is tapped.
+    if (!uiOnly) {
+      if (!sw.design_v2) record('my-split-snapshot', vp, 'skip', 'design_v2 is off: My Split shows no snapshot, as designed; not asserted')
+      else {
+        const notes = []
+        const problems = []
+        const snap = page.getByTestId('split-snapshot').first()
+        if (!(await visible(snap, TIMEOUT / 2))) problems.push('design_v2 is on but My Split shows no snapshot')
+        else {
+          const headerBalance = await page.getByTestId('header-points-balance').count()
+          const repeated = (await snap.getByTestId('split-snapshot-balance').count()) + (await page.getByTestId('split-journey-balance').count())
+          if (headerBalance && repeated) problems.push('the balance shows in the header and again in the snapshot or hero')
+          const goal = await snap.getAttribute('data-goal')
+          const headerGoal = await page.getByTestId('header-points').first().getAttribute('data-goal').catch(() => null)
+          if (headerGoal && headerGoal !== 'pending' && goal !== headerGoal) problems.push(`the snapshot's goal (${goal}) differs from the header's (${headerGoal})`)
+          const bar = snap.getByTestId('split-snapshot-bar')
+          const barPct = (await bar.count()) ? Number(await bar.first().getAttribute('data-pct')) : null
+          const ring = await page.getByTestId('header-points-ring').first().getAttribute('data-progress').catch(() => null)
+          if (barPct !== null && goal !== 'qualify' && goal !== 'level') problems.push(`a progress bar without a numeric milestone (goal ${goal})`)
+          if (barPct !== null && ring !== null && Number(ring) !== barPct) problems.push(`the snapshot bar (${barPct}%) and the header ring (${ring}%) disagree`)
+          const action = snap.getByTestId('split-snapshot-action').first()
+          const kind = (await action.count()) ? await action.getAttribute('data-kind') : null
+          if (kind === 'views') {
+            const views = Number(await action.getAttribute('data-views'))
+            const detail = flat(await action.getByTestId('split-snapshot-action-detail').innerText().catch(() => ''))
+            const m = detail.match(/^([\d,]+) CP each · ([\d,]+) CP total$/)
+            const each = m ? Number(m[1].replace(/,/g, '')) : NaN
+            const total = m ? Number(m[2].replace(/,/g, '')) : NaN
+            if (!(views > 0) || !m || each * views !== total) problems.push(`"N more qualified views" does not multiply out ("${views}", "${detail}")`)
+            if (sw.live_points) problems.push('"N more qualified views" shows while live_points is on (multipliers or the progression decide what a view earns)')
+          }
+          const rows = await snap.getByTestId('split-snapshot-today-row').evaluateAll((els) => els.map((e) => [e.getAttribute('data-member'), e.getAttribute('data-confirmed'), e.getAttribute('data-pending')]))
+          for (const [member, confirmed, pending] of rows) {
+            if (!member || !Number.isInteger(Number(confirmed)) || !Number.isInteger(Number(pending))) problems.push(`a breakdown row reads "${member}", ${confirmed}, ${pending}`)
+          }
+          const day = flat(await snap.getByTestId('split-snapshot-day').innerText().catch(() => ''))
+          notes.push(`goal ${goal} (header ${headerGoal}); bar ${barPct === null ? 'none' : `${barPct}%`} (header ring ${ring ?? 'none'}); action ${kind ?? 'none'}; today's rows ${rows.length}; day "${day.slice(0, 60)}"; balance in header ${headerBalance > 0}, repeated ${repeated > 0}`)
+        }
+        record('my-split-snapshot', vp, problems.length ? 'fail' : 'pass', [...notes, ...problems.map((x) => `FAIL: ${x}`)].join('; '))
+      }
+    }
 
     // My Split revised (live_points with split_journey): qualification progress and Your connections, read as the app
     // itself reads app_my_connections and app_my_qualification (reduced at once to a shape; nothing kept).
@@ -853,6 +1549,10 @@ async function run(browser, w, theme) {
     const [b, detail] = await bypassWorks()
     record('bypass', 'all', b, detail)
     if (b !== 'pass') throw new Error('the protection bypass does not work as expected; nothing else was run')
+    // SP-PRODUCT-005 real video picture in picture: one video reaction, made through the app by the run's own members.
+    await createVideoReaction()
+    record('video-reaction', 'all', videoReaction.state === 'created' ? 'pass' : videoReaction.state === 'failed' ? 'fail' : 'skip',
+      videoReaction.state === 'created' ? videoReaction.reason : `${videoReaction.state === 'failed' ? 'FAIL: could not make the video reaction' : 'not covered'}: ${videoReaction.reason}`)
     browser = await chromium.launch()
     for (const w of Object.keys(ALL_WIDTHS).sort((a, b) => Number(a) - Number(b))) {
       for (const theme of THEMES) {
@@ -863,6 +1563,7 @@ async function run(browser, w, theme) {
         }
       }
     }
+    await creatorsUnchanged(browser).catch((e) => record('video-reaction-points', 'all', 'fail', String(e && e.message ? e.message : e).split('\n')[0]))
   } catch (e) {
     record('run', 'all', 'fail', String(e && e.message ? e.message : e).split('\n')[0])
   } finally {
@@ -883,7 +1584,7 @@ async function run(browser, w, theme) {
   } else record('champions-notice', 'all', 'skip', 'not covered: the readiness check gave no notice state (SP005_CHAMPIONS_NOTICE), so whether the board awaits the founder\'s notice version is not known')
   // Not reachable by the run's accounts: on the founder's own checklist.
   record('founder-dashboard', 'all', 'skip', `not covered: founder_intelligence ${state('founder_intelligence')}; the founder dashboard is in the founder's own Insights (Operations) and app_founder_intelligence answers the founder only, so the run's tester-cohort member accounts cannot reach it; on the founder's checklist`)
-  record('sequenced-mentions', 'all', 'skip', `not covered: sequenced_mentions ${state('sequenced_mentions')}; it needs a sequenced reaction with an @mention in a line of text, which the seed does not write and this read-only run cannot publish; on the founder's checklist`)
+  record('sequenced-mentions', 'all', 'skip', `not covered: sequenced_mentions ${state('sequenced_mentions')}; it needs a sequenced reaction with an @mention in a line of text, which the seed does not write and the run does not publish (its one video reaction carries no line of text); on the founder's checklist`)
   const missing = [...planned].filter((n) => !captured.has(n))
   record('screens', 'all', missing.length || !planned.size ? 'fail' : 'pass', missing.length ? `not captured: ${missing.join(', ')}`
     : `all ${planned.size} planned screenshots captured in screens/ (of ${PLANNED_SCREENSHOTS} in the plan; the rest are the SKIP rows, not covered)`)
@@ -894,7 +1595,7 @@ async function run(browser, w, theme) {
 
   const areas = Object.keys(SCREENS)
   // Rows that belong beside a screen.
-  const BESIDE = { 'comments-filter': 'activity', 'split-multipliers': 'my-split-connections', 'champions-notice': 'champions-supporters', 'permanence-labels': 'reaction-original-state' }
+  const BESIDE = { 'video-reaction': 'reaction-card', 'video-reaction-points': 'reaction-pip', 'activity-filters': 'activity', 'my-split-snapshot': 'my-split', 'split-multipliers': 'my-split-connections', 'champions-notice': 'champions-supporters', 'permanence-labels': 'reaction-original-state' }
   const order = (r) => (r === 'bypass' ? -3 : r === 'switches' ? -2 : r === 'sign-in' ? -1 : areas.includes(r) ? areas.indexOf(r) : BESIDE[r] ? areas.indexOf(BESIDE[r]) + 0.5 : 99)
   results.sort((a, b) => order(a.row) - order(b.row) || a.viewport.localeCompare(b.viewport, 'en', { numeric: true }))
   const failed = results.filter((r) => r.outcome === 'fail').length

@@ -87,8 +87,12 @@ export function usePostReading(post: Post, page: boolean) {
   )
 }
 
-/** The card's quiet line once the server answered (09a, 09c, 09d, "why no points"). Nothing before or without an answer. */
-export function LoyaltyCardLine({ post }: { post: Post }) {
+/**
+ * The card's quiet line once the server answered (09a, 09c, 09d, "why no points"). Nothing before or without an answer.
+ * SP-PRODUCT-007B-C (Porcelain, `subtle`): below the action row as a plain line (no filled ground), the same words and
+ * states; the tone still shows in its colour and icon.
+ */
+export function LoyaltyCardLine({ post, subtle = false }: { post: Post; subtle?: boolean }) {
   const ctx = useConnection()
   const guide = useFeaturesState()?.guideV2 === true
   const a = ctx?.loyaltyAwards.get(post.id)
@@ -102,11 +106,17 @@ export function LoyaltyCardLine({ post }: { post: Post }) {
     <div
       role="status"
       className={clsx(
-        'mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[12px] px-2.5 py-1.5 text-caption',
-        f.tone === 'confirmed' ? 'bg-sp-secondary-tint text-sp-secondary-text' : f.tone === 'pending' ? 'bg-warning-tint text-ink-900' : 'text-sp-muted',
+        'flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption',
+        subtle
+          ? clsx('mb-1 mt-0.5 px-0.5 py-0.5', f.tone === 'confirmed' ? 'text-sp-secondary-text' : 'text-sp-muted')
+          : clsx(
+              'mt-2 rounded-[12px] px-2.5 py-1.5',
+              f.tone === 'confirmed' ? 'bg-sp-secondary-tint text-sp-secondary-text' : f.tone === 'pending' ? 'bg-warning-tint text-ink-900' : 'text-sp-muted',
+            ),
       )}
       data-testid="loyalty-card-line"
       data-tone={f.tone}
+      data-subtle={subtle ? 'true' : undefined}
     >
       {f.tone === 'pending' ? <Hourglass className="size-3.5 shrink-0" aria-hidden="true" /> : <Check className="size-3.5 shrink-0" aria-hidden="true" />}
       {guide && f.tone === 'none' ? <WhyNoPoints award={a} short={f.text} /> : <span className={f.tone === 'none' ? undefined : 'font-semibold'}>{confirmedText}</span>}

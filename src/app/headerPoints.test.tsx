@@ -81,9 +81,10 @@ function renderBoth(api: AppApi) {
   )
 }
 
-const ring = () => screen.getByTestId('header-points-ring')
+// SP-PRODUCT-007 Porcelain: a thin horizontal bar replaces the ring (same goal, same percentage).
+const ring = () => screen.getByTestId('header-points-bar')
 
-describe('SP-PRODUCT-006A header Connection Points', () => {
+describe('SP-PRODUCT-006A and 007 header Connection Points', () => {
   it('live_points off: the balance, today and the next level, the same goal and percentage as My Split, linking to My Split', async () => {
     renderBoth(fakeApi())
     const link = await screen.findByTestId('header-points')
@@ -93,10 +94,18 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     expect(screen.getByTestId('header-points-balance').textContent).toBe('1,200 CP')
     expect(screen.getByTestId('header-points-balance').getAttribute('data-value')).toBe('1200')
     expect(screen.getByTestId('header-points-today').textContent).toBe('+8 today')
-    // My Split's ring and the header's agree.
-    const split = await screen.findByTestId('split-ring')
+    // My Split's milestone bar (SP-PRODUCT-007G snapshot, design_v2) and the header's ring agree.
+    const split = await screen.findByTestId('split-snapshot-bar')
     await waitFor(() => expect(ring().getAttribute('data-progress')).toBe(split.getAttribute('data-pct')))
-    expect(screen.getByTestId('header-ring').getAttribute('data-pct')).toBe(split.getAttribute('data-pct'))
+    expect(screen.getByTestId('split-snapshot').getAttribute('data-goal')).toBe(link.getAttribute('data-goal'))
+    // The balance shows once, in the header: the snapshot and the page do not repeat it.
+    expect(screen.queryByTestId('split-snapshot-balance')).toBeNull()
+    expect(screen.queryByTestId('split-journey-balance')).toBeNull()
+    expect(ring().getAttribute('data-pct')).toBe(split.getAttribute('data-pct'))
+    expect((ring().firstElementChild as HTMLElement).style.width).toBe(`${split.getAttribute('data-pct')}%`)
+    // No ring in the header any more.
+    expect(screen.queryByTestId('header-ring')).toBeNull()
+    expect(screen.queryByTestId('header-points-ring')).toBeNull()
     // Its name says it all in words, simulated and not money.
     const name = link.getAttribute('aria-label')!
     // WCAG 2.5.3: the name starts with the visible text.
@@ -108,13 +117,14 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     expect(name).not.toMatch(/\$|cents|worth/)
   })
 
-  it('live_points on: the server’s provisional qualification threshold drives the ring, exactly as My Split; no number is invented without one', async () => {
+  it('live_points on: the server’s provisional qualification threshold drives the bar, exactly as My Split; no number is invented without one', async () => {
     renderBoth(fakeApi({ features: { livePoints: true }, qualification: qualification() }))
     const link = await screen.findByTestId('header-points')
     await waitFor(() => expect(link.getAttribute('data-goal')).toBe('qualify'))
-    const split = await screen.findByTestId('split-ring')
+    const split = await screen.findByTestId('split-snapshot-bar')
     await waitFor(() => expect(ring().getAttribute('data-progress')).toBe('24'))
     expect(split.getAttribute('data-pct')).toBe('24')
+    expect(screen.getByTestId('split-journey-goal').textContent).toContain('to qualify')
     expect(link.getAttribute('aria-label')).toContain('of 500 Connection Points toward qualifying, 24%')
     cleanup()
     clearSessionCaches()
@@ -124,11 +134,15 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     const pending = await screen.findByTestId('header-points')
     await waitFor(() => expect(pending.getAttribute('data-goal')).toBe('qualify-pending'))
     expect(ring().hasAttribute('data-progress')).toBe(false)
-    expect(screen.getByTestId('header-ring').getAttribute('data-pct')).toBe('0')
+    expect(ring().getAttribute('data-pct')).toBe('0')
+    expect((ring().firstElementChild as HTMLElement).style.width).toBe('0%')
+    // My Split invents no number either: no bar, the pending goal line.
+    await screen.findByTestId('split-journey-goal-pending')
+    expect(screen.queryByTestId('split-snapshot-bar')).toBeNull()
     expect(screen.getByTestId('header-points-balance').textContent).toBe('1,200 CP')
   })
 
-  it('with no level ahead (kind none) or while points are paused, no ring fill; paused hides today', async () => {
+  it('with no level ahead (kind none) or while points are paused, no bar fill; paused hides today', async () => {
     const top = progress({ score: 999999, nextLevel: null, nextName: null, nextThreshold: null, remaining: null })
     renderBoth(fakeApi({ p: top }))
     const link = await screen.findByTestId('header-points')
@@ -142,6 +156,10 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     expect(ring().hasAttribute('data-progress')).toBe(false)
     expect(screen.getByTestId('header-points-today').textContent).toBe('Points paused')
     expect(paused.getAttribute('aria-label')).toContain('Points are paused right now.')
+    // My Split's snapshot agrees: paused, no bar, no next action.
+    expect(await screen.findByTestId('split-snapshot-paused')).toBeTruthy()
+    expect(screen.queryByTestId('split-snapshot-bar')).toBeNull()
+    expect(screen.queryByTestId('split-snapshot-action')).toBeNull()
   })
 
   it('shows nothing while the points are unavailable', async () => {

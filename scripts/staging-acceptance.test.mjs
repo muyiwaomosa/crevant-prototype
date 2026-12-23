@@ -253,8 +253,10 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const plan = JSON.parse(execFileSync(process.execPath, [join(root, UX13_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
-  assert.deepEqual(Object.keys(plan.journeys), Array.from({ length: 12 }, (_, i) => `J${i + 1}`))
+  // The twelve v1.3 journeys, then SP-PRODUCT-007 P7 (Porcelain Home), each run.
+  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'P7'])
   for (let i = 1; i <= 12; i++) assert.match(h, new RegExp(`journey\\('J${i}', vp, page,`), `J${i} is run`)
+  assert.match(h, /journey\('P7', vp, page,/, 'P7 is run')
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)
@@ -272,7 +274,12 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const writes = [...h.matchAll(/writeFileSync\((path\.join\([^)]*\))/g)].map((m) => m[1])
   assert.deepEqual(writes, ["path.join(OUT, 'results.json')", "path.join(OUT, 'results.md')"])
   assert.equal((h.match(/writeFileSync\(/g) ?? []).length, 2)
-  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2, 'steps/ and screens/ only')
+  // Files: steps/ and screens/ only. MW (SP-PRODUCT-007) also reads a video frame's pixels in memory: a screenshot with
+  // no options writes no file, and it is the only other kind allowed.
+  assert.equal((h.match(/\.screenshot\(\{ path:/g) ?? []).length, 2, 'steps/ and screens/ only')
+  const inMemory = (h.match(/\.screenshot\(\)/g) ?? []).length
+  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2 + inMemory, 'every other screenshot is in memory (no options, no file)')
+  assert.ok(inMemory <= 1, 'one in-memory pixel read (MW)')
   // The recognition display is not covered by this run: one SKIP row saying so, never a failure.
   assert.match(h, /record\('recognition', 'both', 'skip', 'not covered by this run: /)
   assert.doesNotMatch(h, /UX13_RECOGNITION|Recognised with 50|Recognized includes 50/)
@@ -307,8 +314,11 @@ test('the pkga hosted script checks Package A at both viewports, reads the switc
   // How to Earn shows the referral value the app reads as in force, and no money figure.
   assert.match(h, /r\.url\(\)\.endsWith\('\/rest\/v1\/rpc\/app_earning_rules'\)/)
   assert.match(h, /return rows\.length > 0 && referralOk && notEarn && noCash && !money/)
-  // The run leaves nothing of its own behind: the interest is withdrawn and the mute lifted, as the run's accounts.
-  assert.match(h, /name: 'Withdraw my interest'/)
+  // The run leaves nothing of its own behind: A3 records nothing (the paid Support option is gone, SP-PRODUCT-007, and
+  // it asserts that), and the mute is lifted, as the run's accounts.
+  assert.match(h, /return noMenuSupport && noAmounts/)
+  assert.match(h, /getByTestId\('support-button'\)\.count\(\)/)
+  assert.doesNotMatch(h, /membership-confirm-button|recordSupportIntent/)
   assert.match(h, /reposts\(restored\) > 0/)
   assert.match(h, /acceptance-ux13-established-\$\{vp\}@staging-acceptance\.invalid/)
   // The founder-only panel is a SKIP with its reason, never a failure.
@@ -346,6 +356,11 @@ test('the pkgbf hosted script checks C to F at both viewports, reads the switche
   assert.match(h, /const BF_SWITCHES = \['reactions', 'conversations', 'activity_centre', 'pilot_split'\]/)
   assert.match(h, /const problems = await ready\(page\)\n\s*record\('ready', vp, problems\.length \? 'fail' : 'pass'/)
   assert.match(h, /if \(problems\.length\) return false/)
+  // E1, SP-PRODUCT-007H: with design_v2 the one bell keeps unread conversations until they are read, so the
+  // conversation is read first; the count must still be gone.
+  assert.match(h, /mergedBell = !!f && f\.design_v2 === true/)
+  assert.match(h, /if \(mergedBell && listed\) \{/)
+  assert.match(h, /return counted && Number\(count\.replace\(\/\\D\/g, ''\)\) >= 1 && listed && cleared/)
   assert.match(h, /acceptance-ux13-established-\$\{vp\}@staging-acceptance\.invalid/)
   // The founder-only shadow engine is a SKIP with its reason, never a failure.
   assert.match(h, /record\('shadow-engine', 'both', 'skip', 'not covered by this run: /)
@@ -393,6 +408,70 @@ test('the ux13 accounts SQL has an sp005 readiness: the SP-PRODUCT-005 migration
   assert.ok(after.indexOf('SP005 CHAMPIONS NOTICE') < after.indexOf("\\else\n\\echo 'STAGING ACCEPTANCE UX13: READY"), 'sp005 only')
   assert.equal((sql.match(/champions_privacy_versions/g) ?? []).length, 3, 'read twice, named once in the header')
   assert.doesNotMatch(sql, /set_champions_privacy_versions|(insert into|update|delete from) ops\.champions_privacy_versions/)
+})
+
+test('the sp005 real video picture in picture: one video reaction made through the app by the run\'s own members, played for real on Home', () => {
+  const h = read(SP005_HOSTED)
+  const sql = read('scripts/db/staging-acceptance-ux13-accounts.sql')
+  // The run's own seeded members (no new account, no further secret), and the committed test clip (no new media file).
+  assert.match(h, /const VIDEO_CREATOR = \{ email: 'acceptance-ux13-new-desktop@staging-acceptance\.invalid'/)
+  assert.match(h, /const VIDEO_REACTOR = \{ email: 'acceptance-ux13-new-mobile@staging-acceptance\.invalid'/)
+  assert.match(h, /const VIDEO_FIXTURE = path\.join\(__dirname, '\.\.', 'fixtures', 'video', 'h264-720p-3s\.mp4'\)/)
+  assert.ok(existsSync(join(root, 'e2e/fixtures/video/h264-720p-3s.mp4')))
+  assert.doesNotMatch(h, /process\.env\.(?!STAGING_URL|STAGING_VERCEL_BYPASS_SECRET|STAGING_ACCEPTANCE_PASSWORD|SP005_TIMEOUT_MS|RESULTS_DIR|SP005_CHAMPIONS_NOTICE)[A-Z_]+/)
+  // Every text it writes says it is test data, as the removal check counts it.
+  assert.match(h, /const TEST_DATA = '\(Staging acceptance test data, removed after each run\.\)'/)
+  assert.match(h, /p_body: `Nia: [^`]*\$\{TEST_DATA\}`/)
+  assert.match(h, /fill\(`Nia: my test video reaction \$\{TEST_DATA\}`\)/)
+  // Made only while every switch it needs is on as the app reads it; never a switch changed. A failure while they are
+  // on fails the run; a switch off is a SKIP with the reason, as before.
+  assert.match(h, /const VIDEO_NEEDS = \['reactions', 'reaction_identity', \.\.\.VIDEO_SWITCHES\]/)
+  assert.match(h, /const VIDEO_SWITCHES = \['take_v2', 'take_capture', 'take_sequencing', 'live_camera', 'video_posts', 'video_playback'\]/)
+  assert.match(h, /state: 'not-possible', reason: `needed switch\(es\) off as the app reads them: /)
+  assert.match(h, /videoReaction\.state === 'failed' \? 'fail' : 'skip'/)
+  assert.match(h, /problems\.push\(`no video reaction on Home: the run could not make one/)
+  assert.match(h, /problems\.push\(`the run's video reaction \(by \$\{VIDEO_REACTOR\.name\}, whom this member follows\) is not on Home`\)/)
+  // The member's own session goes to the staging project's API host only, and the bypass header never does.
+  assert.match(h, /const SUPABASE_HOST = 'kpudeppgokpjhvaqrprn\.supabase\.co'/)
+  assert.match(h, /if \(url\.protocol === 'https:' && url\.host === SUPABASE_HOST\) \{\n\s*const h = request\.headers\(\)/)
+  assert.match(h, /await ctx\.request\.post\(`https:\/\/\$\{SUPABASE_HOST\}\$\{p\}`/)
+  assert.match(h, /if \(at\.origin !== new URL\(endpoint\)\.origin\) throw/)
+  assert.doesNotMatch(h.slice(h.indexOf('async function memberCall('), h.indexOf('async function readPoints(')), /BYPASS_HEADER|SECRET/)
+  // Fake camera and microphone for the reactor's browser only.
+  assert.match(h, /chromium\.launch\(\{ args: \['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'\] \}\)/)
+  // The checks: real playback, the lock and the handle drag, the scroll over the window, the 58vh cap, no points.
+  assert.match(h, /problems\.push\('the reaction\\'s video in the floating window did not play \(its currentTime did not advance\)'\)/)
+  assert.match(h, /problems\.push\('while playing the floating window is still locked'\)/)
+  assert.match(h, /problems\.push\(`a drag on the move handle did not move the window/)
+  assert.match(h, /problems\.push\(`a scroll starting on the floating window did not scroll the feed/)
+  assert.match(h, /problems\.push\(`a touch on the floating window cannot scroll the feed \(touch-action/)
+  assert.match(h, /problems\.push\('a scroll starting on the floating window swapped the two videos/)
+  // Each step of making the reaction is named, logs the page as text when it fails, and waits on real readiness.
+  for (const step of ['sign in as the creator', 'publish the original video', 'sign in as the reactor', 'the original is ready for a reaction',
+    'open the original', 'press React', 'the reaction screen opens on Record', 'the recorder gets the (fake) camera ready',
+    'the original plays in the recorder', 'recording starts with the original paused', 'recording ends and the preview opens', 'share the reaction']) {
+    assert.ok(h.includes(`'${step}'`), `the step "${step}" is named`)
+  }
+  assert.match(h, /console\.log\(`VIDEO REACTION STEP FAILED: \$\{name\}\\n  waiting for: \$\{waitingFor\}/)
+  assert.match(h, /throw new Error\(`step "\$\{name\}" failed waiting for \$\{waitingFor\}/)
+  assert.match(h, /memberCall\(ctx, '\/rest\/v1\/rpc\/app_post_reactions', \{ p_posts: \[originalId\] \}\)/)
+  assert.match(h, /memberCall\(ctx, '\/functions\/v1\/post-media\/video-links', \{ ids: \[originalId\] \}\)/)
+  // The reaction screen's wrapper has no box of its own (the recorder is a portal on the body): attached, not visible.
+  assert.match(h, /await flow\.waitFor\(\{ state: 'attached', timeout: TIMEOUT \* 1\.5 \}\)/)
+  assert.match(h, /problems\.push\(`scrolling over the window stopped playback/)
+  assert.match(h, /problems\.push\(`the media frame is \$\{cap\.h\}px high, over its cap of/)
+  assert.match(h, /limit: Math\.max\(180, Math\.min\(0\.58 \* vh, vh - 290\)\)/)
+  assert.match(read('src/index.css'), /--reaction-media-max-h: max\(180px, min\(58vh, calc\(100vh - 290px/)
+  assert.match(h, /problems\.push\(`simply scrolling past the video generated points: /)
+  assert.match(h, /\/\^app_video_session_\(start\|report\)\$\/\.test\(c\) \|\| c === 'app_mark_viewed:played'/)
+  assert.match(h, /problems\.push\('after a pause the floating window is not locked again/)
+  assert.match(h, /record\('video-reaction-points', 'all', ok \? 'pass' : 'fail'/)
+  // It is on the UI screens, so at 320, 360, 390 and 430 in light and dark.
+  const plan = JSON.parse(execFileSync(process.execPath, [join(root, SP005_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
+  assert.ok(plan.uiScreens.includes('reaction-pip'))
+  assert.deepEqual([...Object.keys(plan.widths), ...Object.keys(plan.uiWidths)].sort(), ['320', '360', '390', '430'])
+  // The seed: each established member follows Nia Mobile, sp005 only, through the member's own function.
+  assert.match(sql, /if current_setting\('sa\.purpose'\) = 'sp005' then\n\s*-- SP-PRODUCT-005 real video picture in picture[\s\S]*?select u\.id into p from auth\.users u where u\.email = 'acceptance-ux13-new-mobile@staging-acceptance\.invalid';[\s\S]*?perform pg_temp\.sa_get\(m, pg_catalog\.format\('select public\.app_follow\(%L, %L\)', p, 'search'\)\);/)
 })
 
 test('the workflow hands the leaderboard notice state, and nothing else of it, from the sp005 readiness check to the hosted run', () => {
@@ -458,8 +537,13 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.match(h, /const PREVIEW_BANNER = 'Preview with sample data\. Not your points\. Simulated, no cash value\.'/)
   assert.match(read('src/app/splitPreview.tsx'), /export const PREVIEW_BANNER = 'Preview with sample data\. Not your points\. Simulated, no cash value\.'/)
   assert.match(h, /page\.goto\(appUrl\(`\/app\/split\?preview=\$\{example\}`\)\)/)
-  // Looks only: nothing is played, dragged or moved on Staging.
-  assert.doesNotMatch(h, /reaction-play'\)\.(click|tap)|reaction-move'\)\.(click|tap|dragTo)|dispatchTouchEvent|mouse\.(down|move)/)
+  // Nothing is played, dragged or moved on Staging but the run's own video reaction, in pipPlayback alone (the real video
+  // picture in picture test below), which runs only on that reaction with reaction_identity on.
+  const pipFn = h.slice(h.indexOf('async function pipPlayback('), h.indexOf('\n}\n', h.indexOf('async function pipPlayback(')))
+  assert.ok(pipFn.length > 1000, 'pipPlayback is there')
+  assert.doesNotMatch(h.replace(pipFn, ''), /reaction-play'\)\.(click|tap)|reaction-move'\)\.(click|tap|dragTo)|dispatchTouchEvent|mouse\.(down|move)/)
+  assert.equal((h.match(/await pipPlayback\(/g) ?? []).length, 1)
+  assert.match(h, /if \(created && sw\.reaction_identity\) \{\n\s*await pipPlayback\(page, ctx, immersive, w, theme, notes, problems\)/)
   // The plan: 21 screens at two widths in two themes, and the 8 UI screens at two more widths: 84 + 32 = 116 screenshots.
   assert.equal(plan.files.length, 2 * 2 * Object.keys(plan.screens).length + 2 * 2 * plan.uiScreens.length)
   assert.equal(plan.files.length, 116)
@@ -495,8 +579,20 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.match(h, /if \(host === STAGING_HOST\) errors\.push/)
   assert.match(h, /if \(!sw\.live_points\) \{/)
   assert.match(h, /\\b50\\s\*\\\/\\s\*50\\b/)
-  assert.match(h, /if \(!sw\.activity_feed\) record\('comments-filter', vp, 'skip'/)
-  assert.match(h, /\.includes\('Comments and replies'\)/)
+  // SP-PRODUCT-007H: Activity's filter is exactly All (and Conversations while conversations is on).
+  assert.match(h, /if \(!sw\.activity_feed\) record\('activity-filters', vp, 'skip'/)
+  assert.match(h, /const want = sw\.conversations \? \['All', 'Conversations'\] : \['All'\]/)
+  assert.match(h, /const exact = labels\.length === want\.length && want\.every\(\(w, i\) => labels\[i\] === w\)/)
+  assert.match(h, /record\('activity-filters', vp, exact \? 'pass' : 'fail'/)
+  assert.match(h, /problems\.push\('a conversation row has no title'\)/)
+  // SP-PRODUCT-007G: the My Split snapshot, gated on design_v2: no repeated balance, the header's goal and bar,
+  // "N more" only when it multiplies out and never with live_points on.
+  assert.match(h, /if \(!sw\.design_v2\) record\('my-split-snapshot', vp, 'skip'/)
+  assert.match(h, /if \(headerBalance && repeated\) problems\.push/)
+  assert.match(h, /if \(barPct !== null && ring !== null && Number\(ring\) !== barPct\) problems\.push/)
+  assert.match(h, /each \* views !== total\) problems\.push/)
+  assert.match(h, /if \(sw\.live_points\) problems\.push\('"N more qualified views" shows while live_points is on/)
+  assert.match(h, /record\('my-split-snapshot', vp, problems\.length \? 'fail' : 'pass'/)
   // My Split revised: with live_points off, none of the revised engine shows; with both on, the relationships and the
   // qualification as the app read them (app_my_connections, app_my_qualification).
   assert.match(h, /const revisedOn = sw\.live_points && sw\.split_journey/)
@@ -537,9 +633,14 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.match(h, /const OUT = path\.resolve\(process\.env\.RESULTS_DIR \|\| 'e2e-hosted-results'\)/)
   const writes = [...h.matchAll(/writeFileSync\((path\.join\([^)]*\))/g)].map((m) => m[1])
   assert.deepEqual(writes, ["path.join(OUT, 'results.json')", "path.join(OUT, 'results.md')"])
-  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 2, 'screens/ only (a screen, or the same screen when its check threw)')
+  // screens/ (a screen, or the same screen when its check threw), and pip-real/ (the real video playback states).
+  assert.equal((h.match(/\.screenshot\(/g) ?? []).length, 3)
+  assert.equal((h.match(/\.screenshot\(\{ path: path\.join\(SHOT_DIR, file\)/g) ?? []).length, 2)
+  assert.match(h, /page\.screenshot\(\{ path: path\.join\(PIP_DIR, `pip-real-\$\{w\}-\$\{theme\}-\$\{state\}\.png`\)/)
+  assert.match(h, /const PIP_DIR = path\.join\(OUT, 'pip-real'\)/)
   assert.doesNotMatch(h, /recordHar|recordVideo|storageState\(/)
-  // Read only: it publishes, follows, likes, reposts and comments nothing.
+  // It follows, likes, reposts and comments nothing; the one thing it publishes is the run's own video reaction (its
+  // original and the reaction, as the run's new members; the test above).
   assert.doesNotMatch(h, /name: \/\^\(Publish\|Post\)\$\/|comment-reply|add-take'\)\.click|repost-action'\)\.click|like-action'\)\.click/)
   assert.match(h, /process\.exit\(failed \? 1 : 0\)/)
 })
@@ -591,7 +692,7 @@ test('the runner refuses a persisting script before anything connects, and the m
     }
     assert.ok(refused, 'a script that commits is refused')
     const listed = read('scripts/db/staging-acceptance/MANIFEST').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
-    assert.deepEqual(listed, ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', 'scripts/db/staging-acceptance/sp-product-003-bf.sql'])
+    assert.deepEqual(listed, ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', 'scripts/db/staging-acceptance/sp-product-003-bf.sql', 'scripts/db/staging-acceptance/sp007-visual-first.sql'])
     execFileSync(join(root, RUNNER), ['--check', ...listed], { cwd: root, stdio: 'pipe' })
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -616,7 +717,7 @@ test('nothing of the staging acceptance reaches member Production', () => {
     assert.doesNotMatch(read(p), /staging-acceptance|STAGING_VERCEL_BYPASS_SECRET|e2e\/hosted/, `${p} runs the staging acceptance`)
   }
   // The SQL refuses member Production and any database whose founder is not the staging founder.
-  for (const f of ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', 'scripts/db/staging-acceptance/sp-product-003-bf.sql', ACCOUNTS, UX13_ACCOUNTS]) {
+  for (const f of ['scripts/db/staging-acceptance/sp-act-001.sql', 'scripts/db/staging-acceptance/referral-auto-confirm.sql', 'scripts/db/staging-acceptance/sp-product-003-bf.sql', 'scripts/db/staging-acceptance/sp007-visual-first.sql', ACCOUNTS, UX13_ACCOUNTS]) {
     const s = read(f)
     assert.match(s, /to_regclass\('env_identity\.marker'\)/, f)
     assert.match(s, /\\getenv sa_founder STAGING_FOUNDER_ACCOUNT_ID/, f)

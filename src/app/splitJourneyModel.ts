@@ -449,3 +449,115 @@ export function cliqueMilestone(next: { name: string; multiplier: number; months
 }
 
 export { firstOf }
+
+// ---------------------------------------------------------------------------
+// SP-PRODUCT-007G (Porcelain): the My Split snapshot. Pure functions over what the server already returned: the
+// milestone (journeyGoal), one next action only when it can be calculated exactly, and today's points per Clique member.
+
+/**
+ * The time zone of the points day. The points engines count a day with sim.day_start(time_zone) (20261230000000):
+ * the loyalty engine with its configuration's time_zone (app_earning_rules.loyalty.time_zone), the Connection Score
+ * rules with theirs (app_boost_overview.time_zone). The snapshot takes the engine's own zone where the server sends it;
+ * with none, it counts no "today" at all rather than guess one (null).
+ */
+export function pointsDayZone(o: { loyaltyEngine: boolean; loyaltyZone: string | null | undefined; rulesZone: string | null | undefined }): string | null {
+  const valid = (z: string | null | undefined) => {
+    if (!z) return null
+    try {
+      new Intl.DateTimeFormat('en-CA', { timeZone: z })
+      return z
+    } catch {
+      return null
+    }
+  }
+  return o.loyaltyEngine ? (valid(o.loyaltyZone) ?? valid(o.rulesZone)) : (valid(o.rulesZone) ?? valid(o.loyaltyZone))
+}
+
+/** The calendar day (YYYY-MM-DD) an instant falls on in the points day's time zone. */
+export function pointsDay(at: string | Date, zone: string): string {
+  const d = typeof at === 'string' ? new Date(at) : at
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+}
+
+/** "Toronto" for America/Toronto: the place a member recognises the points day by. */
+export const zoneCity = (zone: string) => (zone.split('/').pop() ?? zone).replace(/_/g, ' ')
+
+export type SnapshotAction =
+  /** "N more qualified views": each at the server's fixed base, total = views x base, reaching the milestone. */
+  | { kind: 'views'; views: number; each: number; total: number }
+  /** An empty Clique: the one thing to do first (no number). */
+  | { kind: 'clique' }
+
+/**
+ * The snapshot's one next action, only when it is exactly calculable:
+ *   - nothing while rewards are paused, or without a numeric milestone still ahead;
+ *   - an empty Clique: add creators first (no number);
+ *   - "N more qualified views" only under today's fixed engine (Clique loyalty, live_points off) with the server's own
+ *     base points per view and no weekly bonus in force (a Boost would make a view worth more, so N would be wrong).
+ *     Under multipliers (revised engine), the weekly progression (live_points) or the earlier per-action schedule, or
+ *     whenever a bonus or the base is unknown, nothing: no "N more" is guessed.
+ */
+export function snapshotNextAction(i: {
+  engine: EarnEngine
+  paused: boolean
+  goal: JourneyGoal | null
+  /** The server's base points per qualified view (app_earning_rules or app_loyalty_summary); null when it sent none. */
+  basePoints: number | null
+  /** Whether a weekly bonus could add to a view: true, false, or null when unknown. */
+  bonusInForce: boolean | null
+  cliqueSize: number | null
+}): SnapshotAction | null {
+  if (i.paused) return null
+  if (i.cliqueSize === 0) return { kind: 'clique' }
+  if (i.engine !== 'today' || i.bonusInForce !== false) return null
+  if (i.basePoints === null || !Number.isFinite(i.basePoints) || i.basePoints <= 0) return null
+  const g = i.goal
+  if (!g || (g.kind !== 'qualify' && g.kind !== 'level')) return null
+  if ((g.kind === 'qualify' && g.qualified) || g.remaining <= 0) return null
+  const views = Math.ceil(g.remaining / i.basePoints)
+  return { kind: 'views', views, each: i.basePoints, total: views * i.basePoints }
+}
+
+/** One ledger entry the breakdown reads, from either source (app_points_activity or app_my_points_history). */
+export type DayEntry = {
+  at: string
+  points: number
+  /** The creator's id where the source names it (app_points_activity), else null. */
+  creatorId: string | null
+  creatorUsername: string | null
+  postId: string | null
+  /** confirmed counts in the balance; pending is recorded but not counted yet; excluded is neither (rejected, refused). */
+  state: 'confirmed' | 'pending' | 'excluded'
+}
+
+export type CliqueMember = { id: string; username: string; displayName: string }
+export type CliqueDayRow = { member: CliqueMember; confirmed: number; pending: number; posts: number }
+
+/**
+ * Today's points per Clique member: the entries of the points day (in the engine's zone) whose creator is in the
+ * member's Clique, summed per creator from the server's own entries (never an estimate). Confirmed and pending are kept
+ * apart; rejected entries are left out; a reversal (negative) cancels its award. `posts` counts the distinct posts behind
+ * the confirmed points. Largest first; creators with nothing today are left out.
+ */
+export function todayByCliqueMember(entries: DayEntry[], clique: CliqueMember[], zone: string, now: Date = new Date()): CliqueDayRow[] {
+  const today = pointsDay(now, zone)
+  const byId = new Map(clique.map((m) => [m.id, m]))
+  const byName = new Map(clique.map((m) => [m.username.toLowerCase(), m]))
+  const rows = new Map<string, CliqueDayRow & { postIds: Set<string> }>()
+  for (const e of entries) {
+    if (e.state === 'excluded' || !e.at || pointsDay(e.at, zone) !== today) continue
+    const m = (e.creatorId ? byId.get(e.creatorId) : undefined) ?? (e.creatorUsername ? byName.get(e.creatorUsername.toLowerCase()) : undefined)
+    if (!m) continue
+    const row = rows.get(m.id) ?? { member: m, confirmed: 0, pending: 0, posts: 0, postIds: new Set<string>() }
+    if (e.state === 'pending') row.pending += e.points
+    else {
+      row.confirmed += e.points
+      if (e.postId && e.points > 0) row.postIds.add(e.postId)
+    }
+    rows.set(m.id, row)
+  }
+  return [...rows.values()]
+    .map(({ postIds, ...r }) => ({ ...r, posts: postIds.size }))
+    .filter((r) => r.confirmed > 0 || r.pending > 0)
+    .sort((a, b) => b.confirmed - a.confirmed || b.pending - a.pending || a.member.displayName.localeCompare(b.member.displayName))
+}

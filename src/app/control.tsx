@@ -650,7 +650,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   membership_interest: {
     title: 'Membership interest',
-    body: 'The Support dialog offers $5, $10, $15, $25 or a custom amount a month, with a confirmation step. Non-binding interest only: nothing is charged and no payment is taken. Counts appear under Membership interest.',
+    body: 'No effect on members any more: the paid Support dialog was removed from the member app (SP-PRODUCT-007, Dec 23), so this switch changes nothing they see. Interest recorded earlier stays under Membership interest. Nothing is charged and no payment is taken.',
   },
   shadow_engine: {
     title: 'Pilot economy simulation',
@@ -734,7 +734,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   activity_feed: {
     title: 'Unified Activity feed',
-    body: 'Activity becomes one chronological feed (Today, Yesterday, Earlier) with unread markers, each item read when opened, and Mark all as read. A compact filter keeps Comments and replies, and the separate Conversations icon stays. Opening Activity never marks everything read. Off: the current Activity Centre.',
+    body: 'Activity becomes one chronological feed (Today, Yesterday, Earlier) with unread markers, each item read when opened, and Mark all as read. Two views, All and Conversations (SP-PRODUCT-007H); with design_v2 the bell also counts unread conversations, each once. Opening Activity never marks everything read. Off: the current Activity Centre.',
   },
   founder_intelligence: {
     title: 'Founder intelligence',
@@ -743,6 +743,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   sequenced_mentions: {
     title: 'Mentions in sequenced reactions',
     body: "Members can @mention people in the lines of text of a sequenced reaction, with the same suggestions as everywhere else, and the names show as links when it plays. A member named in the caption and the lines is alerted once per reaction, with every mention rule: only people the author can see, never across a block, only members who accepted the privacy notice that covers mentions, at most 10 per reaction. Needs Mentions and Sequenced reactions on. Nothing is earned or paid. Off: the lines of text are plain text and nobody named there is alerted.",
+  },
+  visual_first: {
+    title: 'Visual first',
+    body: "A new post needs a photo or video; the caption stays optional. Written reactions, comments and Official posts are unchanged. Posts with only text, and reactions to them, leave Home, the Clique strip, Discover, search, reposts, recommendations and other members' profiles; each member still sees all of their own on their profile, and a post's own link still opens. Nothing is deleted: every post, comment, like, repost, report and point is kept. Off: text posts publish and appear everywhere, as before.",
   },
 }
 
@@ -1524,6 +1528,7 @@ function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; on
         </p>
       </fieldset>
       <PostComposer
+        allowText
         label="Official post"
         placeholder="Write an update from Splitpost…"
         onPost={async ({ text, requestId, photo, video }) => {

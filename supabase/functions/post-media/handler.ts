@@ -39,6 +39,11 @@ export interface Deps {
   drainKeyMatches(presented: string): boolean
   /** True only for the exact sample media key (constant time); false if none is configured (the route then refuses). */
   sampleKeyMatches(presented: string): boolean
+  /**
+   * True only where the poster backfill route may run (SP-PRODUCT-007, 20270130700000): Staging and local Supabase,
+   * never member Production. Set by the entry point from the project; missing means no.
+   */
+  posterBackfillAllowed?: boolean
   /** Stores a sample creator's picture or cover in its own bucket (never overwriting). */
   uploadIdentity(bucket: IdentityBucket, path: string, bytes: Uint8Array): Promise<boolean>
   log(event: string, detail?: Record<string, string | number | boolean>): void
@@ -223,6 +228,15 @@ export async function handle(req: Request, action: string, deps: Deps): Promise<
     // database chooses for sample creators; nothing becomes visible until the owner applies the batch.
     if (!deps.sampleKeyMatches(req.headers.get('x-sample-media-key') ?? '')) return json(401, { error: 'not_signed_in' })
     return await sampleUpload(req, deps)
+  }
+
+  if (action === 'poster-backfill') {
+    // SP-PRODUCT-007 posters for existing videos (20270130700000): the founder's Staging poster workflow lists published
+    // videos without a poster and stores one frame of each as its poster. Staging and local only (never member
+    // Production), and keyed like the sample route: it carries no member and must present the sample media key.
+    if (deps.posterBackfillAllowed !== true) return json(404, { error: 'not_found' })
+    if (!deps.sampleKeyMatches(req.headers.get('x-sample-media-key') ?? '')) return json(401, { error: 'not_signed_in' })
+    return await posterBackfill(req, deps)
   }
 
   const token = bearer(req)
@@ -681,4 +695,78 @@ export async function sampleUpload(req: Request, deps: Deps): Promise<Response> 
   if (!stored.ok) return sampleRefused(stored)
   deps.log('sample_staged', { kind, bytes: out.length })
   return json(200, { kind, target, width: spec.width, height: spec.height, bytes: out.length, sha256 })
+}
+
+
+// ===================================================================================================================
+// SP-PRODUCT-007 posters for existing videos (20270130700000): the founder's Staging poster workflow only.
+// Kept in this one section (plus the keyed route in handle and posterBackfillAllowed in the entry point) so it stays
+// apart from every other change to this function. Staging and local Supabase only: never member Production.
+// ===================================================================================================================
+
+/** Where the poster backfill route may run: Staging and local Supabase only. Member Production, or anything else, never. */
+export const posterBackfillAllowedFor = (role: string | null): boolean => role === 'staging' || role === 'local'
+// Long enough for the workflow to read one frame of each listed video, one after another.
+export const POSTER_BACKFILL_LINK_SECONDS = 600
+export const POSTER_BACKFILL_MAX_LIST = 10
+type PosterTarget = { upload_id: string; video_path: string; poster_path: string }
+const posterTargets = (data: unknown): PosterTarget[] =>
+  (Array.isArray(data) ? data : []).filter((x): x is PosterTarget => !!x && typeof x === 'object'
+    && typeof (x as PosterTarget).upload_id === 'string' && UUID.test((x as PosterTarget).upload_id)
+    && typeof (x as PosterTarget).video_path === 'string' && VIDEO_PATH.test((x as PosterTarget).video_path)
+    && typeof (x as PosterTarget).poster_path === 'string' && POSTER_PATH.test((x as PosterTarget).poster_path)
+    && (x as PosterTarget).video_path.endsWith(`${(x as PosterTarget).upload_id}.mp4`)
+    && (x as PosterTarget).poster_path.endsWith(`${(x as PosterTarget).upload_id}-poster.jpg`))
+
+/**
+ * Posters for existing videos (20270130700000), for the founder's Staging poster workflow only. Two steps, named by
+ * x-poster-step; the database chooses every video and path (svc_videos_without_poster), nothing from the request is a path:
+ *   list    at most ten published videos without a poster on live posts, newest first, each with a short signed link
+ *           (10 minutes) so the workflow reads one frame. No view, session or award is recorded: links are not plays.
+ *   store   one JPEG frame for one listed upload (x-upload-id): the database is asked again whether it still has no
+ *           poster, then the photo checks (a full decode under limits, a fresh encode at most 800 px and 200 KB), then
+ *           the poster path the database chose, then svc_video_poster_stored, which never replaces a poster.
+ */
+export async function posterBackfill(req: Request, deps: Deps): Promise<Response> {
+  const step = req.headers.get('x-poster-step') ?? ''
+  if (step === 'list') {
+    const limit = Number(req.headers.get('x-poster-limit') ?? '')
+    if (!Number.isInteger(limit) || limit < 1 || limit > POSTER_BACKFILL_MAX_LIST) return json(400, { error: 'invalid_request' })
+    const r = await deps.serviceRpc('svc_videos_without_poster', { p_limit: limit })
+    if (!r.ok) return refuse(r)
+    const rows = posterTargets(r.data)
+    if (rows.length === 0) return json(200, { videos: [] })
+    const links = await deps.sign(rows.map((x) => x.video_path), POSTER_BACKFILL_LINK_SECONDS, 'post-videos')
+    if (!links) return json(502, { error: 'storage_unavailable' })
+    const videos = rows.flatMap((x) => (links[x.video_path] ? [{ uploadId: x.upload_id, src: links[x.video_path] }] : []))
+    deps.log('poster_backfill_listed', { listed: videos.length })
+    return json(200, { videos, expiresIn: POSTER_BACKFILL_LINK_SECONDS })
+  }
+  if (step === 'store') {
+    const id = req.headers.get('x-upload-id') ?? ''
+    if (!UUID.test(id)) return json(400, { error: 'invalid_request' })
+    const bytes = await readBody(req, MAX_INPUT_BYTES)
+    if (!bytes) return json(413, { error: 'too_large' })
+    try {
+      checkHeader(bytes)
+    } catch (e) {
+      return json(422, { error: e instanceof ImageRejected ? e.code : 'not_jpeg' })
+    }
+    const r = await deps.serviceRpc('svc_videos_without_poster', { p_limit: 1, p_upload: id })
+    if (!r.ok) return refuse(r)
+    const target = posterTargets(r.data).find((x) => x.upload_id === id)
+    if (!target) return json(404, { error: 'not_found' })
+    let v
+    try {
+      v = makeVariants(bytes)
+    } catch (e) {
+      return json(422, { error: e instanceof ImageRejected ? e.code : 'not_decodable' })
+    }
+    if (!(await deps.upload(target.poster_path, v.feed, 'post-videos', 'image/jpeg', true))) return json(502, { error: 'storage_unavailable' })
+    const done = await deps.serviceRpc('svc_video_poster_stored', { p_upload: id, p_bytes: v.feed.length })
+    if (!done.ok) return refuse(done)
+    deps.log('poster_backfill_stored', { bytes: v.feed.length })
+    return json(200, { ok: true, bytes: v.feed.length })
+  }
+  return json(400, { error: 'invalid_request' })
 }

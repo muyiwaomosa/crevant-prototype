@@ -68,6 +68,11 @@ update ops.feature_switches set enabled = true where feature in ('sharing', 'pro
 update sim.reward_settings set paused = false where id;
 SQL
 for f in supabase/migrations/*.sql; do q "insert into supabase_migrations.schema_migrations values ('$(basename "$f" | cut -d_ -f1)') on conflict do nothing" >/dev/null; done
+# SP-PRODUCT-007: visual first on (with takes and the profile tabs it reads), as Staging has them since Dec 23, for
+# the runs that need it; off again before the rollbacks below (which refuse while their switches are on).
+VF_SWITCHES="'visual_first', 'reactions', 'profile_reactions', 'profile_reposts'"
+vf_switches() { q "update ops.feature_switches set enabled = $1, updated_at = now() where feature in ($VF_SWITCHES)" >/dev/null; }
+vf_switches true
 node scripts/taxonomy/load.mjs --sql --reason "staging acceptance test" 2>/dev/null >"$WORK/taxonomy.sql" || fail "the taxonomy seeds did not load"
 "${P[@]}" -f "$WORK/taxonomy.sql" >/dev/null
 q "select taxonomy.activate_version((select max(id) from taxonomy.versions), 'test', 'staging acceptance test')" >/dev/null
@@ -105,6 +110,7 @@ grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPT
 grep -q "SAMPLE ECONOMICS ACCEPTANCE: PASS" <<<"$out" || fail "the sample economics acceptance did not run inside sp-act-001"
 grep -q "| \`scripts/db/staging-acceptance/sp-act-001.sql\` | PASS |" "$WORK/summary.md" || fail "the run summary has no PASS row"
 grep -q "^PASS  scripts/db/staging-acceptance/referral-auto-confirm.sql .*REFERRAL AUTO-CONFIRM ACCEPTANCE: PASS" <<<"$out" || fail "no PASS summary line for the referral auto-confirm acceptance"
+grep -q "^PASS  scripts/db/staging-acceptance/sp007-visual-first.sql .*VISUAL FIRST ACCEPTANCE: PASS" <<<"$out" || fail "no PASS summary line for the visual first acceptance"
 [ "$(state)" = "$before" ] || { diff <(echo "$before") <(state) >&2 || true; fail "the runner left something behind (legacy rules)"; }
 echo "PASS: the runner passes on a staging-shaped database (legacy rules); every table and control unchanged"
 
@@ -132,7 +138,32 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # The later earning rules compatibility (20270127600000), Package E bell correction (20270127500000), Package F (20270127400000), Package E (20270127300000), Package D (20270127200000), Package C (20270127100000), Package B (20270127000000), Package A (20270126900000), PTS-2 video attention (20270126800000) and IR-1 registration name guard (20270126700000) first, then the SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
 # rollbacks, as on staging), and applied again below. SP-PRODUCT-005's interface foundations (20270129000000), SP-PRODUCT-004A's mention recipient acceptance (20270128900000), mention cleanup (20270128800000), SP-PRODUCT-004's My Clique limit (20270128700000), video autoplay switch (20270128600000), live camera switch (20270128500000), take report evidence (20270128400000), sequenced takes (20270128300000), creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
-# SP-PRODUCT-005H's dashboard glance (20270130300000) goes before everything else, when it is recorded, then
+vf_switches false
+# SP-PRODUCT-007's video poster runner (20270130700000) goes before everything else, when it is recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130700000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 VIDEO POSTER RUNNER' \
+    -f scripts/db/staging-rollback-sp007-video-poster-runner.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007 video poster runner rollback"
+  SP007VR_ROLLED_BACK=1
+fi
+# SP-PRODUCT-007's video poster backfill (20270130600000), when it is recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130600000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 VIDEO POSTER BACKFILL' \
+    -f scripts/db/staging-rollback-sp007-video-poster-backfill.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007 video poster backfill rollback"
+  SP007VP_ROLLED_BACK=1
+fi
+# SP-PRODUCT-007's visual first (20270130500000), when it is recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130500000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 VISUAL FIRST' \
+    -f scripts/db/staging-rollback-sp007-visual-first.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007 visual first rollback"
+  SP007VF_ROLLED_BACK=1
+fi
+# SP-PRODUCT-007H's conversations v2 (20270130400000), when it is recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130400000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 CONVERSATIONS V2' \
+    -f scripts/db/staging-rollback-sp007-conversations-v2.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007H conversations v2 rollback"
+  SP007CV_ROLLED_BACK=1
+fi
+# SP-PRODUCT-005H's dashboard glance (20270130300000), when it is recorded, then
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130300000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP005 DASHBOARD GLANCE' \
     -f scripts/db/staging-rollback-sp005-dashboard-glance.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-005H dashboard glance rollback"
@@ -400,6 +431,22 @@ if [ -n "${SP005HG_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270130300000_sp005_dashboard_glance.sql >/dev/null || fail "20270130300000 does not apply again"
   q "insert into supabase_migrations.schema_migrations values ('20270130300000') on conflict do nothing" >/dev/null
 fi
+if [ -n "${SP007CV_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130400000_sp007_conversations_v2.sql >/dev/null || fail "20270130400000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130400000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP007VF_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130500000_sp007_visual_first.sql >/dev/null || fail "20270130500000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130500000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP007VP_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130600000_sp007_video_poster_backfill.sql >/dev/null || fail "20270130600000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130600000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP007VR_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130700000_sp007_video_poster_runner.sql >/dev/null || fail "20270130700000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130700000') on conflict do nothing" >/dev/null
+fi
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 
 # 3. Refused, changing nothing: another founder, and no founder given.
@@ -551,15 +598,36 @@ SQL
 [ "$(q "select count(*) from taxonomy.nodes n where n.version_id = taxonomy.active_version() and taxonomy.selectable_subject(n.version_id, n.id)
         and not exists (select 1 from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null and m.topic = n.id)")" = 0 ] \
   || fail "the setup did not give every subject a sample creator"
+vf_switches true
 before=$(state)
 out=$(run) || { echo "$out" | grep -E "FAIL|ERROR" | head -20 >&2; fail "the runner failed when every subject already has a sample creator"; }
 grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPTANCE: PASS" <<<"$out" || fail "no PASS line when every subject already has a sample creator"
 [ "$(state)" = "$before" ] || fail "the runner kept a change when every subject already has a sample creator"
-out=$(acc seed "$PW" || true)
-grep -q "refused: every content subject already has an active sample creator; nothing was changed" <<<"$out" \
-  || fail "the accounts seed did not refuse when every subject already has a sample creator"
-[ "$(state)" = "$before" ] || fail "a refused seed changed something"
-echo "PASS: when every subject already has a sample creator, row 15 retires one for its rolled back transaction only (nothing kept), and the accounts seed refuses, changing nothing"
+samples() { q "select coalesce(md5(string_agg(format('%s|%s|%s|%s|%s', m.user_id, m.topic, m.retired_at, m.publishing_paused, p.username), ',' order by m.user_id)), '')
+                from ops.managed_accounts m left join public.profiles p on p.id = m.user_id"; }
+sample_posts() { q "select count(*) || '/' || coalesce(md5(string_agg(q.id::text || q.status, ',' order by q.id)), '') from ops.sample_post_queue q"; }
+samples_before=$(samples)
+sample_posts_before=$(sample_posts)
+out=$(acc seed "$PW") || { echo "$out" >&2; fail "the accounts seed failed when every subject already has a sample creator"; }
+grep -q "STAGING ACCEPTANCE ACCOUNTS: SEEDED" <<<"$out" || fail "the accounts seed did not seed the other accounts when every subject already has a sample creator"
+grep -q "every content subject already has an active sample creator: no acceptance sample creator made, none touched" <<<"$out" \
+  || fail "the accounts seed did not say it made no acceptance sample creator"
+[ "$(samples)" = "$samples_before" ] || fail "the accounts seed changed a real sample creator"
+[ "$(sample_posts)" = "$sample_posts_before" ] || fail "the accounts seed queued or changed a sample post"
+[ "$(q "select count(*) from public.profiles where username = 'acceptance_sample'")" = 0 ] || fail "an acceptance sample creator was made with no free subject"
+acc remove "" >/dev/null || fail "remove failed after a seed with no free subject"
+# What an account deletion keeps, as above, less everything the sample creator would have added: 8 deletion register
+# rows, the 7 members' audit trail, the gate's one open and close pair and the 6 marked test product events. With
+# visual_first on, the creator's setup post is stored as a photo post with no file behind it (pg_temp.sa_post), so its
+# deletion queues the usual 2 file removals (full and feed sizes), as any deleted photo post does.
+expected=$(echo "$before" | awk -F= -v OFS== '
+  $1 == "ops.deletion_register" { $2 += 8 } $1 == "ops.member_access_events" { $2 += 14 } $1 == "ops.media_deletions" { $2 += 2 }
+  $1 == "ops.member_launch_events" { $2 += 2 } $1 == "analytics.events" { $2 += 6 } { print }' | sed '$d')
+after=$(state)
+[ "$(sed '$d' <<<"$after")" = "$expected" ] || { diff <(echo "$expected") <(sed '$d' <<<"$after") >&2 || true; fail "seed then remove with no free subject left something behind"; }
+[ "$(tail -1 <<<"$after")" = "$(tail -1 <<<"$before")" ] || fail "seed then remove with no free subject changed a control in force"
+[ "$(samples)" = "$samples_before" ] || fail "remove changed a real sample creator"
+echo "PASS: when every subject already has a sample creator, row 15 retires one for its rolled back transaction only (nothing kept), and the accounts seed seeds the other accounts without making an acceptance sample creator or touching a real one; remove leaves every count as it was"
 
 # 6. Never on member Production.
 q "create schema if not exists env_identity; create table if not exists env_identity.marker (id boolean primary key)" >/dev/null

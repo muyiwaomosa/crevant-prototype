@@ -25,6 +25,8 @@ import { useConnection } from './connection'
 import { PointsFloat } from './points'
 import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 import { NavBack } from './navigation'
+import { VideoPlaceholder } from './videoPlaceholder'
+import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
@@ -123,7 +125,7 @@ export function useVideoLinks(id: string | null): VideoLinks | null {
  * A video's thumbnail for grid tiles (BL-004): its poster, or for a video without
  * one (posted before posters worked everywhere) the first frame, read from the
  * start of the file only. Nothing plays and there is no sound. Until the link
- * arrives, or if the video can't be shown, the tile keeps its designed cobalt.
+ * arrives, or if the video can't be shown, the tile shows the branded placeholder (SP-PRODUCT-007).
  */
 export function VideoThumb({ post }: { post: Post }) {
   const ctx = useContext(Ctx)
@@ -147,7 +149,8 @@ export function VideoThumb({ post }: { post: Post }) {
     return () => io.disconnect()
   }, [near])
   return (
-    <span ref={box} className="absolute inset-0 bg-linear-to-br from-brand-600 to-brand-800" aria-hidden="true" data-testid="video-thumb">
+    <span ref={box} className="absolute inset-0" aria-hidden="true" data-testid="video-thumb">
+      <VideoPlaceholder />
       {links && !failed && links.poster && (
         <img src={links.poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} data-testid="video-thumb-poster" />
       )}
@@ -201,6 +204,9 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   // The shape the browser actually shows (BL-003): rotation applied, from the poster
   // before play and the video itself once it loads. Starts from the server's record.
   const [shown, setShown] = useState<number | null>(null)
+  // SP-PRODUCT-007: without a poster, the branded placeholder shows until the video's first frame is drawn (the link
+  // it was drawn from), instead of a dark box.
+  const [frameOf, setFrameOf] = useState<string | null>(null)
   useEffect(() => {
     ctx.request(post.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -219,6 +225,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
     ctx.request(post.id, true)
   }
   const ratio = clampRatio(shown ?? media.width / media.height)
+  const frame = mediaFrameRatio(ratio)
   const posterUrl = links ? links.poster : null
   useEffect(() => {
     if (!posterUrl || typeof Image === 'undefined') return
@@ -244,7 +251,16 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   }
   return (
     <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <div className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`} style={{ aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` }} data-ratio={ratio.toFixed(3)}>
+      {/* SP-PRODUCT-007 media consistency: in a feed card the frame is the photo's frame (full width, same radius, same
+          shape bounds and height cap), and the video fills it (cover, centred), never stretched; full screen shows it whole. Bleed players
+          (the take screen's original, the floating reaction player) keep their own sizing. */}
+      <div
+        className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`}
+        style={bleed ? { aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` } : { aspectRatio: String(frame.ratio), maxHeight: MEDIA_MAX_HEIGHT }}
+        data-ratio={ratio.toFixed(3)}
+        data-frame={(bleed ? ratio : frame.ratio).toFixed(3)}
+        data-media-frame={bleed ? undefined : 'video'}
+      >
         {links === undefined && <div className="absolute inset-0 animate-pulse bg-on-media/10" aria-hidden="true" />}
         <span className="pointer-events-none absolute inset-x-0 bottom-1/3 h-0" aria-hidden="true">
           <PointsFloat target={{ postId: post.id, action: 'video_completion' }} />
@@ -282,6 +298,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             </button>
           </div>
         )}
+        {links && !links.poster && frameOf !== links.src && <VideoPlaceholder testId="post-video-placeholder" />}
         {links && (
           <video
             ref={ref}
@@ -293,10 +310,16 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
-            className="absolute inset-0 h-full w-full bg-surface-media object-contain"
+            // SP-PRODUCT-007 correction (Dec 23): in a feed card the video fills the frame edge to edge (cover, centred),
+            // the same rule as photos, with no coloured bands; full screen always shows the whole original (contain).
+            // Bleed players (the floating reaction player, the take screen's original) keep contain.
+            className={`absolute inset-0 h-full w-full ${bleed ? 'object-contain' : 'object-cover object-center [&:fullscreen]:object-contain [&:-webkit-full-screen]:object-contain'} ${links.poster || frameOf === links.src ? 'bg-surface-media' : 'bg-transparent'}`}
+            data-fit={bleed ? 'contain' : 'cover'}
+            onLoadedData={() => setFrameOf(links.src)}
             onError={failed}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
             onPlay={() => {
+              setFrameOf(links.src)
               if (auto.takeProgrammaticPlay()) return
               auto.engage()
               completion.onPlay()
@@ -335,7 +358,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
           </div>
         )}
       </div>
-      <p className="mt-1 text-meta text-ink-600">Video, {formatDuration(media.durationMs)}</p>
+      {/* The player shows the duration itself; the line stays for screen readers only (SP-PRODUCT-007 correction). */}
+      <p className="sr-only" data-testid="post-video-duration">Video, {formatDuration(media.durationMs)}</p>
     </div>
   )
 }
