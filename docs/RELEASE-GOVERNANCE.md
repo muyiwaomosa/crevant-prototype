@@ -113,6 +113,21 @@ belongs to, with its result. Because runs Claude starts show the owner's
 account as actor, that record is what tells them apart from the founder's own
 runs.
 
+**SP-007 switches on staging.** Founder authorization of December 23, 2026:
+"you may enable approved SP-007 feature switches on Staging without requiring
+my individual approval". Claude uses `staging-sp007-switch.yml`
+(`scripts/db/staging-sp007-switch.sh`), which changes only the switches on its
+reviewed list (today `visual_first`), only on staging, behind the same release
+gate and target check, and records each change as Control Center does (the
+switch row and an append-only `ops.feature_switch_events` row whose reason
+starts "staging workflow:", changed by `staging-workflow:<actor>`). Adding a
+switch to the list needs a reviewed pull request. The same workflow sets the
+staging photo posting audience (`photos_audience`, members or founder; founder
+decision of December 23, 2026, "Open photos on Staging") through the server's
+recorded `ops.set_photo_audience`, exactly as docs/EARLY-ACCESS-ACTIVATION.md
+does; it never changes `photos_enabled`, the storage cap or the egress limits.
+Production switches, financial settings and economic rules remain the founder's.
+
 **Stop conditions.** Claude stops and reports, without retrying around it,
 when a run fails a safeguard, when a plan lists any migration other than the
 ones expected, or when a run would need a configuration change.
