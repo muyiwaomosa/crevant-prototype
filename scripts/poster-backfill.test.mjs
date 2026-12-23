@@ -1,7 +1,7 @@
 // SP-PRODUCT-007 posters for existing videos (20270130700000): the founder's Staging poster workflow and its script.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { backfill, frameArgs, MAX_LIST, MAX_RUN, nextBatch } from './media/poster-backfill.mjs'
@@ -17,25 +17,32 @@ const hasFfmpeg = (() => {
   }
 })()
 
-test('the workflow: owner only, staging branch, release gate, typed project, staging environment, existing secrets kept apart', () => {
-  const w = read('.github/workflows/staging-poster-backfill.yml')
+test('the poster steps live in the registered sample media workflow: reserved names, no new input, guards unchanged, secrets kept apart', () => {
+  const w = read('.github/workflows/staging-sample-media-upload.yml')
   assert.match(w, /^on:\n  workflow_dispatch:/m, 'started by hand only')
+  // The same two inputs as the copy registered on main: no new input, so it starts from staging as it is.
+  const inputs = w.slice(w.indexOf('    inputs:'), w.indexOf('\npermissions:'))
+  assert.deepEqual([...inputs.matchAll(/^ {6}([a-z_]+):$/gm)].map((m) => m[1]), ['batch', 'confirm_project_ref'])
   assert.match(w, /if: github\.ref == 'refs\/heads\/staging' && github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner/)
   assert.match(w, /run: node scripts\/staging-release\.mjs gate/)
   assert.match(w, /run: scripts\/db\/verify-staging-target\.sh/)
   assert.match(w, /environment: staging/)
   assert.match(w, /EXPECTED_PROJECT_REF: kpudeppgokpjhvaqrprn/)
   assert.match(w, /permissions:\n  contents: read/)
+  // The gate and the target check come before every poster step.
+  const steps = w.slice(w.indexOf('    steps:'))
+  assert.ok(steps.indexOf('staging-release.mjs gate') < steps.indexOf('Which poster step') && steps.indexOf('verify-staging-target.sh') < steps.indexOf('Which poster step'))
+  // A batch is staged only for a name that is not reserved; the poster steps only for the reserved names.
+  assert.match(w, /- name: Stage the batch\n        if: \$\{\{ !startsWith\(inputs\.batch, 'posters-'\) \}\}/)
+  assert.match(w, /\[\[ "\$BATCH" =~ \^posters-run-\(\[0-9\]\{1,2\}\)\$ \]\] && \[ "\$\{BASH_REMATCH\[1\]\}" -ge 1 \] && \[ "\$\{BASH_REMATCH\[1\]\}" -le 25 \]/)
   // Only secrets that already exist, and never the database URL and the key in the same step.
   assert.deepEqual([...new Set([...w.matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1]))].sort(), ['STAGING_DATABASE_URL', 'STAGING_SAMPLE_MEDIA_KEY'])
-  for (const step of w.slice(w.indexOf('    steps:')).split(/\n      - /)) {
+  for (const step of steps.split(/\n      - /)) {
     assert.ok(!(step.includes('STAGING_DATABASE_URL') && step.includes('SAMPLE_MEDIA_KEY')), 'the database URL and the key never share a step')
   }
   assert.ok(!/PRODUCTION|MEMBERS_|brfdqkondnnzsguailcc|hmrliwoychnqrbbydorg/.test(w), 'no Production secret or project')
-  // count is read only; run is bounded and checks that no view or award count moved.
-  assert.match(w, /options:\n          - count\n          - run\n        default: count/)
-  assert.match(w, /\[ "\$LIMIT" -ge 1 \] && \[ "\$LIMIT" -le 25 \]/)
   assert.match(w, /if \[ "\$views" != "\$VIEWS_BEFORE" \]; then\n            echo "::error::view or award counts moved/)
+  assert.ok(!existsSync(new URL('../.github/workflows/staging-poster-backfill.yml', import.meta.url)), 'no separate workflow (it could not start until on main)')
 })
 
 test('the counts are read only and print aggregates only', () => {

@@ -144,11 +144,14 @@ creators coming back. This is it.
    - `store` takes one JPEG for one listed upload. It asks the database again, runs the photo checks (full decode under
      limits, fresh encode at most 800 px and 200 KB), writes the poster path the database chose, then calls the existing
      `svc_video_poster_stored`, which records a poster only while there is none.
-3. **The workflow** `.github/workflows/staging-poster-backfill.yml` (owner only, staging branch, release gate, typed
-   project reference, staging environment):
-   - `count` is read only: live post videos with and without a poster, plus the view and award counts.
-   - `run` takes the counts, then adds at most 25 posters with `scripts/media/poster-backfill.mjs`, then takes the counts
-     again. The run fails if any view, video session, qualification, points or loyalty count moved.
+3. **The workflow** is the registered `.github/workflows/staging-sample-media-upload.yml` ("Sample creator media upload
+   on staging"). GitHub only starts a workflow whose file is on `main`, so the poster steps live in this one, which is
+   already on main, uses the same key, and has the same guards (owner only, staging branch, release gate, typed project
+   reference, staging environment). Two reserved values of its existing `batch` input select them, so no new input is
+   needed:
+   - `posters-count` is read only: live post videos with and without a poster, plus the view and award counts.
+   - `posters-run-<N>` (N from 1 to 25) takes the counts, adds at most N posters with `scripts/media/poster-backfill.mjs`,
+     then takes the counts again. The run fails if any view, video session, qualification, points or loyalty count moved.
    - The script reads one representative frame of each video with ffmpeg on the runner (a second in, the most typical of
      the next 30 frames). It reads only the byte ranges ffmpeg asks for, through a local counting proxy, so every run
      reports the real transfer.
@@ -170,8 +173,8 @@ creators coming back. This is it.
    commit to deploy (the merge commit, or a later staging tip that also carries other post-media changes):
    `node scripts/functions/deploy.mjs deploy --target staging --function post-media --commit <full sha> --operator <your label> --confirm "DEPLOY post-media TO kpudeppgokpjhvaqrprn"`
    Then verify it with `verify-functions.yml` (target staging, function post-media).
-2. Run **Video posters on staging** with mode `count`, then `run` with a limit of 10, then `run` again until `without`
-   reads 0 (or only videos ffmpeg can't read remain; the log names them).
+2. Run **Sample creator media upload on staging** from `staging` with batch `posters-count`, then `posters-run-10`, and
+   repeat `posters-run-10` until `without` reads 0 (or only videos ffmpeg can't read remain; the log names them).
 
 ### Production proposal (not authorized; for approval)
 

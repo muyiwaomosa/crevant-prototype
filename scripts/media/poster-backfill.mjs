@@ -1,5 +1,5 @@
 // Posters for existing videos on STAGING (SP-PRODUCT-007, 20270130700000): the founder's Staging poster workflow
-// (.github/workflows/staging-poster-backfill.yml) runs this on a GitHub runner.
+// (.github/workflows/staging-sample-media-upload.yml, batch posters-run-<N>) runs this on a GitHub runner.
 //
 //   SAMPLE_MEDIA_KEY=... node scripts/media/poster-backfill.mjs --limit <1-25> [--out <dir>]
 //
