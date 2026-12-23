@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { MessageSquareHeart, Plus } from 'lucide-react'
+import { MessageSquareHeart, Plus, Search } from 'lucide-react'
 import { NavIcons } from './shell'
 import { useKeptScrollX } from './navigation'
 import type { MyQualification, Relationship } from './api'
@@ -15,6 +15,7 @@ import { useFeaturesState } from './onboarding'
 import { useCountUp } from './points'
 import { POINTS_COPY } from './pointsCopy'
 import { goalSentence, journeyBalance, journeyGoal, journeyLevels } from './splitJourneyModel'
+import { useCliqueLimit } from './cliqueLimit'
 
 /**
  * SP-UX-002 v1.3, stream S3 (04-TECHNICAL-IMPACT §7, decision 3; baseline
@@ -76,13 +77,23 @@ const signatureItem = ({ isActive }: { isActive: boolean }) =>
   )
 
 /**
- * SP-PRODUCT-006A (design_v2, Signature): the header's right side is the Activity bell alone (with its unread count).
- * Conversations become a filter inside Activity, and Settings, Creator Insights and Help Shape Splitpost move to the
- * owner's Profile (its Creator Insights action and its menu).
+ * SP-PRODUCT-007 Porcelain refinement (Dec 23 amendment, section 2): the header's right side is Search, Insights and the
+ * Activity bell, in that order, each a 44px target. Search opens the one search across creators, topics and posts
+ * (Discover itself while ux13_discover is off, where that search lives); Insights opens the member's own Insights
+ * (/app/insights, the same page and checks as the Profile's Insights action); the bell opens Activity. Saved stays in
+ * the Profile; Settings and Help Shape Splitpost stay in the owner's Profile menu.
  */
 export function SignatureHeaderEnd() {
+  const features = useFeaturesState()
+  const search = features?.ux13Discover === true ? '/app/discover/search' : '/app/discover'
   return (
-    <div className="flex items-center gap-0.5" data-testid="header-actions" data-design="signature">
+    <div className="flex items-center gap-0.5 max-[359.98px]:gap-0" data-testid="header-actions" data-design="signature">
+      <NavLink to={search} end aria-label="Search" title="Search" data-testid="header-search" className={signatureItem}>
+        <Search aria-hidden="true" />
+      </NavLink>
+      <NavLink to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={signatureItem}>
+        <NavIcons.insights />
+      </NavLink>
       <ActivityBell className={signatureItem} />
     </div>
   )
@@ -156,14 +167,14 @@ export function HeaderPoints() {
     <Link
       to="/app/split"
       aria-label={said}
-      className="ml-auto flex min-h-11 min-w-0 shrink items-center rounded-full px-2 py-1 text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-accent-edge"
+      className="mr-auto flex min-h-11 min-w-0 shrink items-center rounded-full px-2 py-1 text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-accent-edge"
       data-testid="header-points"
       data-tour="score"
       data-goal={goal?.kind ?? 'pending'}
       data-paused={paused ? 'true' : undefined}
     >
       <span className="grid min-w-0 gap-1 leading-tight">
-        <span className="flex items-baseline justify-end gap-1.5">
+        <span className="flex items-baseline gap-1.5">
           <span className="whitespace-nowrap font-display text-body tabular-nums" data-testid="header-points-balance" data-value={balance}>
             {fmt(shown)} CP
           </span>
@@ -188,6 +199,9 @@ export function HeaderPoints() {
     </Link>
   )
 }
+
+/** Where Add to Clique goes: Discover's Creators, opened from the Clique (which shows the Clique's count and Manage Clique). */
+export const CLIQUE_ADD_PATH = '/app/discover?tab=creators&from=clique'
 
 /** "9+" above nine; the server caps counts at 10 (meaning more than 9). */
 const badge = (n: number) => (n > 9 ? '9+' : String(n))
@@ -315,12 +329,17 @@ function stripMemberLabel(c: StripMember, samples: ReadonlySet<string>): string 
  * SP-PRODUCT-007B (Porcelain, design_v2): the Clique as larger portraits, scrolled sideways. No heading. Each member is a
  * rounded portrait card (88 by 120, growing with text size) filled by their picture (or their initials on a brand tint),
  * their first name at the bottom over a quiet scrim, and a small dot while they have unseen posts. The order is the
- * caller's (newest post first, pagesClique stripMembers). Edit Clique comes last, in an open dashed slot of the same size
- * with a plus. The row keeps its scroll position per history entry (Back returns to it), every card is a link reachable
- * by keyboard, and each is named in full to assistive technology.
+ * caller's (newest post first, pagesClique stripMembers). Add to Clique (Dec 23 amendment, section 3, replacing Edit
+ * Clique) comes last, in an open dashed slot of the same size with a plus: it opens Discover's Creators, where every card
+ * has Add to Clique (the existing Clique logic and limit; a full Clique opens the replacement sheet), with the Clique's
+ * count and a Manage Clique link at the top. When the Clique is full the slot says so, and still goes there. The row
+ * keeps its scroll position per history entry (Back returns to it), every card is a link reachable by keyboard, and each
+ * is named in full to assistive technology.
  */
 function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; samples: ReadonlySet<string> }) {
   const row = useKeptScrollX<HTMLUListElement>('clique-strip')
+  const limit = useCliqueLimit()
+  const full = !!limit && clique.length >= limit
   const card = 'relative block h-[7.5rem] w-[5.5rem] overflow-hidden rounded-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
   return (
     <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-3 pt-3" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain">
@@ -356,12 +375,18 @@ function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; sampl
         )}
         <li className="shrink-0">
           <Link
-            to="/app/clique"
+            to={CLIQUE_ADD_PATH}
             className={clsx(card, 'flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-accent-edge px-1 text-center text-meta font-semibold leading-tight text-accent-edge hover:bg-surface-tint')}
-            data-testid="clique-edit"
+            data-testid="clique-add"
+            data-full={full ? 'true' : 'false'}
           >
-            <Plus aria-hidden="true" className="size-6" strokeWidth={2} data-testid="clique-edit-slot" />
-            <span>Edit Clique</span>
+            <Plus aria-hidden="true" className="size-6" strokeWidth={2} data-testid="clique-add-slot" />
+            <span>Add to Clique</span>
+            {full && (
+              <span className="text-caption font-medium text-text-secondary" data-testid="clique-add-full">
+                Full: swap someone
+              </span>
+            )}
           </Link>
         </li>
       </ul>
