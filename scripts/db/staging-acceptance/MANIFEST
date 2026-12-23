@@ -12,3 +12,4 @@
 scripts/db/staging-acceptance/sp-act-001.sql
 scripts/db/staging-acceptance/referral-auto-confirm.sql
 scripts/db/staging-acceptance/sp-product-003-bf.sql
+scripts/db/staging-acceptance/sp007-visual-first.sql

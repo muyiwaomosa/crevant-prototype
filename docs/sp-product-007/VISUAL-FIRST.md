@@ -186,3 +186,23 @@ because no row is written. Safe to run at any time; the client works with either
   (e) no rows changed (row counts and a checksum of `social.posts`, `social.reactions`, the points ledger before and
   after); (f) rollback restores previous behaviour.
 - Local e2e and hosted: switch fixtures to video (Staging) or seeded posts; keep every assertion.
+
+## Hosted acceptance with visual_first on (Dec 23, 2026)
+
+The Staging acceptance SQL suite (workflow "Staging acceptance", suite sql or all) now includes
+`scripts/db/staging-acceptance/sp007-visual-first.sql`. It reads visual_first as Staging has it, never changes a switch,
+and refuses while it is off. Inside one rolled back transaction it checks: a text post is refused with media_required
+and stores nothing, a written take still publishes; Home, Following, the older feed, the Clique strip and catch up,
+Discover (feed and content), search and reposts leave standalone text posts and takes on them out; a photo post comes
+with its caption; others see a profile's photo posts with counts that match, an empty grid with zero counts for a
+creator with only text posts, and one post per page with no repeat; owners still see their own text posts, takes and
+counts; recommendations leave text-only creators out while name search still finds them; a text post's link still
+opens; on Staging's own content, everything Discover and search return is listable; the standalone text posts stored
+on Staging are still there, none deleted since the switch was turned on; and nothing stored changed while all of this
+was read.
+
+The other acceptance scripts and the hosted account seeds publish their setup posts through `pg_temp.sa_post`
+(scripts/db/staging-acceptance/accounts-lib.sql): the member's own app_create_post first, and, only when visual first
+refuses it with media_required, the same post stored as the member's photo post (an upload record with no file, so
+the app shows its missing-picture state). The browser suites that publish a text post through the app (SP-UX-002 v1.3
+J7) still need a photo step before they can pass with visual_first on.
