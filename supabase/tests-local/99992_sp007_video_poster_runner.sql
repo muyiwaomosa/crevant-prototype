@@ -103,6 +103,10 @@ declare
   a1 uuid; a2 uuid; b1 uuid; a_del uuid; a_hid uuid; a_post uuid; a_open uuid; a_test uuid;
   l jsonb; before jsonb;
 begin
+  -- Earlier test files leave posterless videos of their own behind; inside this transaction (rolled back at the end) they
+  -- count as postered, so the list holds this file's videos only.
+  update social.media_uploads set feed_bytes = 1
+  where kind = 'video' and feed_bytes is null and user_id::text not like '00000000-0000-4000-8000-0000c7c000%';
   a1 := pg_temp.video('02', 'a1', interval '1 hour');
   b1 := pg_temp.video('03', 'b1', interval '2 hours');
   a2 := pg_temp.video('02', 'a2', interval '3 hours');
