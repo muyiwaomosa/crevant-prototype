@@ -66,14 +66,15 @@ describe('Dark: one semantic token system', () => {
   it('uses the approved values', () => {
     const want: Record<string, string> = {
       'surface-page': '#0b123f', 'surface-card': '#121a4f', 'surface-elevated': '#1b2561', 'surface-toast': '#1b2561', 'surface-media': '#070c2c',
-      'surface-header': '#0b123f', 'text-primary': '#f3efe6', 'text-secondary': '#b5bad3', 'on-header': '#f3efe6', border: '#2a3473', accent: '#2447a6',
+      // SP-PRODUCT-007 Cobalt (Dec 23, final): the header is brand blue in dark too, with white type (7.9:1).
+      'surface-header': '#2448ab', 'header-edge': '#2448ab', 'avatar-soft': '#24357a', 'on-avatar-soft': '#dbe4fb', 'text-primary': '#f3efe6', 'text-secondary': '#b5bad3', 'on-header': '#f3efe6', border: '#2a3473', accent: '#2447a6',
       // SP-PRODUCT-007 Porcelain: midnight ground; cobalt reads #8fa8ec on it (edges, focus, active navigation); seafoam is #a8d9cf.
       'accent-edge': '#8fa8ec', 'on-accent': '#ffffff', 'accent-2': '#a8d9cf', 'accent-2-text': '#a8d9cf', 'chip-bg': '#1b2561', 'nav-active-bg': '#1b2561',
       'nav-active-fg': '#8fa8ec', 'on-media': '#ffffff', 'toast-text': '#f3efe6', 'toast-accent': '#a8d9cf', 'original-badge': '#a8d9cf', 'on-original-badge': '#0b123f',
     }
     for (const [t, v] of Object.entries(want)) expect(token(t), t).toBe(v)
     const lightWant: Record<string, string> = {
-      'surface-page': '#faf7f1', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0b123f', 'toast-accent': '#1d6a5c', 'surface-media': '#0b123f', 'surface-header': '#faf7f1',
+      'surface-page': '#faf7f1', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0b123f', 'toast-accent': '#1d6a5c', 'surface-media': '#0b123f', 'surface-header': '#2448ab', 'header-edge': '#2448ab', 'avatar-soft': '#e4eafa', 'on-avatar-soft': '#2448ab',
       'text-primary': '#0b123f', 'text-secondary': '#4d5470', border: '#e7e0d2', accent: '#2447a6', 'accent-2': '#a8d9cf', 'accent-2-text': '#1d6a5c', 'chip-bg': '#e7f4f0',
       'nav-active-bg': '#eef2fa', 'nav-active-fg': '#2447a6', 'original-badge': '#a8d9cf', 'on-original-badge': '#0b123f',
     }
@@ -92,9 +93,11 @@ describe('Dark: one semantic token system', () => {
     const surfaces = [
       'paper', 'card', 'ink-50', 'ink-100', 'ink-200', 'brand-50', 'brand-100', 'brand-200', 'hairline', 'card-edge', 'spark-50', 'spark-100', 'spark-200',
       'success-tint', 'warning-tint', 'danger-tint', 'sp-secondary-tint', 'sp-topic-chip', 'chip-bg', 'nav-active-bg',
-      'surface-page', 'surface-card', 'surface-elevated', 'surface-inset', 'surface-tint', 'surface-toast', 'surface-media', 'surface-header',
+      'surface-page', 'surface-card', 'surface-elevated', 'surface-inset', 'surface-tint', 'surface-toast', 'surface-media',
     ]
     for (const s of surfaces) expect(navy, s).toContain(token(s))
+    // SP-PRODUCT-007 Cobalt: the header (and the bands that continue it) is the one brand blue surface in dark, by design.
+    expect(token('surface-header')).toBe('#2448ab')
     expect(rule('.bg-white', 'background-color')).toBe(token('surface-card'))
     expect(luminance(token('surface-card'))).toBeGreaterThan(luminance(token('surface-page')))
     expect(luminance(token('surface-elevated'))).toBeGreaterThan(luminance(token('surface-card')))
@@ -286,4 +289,38 @@ describe('SP-PRODUCT-005B reaction tokens (Signature Split Card, badges and the 
     expect(light('reaction-tint')).not.toBe(light('original-tint'))
     expect(token('reaction-tint')).not.toBe(token('original-tint'))
   })
+})
+
+describe('SP-PRODUCT-007 Cobalt header (founder amendment, Dec 23, final): WCAG 2.2 AA in light and dark', () => {
+  /** A translucent white (rgb(255 255 255 / a)) laid over a solid colour, as the eye sees it. */
+  const overWhite = (alpha: number, under: string) =>
+    '#' + [1, 3, 5].map((i) => Math.round(255 * alpha + parseInt(under.slice(i, i + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0')).join('')
+  const alphaOf = (name: string) => Number(indexCss.match(new RegExp(`--color-${name}:\\s*rgb\\(255 255 255 / ([0-9.]+)\\)`))![1])
+  for (const [mode, get] of [['light', (t: string) => resolve(lightBlock, t)], ['dark', token]] as const) {
+    it(`${mode}: white type and icons, the badge, the bar, the focus ring and the Clique tiles`, () => {
+      const band = get('surface-header')
+      expect(band, `${mode} header is brand blue`).toBe('#2448ab')
+      // The header and its bands set on-header to on-accent (pure white) in both themes.
+      expect(lightCss).toMatch(/\[data-testid='member-header'\],\s*:root\[data-design='v2'\] \[data-sig-band\] \{\s*--color-on-header: var\(--color-on-accent\);/)
+      const white = get('on-accent')
+      expect(white).toBe('#ffffff')
+      expect(contrast(white, band), `${mode} white on cobalt`).toBeGreaterThanOrEqual(7)
+      // Quieter header text (Points paused, a disabled Mark all as read): white at 80% over the band.
+      expect(contrast(overWhite(alphaOf('header-muted'), band), band), `${mode} muted header text`).toBeGreaterThanOrEqual(4.5)
+      // The bell's count: cobalt figures on a white dot, the dot ringed against the band.
+      expect(contrast(get('accent'), white), `${mode} badge figures`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(white, band), `${mode} badge dot against the band`).toBeGreaterThanOrEqual(3)
+      // The focus ring (white) on the band, and the hover lift keeps the white icon readable.
+      expect(indexCss).toMatch(/--color-header-focus: #ffffff;/)
+      expect(contrast('#ffffff', band), `${mode} focus ring`).toBeGreaterThanOrEqual(3)
+      expect(contrast(white, overWhite(alphaOf('header-hover'), band)), `${mode} icon on hover`).toBeGreaterThanOrEqual(4.5)
+      // The bar: mint progress shows against the band and against its translucent white track (WCAG 1.4.11).
+      expect(indexCss).toMatch(/--color-header-progress: var\(--color-sp-secondary\);/)
+      const mint = get('accent-2')
+      expect(contrast(mint, band), `${mode} mint progress on the band`).toBeGreaterThanOrEqual(3)
+      // The Clique initials and the frame against the white (or dark) inset.
+      expect(contrast(get('on-avatar-soft'), get('avatar-soft')), `${mode} initials`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(get('accent-edge'), get('surface-card')), `${mode} frame on the inset`).toBeGreaterThanOrEqual(3)
+    })
+  }
 })

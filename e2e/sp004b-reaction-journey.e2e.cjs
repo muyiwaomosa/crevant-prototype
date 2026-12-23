@@ -552,8 +552,12 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
           await sheet.waitFor({ timeout: 30000 })
           await sleep(600)
           const picks = (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map((t) => t.trim())
-          check(`7. ${label}: Create opens the Create a post sheet with Library, Photo and Video on screen, and no Text`,
-            picks.join(',') === 'Library,Photo,Video' && (await sheet.getByText(/text/i).count()) === 0 && (await inView(page, sheet.getByTestId('quick-pick-video'))), picks.join(', '))
+          // Founder decision B1 (Dec 23): Text is offered, last, only while visual_first is off (as created here, and on
+          // Production today); with it on (Staging) there is no Text.
+          const vf = sql("select enabled from ops.feature_switches where feature = 'visual_first'") === 't'
+          check(`7. ${label}: Create opens the Create a post sheet with Library, Photo and Video on screen, ${vf ? 'and no Text' : 'and Text last (visual_first off)'}`,
+            (vf ? picks.join(',') === 'Library,Photo,Video' && (await sheet.getByText(/text/i).count()) === 0 : picks.join(',') === 'Library,Photo,Video,Text')
+              && (await inView(page, sheet.getByTestId('quick-pick-video'))), picks.join(', '))
           check(`7. ${label}: the sheet asks for nothing: no camera, no picker, no camera layer`,
             (await page.evaluate(() => window.__cameraAsked)) === 0 && pickers === 0 && (await page.getByTestId('live-camera').count()) === 0)
           const sheetViolations = await axe(page, '[data-testid="create-sheet"]')

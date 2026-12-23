@@ -49,3 +49,16 @@ preserved without distortion; portrait, landscape and square are verified.
   each video frame and reads the pixels of its left and right edge columns: a column that is one flat band of the
   frame's background colour fails. Full screen is entered for real and must report `contain`. A portrait video is
   saved at 390 px (phone) or desktop, light and dark (`MW portrait-video-light` and `-dark`).
+
+### Hosted MW: settled players and a run-time portrait video (Dec 23)
+
+Hosted run 51444817263 reported "a video is fitted with null, not cover" at 320 and 360 px. A feed video frame renders
+its `<video>` only once the post's playback link arrives; until then it shows the loading pulse. MW measured the first
+screens before the links had arrived, so it read a frame with no player. MW now waits (up to 15 s) for every video frame
+near the screen to have its player or to say the video is unavailable, then measures. A frame still without a player is
+a failure with its own reason (still loading, unavailable), never skipped; a video with a player must still be cover.
+
+The same run found no portrait video in the feed. MW now publishes a two second 720x1280 (9:16) test pattern with the
+acceptance member at the start of the journey, measures it on its post page at every width and in both themes
+(fill, edge columns, screenshots `portrait-video-light` and `portrait-video-dark`), and deletes it at the end. A
+published portrait video that is not photographed in both themes, or no edge column sampled, fails the row.

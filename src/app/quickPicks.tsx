@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, Images, Video } from 'lucide-react'
+import { Camera, Images, PenLine, Video } from 'lucide-react'
 import { Sheet } from '../components/ui'
 import { handCreateFile, startCreateCamera } from './createCamera'
 import { PHOTO_ACCEPT } from './media'
@@ -10,14 +10,16 @@ import { VIDEO_ACCEPT } from './video'
 /**
  * SP-PRODUCT-007 Porcelain refinements (founder amendment, Dec 23), Create Post Option B, Quick Picks: three equal
  * tiles, Library (soft seafoam), Photo (soft apricot) and Video (soft lavender). Nothing opens by itself: the camera
- * and its permission prompt, or the device's picker, open only from the member's tap on a tile. There is no Text tile.
+ * and its permission prompt, or the device's picker, open only from the member's tap on a tile. Text (soft cobalt) is
+ * offered only while text alone can post: visual_first off (founder decision B1, Dec 23). With it on there is no Text.
  */
-export type QuickPick = 'library' | 'photo' | 'video'
+export type QuickPick = 'library' | 'photo' | 'video' | 'text'
 
 const TILES: { id: QuickPick; label: string; name: string; Icon: typeof Camera; tone: string }[] = [
   { id: 'library', label: 'Library', name: 'Library: choose a photo or video', Icon: Images, tone: 'bg-pick-library' },
   { id: 'photo', label: 'Photo', name: 'Photo: take a photo', Icon: Camera, tone: 'bg-pick-photo' },
   { id: 'video', label: 'Video', name: 'Video: record a video', Icon: Video, tone: 'bg-pick-video' },
+  { id: 'text', label: 'Text', name: 'Text: write a text post', Icon: PenLine, tone: 'bg-pick-text' },
 ]
 
 /** The tiles, in the order shown; a kind that can't be used here (photos or videos off, no camera switch) is left out. */
@@ -27,17 +29,17 @@ export function QuickPickTiles({
   busy = false,
   testId = 'quick-picks',
 }: {
-  offered: Record<QuickPick, boolean>
+  offered: Record<Exclude<QuickPick, 'text'>, boolean> & { text?: boolean }
   onPick: (pick: QuickPick) => void
   busy?: boolean
   testId?: string
 }) {
-  const tiles = TILES.filter((t) => offered[t.id])
+  const tiles = TILES.filter((t) => offered[t.id] === true)
   return (
     <div
       role="group"
       aria-label="What to post"
-      className={clsx('grid gap-2.5', tiles.length === 3 ? 'grid-cols-3' : tiles.length === 2 ? 'grid-cols-2' : 'grid-cols-1')}
+      className={clsx('grid gap-2.5', tiles.length === 3 ? 'grid-cols-3' : tiles.length === 2 || tiles.length === 4 ? 'grid-cols-2' : 'grid-cols-1')}
       data-testid={testId}
     >
       {tiles.map((t) => (
@@ -72,6 +74,7 @@ export function CreateSheet({
   photos,
   videos,
   camera,
+  text = false,
 }: {
   open: boolean
   onClose: () => void
@@ -80,6 +83,8 @@ export function CreateSheet({
   videos: boolean
   /** The live camera switch is on. */
   camera: boolean
+  /** Text alone can be posted (visual_first off): Text opens Create on its text box. */
+  text?: boolean
 }) {
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
@@ -89,6 +94,10 @@ export function CreateSheet({
     navigate('/app/new')
   }
   const onPick = (pick: QuickPick) => {
+    if (pick === 'text') {
+      go()
+      return
+    }
     if (pick === 'library') {
       // The member's own tap: the picker opens now, never by itself.
       input.current?.click()
@@ -99,7 +108,7 @@ export function CreateSheet({
   }
   return (
     <Sheet open={open} onClose={onClose} title="Create a post" testId="create-sheet">
-      <QuickPickTiles offered={{ library: photos || videos, photo: camera && photos, video: camera && videos }} onPick={onPick} />
+      <QuickPickTiles offered={{ library: photos || videos, photo: camera && photos, video: camera && videos, text }} onPick={onPick} />
       <input
         ref={input}
         type="file"
