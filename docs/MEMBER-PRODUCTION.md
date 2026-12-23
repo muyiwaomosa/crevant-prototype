@@ -238,7 +238,7 @@ at the end of `apply`, none may be skipped.
 
 ## Workflows
 
-Both: started by hand, from `main`, by the repository owner only (start and
+All three: started by hand, from `main`, by the repository owner only (start and
 re-run), at the commit typed into `expected_commit` (must equal the run's
 commit), with the typed project reference, after approval of the GitHub
 `members-production` environment. A first job with no environment refuses if
@@ -261,6 +261,37 @@ reviewer.
 | `plan` | The same, then a dry run of what the next apply would push. |
 | `apply-foundation` | New, empty project only: pushes 20261106000000 to 20261121000000, locks the waitlist logins, runs the checks. Phrase `APPLY MEMBER PRODUCTION FOUNDATION`, backup confirmed. |
 | `apply` | Only after activation: pushes migrations after 20261129000000, except the held ones; every migration must then be recorded and every check must run. Refuses membership recorded without the gate. Phrase `APPLY TO MEMBER PRODUCTION`, backup confirmed. |
+
+`release-db-members-production.yml` (the usual way to release migrations once
+the project is activated): one run in place of separate `plan`, `apply` and
+`check` runs. Phrase `APPLY TO MEMBER PRODUCTION` and the backup confirmation
+are required when the run starts, before any approval.
+
+| Job | What it does |
+| --- | --- |
+| `release-gate` | No environment: refuses member secrets outside it, another commit, no phrase or no backup. |
+| `verify-empty`, `verify-members` | In parallel, on throwaway databases: the same steps as `deploy-db-members-production.yml`'s verification. Nothing connects to member Production. |
+| `evidence` | Records the verification for this commit and this run (`scripts/db/members-release-evidence.sh`), as an artifact of the run. |
+| `plan` | **Founder approval 1** (`members-production`). Target, identity, evidence, approved migrations, what is pending, the dry run and the read-only checks. Writes the exact migration list to the run summary. Refuses an unactivated project or nothing pending. |
+| `apply` | **Founder approval 2** (a separate review). Target, identity and evidence again; refuses unless what is pending now equals the approved plan exactly; dry run, push, every migration recorded, identity again, every check (`--require-all`), then the release report with each stage's time. |
+
+The evidence is accepted only in its own run (same run id), for the same
+commit, with every migration, approval, held list, check and database script
+byte for byte unchanged, and at most one day old (`EVIDENCE_MAX_AGE_SECONDS`).
+Missing, expired, malformed or mismatched evidence is refused. A failed job
+can be re-run alone ("Re-run failed jobs"); the verification isn't repeated
+while its evidence is valid, and every check after it is. A `check` run of
+`deploy-db-members-production.yml` is still what `scripts/functions/deploy.mjs`
+accepts as identity evidence for an Edge Function deploy.
+
+The two founder approvals are the `members-production` environment's
+protection rules in the repository settings, not something the workflow file
+can enforce. Founder decision of December 20, 2026: Required reviewers stay
+disabled on `members-production` for now, so once started a release run goes
+from plan to apply without pausing (as release run 50672434432 did). The
+founder's explicit authorization before anyone starts a member Production run
+remains required, and every technical check above still runs and refuses on
+its own.
 
 `members-activate-member-access.yml` applies 20261122000000, the founder's
 grant, then 20261123000000 to 20261129000000 with **the launch gate last, in
@@ -485,3 +516,18 @@ connection strings.
 | 2026-12-13 | Production baseline smoke test, every new switch off | Founder | | Accepted |
 | 2026-12-13 | Record: `appliedThrough` 20270127600000; the 27 released entries removed from `config/rpc-ahead-of-production.json` (Group D's 5 and the waitlist's 3 stay) | PR #308 | | |
 | 2026-12-13 | All eight SP-PRODUCT-003 switches activated in dependency order; final Production checklist; release accepted and closed (`docs/sp-product-003/RELEASE-CLOSURE.md`) | Founder | | Accepted |
+| 2026-12-17 | SP-PRODUCT-004A and 004B combined release: PR #358 merged (founder Approval A of Dec 17; Staging acceptance of 9f7815df) | PR #358 | `1d3a1f9` | Merged; seven required checks green; tree identical to the approved head bcaa2517 |
+| 2026-12-17 | Plan | [run 50132136446](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50132136446) | `1d3a1f9` | Passed: Not yet applied and Would push exactly the 13 release migrations, 20270127700000 to 20270128900000; 7 held |
+| 2026-12-17 | **Apply of 20270127700000, 20270127800000, 20270127900000, 20270128000000, 20270128100000, 20270128200000, 20270128300000, 20270128400000, 20270128500000, 20270128600000, 20270128700000, 20270128800000, 20270128900000** (SP-PRODUCT-004A/004B; backup confirmed by the founder) | [run 50148628215](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50148628215) | `1d3a1f9` | Applied; applied list identical to the plan's; checks 111 to 123 passed; member checks passed, 0 skipped, 5 held; 20261223000000, 20261224000000, 20261226000000, 20261227000000, 20270126400000, 20270126500000, 20270126800000 held. Every new switch created off |
+| 2026-12-17 | Check after the apply | [run 50160292777](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50160292777) | `1d3a1f9` | Passed: nothing pending; identity marker check passed; member checks passed, 0 skipped, 5 held |
+| 2026-12-17 | post-media v9 deployed by the founder with check run 50160292777 and verified | [run 50180251688](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50180251688) | `1d3a1f9` | 456 passed, 0 failed; source exact match; version 9 as observed and posted by deploy.mjs. See the version reconciliation row in `docs/function-evidence-log.md` (the platform counted v7 and v8 for the unchanged v6 build) |
+| 2026-12-18 | Policy requirements (SP-PRODUCT-004A): `ops.set_policy_requirements` at 00:01:00 UTC (event 2026-12-18 00:01:00.982243+00) with Terms 1.1-interim, Privacy 1.4-interim, Standards 1.0-interim, Rewards 1.5-interim; Privacy from 1.3 and Rewards from 1.4, Terms and Standards unchanged; effective date December 17, 2026 | founder, SQL Editor; read-only confirmation by the founder (`public.app_required_policies()` and `ops.policy_requirement_events`) | | Required. Existing members accept the new versions on the in-app policy update screen (Terms section 14). `config/member-production-policies.json` updated to match |
+| 2026-12-17 | Record: `appliedThrough` 20270128900000; the 6 released entries removed from `config/rpc-ahead-of-production.json` (Group D's 5 and the waitlist's 3 stay); the post-media v9 ledger entry; the policy requirements record | this PR | | |
+| 2026-12-18 | Policy record, ledger and appliedThrough merged | PR #360 | `af1aea1` | Merged; seven required checks green |
+| 2026-12-18 | All eleven SP-PRODUCT-004A/004B switches activated in order under Approval B, each with its smoke test; release closed (`docs/sp-product-004/RELEASE-CLOSURE.md`) | Founder | | Reported passed |
+| 2026-12-20 | SP-PRODUCT-005A Option A release: PR #375 merged (founder Approval A of Dec 20, at the reviewed head 1fd9b91c) | PR #375 | `c601706` | Merged; seven required checks green; tree identical to 1fd9b91c; Vercel Production deployment succeeded |
+| 2026-12-20 | Plan, first attempt | [run 50651142307](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50651142307) | `c601706` | Stopped at the 90 minute limit of the throwaway database verification with every check passing so far; never reached member Production |
+| 2026-12-20 | One release run with two approvals and a faster subset script (founder direction; the plan's timeout fix #377 closed as superseded) | PR #378 | `d0cd2aa` | Merged; seven required checks green (Production compatibility passed 151/151 on a re-run of that job alone after one transient 500 on avatar/cover-links) |
+| 2026-12-20 | **Release of 20270129000000 and 20270129200000** (SP-PRODUCT-005A; backup confirmed by the founder at dispatch) | [run 50672434432](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/50672434432) | `d0cd2aa` | Verification passed (members sequence 158 passed, 0 failed; empty database passed); evidence valid; plan: not yet applied exactly 20270129000000 and 20270129200000; apply: pending exactly as planned, those two pushed, every migration recorded, identity marker passed, member checks passed, 0 skipped, 17 held. 20261223000000, 20261224000000, 20261226000000, 20261227000000, 20270126400000, 20270126500000, 20270126800000, 20270129100000, 20270129300000, 20270129400000, 20270129550000, 20270129580000, 20270129600000, 20270129700000, 20270129800000, 20270130000000, 20270130100000, 20270130200000, 20270130300000 held. Every new switch created off. Plan and apply did not pause for approval (Required reviewers disabled); the founder accepted the result as the intended release outcome |
+| 2026-12-20 | `reaction_identity`, `profile_reactions`, `activity_feed` and `guide_v2` activated one at a time, each with its smoke test; `live_points`, `split_journey`, `reaction_permanence`, `champions_periods`, `community_champions`, `founder_intelligence` and `feedback_recognition` left off | Founder | | Reported: all four smoke tests passed |
+| 2026-12-20 | Record: `appliedThrough` 20270129200000; the 5 released entries of 20270129000000 removed from `config/rpc-ahead-of-production.json` (Group D's 5, the waitlist's 3 and every held SP-PRODUCT-005 entry stay); release closure (`docs/sp-product-005/RELEASE-CLOSURE-005A.md`) | this PR | | |

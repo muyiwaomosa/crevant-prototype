@@ -248,7 +248,8 @@ const SCREENS = {
   },
   'follow-list-off': { url: '/app/u/priya/following', ready: 'text=This list isn\'t available' },
   'profile-count-links': { url: '/app/u/priya?sp=lists', ready: '[data-testid="profile-followers-link"]' },
-  'profile-visitor-reposts': { url: '/app/u/priya?sp=reposts&tab=reposts', ready: '[data-testid="shared-item"]', full: true },
+  // SP-PRODUCT-007 (Porcelain, 007E): a visitor sees Posts and Reactions only, even with profile_reposts on and ?tab=reposts.
+  'profile-visitor-no-reposts': { url: '/app/u/priya?sp=reposts&tab=reposts', ready: '[data-testid="profile-tabs"]', full: true },
   'card-own': {
     url: '/app',
     ready: '[data-testid="post-views"]',
