@@ -22,6 +22,7 @@ The founder approved D1 to D4 for a Staging build. Member Production is not appr
   `app_member_post_counts`, the member always seeing all of their own), and recommendations (`app_suggested_creators`,
   `app_discover_people`, `app_discover`, `app_discover_people_cards`; a creator with only text posts stays findable by
   name). A post's own page, moderation and saved posts are unchanged.
+* Each listing reads the switch once per query (`(select not ops.feature_on('visual_first')) or social.post_listable(s.id)`), so with the switch off the plans and timings are as before (the 1,000-creator strip plan test: about 150 ms locally, limit 500). With it on, the helper runs per candidate post: fine at Staging's size, but on the strip plan test's synthetic 50,000 posts it took about 8.5 s locally, so it needs a faster form (for example a stored, indexed flag) before any member Production release.
 * Nothing stored changes and nothing is deleted. Rollback: switch off; full removal
   `scripts/db/staging-rollback-sp007-visual-first.sql` (tested by `scripts/db/rollback-sp007-visual-first-test.sh`).
 * Tests: `supabase/tests/139_sp007_visual_first.sql` (member check), `supabase/tests-local/99990_sp007_visual_first.sql`.

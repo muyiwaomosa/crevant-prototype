@@ -391,7 +391,7 @@ begin
     -- member's own (UX-43).
     select s.id as post_id, s.created_at as at, false as via_repost
     from social.posts s
-    where s.deleted_at is null and social.post_listable(s.id)
+    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       and s.author_id <> v_uid
       and (v_official is null or s.author_id <> v_official)
       and case when v_filter = 'clique'
@@ -409,7 +409,7 @@ begin
     from social.posts s
     where v_own
       and s.author_id = v_uid
-      and s.deleted_at is null and social.post_listable(s.id)
+      and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       and (v_official is null or s.author_id <> v_official)
     union all
     -- Reposted: creators the member does not follow (never the member's own posts, UX-43), at the introduction time.
@@ -418,7 +418,7 @@ begin
     join social.posts s on s.id = i.post_id
     where i.active
       and (v_filter <> 'clique' or i.active_clique)
-      and s.deleted_at is null and social.post_listable(s.id)
+      and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       and s.author_id <> v_uid
       and (v_official is null or s.author_id <> v_official)
       and not exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id)
@@ -497,7 +497,7 @@ begin
   with own_and_followed as (
     select s.id as post_id, s.created_at as at, null::uuid as by_id
     from social.posts s
-    where s.deleted_at is null and social.post_listable(s.id)
+    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       -- Official posts (20261225000000) have their own labelled slot, never the organic feed.
       and not social.is_official(s.author_id)
       and case when coalesce(p_filter, 'all') = 'clique'
@@ -512,7 +512,7 @@ begin
     join social.follows f on f.follower_id = v_uid and f.creator_id = r.reposter_id
     join social.posts s on s.id = r.post_id
     where coalesce(p_filter, 'all') = 'all'
-      and s.deleted_at is null and social.post_listable(s.id) and s.author_id <> v_uid and not social.is_official(s.author_id)
+      and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.author_id <> v_uid and not social.is_official(s.author_id)
       and not exists (select 1 from social.follows f2 where f2.follower_id = v_uid and f2.creator_id = s.author_id)
       and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id in (s.author_id, r.reposter_id))
     order by r.post_id, r.created_at, r.reposter_id
@@ -574,7 +574,7 @@ begin
          social.post_media_json(s.id)
   from social.posts s
   join social.visible_members p on p.id = s.author_id
-  where s.deleted_at is null and social.post_listable(s.id)
+  where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
     and case when coalesce(p_filter, 'all') = 'clique'
              then exists (select 1 from social.clique_members m where m.fan_id = v_uid and m.creator_id = s.author_id and m.removed_at is null)
              else (s.author_id = v_uid or exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id))
@@ -610,7 +610,7 @@ begin
          social.post_media_json(s.id)
   from social.posts s
   join social.visible_members p on p.id = s.author_id
-  where s.deleted_at is null and social.post_listable(s.id)
+  where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
     and (s.author_id = v_uid or exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id))
     and (p_before is null or s.created_at < p_before)
   order by s.created_at desc, s.id desc
@@ -669,7 +669,7 @@ begin
   join social.posts s on s.id = fs.post_id
   join social.visible_members p on p.id = s.author_id
   join social.visible_members sp on sp.id = fs.reposter_id
-  where s.deleted_at is null and social.post_listable(s.id)
+  where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
     and s.author_id <> v_uid
     and (v_official is null or s.author_id <> v_official)
     and fs.created_at <= s.created_at + interval '7 days'
@@ -712,7 +712,7 @@ begin
   join social.posts s on s.author_id = m.creator_id
   join social.visible_members p on p.id = s.author_id
   where m.fan_id = v_uid and m.removed_at is null
-    and s.deleted_at is null and social.post_listable(s.id)
+    and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
     and s.created_at >= f.followed_at
     and s.created_at >= pg_catalog.now() - interval '7 days'
     and not exists (select 1 from social.post_views v where v.viewer_id = v_uid and v.post_id = s.id)
@@ -791,7 +791,7 @@ begin
       join social.posts s on s.author_id = m.creator_id
       join social.visible_members vm on vm.id = s.author_id
       where m.fan_id = p_member and m.removed_at is null
-        and s.deleted_at is null and social.post_listable(s.id)
+        and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
         and s.created_at >= f.followed_at
         and s.created_at >= pg_catalog.now() - interval '7 days'
         and not exists (select 1 from social.post_views v where v.viewer_id = p_member and v.post_id = s.id)
@@ -820,7 +820,7 @@ begin
            social.is_new_creator(p.author_id) as is_new
     from social.posts p
     join social.visible_members vm on vm.id = p.author_id
-    where p.deleted_at is null and social.post_listable(p.id) and p.hidden_at is null
+    where p.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(p.id)) and p.hidden_at is null
       and p.created_at > v_lower and p.created_at <= v_upper
       and p.author_id <> p_member
       and not (p.id = any (v_page))
@@ -972,7 +972,7 @@ begin
     from (
       select s.created_at
       from social.posts s
-      where s.author_id = f.creator_id and s.deleted_at is null and social.post_listable(s.id) and s.created_at >= f.followed_at
+      where s.author_id = f.creator_id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.created_at >= f.followed_at
         and not exists (select 1 from social.post_views v where v.viewer_id = v_uid and v.post_id = s.id)
       order by s.created_at desc
       limit 10
@@ -1018,7 +1018,7 @@ begin
     from social.posts s
     join social.follows f on f.follower_id = v_uid and f.creator_id = s.author_id
     join social.visible_members a on a.id = s.author_id
-    where s.author_id = p_creator and s.deleted_at is null and social.post_listable(s.id) and s.created_at >= f.followed_at
+    where s.author_id = p_creator and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.created_at >= f.followed_at
       and not exists (select 1 from social.post_views v where v.viewer_id = v_uid and v.post_id = s.id)
       and (p_before_at is null or (s.created_at, s.id) < (p_before_at, p_before_id))
     order by s.created_at desc, s.id desc
@@ -1077,7 +1077,7 @@ begin
          coalesce(pg_catalog.array_agg(ps.label), '{}'), coalesce(pg_catalog.array_agg(ps.legacy_slug), '{}')
     into sj_id, sj_node, sj_label, sj_slug
   from discover.post_subjects(array(select s.id from social.posts s
-                                    where s.deleted_at is null and social.post_listable(s.id) and s.topic is null
+                                    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.topic is null
                                       and s.created_at > pg_catalog.now() - interval '30 days')) ps;
   -- While discover_affinity is off, and always for a chosen topic: the order of 20261231500000, with the D7 eligibility.
   if p_topic is not null or not ops.feature_on('discover_affinity') then
@@ -1093,7 +1093,7 @@ begin
                 then 1 else 2 end as t
     from social.posts s
     left join unnest(sj_id, sj_slug) as sj(post_id, slug) on sj.post_id = s.id
-    where s.deleted_at is null and social.post_listable(s.id)
+    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       and s.author_id <> v_uid
       and s.created_at > pg_catalog.now() - interval '30 days'
       and (p_topic is null or s.topic = p_topic or (s.topic is null and sj.slug = p_topic))
@@ -1198,7 +1198,7 @@ begin
         from social.posts s
         join social.visible_members vm on vm.id = s.author_id
         left join unnest(sj_id, sj_node, sj_slug) as sj(post_id, node_id, slug) on sj.post_id = s.id
-        where s.deleted_at is null and social.post_listable(s.id)
+        where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
           and s.author_id <> v_uid
           and s.created_at > pg_catalog.now() - interval '30 days'
           and not (s.id = any (v_engaged))
@@ -1248,7 +1248,7 @@ begin
       from social.posts s
       join social.visible_members vm on vm.id = s.author_id
       left join unnest(sj_id, sj_node, sj_slug) as sj(post_id, node_id, slug) on sj.post_id = s.id
-      where s.deleted_at is null and social.post_listable(s.id)
+      where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
         and s.author_id <> v_uid
         and s.created_at > pg_catalog.now() - interval '30 days'
         and not (s.id = any (v_engaged))
@@ -1398,7 +1398,7 @@ begin
   with sj as (
     select ps.post_id, ps.label, ps.legacy_slug as slug
     from discover.post_subjects(array(select s.id from social.posts s
-                                         where s.deleted_at is null and social.post_listable(s.id) and s.topic is null
+                                         where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.topic is null
                                            and s.created_at > pg_catalog.now() - interval '30 days')) ps
   ),
   -- D7 (20270118100000): with or without a topic (a post's topic is its legacy topic, else its creator subject).
@@ -1407,7 +1407,7 @@ begin
            pg_catalog.row_number() over (partition by s.author_id order by s.created_at desc, s.id desc) as nth
     from social.posts s
     left join sj on sj.post_id = s.id
-    where s.deleted_at is null and social.post_listable(s.id)
+    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       and s.author_id <> v_uid
       and s.created_at > pg_catalog.now() - interval '30 days'
       and not exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = s.author_id)
@@ -1484,7 +1484,7 @@ begin
   with sj as (
     select ps.post_id
     from discover.post_subjects(array(select s.id from social.posts s
-                                         where s.deleted_at is null and social.post_listable(s.id) and s.topic is null
+                                         where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.topic is null
                                            and s.created_at > pg_catalog.now() - interval '30 days')) ps
     where ps.node_id = v_node
   ),
@@ -1492,7 +1492,7 @@ begin
     select s.id, s.author_id, s.created_at,
            pg_catalog.row_number() over (partition by s.author_id order by s.created_at desc, s.id desc) as nth
     from social.posts s
-    where s.deleted_at is null and social.post_listable(s.id)
+    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       and s.author_id <> v_uid
       and s.created_at > pg_catalog.now() - interval '30 days'
       and ((v_slug is not null and s.topic = v_slug) or s.id in (select sj.post_id from sj))
@@ -1544,7 +1544,7 @@ begin
     select s.id, s.created_at, s.author_id,
            (select count(*) from social.post_views v where v.post_id = s.id) as viewers
     from social.posts s
-    where s.deleted_at is null and social.post_listable(s.id) and s.hidden_at is null
+    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.hidden_at is null
       and s.created_at > pg_catalog.now() - interval '7 days'
       and s.author_id <> v_uid
       and (p_kind is null or (p_kind = 'text' and s.media_kind is null) or s.media_kind = p_kind)
@@ -1635,7 +1635,7 @@ begin
   -- What the caller may see: the rules of app_post_topics (a live post by a visible member: no block either way).
   join social.visible_members p on p.id = s.author_id
   left join social.topics lt on lt.slug = s.topic
-  where s.deleted_at is null and social.post_listable(s.id) and s.hidden_at is null
+  where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.hidden_at is null
     and (s.id in (select x.post_id from intel.post_labels x
                   where x.node_id = any (v_nodes) and x.source = 'creator' and x.facet in ('topic', 'interest')
                     and x.review_state in ('accepted', 'confirmed'))
@@ -1710,7 +1710,7 @@ begin
     from social.posts s
     join social.visible_members vm on vm.id = s.author_id
     left join social.topics tp on tp.slug = s.topic
-    where s.deleted_at is null and social.post_listable(s.id)
+    where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
       and s.author_id <> p_member
       and s.created_at > pg_catalog.now() - pg_catalog.make_interval(days => (c ->> 'max_age_days')::integer)
       and not (s.id = any (v_engaged))
@@ -1939,7 +1939,7 @@ begin
   from social.posts s
   join social.visible_members p on p.id = s.author_id
   left join social.topics t on t.slug = s.topic
-  where s.deleted_at is null and social.post_listable(s.id)
+  where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
     and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = s.author_id)
     and (
       (v_ts::text <> '' and pg_catalog.to_tsvector('simple'::regconfig, s.body) @@ v_ts)
@@ -2021,7 +2021,7 @@ begin
             from social.posts s
             join social.visible_members p on p.id = s.author_id
             left join social.topics lt on lt.slug = s.topic
-            where s.deleted_at is null and social.post_listable(s.id) and s.hidden_at is null
+            where s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)) and s.hidden_at is null
               and not exists (select 1 from social.mutes mu where mu.member_id = v_uid and mu.creator_id = s.author_id)
               and ((v_ts::text <> '' and pg_catalog.to_tsvector('simple'::regconfig, s.body) @@ v_ts)
                    or (lt.label is not null and pg_catalog.strpos(pg_catalog.lower(lt.label), v_low) > 0))
@@ -2068,7 +2068,7 @@ begin
   join social.posts s on s.id = r.post_id
   join social.visible_members p on p.id = s.author_id
   where r.reposter_id = p_member
-    and s.deleted_at is null and social.post_listable(s.id)
+    and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
     and (p_before is null or r.created_at < p_before)
   order by r.created_at desc, s.id desc
   limit least(greatest(coalesce(p_limit, 20), 1), 50);
@@ -2107,7 +2107,7 @@ begin
          social.post_media_json(s.id)
   from social.posts s
   join social.visible_members p on p.id = s.author_id
-  where s.deleted_at is null and (s.author_id = v_uid or social.post_listable(s.id))
+  where s.deleted_at is null and (s.author_id = v_uid or ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)))
     and s.author_id = p_member
     and (p_before_at is null or (s.created_at, s.id) < (p_before_at, p_before_id))
   order by s.created_at desc, s.id desc
@@ -2139,7 +2139,7 @@ begin
          social.post_media_json(s.id)
   from social.posts s
   join social.visible_members p on p.id = s.author_id
-  where s.deleted_at is null and (s.author_id = v_uid or social.post_listable(s.id))
+  where s.deleted_at is null and (s.author_id = v_uid or ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)))
     and s.author_id = p_member
     and (p_before is null or s.created_at < p_before)
   order by s.created_at desc, s.id desc
@@ -2182,7 +2182,7 @@ begin
          social.post_media_json(s.id)
   from social.posts s
   join social.visible_members p on p.id = s.author_id
-  where s.deleted_at is null and (s.author_id = v_uid or social.post_listable(s.id))
+  where s.deleted_at is null and (s.author_id = v_uid or ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)))
     and s.author_id = p_member
     and (exists (select 1 from social.reactions x where x.post_id = s.id)) = (p_kind = 'reactions')
     and (p_before_at is null or (s.created_at, s.id) < (p_before_at, p_before_id))
@@ -2212,13 +2212,13 @@ begin
   end if;
   return pg_catalog.jsonb_build_object(
     'originals', (select pg_catalog.count(*) from social.posts s
-                  where s.author_id = p_member and s.deleted_at is null and (p_member = v_uid or social.post_listable(s.id))
+                  where s.author_id = p_member and s.deleted_at is null and (p_member = v_uid or ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)))
                     and not exists (select 1 from social.reactions x where x.post_id = s.id)),
     'reactions', (select pg_catalog.count(*) from social.posts s
                   join social.reactions x on x.post_id = s.id
-                  where s.author_id = p_member and s.deleted_at is null and (p_member = v_uid or social.post_listable(s.id))),
+                  where s.author_id = p_member and s.deleted_at is null and (p_member = v_uid or ((select not ops.feature_on('visual_first')) or social.post_listable(s.id)))),
     'reposts', (select pg_catalog.count(*) from social.reposts r
-                join social.posts s on s.id = r.post_id and s.deleted_at is null and social.post_listable(s.id)
+                join social.posts s on s.id = r.post_id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
                 join social.visible_members a on a.id = s.author_id
                 where r.reposter_id = p_member));
 end;
@@ -2247,8 +2247,8 @@ begin
             join social.topics t on t.slug = ct.topic and t.active where ct.user_id = p.id) as posting,
            (select array_agg(m.topic order by t.sort_order) from social.member_topics m
             join social.topics t on t.slug = m.topic and t.active where m.user_id = p.id) as interests,
-           (select count(*) from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)) as posts,
-           (select max(s.created_at) from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)) as last_post
+           (select count(*) from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))) as posts,
+           (select max(s.created_at) from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))) as last_post
     from social.visible_members p
     left join social.profile_details d on d.user_id = p.id
     where p.id <> v_uid
@@ -2329,7 +2329,7 @@ begin
             join social.topics t on t.slug = m.topic and t.active
             where m.user_id = p.id)
          else 0 end as shared,
-         (select count(*) from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)),
+         (select count(*) from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))),
          (select count(*) from social.follows f where f.creator_id = p.id),
          exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = p.id),
          exists (select 1 from social.clique_members c where c.fan_id = v_uid and c.creator_id = p.id and c.removed_at is null)
@@ -2339,7 +2339,7 @@ begin
     -- SP-PRODUCT-007 (20270130500000): with visual_first on, the list (not a search by name) holds only creators with a
     -- live photo or video post; every creator stays findable by name and reachable by their profile.
     and (v_q is not null or not ops.feature_on('visual_first')
-         or exists (select 1 from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)))
+         or exists (select 1 from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))))
     and (v_q is null
          or pg_catalog.strpos(p.username, v_q) > 0
          or pg_catalog.strpos(lower(p.display_name), v_q) > 0
@@ -2352,13 +2352,13 @@ begin
                                              where ct.user_id = p.id and ct.topic = any (v_topics)))
          -- The topics of their own live posts.
          or exists (select 1 from social.posts s
-                    where s.author_id = p.id and s.deleted_at is null and s.topic = any (v_topics) and social.post_listable(s.id)))
+                    where s.author_id = p.id and s.deleted_at is null and s.topic = any (v_topics) and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))))
     and (v_topic is null or (d.hidden_at is null and exists (
          select 1 from social.member_topics m join social.topics t on t.slug = m.topic and t.active
          where m.user_id = p.id and m.topic = v_topic)))
   order by (v_q is not null and (pg_catalog.strpos(p.username, v_q) > 0 or pg_catalog.strpos(lower(p.display_name), v_q) > 0)) desc,
            shared desc,
-           (select max(s.created_at) from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)) desc nulls last,
+           (select max(s.created_at) from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))) desc nulls last,
            p.username
   limit least(greatest(coalesce(p_limit, 30), 1), 50);
 end;
@@ -2380,7 +2380,7 @@ declare
 begin
   return query
   select p.id, p.username, p.display_name,
-         (select count(*) from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)) as posts,
+         (select count(*) from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))) as posts,
          (select count(*) from social.follows f where f.creator_id = p.id),
          exists (select 1 from social.follows f where f.follower_id = v_uid and f.creator_id = p.id),
          exists (select 1 from social.clique_members m where m.fan_id = v_uid and m.creator_id = p.id and m.removed_at is null)
@@ -2389,12 +2389,12 @@ begin
     -- SP-PRODUCT-007 (20270130500000): with visual_first on, the list (not a search by name) holds only creators with a
     -- live photo or video post; every creator stays findable by name and reachable by their profile.
     and (v_q is not null or not ops.feature_on('visual_first')
-         or exists (select 1 from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)))
+         or exists (select 1 from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))))
     and p.username is not null and p.display_name is not null
     and (v_q is null
          or pg_catalog.strpos(p.username, v_q) > 0
          or pg_catalog.strpos(lower(p.display_name), v_q) > 0)
-  order by (select max(s.created_at) from social.posts s where s.author_id = p.id and s.deleted_at is null and social.post_listable(s.id)) desc nulls last,
+  order by (select max(s.created_at) from social.posts s where s.author_id = p.id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))) desc nulls last,
            p.username
   limit least(greatest(coalesce(p_limit, 30), 1), 50);
 end;
@@ -2452,7 +2452,7 @@ begin
     -- 3. The topics of their own live posts of the last 90 days, most used first.
     select pp.member_id, coalesce(n.id, t.slug), coalesce(n.label, t.label), t.slug, 3, -count(*)::integer
     from people pp
-    join social.posts s on s.author_id = pp.member_id and s.deleted_at is null and social.post_listable(s.id)
+    join social.posts s on s.author_id = pp.member_id and s.deleted_at is null and ((select not ops.feature_on('visual_first')) or social.post_listable(s.id))
                        and s.created_at > pg_catalog.now() - interval '90 days'
     join social.topics t on t.slug = s.topic and t.active
     left join taxonomy.nodes n on v_subjects and n.version_id = v_ver and n.kind = 'interest' and n.legacy_slug = t.slug

@@ -5,7 +5,7 @@
 --     closed to members;
 --   * public.app_create_post(text) and (text, uuid) refuse media_required while the switch is on, except a take marked by
 --     public.app_create_reaction, which clears its mark straight after; a repeat of a stored request is decided first;
---   * every listing the migration replaced reads social.post_listable, keeps its owner-run, stable, empty-search-path
+--   * every listing the migration replaced reads social.post_listable behind a once-per-query switch read, keeps its owner-run, stable, empty-search-path
 --     form and its member-only grant; the profile reads keep the member's own posts;
 --   * none of them writes: no insert, update or delete in any listing, and no points, rewards or ledger reads added.
 -- Catalog reads only. Skipped until 20270130500000 is applied.
@@ -91,8 +91,8 @@ begin
       'public.app_discover_people_cards(text, text, integer)'] loop
     f := w::regprocedure;
     src := (select prosrc from pg_proc where oid = f);
-    if position('social.post_listable(s.id)' in src) = 0 then
-      bad := bad || format('%s does not read social.post_listable', w);
+    if position('((select not ops.feature_on(''visual_first'')) or social.post_listable(s.id))' in src) = 0 then
+      bad := bad || format('%s does not read social.post_listable behind a once-per-query switch read', w);
     end if;
     if not (select prosecdef and provolatile = 's' and coalesce(proconfig, '{}') @> array['search_path=""'] from pg_proc where oid = f)
        or has_function_privilege('anon', f, 'EXECUTE') or not has_function_privilege('authenticated', f, 'EXECUTE') then
@@ -120,11 +120,11 @@ begin
   foreach w in array array['public.app_member_posts_page(uuid, timestamp with time zone, uuid, integer)',
                            'public.app_member_posts(uuid, timestamp with time zone, integer)',
                            'public.app_member_posts_kind_page(uuid, text, timestamp with time zone, uuid, integer)'] loop
-    if position('(s.author_id = v_uid or social.post_listable(s.id))' in (select prosrc from pg_proc where oid = w::regprocedure)) = 0 then
+    if position('(s.author_id = v_uid or ((select not ops.feature_on(''visual_first'')) or social.post_listable(s.id)))' in (select prosrc from pg_proc where oid = w::regprocedure)) = 0 then
       bad := bad || format('%s does not keep the member''s own posts', w);
     end if;
   end loop;
-  if position('(p_member = v_uid or social.post_listable(s.id))' in (select prosrc from pg_proc where oid = 'public.app_member_post_counts(uuid)'::regprocedure)) = 0 then
+  if position('(p_member = v_uid or ((select not ops.feature_on(''visual_first'')) or social.post_listable(s.id)))' in (select prosrc from pg_proc where oid = 'public.app_member_post_counts(uuid)'::regprocedure)) = 0 then
     bad := bad || 'app_member_post_counts does not count every post of the member''s own'::text;
   end if;
 
