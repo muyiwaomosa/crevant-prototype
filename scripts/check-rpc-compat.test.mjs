@@ -26,6 +26,7 @@ const laterHeld = (root) => [
     'scripts/fixtures/members-before-product003-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sp004a-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-sp005a-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt',
     'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
     .map((l) => [l.slice(0, 14), l])).values()],
@@ -137,8 +138,10 @@ const PRE_G3_ENTRIES = {
 const preG3Allowlist = { ...preApplyAllowlist, ...PRE_G3_ENTRIES }
 const preG3Without = (key) => Object.fromEntries(Object.entries(preG3Allowlist).filter(([k]) => k !== key))
 
-test('entries written after the SP-PRODUCT-005A fixture are exactly the held SP-PRODUCT-007 ones', () => {
-  const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+test('entries written after the SP-PRODUCT-005A fixture are exactly the SP-PRODUCT-007 ones, held until the visual first release', () => {
+  // As the hold stood before the SP-PRODUCT-007 visual first release (scripts/fixtures/members-before-sp007-release); the
+  // release leaves the entries in the allowlist until its apply is recorded.
+  const held = readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   assert.deepEqual(Object.keys(AFTER_SP005A).sort(), ['app_my_videos_without_poster'])
   for (const e of Object.values(AFTER_SP005A)) {
     assert.ok(e.migration.slice(0, 14) > '20270130300000', `${e.migration} is newer than the fixture`)
