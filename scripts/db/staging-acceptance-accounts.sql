@@ -17,7 +17,9 @@
 --                            provisioned by ops.provision_sample_creator for the first content subject with no active
 --                            sample creator, with one approved post queued (ops.sample_queue_add) and published at once
 --                            as the publishing worker publishes one row (ops.sample_publish_one), whether the sample
---                            queue is paused or not and without touching any other queued post (row 19)
+--                            queue is paused or not and without touching any other queued post (row 19). When every
+--                            subject already has an active sample creator it is not made and no real one is touched;
+--                            row 19 then reads a real sample creator's profile and post, read only
 -- Every account that signs in uses the one password given in STAGING_ACCEPTANCE_PASSWORD (or -v password): a random
 -- one made for each run and masked by the workflow. It is stored only as a bcrypt hash and never printed. seed refuses
 -- if any acceptance account is already there (remove first).
@@ -164,8 +166,12 @@ begin
   if taxonomy.active_version() is null then
     v_topic := 'int.staging_acceptance';
   end if;
+  -- Every subject already has an active sample creator (Staging once the founder provisioned the real ones): the seed
+  -- never retires, replaces or touches one of them. It makes no acceptance sample creator; the run then reads a real
+  -- sample creator's profile and post (read only), as the workflow's input step already falls back to.
   if v_topic is null then
-    raise exception 'refused: every content subject already has an active sample creator; nothing was changed';
+    raise notice 'every content subject already has an active sample creator: no acceptance sample creator made, none touched';
+    return;
   end if;
   sc := pg_temp.sa_account(pg_temp.sa_id(s, 'sample'), 'acceptance-sample@staging-acceptance.invalid', 'Acceptance Sample',
                            null, false, true, false, null);
