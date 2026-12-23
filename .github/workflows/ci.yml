@@ -72,6 +72,29 @@ jobs:
         run: node scripts/check-policy-versions.mjs
       - run: npm test
       - run: npm run build
+      # What Vercel builds for member Production (app.splitpost.ca, project splitpost-app) when main is merged:
+      # scripts/build.mjs's member app plan with VERCEL_ENV=production, i.e. the Supabase settings check, the
+      # member app build (CREVANT_BUILD_MODE=app, CREVANT_MEMBER_APP_BUILD=true, as stepEnv sets them), the member
+      # app bundle check and the secret scan, on the member Production project's public URL. npm run build above
+      # is a local full app build and never runs these Production rules, which is how the staging reference reached
+      # main in #382 (80845e8a) unnoticed. Not run here: scripts/guard-build-target.mjs, which checks deployment
+      # provenance (the founder's approval variable, a Git build of main in that project) that CI cannot truthfully
+      # assert; its rules are unit tested in npm test. No secret: the publishable key is a placeholder of the
+      # right shape, and VERCEL_PROJECT_ID is the member app project's public ID (config/vercel-projects.json).
+      - name: The member Production bundle (Production-mode build and bundle check)
+        env:
+          VERCEL_ENV: production
+          VERCEL_PROJECT_ID: prj_FWOmj8cCOMBpQZFA36e1mKId557n
+          CREVANT_BUILD_MODE: app
+          CREVANT_MEMBER_APP_BUILD: 'true'
+          VITE_SUPABASE_URL: https://brfdqkondnnzsguailcc.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci-placeholder-not-a-real-key
+        run: |
+          set -euo pipefail
+          node scripts/check-supabase-target.mjs
+          npx vite build --outDir dist-member-production --emptyOutDir
+          node scripts/check-member-app-bundle.mjs dist-member-production
+          npm run check:secrets -- dist-member-production
       - run: npm run check:secrets
       - name: The Edge Functions' committed project references match config
         run: node scripts/functions/projects-sync.mjs --check
