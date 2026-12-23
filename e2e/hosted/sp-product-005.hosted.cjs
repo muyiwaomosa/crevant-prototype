@@ -1108,10 +1108,43 @@ async function run(browser, w, theme) {
       await settle(page)
       await page.evaluate(() => window.scrollTo(0, 0))
     }
-    await screen('profile', openProfile, async (notes) => {
+    await screen('profile', openProfile, async (notes, problems) => {
       const tabs = await visible(page.getByTestId('profile-tabs'), TIMEOUT / 2)
       const reactionsTab = await page.locator('#profile-tab-reactions').count()
       notes.push(`tabs ${tabs}, Reactions tab ${reactionsTab > 0}`)
+      // SP-PRODUCT-007 (Porcelain, 007E), design_v2 on: a visitor sees Posts and Reactions only (Maya has a repost, so a
+      // Reposts tab would show if it were offered), the tabs never scroll sideways, and Support is the nonfinancial sheet.
+      if (sw.design_v2 && tabs) {
+        const names = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
+        const scrolls = await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth)
+        notes.push(`visitor tabs ${names.join(', ')}; tab row overflow ${scrolls}px`)
+        if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
+        if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
+        const support = page.getByTestId('support-creator-button')
+        if (!(await support.count())) problems.push('no Support button on a visitor profile')
+        else {
+          await support.click()
+          const sheet = page.getByTestId('support-creator-sheet')
+          await sheet.waitFor({ timeout: TIMEOUT / 2 })
+          // The nonfinancial part only (the Staging-only prototype link at its foot is labelled as such).
+          const text = flat(
+            await sheet.evaluate((el) => {
+              const c = el.cloneNode(true)
+              c.querySelectorAll('[data-testid="support-prototype-button"]').forEach((n) => n.remove())
+              return c.textContent || ''
+            }),
+          )
+          const money = text.match(/\$|€|£|\bpay|paid|price|donat|subscri|membership|monthly|coming later|card number|billing|checkout/i)
+          const actions = (await sheet.getByTestId('support-connect').count()) > 0 && (await sheet.getByTestId('support-share').count()) > 0 && (await sheet.getByTestId('support-see-posts').count()) > 0
+          const fields = await sheet.locator('input, select, textarea').count()
+          notes.push(`Support sheet: follow and Clique, share and browse ${actions}; money wording ${money ? `"${money[0]}"` : 'none'}; form fields ${fields}`)
+          if (!actions) problems.push('the Support sheet is missing follow/Clique, share or browse actions')
+          if (money) problems.push(`the Support sheet has money wording ("${money[0]}")`)
+          if (fields) problems.push(`the Support sheet has ${fields} form fields`)
+          await page.keyboard.press('Escape')
+          await sheet.waitFor({ state: 'detached', timeout: TIMEOUT / 2 }).catch(() => {})
+        }
+      }
       return null
     })
     await screen('profile-grid', openProfile, async (notes) => {

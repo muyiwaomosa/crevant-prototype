@@ -253,8 +253,10 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const plan = JSON.parse(execFileSync(process.execPath, [join(root, UX13_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
-  assert.deepEqual(Object.keys(plan.journeys), Array.from({ length: 12 }, (_, i) => `J${i + 1}`))
+  // The twelve v1.3 journeys, then SP-PRODUCT-007 P7 (Porcelain Home), each run.
+  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'P7'])
   for (let i = 1; i <= 12; i++) assert.match(h, new RegExp(`journey\\('J${i}', vp, page,`), `J${i} is run`)
+  assert.match(h, /journey\('P7', vp, page,/, 'P7 is run')
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)
@@ -307,8 +309,11 @@ test('the pkga hosted script checks Package A at both viewports, reads the switc
   // How to Earn shows the referral value the app reads as in force, and no money figure.
   assert.match(h, /r\.url\(\)\.endsWith\('\/rest\/v1\/rpc\/app_earning_rules'\)/)
   assert.match(h, /return rows\.length > 0 && referralOk && notEarn && noCash && !money/)
-  // The run leaves nothing of its own behind: the interest is withdrawn and the mute lifted, as the run's accounts.
-  assert.match(h, /name: 'Withdraw my interest'/)
+  // The run leaves nothing of its own behind: A3 records nothing (the paid Support option is gone, SP-PRODUCT-007, and
+  // it asserts that), and the mute is lifted, as the run's accounts.
+  assert.match(h, /return noMenuSupport && noAmounts/)
+  assert.match(h, /getByTestId\('support-button'\)\.count\(\)/)
+  assert.doesNotMatch(h, /membership-confirm-button|recordSupportIntent/)
   assert.match(h, /reposts\(restored\) > 0/)
   assert.match(h, /acceptance-ux13-established-\$\{vp\}@staging-acceptance\.invalid/)
   // The founder-only panel is a SKIP with its reason, never a failure.
