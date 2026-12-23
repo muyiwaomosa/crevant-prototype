@@ -10,8 +10,8 @@ SQL=scripts/db/staging-rollback-sp007-extended-video.sql
 PHRASE='REMOVE STAGING SP007 EXTENDED VIDEO'
 V=20270130800000
 PRESENT="to_regprocedure('social.reaction_video_length()') is not null and exists (select 1 from pg_attribute where attrelid = 'ops.media_settings'::regclass and attname = 'video_member_cap_bytes' and not attisdropped)"
-NEXT_SQL=scripts/db/staging-rollback-sp007-video-poster-backfill.sql
-NEXT_LABEL='SP-PRODUCT-007 video poster backfill'
+NEXT_SQL=scripts/db/staging-rollback-sp007-video-poster-runner.sql
+NEXT_LABEL='SP-PRODUCT-007 video poster runner'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "another function using an object" "create function public.zz_uses_sp007_extended_video() returns bigint language sql as \$f\$ select video_member_cap_bytes from ops.media_settings \$f\$;" "another function uses an object of 20270130800000"

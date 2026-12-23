@@ -29,8 +29,9 @@
 // Routes (POST): /post-media/photo, /links, /cleanup, /deletions, /mod-photo, /mod-take, /mod-drain,
 // /check, /video-begin, /video-verify, /video-poster, /video-links, /video-segment-links,
 // /video-test-link (signed-in members; the database decides), /drain (the schedule),
-// /sample (the founder's sample media upload workflow).
-import { handle, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
+// /sample (the founder's sample media upload workflow), /poster-backfill (the founder's Staging poster workflow,
+// 20270130700000: Staging and local only, with the sample media key).
+import { handle, posterBackfillAllowedFor, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 
 // Which projects this function may serve, and which browser origins may call
@@ -195,6 +196,8 @@ const deps: Deps = {
   },
   drainKeyMatches: (presented) => keyMatches(drainKey, presented),
   sampleKeyMatches: (presented) => keyMatches(sampleKey, presented),
+  // Posters for existing videos (20270130700000): Staging and local Supabase only, never member Production.
+  posterBackfillAllowed: posterBackfillAllowedFor(role),
   async uploadIdentity(bucket, path, bytes) {
     try {
       // Only the two identity buckets, spelled out; never overwriting (every file has a new path).

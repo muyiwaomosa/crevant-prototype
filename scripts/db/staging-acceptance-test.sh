@@ -145,6 +145,12 @@ if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations wh
     -f scripts/db/staging-rollback-sp007-extended-video.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007 extended video rollback"
   SP007EV_ROLLED_BACK=1
 fi
+# SP-PRODUCT-007's video poster runner (20270130700000), when it is recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130700000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 VIDEO POSTER RUNNER' \
+    -f scripts/db/staging-rollback-sp007-video-poster-runner.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007 video poster runner rollback"
+  SP007VR_ROLLED_BACK=1
+fi
 # SP-PRODUCT-007's video poster backfill (20270130600000), when it is recorded, then
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130600000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 VIDEO POSTER BACKFILL' \
@@ -442,6 +448,10 @@ fi
 if [ -n "${SP007VP_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270130600000_sp007_video_poster_backfill.sql >/dev/null || fail "20270130600000 does not apply again"
   q "insert into supabase_migrations.schema_migrations values ('20270130600000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP007VR_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130700000_sp007_video_poster_runner.sql >/dev/null || fail "20270130700000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130700000') on conflict do nothing" >/dev/null
 fi
 if [ -n "${SP007EV_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270130800000_sp007_extended_video.sql >/dev/null || fail "20270130800000 does not apply again"
