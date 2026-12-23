@@ -396,10 +396,17 @@ export function PostComposer({
   reactionComment,
   publishLabel = "Publish",
   captureFor,
+  allowText = false,
 }: {
   label: string;
   placeholder: string;
   rows?: number;
+  /**
+   * SP-PRODUCT-007 (visual first, Dec 23): every new original post has a photo or a video; the caption is optional.
+   * Reactions (reactionTo) keep their written form. true only for the founder's Official posts in Control Center,
+   * which have their own labelled slot and are not member posts.
+   */
+  allowText?: boolean;
   /** SP-PRODUCT-004 3.2 (take_capture): record the take's photo or video with the camera, this original playing alongside. */
   captureFor?: ReactionOriginal;
   /** SP-PRODUCT-004 3.1 (take_v2): "Share reaction" (formerly "Publish take") on the take screen. */
@@ -438,6 +445,7 @@ export function PostComposer({
       reactionComment={reactionComment}
       publishLabel={publishLabel}
       captureFor={captureFor}
+      allowText={allowText}
     />
   );
 }
@@ -470,10 +478,12 @@ function PhotoComposer({
   reactionComment,
   publishLabel,
   captureFor,
+  allowText,
 }: {
   label: string;
   placeholder: string;
   rows: number;
+  allowText: boolean;
   publishLabel: string;
   captureFor?: ReactionOriginal;
   reactionTo?: string;
@@ -518,8 +528,11 @@ function PhotoComposer({
   const videoReady = videoState?.stage === "done" && videoState.result !== null;
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
+  // SP-PRODUCT-007 (visual first): an original post needs a photo or a video; a reaction keeps its written form.
+  const mediaRequired = !reactionTo && !allowText;
   // SP-PRODUCT-004 2.7 (creator_styling): how a text post looks. Marks follow the words as the text is edited.
-  const stylingOn = useCreatorStylingOn() && !reactionTo;
+  // Visual first: styling was for standalone text posts only, so it is offered only where text alone can still post.
+  const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired;
   const [style, setStyle] = useState<TextStyle>(PLAIN);
   // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, in this composer too.
   const textBox = useRef<HTMLTextAreaElement>(null);
@@ -598,7 +611,8 @@ function PhotoComposer({
     over ||
     // In place, a video must be ready first (as before); on Create it can still be on its way.
     (withVideo && (held ? videoFailed : !videoReady)) ||
-    (length === 0 && !photo && !withVideo);
+    (length === 0 && !photo && !withVideo) ||
+    (mediaRequired && !photo && !withVideo);
 
   useEffect(
     () => () => {
@@ -754,6 +768,13 @@ function PhotoComposer({
   }
 
   const failed = snap?.phase === "failed" ? snap : null;
+  // SP-PRODUCT-007 (visual first): why Publish waits, said once, while no photo or video is attached.
+  const mediaOff = !photosEnabled && !videoEnabled;
+  const needsMedia = mediaRequired && !photo && !withVideo && !reading && !publishing && (
+    <p className="text-meta leading-snug text-ink-600" data-testid="composer-needs-media">
+      {mediaOff ? "Posting needs a photo or video, and adding them is paused right now." : "Add a photo or video to post. The caption is optional."}
+    </p>
+  );
   // The photo or video being added: above the caption in the universal composer, below it otherwise.
   const mediaFirst = (
     <>
@@ -950,6 +971,7 @@ function PhotoComposer({
               </p>
             )}
             {error !== null && <ErrorNote error={error} />}
+            {needsMedia}
           </>
         }
       />
@@ -1108,6 +1130,7 @@ function PhotoComposer({
         </p>
       )}
       {error !== null && <ErrorNote error={error} />}
+      {needsMedia}
       {universal && (
         <div className="flex items-start gap-2 rounded-[14px] bg-ink-50 px-3 py-2.5 text-caption leading-normal text-ink-600" data-testid="composer-limits">
           <ShieldCheck className="mt-px size-4 flex-none" aria-hidden="true" />

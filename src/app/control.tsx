@@ -744,6 +744,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'Mentions in sequenced reactions',
     body: "Members can @mention people in the lines of text of a sequenced reaction, with the same suggestions as everywhere else, and the names show as links when it plays. A member named in the caption and the lines is alerted once per reaction, with every mention rule: only people the author can see, never across a block, only members who accepted the privacy notice that covers mentions, at most 10 per reaction. Needs Mentions and Sequenced reactions on. Nothing is earned or paid. Off: the lines of text are plain text and nobody named there is alerted.",
   },
+  visual_first: {
+    title: 'Visual first',
+    body: "A new post needs a photo or video; the caption stays optional. Written reactions, comments and Official posts are unchanged. Posts with only text, and reactions to them, leave Home, the Clique strip, Discover, search, reposts, recommendations and other members' profiles; each member still sees all of their own on their profile, and a post's own link still opens. Nothing is deleted: every post, comment, like, repost, report and point is kept. Off: text posts publish and appear everywhere, as before.",
+  },
 }
 
 export function SwitchesPanel() {
@@ -1524,6 +1528,7 @@ function OfficialComposer({ hasWelcome, onPublished }: { hasWelcome: boolean; on
         </p>
       </fieldset>
       <PostComposer
+        allowText
         label="Official post"
         placeholder="Write an update from Splitpost…"
         onPost={async ({ text, requestId, photo, video }) => {

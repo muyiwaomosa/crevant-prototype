@@ -21,6 +21,7 @@ const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
+const { openPhotos, closePhotos, attachPhoto } = require('./lib/visual-post.cjs')
 
 // The composer's topic (SP-UX-003 UX-03): "Choose a topic" opens the sheet; a tile under All topics chooses it.
 async function pickTopic(page, name) {
@@ -174,8 +175,11 @@ async function signIn(page, email) {
     const ctxC = await newContext(browser)
     const pageC = await ctxC.newPage()
     await signIn(pageC, emailC)
+    // SP-PRODUCT-007 (visual first): the post has a photo; its caption is the text edited below.
+    openPhotos(sql)
     await pageC.goto(`${APP}/app/new`)
     await pageC.getByLabel('Write a post').fill(text)
+    await attachPhoto(pageC)
     await pickTopic(pageC, /^Money/)
     await screenChecks(pageC, 'the composer with a topic')
     await pageC.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -197,6 +201,7 @@ async function signIn(page, email) {
     check('the edit shows the new text and "Edited"', (await pageC.getByText(`${text}, updated`).count()) === 1)
     check('the earlier version is kept', sql(`select previous_body from social.post_edits where post_id = '${postId}'`) === text)
     await ctxC.close()
+    closePhotos(sql)
 
     // 3. Save, then Repost (SP-UX-001 r2: its own action again; the Share sheet is for outside Splitpost).
     const ctxF = await newContext(browser)
