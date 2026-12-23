@@ -139,7 +139,13 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # rollbacks, as on staging), and applied again below. SP-PRODUCT-005's interface foundations (20270129000000), SP-PRODUCT-004A's mention recipient acceptance (20270128900000), mention cleanup (20270128800000), SP-PRODUCT-004's My Clique limit (20270128700000), video autoplay switch (20270128600000), live camera switch (20270128500000), take report evidence (20270128400000), sequenced takes (20270128300000), creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
 vf_switches false
-# SP-PRODUCT-007's video poster backfill (20270130600000) goes before everything else, when it is recorded, then
+# SP-PRODUCT-007's Clique strip performance (20270130900000) goes before everything else, when it is recorded, then
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130900000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 CLIQUE FAST' \
+    -f scripts/db/staging-rollback-sp007-clique-fast.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007 Clique strip performance rollback"
+  SP007CF_ROLLED_BACK=1
+fi
+# SP-PRODUCT-007's video poster backfill (20270130600000), when it is recorded, then
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130600000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 VIDEO POSTER BACKFILL' \
     -f scripts/db/staging-rollback-sp007-video-poster-backfill.sql >/dev/null 2>&1 || fail "the SP-PRODUCT-007 video poster backfill rollback"
@@ -436,6 +442,10 @@ fi
 if [ -n "${SP007VP_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270130600000_sp007_video_poster_backfill.sql >/dev/null || fail "20270130600000 does not apply again"
   q "insert into supabase_migrations.schema_migrations values ('20270130600000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${SP007CF_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270130900000_sp007_clique_fast.sql >/dev/null || fail "20270130900000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270130900000') on conflict do nothing" >/dev/null
 fi
 echo "PASS: without 20270124200000, only row 23 fails, naming the migration (policies_not_accepted); nothing kept"
 

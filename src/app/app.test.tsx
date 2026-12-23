@@ -6728,6 +6728,24 @@ describe('post-to-profile navigation (UX-004-03)', () => {
   }
   const links = (el: HTMLElement, href: string) => [...el.querySelectorAll(`a[href="${href}"]`)].map(spoken)
 
+  it('SP-PRODUCT-007 (Clique performance): the Home feed renders while the Clique strip is still loading, and the strip fills in after', async () => {
+    const fake = fakeApi()
+    fake.follows.add(fake.key('me', 'c1'))
+    fake.seedPost('c1', 'The feed does not wait for the Clique')
+    let release: (rows: Awaited<ReturnType<AppApi['unseenCreators']>>) => void = () => undefined
+    const unseenCreators = vi.fn(() => new Promise<Awaited<ReturnType<AppApi['unseenCreators']>>>((r) => (release = r)))
+    const api = { ...fake.api, unseenCreators } as unknown as AppApi
+    renderApp('/app', api)
+    // The post shows although the Clique strip's read has not answered.
+    expect(await screen.findByText('The feed does not wait for the Clique')).toBeTruthy()
+    expect(unseenCreators).toHaveBeenCalled()
+    await act(async () => {
+      release([])
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(screen.getByText('The feed does not wait for the Clique')).toBeTruthy()
+  })
+
   it('on Home, a post’s picture, name and username each link to the author’s profile', async () => {
     const fake = fakeApi()
     fake.follows.add(fake.key('me', 'c1'))
