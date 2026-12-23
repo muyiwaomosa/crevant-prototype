@@ -10,7 +10,7 @@ import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
 import { SequencedTake, useTakePieces } from './takeSequenceView'
-import { REACTION_MEDIA_FRAME, RecordedReaction, WrittenReaction, immersiveAspect, reactionMediaStyle } from './reactionPlayer'
+import { FLOATING_LABEL, FLOATING_WINDOW, REACTION_MEDIA_FRAME, RecordedReaction, WrittenReaction, immersiveAspect, reactionMediaStyle } from './reactionPlayer'
 import { isRecordedReaction, isWrittenAtMoment } from './reactionTimeline'
 import { SplitpostReactionIcon, useReactionSplit } from './reactionIcon'
 import { KeptCaption, KeptMedia, PermanenceNote, PermanenceOriginalBlock, originalCreatorFor, usePermanenceDisplay } from './reactionPermanence'
@@ -34,21 +34,32 @@ import { KeptCaption, KeptMedia, PermanenceNote, PermanenceOriginalBlock, origin
  * the Cobalt Signature scale; colours from the tokens (index.css, designV2Dark.css), so light and dark both work.
  */
 
-export type ReactionLayout = 'split' | 'recorded' | 'written' | 'sequenced' | 'photo-pair'
+export type ReactionLayout = 'split' | 'recorded' | 'written' | 'sequenced' | 'photo-pair' | 'written-visual'
+
+/** SP-PRODUCT-007 refinements (Floating, founder approved): an original with a picture or a video. */
+const visualOriginal = (reaction: PostReaction) => reaction.original?.media?.kind === 'photo' || reaction.original?.media?.kind === 'video'
 
 /** Which presentation a reaction gets (pieces: the take's pieces, null for an ordinary take or before they are read). */
 export function reactionLayout(post: Post, reaction: PostReaction, pieces: ReturnType<typeof useTakePieces>, takeV2: boolean): ReactionLayout {
   if (takeV2 && pieces !== null && isRecordedReaction(pieces)) return 'recorded'
   if (takeV2 && pieces !== null && isWrittenAtMoment(pieces) && (reaction.original == null || reaction.original.media?.kind === 'video')) return 'written'
   if (pieces && pieces.length > 0) return 'sequenced'
+  // SP-PRODUCT-007 refinements (Floating): a photo reaction floats over the original's photo or video, and words
+  // written to a visual original sit under it, with the same identity. A reaction to a text original (no longer
+  // published) or one whose original is no longer live keeps the Split Card.
   if (post.media?.kind === 'photo' && reaction.original?.media?.kind === 'photo') return 'photo-pair'
+  if (post.media?.kind === 'photo' && visualOriginal(reaction) && reaction.state === 'available') return 'photo-pair'
+  if (!post.media && visualOriginal(reaction) && reaction.state === 'available') return 'written-visual'
   return 'split'
 }
 
 /** Name, linked to the profile, bold, cut short with an ellipsis when it is long. */
-function Name({ member, className }: { member: MemberSummary; className?: string }) {
+function Name({ member, className, editorial = false }: { member: MemberSummary; className?: string; editorial?: boolean }) {
   return (
-    <span className={clsx('block min-w-0 truncate font-bold text-text-primary [&_a]:font-bold [&_a]:text-text-primary', className)} data-testid="reaction-name">
+    <span
+      className={clsx('block min-w-0 truncate text-text-primary [&_a]:text-text-primary', editorial ? 'font-display font-normal [&_a]:font-display [&_a]:font-normal' : 'font-bold [&_a]:font-bold', className)}
+      data-testid="reaction-name"
+    >
       <MemberLink member={member} short />
     </span>
   )
@@ -300,25 +311,27 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
       {/* SP-PRODUCT-005 UI corrections: the "reacted to" identity keeps the whole first line; the 50/50 Split indicator
           (live_points only) sits at the right end of the "@username · 2h ago" line, justified apart from it, so the two
           never overlap; where both do not fit the chip wraps, so neither the names nor the time are cut (down to 320px). */}
-      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5" data-testid="reaction-attribution-header">
+      {/* SP-PRODUCT-007 refinements (Floating, founder approved): larger overlapping portraits with an ivory ring, the
+          editorial "Jordan reacted to Maya" in the display face, and the Splitpost reaction symbol before the menu. */}
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2.5" data-testid="reaction-attribution-header" data-style="floating">
         <span className="flex shrink-0 items-center" data-testid="reaction-avatars">
-          <span className="relative z-10 rounded-full ring-2 ring-surface-card">
-            <MemberAvatarLink member={post.author} size={36} ring={inClique ? 'clique' : 'none'} />
+          <span className="relative z-10 rounded-full ring-[3px] ring-surface-card">
+            <MemberAvatarLink member={post.author} size={44} ring={inClique ? 'clique' : 'none'} />
           </span>
           {creator && (
-            <span className="-ml-2.5 rounded-full ring-2 ring-surface-card">
-              <MemberAvatarLink member={creator} size={36} />
+            <span className="-ml-2.5 rounded-full ring-[3px] ring-surface-card">
+              <MemberAvatarLink member={creator} size={44} />
             </span>
           )}
         </span>
         <div className="min-w-0">
           {/* Wraps rather than cutting names short; a name longer than the whole line is truncated. */}
-          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-body leading-tight" data-testid="reaction-identity">
-            <Name member={post.author} className="max-w-full" />
-            <span className="shrink-0 rounded-full bg-reaction-pill px-2 py-0.5 text-caption font-semibold leading-normal text-on-reaction-pill" data-testid="reaction-reacted-to">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0 font-display text-subhead leading-tight" data-testid="reaction-identity">
+            <Name member={post.author} className="max-w-full" editorial />
+            <span className="shrink-0 text-text-primary" data-testid="reaction-reacted-to">
               reacted to
             </span>
-            {creator ? <Name member={creator} className="max-w-full" /> : <span className="shrink-0 text-text-secondary">a post</span>}
+            {creator ? <Name member={creator} className="max-w-full" editorial /> : <span className="shrink-0 text-text-secondary">a post</span>}
           </p>
           {split ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2" data-testid="reaction-byline-row">
@@ -335,10 +348,48 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
             <Meta member={post.author} when={when} />
           )}
         </div>
+        <span className="grid size-11 shrink-0 place-items-center" data-testid="reaction-symbol" title="Splitpost reaction">
+          <SplitpostReactionIcon className="size-7" />
+        </span>
         {menu}
       </header>
       {split?.panel}
     </>
+  )
+}
+
+/** A post's picture, or its video's poster, filling its frame. */
+function MediaThumb({ post }: { post: Post }) {
+  return post.media?.kind === 'video' ? <VideoThumb post={post} /> : <PhotoThumb post={post} />
+}
+
+/**
+ * Words written to a visual original (SP-PRODUCT-007 refinements, Floating): the original as the main picture, labelled
+ * "Original · Maya" and opening its own page, then the reaction's words under it as its caption.
+ */
+function WrittenToVisual({ original }: { original: ReactionOriginal }) {
+  const media = original.media!
+  const thumb = { id: original.id, media } as Post
+  const originalFirst = original.author.displayName.trim().split(/\s+/)[0] || original.author.displayName
+  return (
+    <Link
+      to={`/app/post/${original.id}`}
+      className={clsx('relative block w-full overflow-hidden rounded-media bg-surface-media', REACTION_MEDIA_FRAME)}
+      style={reactionMediaStyle(immersiveAspect(media.width, media.height))}
+      data-testid="reaction-original-media"
+      data-kind={media.kind}
+    >
+      <span className="sr-only">{media.kind === 'video' ? `Watch ${original.author.displayName}'s original video` : `Open ${original.author.displayName}'s original photo`}</span>
+      <MediaThumb post={thumb} />
+      <span className="absolute left-3 top-3 max-w-[60%] truncate rounded-full bg-scrim px-2.5 py-1 text-caption font-semibold leading-none text-on-media backdrop-blur-sm" aria-hidden="true" data-testid="reaction-original-credit">
+        Original · {originalFirst}
+      </span>
+      {media.kind === 'video' && (
+        <span className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media backdrop-blur-sm" aria-hidden="true">
+          <Play className="ml-0.5 size-7 fill-current" />
+        </span>
+      )}
+    </Link>
   )
 }
 
@@ -350,7 +401,8 @@ export function ReactionPhotoPair({ post, original, kept = false }: { post: Post
   const originalPost = { id: original.id, media } as Post
   const reactorFirst = post.author.displayName.trim().split(/\s+/)[0] || post.author.displayName
   const originalFirst = original.author.displayName.trim().split(/\s+/)[0] || original.author.displayName
-  const label = 'truncate rounded-full bg-scrim py-1 text-caption font-semibold leading-none text-on-media backdrop-blur-sm'
+  const label = 'truncate rounded-full py-1 text-caption font-semibold leading-none'
+  const scrimLabel = clsx(label, 'bg-scrim text-on-media backdrop-blur-sm')
   const main = swapped ? ownPost : originalPost
   const small = swapped ? originalPost : ownPost
   const swapLabel = swapped ? `Show ${original.author.displayName}'s photo larger` : `Show ${post.author.displayName}'s photo larger`
@@ -361,14 +413,15 @@ export function ReactionPhotoPair({ post, original, kept = false }: { post: Post
         style={reactionMediaStyle(immersiveAspect(media.width, media.height))}
         data-testid="reaction-frame"
       >
-        <PhotoThumb post={main} />
-        <p className={clsx('absolute left-3 top-3 max-w-[60%] px-2.5', label)} data-testid="reaction-original-credit">
+        <MediaThumb post={main} />
+        <p className={clsx('absolute left-3 top-3 max-w-[60%] px-2.5', scrimLabel)} data-testid="reaction-original-credit">
           {swapped ? `Reaction · ${reactorFirst}` : `Original · ${originalFirst}`}
         </p>
-        <div className="absolute bottom-3 right-3 z-10 aspect-[4/5] h-[64%] max-w-[42%] overflow-hidden rounded-2xl border-2 border-on-media bg-surface-media shadow-lg" data-testid="reaction-own" data-position="small">
-          <PhotoThumb post={small} />
-          <p className={clsx('absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2', label)} aria-hidden="true" data-testid="reaction-own-credit">
-            {swapped ? originalFirst : reactorFirst}
+        {/* SP-PRODUCT-007 refinements (Floating): a refined ivory border, and the window's label in full. */}
+        <div className={clsx('absolute bottom-3 right-3 z-10 aspect-[4/5] h-[64%] max-w-[42%] overflow-hidden bg-surface-media shadow-lg', FLOATING_WINDOW)} data-testid="reaction-own" data-position="small">
+          <MediaThumb post={small} />
+          <p className={clsx('absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2', swapped ? scrimLabel : clsx(label, FLOATING_LABEL))} aria-hidden="true" data-testid="reaction-own-credit">
+            {swapped ? `Original · ${originalFirst}` : `Reaction · ${reactorFirst}`}
           </p>
           <button
             type="button"
@@ -405,18 +458,14 @@ export function ReactionPostView(props: CardProps) {
   const layout = reactionLayout(post, reaction, pieces, takeV2)
   // SP-PRODUCT-005C: the original's state when it is no longer live (null: as today, whatever the switch).
   const perm = usePermanenceDisplay(reaction)
-  if (layout === 'split') return <ReactionSplitCard {...props} />
+  if (layout === 'split' || (layout === 'written-visual' && perm)) return <ReactionSplitCard {...props} />
   const original = perm && perm.kind !== 'kept' ? null : reaction.original
   const creditName = perm && perm.kind !== 'kept' ? 'its creator' : (original?.author.displayName ?? reaction.originalCreator?.displayName ?? 'its creator')
   return (
     <div data-testid="reaction-immersive" data-layout={layout} data-state={reaction.state} data-permanence={perm?.kind}>
       <ReactionAttribution post={post} reaction={reaction} when={when} menu={menu} inClique={inClique} />
       <TakeCommentLine postId={post.id} />
-      {body !== '' && !editing && (
-        <p className="mt-2.5 whitespace-pre-wrap break-words text-subhead leading-snug text-pretty text-text-primary" data-testid="post-caption">
-          <LinkedText text={body} />
-        </p>
-      )}
+      {/* SP-PRODUCT-007 refinements (Floating): the media first, the caption underneath it. */}
       <div className="mt-3">
         {layout === 'recorded' && pieces ? (
           <RecordedReaction takeId={post.id} original={original} pieces={pieces} creditName={creditName} reactorName={post.author.displayName} identity />
@@ -424,10 +473,17 @@ export function ReactionPostView(props: CardProps) {
           <WrittenReaction original={original} text={pieces[0].text ?? ''} atMs={pieces[0].atMs ?? 0} creditName={creditName} reactorName={post.author.displayName} identity />
         ) : layout === 'sequenced' && pieces ? (
           <SequencedTake takeId={post.id} original={original} pieces={pieces} creditName={creditName} immersive />
+        ) : layout === 'written-visual' && original ? (
+          <WrittenToVisual original={original} />
         ) : original ? (
           <ReactionPhotoPair post={post} original={original} kept={perm?.kind === 'kept'} />
         ) : null}
       </div>
+      {body !== '' && !editing && (
+        <p className="mt-2.5 whitespace-pre-wrap break-words text-subhead leading-snug text-pretty text-text-primary" data-testid="post-caption">
+          <LinkedText text={body} />
+        </p>
+      )}
       {perm && (perm.kind === 'former' ? <div className="mt-3"><PermanenceOriginalBlock display={perm} /></div> : <PermanenceNote display={perm} className="mt-3" />)}
       {props.views && <div className="mt-1 flex">{props.views}</div>}
     </div>

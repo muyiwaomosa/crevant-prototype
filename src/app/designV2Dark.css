@@ -55,6 +55,9 @@
   --color-nav-active-fg: #8fa8ec;
   --color-on-media: #ffffff;
   --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  /* SP-PRODUCT-007 Floating reactions: the floating window's ivory edge and its label (on media, both themes). */
+  --color-floating-edge: #faf7f1;
+  --color-on-floating-edge: #0b123f;
   --color-scrim: rgb(7 12 44 / 0.6);
   /* Input and control edges: 3:1 against cards and elevated surfaces. */
   --color-field-edge: #767da3;
