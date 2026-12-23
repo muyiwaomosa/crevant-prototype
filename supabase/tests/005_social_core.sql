@@ -704,13 +704,18 @@ begin
                      where s.nspname = 'public' and p.proname = 'app_activity_summary' and p.prosrc ~ 'conversations_beyond')) then
     raise exception 'FAIL: the 20270130400000 social helper must exist exactly when that migration is applied';
   end if;
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- SP-PRODUCT-007 (20270130500000) adds which posts member surfaces list (caller's privileges, like the rest).
+  if (to_regprocedure('social.post_listable(uuid)') is null)
+     <> (not exists (select 1 from ops.feature_switches where feature = 'visual_first')) then
+    raise exception 'FAIL: the 20270130500000 social helper must exist exactly when that migration is applied';
+  end if;
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
              'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit'), 'activity_item_key'),
              'reaction_original_state'), 'reaction_permanence_offered'), 'reaction_retention_sweep'), 'retained_original_visible'),
              'reaction_permanence_on_create'), 'reactions_creator_removed'), 'reaction_permanence_post_changed'), 'reaction_permanence_removed'),
-             'conversation_unread_comments')
+             'conversation_unread_comments'), 'post_listable')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

@@ -228,16 +228,16 @@ const makePhoto = (page, w, h) =>
   await pageP.waitForURL(/\/app\/post\//)
   await pageP.getByText(`Wide one (${RUN})`).waitFor()
   check('a photo with a caption posts from Create, and View post opens its post page', true)
-  // Text posting is unchanged.
+  // SP-PRODUCT-007 (visual first, Dec 23): text alone no longer posts. Publish waits and says why; nothing is stored.
   await pageP.goto(`${APP}/app/new`)
   await pageP.getByRole('textbox', { name: 'Write a post' }).fill(`Just text (${RUN})`)
-  await pageP.getByRole('button', { name: 'Publish', exact: true }).click()
-  // Publishing returns to Home (UX-46), with the new post on it (SP-PRODUCT-004); View post opens it.
-  await pageP.waitForURL(`${APP}/app`)
-  await pageP.getByRole('button', { name: 'View post' }).last().click()
-  await pageP.waitForURL(/\/app\/post\//)
-  await pageP.getByTestId('post').filter({ hasText: `Just text (${RUN})` }).first().waitFor()
-  check('text-only posting still works', sql(`select media_kind is null from social.posts where body = 'Just text (${RUN})'`) === 't')
+  await pageP.getByTestId('composer-needs-media').waitFor()
+  check('text alone cannot be published: Publish is disabled and asks for a photo or video',
+    await pageP.getByRole('button', { name: 'Publish', exact: true }).isDisabled()
+    && (await pageP.getByTestId('composer-needs-media').textContent()) === 'Add a photo or video to post. The caption is optional.')
+  await pageP.getByRole('button', { name: 'Publish', exact: true }).click({ force: true })
+  await pageP.waitForTimeout(800)
+  check('and nothing was stored', pageP.url().endsWith('/app/new') && sql(`select count(*) from social.posts where body = 'Just text (${RUN})'`) === '0')
 
   // 3. Q sees both photos, opens the full photo, and reports one.
   const ctxQ = await newContext(browser, { viewport: { width: 1280, height: 900 } })

@@ -8,6 +8,7 @@ const { chromium } = require('playwright')
 const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
+const { openPhotos, closePhotos, attachPhoto } = require('./lib/visual-post.cjs')
 
 const env = (k) => {
   const v = process.env[k]
@@ -283,8 +284,12 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   check('after a reload, first-time setup is not shown again', (await pageA.getByRole('progressbar', { name: 'Profile setup' }).count()) === 0)
   // Home opens on content; posting is one tap away in Create (approved design, V1).
   check('Home has no composer', (await pageA.getByLabel('Write a post').count()) === 0)
+  // SP-PRODUCT-007 (visual first): a new post has a photo or video; the caption is A's text. Photos open to members for
+  // these posts (as Production has them) and close again after, as the later journeys expect.
+  openPhotos(sql)
   await pageA.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Create' }).first().click()
   await pageA.getByLabel('Write a post').fill(postText)
+  await attachPhoto(pageA)
   const postStatus = await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Publish', exact: true }).click())
   check('the server accepted A\'s post', postStatus === 200, String(postStatus))
   // SP-UX-002 UX-46: publishing closes Create for Home, with a confirmation whose View post opens the post.
@@ -297,6 +302,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   await pageA.waitForURL(/\/app\/post\//)
   await pageA.getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post: Home after publishing, then View post opens it on its own page', (await pageA.getByTestId('post').filter({ hasText: postText }).count()) === 1 && /\/app\/post\//.test(pageA.url()))
+  closePhotos(sql)
   await pageA.goto(`${APP}/app/profile`)
   await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).waitFor()
   check('A\'s post is on their own Profile, once', (await pageA.getByTestId('profile-posts').getByTestId('post').filter({ hasText: postText }).count()) === 1)
@@ -692,11 +698,13 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   {
     const errorsBefore = consoleErrors.length
     const countWhere = (table, where) => rowsReport(table, where)
+    openPhotos(sql)
     await pageA.goto(`${APP}/app/new`)
     await pageA.getByLabel('Write a post').waitFor()
 
     const twice = `Pressed twice (${RUN})`
     await pageA.getByLabel('Write a post').fill(twice)
+    await attachPhoto(pageA, 'twice.jpg')
     await answered(pageA, 'app_create_post', () => pageA.getByRole('button', { name: 'Publish', exact: true }).dblclick())
     // Publishing returns to Home (UX-46), which never lists your own posts (UX-43): View post opens it.
     await pageA.waitForURL(`${APP}/app`)
@@ -718,6 +726,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     })
     await pageA.goto(`${APP}/app/new`)
     await pageA.getByLabel('Write a post').fill(lost)
+    await attachPhoto(pageA, 'lost.jpg')
     await pageA.getByRole('button', { name: 'Publish', exact: true }).click()
     await pageA.getByText("We couldn't reach Splitpost. Check your connection and try again.").waitFor()
     check('when the answer is lost, the server has already stored the post', countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`).n === 1)
@@ -730,6 +739,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     const once = countWhere('social.posts', `author_id = '${idA}' and body = '${lost}'`)
     check('a retry after a lost answer is accepted and the post is stored once', retried === 200 && once.n === 1, `status ${retried}; ${once.detail}; page sent app_create_post: ${writesTo('app_create_post')}`)
     await pageA.unroute('**/rest/v1/rpc/app_create_post')
+    closePhotos(sql)
 
     // The same for a comment, on that post.
     const said = `Said once (${RUN})`

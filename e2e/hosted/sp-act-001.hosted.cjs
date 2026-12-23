@@ -36,6 +36,7 @@ const { chromium, devices } = require('playwright')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const { attachPhoto } = require('../lib/visual-post.cjs')
 
 const STAGING_HOST = 'splitpost-app-git-staging-crevant.vercel.app'
 const APP = `https://${STAGING_HOST}`
@@ -478,7 +479,10 @@ async function phaseB(browser, vp) {
       await box.waitFor()
       const intent = await visible(page.getByTestId('intent-prompt'), 8000)
       await box.fill(`Acceptance draft ${RUN}`)
-      const publish = await page.getByRole('button', { name: 'Publish', exact: true }).isEnabled()
+      // SP-PRODUCT-007 (visual first): text alone waits for a photo or video; the only thing holding Publish is that
+      // hint, never the intent question.
+      const publish = (await page.getByRole('button', { name: 'Publish', exact: true }).isEnabled())
+        || (await page.getByTestId('composer-needs-media').count()) === 1
       await box.fill('')
       if (intent) await page.getByTestId('intent-prompt').getByRole('button', { name: 'Not now' }).last().click()
       await page.reload()
@@ -521,6 +525,10 @@ async function phaseB(browser, vp) {
         await signIn(cpage, CREATOR.email)
         await cpage.goto(`${APP}/app/new`)
         await cpage.getByLabel('Write a post').fill(text)
+        // SP-PRODUCT-007 (visual first): the new post needs a photo; where the creator is offered none, the row says so.
+        const input = cpage.getByTestId('media-input').first()
+        if (!(await input.count()) || !/image\//.test((await input.getAttribute('accept')) ?? '')) return ['skip', 'visual first: the creator is offered no photo on this environment, so no new post can be published']
+        await attachPhoto(cpage, 'clique-post.jpg')
         await cpage.getByRole('button', { name: 'Publish', exact: true }).click()
         await cpage.waitForURL(`${APP}/app`)
         await cpage.getByRole('button', { name: 'View post' }).click()

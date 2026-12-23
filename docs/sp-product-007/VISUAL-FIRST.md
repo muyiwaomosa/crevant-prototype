@@ -1,5 +1,34 @@
 # SP-PRODUCT-007 section 1: visual first (audit and migration proposal)
 
+## Status (Dec 23, 2026): D1 to D4 approved for Staging; implemented
+
+The founder approved D1 to D4 for a Staging build. Member Production is not approved.
+
+* Migration `supabase/migrations/20270130500000_sp007_visual_first.sql`, behind a new switch **visual_first, created off**.
+  The switch exists so the rule can be turned off in seconds (no rollback needed), so Production stays unchanged while
+  the migration is held, and so the many existing database fixtures that publish text posts keep working. Turning it on
+  for Staging is a founder action in Control Center.
+* While on: `app_create_post` refuses `media_required` for a new original without a photo or video (a repeat of a stored
+  request is answered first). A written take still publishes: `app_create_reaction` marks its own call with a
+  transaction-local setting that members cannot set through the API and clears it straight after. Official posts use
+  their own functions and keep text.
+* Owner-only helper `social.post_listable(uuid)`: a post is listable when the switch is off, or it has media, or it is by
+  the Official account, or it is a take whose original has media, is itself a take, is Official or is gone.
+* Every shared listing reads it: Home (`app_home_feed_page`, `app_feed_items_page`, `app_feed_page`, `app_feed`,
+  `app_feed_resurfaced`, `app_home_priority`, `ops.home_suggest`), the Clique strip (`app_unseen_creators`,
+  `app_catch_up`), Discover (`app_discover_feed`, `app_discover_content`, `app_discover_topic_posts`, `app_popular_posts`,
+  `app_topic_posts`, `discover.rank`), search (`app_search_posts`, `app_search_all`), reposts (`app_member_shares_page`),
+  profiles and counts (`app_member_posts_page`, `app_member_posts`, `app_member_posts_kind_page`,
+  `app_member_post_counts`, the member always seeing all of their own), and recommendations (`app_suggested_creators`,
+  `app_discover_people`, `app_discover`, `app_discover_people_cards`; a creator with only text posts stays findable by
+  name). A post's own page, moderation and saved posts are unchanged.
+* Nothing stored changes and nothing is deleted. Rollback: switch off; full removal
+  `scripts/db/staging-rollback-sp007-visual-first.sql` (tested by `scripts/db/rollback-sp007-visual-first-test.sh`).
+* Tests: `supabase/tests/139_sp007_visual_first.sql` (member check), `supabase/tests-local/99990_sp007_visual_first.sql`.
+* Hosted suites: `sp-ux-002-v13` J7 publishes text when photos are off on Staging and will need the acceptance
+  accounts to have photos (or video) once visual_first is on; `sp-act-001` row 21 reports skip when no photo is offered.
+
+
 Status: PROPOSAL. No migration file is added. The database change below needs the founder's separate approval
 before anyone writes it, and Production needs a further separate approval after Staging.
 

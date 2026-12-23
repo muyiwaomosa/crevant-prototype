@@ -24,6 +24,7 @@
 // WCAG 2.2 AA at 320 and 390 px on key screens, no sideways scrolling, no CSP
 // violations. Run by scripts/e2e/auth-journey.sh.
 const { journey } = require('./lib/stakeholder.cjs')
+const { openPhotos, closePhotos, attachPhoto } = require('./lib/visual-post.cjs')
 
 // The composer's topic (SP-UX-003 UX-03): "Choose a topic" opens the sheet; a tile under All topics chooses it.
 async function pickTopic(page, name) {
@@ -93,6 +94,8 @@ J.run(async (browser) => {
 
   // ---------------------------------------------------------------------------
   step('4. The first post, with the first-post guide before it')
+  // SP-PRODUCT-007 (visual first): the first post has a photo; its caption is the text below.
+  openPhotos(sql)
   await nav(cleo.page).getByTitle('Create').click()
   await cleo.page.waitForURL(`${APP}/app/new`)
   const guide = cleo.page.getByTestId('first-post-guide')
@@ -101,6 +104,7 @@ J.run(async (browser) => {
   await screenChecks(cleo.page, 'Create with the first-post guide')
   const postText = `Tonight: a 20-minute lemon pasta ${RUN}`
   await cleo.page.getByLabel('Write a post').fill(postText)
+  await attachPhoto(cleo.page)
   await pickTopic(cleo.page, /^Food/)
   await cleo.page.getByRole('button', { name: 'Publish', exact: true }).click()
   // SP-UX-002 UX-46: Home, then View post in the confirmation.
@@ -114,6 +118,7 @@ J.run(async (browser) => {
   await cleo.page.getByLabel('Write a post').waitFor()
   await J.sleep(500)
   check('the first-post guide does not show again once she has posted', (await cleo.page.getByTestId('first-post-guide').count()) === 0)
+  closePhotos(sql)
 
   // ---------------------------------------------------------------------------
   step('5. Cleo copies her personal invitation link (My Split)')
