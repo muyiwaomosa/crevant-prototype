@@ -1,36 +1,48 @@
 import { describe, expect, it } from 'vitest'
-import { STATEMENT_LG_MAX, STATEMENT_XL_MAX, formatTextPost } from './textPostFormat'
+import { LONG_CLAMP_LINES, TIER_CLASS, TIER_LINE_BUDGET, TIER_MEDIUM_MAX, TIER_SHORT_MAX, overBudget, stepDown, textTier } from './textPostFormat'
 
-describe('SP-PRODUCT-004 Phase 2: automatic text post formatting', () => {
-  it('sets short posts as statements, one step smaller past 60 characters', () => {
-    expect(formatTextPost('Sunday lunch, one pan.')).toEqual({ kind: 'statement', size: 'xl', text: 'Sunday lunch, one pan.' })
-    expect(formatTextPost('a'.repeat(STATEMENT_XL_MAX))).toMatchObject({ kind: 'statement', size: 'xl' })
-    expect(formatTextPost('a'.repeat(STATEMENT_XL_MAX + 1))).toMatchObject({ kind: 'statement', size: 'lg' })
-    expect(formatTextPost('a'.repeat(STATEMENT_LG_MAX))).toMatchObject({ kind: 'statement', size: 'lg' })
+describe('SP-PRODUCT-007B-C (Porcelain): text post tiers', () => {
+  it('sets up to about 100 characters as a short statement, up to about 350 as medium, anything longer as long prose', () => {
+    expect(textTier('Sunday lunch, one pan.')).toBe('short')
+    expect(textTier('a'.repeat(TIER_SHORT_MAX))).toBe('short')
+    expect(textTier('a'.repeat(TIER_SHORT_MAX + 1))).toBe('medium')
+    expect(textTier('a'.repeat(TIER_MEDIUM_MAX))).toBe('medium')
+    expect(textTier('a'.repeat(TIER_MEDIUM_MAX + 1))).toBe('long')
+    expect(TIER_SHORT_MAX).toBe(100)
+    expect(TIER_MEDIUM_MAX).toBe(350)
   })
 
-  it('sets anything longer for reading', () => {
-    expect(formatTextPost('a'.repeat(STATEMENT_LG_MAX + 1))).toMatchObject({ kind: 'reading' })
+  it('counts characters, not code units, and ignores surrounding blank space', () => {
+    expect(textTier('🎉'.repeat(TIER_SHORT_MAX))).toBe('short')
+    expect(textTier(`\n\n  ${'a'.repeat(TIER_SHORT_MAX)}  \n`)).toBe('short')
   })
 
-  it('uses only a short, separated first line as the headline, unchanged', () => {
-    expect(formatTextPost('The quiet work of starting over.\nI thought it would feel big.')).toEqual({
-      kind: 'headline',
-      headline: 'The quiet work of starting over.',
-      rest: 'I thought it would feel big.',
-    })
-    // A first line that is too long, or nothing after it, is not a headline.
-    expect(formatTextPost(`${'a'.repeat(73)}\nmore`).kind).not.toBe('headline')
-    expect(formatTextPost('Just one line\n\n').kind).toBe('statement')
-    expect(formatTextPost('Hi\nthere').kind).not.toBe('headline')
+  it('steps down one tier at a time when the text wraps past its line budget; long prose is the floor', () => {
+    expect(stepDown('short')).toBe('medium')
+    expect(stepDown('medium')).toBe('long')
+    expect(stepDown('long')).toBe('long')
+    expect(overBudget('short', TIER_LINE_BUDGET.short)).toBe(false)
+    expect(overBudget('short', TIER_LINE_BUDGET.short + 1)).toBe(true)
+    expect(overBudget('medium', TIER_LINE_BUDGET.medium)).toBe(false)
+    expect(overBudget('medium', TIER_LINE_BUDGET.medium + 1)).toBe(true)
+    expect(overBudget('long', 999)).toBe(false)
+    expect(LONG_CLAMP_LINES).toBeGreaterThan(TIER_LINE_BUDGET.short)
   })
 
-  it('counts characters, not code units, so emoji do not push a post into a smaller size', () => {
-    expect(formatTextPost('🎉'.repeat(STATEMENT_XL_MAX))).toMatchObject({ kind: 'statement', size: 'xl' })
+  it('sizes each tier in rem with clamp() (30-36px, 20-24px, 17-19px) so zoom scales it; display face for short and medium only', () => {
+    expect(TIER_CLASS.short).toContain('text-[clamp(1.875rem,')
+    expect(TIER_CLASS.short).toContain(',2.25rem)]')
+    expect(TIER_CLASS.medium).toContain('text-[clamp(1.25rem,')
+    expect(TIER_CLASS.medium).toContain(',1.5rem)]')
+    expect(TIER_CLASS.long).toContain('text-[clamp(1.0625rem,')
+    expect(TIER_CLASS.long).toContain(',1.1875rem)]')
+    expect(TIER_CLASS.short).toMatch(/\bfont-display\b/)
+    expect(TIER_CLASS.medium).toMatch(/\bfont-display\b/)
+    expect(TIER_CLASS.long).not.toMatch(/\bfont-display\b/)
+    for (const c of Object.values(TIER_CLASS)) expect(c).not.toMatch(/px|#[0-9a-f]{3}/i)
   })
 
-  it('never returns emphasis: the result holds only the post’s own text', () => {
-    const f = formatTextPost('What if the promotion you prayed for also brings the test you needed?')
-    expect(Object.keys(f).sort()).toEqual(['kind', 'size', 'text'])
+  it('never returns emphasis or changes the text: the tier is a size only', () => {
+    expect(typeof textTier('What if the promotion you prayed for also brings the test you needed?')).toBe('string')
   })
 })
