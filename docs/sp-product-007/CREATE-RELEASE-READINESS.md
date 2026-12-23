@@ -29,8 +29,10 @@ Home to a published photo: **Create, Photo, Capture, Publish**.
 
 How the other paths work:
 
-- **No Text.** Neither the sheet, Create's choices, the camera nor the camera fallbacks offer a text post. Text
-  publishing elsewhere is a separate workstream (visual-first, section 1) and is not changed here.
+- **No Text while visual_first is on.** Neither the sheet, Create's choices, the camera nor the camera fallbacks offer a
+  text post. Founder decision B1 (Dec 23): with visual_first off (member Production today), the sheet and Create's
+  choices add a fourth tile, Text, after Video, and text alone publishes as before (see VISUAL-FIRST.md). The camera
+  and its fallbacks never offer Text.
 - **No camera, or permission refused.** This covers a desktop without a camera, an unsupported or insecure browser,
   and a member who refuses the permission. After a Photo or Video tap, Create falls back to its choices and explains
   why. It shows the device steps when the permission was refused, Try again where trying again can help, and Choose

@@ -1018,7 +1018,7 @@ function MemberLayout() {
         </div>
       )}
       </MemberChromeProvider>
-      <CreateSheet open={createSheet && cameraCreate} onClose={() => setCreateSheet(false)} photos={photosOn} videos={videosOn} camera={features?.liveCamera === true} />
+      <CreateSheet open={createSheet && cameraCreate} onClose={() => setCreateSheet(false)} photos={photosOn} videos={videosOn} camera={features?.liveCamera === true} text={features?.visualFirst !== true} />
       </HeaderLeadContext.Provider>
       </ContextRailProvider>
       </PublishingProvider>
