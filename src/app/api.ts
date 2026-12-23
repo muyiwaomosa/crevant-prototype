@@ -956,6 +956,8 @@ export interface EarningRules {
   loyalty: {
     version: string
     basePoints: number
+    /** The loyalty engine's points day time zone (sim.day_start); absent from older answers. SP-PRODUCT-007G. */
+    timeZone?: string | null
     periodicBonusIntro: number | null
     periodicBonusBoosted: number | null
     memberBonusBudget: number | null
@@ -1241,7 +1243,24 @@ export type Conversation = {
   comments: ConversationComment[]
 }
 /** A conversation the member follows (app_my_conversations), for the Activity Centre. */
-export type MyConversation = { postId: string; author: MemberSummary; excerpt: string; lastActivity: string | null; unread: number }
+export type MyConversation = {
+  postId: string
+  author: MemberSummary
+  excerpt: string
+  lastActivity: string | null
+  unread: number
+  /**
+   * SP-PRODUCT-007H (conversations v2, additive fields of app_my_conversations): each absent (undefined) where the
+   * server does not send it (member Production today), and the row then shows what it always did.
+   *   replyCount: every visible comment in the conversation; media: the post's photo or video for a thumbnail;
+   *   latestReplies: the newest one or two visible comments, newest first; newestUnreadId: the newest comment the member
+   *   has not read, where a row opens (null when nothing is unread).
+   */
+  replyCount?: number
+  media?: PostMedia | null
+  latestReplies?: Array<{ id: string; author: MemberSummary; body: string; createdAt: string }>
+  newestUnreadId?: string | null
+}
 /** SP-PRODUCT-003 v3.1 Package E: what someone else did that concerns the member (app_activity). */
 export type ActivityKind = 'like' | 'comment' | 'reply' | 'mention' | 'take' | 'follow' | 'repost'
 export type ActivityItem = {
@@ -1281,6 +1300,11 @@ export type ActivitySummary = {
    * where the server does not send it (before that migration): the icon then falls back to unreadReplies.
    */
   conversationsUnread?: number
+  /**
+   * SP-PRODUCT-007H (conversations v2): unread comments in followed conversations that no notification since Activity
+   * was last opened lists, so the one bell can add them without counting anything twice. Absent before that migration.
+   */
+  conversationsBeyond?: number
 }
 /** One thing the member did (app_my_activity), on the post it was on. */
 export type MyActivityKind = 'comment' | 'take' | 'repost' | 'like' | 'save'
@@ -3027,6 +3051,40 @@ export function toActivityFeedPage(data: unknown): ActivityFeedPage | null {
   return { readThrough: typeof r.read_through === 'string' ? r.read_through : null, items }
 }
 
+/**
+ * app_my_conversations as the app reads it: the fields every version sends, and SP-PRODUCT-007H's additive ones only
+ * where present (left undefined otherwise, so an older server's rows draw exactly as before).
+ */
+export function toMyConversations(data: unknown): MyConversation[] {
+  const out: MyConversation[] = []
+  for (const raw of Array.isArray(data) ? data : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const author = toMemberSummary(x.author)
+    if (typeof x.post_id !== 'string' || !author) continue
+    const c: MyConversation = {
+      postId: x.post_id,
+      author,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : '',
+      lastActivity: typeof x.last_activity === 'string' ? x.last_activity : null,
+      unread: num(x.unread as number),
+    }
+    if (typeof x.reply_count === 'number' && Number.isFinite(x.reply_count)) c.replyCount = Math.max(0, x.reply_count)
+    if ('media' in x) c.media = toMedia(x.media)
+    if (Array.isArray(x.latest_replies)) {
+      c.latestReplies = []
+      for (const r of x.latest_replies as Array<Record<string, unknown> | null>) {
+        const a = toMemberSummary(r?.author)
+        if (!r || !a || typeof r.id !== 'string' || typeof r.body !== 'string' || typeof r.created_at !== 'string') continue
+        c.latestReplies.push({ id: r.id, author: a, body: r.body, createdAt: r.created_at })
+      }
+      c.latestReplies = c.latestReplies.slice(0, 2)
+    }
+    if ('newest_unread_id' in x) c.newestUnreadId = typeof x.newest_unread_id === 'string' ? x.newest_unread_id : null
+    out.push(c)
+  }
+  return out
+}
+
 /** app_my_activity (20270127300000) as the app reads it. */
 export function toMyActivity(data: unknown): MyActivityItem[] {
   const out: MyActivityItem[] = []
@@ -4138,6 +4196,7 @@ export function toEarningRules(r: Record<string, unknown>): EarningRules {
       ? {
           version: String(l.version ?? ''),
           basePoints: num(l.base_points as number),
+          timeZone: typeof l.time_zone === 'string' && l.time_zone ? l.time_zone : null,
           periodicBonusIntro: numOrNull(l.periodic_bonus_intro),
           periodicBonusBoosted: numOrNull(l.periodic_bonus_boosted),
           memberBonusBudget: numOrNull(l.member_bonus_budget),
@@ -5678,6 +5737,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const r = (data ?? {}) as Record<string, unknown>
       const summary: ActivitySummary = { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
       if ('conversations_unread' in r && r.conversations_unread !== null) summary.conversationsUnread = num(r.conversations_unread as number)
+      if ('conversations_beyond' in r && r.conversations_beyond !== null) summary.conversationsBeyond = num(r.conversations_beyond as number)
       return summary
     },
     async mentionSuggestions(query) {
@@ -5759,14 +5819,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         if (isMissingFunction(error, 'app_my_conversations')) return null
         throw toAppError(error)
       }
-      const out: MyConversation[] = []
-      for (const raw of Array.isArray(data) ? data : []) {
-        const x = (raw ?? {}) as Record<string, unknown>
-        const author = toMemberSummary(x.author)
-        if (typeof x.post_id !== 'string' || !author) continue
-        out.push({ postId: x.post_id, author, excerpt: typeof x.excerpt === 'string' ? x.excerpt : '', lastActivity: typeof x.last_activity === 'string' ? x.last_activity : null, unread: num(x.unread as number) })
-      }
-      return out
+      return toMyConversations(data)
     },
     createCommentReaction: (commentId, body, requestId, media) =>
       rpc<string>('app_create_comment_reaction', {

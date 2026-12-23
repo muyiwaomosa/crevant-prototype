@@ -3,9 +3,11 @@
 //
 //  1. A member follows a creator from the creator's profile (the follow records
 //     its source), joins their Clique, and the profile shows Followers and
-//     Following (founder profile directive), with a labelled Support button in
-//     the profile's "···" menu.
-//  2. The Support sheet records a non-binding Support Intent and says so.
+//     Following (founder profile directive). Its "···" menu offers no paid
+//     Support option (SP-PRODUCT-007, founder Dec 23).
+//  2. A non-binding Support Intent recorded earlier (now only through the
+//     database function, as no member screen offers it) still reaches the
+//     creator's aggregates in section 6.
 //  3. Home, Clique first: a new post from the Clique leads, then everything else
 //     newest first, each post once.
 //  4. A meaningful comment makes the member an Active Supporter.
@@ -196,22 +198,21 @@ async function signIn(page, email) {
       (await page.getByRole('link', { name: 'Edit profile' }).count()) === 0 && !/See as others/.test(await page.locator('main').innerText()))
     check('the action row holds Follow, Join Clique and Share, not Support', (await page.getByTestId('profile-actions').getByTestId('support-button').count()) === 0 && (await page.getByTestId('profile-share').count()) === 1)
     await page.getByRole('button', { name: 'More options for Amara Rel' }).click()
-    await page.getByTestId('support-button').waitFor()
-    check('the Support button, in the "···" menu, is labelled', /Support/.test(await page.getByTestId('support-button').innerText()))
+    const menu = page.getByTestId('profile-more')
+    await menu.waitFor()
+    await page.waitForTimeout(500)
+    const menuText = (await menu.innerText()).replace(/\s+/g, ' ')
+    check('the "···" menu offers no paid Support option (SP-PRODUCT-007): no Support item, no amount, plan or payment',
+      (await menu.getByTestId('support-button').count()) === 0 && !/Support|\$\s?\d|a month|membership|pay/i.test(menuText), menuText)
     await screenChecks(page, 'a creator profile')
+    await page.keyboard.press('Escape')
 
-    // 2. Support Intent.
-    await page.getByTestId('support-button').click()
-    const sheet = page.getByRole('dialog', { name: "Show Amara you'd support their work" })
-    await sheet.waitFor()
-    check('the Support sheet says it is non-binding and nothing is charged', /Non-binding\. Nothing is charged, now or later\./.test(await sheet.getByTestId('support-disclosure').innerText()))
-    await screenChecks(page, 'the Support sheet')
-    await sheet.getByRole('radio', { name: '$5 a month' }).check()
-    await sheet.getByRole('button', { name: 'Record my support intent' }).click()
-    await sheet.getByText('Recorded: $5 a month.', { exact: false }).waitFor()
-    check('the Support Intent is recorded once, as usd_5', sql(`select string_agg(choice, ',') from intent.support_intents where member_id = '${m}' and creator_id = '${a}'`) === 'usd_5')
+    // 2. Support Intent: no member screen records one any more; one recorded through the database function (as
+    // members did before) still counts for the creator, and is in the event stream.
+    const intent = await rpc(await tokenFor(emailM), 'app_record_support_intent', { p_creator: a, p_choice: 'usd_5' })
+    check('a Support Intent recorded through the database function is kept once, as usd_5', intent.status < 300 && sql(`select string_agg(choice, ',') from intent.support_intents where member_id = '${m}' and creator_id = '${a}'`) === 'usd_5', `status ${intent.status}`)
     check('the Support Intent is in the event stream', sql(`select count(*) from analytics.events where name = 'support_intent_recorded' and actor_id = '${m}'`) === '1')
-    await sheet.getByRole('button', { name: 'Done' }).click()
+    check('no paid Support dialog anywhere on the profile', (await page.getByTestId('support-sheet').count()) === 0 && (await page.getByTestId('membership-interest-sheet').count()) === 0)
 
     // Follow Bo too (from his profile), so Home has someone outside the Clique.
     await page.goto(`${APP}/app/u/${userB}`)

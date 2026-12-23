@@ -218,8 +218,36 @@ describe('MosaicGrid', () => {
     expect(screen.getByRole('button', { name: 'Remove gone' }).closest('a')).toBeNull()
   })
 
-  it('tokens: the stated pairs pass WCAG AA (4.5:1 for text) in light and dark, and mint never carries white text', () => {
+  it('tokens: every --sig-* variable is a shared design_v2 token; the stated pairs pass WCAG AA (4.5:1) in light and dark; mint never carries white text', () => {
     const css = readFileSync(join(__dirname, 'mosaicGrid.css'), 'utf8')
+    const lightCss = readFileSync(join(__dirname, 'designV2.css'), 'utf8')
+    const darkCss = readFileSync(join(__dirname, 'designV2Dark.css'), 'utf8')
+    const blockOf = (src: string, open: string) => src.slice(src.indexOf(open), src.indexOf('}', src.indexOf(open)))
+    const lightTokens = blockOf(lightCss, ":root[data-design='v2'] {")
+    const darkTokens = blockOf(darkCss, ":root[data-design='v2'][data-theme='dark'] {")
+    // Porcelain (SP-PRODUCT-007): no colour of its own, in any rule (comments aside), and no per-screen dark block.
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
+    expect(rules).not.toContain("data-theme='dark'")
+    const sig = blockOf(css, '.sig {')
+    const names = [...sig.matchAll(/--sig-([a-z-]+):\s*([^;]+);/g)]
+    expect(names.length).toBeGreaterThan(15)
+    for (const [, name, value] of names) expect(value.trim(), `--sig-${name}`).toMatch(/^var\(--color-[a-z0-9-]+\)$/)
+    /** A shared token's colour in a theme: the dark block first (then the light one), following var(--color-...). */
+    const color = (name: string, dark: boolean, depth = 0): string => {
+      const find = (src: string) => src.match(new RegExp(`--color-${name}:\\s*([^;]+);`, 'i'))?.[1].trim().toLowerCase()
+      const v = (dark ? find(darkTokens) : undefined) ?? find(lightTokens)
+      if (!v) throw new Error(`no token ${name}`)
+      const ref = v.match(/^var\(--color-([a-z0-9-]+)\)$/)
+      if (ref && depth < 6) return color(ref[1], dark, depth + 1)
+      if (!/^#[0-9a-f]{6}$/.test(v)) throw new Error(`token ${name} is not a colour: ${v}`)
+      return v
+    }
+    const of = (n: string, dark: boolean) => {
+      const v = sig.match(new RegExp(`--sig-${n}:\\s*var\\(--color-([a-z0-9-]+)\\)`))?.[1]
+      if (!v) throw new Error(`no --sig-${n}`)
+      return color(v, dark)
+    }
     const lum = (hex: string) => {
       const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
@@ -228,27 +256,22 @@ describe('MosaicGrid', () => {
       const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m)
       return (x + 0.05) / (y + 0.05)
     }
-    const pick = (block: string, name: string) => block.match(new RegExp(`--sig-${name}:\\s*(#[0-9a-f]{6})`))?.[1]
-    const light = css.slice(css.indexOf('.sig {'), css.indexOf('}', css.indexOf('.sig {')))
-    const dark = css.slice(css.indexOf(":root[data-theme='dark'] .sig {"))
-    const L = (n: string) => pick(light, n)!
-    const D = (n: string) => pick(dark, n) ?? L(n)
-    for (const [fg, bg] of [
-      ['#ffffff', L('cobalt')],
-      [L('ink'), L('mint')],
-      [L('text'), L('soft')],
-      [L('text'), L('surface')],
-      [L('muted'), L('surface')],
-      [L('accent'), L('surface')],
-      ['#ffffff', D('band')],
-      [D('text'), D('surface')],
-      [D('text'), D('soft')],
-      [D('muted'), D('surface')],
-      [D('accent'), D('surface')],
-      [L('chip-text'), L('chip')],
-    ])
-      expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
-    expect(ratio('#ffffff', L('mint'))).toBeLessThan(4.5)
+    for (const dark of [false, true]) {
+      const T = (n: string) => of(n, dark)
+      for (const [fg, bg] of [
+        ['on-cobalt', 'cobalt'],
+        ['ink', 'mint'],
+        ['on-band', 'band'],
+        ['text', 'soft'],
+        ['text', 'surface'],
+        ['muted', 'surface'],
+        ['accent', 'surface'],
+        ['field-text', 'field-bg'],
+        ['chip-text', 'chip'],
+      ])
+        expect(ratio(T(fg), T(bg)), `${dark ? 'dark' : 'light'}: --sig-${fg} on --sig-${bg} (${T(fg)} on ${T(bg)})`).toBeGreaterThanOrEqual(4.5)
+      expect(ratio('#ffffff', T('mint'))).toBeLessThan(4.5)
+    }
     expect(css).toMatch(/\.sig-tone-mint \{\s*background: var\(--sig-mint\);\s*color: var\(--sig-ink\);/)
   })
 })
