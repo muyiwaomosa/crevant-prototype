@@ -3,15 +3,14 @@
  * design tokens (src/index.css, designV2.css, designV2Dark.css), so the page follows whichever palette and theme is in
  * force with no colour of its own. Only the design_v2 markup of activityFeed.tsx uses these classes.
  *
- * Contrast rules kept from 006A: the band carries primary text on the header surface; counts and the unread dot are
+ * Contrast rules kept from 006A: the band carries the header's white text on the cobalt header surface (Cobalt, Dec 23); counts and the unread dot are
  * the accent fill with on-accent text (white on cobalt); the chosen chip is accent-2 (seafoam) with on-accent-2 text
  * (midnight), never white on seafoam; other chips are a soft tint of the text colour under text-primary.
  */
 .sp-act-band {
   background: var(--color-surface-header);
-  /* Primary text, not on-header: on-header is light text everywhere but inside the member header itself, and this band
-     has the header's ivory (light) or midnight (dark) ground. */
-  color: var(--color-text-primary);
+  /* SP-PRODUCT-007 Cobalt: the band continues the cobalt header, so it carries the header's white text (7.9:1). */
+  color: var(--color-on-header);
 }
 .sp-act-sheet {
   background: var(--color-surface-card);

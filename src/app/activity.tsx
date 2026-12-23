@@ -137,11 +137,9 @@ export function ActivityBell({ className }: { className?: (a: { isActive: boolea
           <span
             aria-hidden="true"
             data-testid="activity-badge"
-            // Porcelain (design_v2): a cobalt dot with white figures (midnight under cobalt figures was too faint).
-            className={clsx(
-              'absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-surface-header px-1 text-center text-micro font-bold leading-[14px]',
-              merged ? 'bg-accent-fill text-on-accent' : 'bg-on-header text-accent',
-            )}
+            // SP-PRODUCT-007 Cobalt: a white dot with cobalt figures (7.6:1), ringed in the band's cobalt, in both themes
+            // and whether or not conversations are merged into it (a cobalt dot would vanish on the cobalt band).
+            className="absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full border-2 border-surface-header bg-on-header px-1 text-center text-micro font-bold leading-[14px] text-accent"
           >
             {countLabel(total)}
           </span>

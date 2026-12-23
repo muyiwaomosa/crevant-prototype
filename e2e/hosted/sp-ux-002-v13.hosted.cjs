@@ -505,8 +505,9 @@ async function established(browser, vp) {
       const strip = page.getByTestId('clique-row')
       await strip.waitFor({ timeout: TIMEOUT })
       if ((await strip.getAttribute('data-design')) !== 'porcelain') return ['skip', 'design_v2 is off on Staging (the Clique strip is not the Porcelain one)']
-      // The strip (Fine Frame, Dec 23 second review): no heading; framed portraits (84 by 108 at default text size, within
-      // 84-96 by 104-128), a thin cobalt frame with an ivory inset, the first name beneath the frame, each named in full,
+      // The strip (Fine Frame, Dec 23 second review; Cobalt, Dec 23 final): no heading; framed portraits (76 by 92 at default
+      // text size, within 72-84 by 86-104), a fine cobalt frame (1 to 2px) with a white inset (at least 2px, the white
+      // card surface), initials (no picture) on soft blue, the first name beneath the frame, each named in full,
       // newest post first; Manage Clique last (replacing Add to Clique), a tile of the same frame and size with a sliders
       // icon, opening the Clique management (/app/clique).
       const s = await strip.evaluate((el) => {
@@ -515,8 +516,11 @@ async function established(browser, vp) {
         const last = links[links.length - 1]
         const frameOf = (a) => a && a.querySelector('[data-testid="clique-frame"]')
         const box = (n) => n.getBoundingClientRect()
-        const sized = (f) => { if (!f) return false; const b = box(f); return b.width >= 84 && b.width <= 96 && b.height >= 104 && b.height <= 128 }
-        const framed = (f) => { if (!f) return false; const c = getComputedStyle(f); return parseFloat(c.borderTopWidth) >= 1 && parseFloat(c.borderTopWidth) <= 3 && c.borderTopStyle === 'solid' && parseFloat(c.paddingTop) >= 1 && c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
+        const sized = (f) => { if (!f) return false; const b = box(f); return b.width >= 72 && b.width <= 84 && b.height >= 86 && b.height <= 104 }
+        const sheet = getComputedStyle(document.querySelector('[data-testid="member-column"]')).backgroundColor
+        const framed = (f) => { if (!f) return false; const c = getComputedStyle(f); return parseFloat(c.borderTopWidth) >= 1 && parseFloat(c.borderTopWidth) <= 2 && c.borderTopStyle === 'solid' && c.borderTopColor === 'rgb(36, 71, 166)' && parseFloat(c.paddingTop) >= 2 && c.backgroundColor === 'rgb(255, 255, 255)' }
+        const initials = [...el.querySelectorAll('[data-testid="clique-frame"] [data-avatar="initials"]')]
+        const softBlue = initials.every((n) => getComputedStyle(n).backgroundColor === 'rgb(228, 234, 250)')
         const times = cards.map((a) => a.getAttribute('data-latest') || '')
         let ordered = true
         for (let i = 1; i < times.length; i++) {
@@ -537,13 +541,16 @@ async function established(browser, vp) {
           manageLast: !!last && last.getAttribute('data-testid') === 'clique-manage' && last.textContent.trim() === 'Manage Clique' && last.getAttribute('href') === '/app/clique' && !!last.querySelector('svg'),
           manageFramed: framed(frameOf(last)),
           manageSize: sized(frameOf(last)),
+          initials: initials.length,
+          softBlue,
+          sheet,
           noAdd: !/Add to Clique/.test(el.textContent),
           scrolls: getComputedStyle(el.querySelector('ul')).overflowX === 'auto',
         }
       })
       const named = s.names.every((n) => / has (nothing new|\d+ new posts?|more than 9 new posts)$/.test(n))
-      notes.push(`strip: heading ${s.heading}, ${s.cards} framed portraits (sized ${s.sizes}, cobalt frame and inset ${s.framed}, names beneath ${s.beneath}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Manage Clique last ${s.manageLast} (framed ${s.manageFramed}, sized ${s.manageSize}), no Add to Clique ${s.noAdd}, scrolls sideways ${s.scrolls}`)
-      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && s.framed && s.beneath && named && s.ordered && s.grace && s.manageLast && s.manageFramed && s.manageSize && s.noAdd && s.scrolls
+      notes.push(`strip: heading ${s.heading}, ${s.cards} framed portraits (sized ${s.sizes}, fine cobalt frame and white inset ${s.framed}, ${s.initials} initials tiles on soft blue ${s.softBlue}, names beneath ${s.beneath}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Manage Clique last ${s.manageLast} (framed ${s.manageFramed}, sized ${s.manageSize}), no Add to Clique ${s.noAdd}, scrolls sideways ${s.scrolls}; sheet ${s.sheet}`)
+      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && s.framed && s.softBlue && s.beneath && named && s.ordered && s.grace && s.manageLast && s.manageFramed && s.manageSize && s.noAdd && s.scrolls
       // Text posts on Home: a size from the three tiers (computed font size within its tier's range at default zoom);
       // tags (where present) above the actions; the loyalty line (where shown) below them.
       const t = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
@@ -882,15 +889,47 @@ async function established(browser, vp) {
         const pointsShown = (await header.getByTestId('header-points').count()) === 1
         const bar = !pointsShown || ((await header.getByTestId('header-points-bar').count()) === 1 && (await header.getByTestId('header-ring').count()) === 0)
         const bell = hrefs.some((h) => /^\/app\/activity/.test(h || ''))
+        // SP-PRODUCT-007 Cobalt (Dec 23, final): the header is brand blue (#2448AB) with white type and icons, the badge
+        // in a fine white ring, no "+N today" (My Split keeps it), and on phones a 4-5px rounded bar 32-34% of the screen
+        // wide, mint on a translucent white track; white text on the band at AA.
+        const cobalt = await header.evaluate((h) => {
+          const cs = (n) => getComputedStyle(n)
+          const rgb = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const [r, g, b] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [r, g, b] }
+          const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+          const ratio = (x, y) => { if (!x || !y) return 0; const [l1, l2] = [lum(x), lum(y)].sort((p, q) => q - p); return (l1 + 0.05) / (l2 + 0.05) }
+          const bg = cs(h).backgroundColor
+          const icons = [...h.querySelectorAll('[data-testid="header-actions"] svg')].map((n) => cs(n).color)
+          const points = h.querySelector('[data-testid="header-points"]')
+          const balance = h.querySelector('[data-testid="header-points-balance"]')
+          const barEl = h.querySelector('[data-testid="header-points-bar"]')
+          const fill = barEl && barEl.firstElementChild
+          const logo = h.querySelector('[data-testid="member-brand"] img')
+          const mobile = window.innerWidth < 700
+          const share = barEl ? barEl.getBoundingClientRect().width / window.innerWidth : 0
+          const barH = barEl ? barEl.getBoundingClientRect().height : 0
+          return {
+            bg,
+            icons: icons.length === 3 && icons.every((c) => c === 'rgb(255, 255, 255)'),
+            noToday: !points || (!/today/i.test(points.textContent) && !h.querySelector('[data-testid="header-points-today"]')),
+            balanceRatio: balance ? Math.round(ratio(rgb(cs(balance).color), rgb(bg)) * 10) / 10 : null,
+            share: Math.round(share * 1000) / 10,
+            barH,
+            barOk: !barEl || ((!mobile || (share >= 0.32 && share <= 0.34)) && barH >= 4 && barH <= 5 && parseFloat(cs(barEl).borderTopLeftRadius) >= 2 && cs(fill).backgroundColor === 'rgb(168, 217, 207)' && /^rgba\(255, 255, 255, 0\.[0-9]+\)$/.test(cs(barEl).backgroundColor)),
+            ring: !!logo && /rgb\(255, 255, 255\)/.test(cs(logo).boxShadow),
+          }
+        })
+        const cobaltOk = cobalt.bg === 'rgb(36, 72, 171)' && cobalt.icons && cobalt.noToday && (cobalt.balanceRatio === null || cobalt.balanceRatio >= 4.5) && cobalt.barOk && cobalt.ring
+        notes.push(`Cobalt header: background ${cobalt.bg}, white icons ${cobalt.icons}, logo white ring ${cobalt.ring}, no "+N today" ${cobalt.noToday}, balance contrast ${cobalt.balanceRatio}:1, bar ${cobalt.share}% of the screen wide and ${cobalt.barH}px tall (mint on translucent white ${cobalt.barOk})`)
         const insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
         await page.getByTestId('profile-owner-menu').click()
         const settingsLink = page.getByTestId('profile-menu-settings')
         const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
         await page.keyboard.press('Escape')
-        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && bell && order && targets && fits && insights && settings
+        headerOk = moved.length === 0 && brand && badge && noWordmark && bar && cobaltOk && bell && order && targets && fits && insights && settings
         notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Activity, Insights, Settings in order and no Search ${order} (${actions.map((a) => `${a.id || a.href} ${a.w}x${a.h}`).join(', ')}), 44px targets ${targets}, no sideways scroll ${fits}. Header links ${hrefs.join(', ')}; feedback, messages, Saved and Search out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
         // Activity (Dec 23 second review, the approved mockup): the app header stays the first row (badge, points, bell);
-        // row two is Back, the full Activity title and Mark all as read in cobalt; the filters follow. Back and the action
+        // row two is Back, the full Activity title and Mark all as read (white on the cobalt band since Cobalt, Dec 23 final);
+        // the filters follow. Back and the action
         // are readable on the band (3:1 for the icon, 4.5:1 for the enabled action's text), the title is not cut off, and
         // nothing overlaps.
         await page.goto(appUrl('/app/activity'))
