@@ -111,6 +111,9 @@
   --color-nav-active-fg: #2447a6;
   --color-on-media: #ffffff;
   --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  /* SP-PRODUCT-007 Floating reactions: the floating window's ivory edge and its label (on media, both themes). */
+  --color-floating-edge: #faf7f1;
+  --color-on-floating-edge: #0b123f;
   --color-scrim: rgb(11 18 63 / 0.6);
   /* The photo or video runs into the actions below it through one gradient that ends exactly on the media ground. */
   --overlay-gradient: linear-gradient(180deg, rgb(11 18 63 / 0) 0%, rgb(11 18 63 / 0) 20%, rgb(11 18 63 / 0.62) 45%, rgb(11 18 63 / 0.8) 58%, rgb(11 18 63 / 0.92) 80%, var(--color-surface-media) 100%);

@@ -211,6 +211,9 @@
   --color-nav-active-fg: var(--color-brand-600);
   --color-on-media: #ffffff;
   --color-on-media-secondary: rgb(255 255 255 / 0.85);
+  /* SP-PRODUCT-007 Floating reactions: the floating window's ivory edge and its label (on media, both themes). */
+  --color-floating-edge: #faf7f1;
+  --color-on-floating-edge: #0b123f;
   --color-scrim: rgb(15 23 42 / 0.6);
   /*
    * SP-PRODUCT-005B (reaction_identity, approved reaction design Dec 18): the Signature Split Card and the branded
