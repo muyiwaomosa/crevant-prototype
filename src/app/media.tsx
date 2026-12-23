@@ -35,6 +35,7 @@ import { preparePhoto } from "./photoPrep";
 import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicList, type PostCategory } from "./content";
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { MEDIA_MAX_HEIGHT, MEDIA_RATIO_MAX, MEDIA_RATIO_MIN, mediaFrameRatio } from "./mediaFrame";
+import { REACTION_LIMITS, originalLimits } from "./videoPrep";
 import { useFeaturesState } from "./onboarding";
 import { TakeCapture } from "./takeCapture";
 import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind, type CameraProblem } from "./liveCamera";
@@ -496,6 +497,9 @@ function PhotoComposer({
 }) {
   const api = useAppApi();
   const store = usePublishing();
+  // SP-PRODUCT-007 extended video: an original follows the server (5 minutes, or 15 once allowed); a reaction stays at 5.
+  const videoStatus = useVideoStatus();
+  const videoLimits = reactionTo ? REACTION_LIMITS : originalLimits(videoStatus);
   // Create hands the publish to the members area; anywhere else it stays here, as before.
   const held = Boolean(background && store);
   const full = variant === "full";
@@ -685,7 +689,7 @@ function PhotoComposer({
       if (!videoEnabled) return setError(new AppApiError("videos_unavailable"));
       removePhoto();
       video?.abort();
-      const task = new VideoTask(api, file, "post");
+      const task = new VideoTask(api, file, "post", undefined, undefined, reactionTo ? undefined : videoLimits);
       setVideo(task);
       void task.start().catch(() => undefined);
       return;
@@ -792,6 +796,7 @@ function PhotoComposer({
             }}
             name={reactionTo ? "take" : "post"}
             request={cameraRequest}
+            maxSeconds={videoLimits.maxSeconds}
           />
         </div>
       )}
@@ -1134,7 +1139,7 @@ function PhotoComposer({
       {universal && (
         <div className="flex items-start gap-2 rounded-[14px] bg-ink-50 px-3 py-2.5 text-caption leading-normal text-ink-600" data-testid="composer-limits">
           <ShieldCheck className="mt-px size-4 flex-none" aria-hidden="true" />
-          <span>Photos up to 25 MB, videos up to 5 minutes. Every post goes through the same checks as today before it's published.</span>
+          <span>Photos up to 25 MB, videos up to {videoLimits.maxSeconds >= 900 ? 15 : 5} minutes. Every post goes through the same checks as today before it's published.</span>
         </div>
       )}
       {!universal && <div className={clsx(!full && "flex justify-end")} data-composer-section="publish">
@@ -1195,6 +1200,7 @@ function SimpleComposer(p: {
   /** SP-PRODUCT-007F: Porcelain Create (design_v2, not a reaction); null keeps the composer as it was. */
   porcelain?: PorcelainCreate | null;
 }) {
+  const videoStatus = useVideoStatus();
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [topicOpen, setTopicOpen] = useState(false);
@@ -1467,6 +1473,7 @@ function SimpleComposer(p: {
           facing="environment"
           request={pc.request}
           name="post"
+          maxSeconds={originalLimits(videoStatus).maxSeconds}
           onFile={(file) => pc.captured(file)}
           onClose={pc.closeCapture}
           onUnavailable={pc.auto ? pc.unavailable : undefined}

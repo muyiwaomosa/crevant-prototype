@@ -168,7 +168,8 @@ export type Captured = { file: File; kind: CameraKind; durationMs?: number }
 /**
  * The live camera itself, shared by the camera in the composer (LiveCamera) and the full-screen camera on Create
  * (FullScreenCamera): opening (with the request made in the member's tap), the problems, switching cameras, taking a
- * photo, recording to the existing limit (MAX_SECONDS) and always releasing the camera.
+ * photo, recording to the limit (maxSeconds: 5 minutes, or 15 for an original once the server allows it,
+ * SP-PRODUCT-007) and always releasing the camera.
  */
 function useLiveCamera({
   first,
@@ -176,12 +177,14 @@ function useLiveCamera({
   request,
   name,
   onCaptured,
+  maxSeconds,
 }: {
   first: CameraKind
   initialFacing: Facing
   request?: Promise<MediaStream>
   name: string
   onCaptured: (c: Captured) => void
+  maxSeconds: number
 }) {
   const [kind, setKind] = useState<CameraKind>(first)
   const [facing, setFacing] = useState<Facing>(initialFacing)
@@ -227,10 +230,10 @@ function useLiveCamera({
       const s = Math.floor((Date.now() - started) / 1000)
       setSeconds(s)
       // The pipeline refuses anything longer, so recording stops at the limit.
-      if (s >= MAX_SECONDS) recorder.current?.stop()
+      if (s >= maxSeconds) recorder.current?.stop()
     }, 250)
     return () => clearInterval(t)
-  }, [recording])
+  }, [recording, maxSeconds])
 
   async function open(k: CameraKind, f: Facing, pending?: Promise<MediaStream>) {
     const mine = ++attempt.current
@@ -375,9 +378,12 @@ export function LiveCamera({
   onClose,
   name = 'capture',
   request,
+  maxSeconds = MAX_SECONDS,
 }: {
   photos: boolean
   videos: boolean
+  /** How long a recording may run: 5 minutes unless the caller says otherwise (an original once the server allows 15). */
+  maxSeconds?: number
   /** Which camera opens first: the rear one for a post, the front one for a take. The member can switch either way. */
   facing: Facing
   startKind?: CameraKind
@@ -402,6 +408,7 @@ export function LiveCamera({
     request,
     name,
     onCaptured: (c) => setReview({ ...c, url: URL.createObjectURL?.(c.file) ?? '' }),
+    maxSeconds,
   })
   const { kind, facing, stream, opening, problem, canSwitch, recording, seconds, preview, open } = cam
   // Any review copy is freed when the camera closes or the screen is left.
@@ -498,7 +505,7 @@ export function LiveCamera({
         )}
         {recording && (
           <p className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-scrim px-2.5 py-1 text-caption font-semibold tabular-nums text-on-media" aria-live="polite" data-testid="capture-timer">
-            <Circle className="size-2.5 fill-danger text-danger" aria-hidden="true" /> {clock(seconds)} / {clock(MAX_SECONDS)}
+            <Circle className="size-2.5 fill-danger text-danger" aria-hidden="true" /> {clock(seconds)} / {clock(maxSeconds)}
           </p>
         )}
         {!review && canSwitch && (
@@ -568,7 +575,7 @@ export function LiveCamera({
 
 /**
  * SP-PRODUCT-007F (Porcelain Create): the camera on Create, full screen. The header and navigation are hidden while it
- * is up; Close, the timer against the existing limit (MAX_SECONDS, never a duration choice), Photo and Video,
+ * is up; Close, the timer against the limit (maxSeconds, never a duration choice), Photo and Video,
  * Choose from library, the shutter (or record and stop) and the camera switch are all on screen at once, at any size.
  *
  * There is no review step here: the photo or recording goes straight to Create's preview (Retake, an optional caption,
@@ -587,9 +594,12 @@ export function FullScreenCamera({
   onClose,
   onLibrary,
   onUnavailable,
+  maxSeconds = MAX_SECONDS,
 }: {
   photos: boolean
   videos: boolean
+  /** How long a recording may run (5 minutes, or 15 once the server allows it for originals). */
+  maxSeconds?: number
   startKind?: CameraKind
   facing?: Facing
   /**
@@ -613,6 +623,7 @@ export function FullScreenCamera({
     request,
     name,
     onCaptured: (c) => onFile(c.file, c.durationMs ? { durationMs: c.durationMs } : undefined),
+    maxSeconds,
   })
   const { kind, facing, stream, opening, problem, canSwitch, recording, seconds, preview, open } = cam
   function close() {
@@ -641,7 +652,7 @@ export function FullScreenCamera({
     ...(videos ? [{ id: 'video' as const, label: 'Video' }] : []),
   ]
   // Said once as recording starts (not every second); the timer itself can be read at any time.
-  const said = recording ? `Recording. Videos can be up to ${clock(MAX_SECONDS)}.` : ''
+  const said = recording ? `Recording. Videos can be up to ${clock(maxSeconds)}.` : ''
   return createPortal(
     <section
       ref={layer}
@@ -680,11 +691,11 @@ export function FullScreenCamera({
             role="timer"
             className={clsx('flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-meta font-bold tabular-nums', recording ? 'bg-danger text-on-media' : 'bg-scrim')}
             data-testid="capture-timer"
-            aria-label={recording ? `Recording, ${clock(seconds)} of ${clock(MAX_SECONDS)}` : `Videos up to ${clock(MAX_SECONDS)}`}
+            aria-label={recording ? `Recording, ${clock(seconds)} of ${clock(maxSeconds)}` : `Videos up to ${clock(maxSeconds)}`}
           >
             {recording && <Circle className="size-2.5 fill-on-media text-on-media motion-safe:animate-pulse" aria-hidden="true" />}
             <span aria-hidden="true">
-              {recording ? `${clock(seconds)} / ${clock(MAX_SECONDS)}` : `Up to ${clock(MAX_SECONDS)}`}
+              {recording ? `${clock(seconds)} / ${clock(maxSeconds)}` : `Up to ${clock(maxSeconds)}`}
             </span>
           </p>
         )}

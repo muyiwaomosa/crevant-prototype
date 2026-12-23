@@ -23,14 +23,14 @@ import { useFeaturesState } from './onboarding'
 import { useAnnounceAward } from './recognition'
 import { useConnection } from './connection'
 import { PointsFloat } from './points'
-import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
+import { formatDuration, formatMb, formatSeconds, originalLimits, prepareAndUpload, type PipelineResult, type Stage } from './videoPrep'
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
- * five minutes, prepared in the browser to 720p H.264 and checked again by the
+ * five minutes (15 once the server allows it, SP-PRODUCT-007), prepared in the browser to 720p H.264 and checked again by the
  * server before it can be published. Videos play from short-lived signed
  * links, never autoplay (unless video_autoplay is on: then muted while on screen, counting nothing until the member
  * engages; videoAutoplay.ts), load nothing until the member presses play, and
@@ -375,6 +375,7 @@ const IDLE: VideoJob = { stage: 'idle', progress: 0, error: null, result: null, 
 
 export function useVideoJob(purpose: VideoPurpose) {
   const api = useAppApi()
+  const status = useVideoStatus()
   const [job, setJob] = useState<VideoJob>(IDLE)
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
@@ -394,6 +395,9 @@ export function useVideoJob(purpose: VideoPurpose) {
             progress: (p) => !ctl.signal.aborted && setJob((j) => ({ ...j, progress: p })),
           },
           ctl.signal,
+          undefined,
+          // An original video (or a device test of one): the server's limits, 5 or 15 minutes.
+          originalLimits(status),
         )
         if (ctl.signal.aborted) return null
         setJob((j) => ({ ...j, stage: 'done', progress: 1, result }))
@@ -403,7 +407,7 @@ export function useVideoJob(purpose: VideoPurpose) {
         return null
       }
     },
-    [api, purpose],
+    [api, purpose, status],
   )
   const cancel = useCallback(() => {
     abort.current?.abort()
@@ -584,7 +588,7 @@ export function VideoTestPage() {
           <Card className="space-y-3 p-5">
             <h2 className="font-display text-lg font-extrabold text-ink-900">1. Choose a video</h2>
             <p className="text-body text-ink-700">
-              Up to five minutes. The page checks it, prepares it if needed, uploads it privately and asks the server to check it. Keep the page open while it
+              Up to {originalLimits(ready).maxSeconds >= 900 ? '15 minutes' : 'five minutes'}. The page checks it, prepares it if needed, uploads it privately and asks the server to check it. Keep the page open while it
               works.
             </p>
             <input

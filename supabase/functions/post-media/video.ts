@@ -7,15 +7,16 @@
 //   1. it is an ISO base media file (MP4) starting with ftyp;
 //   2. every video track is H.264 (avc1 or avc3) and there is one;
 //   3. the video is at most 1280 x 720 either way round (at least 16 px);
-//   4. it lasts at most 300 seconds;
+//   4. it lasts at most 900 seconds (15 minutes, SP-PRODUCT-007; the database
+//      still decides: before 20270130800000 it accepts only 300);
 //   5. the audio, if any, is AAC (mp4a);
-//   6. the file is at most 110 MB (and, checked by the database, exactly the
-//      size the browser declared).
+//   6. the file is at most 300 MiB (and, checked by the database, exactly the
+//      size the browser declared, within the database's own limit).
 // The reader never decodes media and never trusts a box length beyond the
 // file: a malformed or hostile header is refused, not followed.
 
-export const MAX_VIDEO_BYTES = 115_343_360
-export const MAX_VIDEO_MS = 300_000
+export const MAX_VIDEO_BYTES = 314_572_800
+export const MAX_VIDEO_MS = 900_000
 export const MAX_LONG_EDGE = 1280
 export const MAX_SHORT_EDGE = 720
 const MAX_MOOV_BYTES = 8 * 1024 * 1024
