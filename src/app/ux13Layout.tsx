@@ -69,15 +69,16 @@ export function HeaderActions() {
   )
 }
 
-/** A Porcelain header control: 44px, midnight on the ivory header, a cobalt focus ring. */
+/** A Cobalt header control: 44px, a white outline icon on the cobalt band, a translucent white lift, a white focus ring. */
 const signatureItem = ({ isActive }: { isActive: boolean }) =>
   clsx(
-    'grid size-11 place-items-center rounded-full text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-edge [&_svg]:size-6 [&_svg]:stroke-[1.75]',
-    isActive && 'bg-nav-active-bg',
+    'grid size-11 place-items-center rounded-full text-on-header transition-colors duration-150 ease-out hover:bg-header-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-header-focus [&_svg]:size-6 [&_svg]:stroke-[1.75]',
+    isActive && 'bg-header-hover',
   )
 
 /**
- * SP-PRODUCT-007 Porcelain refinement, header Option A (founder amendment, Dec 23, second review; supersedes the
+ * SP-PRODUCT-007 Cobalt (founder amendment, Dec 23, final): the same three controls, white outline icons on the cobalt
+ * band. SP-PRODUCT-007 Porcelain refinement, header Option A (founder amendment, Dec 23, second review; supersedes the
  * Search, Insights, bell order of section 2): after the badge and the Connection Points control, Activity (the bell, with
  * its unread dot), Insights and Settings, left to right, each a 44px target. Search is not on Home's header: it stays in
  * Discover. Insights opens the member's own Insights (/app/insights, the same page and checks as the Profile's Insights
@@ -126,7 +127,9 @@ function useQualification(on: boolean, balance: number | null): MyQualification 
 
 /**
  * SP-PRODUCT-006A (design_v2), restyled for SP-PRODUCT-007 Porcelain: the header's Connection Points control, one link
- * to My Split: the balance ("1,240 CP") and "+N today" over a thin horizontal bar to the milestone. The balance, today's points and the ring's goal are exactly My
+ * to My Split: the balance ("1,240 CP") over a horizontal bar to the milestone. SP-PRODUCT-007 Cobalt (founder amendment,
+ * Dec 23, final): the balance is the larger white serif, "+N today" is no longer in the header (today's points stay in
+ * My Split), and the bar is a 5px rounded mint bar on a translucent white track, about a third of a phone's width. The balance, today's points and the ring's goal are exactly My
  * Split's (journeyBalance and journeyGoal over the same reads), so Home and My Split never disagree:
  * qualification at the server's threshold while it applies (with live_points on, app_my_qualification), else the next
  * membership level. With no goal from the server, or while points are paused, the ring has no fill (no invented
@@ -149,14 +152,12 @@ export function HeaderPoints() {
   // the superseded goal first.
   const goal = features === undefined || qualification === undefined ? null : journeyGoal({ p, balance, counted, livePoints, consolidated: ctx.rewardsConsolidated === true, levels, qualification: qualification ?? null })
   const progress = !paused && goal && (goal.kind === 'qualify' || goal.kind === 'level') ? goal.pct : null
-  const today = loyalty ? loyalty.today : (p?.today ?? null)
-  const todayText = paused ? POINTS_COPY.pausedChip : today !== null ? `+${fmt(today)} today` : null
+  // SP-PRODUCT-007 Cobalt: today's points are in My Split, not the header; only the paused state is still shown here.
   // The name starts with exactly what is on screen (WCAG 2.5.3 label in name), then says it all in words.
-  const visibleToday = paused ? 'Points paused' : todayText
   const said = [
-    `${fmt(shown)} CP${visibleToday ? ` ${visibleToday}` : ''},`,
+    `${fmt(shown)} CP${paused ? ' Points paused' : ''},`,
     progress !== null && goal ? goalSentence(goal) : `${fmt(balance)} Connection Points.`,
-    todayText ? `${todayText}.` : '',
+    paused ? `${POINTS_COPY.pausedChip}.` : '',
     'Simulated points, no cash value. Open My Split',
   ]
     .filter(Boolean)
@@ -165,33 +166,37 @@ export function HeaderPoints() {
     <Link
       to="/app/split"
       aria-label={said}
-      className="mr-auto flex min-h-11 min-w-0 shrink items-center rounded-full px-2 py-1 text-on-header transition-colors duration-150 ease-out hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-accent-edge"
+      className="mr-auto flex min-h-11 min-w-0 shrink items-center rounded-2xl px-2 py-0.5 text-on-header transition-colors duration-150 ease-out hover:bg-header-hover focus-visible:outline-2 focus-visible:outline-header-focus"
       data-testid="header-points"
       data-tour="score"
       data-goal={goal?.kind ?? 'pending'}
       data-paused={paused ? 'true' : undefined}
     >
-      <span className="grid min-w-0 gap-1 leading-tight">
+      {/* Where a page title stands in the header row (Discover, Saved on phones: data-replaces-brand), the title keeps its
+          full width and this block yields: the balance one step smaller and the bar narrowed to the room left (never
+          wider than on Home). */}
+      <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 leading-none">
         <span className="flex items-baseline gap-1.5">
-          <span className="whitespace-nowrap font-display text-body tabular-nums" data-testid="header-points-balance" data-value={balance}>
+          <span className="whitespace-nowrap font-display text-title tabular-nums min-[360px]:text-title-lg [header:has([data-replaces-brand])_&]:text-title max-[359.98px]:[header:has([data-replaces-brand])_&]:text-body" data-testid="header-points-balance" data-value={balance}>
             {fmt(shown)} CP
           </span>
-          {todayText && (
-            <span className={clsx('truncate text-caption font-medium text-text-secondary', !paused && 'tabular-nums')} aria-hidden="true" data-testid="header-points-today">
-              {paused ? 'Points paused' : todayText}
+          {paused && (
+            <span className="truncate text-caption font-medium text-header-muted" aria-hidden="true" data-testid="header-points-paused">
+              Points paused
             </span>
           )}
         </span>
-        {/* SP-PRODUCT-007 Porcelain: a thin horizontal bar to the same real milestone the ring showed (no ring). No goal
-            from the server, or points paused: an empty track, never an invented milestone. */}
+        {/* SP-PRODUCT-007 Cobalt: a 5px rounded mint bar on a translucent white track, 33% of a phone's width (a fixed
+            9.5rem on wider screens), to the same real milestone as before. No goal from the server, or points paused:
+            an empty track, never an invented milestone. */}
         <span
-          className="block h-[3px] w-full min-w-16 overflow-hidden rounded-full bg-accent-2/45"
+          className="block h-[5px] w-[33vw] max-w-full overflow-hidden rounded-full bg-header-track tab:w-38"
           data-testid="header-points-bar"
           data-pct={Math.round(progress ?? 0)}
           data-progress={progress ?? undefined}
           aria-hidden="true"
         >
-          <span className="block h-full rounded-full bg-accent transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, progress ?? 0))}%` }} />
+          <span className="block h-full rounded-full bg-header-progress transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, progress ?? 0))}%` }} />
         </span>
       </span>
     </Link>
@@ -340,9 +345,10 @@ function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; sampl
   const row = useKeptScrollX<HTMLUListElement>('clique-strip')
   const limit = useCliqueLimit()
   const full = !!limit && clique.length >= limit
-  // The tile: a 2px cobalt frame (the lifted cobalt in dark), a 2px ivory inset, then the picture with the inner radius.
-  const tile = 'flex w-[5.25rem] flex-col items-center gap-1.5 rounded-[14px] text-meta font-semibold leading-tight text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
-  const frame = 'relative block h-[6.75rem] w-full rounded-[14px] border-2 border-accent-edge bg-floating-edge p-[2px]'
+  // SP-PRODUCT-007 Cobalt: a 76 by 92 tile (was 84 by 108): a fine 1.5px cobalt frame (the lifted cobalt in dark), a
+  // 3px white inset (the card surface, so the dark sheet in dark), then the picture with the inner radius.
+  const tile = 'flex w-[4.75rem] flex-col items-center gap-1.5 rounded-[14px] text-meta font-semibold leading-tight text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
+  const frame = 'relative block h-[5.75rem] w-full rounded-[14px] border-[1.5px] border-accent-edge bg-surface-card p-[3px]'
   return (
     <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-3 pt-3" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain" data-frame="fine">
       <ul ref={row} className="no-scrollbar relative flex gap-3 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none]" data-testid="clique-strip">
@@ -360,8 +366,14 @@ function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; sampl
                 data-testid="clique-portrait"
               >
                 <span aria-hidden="true" className={frame} data-testid="clique-frame">
-                  <span className="relative block h-full w-full overflow-hidden rounded-[10px] bg-surface-tint">
-                    <MemberAvatar member={c} size={96} ring="none" className="absolute! inset-0 h-full! w-full! rounded-none!" />
+                  <span className="relative block h-full w-full overflow-hidden rounded-[10px] bg-avatar-soft">
+                    {/* Initials (no picture yet): the soft blue tile with a cobalt serif letter, not the warm tints. */}
+                    <MemberAvatar
+                      member={c}
+                      size={96}
+                      ring="none"
+                      className="absolute! inset-0 h-full! w-full! rounded-none! data-[avatar=initials]:bg-avatar-soft! data-[avatar=initials]:font-normal! data-[avatar=initials]:text-on-avatar-soft! data-[avatar=initials]:text-display!"
+                    />
                   </span>
                   {fresh && <span className="absolute -right-1 -top-1 size-3 rounded-full bg-accent-2 ring-2 ring-surface-card" data-testid="unseen-dot" />}
                 </span>
@@ -381,7 +393,7 @@ function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; sampl
         <li className="shrink-0">
           <Link to="/app/clique" className={tile} data-testid="clique-manage" data-full={full ? 'true' : 'false'}>
             <span aria-hidden="true" className={clsx(frame, 'grid place-items-center text-accent-edge')} data-testid="clique-frame">
-              <span className="grid h-full w-full place-items-center rounded-[10px] bg-surface-card">
+              <span className="grid h-full w-full place-items-center rounded-[10px] bg-surface-card" data-testid="clique-manage-inset">
                 <SlidersHorizontal className="size-6" strokeWidth={2} data-testid="clique-manage-icon" />
               </span>
             </span>

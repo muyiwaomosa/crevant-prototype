@@ -11987,7 +11987,10 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     expect(points.getAttribute('href')).toBe('/app/split')
     expect(points.getAttribute('data-tour')).toBe('score')
     expect(within(points).getByTestId('header-points-balance').textContent).toBe('1,234 CP')
-    expect(within(points).getByTestId('header-points-today').textContent).toBe('+12 today')
+    // SP-PRODUCT-007 Cobalt (Dec 23, final): "+N today" is no longer in the header (My Split keeps it).
+    expect(within(points).queryByTestId('header-points-today')).toBeNull()
+    expect(points.textContent).not.toMatch(/today/)
+    expect(points.getAttribute('aria-label')).not.toMatch(/today/)
     await waitFor(() => expect(points.getAttribute('data-goal')).toBe('level'))
     expect(points.getAttribute('aria-label')).toContain('1,266 to Influencer')
     expect(points.getAttribute('aria-label')).toContain('Simulated points, no cash value')
@@ -12010,7 +12013,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const order = [...header.querySelectorAll('[data-testid="member-brand"],[data-testid="header-points"],[data-testid="header-actions"]')].map((el) => el.getAttribute('data-testid'))
     expect(order).toEqual(['member-brand', 'header-points', 'header-actions'])
     // SP-PRODUCT-007B (Porcelain), Fine Frame (second review): no heading; each member a framed portrait (picture in a
-    // thin cobalt frame with an ivory inset, a small dot while unseen) with the first name beneath; Manage Clique (replacing
+    // thin cobalt frame with a white inset since Cobalt, a small dot while unseen) with the first name beneath; Manage Clique (replacing
     // Add to Clique) last, a tile of the same size and frame with a sliders icon, opening the Clique management.
     expect(band.dataset.layout).toBe('ux13')
     expect(band.dataset.design).toBe('porcelain')
@@ -12021,16 +12024,18 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const manage = within(band).getByRole('link', { name: 'Manage Clique' })
     expect(manage).toBe(links.at(-1))
     expect(manage.getAttribute('href')).toBe('/app/clique')
-    expect(manage.className).toMatch(/\bw-\[5\.25rem\]/)
-    expect(within(manage).getByTestId('clique-frame').className).toMatch(/\bh-\[6\.75rem\][\s\S]*\bborder-accent-edge\b/)
+    // SP-PRODUCT-007 Cobalt: the same (slightly smaller) tile as the portraits.
+    expect(manage.className).toMatch(/\bw-\[4\.75rem\]/)
+    expect(within(manage).getByTestId('clique-frame').className).toMatch(/\bh-\[5\.75rem\][\s\S]*\bborder-\[1\.5px\][\s\S]*\bborder-accent-edge\b/)
     expect(within(manage).getByTestId('clique-manage-icon')).toBeTruthy()
     expect(within(band).queryByText('Add to Clique')).toBeNull()
     const portraits = within(band).getAllByTestId('clique-portrait')
     expect(portraits).toHaveLength(1)
     for (const p of portraits) {
-      expect(p.className).toMatch(/\bw-\[5\.25rem\]/)
+      expect(p.className).toMatch(/\bw-\[4\.75rem\]/)
       const frame = within(p).getByTestId('clique-frame')
-      expect(frame.className).toMatch(/\bh-\[6\.75rem\][\s\S]*\brounded-\[14px\][\s\S]*\bborder-accent-edge\b[\s\S]*\bbg-floating-edge\b/)
+      // Cobalt: a finer cobalt frame with a white (card surface) inset.
+      expect(frame.className).toMatch(/\bh-\[5\.75rem\][\s\S]*\brounded-\[14px\][\s\S]*\bborder-\[1\.5px\][\s\S]*\bborder-accent-edge\b[\s\S]*\bbg-surface-card\b[\s\S]*\bp-\[3px\]/)
       expect(p.querySelector('[data-avatar]')!.getAttribute('class')).toMatch(/\bh-full!/)
     }
     expect(portraits[0].getAttribute('data-unseen')).toBe('true')

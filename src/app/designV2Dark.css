@@ -32,8 +32,12 @@
   --color-surface-inverse: #1b2561;
   --color-inverse-edge: #8fa8ec;
   --color-surface-media: #070c2c;
-  --color-surface-header: #0b123f;
-  --color-header-edge: #2a3473;
+  /* SP-PRODUCT-007 Cobalt in dark: the same brand blue band (white 7.9:1), the dark sheet opening under it. */
+  --color-surface-header: #2448ab;
+  --color-header-edge: #2448ab;
+  /* The Clique initials on dark: a deep blue tile with a soft blue letter (8.9:1). */
+  --color-avatar-soft: #24357a;
+  --color-on-avatar-soft: #dbe4fb;
   --color-text-primary: #f3efe6;
   --color-text-secondary: #b5bad3;
   --color-on-header: #f3efe6;

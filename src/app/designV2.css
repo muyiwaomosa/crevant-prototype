@@ -91,8 +91,10 @@
   --color-surface-inverse: #0b123f;
   --color-inverse-edge: #0b123f;
   --color-surface-media: #0b123f;
-  --color-surface-header: #faf7f1;
-  --color-header-edge: #e7e0d2;
+  /* SP-PRODUCT-007 Cobalt (founder amendment, Dec 23, final): the member header is Splitpost brand blue with white
+     type and icons (white 7.9:1), and no bottom line: the content opens below it on a rounded white sheet. */
+  --color-surface-header: #2448ab;
+  --color-header-edge: #2448ab;
   --color-text-primary: #0b123f;
   --color-text-secondary: #4d5470;
   --color-on-header: #ffffff;
@@ -108,6 +110,8 @@
   --color-on-accent-2: #0b123f;
   --color-chip-bg: #e7f4f0;
   --color-nav-active-bg: #eef2fa;
+  --color-avatar-soft: #e4eafa;
+  --color-on-avatar-soft: #2448ab;
   --color-nav-active-fg: #2447a6;
   --color-on-media: #ffffff;
   --color-on-media-secondary: rgb(255 255 255 / 0.85);
@@ -167,10 +171,11 @@
   letter-spacing: -0.03em;
 }
 
-/* The member header is ivory (Porcelain), so inside it "on-header" is midnight text. Elsewhere on-header stays the
-   light text that cobalt bands, heroes and inverse chips carry. */
-:root[data-design='v2'] [data-testid='member-header'] {
-  --color-on-header: var(--color-text-primary);
+/* SP-PRODUCT-007 Cobalt: the member header and the bands that continue it on a page (Discover, Saved, Activity) carry
+   pure white type and icons in both themes (white is 7.9:1 on the cobalt band). */
+:root[data-design='v2'] [data-testid='member-header'],
+:root[data-design='v2'] [data-sig-band] {
+  --color-on-header: var(--color-on-accent);
 }
 
 /* Header (SP-PRODUCT-007 Porcelain): the official badge alone on the left, on the ivory ground; no wordmark (the link
@@ -181,8 +186,10 @@
 }
 :root[data-design='v2'] [data-testid='member-brand'] img {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
+  /* The badge keeps its own artwork, ringed by a fine white circle on the cobalt band. */
+  box-shadow: 0 0 0 1.5px var(--color-on-header);
 }
 
 /* Home: Your Clique is the cobalt "My Clique" band (designV2Home.tsx); it sits flush under the header. */

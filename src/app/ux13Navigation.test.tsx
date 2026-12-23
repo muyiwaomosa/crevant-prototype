@@ -696,16 +696,24 @@ describe('SP-PRODUCT-007B (Porcelain, design_v2): the Clique strip as portraits'
     expect(within(links[1]).queryByTestId('unseen-dot')).toBeNull()
     for (const a of links.slice(0, 4)) {
       expect(a.dataset.testid).toBe('clique-portrait')
-      expect(a.className).toMatch(/\bw-\[5\.25rem\]/)
-      // Fine Frame: a rectangular portrait with softly rounded corners, a thin cobalt frame and an ivory inset, all from
-      // the theme's tokens (never a hard-coded colour); the first name beneath it, not over the picture.
+      // SP-PRODUCT-007 Cobalt (Dec 23, final): slightly smaller, 76 by 92 (was 84 by 108).
+      expect(a.className).toMatch(/\bw-\[4\.75rem\]/)
+      // Fine Frame: a rectangular portrait with softly rounded corners, a thin cobalt frame and an inset, all from the
+      // theme's tokens (never a hard-coded colour); the first name beneath it, not over the picture. Cobalt: a finer
+      // 1.5px frame and a 3px white inset (the card surface).
       const frame = within(a).getByTestId('clique-frame')
-      expect(frame.className).toMatch(/\bh-\[6\.75rem\]/)
+      expect(frame.className).toMatch(/\bh-\[5\.75rem\]/)
       expect(frame.className).toMatch(/\brounded-\[14px\]/)
-      expect(frame.className).toMatch(/\bborder-2\b/)
+      expect(frame.className).toMatch(/\bborder-\[1\.5px\]/)
+      expect(frame.className).not.toMatch(/\bborder-2\b/)
       expect(frame.className).toMatch(/\bborder-accent-edge\b/)
-      expect(frame.className).toMatch(/\bbg-floating-edge\b/)
-      expect(frame.className).toMatch(/\bp-\[2px\]/)
+      expect(frame.className).toMatch(/\bbg-surface-card\b/)
+      expect(frame.className).toMatch(/\bp-\[3px\]/)
+      // Initials (no picture): the soft blue tile with the cobalt serif letter, never the warm tints.
+      const avatar = frame.querySelector('[data-avatar]') as HTMLElement
+      expect(avatar.className).toMatch(/data-\[avatar=initials\]:bg-avatar-soft!/)
+      expect(avatar.className).toMatch(/data-\[avatar=initials\]:text-on-avatar-soft!/)
+      expect(avatar.parentElement!.className).toMatch(/\bbg-avatar-soft\b/)
       expect(frame.getAttribute('style')).toBeNull()
       expect(frame.nextElementSibling!.textContent).toMatch(/^Creator\d$/)
       expect(frame.contains(a.querySelector('.text-on-media'))).toBe(false)
