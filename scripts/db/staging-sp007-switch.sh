@@ -10,14 +10,23 @@
 # without requiring my individual approval". Production switches are never
 # reachable from here and still need the founder's explicit approval.
 #
-# Inputs (environment): STAGING_DATABASE_URL, SWITCH, STATE (on|off), REASON,
-# GITHUB_ACTOR. Writes the before and after state to GITHUB_STEP_SUMMARY.
+# Also the Staging photo posting audience (SWITCH=photos_audience, STATE
+# members|founder), founder decision Dec 23, 2026: "Open photos on Staging".
+# It goes through the server's own recorded function, ops.set_photo_audience
+# (ops.media_admin_events), exactly as docs/EARLY-ACCESS-ACTIVATION.md does it.
+# It never changes photos_enabled, the storage cap or the egress thresholds.
+#
+# Inputs (environment): STAGING_DATABASE_URL, SWITCH, STATE (on|off, or
+# members|founder for photos_audience), REASON, GITHUB_ACTOR. Writes the
+# before and after state to GITHUB_STEP_SUMMARY.
 set -euo pipefail
 
 # The only switches this may change. Adding one needs a reviewed PR (and the
 # same name in the workflow's choice list; scripts/staging-sp007-switch.test.mjs
 # checks both lists match).
 APPROVED_SWITCHES=(visual_first)
+# Staging settings that are not feature switches, each with its own branch below.
+APPROVED_SETTINGS=(photos_audience)
 
 : "${STAGING_DATABASE_URL:?STAGING_DATABASE_URL is required}"
 SWITCH="${SWITCH:-}"
@@ -26,17 +35,55 @@ REASON="$(printf '%s' "${REASON:-}" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' 
 ACTOR="staging-workflow:${GITHUB_ACTOR:-unknown}"
 
 ok=0
-for s in "${APPROVED_SWITCHES[@]}"; do [ "$SWITCH" = "$s" ] && ok=1; done
+for s in "${APPROVED_SWITCHES[@]}" "${APPROVED_SETTINGS[@]}"; do [ "$SWITCH" = "$s" ] && ok=1; done
 if [ "$ok" != 1 ]; then echo "::error::'$SWITCH' is not an approved SP-007 switch for this workflow."; exit 1; fi
+FULL_REASON="staging workflow: $REASON"
+if [ "${#REASON}" -lt 3 ] || [ "${#FULL_REASON}" -gt 300 ]; then
+  echo "::error::A reason of 3 to 282 characters is required (it is recorded)."; exit 1
+fi
+
+if [ "$SWITCH" = photos_audience ]; then
+  case "$STATE" in
+    members) CONFIRM='OPEN PHOTO POSTING TO ALL MEMBERS' ;;
+    founder) CONFIRM='' ;;
+    *) echo "::error::photos_audience takes members or founder."; exit 1 ;;
+  esac
+  # ops.set_photo_audience refuses an actor with '@'; the reason goes in the run log and summary
+  # (ops.media_admin_events records the change itself, as Control Center's server function does).
+  P_ACTOR="staging-workflow:${GITHUB_ACTOR:-unknown}"
+  p() { psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 "$@"; }
+  STATE_SQL="select coalesce((select photos_audience || ' (photos ' || case when photos_enabled then 'on' else 'off' end || ', cap ' || coalesce(photo_storage_cap_bytes::text, 'unset') || ')' from ops.media_settings where id), 'missing');"
+  BEFORE="$(printf '%s\n' "$STATE_SQL" | p)"
+  if [ "$BEFORE" = missing ]; then echo "::error::ops.media_settings has no row on staging. Nothing changed."; exit 1; fi
+  printf '%s\n' "select ops.set_photo_audience(:'actor', :'audience', nullif(:'confirm', ''));" \
+    | p -v actor="$P_ACTOR" -v audience="$STATE" -v confirm="$CONFIRM" >/dev/null
+  AFTER="$(printf '%s\n' "$STATE_SQL" | p)"
+  AUDIENCE="$(printf '%s\n' "select photos_audience from ops.media_settings where id;" | p)"
+  OPEN_FOR_MEMBERS="$(printf '%s\n' "select (photos_enabled and photo_storage_cap_bytes is not null and photos_audience = 'members')::text from ops.media_settings where id;" | p)"
+  EVENT="$(printf '%s\n' "select coalesce((select detail || ' at ' || occurred_at::text || ' by ' || actor from ops.media_admin_events where action = 'audience_changed' order by id desc limit 1), 'none');" | p)"
+  if [ "$AUDIENCE" != "$STATE" ]; then echo "::error::After the change the audience reads $AUDIENCE, expected $STATE."; exit 1; fi
+  {
+    echo "### Staging photo posting audience"
+    echo
+    echo "| | |"
+    echo "|---|---|"
+    echo "| Before | $BEFORE |"
+    echo "| After | $AFTER |"
+    echo "| Every active member may post photos now | $OPEN_FOR_MEMBERS |"
+    echo "| Latest recorded audience change | $EVENT |"
+    echo "| Reason | $FULL_REASON |"
+  } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  if [ "$OPEN_FOR_MEMBERS" != true ] && [ "$STATE" = members ]; then
+    echo "::warning::The audience is members, but photos are off or have no storage cap on staging, so members still cannot post photos. That setting is not changed here."
+  fi
+  exit 0
+fi
+
 case "$STATE" in
   on) ENABLED=true ;;
   off) ENABLED=false ;;
   *) echo "::error::state must be on or off."; exit 1 ;;
 esac
-FULL_REASON="staging workflow: $REASON"
-if [ "${#REASON}" -lt 3 ] || [ "${#FULL_REASON}" -gt 300 ]; then
-  echo "::error::A reason of 3 to 282 characters is required (it is recorded)."; exit 1
-fi
 
 q() { psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -v feature="$SWITCH" "$@"; }
 

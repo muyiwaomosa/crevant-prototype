@@ -21,7 +21,7 @@ const choice = (t, input) => {
   const block = t.split(new RegExp(`^ {6}${input}:$`, 'm'))[1].split(/^ {6}\S/m)[0]
   return [...block.matchAll(/^ {10}- '?([a-z0-9_]+)'?$/gm)].map((m) => m[1])
 }
-const approved = (s) => /^APPROVED_SWITCHES=\(([^)]*)\)$/m.exec(s)[1].trim().split(/\s+/)
+const approved = (s, name = 'APPROVED_SWITCHES') => new RegExp(`^${name}=\\(([^)]*)\\)$`, 'm').exec(s)[1].trim().split(/\s+/)
 
 test('started by hand only, from the protected staging branch, by the owner only', () => {
   const t = read(WORKFLOW)
@@ -49,10 +49,11 @@ test('keeps the staging safeguards and touches only the staging secret', () => {
 })
 
 test('the approved list is the same in the workflow and the script, and holds only SP-007 switches', () => {
-  const list = choice(read(WORKFLOW), 'switch')
-  assert.deepEqual(list, approved(read(SCRIPT)))
+  assert.deepEqual(choice(read(WORKFLOW), 'switch'), [...approved(read(SCRIPT)), ...approved(read(SCRIPT), 'APPROVED_SETTINGS')])
+  const list = approved(read(SCRIPT))
   assert.deepEqual(list, ['visual_first'])
-  assert.deepEqual(choice(read(WORKFLOW), 'state'), ['on', 'off'])
+  assert.deepEqual(approved(read(SCRIPT), 'APPROVED_SETTINGS'), ['photos_audience'])
+  assert.deepEqual(choice(read(WORKFLOW), 'state'), ['on', 'off', 'members', 'founder'])
   const migrations = readdirSync(join(root, 'supabase/migrations')).filter((f) => f >= '20270130000000')
   for (const s of list) assert.ok(migrations.some((f) => read(`supabase/migrations/${f}`).includes(`('${s}', false)`)), `${s} is created (off) by an SP-007 migration`)
 })
@@ -77,6 +78,9 @@ test('refuses an unapproved switch, a bad state or a missing reason before touch
     [{ SWITCH: 'video_posts', STATE: 'on', REASON: 'testing' }, /not an approved SP-007 switch/],
     [{ SWITCH: 'live_points', STATE: 'on', REASON: 'testing' }, /not an approved SP-007 switch/],
     [{ SWITCH: 'visual_first', STATE: 'true', REASON: 'testing' }, /state must be on or off/],
+    [{ SWITCH: 'visual_first', STATE: 'members', REASON: 'testing' }, /state must be on or off/],
+    [{ SWITCH: 'photos_audience', STATE: 'on', REASON: 'testing' }, /takes members or founder/],
+    [{ SWITCH: 'photos_enabled', STATE: 'on', REASON: 'testing' }, /not an approved SP-007 switch/],
     [{ SWITCH: 'visual_first', STATE: 'on', REASON: ' x ' }, /reason of 3 to 282/],
     [{ SWITCH: 'visual_first', STATE: 'on', REASON: 'y'.repeat(283) }, /reason of 3 to 282/],
   ]) {
@@ -84,4 +88,12 @@ test('refuses an unapproved switch, a bad state or a missing reason before touch
     assert.notEqual(r.status, 0)
     assert.match(r.stdout + r.stderr, msg)
   }
+})
+
+test('the photo audience goes only through the recorded server function and never changes photos_enabled, the cap or egress', () => {
+  const s = noComments(read(SCRIPT))
+  const branch = s.slice(s.indexOf('if [ "$SWITCH" = photos_audience ]'), s.indexOf('exit 0'))
+  assert.match(branch, /select ops\.set_photo_audience\(:'actor', :'audience', nullif\(:'confirm', ''\)\)/)
+  assert.match(branch, /CONFIRM='OPEN PHOTO POSTING TO ALL MEMBERS'/)
+  assert.doesNotMatch(s, /set_media_settings|update ops\.media_settings|insert into ops\.media_admin_events/)
 })

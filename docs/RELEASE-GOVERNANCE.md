@@ -121,8 +121,12 @@ reviewed list (today `visual_first`), only on staging, behind the same release
 gate and target check, and records each change as Control Center does (the
 switch row and an append-only `ops.feature_switch_events` row whose reason
 starts "staging workflow:", changed by `staging-workflow:<actor>`). Adding a
-switch to the list needs a reviewed pull request. Production switches, financial
-settings and economic rules remain the founder's.
+switch to the list needs a reviewed pull request. The same workflow sets the
+staging photo posting audience (`photos_audience`, members or founder; founder
+decision of December 23, 2026, "Open photos on Staging") through the server's
+recorded `ops.set_photo_audience`, exactly as docs/EARLY-ACCESS-ACTIVATION.md
+does; it never changes `photos_enabled`, the storage cap or the egress limits.
+Production switches, financial settings and economic rules remain the founder's.
 
 **Stop conditions.** Claude stops and reports, without retrying around it,
 when a run fails a safeguard, when a plan lists any migration other than the

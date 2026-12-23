@@ -16,7 +16,9 @@ name: Set an SP-007 switch on staging
 #   * The typed project reference must match the staging project, as must the
 #     environment variable and the project inside the connection string
 #     (scripts/db/verify-staging-target.sh). A Production project can never match.
-#   * Only the switches listed below (and in the script's APPROVED_SWITCHES); adding one needs a reviewed PR.
+#   * Only the switches listed below (and in the script's APPROVED_SWITCHES and APPROVED_SETTINGS); adding one
+#     needs a reviewed PR. photos_audience (founder decision Dec 23, "Open photos on Staging") goes through the
+#     server's recorded ops.set_photo_audience and never changes photos_enabled, the cap or the egress limits.
 #   * Refuses a switch whose migration is not applied. A reason is required and recorded.
 #   * Full TLS certificate and host name verification (sslmode=verify-full).
 #   * Only the STAGING_DATABASE_URL secret. No Production secret, workflow,
@@ -27,17 +29,20 @@ on:
   workflow_dispatch:
     inputs:
       switch:
-        description: "The approved SP-007 switch to change."
+        description: "The approved SP-007 switch to change (photos_audience: the Staging photo posting audience)."
         type: choice
         options:
           - visual_first
+          - photos_audience
         required: true
       state:
-        description: "on or off."
+        description: "on or off for a switch; members or founder for photos_audience."
         type: choice
         options:
           - 'on'
           - 'off'
+          - members
+          - founder
         required: true
       reason:
         description: "Why (recorded with the change, 3 to 282 characters)."
