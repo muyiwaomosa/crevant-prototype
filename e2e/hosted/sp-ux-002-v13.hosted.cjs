@@ -769,7 +769,14 @@ async function established(browser, vp) {
         await page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor()
         await sleep(800)
         const tiles = await page.getByTestId('discover-grid').getByTestId('mosaic-tile').count()
-        sameSize = tiles >= 1
+        // SP-PRODUCT-007 (thumbnails): every video tile shows its poster or the branded placeholder, never an empty tile,
+        // and no grid tile holds a <video> element (nothing is downloaded to make a thumbnail).
+        const vids = await page.getByTestId('discover-grid').locator('[data-testid="mosaic-tile"][data-kind="video"]').evaluateAll((els) =>
+          els.map((e) => !!e.querySelector('[data-testid="mosaic-poster"], [data-testid="mosaic-video-neutral"]')))
+        const gridVideos = await page.getByTestId('discover-grid').locator('video').count()
+        const thumbsOk = vids.every(Boolean) && gridVideos === 0
+        notes.push(`video tiles ${vids.length}, each with a poster or the branded placeholder ${vids.every(Boolean)}, <video> elements in the grid ${gridVideos}`)
+        sameSize = tiles >= 1 && thumbsOk
         notes.push(`Porcelain Discover: FA-02 (previews all one size) does not apply to the approved masonry grid; ${tiles} mosaic tiles in the grid`)
       } else {
         await page.getByTestId('popular-preview').first().waitFor()
