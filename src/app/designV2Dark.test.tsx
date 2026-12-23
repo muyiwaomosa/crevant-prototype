@@ -65,17 +65,17 @@ describe('Dark: one semantic token system', () => {
 
   it('uses the approved values', () => {
     const want: Record<string, string> = {
-      'surface-page': '#0b1220', 'surface-card': '#141e33', 'surface-elevated': '#1e2b45', 'surface-toast': '#1e2b45', 'surface-media': '#0f172a',
-      'surface-header': '#141e33', 'text-primary': '#f5f7fc', 'text-secondary': '#aebbd0', 'on-header': '#f5f7fc', border: '#293750', accent: '#0b2fdf',
-      // SP-PRODUCT-006A Signature: cobalt reads #7c93ff on dark (edges, focus, active navigation); mint is #4cf2c0.
-      'accent-edge': '#7c93ff', 'on-accent': '#ffffff', 'accent-2': '#4cf2c0', 'accent-2-text': '#4cf2c0', 'chip-bg': '#1e2b45', 'nav-active-bg': '#1e2b45',
-      'nav-active-fg': '#7c93ff', 'on-media': '#ffffff', 'toast-text': '#f5f7fc', 'toast-accent': '#4cf2c0', 'original-badge': '#4cf2c0', 'on-original-badge': '#0e1630',
+      'surface-page': '#0b123f', 'surface-card': '#121a4f', 'surface-elevated': '#1b2561', 'surface-toast': '#1b2561', 'surface-media': '#070c2c',
+      'surface-header': '#0b123f', 'text-primary': '#f3efe6', 'text-secondary': '#b5bad3', 'on-header': '#f3efe6', border: '#2a3473', accent: '#2447a6',
+      // SP-PRODUCT-007 Porcelain: midnight ground; cobalt reads #8fa8ec on it (edges, focus, active navigation); seafoam is #a8d9cf.
+      'accent-edge': '#8fa8ec', 'on-accent': '#ffffff', 'accent-2': '#a8d9cf', 'accent-2-text': '#a8d9cf', 'chip-bg': '#1b2561', 'nav-active-bg': '#1b2561',
+      'nav-active-fg': '#8fa8ec', 'on-media': '#ffffff', 'toast-text': '#f3efe6', 'toast-accent': '#a8d9cf', 'original-badge': '#a8d9cf', 'on-original-badge': '#0b123f',
     }
     for (const [t, v] of Object.entries(want)) expect(token(t), t).toBe(v)
     const lightWant: Record<string, string> = {
-      'surface-page': '#f5f7fc', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0e1630', 'toast-accent': '#0a6e54', 'surface-media': '#0e1630', 'surface-header': '#0b2fdf',
-      'text-primary': '#0e1630', 'text-secondary': '#5a6478', border: '#e7ebf3', accent: '#0b2fdf', 'accent-2': '#4cf2c0', 'accent-2-text': '#0a6e54', 'chip-bg': '#e3fcf4',
-      'nav-active-bg': '#eef1fe', 'nav-active-fg': '#0b2fdf', 'original-badge': '#4cf2c0', 'on-original-badge': '#0e1630',
+      'surface-page': '#faf7f1', 'surface-card': '#ffffff', 'surface-toast': '#ffffff', 'toast-text': '#0b123f', 'toast-accent': '#1d6a5c', 'surface-media': '#0b123f', 'surface-header': '#faf7f1',
+      'text-primary': '#0b123f', 'text-secondary': '#4d5470', border: '#e7e0d2', accent: '#2447a6', 'accent-2': '#a8d9cf', 'accent-2-text': '#1d6a5c', 'chip-bg': '#e7f4f0',
+      'nav-active-bg': '#eef2fa', 'nav-active-fg': '#2447a6', 'original-badge': '#a8d9cf', 'on-original-badge': '#0b123f',
     }
     for (const [t, v] of Object.entries(lightWant)) expect(resolve(lightBlock, t), `light ${t}`).toBe(v)
   })
@@ -88,7 +88,7 @@ describe('Dark: one semantic token system', () => {
   })
 
   it('draws every surface role on navy: cards lighter than the page, sheets and toasts on elevated navy', () => {
-    const navy = ['#0b1220', '#0f172a', '#141e33', '#1e2b45', '#293750']
+    const navy = ['#0b123f', '#070c2c', '#121a4f', '#1b2561', '#2a3473']
     const surfaces = [
       'paper', 'card', 'ink-50', 'ink-100', 'ink-200', 'brand-50', 'brand-100', 'brand-200', 'hairline', 'card-edge', 'spark-50', 'spark-100', 'spark-200',
       'success-tint', 'warning-tint', 'danger-tint', 'sp-secondary-tint', 'sp-topic-chip', 'chip-bg', 'nav-active-bg',

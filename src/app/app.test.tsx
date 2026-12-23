@@ -15463,13 +15463,13 @@ describe('SP-PRODUCT-004A refined minimalist feed (Dec 16 founder decision)', ()
     // Utilities (bg-accent-fill, hover:bg-accent-fill-hover) exist in the token system.
     expect(indexCss).toMatch(/--color-accent-fill:/)
     expect(indexCss).toMatch(/--color-accent-fill-hover:/)
-    // SP-PRODUCT-006A Signature: cobalt #0b2fdf with its pressed #0822a8 in light; a lifted cobalt with the #7c93ff edge in dark.
-    expect(v(lightBlock, 'accent-fill')).toBe('#0b2fdf')
-    expect(v(lightBlock, 'accent-fill-hover')).toBe('#0822a8')
-    expect(v(lightBlock, 'accent-edge')).toBe('#0b2fdf')
-    expect(v(darkBlock, 'accent-fill')).toBe('#3a5bff')
-    expect(v(darkBlock, 'accent-fill-hover')).toBe('#2f50f5')
-    expect(v(darkBlock, 'accent-edge')).toBe('#7c93ff')
+    // SP-PRODUCT-007 Porcelain: cobalt #2447a6 with its pressed #1b3784 in light; a lifted cobalt with the #8fa8ec edge on midnight.
+    expect(v(lightBlock, 'accent-fill')).toBe('#2447a6')
+    expect(v(lightBlock, 'accent-fill-hover')).toBe('#1b3784')
+    expect(v(lightBlock, 'accent-edge')).toBe('#2447a6')
+    expect(v(darkBlock, 'accent-fill')).toBe('#4166d0')
+    expect(v(darkBlock, 'accent-fill-hover')).toBe('#3a5cc4')
+    expect(v(darkBlock, 'accent-edge')).toBe('#8fa8ec')
     for (const [mode, block] of [['light', lightBlock], ['dark', darkBlock]] as const) {
       for (const fill of ['accent-fill', 'accent-fill-hover'])
         expect(refinedContrast('#ffffff', v(block, fill)), `${mode} white on ${fill}`).toBeGreaterThanOrEqual(4.5)

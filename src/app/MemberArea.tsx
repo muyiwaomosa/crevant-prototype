@@ -829,8 +829,8 @@ function MemberLayout() {
             Skip to content
           </a>
 
-          {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. SP-PRODUCT-006A
-              (design_v2, Signature): the wordmark, the Connection Points control and the Activity bell. */}
+          {/* The header band: 14px 16px 10px, full width on every screen. SP-PRODUCT-007 Porcelain (design_v2): ivory, the
+              official badge (no wordmark), the Connection Points control and the Activity bell. */}
           <header
             data-testid="member-header"
             data-design={v2 ? 'signature' : undefined}
@@ -842,7 +842,7 @@ function MemberLayout() {
                 // page title stands in for (the bar's Home is the way home there).
                 <div className="group/lead flex min-w-0 items-center gap-1">
                   <div ref={setLeadSlot} className="flex min-w-0 empty:hidden" data-testid="header-lead" />
-                  <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-white group-has-[[data-replaces-brand]]/lead:hidden" data-testid="member-brand">
+                  <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl focus-visible:outline-accent-edge group-has-[[data-replaces-brand]]/lead:hidden" data-testid="member-brand">
                     <SplitpostLogo className="size-[30px]" />
                     <span aria-hidden="true" className="font-display text-wordmark font-extrabold leading-[1.5] tracking-[-0.02em] text-paper">
                       {BRAND.wordmark}
