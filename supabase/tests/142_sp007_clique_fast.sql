@@ -63,5 +63,5 @@ begin
 end $$;
 
 \else
-\echo 'SKIP: 141_sp007_clique_fast (20270130900000 not applied)'
+\echo 'SKIP: 142_sp007_clique_fast (20270130900000 not applied)'
 \endif

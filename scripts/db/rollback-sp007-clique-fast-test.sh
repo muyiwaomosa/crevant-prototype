@@ -9,8 +9,8 @@ SQL=scripts/db/staging-rollback-sp007-clique-fast.sql
 PHRASE='REMOVE STAGING SP007 CLIQUE FAST'
 V=20270130900000
 PRESENT="to_regprocedure('social.post_listable_rule(uuid)') is not null and exists (select 1 from pg_attribute a where a.attrelid = 'social.posts'::regclass and a.attname = 'listable' and not a.attisdropped)"
-NEXT_SQL=scripts/db/staging-rollback-sp007-video-poster-backfill.sql
-NEXT_LABEL='SP-PRODUCT-007 video poster backfill'
+NEXT_SQL=scripts/db/staging-rollback-sp007-video-poster-runner.sql
+NEXT_LABEL='SP-PRODUCT-007 video poster runner'
 . scripts/db/rollback-ext-lib.sh
 common_refusals
 refuses_with "another function using the flag" "create function public.zz_uses_sp007_listable() returns bigint language sql as \$f\$ select count(*) from social.posts s where s.listable \$f\$;" "another function uses an object of 20270130900000"

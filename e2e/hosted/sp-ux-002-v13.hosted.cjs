@@ -654,6 +654,70 @@ async function established(browser, vp) {
       return value === 'foot' && still && topic && backfill.lists + backfill.posters === 0
     })
 
+    // SP-PRODUCT-007 (posters for existing videos, 20270130700000): evidence at 390 px, light and dark. Discover, the
+    // Discover video filter, a search, and the profile of the creator of the first video in Discover: how many video tiles
+    // show their poster and how many the branded placeholder, each with its length badge, and no <video> in any grid.
+    // Screenshots only: nothing is played or opened beyond the creator's profile.
+    if (vp === 'mobile') {
+      await journey('POSTERS', vp, page, async (notes) => {
+        const tally = async () => page.locator('[data-testid="mosaic-tile"][data-kind="video"], [data-testid="grid-tile"][data-kind="video"]').evaluateAll((els) => ({
+          videos: els.length,
+          // A poster is an image in the tile; the profile grid keeps its placeholder under the image, so count images.
+          posters: els.filter((e) => e.querySelector('[data-testid="mosaic-poster"], [data-testid="video-thumb-poster"]')).length,
+          placeholders: els.filter((e) => !e.querySelector('[data-testid="mosaic-poster"], [data-testid="video-thumb-poster"]')).length,
+          badges: els.filter((e) => e.querySelector('[data-testid="mosaic-video-badge"], [data-testid="mosaic-video-length"]') || /\d:\d\d/.test(e.textContent || '')).length,
+        }))
+        const both = async (name, settle) => {
+          const out = {}
+          for (const scheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: scheme })
+            await page.reload()
+            await settle()
+            await sleep(1500)
+            const first = page.locator('[data-testid="mosaic-tile"][data-kind="video"], [data-testid="grid-tile"][data-kind="video"]').first()
+            await first.scrollIntoViewIfNeeded().catch(() => {})
+            await sleep(800)
+            await step(page, vp, 'POSTERS', `${name}-${scheme}`)
+            out[scheme] = await tally()
+          }
+          await page.emulateMedia({ colorScheme: 'light' })
+          const gridVideos = await page.locator('main video').count()
+          notes.push(`${name}: ${out.light.videos} video tiles, ${out.light.posters} with a poster, ${out.light.placeholders} placeholders, ${out.light.badges} length badges (dark: ${out.dark.posters} posters of ${out.dark.videos}); <video> in the page ${gridVideos}`)
+          return { ...out.light, gridVideos }
+        }
+        const gridReady = () => page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor().catch(() => {})
+        await page.goto(appUrl('/app/discover'))
+        const discover = await both('discover', gridReady)
+        await page.goto(appUrl('/app/discover?kind=video'))
+        const filtered = await both('discover-videos', gridReady)
+        await page.goto(appUrl('/app/discover?q=foot'))
+        const search = await both('search', gridReady)
+        // The creator of the first video in Discover: open its post, then the author's profile.
+        let profile = { videos: 0, posters: 0, placeholders: 0, badges: 0, gridVideos: 0 }
+        await page.goto(appUrl('/app/discover?kind=video'))
+        await gridReady()
+        const tile = page.getByTestId('discover-grid').locator('[data-testid="mosaic-tile"][data-kind="video"]').first()
+        if (await visible(tile, 5000)) {
+          await tile.locator('a').first().click().catch(() => tile.click())
+          const { post } = await openedPost(page)
+          const author = await post.locator('a[href^="/app/u/"]').first().getAttribute('href').catch(() => null)
+          if (author) {
+            await page.goto(appUrl(author))
+            profile = await both('profile', () => page.locator('main [data-testid="grid-tile"]').first().waitFor().catch(() => {}))
+          } else notes.push('no creator link on the first video post')
+        } else notes.push('no video in Discover')
+        const all = [discover, filtered, search, profile]
+        const videos = all.reduce((s, x) => s + x.videos, 0)
+        const placeholders = all.reduce((s, x) => s + x.placeholders, 0)
+        // Discover's grids never hold a <video> (the profile grid may draw a posterless video's first frame, noted above).
+        const noVideoEls = [discover, filtered, search].every((x) => x.gridVideos === 0)
+        if (!noVideoEls) return false
+        if (videos === 0) return ['skip', 'no video tiles on Discover, search or the profile']
+        if (placeholders > 0) return ['review', `${placeholders} of ${videos} video tiles still show the placeholder (posters not yet added for those videos)`]
+        return true
+      })
+    }
+
     // Profile (m04, d04), J3 and J10.
     await journey('J3', vp, page, async (notes) => {
       // SP-PRODUCT-007 (poster backfill): on the owner's own profile the app asks once, after it settles, for at most
@@ -1137,6 +1201,81 @@ async function established(browser, vp) {
       notes.push(`photo cards ${seen.photo}, video cards ${seen.video} (counted per screen); media below its caption or the bar ${seen.bad}; empty caption areas ${seen.emptyCaption}`)
       if (seen.bad || seen.emptyCaption) return false
       if (!seen.photo && !seen.video) return ['skip', 'no photo or video post on these screens (the VIDEO row checks a published video)']
+      return true
+    })
+
+    // SP-PRODUCT-007 media consistency (Dec 23 amendment): photo and video posts use one frame. On Home and a creator's
+    // profile, every feed media frame fills its card's media column, and photo and video frames share the same left
+    // edge, width and corner radius; a video is never stretched (object-fit contain inside the frame). Phones at 320,
+    // 360, 390 and 430 px, light and dark; desktop at its own width.
+    await journey('MW', vp, page, async (notes) => {
+      const measure = () =>
+        page.evaluate(() => {
+          const out = []
+          for (const a of document.querySelectorAll('article[data-testid="post"]')) {
+            const f = a.querySelector('[data-media-frame]')
+            if (!f) continue
+            const r = f.getBoundingClientRect()
+            if (r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3) continue
+            const col = (f.closest('[data-testid="post-video"]') ?? f).parentElement.getBoundingClientRect()
+            const v = f.querySelector('video')
+            out.push({
+              kind: f.getAttribute('data-media-frame'),
+              left: Math.round(r.left),
+              width: Math.round(r.width),
+              col: Math.round(col.width),
+              radius: getComputedStyle(f).borderTopLeftRadius,
+              fit: v ? getComputedStyle(v).objectFit : null,
+              overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+            })
+          }
+          return out
+        })
+      const widths = vp === 'mobile' ? [320, 360, 390, 430] : [null]
+      const problems = []
+      let photos = 0
+      let videos = 0
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        for (const w of widths) {
+          if (w) await page.setViewportSize({ width: w, height: 844 })
+          for (const [label, url] of [['Home', '/app'], ['Kofi', `/app/u/${KOFI.username}`]]) {
+            await page.goto(appUrl(url))
+            await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+            await sleep(1000)
+            const seen = []
+            for (let i = 0; i < 4; i++) {
+              seen.push(...(await measure()))
+              await page.mouse.wheel(0, 1400)
+              await sleep(500)
+            }
+            const where = `${label} ${w ?? 'desktop'}px ${scheme}`
+            photos += seen.filter((m) => m.kind === 'photo').length
+            videos += seen.filter((m) => m.kind === 'video').length
+            for (const m of seen) {
+              if (Math.abs(m.width - m.col) > 1) problems.push(`${where}: a ${m.kind} frame is ${m.width}px wide in a ${m.col}px column`)
+              if (m.fit && m.fit !== 'contain') problems.push(`${where}: a video is fitted with ${m.fit}, not contain`)
+              if (m.overflowX) problems.push(`${where}: the page scrolls sideways`)
+            }
+            const ph = seen.filter((m) => m.kind === 'photo')
+            const vi = seen.filter((m) => m.kind === 'video')
+            if (ph.length && vi.length) {
+              const p0 = ph[0]
+              for (const m of vi) {
+                if (Math.abs(m.width - p0.width) > 1 || Math.abs(m.left - p0.left) > 1)
+                  problems.push(`${where}: video frame ${m.left}+${m.width}px, photo frame ${p0.left}+${p0.width}px`)
+                if (m.radius !== p0.radius) problems.push(`${where}: video corners ${m.radius}, photo corners ${p0.radius}`)
+              }
+            }
+            if (w === 390 || !w) await step(page, vp, 'MW', `${label.toLowerCase()}-${scheme}`)
+          }
+        }
+      }
+      await page.emulateMedia({ colorScheme: null })
+      if (vp === 'mobile') await page.setViewportSize(VIEWPORTS.mobile.viewport)
+      notes.push(`photo frames ${photos}, video frames ${videos} measured across widths and themes; ${problems.length} problem(s)`, ...problems.slice(0, 6))
+      if (problems.length) return false
+      if (!photos && !videos) return ['skip', 'no photo or video post on Home or the profile']
       return true
     })
 

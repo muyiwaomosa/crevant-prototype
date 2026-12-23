@@ -250,5 +250,5 @@ waits for it; `src/app/app.test.tsx` now proves it: with the strip's read held, 
 strip fills in once the read returns.
 
 Rollback: `scripts/db/staging-rollback-sp007-clique-fast.sql` (phrase `REMOVE STAGING SP007 CLIQUE FAST`), tested by
-`scripts/db/rollback-sp007-clique-fast-test.sh`. Member check: `supabase/tests/141_sp007_clique_fast.sql`. Local
+`scripts/db/rollback-sp007-clique-fast-test.sh`. Member check: `supabase/tests/142_sp007_clique_fast.sql`. Local
 behaviour: `supabase/tests-local/99992_sp007_clique_fast.sql`. Held from member Production until its own release.
