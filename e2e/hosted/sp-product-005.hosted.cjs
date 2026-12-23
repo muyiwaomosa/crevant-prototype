@@ -24,7 +24,11 @@
  * 360 px; no console error from the app's own origin (and no uncaught page error); while live_points is off, no text
  * claiming a 50/50 split or reaction or creator-side earning (the 50/50 Split indicator, the points note, the live
  * guide). Gated on the recorded switches, never asserted while the founder has not turned them on: while
- * activity_feed (with activity_centre) is on, Activity's filter offers one labelled exactly "Comments and replies".
+ * activity_feed (with activity_centre) is on, Activity's filter offers exactly "All", and "Conversations" too while
+ * conversations is on (SP-PRODUCT-007H: the kind filters Mentions, Reactions, Comments and replies and Follows are retired).
+ * SP-PRODUCT-007G: with design_v2 on, My Split leads with the snapshot (split-snapshot): no balance repeated under the
+ * header's, a bar only toward a numeric milestone the header agrees with, an "N more qualified views" action only when
+ * its figures multiply out, and today's breakdown rows that are Clique members' entries (each confirmed figure an integer).
  *
  * The packages merged after this suite was first written, each asserted in both states:
  *   - My Split revised (my-split-qualification, my-split-connections; live_points with split_journey). On: the journey
@@ -151,7 +155,7 @@ const SCREENS = {
   profile: { switch: 'profile_reactions', shows: 'a creator\'s profile: header, stats and tabs' },
   'profile-grid': { switch: 'profile_reactions', shows: 'the profile grid' },
   activity: { switch: 'activity_feed', shows: 'Activity: the filter (after) or the tabs (before)' },
-  'activity-conversation': { switch: 'activity_feed', shows: 'Activity: a conversation row (Comments and replies, after; Conversations, before)' },
+  'activity-conversation': { switch: 'activity_feed', shows: 'Activity: a conversation row (the Conversations view where conversations is on, else All, after; the Conversations tab, before)' },
   'my-split': { switch: 'split_journey', shows: 'My Split' },
   'my-split-qualification': { switch: 'live_points', also: ['split_journey'], shows: 'My Split revised: qualification progress (app_my_qualification)' },
   'my-split-connections': { switch: 'live_points', also: ['split_journey'], shows: 'My Split revised: Your connections, relationships and multipliers (app_my_connections)' },
@@ -1167,24 +1171,42 @@ async function run(browser, w, theme) {
     // Gated: only while the founder has turned the feed on.
     if (uiOnly) {
       // The further UI widths take no Activity screen.
-    } else if (!sw.activity_feed) record('comments-filter', vp, 'skip', 'activity_feed is off: the filter is not asserted until the founder turns it on')
-    else if (!sw.activity_centre) record('comments-filter', vp, 'skip', 'activity_feed is on but activity_centre is off, so the app shows no Activity feed; not asserted')
+    } else if (!sw.activity_feed) record('activity-filters', vp, 'skip', 'activity_feed is off: the filter is not asserted until the founder turns it on')
+    else if (!sw.activity_centre) record('activity-filters', vp, 'skip', 'activity_feed is on but activity_centre is off, so the app shows no Activity feed; not asserted')
     else {
       // SP-PRODUCT-006A: with design_v2 the filter is a row of chips (buttons); without it, the select as before.
+      // SP-PRODUCT-007H: exactly All, then Conversations while conversations is on; nothing else (the count on the
+      // Conversations chip is read apart, so the label is its first line).
       const filter = page.getByTestId('activity-filter')
-      const labels = await filter.locator('option, button').allInnerTexts().catch(() => [])
-      const exact = labels.map((l) => l.trim()).includes('Comments and replies')
-      record('comments-filter', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l.trim()}"`).join(', ') || 'none (no filter)'}`)
+      const labels = (await filter.locator('option, button').allInnerTexts().catch(() => [])).map((l) => l.trim().split(/\s*\n|\s+\(/)[0].replace(/\s*\d+\+?$/, '').trim())
+      const want = sw.conversations ? ['All', 'Conversations'] : ['All']
+      const exact = labels.length === want.length && want.every((w, i) => labels[i] === w)
+      record('activity-filters', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l}"`).join(', ') || 'none (no filter)'}; expected ${want.map((w) => `"${w}"`).join(', ')}`)
     }
-    await screen('activity-conversation', null, async (notes) => {
-      if (feedOn) {
-        const chip = page.getByTestId('activity-filter-comments')
+    await screen('activity-conversation', null, async (notes, problems) => {
+      if (feedOn && sw.conversations) {
+        // SP-PRODUCT-007H: the Conversations view, each row with its title and a link to the post (at its newest unread
+        // comment where the server names it).
+        const chip = page.getByTestId('activity-filter-conversations')
         if (await chip.count()) await chip.click()
-        else await page.getByTestId('activity-filter').selectOption('comments')
+        else await page.getByTestId('activity-filter').selectOption('conversations')
+        const row = page.getByTestId('activity-conversation').first()
+        const has = await visible(row, TIMEOUT / 2)
+        if (has) {
+          await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+          const title = flat(await row.getByTestId('activity-conversation-title').innerText().catch(() => ''))
+          const href = await row.getByTestId('activity-conversation-link').getAttribute('href').catch(() => null)
+          const v2 = { replies: await row.getByTestId('activity-conversation-replies').count(), thumb: await row.getByTestId('activity-conversation-thumb').count(), latest: await row.getByTestId('activity-conversation-reply').count() }
+          notes.push(`Conversations chosen; a row "${title.slice(0, 60)}" opening ${href}; v2 fields: replies ${v2.replies > 0}, thumbnail ${v2.thumb > 0}, latest replies ${v2.latest}`)
+          if (!title) problems.push('a conversation row has no title')
+          if (!href || !/^\/app\/post\/[^/?]+(\?comment=[^&]+)?$/.test(href)) problems.push(`a conversation row links to ${href}`)
+          if (v2.latest > 2) problems.push(`a conversation row shows ${v2.latest} replies (at most 2)`)
+        } else notes.push('Conversations chosen; no conversation on this account (the empty state)')
+      } else if (feedOn) {
         const row = page.getByTestId('activity-row').first()
         const has = await visible(row, TIMEOUT / 2)
         if (has) await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        notes.push(`Comments and replies chosen; a row ${has}${has ? ` (${await row.getAttribute('data-kind')})` : ''}`)
+        notes.push(`All (conversations off); a row ${has}${has ? ` (${await row.getAttribute('data-kind')})` : ''}`)
       } else {
         const tab = page.getByTestId('activity-tab-conversations')
         if (await tab.count()) {
@@ -1205,6 +1227,47 @@ async function run(browser, w, theme) {
       await settle(page)
       await page.evaluate(() => window.scrollTo(0, 0))
     })
+    // SP-PRODUCT-007G: the snapshot (design_v2), on the page just shown. Read-only: nothing is tapped.
+    if (!uiOnly) {
+      if (!sw.design_v2) record('my-split-snapshot', vp, 'skip', 'design_v2 is off: My Split shows no snapshot, as designed; not asserted')
+      else {
+        const notes = []
+        const problems = []
+        const snap = page.getByTestId('split-snapshot').first()
+        if (!(await visible(snap, TIMEOUT / 2))) problems.push('design_v2 is on but My Split shows no snapshot')
+        else {
+          const headerBalance = await page.getByTestId('header-points-balance').count()
+          const repeated = (await snap.getByTestId('split-snapshot-balance').count()) + (await page.getByTestId('split-journey-balance').count())
+          if (headerBalance && repeated) problems.push('the balance shows in the header and again in the snapshot or hero')
+          const goal = await snap.getAttribute('data-goal')
+          const headerGoal = await page.getByTestId('header-points').first().getAttribute('data-goal').catch(() => null)
+          if (headerGoal && headerGoal !== 'pending' && goal !== headerGoal) problems.push(`the snapshot's goal (${goal}) differs from the header's (${headerGoal})`)
+          const bar = snap.getByTestId('split-snapshot-bar')
+          const barPct = (await bar.count()) ? Number(await bar.first().getAttribute('data-pct')) : null
+          const ring = await page.getByTestId('header-points-ring').first().getAttribute('data-progress').catch(() => null)
+          if (barPct !== null && goal !== 'qualify' && goal !== 'level') problems.push(`a progress bar without a numeric milestone (goal ${goal})`)
+          if (barPct !== null && ring !== null && Number(ring) !== barPct) problems.push(`the snapshot bar (${barPct}%) and the header ring (${ring}%) disagree`)
+          const action = snap.getByTestId('split-snapshot-action').first()
+          const kind = (await action.count()) ? await action.getAttribute('data-kind') : null
+          if (kind === 'views') {
+            const views = Number(await action.getAttribute('data-views'))
+            const detail = flat(await action.getByTestId('split-snapshot-action-detail').innerText().catch(() => ''))
+            const m = detail.match(/^([\d,]+) CP each · ([\d,]+) CP total$/)
+            const each = m ? Number(m[1].replace(/,/g, '')) : NaN
+            const total = m ? Number(m[2].replace(/,/g, '')) : NaN
+            if (!(views > 0) || !m || each * views !== total) problems.push(`"N more qualified views" does not multiply out ("${views}", "${detail}")`)
+            if (sw.live_points) problems.push('"N more qualified views" shows while live_points is on (multipliers or the progression decide what a view earns)')
+          }
+          const rows = await snap.getByTestId('split-snapshot-today-row').evaluateAll((els) => els.map((e) => [e.getAttribute('data-member'), e.getAttribute('data-confirmed'), e.getAttribute('data-pending')]))
+          for (const [member, confirmed, pending] of rows) {
+            if (!member || !Number.isInteger(Number(confirmed)) || !Number.isInteger(Number(pending))) problems.push(`a breakdown row reads "${member}", ${confirmed}, ${pending}`)
+          }
+          const day = flat(await snap.getByTestId('split-snapshot-day').innerText().catch(() => ''))
+          notes.push(`goal ${goal} (header ${headerGoal}); bar ${barPct === null ? 'none' : `${barPct}%`} (header ring ${ring ?? 'none'}); action ${kind ?? 'none'}; today's rows ${rows.length}; day "${day.slice(0, 60)}"; balance in header ${headerBalance > 0}, repeated ${repeated > 0}`)
+        }
+        record('my-split-snapshot', vp, problems.length ? 'fail' : 'pass', [...notes, ...problems.map((x) => `FAIL: ${x}`)].join('; '))
+      }
+    }
 
     // My Split revised (live_points with split_journey): qualification progress and Your connections, read as the app
     // itself reads app_my_connections and app_my_qualification (reduced at once to a shape; nothing kept).
@@ -1512,7 +1575,7 @@ async function run(browser, w, theme) {
 
   const areas = Object.keys(SCREENS)
   // Rows that belong beside a screen.
-  const BESIDE = { 'video-reaction': 'reaction-card', 'video-reaction-points': 'reaction-pip', 'comments-filter': 'activity', 'split-multipliers': 'my-split-connections', 'champions-notice': 'champions-supporters', 'permanence-labels': 'reaction-original-state' }
+  const BESIDE = { 'video-reaction': 'reaction-card', 'video-reaction-points': 'reaction-pip', 'activity-filters': 'activity', 'my-split-snapshot': 'my-split', 'split-multipliers': 'my-split-connections', 'champions-notice': 'champions-supporters', 'permanence-labels': 'reaction-original-state' }
   const order = (r) => (r === 'bypass' ? -3 : r === 'switches' ? -2 : r === 'sign-in' ? -1 : areas.includes(r) ? areas.indexOf(r) : BESIDE[r] ? areas.indexOf(BESIDE[r]) + 0.5 : 99)
   results.sort((a, b) => order(a.row) - order(b.row) || a.viewport.localeCompare(b.viewport, 'en', { numeric: true }))
   const failed = results.filter((r) => r.outcome === 'fail').length

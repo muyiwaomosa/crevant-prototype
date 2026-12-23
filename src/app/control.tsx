@@ -734,7 +734,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   activity_feed: {
     title: 'Unified Activity feed',
-    body: 'Activity becomes one chronological feed (Today, Yesterday, Earlier) with unread markers, each item read when opened, and Mark all as read. A compact filter keeps Comments and replies, and the separate Conversations icon stays. Opening Activity never marks everything read. Off: the current Activity Centre.',
+    body: 'Activity becomes one chronological feed (Today, Yesterday, Earlier) with unread markers, each item read when opened, and Mark all as read. Two views, All and Conversations (SP-PRODUCT-007H); with design_v2 the bell also counts unread conversations, each once. Opening Activity never marks everything read. Off: the current Activity Centre.',
   },
   founder_intelligence: {
     title: 'Founder intelligence',

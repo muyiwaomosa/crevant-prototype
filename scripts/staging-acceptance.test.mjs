@@ -351,6 +351,11 @@ test('the pkgbf hosted script checks C to F at both viewports, reads the switche
   assert.match(h, /const BF_SWITCHES = \['reactions', 'conversations', 'activity_centre', 'pilot_split'\]/)
   assert.match(h, /const problems = await ready\(page\)\n\s*record\('ready', vp, problems\.length \? 'fail' : 'pass'/)
   assert.match(h, /if \(problems\.length\) return false/)
+  // E1, SP-PRODUCT-007H: with design_v2 the one bell keeps unread conversations until they are read, so the
+  // conversation is read first; the count must still be gone.
+  assert.match(h, /mergedBell = !!f && f\.design_v2 === true/)
+  assert.match(h, /if \(mergedBell && listed\) \{/)
+  assert.match(h, /return counted && Number\(count\.replace\(\/\\D\/g, ''\)\) >= 1 && listed && cleared/)
   assert.match(h, /acceptance-ux13-established-\$\{vp\}@staging-acceptance\.invalid/)
   // The founder-only shadow engine is a SKIP with its reason, never a failure.
   assert.match(h, /record\('shadow-engine', 'both', 'skip', 'not covered by this run: /)
@@ -569,8 +574,20 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.match(h, /if \(host === STAGING_HOST\) errors\.push/)
   assert.match(h, /if \(!sw\.live_points\) \{/)
   assert.match(h, /\\b50\\s\*\\\/\\s\*50\\b/)
-  assert.match(h, /if \(!sw\.activity_feed\) record\('comments-filter', vp, 'skip'/)
-  assert.match(h, /\.includes\('Comments and replies'\)/)
+  // SP-PRODUCT-007H: Activity's filter is exactly All (and Conversations while conversations is on).
+  assert.match(h, /if \(!sw\.activity_feed\) record\('activity-filters', vp, 'skip'/)
+  assert.match(h, /const want = sw\.conversations \? \['All', 'Conversations'\] : \['All'\]/)
+  assert.match(h, /const exact = labels\.length === want\.length && want\.every\(\(w, i\) => labels\[i\] === w\)/)
+  assert.match(h, /record\('activity-filters', vp, exact \? 'pass' : 'fail'/)
+  assert.match(h, /problems\.push\('a conversation row has no title'\)/)
+  // SP-PRODUCT-007G: the My Split snapshot, gated on design_v2: no repeated balance, the header's goal and bar,
+  // "N more" only when it multiplies out and never with live_points on.
+  assert.match(h, /if \(!sw\.design_v2\) record\('my-split-snapshot', vp, 'skip'/)
+  assert.match(h, /if \(headerBalance && repeated\) problems\.push/)
+  assert.match(h, /if \(barPct !== null && ring !== null && Number\(ring\) !== barPct\) problems\.push/)
+  assert.match(h, /each \* views !== total\) problems\.push/)
+  assert.match(h, /if \(sw\.live_points\) problems\.push\('"N more qualified views" shows while live_points is on/)
+  assert.match(h, /record\('my-split-snapshot', vp, problems\.length \? 'fail' : 'pass'/)
   // My Split revised: with live_points off, none of the revised engine shows; with both on, the relationships and the
   // qualification as the app read them (app_my_connections, app_my_qualification).
   assert.match(h, /const revisedOn = sw\.live_points && sw\.split_journey/)
