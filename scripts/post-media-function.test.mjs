@@ -54,7 +54,7 @@ test('the entry point serves only the projects the shared policy allows, verifie
   assert.match(index, /corsHeaders\(role, req\.headers\.get\('origin'\)\)/)
   assert.match(index, /if \(!configured\) \{\s*return respond\(new Response\(JSON\.stringify\(\{ error: 'unavailable' \}\), \{ status: 503/)
   const envs = [...index.matchAll(/env\('([A-Z_]+)'\)/g)].map((m) => m[1]).sort()
-  assert.deepEqual(envs, ['MEDIA_DRAIN_KEY', 'SAMPLE_MEDIA_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL'])
+  assert.deepEqual(envs, ['MEDIA_DRAIN_KEY', 'PRODUCTION_POSTER_BACKFILL_KEY', 'SAMPLE_MEDIA_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL'])
   assert.match(read('supabase/config.toml'), /\[functions\.post-media\]\nverify_jwt = false/)
   assert.match(index, /fetch\(`\$\{url\}\/auth\/v1\/user`, \{ headers: \{ apikey: key \?\? anon, Authorization: `Bearer \$\{token\}` \} \}\)/)
   assert.match(index, /user\.aud === 'authenticated' && user\.role === 'authenticated'/)
@@ -160,7 +160,21 @@ test('SP-PRODUCT-007 posters for existing videos (20270130700000): Staging and l
   const verify = h.indexOf('if (!(await deps.verifyUser(token, key))) return json(401', start)
   assert.ok(route > start && route < verify, 'the route is keyed, before member authentication')
   // The project check first, then the key, then the steps.
-  assert.match(h.slice(route, verify), /^if \(action === 'poster-backfill'\) \{\s*if \(deps\.posterBackfillAllowed !== true\) return json\(404, \{ error: 'not_found' \}\)\s*if \(!deps\.sampleKeyMatches\(req\.headers\.get\('x-sample-media-key'\) \?\? ''\)\) return json\(401, \{ error: 'not_signed_in' \}\)\s*return await posterBackfill\(req, deps\)/)
+  // Not allowed (member Production): only the founder-authorised one-off run passes, else 404; the sample key is never read there.
+  assert.match(h.slice(route, verify), /^if \(action === 'poster-backfill'\) \{\s*if \(deps\.posterBackfillAllowed !== true\) \{\s*if \(productionPosterBackfillRefusal\(req, deps\.productionPosterBackfill\)\) return json\(404, \{ error: 'not_found' \}\)\s*return await posterBackfill\(req, deps\)\s*\}\s*if \(!deps\.sampleKeyMatches\(req\.headers\.get\('x-sample-media-key'\) \?\? ''\)\) return json\(401, \{ error: 'not_signed_in' \}\)\s*return await posterBackfill\(req, deps\)/)
+  // The member Production run: closed unless the founder's temporary key is set, only on member Production, a key of its
+  // own (never the sample or drain key), the exact phrase naming this project, and the key in its own header.
+  assert.match(index, /const productionPosterKey = env\('PRODUCTION_POSTER_BACKFILL_KEY'\)/)
+  assert.match(index, /productionPosterBackfill: productionPosterBackfillFor\(role, projectRef, productionPosterKey, \[sampleKey, drainKey\], keyMatches\),/)
+  assert.match(h, /if \(role !== 'member-production' \|\| !\/\^\[a-z0-9\]\{20\}\$\/\.test\(ref\) \|\| key\.length < 32\) return null/)
+  assert.match(h, /if \(otherKeys\.some\(\(k\) => k !== '' && k === key\)\) return null/)
+  assert.match(h, /export const productionPosterPhrase = \(ref: string\): string => `BACKFILL POSTERS ON \$\{ref\}`/)
+  const refusal = h.slice(h.indexOf('export function productionPosterBackfillRefusal('))
+  assert.match(refusal.slice(0, refusal.indexOf('\n}')), /if \(!open\) return true\s*if \(\(req\.headers\.get\('x-poster-backfill-confirm'\) \?\? ''\) !== productionPosterPhrase\(open\.ref\)\) return true\s*return !open\.keyMatches\(req\.headers\.get\(PRODUCTION_POSTER_KEY_HEADER\) \?\? ''\)/)
+  assert.ok(!/sampleKeyMatches|x-sample-media-key/.test(refusal.slice(0, refusal.indexOf('\n}'))), 'the sample key is never read on member Production')
+  // The poster key is read by no other route.
+  assert.equal((index.match(/productionPosterKey/g) ?? []).length, 2)
+  assert.equal((h.match(/deps\.productionPosterBackfill\b/g) ?? []).length, 1, 'read by the poster route only')
   const fn = h.slice(h.indexOf('export async function posterBackfill('))
   assert.ok(!/body\??\.|readJson\(/.test(fn), 'no JSON body: the frame only')
   assert.ok(!/userRpc|verifyUser/.test(fn), 'no member call')

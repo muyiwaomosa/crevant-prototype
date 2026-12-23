@@ -1,7 +1,7 @@
 // SP-PRODUCT-007 posters for existing videos (20270130700000): the keyed poster-backfill route the founder's Staging
 // poster workflow calls. Staging and local only, the sample media key, the database chooses every video and path.
 import { describe, expect, it } from 'vitest'
-import { handle, POSTER_BACKFILL_LINK_SECONDS, posterBackfillAllowedFor, type Deps, type RpcResult } from './handler.ts'
+import { handle, POSTER_BACKFILL_LINK_SECONDS, posterBackfillAllowedFor, productionPosterBackfillFor, productionPosterPhrase, type Deps, type RpcResult } from './handler.ts'
 import { memberFunctionRole } from '../_shared/policy.ts'
 import { syntheticPhoto } from './image.ts'
 
@@ -119,5 +119,81 @@ describe('poster-backfill', () => {
     expect(r.status).toBe(400)
     expect(await r.json()).toEqual({ error: 'not_found' })
     expect(calls.filter((c) => c.fn === 'svc_video_poster_stored')).toHaveLength(1)
+  })
+
+  describe('member Production: the founder-authorised one-off run', () => {
+    const PROD = 'brfdqkondnnzsguailcc'
+    const PKEY = 'p'.repeat(40)
+    const eq = (a: string, b: string) => a !== '' && a === b
+    const open = productionPosterBackfillFor('member-production', PROD, PKEY, [KEY, 'd'.repeat(40)], eq)
+    const prodReq = (headers: Record<string, string>, body?: BodyInit) =>
+      new Request('http://local/post-media/poster-backfill', { method: 'POST', headers, body })
+    const prodDeps = (o: typeof open) => {
+      const f = fakeDeps({ ok: true, data: [row(ID1)] }, { allowed: false })
+      ;(f.deps as { productionPosterBackfill?: unknown }).productionPosterBackfill = o
+      return f
+    }
+    const confirmed = { 'x-poster-backfill-confirm': `BACKFILL POSTERS ON ${PROD}`, 'x-production-poster-key': PKEY }
+
+    it('opens only on member Production, with a key of 32 characters or more that equals no other key', () => {
+      expect(open?.ref).toBe(PROD)
+      expect(productionPosterPhrase(PROD)).toBe('BACKFILL POSTERS ON brfdqkondnnzsguailcc')
+      expect(productionPosterBackfillFor('staging', 'kpudeppgokpjhvaqrprn', PKEY, [], eq)).toBeNull()
+      expect(productionPosterBackfillFor('local', PROD, PKEY, [], eq)).toBeNull()
+      expect(productionPosterBackfillFor(null, PROD, PKEY, [], eq)).toBeNull()
+      expect(productionPosterBackfillFor('member-production', PROD, '', [], eq)).toBeNull()
+      expect(productionPosterBackfillFor('member-production', PROD, 'short', [], eq)).toBeNull()
+      // The sample media key or the drain key reused as the poster key: closed (it must be its own credential).
+      expect(productionPosterBackfillFor('member-production', PROD, KEY, [KEY], eq)).toBeNull()
+      expect(productionPosterBackfillFor('member-production', 'not a ref', PKEY, [], eq)).toBeNull()
+    })
+
+    it('without the founder\'s temporary key (the normal state) it refuses everything, as before, touching nothing', async () => {
+      const { deps, calls, uploads } = prodDeps(null)
+      for (const h of [confirmed, { ...confirmed, 'x-sample-media-key': KEY }, {}]) {
+        expect((await handle(prodReq({ ...h, 'x-poster-step': 'list', 'x-poster-limit': '5' }), 'poster-backfill', deps)).status).toBe(404)
+      }
+      expect(calls).toEqual([])
+      expect(uploads).toEqual([])
+    })
+
+    it('a Staging-style call (the sample media key only) is refused even while the run is open', async () => {
+      const { deps, calls } = prodDeps(open)
+      expect((await handle(req({ 'x-poster-step': 'list', 'x-poster-limit': '5' }), 'poster-backfill', deps)).status).toBe(404)
+      expect((await handle(prodReq({ 'x-sample-media-key': KEY, 'x-poster-backfill-confirm': confirmed['x-poster-backfill-confirm'], 'x-poster-step': 'list', 'x-poster-limit': '5' }), 'poster-backfill', deps)).status).toBe(404)
+      // The poster key in the sample header does nothing either.
+      expect((await handle(prodReq({ 'x-sample-media-key': PKEY, 'x-poster-backfill-confirm': confirmed['x-poster-backfill-confirm'], 'x-poster-step': 'list', 'x-poster-limit': '5' }), 'poster-backfill', deps)).status).toBe(404)
+      expect(calls).toEqual([])
+    })
+
+    it('a missing or wrong confirmation, or a wrong key, is refused before anything is read', async () => {
+      const { deps, calls, uploads } = prodDeps(open)
+      const tries: Array<Record<string, string>> = [
+        { 'x-production-poster-key': PKEY },
+        { ...confirmed, 'x-poster-backfill-confirm': 'BACKFILL POSTERS ON kpudeppgokpjhvaqrprn' },
+        { ...confirmed, 'x-poster-backfill-confirm': 'backfill posters on brfdqkondnnzsguailcc' },
+        { ...confirmed, 'x-production-poster-key': 'wrong' },
+        { ...confirmed, 'x-production-poster-key': KEY },
+      ]
+      for (const h of tries) {
+        expect((await handle(prodReq({ ...h, 'x-poster-step': 'list', 'x-poster-limit': '5' }), 'poster-backfill', deps)).status).toBe(404)
+        expect((await handle(prodReq({ ...h, 'x-poster-step': 'store', 'x-upload-id': ID1 }, jpeg as unknown as BodyInit), 'poster-backfill', deps)).status).toBe(404)
+      }
+      expect(calls).toEqual([])
+      expect(uploads).toEqual([])
+    })
+
+    it('with all three (open, the phrase, the key) it runs the same list and store steps, which never replace a poster', async () => {
+      const { deps, calls, uploads, signed } = prodDeps(open)
+      const listed = await handle(prodReq({ ...confirmed, 'x-poster-step': 'list', 'x-poster-limit': '5' }), 'poster-backfill', deps)
+      expect(listed.status).toBe(200)
+      expect(signed).toEqual([{ paths: [`${U}/${ID1}.mp4`], seconds: POSTER_BACKFILL_LINK_SECONDS, bucket: 'post-videos' }])
+      const stored = await handle(prodReq({ ...confirmed, 'x-poster-step': 'store', 'x-upload-id': ID1 }, jpeg as unknown as BodyInit), 'poster-backfill', deps)
+      expect(stored.status).toBe(200)
+      expect(uploads.map((u) => u.path)).toEqual([`${U}/${ID1}-poster.jpg`])
+      expect(calls.map((c) => c.fn)).toEqual(['svc_videos_without_poster', 'svc_videos_without_poster', 'svc_video_poster_stored'])
+      // No other route opens with the poster key: a member route still needs a member.
+      expect((await handle(prodReq({ ...confirmed }), 'sample', deps)).status).toBe(401)
+    })
   })
 })

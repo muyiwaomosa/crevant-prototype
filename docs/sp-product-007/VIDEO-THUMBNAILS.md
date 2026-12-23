@@ -139,7 +139,7 @@ creators coming back. This is it.
    - It refuses with 404 unless the function runs on the Staging project or local Supabase (`posterBackfillAllowedFor`).
      On the member Production project it refuses whatever key is presented. A unit test checks this against the real
      project references.
-   - Then it needs the existing sample media key (`SAMPLE_MEDIA_KEY`, already set on Staging). It's not a new secret.
+   - Then it needs the sample media key (`SAMPLE_MEDIA_KEY`). Correction (Dec 23): that key was revoked after Gate 3 (Dec 8), so it was NOT set on Staging; the founder set a temporary key for run 51444598565 and revoked it afterwards.
    - `list` returns at most ten videos with a 10 minute signed link each.
    - `store` takes one JPEG for one listed upload. It asks the database again, runs the photo checks (full decode under
      limits, fresh encode at most 800 px and 200 KB), writes the poster path the database chose, then calls the existing
@@ -176,7 +176,7 @@ creators coming back. This is it.
 2. Run **Sample creator media upload on staging** from `staging` with batch `posters-count`, then `posters-run-10`, and
    repeat `posters-run-10` until `without` reads 0 (or only videos ffmpeg can't read remain; the log names them).
 
-### Production proposal (not authorized; for approval)
+### Production proposal (superseded: see PRODUCTION-POSTER-BACKFILL.md, founder-authorised run, prepared Dec 23)
 
 Same route and workflow shape, run against member Production only after the migration is approved and released there,
 post-media is approved there, and a Production version of the workflow is reviewed. Costs:
