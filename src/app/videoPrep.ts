@@ -217,22 +217,47 @@ export async function convertVideo(file: Blob, check: VideoCheck, onProgress: (f
 export async function posterFrom(file: Blob, at?: number): Promise<Blob | null> {
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null
   const url = URL.createObjectURL(file)
+  try {
+    return await captureFrame(url, { at, remote: false })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/**
+ * SP-PRODUCT-007 (poster backfill): one frame of the member's own published video from its signed link, as a JPEG of
+ * at most 1280 px, or null. Only the metadata and the bytes around the frame are fetched (preload="metadata" and one
+ * seek, never the whole file), it never plays, and a link the browser can't read into a canvas gives null.
+ */
+export async function posterFromLink(src: string, at?: number): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null
+  return captureFrame(src, { at, remote: true })
+}
+
+async function captureFrame(src: string, { at, remote }: { at?: number; remote: boolean }): Promise<Blob | null> {
   const video = document.createElement('video')
   video.muted = true
   video.playsInline = true
-  video.preload = 'auto'
-  video.src = url
+  // A signed link: anonymous CORS so the frame can be read back, and only the metadata until the one seek.
+  if (remote) video.crossOrigin = 'anonymous'
+  video.preload = remote ? 'metadata' : 'auto'
+  video.src = src
   try {
     await new Promise<void>((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('timeout')), 15_000)
-      video.onloadeddata = () => (clearTimeout(t), clearTimeout(kick), resolve())
+      const ready = () => (clearTimeout(t), clearTimeout(kick), resolve())
+      if (remote) video.onloadedmetadata = ready
+      else video.onloadeddata = ready
       video.onerror = () => (clearTimeout(t), clearTimeout(kick), reject(new Error('error')))
       // Some browsers (iPhone Safari) load no frame for a video that never plays, so the poster used
-      // to be skipped there. A muted, inline, offscreen play (always allowed) makes it load one.
-      const kick = setTimeout(() => {
-        const p = video.play()
-        if (p) p.then(() => video.pause(), () => undefined)
-      }, 1_500)
+      // to be skipped there. A muted, inline, offscreen play (always allowed) makes it load one. A signed
+      // link never plays: its frame comes from the seek below.
+      const kick = remote
+        ? undefined
+        : setTimeout(() => {
+            const p = video.play()
+            if (p) p.then(() => video.pause(), () => undefined)
+          }, 1_500)
       video.load()
     })
     video.pause()
@@ -265,7 +290,6 @@ export async function posterFrom(file: Blob, at?: number): Promise<Blob | null> 
   } finally {
     video.removeAttribute('src')
     video.load()
-    URL.revokeObjectURL(url)
   }
 }
 

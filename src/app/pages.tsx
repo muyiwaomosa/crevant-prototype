@@ -60,6 +60,7 @@ import { CliqueStrip, latestPostTime } from './ux13Layout'
 import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
+import { usePosterBackfill } from './posterBackfill'
 
 function Loading({ label }: { label: string }) {
   return (
@@ -974,6 +975,9 @@ function MemberProfile({ username }: { username: string }) {
   const member = useLoad(() => api.member(username), [api, username], { cacheKey: navigation ? `profile:${username}` : undefined })
   const m = member.data
   const kept = (part: string) => (navigation && m ? `profile:${m.id}:${part}` : undefined)
+  // SP-PRODUCT-007 (20270130600000): your own profile adds the posters your videos are missing (at most three per
+  // visit, from your own browser); a visitor's never does.
+  usePosterBackfill(m?.isMe === true)
   // SP-PRODUCT-005 (profile_reactions): Posts lists originals only and Reactions lists reactions only, so no post is in
   // both. Null from the server (a database without them) keeps today's single Posts list and no Reactions tab.
   const kinds = useFeatures().profileReactions === true

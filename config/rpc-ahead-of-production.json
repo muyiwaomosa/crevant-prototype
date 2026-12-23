@@ -65,6 +65,10 @@
       "migration": "20270129600000_sp005_founder_intelligence.sql",
       "note": "SP-PRODUCT-005H, founder only, behind founder_intelligence (off). Read only by the founder dashboard in Control Center. founderIntelligence returns null when missing and the panel renders nothing (member Production); 'off' on not_available, and the panel then says how to turn it on. Tests: src/app/api.sp005founderIntelligence.test.ts; src/app/founderIntelligence.test.tsx."
     },
+    "app_my_videos_without_poster": {
+      "migration": "20270130600000_sp007_video_poster_backfill.sql",
+      "note": "SP-PRODUCT-007 Porcelain video thumbnails, poster backfill, held migration. Read only on the owner's own profile, at most three per visit. myVideosWithoutPoster returns [] when missing, so the profile adds no posters and nothing else changes (member Production). Tests: src/app/api.posterBackfill.test.ts; src/app/posterBackfill.test.tsx."
+    },
     "app_founder_glance": {
       "migration": "20270130300000_sp005_dashboard_glance.sql",
       "note": "SP-PRODUCT-005H dashboard glance, founder only, behind founder_intelligence (off), held migration. Read only by the founder dashboard in Control Center, above the founder intelligence report. founderGlance returns null when missing and the glance and overview sections render nothing (member Production), the rest of the dashboard unchanged; 'off' on not_available. Tests: src/app/api.sp005founderGlance.test.ts; src/app/founderGlance.test.tsx."

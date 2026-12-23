@@ -10774,6 +10774,19 @@ describe('video posts (20261213000000)', () => {
     expect(f.video.calls.length).toBe(before)
   })
 
+  it('SP-PRODUCT-007: only your own profile asks for the posters your videos are missing, once, after it settles; a visitor\'s never does', async () => {
+    const f = fakeApi()
+    const list = vi.fn(async () => [] as Array<{ postId: string; uploadId: string }>)
+    f.api.myVideosWithoutPoster = list
+    renderApp('/app/u/creator_1', f.api)
+    expect(await screen.findByRole('heading', { name: 'Creator 1' })).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 4_500))
+    expect(list).not.toHaveBeenCalled()
+    cleanup()
+    renderApp('/app/profile', f.api)
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1), { timeout: 6_000 })
+  }, 15_000)
+
   it('a video without a poster shows its first frame, not a blank player; a failure that survives a fresh link says so, and Try again recovers', async () => {
     const f = fakeApi('me', { video: true })
     const links = f.api.videoLinks.bind(f.api)
@@ -10790,6 +10803,12 @@ describe('video posts (20261213000000)', () => {
     expect(player.getAttribute('preload')).toBe('metadata')
     expect(player.hasAttribute('poster')).toBe(false)
     expect(player.hasAttribute('autoplay')).toBe(false)
+    // SP-PRODUCT-007: the branded placeholder, not a dark box, until the first frame is drawn; then the frame alone.
+    expect(screen.getByTestId('post-video-placeholder').className).toContain('from-brand-700')
+    expect(player.className).toContain('bg-transparent')
+    fireEvent.loadedData(player)
+    expect(screen.queryByTestId('post-video-placeholder')).toBeNull()
+    expect(player.className).toContain('bg-surface-media')
     // The first error asks once for a fresh link; a second one is a real failure, shown with a way forward.
     const before = f.video.calls.filter((c) => c.startsWith('links:')).length
     fireEvent.error(player)

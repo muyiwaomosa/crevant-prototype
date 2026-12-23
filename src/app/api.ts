@@ -2122,6 +2122,11 @@ export interface AppApi {
   /** Publishes a post with a checked video (caption optional). requestId as for createPost. */
   createVideoPost(body: string, requestId: string, uploadId: string): Promise<string>
   videoLinks(postIds: string[]): Promise<Record<string, VideoLinks>>
+  /**
+   * SP-PRODUCT-007 (20270130600000): at most three of the signed-in member's own live video posts without a poster,
+   * newest first, for their own profile to add the posters. Empty where the migration isn't applied or playback is off.
+   */
+  myVideosWithoutPoster?(): Promise<Array<{ postId: string; uploadId: string }>>
   /** A link to the member's own device-test upload. */
   videoTestLink(uploadId: string): Promise<VideoLinks>
   /** Moderators: the reported video, while the report keeps it. */
@@ -5367,6 +5372,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (error) throw await videoFunctionError(error)
     },
     createVideoPost: (body, requestId, uploadId) => rpc<string>('app_create_post', { p_body: body, p_request_id: requestId, p_media: uploadId, p_media_description: null }),
+    async myVideosWithoutPoster() {
+      const { data, error } = await client.rpc('app_my_videos_without_poster', { p_limit: 3 })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_videos_without_poster')) return []
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<{ post_id?: unknown; upload_id?: unknown }>)
+        .filter((r) => typeof r.post_id === 'string' && typeof r.upload_id === 'string')
+        .map((r) => ({ postId: r.post_id as string, uploadId: r.upload_id as string }))
+        .slice(0, 3)
+    },
     async videoLinks(postIds) {
       const ids = [...new Set(postIds)].slice(0, 100)
       if (ids.length === 0) return {}

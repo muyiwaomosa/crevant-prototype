@@ -127,6 +127,28 @@ test('the database is asked as the caller before every privileged step; no id or
   }
 })
 
+test('SP-PRODUCT-007 poster backfill (20270130600000) needs no change here: the database decides which uploads take a poster', () => {
+  const all = code(read(`${dir}/handler.ts`))
+  const video = all.slice(all.indexOf('async function handleVideo('))
+  const block = (route) => { const b = video.slice(video.indexOf(route)); return b.slice(0, b.indexOf('\n  if (action ===', 10)) }
+  // video-poster: no status of its own; app_video_upload_paths answers (open uploads, and since 20270130600000 the
+  // owner's posterless published video on a live post), the image goes through the photo checks, then only to the
+  // path the database chose, and the service step records it once (it refuses a second poster).
+  const poster = block("action === 'video-poster'")
+  assert.ok(!/own\.status/.test(poster), 'video-poster leaves the status to the database')
+  assert.match(poster, /makeVariants\(bytes\)/)
+  assert.match(poster, /deps\.upload\(own\.poster_path, v\.feed, 'post-videos', 'image\/jpeg', true\)/)
+  assert.match(poster, /deps\.serviceRpc\('svc_video_poster_stored', \{ p_upload: id, p_bytes: v\.feed\.length \}\)/)
+  // The other two callers of app_video_upload_paths stay closed to a published video: video-test-link needs a stored
+  // device test, and video-verify's only write is svc_video_upload_stored, which accepts a pending upload alone.
+  assert.match(block("action === 'video-test-link'"), /own\.purpose !== 'device_test' \|\| own\.status !== 'stored'/)
+  const sql = read('supabase/migrations/20261213000000_video_posts.sql')
+  const stored = sql.slice(sql.indexOf('create function public.svc_video_upload_stored('))
+  assert.match(stored.slice(0, stored.indexOf('$$;')), /u\.status <> 'pending' then\s+raise exception 'not_found'/)
+  const failed = sql.slice(sql.indexOf('create or replace function public.svc_photo_upload_failed('))
+  assert.match(failed.slice(0, failed.indexOf('$$;')), /where id = p_upload and status = 'pending'/)
+})
+
 test('the drain deletes profile covers from their own bucket and never treats an unknown bucket as post-photos (20261231500000)', () => {
   const index = code(read(`${dir}/index.ts`))
   assert.ok(index.includes("'/object/profile-covers'"), 'covers are removed from their own bucket, spelled out')
