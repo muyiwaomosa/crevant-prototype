@@ -499,7 +499,7 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
     //    on Home and taps Create: the camera is asked for once, inside that tap, and opens full screen in Photo with
     //    Photo, Video, Text and Library on screen and the header and navigation hidden (WCAG 2.2 AA). At 390 every tap is
     //    counted: Create, Take photo, Publish, exactly three, and the photo is stored as a published photo post. At 320
-    //    and 360 Sam switches to Video inside the camera: the time shows against the existing 5:00 limit, Stop goes
+    //    and 360 Sam switches to Video inside the camera: the time shows against the server's limit (5:00, or 15:00 with extended video), Stop goes
     //    straight to the preview with Retake and Publish on screen (also with the caption focused; WCAG 2.2 AA); at 320
     //    Retake and Close; at 360 the recording is published through the real upload path. Then the fallbacks: a refused
     //    camera and a device with no camera land on Create's choices with the help, Choose from library and Write a text
@@ -601,11 +601,13 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
             await page.getByTestId('capture-mode-video').click()
             await until(async () => (await layer.getAttribute('data-kind')) === 'video' && (await layer.getAttribute('data-phase')) === 'live', 30000)
             const record = page.getByRole('button', { name: 'Start recording' })
-            check(`7. ${label}: Video inside the camera: Record on screen, the existing limit shown`, (await inView(page, record)) && /5:00/.test(await page.getByTestId('capture-timer').innerText()))
+            // The original's limit follows the server: 5:00, or 15:00 once SP-PRODUCT-007 extended video (20270130800000) is in.
+            const limit = sql(`select case when exists (select 1 from pg_attribute where attrelid = to_regclass('ops.media_settings') and attname = 'video_member_cap_bytes' and not attisdropped) then '15:00' else '5:00' end`)
+            check(`7. ${label}: Video inside the camera: Record on screen, the server's limit shown`, (await inView(page, record)) && (await page.getByTestId('capture-timer').innerText()).trim() === `Up to ${limit}`, limit)
             await record.click()
             await sleep(2300)
             const timer = (await page.getByTestId('capture-timer').innerText()).trim()
-            check(`7. ${label}: the time shows against the existing 5 minute limit, with Stop on screen`, /^0:0[1-3] \/ 5:00$/.test(timer) && (await inView(page, page.getByRole('button', { name: 'Stop recording' }))), timer)
+            check(`7. ${label}: the time shows against the server's limit, with Stop on screen`, new RegExp(`^0:0[1-3] / ${limit}$`).test(timer) && (await inView(page, page.getByRole('button', { name: 'Stop recording' }))), timer)
             await page.getByRole('button', { name: 'Stop recording' }).click()
             await review.waitFor({ timeout: 30000 })
             check(`7. ${label}: Stop goes straight to the preview (no Use step), still full screen, with the recording playable`,

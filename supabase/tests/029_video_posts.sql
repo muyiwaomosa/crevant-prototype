@@ -19,7 +19,7 @@ declare
   post_src text := (select prosrc from pg_proc where oid = 'public.app_create_post(text, uuid, uuid, text)'::regprocedure);
   links_src text := (select prosrc from pg_proc where oid = 'public.app_post_videos(uuid[])'::regprocedure);
   stored_src text := (select prosrc from pg_proc where oid = 'public.svc_video_upload_stored(uuid, integer, integer, integer, integer, text)'::regprocedure);
-  ext_video boolean := exists (select 1 from pg_attribute where attrelid = 'ops.media_settings'::regclass and attname = 'video_member_cap_bytes' and not attisdropped);
+  ext_video boolean := exists (select 1 from pg_attribute where attrelid = to_regclass('ops.media_settings') and attname = 'video_member_cap_bytes' and not attisdropped);
 begin
   -- The device tests are private and append-only.
   if not (select relrowsecurity from pg_class where oid = 'ops.video_device_tests'::regclass)

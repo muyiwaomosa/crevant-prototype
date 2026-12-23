@@ -9,7 +9,7 @@
 -- Catalog reads only. Skipped until 20270130800000 is applied.
 
 \set ON_ERROR_STOP on
-select exists (select 1 from pg_attribute where attrelid = 'ops.media_settings'::regclass and attname = 'video_member_cap_bytes' and not attisdropped) as evx_applied \gset
+select exists (select 1 from pg_attribute where attrelid = to_regclass('ops.media_settings') and attname = 'video_member_cap_bytes' and not attisdropped) as evx_applied \gset
 \if :evx_applied
 
 do $$
