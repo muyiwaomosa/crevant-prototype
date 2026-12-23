@@ -131,7 +131,7 @@ begin
                           'acceptance_creator', true, true, true, pw);
   -- The creator has finished first run (the fresh accounts have not).
   insert into social.profile_details (user_id, onboarded_at) values (e, pg_catalog.now()) on conflict (user_id) do update set onboarded_at = excluded.onboarded_at;
-  p := (pg_temp.sa_get(e, $q$select public.app_create_post('A post by the staging acceptance creator (test data, removed after each run).', gen_random_uuid())$q$) #>> '{}')::uuid;
+  p := pg_temp.sa_post(e, 'A post by the staging acceptance creator (test data, removed after each run).');
   for k in 1 .. 4 loop
     f := pg_temp.sa_account(pg_temp.sa_id(s, 'follower-' || k), 'acceptance-follower-' || k || '@staging-acceptance.invalid',
                             'Acceptance Follower ' || k, 'acceptance_follower_' || k, false, true, true, null);

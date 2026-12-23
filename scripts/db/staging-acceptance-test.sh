@@ -68,6 +68,11 @@ update ops.feature_switches set enabled = true where feature in ('sharing', 'pro
 update sim.reward_settings set paused = false where id;
 SQL
 for f in supabase/migrations/*.sql; do q "insert into supabase_migrations.schema_migrations values ('$(basename "$f" | cut -d_ -f1)') on conflict do nothing" >/dev/null; done
+# SP-PRODUCT-007: visual first on (with takes and the profile tabs it reads), as Staging has them since Dec 23, for
+# the runs that need it; off again before the rollbacks below (which refuse while their switches are on).
+VF_SWITCHES="'visual_first', 'reactions', 'profile_reactions', 'profile_reposts'"
+vf_switches() { q "update ops.feature_switches set enabled = $1, updated_at = now() where feature in ($VF_SWITCHES)" >/dev/null; }
+vf_switches true
 node scripts/taxonomy/load.mjs --sql --reason "staging acceptance test" 2>/dev/null >"$WORK/taxonomy.sql" || fail "the taxonomy seeds did not load"
 "${P[@]}" -f "$WORK/taxonomy.sql" >/dev/null
 q "select taxonomy.activate_version((select max(id) from taxonomy.versions), 'test', 'staging acceptance test')" >/dev/null
@@ -105,6 +110,7 @@ grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPT
 grep -q "SAMPLE ECONOMICS ACCEPTANCE: PASS" <<<"$out" || fail "the sample economics acceptance did not run inside sp-act-001"
 grep -q "| \`scripts/db/staging-acceptance/sp-act-001.sql\` | PASS |" "$WORK/summary.md" || fail "the run summary has no PASS row"
 grep -q "^PASS  scripts/db/staging-acceptance/referral-auto-confirm.sql .*REFERRAL AUTO-CONFIRM ACCEPTANCE: PASS" <<<"$out" || fail "no PASS summary line for the referral auto-confirm acceptance"
+grep -q "^PASS  scripts/db/staging-acceptance/sp007-visual-first.sql .*VISUAL FIRST ACCEPTANCE: PASS" <<<"$out" || fail "no PASS summary line for the visual first acceptance"
 [ "$(state)" = "$before" ] || { diff <(echo "$before") <(state) >&2 || true; fail "the runner left something behind (legacy rules)"; }
 echo "PASS: the runner passes on a staging-shaped database (legacy rules); every table and control unchanged"
 
@@ -132,6 +138,7 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # The later earning rules compatibility (20270127600000), Package E bell correction (20270127500000), Package F (20270127400000), Package E (20270127300000), Package D (20270127200000), Package C (20270127100000), Package B (20270127000000), Package A (20270126900000), PTS-2 video attention (20270126800000) and IR-1 registration name guard (20270126700000) first, then the SP-UX-002 v1.3 Home recommendations (20270126600000), Champions (20270126500000), feedback recognition (20270126400000), topics and interests (20270126300000), Home measurement (20270126100000) and groundwork (20270126000000), sample media (20270125000000) and referral auto confirmation (20270124300000) are rolled back first (their
 # rollbacks, as on staging), and applied again below. SP-PRODUCT-005's interface foundations (20270129000000), SP-PRODUCT-004A's mention recipient acceptance (20270128900000), mention cleanup (20270128800000), SP-PRODUCT-004's My Clique limit (20270128700000), video autoplay switch (20270128600000), live camera switch (20270128500000), take report evidence (20270128400000), sequenced takes (20270128300000), creator styling (20270128200000), take switches (20270128100000), design_v2 switch (20270128000000), recorded mentions (20270127900000), interface
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
+vf_switches false
 # SP-PRODUCT-007's video poster backfill (20270130600000) goes before everything else, when it is recorded, then
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270130600000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE STAGING SP007 VIDEO POSTER BACKFILL' \
@@ -581,6 +588,7 @@ SQL
 [ "$(q "select count(*) from taxonomy.nodes n where n.version_id = taxonomy.active_version() and taxonomy.selectable_subject(n.version_id, n.id)
         and not exists (select 1 from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null and m.topic = n.id)")" = 0 ] \
   || fail "the setup did not give every subject a sample creator"
+vf_switches true
 before=$(state)
 out=$(run) || { echo "$out" | grep -E "FAIL|ERROR" | head -20 >&2; fail "the runner failed when every subject already has a sample creator"; }
 grep -q "^PASS  scripts/db/staging-acceptance/sp-act-001.sql .*SP-ACT-001 ACCEPTANCE: PASS" <<<"$out" || fail "no PASS line when every subject already has a sample creator"

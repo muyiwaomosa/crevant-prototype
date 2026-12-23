@@ -314,7 +314,7 @@ begin
   if sp is null then
     raise exception 'no sample post from row 17';
   end if;
-  gp := (pg_temp.sa_get(g, 'select public.app_create_post(''A genuine creator post for the staging acceptance (test data).'', gen_random_uuid())') #>> '{}')::uuid;
+  gp := pg_temp.sa_post(g, 'A genuine creator post for the staging acceptance (test data).');
   f1 := pg_temp.sa_try(m, pg_catalog.format('select public.app_follow(%L, %L)', sid, 'discover'));
   f2 := pg_temp.sa_try(m, pg_catalog.format('select public.app_follow(%L, %L)', g, 'discover'));
   c1 := pg_temp.sa_try(m, pg_catalog.format('select public.app_clique_add(%L)', sid));
@@ -397,8 +397,8 @@ declare
   fo uuid;
   cj jsonb; dj jsonb; draw jsonb;
 begin
-  cp := (pg_temp.sa_get(c, 'select public.app_create_post(''Creator five: a post for the staging acceptance (test data).'', gen_random_uuid())') #>> '{}')::uuid;
-  dp := (pg_temp.sa_get(d, 'select public.app_create_post(''Creator four: a post for the staging acceptance (test data).'', gen_random_uuid())') #>> '{}')::uuid;
+  cp := pg_temp.sa_post(c, 'Creator five: a post for the staging acceptance (test data).');
+  dp := pg_temp.sa_post(d, 'Creator four: a post for the staging acceptance (test data).');
   for fo in select pg_temp.sa_p(k) from unnest(array['m', 'r', 'a', 'g', 'h']) k loop
     perform pg_temp.sa_get(fo, pg_catalog.format('select public.app_follow(%L, %L)', c, 'search'));
     insert into social.post_views (viewer_id, post_id, viewed_at, basis) values (fo, cp, pg_catalog.now() - interval '1 minute', 'visible');
