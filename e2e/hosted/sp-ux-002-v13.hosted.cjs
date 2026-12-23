@@ -45,6 +45,8 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const os = require('node:os')
+const { execFileSync } = require('node:child_process')
 const crypto = require('node:crypto')
 
 const STAGING_HOST = 'splitpost-app-git-staging-crevant.vercel.app'
@@ -302,6 +304,14 @@ async function testPhoto(page) {
   })
   return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
+// SP-PRODUCT-007 (visual first): a two second H.264 test pattern made at run time with ffmpeg, for J7 when photos are not
+// open to members. Written to the system's temporary folder, never to the repository.
+function testVideo() {
+  const file = path.join(os.tmpdir(), `ux13-acceptance-${RUN}.mp4`)
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
+    '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-c:a', 'aac', '-movflags', '+faststart', file])
+  return file
+}
 const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
 // SP-PRODUCT-007 (poster backfill): how many times this document asked for the owner's posterless videos and uploaded a
 // poster, from the page's own resource timing (addresses only).
@@ -375,6 +385,8 @@ async function openComposer(page) {
 
 // ---------------------------------------------------------------------------
 // Ready: what the app itself reads, once signed in. Every v1.3 switch on, tx-0.3 active.
+// The switches the app read at the last ready() (visual_first is read from here; it is not a v1.3 switch).
+let appSwitches = {}
 async function ready(page) {
   // A fresh load, so the reads seen are this page's own (a read left from the page before has no body to read).
   await page.goto('about:blank')
@@ -385,6 +397,7 @@ async function ready(page) {
     .then(body).catch(() => null)
   await page.goto(appUrl('/app/discover'))
   const f = await features
+  if (f) appSwitches = f
   const off = f ? V13_SWITCHES.filter((k) => f[k] !== true) : V13_SWITCHES
   const c = await catalog
   const interests = c && Array.isArray(c.interests) ? c.interests : []
@@ -959,9 +972,36 @@ async function established(browser, vp) {
         porcelainOk = porcelainOk && create
       }
       await composer.text.fill(text)
+      // SP-PRODUCT-007 (visual first, on as the app reads it): Create offers no text option, and the caption alone cannot
+      // be published: Publish waits and says why. Off: as before.
+      const visualFirst = appSwitches.visual_first === true
+      let vfOk = true
+      if (visualFirst) {
+        const hint = page.getByTestId('composer-needs-media')
+        const said = (await visible(hint, TIMEOUT)) && flat(await hint.innerText()) === 'Add a photo or video to post. The caption is optional.'
+        const waits = await composer.publish.isDisabled()
+        const noText = (await page.getByRole('button', { name: /^Text$/ }).count()) === 0 && (await page.getByTestId('quick-pick-text').count()) === 0
+        vfOk = said && waits && noText
+        notes.push(`visual first: no text option on Create ${noText}; the caption alone cannot be published (Publish waits ${waits}, says why ${said})`)
+      }
       let photo = 'not offered (photos are off on staging)'
       let photoAbove = null
+      let videoAbove = null
       const photosOn = composer.simple ? await composer.accepts('image', 5000) : await visible(page.getByRole('button', { name: 'Add photo' }), 5000)
+      if (!photosOn && visualFirst) {
+        // Photos not open to members: the post goes out as a video (made at run time) through the same media input.
+        const videosOn = composer.simple ? await composer.accepts('video', TIMEOUT) : await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT)
+        if (videosOn) {
+          await page.getByTestId('media-input').setInputFiles(testVideo())
+          const readyVideo = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          photo = `photos not open: a run-time test video, ready ${readyVideo}`
+          vfOk = vfOk && readyVideo && !(await composer.publish.isDisabled())
+          videoAbove = readyVideo
+        } else {
+          photo = 'neither photos nor videos open to members'
+          vfOk = false
+        }
+      }
       if (photosOn) {
         await page.getByTestId('media-input').setInputFiles(await testPhoto(page))
         const att = page.getByTestId('photo-attachment')
@@ -1029,15 +1069,26 @@ async function established(browser, vp) {
         const cap = await post.getByTestId('post-caption').boundingBox().catch(() => null)
         order = !!(ph && cap && ph.y + ph.height <= cap.y + 1)
       }
+      // The caption shows on the posted card, under its picture or video.
+      const captionEl = post.getByTestId('post-caption')
+      const caption = (await captionEl.count()) > 0 && flat(await captionEl.first().innerText()).includes(text)
+      if (videoAbove !== null) {
+        const v = await post.getByTestId('post-video').boundingBox().catch(() => null)
+        const cap = await captionEl.boundingBox().catch(() => null)
+        videoAbove = !!(v && cap && v.y + v.height <= cap.y + 1)
+      }
+      notes.push(`the caption shows on the posted card ${caption}${videoAbove === null ? '' : `; the video above it ${videoAbove}`}`)
       await step(page, vp, 'J7', 'published')
       notes.push(`published: tags ${tags.map(flat).join(', ')}; ${order === null ? 'no photo' : `photo above the caption ${order}`}; a view count number ${count}; at the top of Home ${onTop}`)
       // The photo post is deleted again (its files are queued for deletion); the rest goes with the account.
       await post.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
       await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
       await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
+      const media = photoAbove !== null || videoAbove !== null
       const ok = three && most && noMore && implied && tags.length === 3 && !count && (photoAbove === null || (photoAbove && order)) && porcelainOk && fallbackOk
+        && vfOk && (videoAbove === null || videoAbove) && (!media || caption)
       if (!ok) return false
-      if (photoAbove === null) return ['skip', 'the photo step needs photos on (the rest passed)']
+      if (!media) return ['skip', 'the photo step needs photos on (the rest passed)']
       // Home never shows the member's own posts (UX-43, founder decision); the prototype shows it at the top.
       if (!onTop) return ['review', 'the new post is not at the top of Home: the app never shows your own posts on Home (UX-43); the prototype does (journey 7). For the founder at visual acceptance']
       return true
