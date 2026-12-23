@@ -24,6 +24,11 @@ How the other paths work:
   and a member who refuses the permission. Create falls back to its choices screen and explains why. It shows the
   device steps when the permission was refused, Try again where trying again can help, Choose from library and
   Write a text post. The file picker never opens on its own.
+  When the camera couldn't be reached and the browser's answer is uncertain (founder decision, Dec 23), the message
+  reads "We couldn't access your camera. Check your camera permissions or choose another way to post." with the
+  device steps below it, and Try again, Choose from library and Write a text post. The permission logic is
+  unchanged. A device with no camera keeps its own message and leads with Choose from library and Write a text post
+  (no Try again). Camera access is asked for once per tap, never repeatedly, and any caption already typed is kept.
 - **Opening /app/new directly** (a link or a reload) shows Create's choices. No camera is requested without a tap.
 - **Closing the camera** returns to Create's choices.
 - **Rollback.** With `composer_v2`, `live_camera` or `design_v2` off, Create is exactly what it was before this

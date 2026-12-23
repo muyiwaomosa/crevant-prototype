@@ -42,6 +42,18 @@ export const CAMERA_PROBLEM_TEXT: Record<CameraProblem, string> = {
 }
 
 /**
+ * SP-PRODUCT-007 (founder decision, Dec 23): on Create, when the camera couldn't be reached and the browser's answer
+ * is uncertain (a refusal, or a vague error the browser pairs with "denied"), a simple, friendly message, with the
+ * device's steps below it and the member's own choices: Try again, Choose from library, Write a text post. The
+ * permission logic itself is unchanged; this is wording only. A device with no camera keeps its own message.
+ */
+export const CREATE_CAMERA_UNCERTAIN_TITLE = "We couldn't access your camera."
+export const CREATE_CAMERA_UNCERTAIN_TEXT = 'Check your camera permissions or choose another way to post.'
+const createProblemTitle = (problem: CameraProblem | null) =>
+  problem === 'mic_denied' ? 'Microphone access is off' : problem === 'denied' ? CREATE_CAMERA_UNCERTAIN_TITLE : "The camera isn't available"
+const createProblemText = (problem: CameraProblem) => (problem === 'denied' ? CREATE_CAMERA_UNCERTAIN_TEXT : CAMERA_PROBLEM_TEXT[problem])
+
+/**
  * The first recording format the browser offers that the publishing pipeline can read: H.264 in MP4 first (Safari's
  * own, and passed through when the sound is AAC), then VP9 or VP8 in WebM. A bare "video/mp4" comes only after those:
  * Chrome records it as VP9 in MP4 with a level of 0 in the file, which no video decoder accepts, so the video could be
@@ -855,11 +867,11 @@ function FullScreenPanel({ kind, opening, problem }: { kind: CameraKind; opening
       ) : (
         <>
           <h2 className="font-display text-lg font-bold">
-            {problem === 'mic_denied' ? 'Microphone access is off' : refused ? 'Camera access is off' : "The camera isn't available"}
+            {createProblemTitle(problem)}
           </h2>
           {problem && (
             <p role="alert" className="text-meta opacity-90" data-testid="capture-problem" data-problem={problem}>
-              {CAMERA_PROBLEM_TEXT[problem]}
+              {createProblemText(problem)}
             </p>
           )}
           {refused && (
@@ -933,10 +945,10 @@ export function CameraNotice({
     <section className="grid gap-2 rounded-2xl border border-hairline bg-ink-50 p-3" aria-labelledby="camera-notice-title" data-testid="camera-notice" data-problem={problem}>
       <h2 id="camera-notice-title" className="flex items-center gap-2 text-body font-bold text-ink-900">
         <CameraOff className="size-5 shrink-0" aria-hidden="true" />
-        {problem === 'mic_denied' ? 'Microphone access is off' : refused ? 'Camera access is off' : "The camera isn't available"}
+        {createProblemTitle(problem)}
       </h2>
       <p role="alert" className="text-meta text-ink-700" data-testid="camera-notice-text">
-        {CAMERA_PROBLEM_TEXT[problem]}
+        {createProblemText(problem)}
       </p>
       {refused && (
         <ol className="grid list-decimal gap-1 pl-5 text-meta text-ink-700" data-testid="capture-enable-steps" data-device={device}>
