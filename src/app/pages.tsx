@@ -36,7 +36,7 @@ import { useUx13Discover } from './discover13'
 import { cliqueSinceLabel, useCliqueAddedAt } from './cliqueSince'
 import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
-import { RepostMuteButton, SupportButton } from './relationships'
+import { RepostMuteButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize, usePostMeta } from './content'
 import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
 import { PermanenceSettingPanel } from './reactionPermanence'
@@ -1008,8 +1008,11 @@ function MemberProfile({ username }: { username: string }) {
   const grid = useFeatures().profileGrid === true
   // SP-PRODUCT-006A: with design_v2, the approved Signature profile (Option C); off, the profile exactly as before.
   const signature = useDesignV2On()
-  const shares = useLoad(async () => (m && (m.isMe || visitorReposts) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorReposts], {
-    cacheKey: kept(`shares:${visitorReposts}`),
+  // SP-PRODUCT-007 (Porcelain, 007E): visitors see Posts and Reactions only, whatever profile_reposts says; Reposts
+  // and Saved are the owner's alone. The classic profile (design_v2 off) keeps profile_reposts as before.
+  const visitorRepostsShown = visitorReposts && !signature
+  const shares = useLoad(async () => (m && (m.isMe || visitorRepostsShown) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorRepostsShown], {
+    cacheKey: kept(`shares:${visitorRepostsShown}`),
   })
   // /app/profile?tab=reposts (or the older ?tab=shared) opens the Reposts tab (where it exists).
   const [params, setParams] = useSearchParams()
@@ -1029,7 +1032,7 @@ function MemberProfile({ username }: { username: string }) {
     else next.delete('tab')
     setParams(next)
   }
-  const sharedTab = !!m && (m.isMe || visitorReposts) && Array.isArray(shares.data)
+  const sharedTab = !!m && (m.isMe || visitorRepostsShown) && Array.isArray(shares.data)
   // Saved (founder, Dec 11): the owner's saved posts as a tab beside Reposts, never on anyone else's profile.
   const savedTab = !!m && m.isMe
   // SP-PRODUCT-005 (profile_reactions): Reactions after Posts, on every profile, where the server lists them apart.
@@ -1089,6 +1092,12 @@ function MemberProfile({ username }: { username: string }) {
     setTab('posts')
     requestAnimationFrame(() => document.getElementById('posts')?.scrollIntoView?.({ block: 'start' }))
   }
+  const seeReactions = reactionsTab
+    ? () => {
+        setTab('reactions')
+        requestAnimationFrame(() => document.getElementById('reactions')?.scrollIntoView?.({ block: 'start' }))
+      }
+    : undefined
   return (
     <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'} className={clsx(signature && 'sig-profile')}>
       {signature ? (
@@ -1099,6 +1108,7 @@ function MemberProfile({ username }: { username: string }) {
           website={website.data}
           postCounts={kinds ? (postCounts.data ?? null) : undefined}
           onSeePosts={seePosts}
+          onSeeReactions={seeReactions}
         />
       ) : (
         <ProfileHeader
@@ -1145,16 +1155,18 @@ function MemberProfile({ username }: { username: string }) {
               )}
             </section>
           )}
-          <section
-            id="shared"
-            role="tabpanel"
-            aria-labelledby="profile-tab-shared"
-            hidden={tab !== 'shared'}
-            className="mt-3 scroll-mt-20"
-            data-testid="profile-shared"
-          >
-            {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorReposts} grid={grid} />}
-          </section>
+          {sharedTab && (
+            <section
+              id="shared"
+              role="tabpanel"
+              aria-labelledby="profile-tab-shared"
+              hidden={tab !== 'shared'}
+              className="mt-3 scroll-mt-20"
+              data-testid="profile-shared"
+            >
+              {tab === 'shared' && <SharedList memberId={m.id} first={shares.data ?? []} owner={m.isMe ? null : m.displayName} visible={visitorRepostsShown} grid={grid} />}
+            </section>
+          )}
           {savedTab && (
             <section
               id="saved"
@@ -1231,12 +1243,14 @@ function ProfileTabs({
           }}
           className={
             signature
-              ? 'sig-tab relative -mb-px inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 border-b-[3px] px-1 font-display text-meta font-bold transition-colors duration-150 ease-out min-[400px]:text-body'
+              ? // Porcelain (007E): equal tabs, each icon over its label, so all four fit at 320px with no scrolling.
+                'sig-tab relative -mb-px inline-flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-b-[3px] px-0.5 pb-1.5 pt-2 text-caption font-semibold leading-tight transition-colors duration-150 ease-out motion-reduce:transition-none min-[400px]:text-meta'
               : clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')
           }
+          data-testid={signature ? `profile-tab-${id}` : undefined}
         >
-          {signature && <span className={ids.length > 2 ? 'max-[399.98px]:hidden' : 'max-[359.98px]:hidden'}>{SIGNATURE_TAB_ICONS[id]}</span>}
-          {label}
+          {signature && SIGNATURE_TAB_ICONS[id]}
+          <span className={clsx(signature && 'max-w-full truncate')}>{label}</span>
         </button>
       ))}
     </div>
@@ -1754,8 +1768,7 @@ function MoreMenu({ member, onChange }: { member: Member; onChange: () => Promis
       </button>
       {open && (
         <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col items-stretch gap-1 rounded-2xl bg-surface-elevated p-2 text-left shadow-lg ring-1 ring-border" data-testid="profile-more">
-          {/* Support Intent (non-binding) moved here from the action row, which holds Follow, Join Clique and Share only (directive D). */}
-          <SupportButton creator={member} size="sm" />
+          {/* SP-PRODUCT-007 (founder, Dec 23): no paid Support option (Support Intent, membership interest) anywhere. */}
           {/* SP-PRODUCT-003 v3.1 Package A: Mute reposts, while repost_mutes is on. */}
           <RepostMuteButton member={member} />
           <ReportButton target="profile" targetId={member.id} name={member.displayName} />
@@ -2002,11 +2015,11 @@ function SignatureSavedPage({ saved }: { saved: ReturnType<typeof useLoad<Post[]
       <header data-sig-band="" className={clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-3 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-0.5' : 'pt-2')} data-testid="saved-band">
         <div className={clsx('flex items-center gap-1', !lead && 'min-h-14')}>
           <HeaderLead slot={lead} replacesBrand>
-            {navigation && <BackButton parent="/app/settings" className="sig-band-icon -ml-1 size-11! bg-transparent! text-white!" />}
+            {navigation && <BackButton parent="/app/settings" className="sig-band-icon -ml-1 size-11! bg-transparent! text-[var(--sig-on-band)]!" />}
             <h1 className={lead ? clsx(HEADER_TITLE_CLASS, !navigation && 'pl-1') : clsx('m-0 min-w-0 flex-1 truncate font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em]', !navigation && 'pl-2')}>Saved</h1>
           </HeaderLead>
         </div>
-        <p className={clsx('text-body leading-snug text-white/90', lead ? 'px-1' : 'mt-0.5 px-2')} data-testid="saved-note">
+        <p className={clsx('text-body leading-snug text-[var(--sig-on-band)] opacity-90', lead ? 'px-1' : 'mt-0.5 px-2')} data-testid="saved-note">
           Posts you saved. Only you can see this list.
         </p>
       </header>

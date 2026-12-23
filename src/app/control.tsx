@@ -650,7 +650,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   membership_interest: {
     title: 'Membership interest',
-    body: 'The Support dialog offers $5, $10, $15, $25 or a custom amount a month, with a confirmation step. Non-binding interest only: nothing is charged and no payment is taken. Counts appear under Membership interest.',
+    body: 'No effect on members any more: the paid Support dialog was removed from the member app (SP-PRODUCT-007, Dec 23), so this switch changes nothing they see. Interest recorded earlier stays under Membership interest. Nothing is charged and no payment is taken.',
   },
   shadow_engine: {
     title: 'Pilot economy simulation',

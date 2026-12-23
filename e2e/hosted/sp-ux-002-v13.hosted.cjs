@@ -303,16 +303,18 @@ async function testPhoto(page) {
   return { name: `ux13-acceptance-${RUN}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }
 }
 const near = (a, b, tol = 6) => Math.abs(a - b) <= tol
-// SP-PRODUCT-006A (design_v2): the Signature Discover. The page renders once the switches are read, so this is settled
-// as soon as it shows. Its Explore Topics row is in the Filters panel.
+// SP-PRODUCT-006A (design_v2): the Signature Discover, now SP-PRODUCT-007 Porcelain. The page renders once the switches
+// are read, so this is settled as soon as it shows. Posts, Topics and Creators are always-visible tabs (?tab=).
 async function signatureDiscover(page) {
   await page.getByTestId('discover13').waitFor()
   return (await page.locator('[data-testid="discover13"][data-design="signature"]').count()) > 0
 }
-async function openDiscoverFilters(page) {
-  const filters = page.getByTestId('discover-filters')
-  if ((await filters.getAttribute('aria-expanded')) !== 'true') await filters.click()
-  await page.getByTestId('discover-filter-panel').waitFor()
+// SP-PRODUCT-007: the Topics tab (the topics grid, in place); choosing it replaces the history entry.
+async function openDiscoverTopics(page) {
+  const tab = page.getByTestId('discover-tab-topics')
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+  await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/)
+  await page.getByTestId('topics-grid').getByTestId('topic-tile').first().waitFor()
 }
 // A post on your own profile: a grid tile while profile_grid is on (SP-PRODUCT-004), else the card's permalink.
 async function profilePostLink(page) {
@@ -557,25 +559,25 @@ async function established(browser, vp) {
     await journey('J1', vp, page, async (notes) => {
       await page.goto(appUrl('/app/discover'))
       await page.getByTestId('discover13').waitFor()
-      // SP-PRODUCT-006A (Signature): the grid first; Explore Topics is in the Filters panel, which Back keeps open.
+      // SP-PRODUCT-007 (Porcelain): the grid first; Topics is an always-visible tab, which Back returns to.
       const signature = await signatureDiscover(page)
       if (signature) {
         await page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor().catch(() => {})
         await sleep(800)
         await screen(page, vp, 'discover')
-        await openDiscoverFilters(page)
-        await page.getByTestId('topic-tile').first().waitFor()
+        await openDiscoverTopics(page)
       } else {
         await page.getByTestId('topic-tile').first().waitFor()
         await page.getByTestId('popular-preview').first().waitFor().catch(() => {})
         await sleep(800)
         await screen(page, vp, 'discover')
       }
-      const row = page.getByRole('group', { name: 'Explore Topics' })
+      const row = signature ? page.getByTestId('topics-grid') : page.getByRole('group', { name: 'Explore Topics' })
       const tile = row.getByRole('link', { name: /^Sports\b/ })
       await tile.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
       await sleep(500)
       const y0 = await page.evaluate(() => window.scrollY)
+      // The topics grid does not scroll sideways (0 then 0); the classic Explore Topics row does.
       const x0 = await row.evaluate((el) => el.scrollLeft)
       await tile.click()
       await page.waitForURL(/\/app\/topics\/int\.sports$/)
@@ -587,18 +589,21 @@ async function established(browser, vp) {
       await backButton(page).click()
       await page.waitForURL(/\/app\/topics\/int\.sports$/)
       await backButton(page).click()
-      await page.waitForURL(/\/app\/discover$/)
+      // Porcelain: Back returns to Discover on the Topics tab (the tab is in the address).
+      await page.waitForURL(signature ? /\/app\/discover\?tab=topics$/ : /\/app\/discover$/)
       let y1 = -1
       let x1 = -1
+      const rowBack = () => (signature ? page.getByTestId('topics-grid') : page.getByRole('group', { name: 'Explore Topics' }))
       for (let i = 0; i < 12; i++) {
         y1 = await page.evaluate(() => window.scrollY)
-        x1 = await page.getByRole('group', { name: 'Explore Topics' }).evaluate((el) => el.scrollLeft).catch(() => -1)
+        x1 = await rowBack().evaluate((el) => el.scrollLeft).catch(() => -1)
         if (near(y1, y0) && near(x1, x0)) break
         await sleep(250)
       }
-      const panel = signature ? `; Filters open after Back ${(await page.getByTestId('discover-filters').getAttribute('aria-expanded')) === 'true'}` : ''
+      const topicsOn = signature ? (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true' : true
+      const panel = signature ? `; Topics tab chosen after Back ${topicsOn}` : ''
       notes.push(`Football (Soccer) lists Kofi's posts ${posts}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
-      return posts && near(y1, y0) && near(x1, x0)
+      return posts && near(y1, y0) && near(x1, x0) && topicsOn
     })
 
     // J2: search "foot", open Kofi, Back.
@@ -741,8 +746,9 @@ async function established(browser, vp) {
       // FA-02 and FA-03: Discover previews all one size; rows without a visible scrollbar; the page never wider than the screen.
       await page.goto(appUrl('/app/discover'))
       // SP-PRODUCT-006A (Signature): Discover is the approved masonry grid, whose tiles are not all one size by design, so
-      // FA-02 "previews all one size" does not apply: the grid has its posts instead. FA-03 is checked on the Explore
-      // Topics row in the Filters panel.
+      // FA-02 "previews all one size" does not apply: the grid has its posts instead. SP-PRODUCT-007 (Porcelain): Discover
+      // has no sideways rows any more (Topics and Creators are tabs), so FA-03 is checked on what is there: the tab list
+      // and the chip rows show no scrollbar, and the keyboard moves between the tabs (the arrow keys, replacing the entry).
       const signatureD = await signatureDiscover(page)
       let cards = []
       let sameSize
@@ -751,27 +757,41 @@ async function established(browser, vp) {
         await sleep(800)
         const tiles = await page.getByTestId('discover-grid').getByTestId('mosaic-tile').count()
         sameSize = tiles >= 1
-        await openDiscoverFilters(page)
-        await page.getByRole('group', { name: 'Explore Topics' }).waitFor()
-        notes.push(`Signature Discover: FA-02 (previews all one size) does not apply to the approved masonry grid; ${tiles} mosaic tiles in the grid`)
+        notes.push(`Porcelain Discover: FA-02 (previews all one size) does not apply to the approved masonry grid; ${tiles} mosaic tiles in the grid`)
       } else {
         await page.getByTestId('popular-preview').first().waitFor()
         await sleep(800)
         cards = await page.getByTestId('post-preview').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
         sameSize = cards.length > 0 && new Set(cards).size === 1
       }
-      const bars = await page.getByTestId('discover-row').evaluateAll((els) => els.map((e) => e.offsetHeight - e.clientHeight))
+      const rows = signatureD ? page.locator('[data-testid="discover-tabs"], [data-testid="discover-sheet"] [role="group"]') : page.getByTestId('discover-row')
+      const bars = await rows.evaluateAll((els) => els.map((e) => e.offsetHeight - e.clientHeight))
       const noBars = bars.length > 0 && bars.every((b) => b === 0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      // The keyboard still moves a row: focus it, press the right arrow.
-      const row = signatureD ? page.getByRole('group', { name: 'Explore Topics' }) : page.getByTestId('discover-row').nth(1)
-      await row.focus()
-      const before = await row.evaluate((e) => e.scrollLeft)
-      await page.keyboard.press('ArrowRight')
-      await sleep(400)
-      const moved = (await row.evaluate((e) => e.scrollLeft)) > before || (await row.evaluate((e) => e.scrollWidth <= e.clientWidth))
+      let moved
+      if (signatureD) {
+        // The keyboard moves between the tabs: focus Posts, press the right arrow; Topics is chosen, focused, in the address.
+        const entries = await page.evaluate(() => window.history.length)
+        await page.getByTestId('discover-tab-posts').focus()
+        await page.keyboard.press('ArrowRight')
+        await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/).catch(() => {})
+        await sleep(400)
+        const chosen = (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true'
+        const focused = await page.getByTestId('discover-tab-topics').evaluate((el) => el === document.activeElement)
+        const replaced = (await page.evaluate(() => window.history.length)) === entries
+        moved = chosen && focused && replaced
+        notes.push(`keyboard: Topics chosen ${chosen}, focused ${focused}, the entry replaced (no new history entry) ${replaced}`)
+      } else {
+        // The keyboard still moves a row: focus it, press the right arrow.
+        const row = page.getByTestId('discover-row').nth(1)
+        await row.focus()
+        const before = await row.evaluate((e) => e.scrollLeft)
+        await page.keyboard.press('ArrowRight')
+        await sleep(400)
+        moved = (await row.evaluate((e) => e.scrollLeft)) > before || (await row.evaluate((e) => e.scrollWidth <= e.clientWidth))
+      }
       await step(page, vp, 'FA', 'discover')
-      notes.push(`Discover previews ${signatureD ? 'not applicable (masonry grid)' : `${[...new Set(cards)].join(', ') || 'none'} (${cards.length})`}; scrollbar heights ${bars.join('/')}; page overflow ${overflow} px; keyboard moves a row ${moved}`)
+      notes.push(`Discover previews ${signatureD ? 'not applicable (masonry grid)' : `${[...new Set(cards)].join(', ') || 'none'} (${cards.length})`}; scrollbar heights ${bars.join('/')}; page overflow ${overflow} px; keyboard moves ${signatureD ? 'between the tabs' : 'a row'} ${moved}`)
       return headerOk && profileOk && sameSize && noBars && overflow <= 0 && moved
     })
 
@@ -980,9 +1000,10 @@ async function established(browser, vp) {
         if (url) await page.goto(appUrl(url))
         else if (label === 'Football (Soccer)') {
           await page.goto(appUrl('/app/discover'))
-          // SP-PRODUCT-006A (Signature): Explore Topics is in the Filters panel.
-          if (await signatureDiscover(page).catch(() => false)) await openDiscoverFilters(page).catch(() => {})
-          await page.getByRole('group', { name: 'Explore Topics' }).getByRole('link', { name: /^Sports\b/ }).click().catch(() => {})
+          // SP-PRODUCT-007 (Porcelain): topics are on the Topics tab.
+          const sig = await signatureDiscover(page).catch(() => false)
+          if (sig) await openDiscoverTopics(page).catch(() => {})
+          await (sig ? page.getByTestId('topics-grid') : page.getByRole('group', { name: 'Explore Topics' })).getByRole('link', { name: /^Sports\b/ }).click().catch(() => {})
           await page.getByRole('link', { name: /^Football \(Soccer\)/ }).first().click().catch(() => {})
         }
         await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
