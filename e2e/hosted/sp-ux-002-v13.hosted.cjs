@@ -126,7 +126,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
-  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): portrait Clique strip, no heading, newest post first, Add to Clique last (Dec 23 amendment); text posts in three sizes; tags above and loyalty below the actions; Home again returns to the top in place',
+  P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes; tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
   'ux13_feedback', 'ux13_home_suggestions', 'feedback_recognition', 'community_champions']
@@ -492,14 +492,18 @@ async function established(browser, vp) {
       const strip = page.getByTestId('clique-row')
       await strip.waitFor({ timeout: TIMEOUT })
       if ((await strip.getAttribute('data-design')) !== 'porcelain') return ['skip', 'design_v2 is off on Staging (the Clique strip is not the Porcelain one)']
-      // The strip: no heading; portrait cards (88 by 120 at default text size, within the 84-96 by 112-128 brief), each
-      // named in full, newest post first; Add to Clique last (Dec 23 amendment, replacing Edit Clique), an open dashed slot
-      // of the same size, opening Discover's Creators.
+      // The strip (Fine Frame, Dec 23 second review): no heading; framed portraits (84 by 108 at default text size, within
+      // 84-96 by 104-128), a thin cobalt frame with an ivory inset, the first name beneath the frame, each named in full,
+      // newest post first; Manage Clique last (replacing Add to Clique), a tile of the same frame and size with a sliders
+      // icon, opening the Clique management (/app/clique).
       const s = await strip.evaluate((el) => {
         const links = [...el.querySelectorAll('a')]
         const cards = links.filter((a) => a.getAttribute('data-testid') === 'clique-portrait')
         const last = links[links.length - 1]
-        const box = (a) => a.getBoundingClientRect()
+        const frameOf = (a) => a && a.querySelector('[data-testid="clique-frame"]')
+        const box = (n) => n.getBoundingClientRect()
+        const sized = (f) => { if (!f) return false; const b = box(f); return b.width >= 84 && b.width <= 96 && b.height >= 104 && b.height <= 128 }
+        const framed = (f) => { if (!f) return false; const c = getComputedStyle(f); return parseFloat(c.borderTopWidth) >= 1 && parseFloat(c.borderTopWidth) <= 3 && c.borderTopStyle === 'solid' && parseFloat(c.paddingTop) >= 1 && c.backgroundColor !== 'rgba(0, 0, 0, 0)' }
         const times = cards.map((a) => a.getAttribute('data-latest') || '')
         let ordered = true
         for (let i = 1; i < times.length; i++) {
@@ -507,23 +511,26 @@ async function established(browser, vp) {
           const b = times[i] ? Date.parse(times[i]) : -Infinity
           if (b > a) ordered = false
         }
-        const lb = last ? box(last) : null
+        const beneath = cards.every((a) => { const f = frameOf(a); const n = f && f.nextElementSibling; return !!n && n.textContent.trim().length > 0 && box(n).top >= box(f).bottom - 1 })
         return {
           heading: el.querySelectorAll('h1,h2,h3,h4,[role="heading"]').length,
           cards: cards.length,
-          sizes: cards.every((a) => { const b = box(a); return b.width >= 84 && b.width <= 96 && b.height >= 112 && b.height <= 128 }),
+          sizes: cards.every((a) => sized(frameOf(a))),
+          framed: cards.every((a) => framed(frameOf(a))),
+          beneath,
           names: cards.map((a) => (a.querySelector('.sr-only')?.textContent || '').trim()),
           ordered,
           grace: cards.some((a) => (a.getAttribute('title') || '').startsWith('Acceptance Grace')),
-          editLast: !!last && last.getAttribute('data-testid') === 'clique-add' && /^Add to Clique/.test(last.textContent.trim()) && last.getAttribute('href') === '/app/discover?tab=creators&from=clique',
-          editDashed: !!last && getComputedStyle(last).borderTopStyle === 'dashed',
-          editSize: !!lb && lb.width >= 84 && lb.width <= 96 && lb.height >= 112 && lb.height <= 128,
+          manageLast: !!last && last.getAttribute('data-testid') === 'clique-manage' && last.textContent.trim() === 'Manage Clique' && last.getAttribute('href') === '/app/clique' && !!last.querySelector('svg'),
+          manageFramed: framed(frameOf(last)),
+          manageSize: sized(frameOf(last)),
+          noAdd: !/Add to Clique/.test(el.textContent),
           scrolls: getComputedStyle(el.querySelector('ul')).overflowX === 'auto',
         }
       })
       const named = s.names.every((n) => / has (nothing new|\d+ new posts?|more than 9 new posts)$/.test(n))
-      notes.push(`strip: heading ${s.heading}, ${s.cards} portraits (sized ${s.sizes}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Add to Clique last ${s.editLast} (dashed ${s.editDashed}, sized ${s.editSize}), scrolls sideways ${s.scrolls}`)
-      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && named && s.ordered && s.grace && s.editLast && s.editDashed && s.editSize && s.scrolls
+      notes.push(`strip: heading ${s.heading}, ${s.cards} framed portraits (sized ${s.sizes}, cobalt frame and inset ${s.framed}, names beneath ${s.beneath}, named ${named}, newest first ${s.ordered}, Acceptance Grace ${s.grace}), Manage Clique last ${s.manageLast} (framed ${s.manageFramed}, sized ${s.manageSize}), no Add to Clique ${s.noAdd}, scrolls sideways ${s.scrolls}`)
+      const stripOk = s.heading === 0 && s.cards >= 1 && s.sizes && s.framed && s.beneath && named && s.ordered && s.grace && s.manageLast && s.manageFramed && s.manageSize && s.noAdd && s.scrolls
       // Text posts on Home: a size from the three tiers (computed font size within its tier's range at default zoom);
       // tags (where present) above the actions; the loyalty line (where shown) below them.
       const t = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
@@ -834,11 +841,12 @@ async function established(browser, vp) {
       let headerOk
       if (signature) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
-        // Dec 23 amendment, section 2: Search, Insights and the bell, in that order after the points; Settings, Help
-        // Shape Splitpost and Messages stay out of the header (Saved stays in the Profile).
-        const moved = ['/app/settings', '/app/feedback', '/app/messages', '/app/saved'].filter((h) => hrefs.includes(h))
+        // Header Option A (Dec 23 second review, superseding section 2): Activity, Insights and Settings, in that order after
+        // the points; no Search on the header (it stays in Discover); Help Shape Splitpost, Messages and Saved stay out
+        // of the header (Saved stays in the Profile).
+        const moved = ['/app/feedback', '/app/messages', '/app/saved', '/app/discover', '/app/discover/search'].filter((h) => hrefs.includes(h))
         const actions = await header.locator('[data-testid="header-actions"] a, [data-testid="header-actions"] button').evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-testid') || '', href: e.getAttribute('href') || '', w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) })))
-        const order = actions.length >= 3 && actions[0].id === 'header-search' && /^\/app\/discover(\/search)?$/.test(actions[0].href) && actions[1].id === 'header-insights' && actions[1].href === '/app/insights' && /^\/app\/activity/.test(actions[2].href)
+        const order = JSON.stringify(actions.map((a) => a.id)) === JSON.stringify(['header-activity', 'header-insights', 'header-settings']) && /^\/app\/activity/.test(actions[0].href) && actions[1].href === '/app/insights' && actions[2].href === '/app/settings' && (await header.getByTestId('header-search').count()) === 0
         const targets = actions.every((a) => a.w >= 44 && a.h >= 44)
         const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
         const brand = (await header.getByTestId('member-brand').count()) === 1
@@ -855,7 +863,52 @@ async function established(browser, vp) {
         const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
         await page.keyboard.press('Escape')
         headerOk = moved.length === 0 && brand && badge && noWordmark && bar && bell && order && targets && fits && insights && settings
-        notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Search, Insights, bell in order ${order} (${actions.map((a) => `${a.id || a.href} ${a.w}x${a.h}`).join(', ')}), 44px targets ${targets}, no sideways scroll ${fits}. Header links ${hrefs.join(', ')}; Settings, feedback, messages and Saved out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
+        notes.push(`Porcelain header: badge ${badge}, no wordmark ${noWordmark}, bar not ring ${bar} (points shown ${pointsShown}). Activity, Insights, Settings in order and no Search ${order} (${actions.map((a) => `${a.id || a.href} ${a.w}x${a.h}`).join(', ')}), 44px targets ${targets}, no sideways scroll ${fits}. Header links ${hrefs.join(', ')}; feedback, messages, Saved and Search out of the header ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}`)
+        // Activity (Dec 23 second review, the approved mockup): the app header stays the first row (badge, points, bell);
+        // row two is Back, the full Activity title and Mark all as read in cobalt; the filters follow. Back and the action
+        // are readable on the band (3:1 for the icon, 4.5:1 for the enabled action's text), the title is not cut off, and
+        // nothing overlaps.
+        await page.goto(appUrl('/app/activity'))
+        const actBand = page.getByTestId('activity-band')
+        const hasBand = await actBand.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+        let activityOk = false
+        if (hasBand) {
+          await page.getByTestId('activity-filter').waitFor({ timeout: TIMEOUT }).catch(() => {})
+          const a = await page.evaluate(() => {
+            const rgb = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const [r, g, b] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [r, g, b] }
+            const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+            const ratio = (x, y) => { if (!x || !y) return 0; const [l1, l2] = [lum(x), lum(y)].sort((p, q) => q - p); return (l1 + 0.05) / (l2 + 0.05) }
+            const q = (id) => document.querySelector(`[data-testid="${id}"]`)
+            const band = q('activity-band'), back = q('activity-back'), title = q('activity-title'), mark = q('activity-mark-all'), filters = q('activity-filter')
+            const bg = rgb(getComputedStyle(band).backgroundColor)
+            const r = (n) => n.getBoundingClientRect()
+            const overlap = (x, y) => { const p = r(x), o = r(y); return !(p.right <= o.left || o.right <= p.left || p.bottom <= o.top || o.bottom <= p.top) }
+            const header = document.querySelector('[data-testid="member-header"]')
+            const brand = header.querySelector('[data-testid="member-brand"]')
+            return {
+              backRatio: Math.round(ratio(rgb(getComputedStyle(back).color), bg) * 10) / 10,
+              markRatio: Math.round(ratio(rgb(getComputedStyle(mark).color), bg) * 10) / 10,
+              markEnabled: !mark.disabled,
+              title: title.textContent.trim(),
+              titleWhole: title.scrollWidth <= title.clientWidth + 1,
+              rowOrder: [...q('activity-title-row').children].map((n) => n.getAttribute('data-testid')).join(','),
+              noOverlap: !overlap(back, title) && !overlap(title, mark) && !overlap(back, mark),
+              filtersBelow: r(filters).top >= r(title).bottom,
+              targets: r(back).width >= 44 && r(back).height >= 44 && r(mark).height >= 44,
+              brandShown: !!brand && brand.getBoundingClientRect().width > 0,
+              bellInHeader: !!header.querySelector('[data-testid="header-activity"]'),
+              fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+            }
+          })
+          await step(page, vp, 'FA', 'activity')
+          activityOk = a.title === 'Activity' && a.titleWhole && a.rowOrder === 'activity-back,activity-title,activity-mark-all' && a.backRatio >= 3 && (!a.markEnabled || a.markRatio >= 4.5) && a.noOverlap && a.filtersBelow && a.targets && a.brandShown && a.bellInHeader && a.fits
+          notes.push(`Activity: header keeps badge ${a.brandShown} and bell ${a.bellInHeader}; row ${a.rowOrder}; title "${a.title}" whole ${a.titleWhole}; Back contrast ${a.backRatio}:1; Mark all as read contrast ${a.markRatio}:1 (enabled ${a.markEnabled}); no overlap ${a.noOverlap}; filters below ${a.filtersBelow}; 44px targets ${a.targets}; no sideways scroll ${a.fits}`)
+        } else {
+          notes.push('Activity: the Porcelain Activity band did not show (activity_feed or design_v2 off on Staging)')
+        }
+        headerOk = headerOk && activityOk
+        await page.goto(appUrl('/app/profile'))
+        await page.getByTestId('profile-edit').waitFor()
       } else {
         await header.getByTestId('header-feedback').waitFor({ timeout: TIMEOUT }).catch(() => {})
         const labels = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
