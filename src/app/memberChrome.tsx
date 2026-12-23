@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type React from 'react'
 
 /**
@@ -33,7 +33,10 @@ export function MemberChromeProvider({ children }: { children: (hidden: boolean)
 /** Hides the members area's header and navigation while `active` (nothing outside the members area). */
 export function useHideMemberChrome(active: boolean): void {
   const hold = useContext(ChromeContext)?.hold
-  useEffect(() => {
+  // A layout effect, so the header and navigation hide and come back in the same commit as the layer itself appears
+  // and goes. A passive effect left them hidden for a moment after the layer had gone (sp004b step 7: Close after
+  // Retake read the header and navigation still hidden), and showed the page's header for a moment under a new layer.
+  useLayoutEffect(() => {
     if (!active || !hold) return
     return hold()
   }, [active, hold])

@@ -4799,6 +4799,105 @@ describe('feed and posting', () => {
     }
   })
 
+  it('SP-PRODUCT-007F (regression, sp004b step 7 at 320): Close after Retake, from the Create tap, brings back Create\u2019s choices with the header and navigation', async () => {
+    window.sessionStorage.clear()
+    seenWelcome()
+    const cam = porcelainCamera()
+    try {
+      const { api } = fakeApi('me', { photos: true, video: true })
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, ...porcelainFeatures })
+      renderApp('/app', api)
+      await waitFor(() => expect(screen.getByTestId('member-header').dataset.design).toBe('signature'))
+      await new Promise((r) => setTimeout(r, 50))
+      fireEvent.click(within(screen.getByTestId('member-bar')).getByRole('link', { name: 'Create' }))
+      const layer = await screen.findByRole('dialog', { name: 'Camera, photo' })
+      await within(layer).findByRole('button', { name: 'Take photo' })
+      fireEvent.click(within(layer).getByTestId('capture-mode-video'))
+      fireEvent.click(await within(screen.getByRole('dialog', { name: 'Camera, video' })).findByRole('button', { name: 'Start recording' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Camera, video' })).getByRole('button', { name: 'Stop recording' }))
+      const review = await screen.findByRole('dialog', { name: 'Review' })
+      fireEvent.focus(within(review).getByLabelText('Caption'))
+      fireEvent.click(within(review).getByRole('button', { name: 'Retake' }))
+      const again = await screen.findByRole('dialog', { name: 'Camera, video' })
+      await within(again).findByRole('button', { name: 'Start recording' })
+      // What the page shows as soon as the tap on Close has been handled, as a browser test reads it straight after its
+      // click: React renders a tap's update in a microtask, so this is read in the microtask queued after it (no timer,
+      // no later task). Outside act(), so React schedules its work as it does in a browser.
+      const seen: { camera: number; header: boolean; bar: boolean }[] = []
+      const read = () =>
+        seen.push({ camera: document.querySelectorAll('[data-testid="live-camera"]').length, header: !screen.getByTestId('member-header').hidden, bar: !screen.getByTestId('member-bar').hidden })
+      const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+      const actEnv = env.IS_REACT_ACT_ENVIRONMENT
+      env.IS_REACT_ACT_ENVIRONMENT = false
+      const later = () => queueMicrotask(read)
+      document.addEventListener('click', later)
+      try {
+        within(again).getByRole('button', { name: 'Close camera' }).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+        await Promise.resolve()
+        await Promise.resolve()
+      } finally {
+        document.removeEventListener('click', later)
+        env.IS_REACT_ACT_ENVIRONMENT = actEnv
+      }
+      // The camera goes and the header and navigation come back in the same moment, not a moment later.
+      expect(seen).toEqual([{ camera: 0, header: true, bar: true }])
+      await waitFor(() => expect(screen.queryByTestId('live-camera')).toBeNull())
+      expect(screen.queryByRole('dialog', { name: 'Review' })).toBeNull()
+      expect(screen.getByTestId('create-modes').closest('[inert]')).toBeNull()
+      expect(chromeHidden()).toBe(false)
+    } finally {
+      cam.restore()
+      window.sessionStorage.clear()
+    }
+  })
+
+  it('SP-PRODUCT-007F (regression, sp004b step 7): no camera on the Create tap falls back with the header and navigation and no Try again; only a browser that also reports the camera permission as blocked is told how to allow it', async () => {
+    window.sessionStorage.clear()
+    seenWelcome()
+    const cam = porcelainCamera({ refuse: 'NotFoundError' })
+    // The permission as the browser reports it: allowed on a computer with no camera; blocked in a browser context that
+    // was never given it (headless Chromium in CI reports that as denied, which is what the first run of step 7 had).
+    let state = 'granted'
+    const query = vi.fn(async () => ({ state }))
+    Object.defineProperty(navigator, 'permissions', { value: { query }, configurable: true })
+    try {
+      const { api } = fakeApi('me', { photos: true, video: true })
+      const features = api.features.bind(api)
+      api.features = async () => ({ ...(await features())!, ...porcelainFeatures })
+      const tapCreate = async () => {
+        renderApp('/app', api)
+        await waitFor(() => expect(screen.getByTestId('member-header').dataset.design).toBe('signature'))
+        await new Promise((r) => setTimeout(r, 50))
+        fireEvent.click(within(screen.getByTestId('member-bar')).getByRole('link', { name: 'Create' }))
+        return screen.findByTestId('camera-notice')
+      }
+      const notice = await tapCreate()
+      expect(screen.queryByTestId('live-camera')).toBeNull()
+      expect(screen.getByTestId('member-header').hidden).toBe(false)
+      expect(screen.getByTestId('member-bar').hidden).toBe(false)
+      expect(screen.getByTestId('create-modes')).toBeTruthy()
+      expect(notice.dataset.problem).toBe('no_camera')
+      expect(within(notice).queryByRole('button', { name: /Try again/ })).toBeNull()
+      expect(within(notice).getByRole('button', { name: /Choose from library/ })).toBeTruthy()
+      expect(within(notice).getByRole('button', { name: /Write a text post/ })).toBeTruthy()
+      cleanup()
+      // The same report with the permission blocked: the established rule (SP-PRODUCT-004, #318) treats it as a refusal,
+      // with the steps to allow the camera and Try again; the fallback is otherwise the same.
+      state = 'denied'
+      const refused = await tapCreate()
+      expect(refused.dataset.problem).toBe('denied')
+      expect(within(refused).getByTestId('capture-enable-steps')).toBeTruthy()
+      expect(within(refused).getByRole('button', { name: /Try again/ })).toBeTruthy()
+      expect(screen.queryByTestId('live-camera')).toBeNull()
+      expect(screen.getByTestId('member-bar').hidden).toBe(false)
+    } finally {
+      Object.defineProperty(navigator, 'permissions', { value: undefined, configurable: true })
+      cam.restore()
+      window.sessionStorage.clear()
+    }
+  })
+
   it('SP-PRODUCT-007F (rollback): with composer_v2, live_camera or design_v2 off, the Create tab is a plain link to today\u2019s composer: no camera asked for, no full-screen camera, no Porcelain choices', async () => {
     window.sessionStorage.clear()
     seenWelcome()

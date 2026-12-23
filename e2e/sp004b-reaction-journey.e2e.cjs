@@ -617,7 +617,10 @@ const near = (a, b, tol = 0.6) => Math.abs(a - b) <= tol
         // Fallbacks: a refused camera, then a device with no camera.
         for (const [name, problem] of [['NotAllowedError', 'denied'], ['NotFoundError', 'no_camera']]) {
           const label = `7. ${problem === 'denied' ? 'refused camera' : 'no camera'} (320 x 568)`
-          const ctx = await newContext(browser, { viewport: { width: 320, height: 568 } })
+          // A computer with no camera has the camera permission allowed (it's just that there is none); a browser context
+          // never given the permission reports it as denied in headless Chromium, which the app rightly reads as a
+          // refusal (the established rule for vaguely reported errors). So only the refused case leaves it ungranted.
+          const ctx = await newContext(browser, { camera: problem === 'no_camera', viewport: { width: 320, height: 568 } })
           await ctx.addInitScript((errName) => {
             window.__cameraAsked = 0
             navigator.mediaDevices.getUserMedia = async () => {
