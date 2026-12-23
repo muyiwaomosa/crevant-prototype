@@ -124,7 +124,71 @@ This removes the "no second chance" gap. It is also what the backfill below need
 3. Nothing runs server-side and nothing is bulk-downloaded. No Production run without approval.
 4. Progress is measurable with a read-only count of videos without posters, before and after, on Staging.
 
+## P3: posters for existing videos, without waiting for their creators (Staging, Dec 23)
+
+P1 and P2 only help when a creator opens their own profile. Sample creators and quiet members never do, so their videos
+keep the navy placeholder in Discover, search and profile grids. The founder asked for a backfill that doesn't depend on
+creators coming back. This is it.
+
+### How it works
+
+1. **Migration 20270130700000** adds one read, `public.svc_videos_without_poster(p_limit, p_upload)`. It's service role
+   only and read only. It lists published post videos without a poster on live posts (not deleted, not hidden), newest
+   first, at most ten. Given an upload id, it answers for that one video only while it still has no poster.
+2. **post-media gets one keyed route**, `/poster-backfill`, in its own section of `handler.ts`:
+   - It refuses with 404 unless the function runs on the Staging project or local Supabase (`posterBackfillAllowedFor`).
+     On the member Production project it refuses whatever key is presented. A unit test checks this against the real
+     project references.
+   - Then it needs the existing sample media key (`SAMPLE_MEDIA_KEY`, already set on Staging). It's not a new secret.
+   - `list` returns at most ten videos with a 10 minute signed link each.
+   - `store` takes one JPEG for one listed upload. It asks the database again, runs the photo checks (full decode under
+     limits, fresh encode at most 800 px and 200 KB), writes the poster path the database chose, then calls the existing
+     `svc_video_poster_stored`, which records a poster only while there is none.
+3. **The workflow** `.github/workflows/staging-poster-backfill.yml` (owner only, staging branch, release gate, typed
+   project reference, staging environment):
+   - `count` is read only: live post videos with and without a poster, plus the view and award counts.
+   - `run` takes the counts, then adds at most 25 posters with `scripts/media/poster-backfill.mjs`, then takes the counts
+     again. The run fails if any view, video session, qualification, points or loyalty count moved.
+   - The script reads one representative frame of each video with ffmpeg on the runner (a second in, the most typical of
+     the next 30 frames). It reads only the byte ranges ffmpeg asks for, through a local counting proxy, so every run
+     reports the real transfer.
+   - The database URL (counts) and the key (posters) are never given to the same step.
+
+### What it never does
+
+- It never plays a video, and never writes a view, qualified view, video session, award, points or ledger row. The local
+  SQL test `99992_sp007_video_poster_runner.sql` seeds view rows and proves every count, and every view row, is unchanged
+  after listing and storing. The workflow re-checks the counts on Staging itself.
+- It never replaces a poster. Running it again just moves on to the videos that still have none.
+- It never prints a link, a path, a member or the key. Each video is logged by the first eight characters of its upload id.
+- It has no Production path: the script only knows the Staging project, the workflow only the Staging environment, and the
+  route refuses on the member Production project.
+
+### Founder steps (Staging only)
+
+1. Deploy post-media to Staging (`docs/FUNCTIONS-DEPLOYMENT.md`), from a clean checkout of `origin/staging` at the
+   commit to deploy (the merge commit, or a later staging tip that also carries other post-media changes):
+   `node scripts/functions/deploy.mjs deploy --target staging --function post-media --commit <full sha> --operator <your label> --confirm "DEPLOY post-media TO kpudeppgokpjhvaqrprn"`
+   Then verify it with `verify-functions.yml` (target staging, function post-media).
+2. Run **Video posters on staging** with mode `count`, then `run` with a limit of 10, then `run` again until `without`
+   reads 0 (or only videos ffmpeg can't read remain; the log names them).
+
+### Production proposal (not authorized; for approval)
+
+Same route and workflow shape, run against member Production only after the migration is approved and released there,
+post-media is approved there, and a Production version of the workflow is reviewed. Costs:
+
+- **Egress:** one frame needs the file's index plus about a second of video. At 720p and 2.5 Mbps that's roughly 0.3 to
+  1.5 MB a video (the Staging run reports the measured average and maximum; use those). For 1,000 videos that's at most
+  about 1.5 GB, well inside the 250 GB of egress the Pro plan includes. Even fully as overage at US$0.09/GB it's about
+  US$0.14 per 1,000 videos.
+- **Storage:** at most 200 KB a poster, so at most about 200 MB per 1,000 videos.
+- **Compute:** a few seconds of runner time per video on GitHub Actions; no new service.
+- **Prerequisite:** an authorised read-only count of Production videos without a poster, so the run size is known first.
+
 ## Rollback
 
+- P3: `scripts/db/staging-rollback-sp007-video-poster-runner.sql` drops the list (posters already added stay). The route
+  then answers unavailable; redeploying the previous post-media removes it.
 - The frontend change is a pure render change: revert the PR.
 - The proposals add no data that would need removing.

@@ -1,0 +1,142 @@
+name: Video posters on staging
+run-name: video posters on staging (${{ inputs.mode }}, ${{ inputs.limit }})
+
+# Posters for existing videos on the STAGING project (SP-PRODUCT-007, 20270130700000; docs/sp-product-007/VIDEO-THUMBNAILS.md).
+# Videos published without a poster show a placeholder in every grid; this adds the missing posters without waiting for
+# their creators to come back.
+#
+#   count  read only: how many live post videos have a poster and how many do not, and the view and award counts.
+#   run    the counts, then at most `limit` posters (scripts/media/poster-backfill.mjs: one representative frame of each
+#          video read with ffmpeg on the runner, stored through the post-media function's keyed poster-backfill route,
+#          which runs the photo checks and records a poster only while there is none), then the counts again: the run
+#          fails if any view, video session, qualification, points or loyalty count moved.
+#
+# Safeguards, none of which depend on the others:
+#   * Started by hand only, from the protected staging branch, by the repository owner, and only re-run by the repository
+#     owner (github.actor and github.triggering_actor), after the staging release gate.
+#   * The staging environment holds both secrets it uses, which already exist: STAGING_DATABASE_URL (read-only counts
+#     only, never given to the poster step) and STAGING_SAMPLE_MEDIA_KEY (only for the poster step). No new secret.
+#   * The typed project reference must match the staging project (scripts/db/verify-staging-target.sh).
+#   * The poster script takes the project only from config/supabase-projects.json (staging) and sends the key only to
+#     that project's functions address; it never prints it, a link, a path or a member.
+#   * The route refuses on member Production whatever key is presented (posterBackfillAllowedFor: staging and local only).
+#   * At most 25 posters a run; the database lists the videos and chooses every path; a poster is never replaced, so a
+#     run can be repeated safely.
+#   * No view, session, award or ledger is written by any step: nothing is played, and the counts prove it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "count (read only) or run (add posters)"
+        type: choice
+        options:
+          - count
+          - run
+        default: count
+      limit:
+        description: "run only: at most this many posters (1 to 25)"
+        type: string
+        default: '10'
+      confirm_project_ref:
+        description: "Type the staging project reference to confirm: kpudeppgokpjhvaqrprn"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poster-backfill-staging
+  cancel-in-progress: false
+
+env:
+  # The one project this workflow may ever touch. Changing it requires a reviewed PR.
+  EXPECTED_PROJECT_REF: kpudeppgokpjhvaqrprn
+
+jobs:
+  posters:
+    name: Video posters on staging (${{ inputs.mode }})
+    if: github.ref == 'refs/heads/staging' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The run is on the protected staging branch at a verified, reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-release.mjs gate
+
+      - name: Verify the target is the approved staging project
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-staging-target.sh
+
+      - name: Counts before (read only)
+        id: before
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f scripts/db/staging-poster-counts.sql)"
+          videos="$(sed -n 1p <<<"$out")"; views="$(sed -n 2p <<<"$out")"
+          [[ "$videos" =~ ^[0-9]+\|[0-9]+\|[0-9]+$ && "$views" =~ ^[0-9]+(\|[0-9]+){7}$ ]] || { echo "::error::unexpected counts"; exit 1; }
+          echo "videos=$videos" >> "$GITHUB_OUTPUT"; echo "views=$views" >> "$GITHUB_OUTPUT"
+          IFS='|' read -r all with without <<<"$videos"
+          {
+            echo "## Live post videos on staging (before)"
+            echo "| all | with a poster | without |"; echo "|---:|---:|---:|"; echo "| $all | $with | $without |"
+            echo; echo "View and award counts (post views, video sessions, qualifications, decisions, points, loyalty, CP awards, shadow): \`$views\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "live post videos: $all, with a poster: $with, without: $without"
+
+      - name: Add posters
+        if: inputs.mode == 'run'
+        env:
+          SAMPLE_MEDIA_KEY: ${{ secrets.STAGING_SAMPLE_MEDIA_KEY }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set -euo pipefail
+          [[ "$LIMIT" =~ ^[0-9]{1,2}$ ]] && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 25 ] || { echo "::error::limit must be 1 to 25. Nothing was done."; exit 1; }
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          mkdir -p poster-report
+          node scripts/media/poster-backfill.mjs --limit "$LIMIT" --out poster-report
+
+      - name: Counts after, and nothing recorded a view or an award
+        if: inputs.mode == 'run'
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          VIEWS_BEFORE: ${{ steps.before.outputs.views }}
+          VIDEOS_BEFORE: ${{ steps.before.outputs.videos }}
+        run: |
+          set -euo pipefail
+          out="$(psql "$STAGING_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f scripts/db/staging-poster-counts.sql)"
+          videos="$(sed -n 1p <<<"$out")"; views="$(sed -n 2p <<<"$out")"
+          IFS='|' read -r all with without <<<"$videos"
+          {
+            echo "## Live post videos on staging (after)"
+            echo "| all | with a poster | without |"; echo "|---:|---:|---:|"; echo "| $all | $with | $without |"
+            echo; echo "Before: \`$VIDEOS_BEFORE\`. View and award counts after: \`$views\` (before \`$VIEWS_BEFORE\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "after: live post videos $all, with a poster $with, without $without"
+          if [ "$views" != "$VIEWS_BEFORE" ]; then
+            echo "::error::view or award counts moved during the run: $VIEWS_BEFORE then $views"; exit 1
+          fi
+          echo "view, session, qualification, points and loyalty counts unchanged: $views"
+
+      - name: Keep the run's report (no links, paths or members)
+        if: always() && inputs.mode == 'run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: poster-backfill-${{ github.run_id }}
+          path: poster-report/
+          retention-days: 14
+          if-no-files-found: ignore
