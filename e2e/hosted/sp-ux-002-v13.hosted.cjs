@@ -351,9 +351,10 @@ async function testPhoto(page) {
 }
 // SP-PRODUCT-007 (visual first): a two second H.264 test pattern made at run time with ffmpeg, for J7 when photos are not
 // open to members. Written to the system's temporary folder, never to the repository.
-function testVideo() {
-  const file = path.join(os.tmpdir(), `ux13-acceptance-${RUN}.mp4`)
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
+// MW passes a portrait size (9:16) so a real portrait video is measured on Staging every run.
+function testVideo(size = '640x360', tag = '') {
+  const file = path.join(os.tmpdir(), `ux13-acceptance-${RUN}${tag}.mp4`)
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=${size}:rate=30`, '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100',
     '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-c:a', 'aac', '-movflags', '+faststart', file])
   return file
 }
@@ -1468,10 +1469,13 @@ async function established(browser, vp) {
             const v = f.querySelector('video')
             const img = f.querySelector('img')
             const shown = v ?? img
+            // A video frame without its player yet: still asking for the video's link (the pulse), or the link failed.
+            const state = v ? 'player' : f.querySelector('.animate-pulse') ? 'loading' : /isn.t available/.test(f.textContent || '') ? 'unavailable' : 'no player'
             const sr = shown ? shown.getBoundingClientRect() : null
             const dur = a.querySelector('[data-testid="post-video-duration"]')
             out.push({
               kind: f.getAttribute('data-media-frame'),
+              state,
               left: Math.round(r.left),
               width: Math.round(r.width),
               col: Math.round(col.width),
@@ -1487,20 +1491,54 @@ async function established(browser, vp) {
           }
           return out
         })
-      const widths = vp === 'mobile' ? [320, 360, 390, 430] : [null]
+      // Each video frame near the screen has its player (or says it is unavailable) before it is measured: a frame is
+      // measured as the member sees it once the link has arrived, never mid-load. A frame still loading after 15 s is
+      // reported as a problem below, not skipped.
+      const settle = () =>
+        page.waitForFunction(() => [...document.querySelectorAll('[data-media-frame="video"]')].every((f) => {
+          const r = f.getBoundingClientRect()
+          return r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3 || !!f.querySelector('video') || !f.querySelector('.animate-pulse')
+        }), null, { timeout: 15_000 }).catch(() => {})
       const problems = []
+      // A real portrait (9:16) video, made at run time and published by the acceptance member, so every run measures
+      // one on Staging (feed cards may hold none). Own posts are not on Home (UX-43): it is measured on its post page.
+      // It is deleted again at the end of this journey.
+      let portraitUrl = null
+      let portraitNote = 'portrait run-time video: not offered (videos closed to members)'
+      {
+        const c = await openComposer(page)
+        if (c.simple ? await c.accepts('video', TIMEOUT) : await visible(page.getByRole('button', { name: 'Add video' }), TIMEOUT)) {
+          await c.text.fill(`Staging acceptance portrait video ${vp} ${RUN} (test data, removed after each run)`)
+          await page.getByTestId('media-input').setInputFiles(testVideo('720x1280', '-portrait'))
+          const ready = await visible(page.getByTestId('video-attachment').getByText(/Ready to post/), 90_000)
+          if (ready && !(await c.publish.isDisabled())) {
+            await c.publish.click()
+            await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
+            await page.getByRole('button', { name: 'View post' }).click()
+            await openedPost(page)
+            portraitUrl = new URL(page.url()).pathname
+            portraitNote = 'portrait run-time video published'
+          } else {
+            portraitNote = `portrait run-time video: not ready (${ready})`
+            problems.push(portraitNote)
+          }
+        }
+      }
+      const screens = [['Home', '/app'], ['Kofi', `/app/u/${KOFI.username}`], ...(portraitUrl ? [['Portrait post', portraitUrl]] : [])]
+      const widths = vp === 'mobile' ? [320, 360, 390, 430] : [null]
       let photos = 0
       let videos = 0
       for (const scheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: scheme })
         for (const w of widths) {
           if (w) await page.setViewportSize({ width: w, height: 844 })
-          for (const [label, url] of [['Home', '/app'], ['Kofi', `/app/u/${KOFI.username}`]]) {
+          for (const [label, url] of screens) {
             await page.goto(appUrl(url))
             await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
             await sleep(1000)
             const seen = []
             for (let i = 0; i < 4; i++) {
+              await settle()
               seen.push(...(await measure()))
               await page.mouse.wheel(0, 1400)
               await sleep(500)
@@ -1511,7 +1549,8 @@ async function established(browser, vp) {
             for (const m of seen) {
               if (Math.abs(m.width - m.col) > 1) problems.push(`${where}: a ${m.kind} frame is ${m.width}px wide in a ${m.col}px column`)
               // SP-PRODUCT-007 correction (Dec 23): feed videos fill the frame (cover), like photos; no coloured bands.
-              if (m.kind === 'video' && m.fit !== 'cover') problems.push(`${where}: a video is fitted with ${m.fit}, not cover`)
+              if (m.kind === 'video' && m.state !== 'player') problems.push(`${where}: a video frame has no player (${m.state === 'loading' ? 'still loading after 15 s' : m.state})`)
+              else if (m.kind === 'video' && m.fit !== 'cover') problems.push(`${where}: a video is fitted with ${m.fit}, not cover`)
               if (m.kind === 'photo' && m.imgFit && m.imgFit !== 'cover') problems.push(`${where}: a photo is fitted with ${m.imgFit}, not cover`)
               if (m.mediaBox && m.mediaBox.some((d) => Math.abs(d) > 1)) problems.push(`${where}: the visible ${m.kind} does not fill its frame (offsets ${m.mediaBox.join(', ')})`)
               if (m.durationShown) problems.push(`${where}: the "Video, m:ss" line is shown under the player`)
@@ -1540,7 +1579,7 @@ async function established(browser, vp) {
       for (const scheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: scheme })
         if (vp === 'mobile') await page.setViewportSize({ width: 390, height: 844 })
-        for (const url of ['/app', `/app/u/${KOFI.username}`]) {
+        for (const [, url] of screens) {
           await page.goto(appUrl(url))
           await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
           const frames = page.locator('[data-media-frame="video"]')
@@ -1549,6 +1588,8 @@ async function established(browser, vp) {
             const f = frames.nth(i)
             await f.scrollIntoViewIfNeeded().catch(() => {})
             await sleep(1500)
+            // Wait for this frame's player and its poster (the link arrives separately), then photograph it.
+            await f.locator('video').waitFor({ timeout: 15_000 }).catch(() => {})
             const info = await f.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, ratio: Number(el.getAttribute('data-ratio') || 0), poster: !!el.querySelector('video[poster]') }))
             const shot = await f.screenshot().catch(() => null)
             if (!shot || !info.poster) continue
@@ -1588,9 +1629,21 @@ async function established(browser, vp) {
           }
         }
       }
-      notes.push(`edge columns sampled ${sampled}; portrait video screens ${[...portraitSchemes].join(' and ') || 'none (no portrait video found)'}; ${fullscreen}`)
+      notes.push(`${portraitNote}; edge columns sampled ${sampled}; portrait video screens ${[...portraitSchemes].join(' and ') || 'none (no portrait video found)'}; ${fullscreen}`)
       await page.emulateMedia({ colorScheme: null })
       if (vp === 'mobile') await page.setViewportSize(VIEWPORTS.mobile.viewport)
+      // With a portrait video published, it must have been photographed in both themes and its edges sampled.
+      if (portraitUrl) {
+        if (portraitSchemes.size < 2) problems.push(`the run-time portrait video was photographed in ${portraitSchemes.size} of 2 themes`)
+        if (!sampled) problems.push('no video edge column was sampled')
+        // The run-time post is deleted again from its own page.
+        await page.goto(appUrl(portraitUrl))
+        const mine = page.locator('article[data-testid="post"]').filter({ hasText: RUN }).first()
+        await mine.waitFor().catch(() => {})
+        await mine.getByRole('button', { name: 'More options for your post' }).click().catch(() => {})
+        await page.getByRole('menuitem', { name: /Delete post/ }).or(page.getByRole('button', { name: /Delete post/ })).first().click().catch(() => {})
+        await page.getByTestId('delete-post-confirm').or(page.getByRole('group', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete', exact: true })).first().click().catch(() => {})
+      }
       notes.push(`photo frames ${photos}, video frames ${videos} measured across widths and themes; ${problems.length} problem(s)`, ...problems.slice(0, 6))
       if (problems.length) return false
       if (!photos && !videos) return ['skip', 'no photo or video post on Home or the profile']
