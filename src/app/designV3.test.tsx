@@ -740,6 +740,37 @@ describe('PR B: one ground, pure white', () => {
   })
 })
 
+describe('the header and Profile (founder, Dec 24)', () => {
+  const media = (q: string) => {
+    const i = css.indexOf(`@media (${q}) {`)
+    expect(i, q).toBeGreaterThan(-1)
+    let depth = 0
+    for (let j = css.indexOf('{', i); j < css.length; j++) {
+      if (css[j] === '{') depth++
+      else if (css[j] === '}' && --depth === 0) return css.slice(i, j)
+    }
+    return ''
+  }
+  it('fits at 320px: below 375px the badge stands alone, below 360px the points show the number only', () => {
+    expect(media('max-width: 374.98px')).toMatch(/\.sp3-header \[data-testid='member-brand'\] \.sp3-wordmark \{\s*display:\s*none/)
+    expect(media('max-width: 359.98px')).toMatch(/\.sp3-header \.sp3-cp small \{\s*display:\s*none/)
+    expect(media('max-width: 399.98px')).toMatch(/\.sp3-header \.sp3-cp \{\s*padding:\s*0 4px/)
+    // At 320: 12px inset, the 30px badge, then at most the points (number only) and three 44px icons, 8px inset.
+    expect(12 + 30 + 8 + 70 + 3 * 44 + 8).toBeLessThanOrEqual(320)
+    // The compact header's title still has room (Today, 17px).
+    expect(block('.sp3-compact-title')).toMatch(/font:\s*600 17px/)
+  })
+  it('the Support button and the three tabs in the new look: full labels, no icons, no truncation', () => {
+    expect(block(':root[data-design-v3] .sp3-support-btn')).toMatch(/background:\s*var\(--sp3-card\)/)
+    expect(css).toContain(':root[data-design-v3] .sp3-support-btn:focus-visible')
+    expect(block(":root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > svg")).toMatch(/display:\s*none/)
+    const label = block(":root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > span")
+    expect(label).toMatch(/text-overflow:\s*clip/)
+    expect(label).toMatch(/overflow:\s*visible/)
+    expect(css).not.toMatch(/\.sp3-support \{|\.sp3-support-note/)
+  })
+})
+
 describe('PR B: My Split', () => {
   const e = (daysAgo: number, points: number, state: DayEntry['state'] = 'confirmed', creatorId: string | null = 'c1'): DayEntry => ({
     at: new Date(Date.UTC(2026, 11, 24, 12) - daysAgo * 86400000).toISOString(),

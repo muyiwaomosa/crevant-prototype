@@ -266,15 +266,21 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /bar\.names\.join\('\|'\) !== 'Home\|Discover\|Create\|My Split\|Profile'/)
   assert.match(h, /railsOk: rails\.every\(/)
   // Premium redesign PR B (design_v3), inside V3: the Clique card (open, circles, folds), one ground on every screen,
-  // Discover blended, your own profile (the username once, Help & support), another's (the Support card, words only)
-  // and My Split (the ring, no tick); the old capsule is a failure.
+  // Discover blended, your own profile (the username once, Help & support; Posts, Reactions and Saved only), another's
+  // (Support beside Follow and Clique, no coming-soon card; founder, Dec 24) and My Split (the ring, no tick); the old
+  // capsule is a failure. The header: Insights, Settings and the bell at the top, named, never overlapping.
   assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
   assert.match(h, /if \(await page\.getByTestId\('clique-capsule'\)\.count\(\)\) problems\.push\('the old Clique capsule still shows'\)/)
   for (const where of ['Home', 'Discover', 'Profile', 'Another profile', 'My Split']) assert.match(h, new RegExp(`await ground\\('${where}'\\)`), `the ground is read on ${where}`)
   assert.match(h, /const want = g\.dark \? 'rgb\(12, 22, 49\)' : 'rgb\(255, 255, 255\)'/)
   assert.match(h, /d\.placeholder !== 'Interests, creators, posts'/)
   assert.match(h, /problems\.push\('your own profile has no Help & support row/)
-  assert.match(h, /problems\.push\('someone else’s profile has no quiet Support card/)
+  assert.match(h, /problems\.push\('someone else’s profile has no Support button beside Follow and Clique in the new look'\)/)
+  assert.match(h, /problems\.push\('the coming-soon Support card is still on someone else’s profile'\)/)
+  assert.match(h, /problems\.push\(`your own profile's tabs are \$\{names\}, not Posts, Reactions and Saved`\)/)
+  assert.match(h, /problems\.push\('a profile tab label is cut off'\)/)
+  assert.match(h, /problems\.push\(`the header actions are not Insights, Settings and the bell, named, in that order/)
+  assert.match(h, /problems\.push\('header controls overlap'\)/)
   assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
   // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
   assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)

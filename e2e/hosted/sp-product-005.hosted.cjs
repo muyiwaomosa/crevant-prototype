@@ -1210,27 +1210,40 @@ async function run(browser, w, theme) {
         if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
         if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
         const support = page.getByTestId('support-creator-button')
-        // Premium redesign PR B (design_v3): Support is a quiet card on the visitor profile, words only (no button, no
-        // money, labelled a prototype), in place of the sheet's button.
+        // Premium redesign (design_v3, founder, Dec 24): the same Support button beside Follow and Clique (the words-only
+        // card is gone); on a Staging build its sheet leads with the prototype's financial ideas (checked below).
         const v3on = await page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on')
-        const v3card = v3on ? page.getByTestId('v3-support-card') : null
-        if (v3card && (await v3card.count())) {
-          const c = await v3card.evaluate((el) => ({ text: (el.textContent || '').replace(/\s+/g, ' ').trim(), controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length }))
-          const money = c.text.match(/\$|€|£|\bpay|paid|price|donat|subscri|membership|monthly|coming later|card number|billing|checkout/i)
-          notes.push(`design_v3 Support card: "${c.text.slice(0, 120)}"; controls ${c.controls}; money wording ${money ? `"${money[0]}"` : 'none'}; old Support button ${(await support.count()) > 0}`)
-          if (c.controls) problems.push(`the Support card has ${c.controls} controls (it is words only)`)
-          if (money) problems.push(`the Support card has money wording ("${money[0]}")`)
-          if (!/Prototype: Support is not available yet\./.test(c.text)) problems.push('the Support card is not labelled as a prototype')
-        } else if (!(await support.count())) problems.push(v3on ? 'no Support card on a visitor profile (design_v3)' : 'no Support button on a visitor profile')
+        if (v3on && (await page.getByTestId('v3-support-card').count())) problems.push('the design_v3 Support card is still on the visitor profile')
+        if (!(await support.count())) problems.push('no Support button on a visitor profile')
         else {
           await support.click()
           const sheet = page.getByTestId('support-creator-sheet')
           await sheet.waitFor({ timeout: TIMEOUT / 2 })
-          // The nonfinancial part only (the Staging-only prototype link at its foot is labelled as such).
+          // design_v3 on a Staging build: the prototype's financial ideas lead the sheet, words only, both "Coming later",
+          // no prices, dates, controls or fields.
+          const lead = sheet.getByTestId('support-prototype-lead')
+          if (v3on && (await lead.waitFor({ timeout: 4000 }).then(() => true, () => false))) {
+            const l = await lead.evaluate((el) => {
+              const body = el.closest('[data-testid="support-creator-sheet"]').querySelector('.sig-tokens')
+              return {
+                first: body.firstElementChild === el,
+                text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+                later: [...el.querySelectorAll('[data-available="later"]')].map((n) => n.getAttribute('data-testid')),
+                controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length,
+              }
+            })
+            const price = l.text.match(/\$|€|£|\d+\s*(?:a|per)\s*month|card number|billing|checkout|\d{1,2}\s?(?:January|February|March|April|May|June|July|August|September|October|November|December)/i)
+            notes.push(`design_v3 Support sheet leads with the Staging prototype ${l.first}: ${l.later.join(', ')}; controls ${l.controls}; prices or dates ${price ? `"${price[0]}"` : 'none'}`)
+            if (!l.first) problems.push('the Staging prototype does not lead the design_v3 Support sheet')
+            if (l.later.join('|') !== 'support-option-one-time|support-option-membership' || (l.text.match(/Coming later/g) || []).length !== 2) problems.push('the leading prototype is not one-time support and monthly membership, both "Coming later"')
+            if (l.controls) problems.push(`the leading prototype has ${l.controls} controls (it is words only)`)
+            if (price) problems.push(`the leading prototype has a price, payment wording or a date ("${price[0]}")`)
+          } else if (v3on) notes.push('design_v3 Support sheet: no Staging prototype in this build (the gate is closed)')
+          // The nonfinancial part only (the Staging-only prototype, at its foot or leading it, is labelled as such).
           const text = flat(
             await sheet.evaluate((el) => {
               const c = el.cloneNode(true)
-              c.querySelectorAll('[data-testid="support-prototype-button"]').forEach((n) => n.remove())
+              c.querySelectorAll('[data-testid="support-prototype-button"], [data-testid="support-prototype-lead"]').forEach((n) => n.remove())
               return c.textContent || ''
             }),
           )

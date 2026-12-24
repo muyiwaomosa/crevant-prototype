@@ -1059,6 +1059,9 @@ function MemberProfile({ username }: { username: string }) {
   // SP-PRODUCT-007 (Porcelain, 007E): visitors see Posts and Reactions only, whatever profile_reposts says; Reposts
   // and Saved are the owner's alone. The classic profile (design_v2 off) keeps profile_reposts as before.
   const visitorRepostsShown = visitorReposts && !signature
+  // Premium redesign (design_v3, founder, Dec 24): three tabs only, Posts, Reactions and Saved (Saved your own alone);
+  // no Reposts tab, so the labels are never squashed. Off: every tab as before.
+  const v3 = useDesignV3On()
   const shares = useLoad(async () => (m && (m.isMe || visitorRepostsShown) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorRepostsShown], {
     cacheKey: kept(`shares:${visitorRepostsShown}`),
   })
@@ -1080,7 +1083,7 @@ function MemberProfile({ username }: { username: string }) {
     else next.delete('tab')
     setParams(next)
   }
-  const sharedTab = !!m && (m.isMe || visitorRepostsShown) && Array.isArray(shares.data)
+  const sharedTab = !v3 && !!m && (m.isMe || visitorRepostsShown) && Array.isArray(shares.data)
   // Saved (founder, Dec 11): the owner's saved posts as a tab beside Reposts, never on anyone else's profile.
   const savedTab = !!m && m.isMe
   // SP-PRODUCT-005 (profile_reactions): Reactions after Posts, on every profile, where the server lists them apart.
