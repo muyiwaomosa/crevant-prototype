@@ -1,8 +1,8 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { ChevronDown, Play } from 'lucide-react'
-import type { MemberSummary, Post, PostReactionInfo, ReactionOriginal, VideoLinks } from './api'
+import { Play } from 'lucide-react'
+import type { Post, PostReactionInfo, ReactionOriginal, VideoLinks } from './api'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatar } from './components'
 import { PhotoThumb } from './media'
@@ -19,7 +19,7 @@ import { useTakePieces } from './takeSequenceView'
  *   place it appears is the + Create button (CreateSplit); a tiny glyph marks Connection Points and the 50/50 label.
  * - TabBar: the floating glass tab bar (Home, Discover, + Create, My Split, Profile).
  * - TodayTitle: the date eyebrow and the large "Today", which hands over to a compact title in the header on scroll.
- * - CliqueCapsule: "Your Clique" folded into one capsule (stacked pictures, "N new"), opening to the existing strip.
+ * - Home's Clique card (PR B, the founder's concept) is in designV3Clique.tsx.
  * - groupReactions and ReactionsRail: reactions from the member's Clique and follows to one original, gathered.
  */
 
@@ -165,68 +165,6 @@ export function TabBar<I extends TabItem>({
         ),
       )}
     </nav>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Your Clique, folded into one capsule.
-
-export type CapsuleMember = MemberSummary & { unseenCount: number }
-
-/** "9+" above nine (the server caps counts at 10, meaning more than 9). */
-const capped = (n: number) => (n > 9 ? '9+' : String(n))
-
-export function CliqueCapsule({ members, strip, samples }: { members: CapsuleMember[]; strip: ReactNode; samples?: ReadonlySet<string> }) {
-  const [open, setOpen] = useState(false)
-  const fresh = members.filter((m) => m.unseenCount > 0)
-  const total = fresh.reduce((n, m) => n + m.unseenCount, 0)
-  // Those with something new first, then the rest, as the strip orders them.
-  const faces = [...fresh, ...members.filter((m) => m.unseenCount === 0)].slice(0, 4)
-  const line = members.length === 0 ? 'Add the creators you support most' : total > 0 ? `${capped(total)} new ${total === 1 ? 'post' : 'posts'}` : 'You’re all caught up'
-  if (members.length === 0)
-    return (
-      <Link to="/app/clique" className="sp3-capsule" data-testid="clique-capsule" data-open="false">
-        <span className="sp3-capsule-text">
-          <b>Your Clique</b>
-          <span>{line}</span>
-        </span>
-      </Link>
-    )
-  const said = `Your Clique, ${members.length} ${members.length === 1 ? 'creator' : 'creators'}, ${total > 0 ? `${total > 9 ? 'more than 9' : total} new ${total === 1 ? 'post' : 'posts'}` : 'all caught up'}`
-  return (
-    <div data-testid="clique-capsule-wrap">
-      <button
-        type="button"
-        className="sp3-capsule"
-        aria-expanded={open}
-        aria-controls={open ? 'sp3-clique-open' : undefined}
-        aria-label={said}
-        onClick={() => setOpen((o) => !o)}
-        data-testid="clique-capsule"
-        data-open={open ? 'true' : 'false'}
-      >
-        <span className="sp3-stack" aria-hidden="true" data-testid="clique-capsule-faces">
-          {faces.map((m) => (
-            <MemberAvatar key={m.id} member={m} size={30} ring="none" />
-          ))}
-        </span>
-        <span className="sp3-capsule-text" aria-hidden="true">
-          <b>Your Clique</b>
-          <span>{line}</span>
-        </span>
-        {total > 0 && (
-          <span className="sp3-count" aria-hidden="true" data-testid="clique-capsule-count">
-            {capped(total)}
-          </span>
-        )}
-        <ChevronDown className="sp3-chevron" aria-hidden="true" />
-      </button>
-      {open && (
-        <div id="sp3-clique-open" className="sp3-capsule-open" data-testid="clique-capsule-open" data-samples={samples && samples.size > 0 ? 'true' : undefined}>
-          {strip}
-        </div>
-      )}
-    </div>
   )
 }
 

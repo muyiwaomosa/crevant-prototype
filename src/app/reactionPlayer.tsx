@@ -242,6 +242,7 @@ export function ReactionPlayer({
   // Founder decision (Dec 16): the original is the main picture and the reaction the small window, until the viewer
   // swaps them (a tap on the small window) or opens the player full screen.
   const [swapped, setSwapped] = useState(leadWithReaction)
+  const [clipAspect, setClipAspect] = useState<number | null>(null)
   const [expanded, setExpanded] = useState(false)
   // Founder request (Dec 24): the original's sound under the reaction (full, lowered or muted), remembered on this
   // device. Only the original changes; the reaction's own sound is untouched.
@@ -520,7 +521,10 @@ export function ReactionPlayer({
   const swapLabel = swapped ? `Show ${creditName}'s ${noun} larger` : `Show ${reactorName}'s reaction larger`
   const smallName = swapped ? `${creditName}'s ${noun}` : `${reactorName}'s reaction`
   const onMedia = expanded
-  const aspect = identity && original.kind !== 'gone' ? (original.aspect ?? 4 / 3) : null
+  // Premium redesign (design_v3, PR B; the hosted reaction-pip run, Dec 24): where the reaction leads, the frame takes
+  // the reaction clip's own shape once its header is read (upright 3:4 until then), so the reaction is not shown small
+  // inside a wide original's frame. Nothing is stretched: the main picture stays whole (object-contain).
+  const aspect = identity && original.kind !== 'gone' ? (leadWithReaction ? (clipAspect ?? 3 / 4) : (original.aspect ?? 4 / 3)) : null
   const originalFirst = first(creditName)
   const reactorFirst = reactorNameGiven === undefined ? reactorChip : first(reactorChip)
   const controls = (
@@ -690,6 +694,7 @@ export function ReactionPlayer({
                   poster={k === 0 ? (clipPosters[0] ?? undefined) : undefined}
                   playsInline
                   preload={k === 0 ? preload(clipPosters[0]) : started ? 'auto' : 'none'}
+                  onLoadedMetadata={k === 0 && leadWithReaction ? (e) => e.currentTarget.videoWidth > 0 && setClipAspect(immersiveAspect(e.currentTarget.videoWidth, e.currentTarget.videoHeight)) : undefined}
                   onTimeUpdate={(e) => onTime(k, e.currentTarget)}
                   onWaiting={() => clipWaiting(k)}
                   onPlaying={() => clipPlaying(k)}

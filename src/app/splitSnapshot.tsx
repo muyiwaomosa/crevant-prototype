@@ -8,6 +8,7 @@ import { MemberAvatar } from './components'
 import { qualifyingScore } from './connection'
 import { useEarningRules } from './earningRules'
 import { useFeaturesState } from './onboarding'
+import { useDesignV3On } from './designV2'
 import { fmt, useConnection, type LoyaltyAccount } from './connection'
 import type { BoostView } from './boostStatus'
 import {
@@ -109,6 +110,7 @@ function useReread<T>(read: (() => Promise<T | null>) | null, key: unknown): T |
 export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, rules, loyalty, boost, historyRows, historyHref, showBalance, anchorId }: Props) {
   const api = useAppApi()
   const id = useId()
+  const v3 = useDesignV3On()
   const ctx = useConnection()
   const score = ctx?.progress?.score
   const today = ctx?.progress?.today
@@ -213,7 +215,8 @@ export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, 
           ) : goal?.kind === 'qualify' ? (
             goal.qualified ? (
               <span>
-                <Check className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
+                {/* PR B (design_v3): no tick; the words say it. */}
+                {!v3 && <Check className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />}
                 You’ve reached the {fmt(goal.target)} needed to qualify.
               </span>
             ) : (

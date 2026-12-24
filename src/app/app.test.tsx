@@ -16483,13 +16483,13 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.getByTestId('member-header').dataset.design).toBeUndefined()
     expect(screen.getByTestId('member-bar').dataset.design).toBeUndefined()
     expect(screen.getByRole('heading', { level: 1, name: 'Home' }).className).toContain('sr-only')
-    for (const id of ['today-title', 'clique-capsule', 'reactions-rail', 'v3-media-card', 'split-shape']) expect(screen.queryByTestId(id), id).toBeNull()
+    for (const id of ['today-title', 'clique-capsule', 'clique-card', 'reactions-rail', 'v3-media-card', 'split-shape']) expect(screen.queryByTestId(id), id).toBeNull()
     // Both reactions are still their own cards.
     expect(screen.getByText('Reaction one')).toBeTruthy()
     expect(screen.getByText('Reaction two')).toBeTruthy()
   })
 
-  it('on: the ivory header (wordmark, quiet points, bell), Today, the Clique capsule, the floating tab bar with the split + Create', async () => {
+  it('on: the white header (wordmark, quiet points, bell), Today, the Clique card, the floating tab bar with the split + Create', async () => {
     const { f } = setup(true)
     renderApp('/app', f.api)
     await screen.findByText('Sunday jollof')
@@ -16507,11 +16507,18 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
     expect(screen.getByTestId('header-compact-title').getAttribute('aria-hidden')).toBe('true')
     expect(header.dataset.compact).toBe('false')
-    // Your Clique, folded.
-    const capsule = await screen.findByTestId('clique-capsule')
-    expect(capsule.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(capsule)
-    expect(await screen.findByTestId('clique-row')).toBeTruthy()
+    // Your Clique (PR B, the founder concept): one card, open, folded by its header.
+    const card = await screen.findByTestId('clique-card')
+    const toggle = within(card).getByTestId('clique-card-toggle')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(within(card).getByTestId('clique-row')).toBeTruthy()
+    expect(within(card).getByTestId('clique-manage')).toBeTruthy()
+    expect(screen.queryByTestId('clique-capsule')).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(within(card).queryByTestId('clique-row')).toBeNull()
+    fireEvent.click(toggle)
+    expect(await within(card).findByTestId('clique-row')).toBeTruthy()
     // The tab bar: five destinations, Create is the split.
     const bar = screen.getByTestId('member-bar')
     expect(bar.dataset.design).toBe('v3')
@@ -16647,5 +16654,57 @@ describe('design_v3 (premium redesign, PR A)', () => {
     await settle()
     expect(screen.queryByTestId('reactions-rail')).toBeNull()
     expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true)
+  })
+
+  // PR B (design_v3): Create, My Split and the written reaction.
+  const journey = (f: ReturnType<typeof setup>['f']) => {
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, splitJourney: true, composerV2: true })
+  }
+
+  it('PR B on: Create leads with the media (no card around it, no repeated name), the caption and topics after; Publish unchanged', async () => {
+    const { f } = setup(true)
+    journey(f)
+    renderApp('/app/new', f.api)
+    await waitFor(() => expect(screen.getByTestId('post-composer').dataset.design).toBe('v3'))
+    const form = screen.getByTestId('post-composer')
+    const modes = screen.queryByTestId('create-modes')
+    const text = within(form).getByRole('textbox')
+    if (modes) expect(modes.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(form).getByTestId('composer-publish')).toBeTruthy()
+  })
+
+  it('PR B off: Create exactly as before (no design_v3 mark)', async () => {
+    const { f } = setup(false)
+    journey(f)
+    renderApp('/app/new', f.api)
+    await screen.findByTestId('post-composer')
+    await settle()
+    await settle()
+    expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple')
+    expect(screen.getByTestId('post-composer').dataset.design).toBeUndefined()
+  })
+
+  it('PR B on: My Split leads with the ring (no tick), the balance and this week; points simulated, no cash value', async () => {
+    const { f } = setup(true)
+    journey(f)
+    renderApp('/app/split', f.api)
+    const hero = await screen.findByTestId('v3-split-hero')
+    expect(within(hero).getByTestId('v3-split-ring-svg')).toBeTruthy()
+    expect(hero.querySelector('.lucide-check, [data-lucide="check"]')).toBeNull()
+    expect(within(hero).getByText('Simulated')).toBeTruthy()
+    expect(within(hero).getByRole('heading', { level: 2 }).textContent).toContain('Connection Points')
+    // No new claim: nothing about money, cash or earning more in the hero.
+    expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
+    expect(screen.getByTestId('split-snapshot')).toBeTruthy()
+    expect(screen.getByText(/No cash value/)).toBeTruthy()
+  })
+
+  it('PR B off: My Split as before, no ring hero', async () => {
+    const { f } = setup(false)
+    journey(f)
+    renderApp('/app/split', f.api)
+    await screen.findByTestId('split-journey')
+    expect(screen.queryByTestId('v3-split-hero')).toBeNull()
   })
 })

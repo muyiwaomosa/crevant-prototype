@@ -10,7 +10,8 @@
  * the app's own lettering (Archivo 800), as the logo lock-up sets it.
  *
  * Palette, from the official logo (src/logo/splitpost-logo.svg), used quietly:
- *   ivory   #faf7f1  the ground (light)            navy  #0c1631  the ground (dark)
+ *   white   #ffffff  the ground (light), --sp3-ground   navy  #0c1631  the ground (dark)
+ *   card    #f6f6f4  cards and fields on it (--sp3-card), hairline #ecece9, sunken #eeeeeb
  *   navy    #101a36  ink text (light)              ivory #faf7f1  ink text (dark)
  *   cobalt  #2447a6  links, Share, the ring (light); lifted cobalt #8da6ee where cobalt must read on navy
  *   seafoam #a8d9cf  only as soft tints: the Clique count, new dots, selected chips
@@ -22,16 +23,20 @@
  * 1. Tokens, light. They override the design_v2 values (designV2.css), so every screen follows.
  */
 :root[data-design-v3] {
+  /* The page ground: ONE token for every member screen and the header surface (founder, Dec 24: pure white, not the
+     cream). Change it here and everything follows. Cards and fields sit on it as a very light neutral (--sp3-card). */
+  --sp3-ground: #ffffff;
+  --sp3-card: #f6f6f4;
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-sp-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-sp-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-paper: #faf7f1;
-  --color-card: #ffffff;
-  --color-ink-50: #faf7f1;
-  --color-ink-100: #f0ebe0;
-  --color-ink-200: #e5dfd2;
+  --color-paper: var(--sp3-ground);
+  --color-card: var(--sp3-card);
+  --color-ink-50: var(--sp3-card);
+  --color-ink-100: #eeeeeb;
+  --color-ink-200: #ecece9;
   --color-ink-400: #545c77;
   --color-ink-500: #4a526d;
   --color-ink-600: #3e4766;
@@ -39,21 +44,21 @@
   --color-ink-800: #1a2442;
   --color-ink-900: #101a36;
   --color-brand-900: #101a36;
-  --color-hairline: #e5dfd2;
-  --color-card-edge: #e5dfd2;
+  --color-hairline: #ecece9;
+  --color-card-edge: #ecece9;
   --color-muted: #545c77;
   --color-sp-ink: #101a36;
   --color-sp-muted: #545c77;
   --color-sp-identity-ink: #101a36;
   --color-sp-identity-muted: #545c77;
-  --color-sp-topic-chip: #f0ebe0;
+  --color-sp-topic-chip: #eeeeeb;
   --color-sp-secondary-tint: #dcefea;
-  --color-surface-page: #faf7f1;
-  --color-surface-inset: #f0ebe0;
+  --color-surface-page: var(--sp3-ground);
+  --color-surface-inset: #eeeeeb;
   --color-surface-tint: #dcefea;
   --color-text-primary: #101a36;
   --color-text-secondary: #545c77;
-  --color-border: #e5dfd2;
+  --color-border: #ecece9;
   --color-chip-bg: #dcefea;
   --color-toast-text: #101a36;
   --color-surface-inverse: #101a36;
@@ -62,29 +67,29 @@
   --color-on-accent-2: #101a36;
   --color-on-original-badge: #101a36;
   --color-on-floating-edge: #101a36;
-  /* The header: the ivory ground with navy ink (no cobalt band). */
-  --color-surface-header: #faf7f1;
-  --color-header-edge: #e5dfd2;
+  /* The header: the page ground with navy ink (no cobalt band). */
+  --color-surface-header: var(--sp3-ground);
+  --color-header-edge: #ecece9;
   --color-on-header: #101a36;
   --color-header-hover: rgb(16 26 54 / 0.06);
   --color-header-muted: #545c77;
   --color-header-focus: #2447a6;
-  --color-header-track: #e5dfd2;
+  --color-header-track: #ecece9;
   --color-header-progress: #2447a6;
 
   /* Shape: 28px cards, 20px tiles; one soft lift for floating things only. */
   --radius-media: 28px;
   --radius-card: 28px;
-  --shadow-nav: 0 12px 32px -12px rgb(16 26 54 / 0.35);
+  --shadow-nav: 0 10px 28px -12px rgb(16 26 54 / 0.2);
 
   /* Own tokens (sp3-*). */
-  --sp3-bg: #faf7f1;
-  --sp3-surface: #ffffff;
-  --sp3-sunken: #f0ebe0;
+  --sp3-bg: var(--sp3-ground);
+  --sp3-surface: var(--sp3-card);
+  --sp3-sunken: #eeeeeb;
   --sp3-ink: #101a36;
   --sp3-ink2: #3e4766;
   --sp3-ink3: #545c77;
-  --sp3-line: #e5dfd2;
+  --sp3-line: #ecece9;
   --sp3-link: #2447a6;
   --sp3-ring: #2447a6;
   --sp3-tint: #dcefea;
@@ -92,8 +97,8 @@
   --sp3-count: #a8d9cf;
   --sp3-on-count: #0c1631;
   --sp3-dot: #2447a6;
-  --sp3-glass: rgb(255 253 249 / 0.84);
-  --sp3-glass-edge: rgb(16 26 54 / 0.08);
+  --sp3-glass: color-mix(in srgb, var(--sp3-card) 88%, transparent);
+  --sp3-glass-edge: #ecece9;
   --sp3-split-top: #2447a6;
   --sp3-split-bottom: #a8d9cf;
   --sp3-create-shadow: 0 8px 20px -10px rgb(36 71 166 / 0.55);
@@ -107,7 +112,10 @@
  * 2. Tokens, dark (with data-theme="dark", theme.ts): the navy ground, ivory ink, lifted cobalt where cobalt must read.
  */
 :root[data-design-v3][data-theme='dark'] {
-  --color-paper: #0c1631;
+  /* The page ground (dark): navy. */
+  --sp3-ground: #0c1631;
+  --sp3-card: #13204a;
+  --color-paper: var(--sp3-ground);
   --color-card: #13204a;
   --color-ink-50: #13204a;
   --color-ink-100: #1a2856;
@@ -127,7 +135,7 @@
   --color-sp-identity-muted: #a9afc8;
   --color-sp-topic-chip: #1a2856;
   --color-sp-secondary-tint: #183a45;
-  --color-surface-page: #0c1631;
+  --color-surface-page: var(--sp3-ground);
   --color-surface-card: #13204a;
   --color-surface-elevated: #1a2856;
   --color-surface-inset: #13204a;
@@ -145,7 +153,7 @@
   --color-nav-active-fg: #8da6ee;
   --color-nav-active-bg: #1a2856;
   --color-sp-link: #8da6ee;
-  --color-surface-header: #0c1631;
+  --color-surface-header: var(--sp3-ground);
   --color-header-edge: #26346a;
   --color-on-header: #faf7f1;
   --color-header-hover: rgb(250 247 241 / 0.08);
@@ -155,7 +163,7 @@
   --color-header-progress: #8da6ee;
   --shadow-nav: 0 12px 32px -12px rgb(0 0 0 / 0.6);
 
-  --sp3-bg: #0c1631;
+  --sp3-bg: var(--sp3-ground);
   --sp3-surface: #13204a;
   --sp3-sunken: #1a2856;
   --sp3-ink: #faf7f1;
@@ -167,7 +175,7 @@
   --sp3-tint: #183a45;
   --sp3-on-tint: #a8d9cf;
   --sp3-dot: #a8d9cf;
-  --sp3-glass: rgb(19 32 74 / 0.78);
+  --sp3-glass: color-mix(in srgb, var(--sp3-card) 84%, transparent);
   --sp3-glass-edge: rgb(250 247 241 / 0.1);
   --sp3-create-shadow: 0 0 0 1.5px rgb(250 247 241 / 0.28), 0 8px 20px -10px rgb(0 0 0 / 0.6);
   /* Cobalt does not read on navy: the lifted cobalt with navy type. */
@@ -188,6 +196,12 @@
   font-weight: revert-layer;
   font-synthesis-weight: auto;
   letter-spacing: -0.015em;
+}
+
+/* Every profile picture is a circle under design_v3 (founder, Dec 24: "lets make the profiles circle instead"), the
+   initials too, wherever it appears (Profile, bylines, reaction headers, the rail, comments, the Clique). */
+:root[data-design-v3] [data-avatar] {
+  border-radius: 9999px !important;
 }
 
 /* ---------------------------------------------------------------------------
@@ -281,7 +295,7 @@
   background: var(--sp3-glass);
   -webkit-backdrop-filter: blur(24px) saturate(1.8);
   backdrop-filter: blur(24px) saturate(1.8);
-  box-shadow: inset 0 0 0 0.5px var(--sp3-glass-edge), var(--shadow-nav);
+  box-shadow: inset 0 0 0 1px var(--sp3-glass-edge), var(--shadow-nav);
 }
 @media (min-width: 700px) {
   .sp3-tabbar {
@@ -402,59 +416,6 @@
   letter-spacing: -0.025em;
 }
 
-.sp3-capsule {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 60px;
-  padding: 8px 12px 8px 10px;
-  border-radius: 30px;
-  background: var(--sp3-surface);
-  box-shadow: inset 0 0 0 1px var(--sp3-line);
-  color: var(--sp3-ink3);
-  text-align: left;
-}
-.sp3-capsule:focus-visible {
-  outline: 2px solid var(--sp3-ring);
-  outline-offset: 2px;
-}
-.sp3-stack {
-  display: inline-flex;
-  flex: none;
-}
-.sp3-stack > * + * {
-  margin-left: -9px;
-}
-.sp3-stack > * {
-  border-radius: 9999px;
-  box-shadow: 0 0 0 2px var(--sp3-surface);
-}
-.sp3-capsule-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.sp3-capsule-text b {
-  font: 600 15px/20px var(--font-sans);
-  color: var(--sp3-ink);
-}
-.sp3-capsule-text span {
-  font: 500 13px/18px var(--font-sans);
-  color: var(--sp3-ink3);
-}
-.sp3-count {
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 12px;
-  background: var(--sp3-count);
-  color: var(--sp3-on-count);
-  font: 700 13px/24px var(--font-sans);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
 .sp3-chevron {
   flex: none;
   width: 20px;
@@ -465,19 +426,128 @@
 [aria-expanded='true'] > .sp3-chevron {
   transform: rotate(180deg);
 }
-.sp3-capsule-open {
-  margin-top: 8px;
+
+/* Your Clique (PR B, the founder's concept): one card on the ground, the header line with the chevron, circles. */
+.sp3-clique {
   border-radius: 28px;
   background: var(--sp3-surface);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
-  padding: 12px 0 2px;
   overflow: hidden;
 }
-/* The existing Clique strip inside the open capsule: no page margins or line of its own. */
-.sp3-capsule-open > section[data-testid='clique-row'] {
-  margin: 0 !important;
-  border: 0 !important;
-  padding-top: 0 !important;
+.sp3-clique-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px 8px 20px;
+  border-radius: 28px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.sp3-clique[data-open='false'] .sp3-clique-head {
+  padding-bottom: 12px;
+}
+.sp3-clique-head:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: -3px;
+}
+.sp3-clique-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sp3-clique-title b {
+  font: 600 17px/22px var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--sp3-ink);
+}
+.sp3-clique-title span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 400 15px/20px var(--font-sans);
+  color: var(--sp3-ink3);
+}
+.sp3-clique-row {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 4px 16px 16px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+.sp3-clique-row::-webkit-scrollbar {
+  display: none;
+}
+.sp3-clique-row > li {
+  flex: none;
+  scroll-snap-align: start;
+}
+.sp3-clique-tile {
+  position: relative;
+  width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-radius: 16px;
+  font: 500 14px/18px var(--font-sans);
+  color: var(--sp3-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.sp3-clique-tile:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+.sp3-clique-pic {
+  position: relative;
+  display: block;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+}
+.sp3-clique-dot {
+  position: absolute;
+  /* On the circle's edge, at about one o'clock. */
+  right: 3px;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sp3-dot);
+  box-shadow: 0 0 0 2.5px var(--sp3-surface);
+}
+.sp3-clique-manage {
+  display: grid;
+  place-items: center;
+  background: var(--sp3-sunken);
+  color: var(--sp3-ink2);
+}
+.sp3-clique-manage svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.8;
+}
+.sp3-clique-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+.sp3-clique-hint {
+  max-width: 220px;
+  align-self: center;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--sp3-ink3);
 }
 
 .sp3-rail {
@@ -827,6 +897,469 @@
   margin: -8px 0;
 }
 
+/* A written reaction (PR B): the original as a quiet quoted card under the reaction's words, no tints or badge. */
+.sp3-quote {
+  margin-top: 12px;
+  padding: 12px 14px 14px;
+  border-radius: 20px;
+  background: var(--sp3-surface);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+.sp3-quote-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font: 600 14px/20px var(--font-sans);
+  color: var(--sp3-ink);
+  white-space: nowrap;
+}
+.sp3-quote-by > a:not([data-testid]),
+.sp3-quote-by > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp3-quote-when {
+  flex: none;
+  margin-left: auto;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sp3-ink3);
+}
+.sp3-quote-text {
+  display: block;
+  margin-top: 8px;
+  border-radius: 8px;
+  font: 400 15px/21px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-quote-text:focus-visible,
+.sp3-quote-when:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * PR B. Create: no card around the composer, the media first (Library as the large field, Photo and Video beside it),
+ * then the caption on a hairline, the topic chips, quiet round tools; the review step's media at 28px corners. The
+ * composer's own order, words and behaviour are unchanged (live camera, takes, mentions, Aa styling, visual first).
+ */
+:root[data-design-v3] .rounded-card:has(> form[data-testid='post-composer'][data-design='v3']) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] > button {
+  aspect-ratio: auto;
+  min-height: 96px;
+  border-radius: 24px;
+  background: var(--sp3-surface);
+  color: var(--sp3-ink);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+  font: 600 15px/20px var(--font-sans);
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] > button:first-child {
+  grid-column: 1 / -1;
+  min-height: 220px;
+  border-radius: 28px;
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] > button:first-child svg {
+  width: 40px;
+  height: 40px;
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] > button:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+:root[data-design-v3] form[data-design='v3'] [data-composer-section='identity'] {
+  display: none;
+}
+:root[data-design-v3] form[data-design='v3'] textarea,
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] textarea {
+  border-bottom: 1px solid var(--sp3-line);
+  border-radius: 0;
+  padding-bottom: 12px;
+  font: 400 17px/24px var(--font-sans);
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='composer-toolbar'] {
+  background: var(--sp3-bg);
+  border-top-color: var(--sp3-line);
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='composer-actions'] button > span:first-child,
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='composer-topic'][aria-pressed='false'],
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='composer-mention'] {
+  background: var(--sp3-sunken);
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] form[data-design='v3'] [data-testid='composer-actions'] button[aria-pressed='true'] > span:first-child {
+  background: var(--sp3-ink);
+  color: var(--sp3-bg);
+}
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] {
+  background: var(--sp3-bg);
+}
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='composer-bar'],
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='composer-toolbar'] {
+  background: var(--sp3-bg);
+  border-color: var(--sp3-line);
+}
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='photo-attachment'] img,
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='photo-attachment'] > div,
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='video-attachment'] video {
+  border-radius: 28px;
+}
+:root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='composer-publish'] {
+  flex: 1;
+  min-height: 52px;
+  border-radius: 26px;
+  font: 600 17px/1 var(--font-sans);
+}
+
+/* ---------------------------------------------------------------------------
+ * PR B. Discover: no cobalt band or white sheet; the large title and the sunken search on the page ground, the tabs as
+ * a quiet segmented control, the blended For you (pills, Picked for you, Creators to follow, new creators, an interest),
+ * then the Trending grid. Signature screens (.sig) take the ground too, so no white slab shows in dark mode.
+ */
+:root[data-design-v3] .sig {
+  --sig-surface: var(--sp3-ground);
+  --sig-band: var(--sp3-ground);
+  --sig-on-band: var(--sp3-ink);
+  --sig-field-bg: var(--sp3-sunken);
+  --sig-field-text: var(--sp3-ink);
+  --sig-field-muted: var(--sp3-ink2);
+  --sig-line: var(--sp3-line);
+  --sig-text: var(--sp3-ink);
+  --sig-muted: var(--sp3-ink2);
+}
+.sp3-discover-head {
+  padding: 4px 4px 14px 8px;
+}
+.sp3-discover-head form {
+  margin-top: 12px;
+}
+:root[data-design-v3][data-design='v2'] main h1.sp3-title,
+:root[data-design-v3][data-design='v2'] main .sp3-discover-head h1.sp3-title {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+:root[data-design-v3] [data-testid='discover-sheet'][data-design='v3'] [data-testid='discover-tabs'] {
+  margin: 0;
+  padding: 3px;
+  gap: 2px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+:root[data-design-v3] [data-testid='discover-sheet'][data-design='v3'] [data-testid='discover-tabs'] > button {
+  margin: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 9999px;
+  font: 600 15px/1 var(--font-sans);
+  color: var(--sp3-ink2);
+}
+:root[data-design-v3] [data-testid='discover-sheet'][data-design='v3'] [data-testid='discover-tabs'] > button[aria-selected='true'] {
+  background: var(--sp3-ground);
+  color: var(--sp3-ink);
+  box-shadow: 0 1px 3px rgb(16 26 54 / 0.12);
+}
+.sp3-section-title {
+  margin: 0;
+  font: 700 20px/26px var(--font-sans);
+  letter-spacing: -0.015em;
+  color: var(--sp3-ink);
+}
+:root[data-design-v3][data-design='v2'] main h2.sp3-section-title {
+  font-weight: 700;
+}
+.sp3-see-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  font: 600 15px/1 var(--font-sans);
+  color: var(--sp3-link);
+}
+.sp3-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  white-space: nowrap;
+  font: 600 15px/1 var(--font-sans);
+  color: var(--sp3-ink);
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+.sp3-pill[data-on='true'] {
+  background: var(--sp3-ink);
+  color: var(--sp3-ground);
+  box-shadow: none;
+}
+.sp3-pill:focus-visible,
+.sp3-see-all:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+.sp3-picked [data-testid='mosaic-tile'] {
+  border-radius: 28px;
+}
+.sp3-creator {
+  flex: none;
+  width: 176px;
+  padding: 10px;
+  border-radius: 24px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+.sp3-creator-mosaic {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
+  height: 156px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--sp3-sunken);
+}
+.sp3-creator-mosaic[data-count='0'] {
+  display: block;
+}
+.sp3-creator-mosaic[data-count='1'] > .sp3-creator-thumb {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.sp3-creator-mosaic[data-count='2'] > .sp3-creator-thumb:first-child,
+.sp3-creator-mosaic[data-count='3'] > .sp3-creator-thumb:first-child {
+  grid-row: 1 / -1;
+}
+.sp3-creator-mosaic[data-count='2'] > .sp3-creator-thumb:nth-child(2) {
+  grid-row: 1 / -1;
+}
+.sp3-creator-thumb {
+  position: relative;
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+}
+.sp3-creator-thumb > a {
+  position: absolute !important;
+  inset: 0;
+  aspect-ratio: auto !important;
+  height: 100%;
+  border-radius: 0 !important;
+}
+.sp3-card {
+  border-radius: 24px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+
+/* ---------------------------------------------------------------------------
+ * PR B. Profile: the centred identity on the ground; "Followed by"; Help & support (your own); the Support card
+ * (someone else's: words only); Posts and Reactions as a segmented control over the grid.
+ */
+.sp3-followed-by {
+  margin: -4px 0 0;
+  text-align: center;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-help {
+  border-radius: 20px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+  overflow: hidden;
+}
+.sp3-help-row,
+.sp3-help-item {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  font: 600 16px/22px var(--font-sans);
+  color: var(--sp3-ink);
+  text-align: left;
+}
+.sp3-help-row[aria-expanded='true'] > .sp3-chevron {
+  rotate: 180deg;
+}
+.sp3-help-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp3-help-list > li + li,
+.sp3-help-list > li:first-child {
+  box-shadow: inset 0 1px 0 var(--sp3-line);
+}
+.sp3-help-item {
+  font-weight: 500;
+  color: var(--sp3-ink);
+}
+.sp3-help-item > svg {
+  color: var(--sp3-ink3);
+}
+.sp3-help-row:focus-visible,
+.sp3-help-item:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: -2px;
+}
+.sp3-support {
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+.sp3-support-title {
+  margin: 0;
+  font: 700 17px/22px var(--font-sans);
+  color: var(--sp3-ink);
+}
+:root[data-design-v3][data-design='v2'] main h2.sp3-support-title {
+  font-weight: 700;
+}
+.sp3-support-text {
+  margin: 6px 0 0;
+  font: 400 15px/21px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-support-note {
+  margin: 10px 0 0;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sp3-ink3);
+}
+:root[data-design-v3] [data-testid='profile-header'] [data-testid='profile-identity'] h1 {
+  font: 700 26px/32px var(--font-sans);
+  letter-spacing: -0.02em;
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] [data-testid='profile-tabs'] {
+  gap: 2px;
+  margin: 4px 0 8px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] {
+  margin: 0;
+  min-height: 44px;
+  flex-direction: row;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9999px;
+  font: 600 15px/1 var(--font-sans);
+  color: var(--sp3-ink2);
+}
+:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'][aria-selected='true'] {
+  background: var(--sp3-ground);
+  color: var(--sp3-ink);
+  box-shadow: 0 1px 3px rgb(16 26 54 / 0.12);
+}
+
+/* ---------------------------------------------------------------------------
+ * PR B. My Split: the ring (cobalt on a quiet track, no tick), the balance in its centre, this week beneath.
+ */
+.sp3-split-hero {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 8px 0 4px;
+}
+.sp3-split-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--sp3-link);
+}
+.sp3-split-centre {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+}
+.sp3-split-figure {
+  font: 700 40px/44px var(--font-sans);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp3-ink);
+}
+.sp3-split-unit {
+  font: 600 13px/18px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-split-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 600 16px/22px var(--font-sans);
+  color: var(--sp3-ink);
+}
+:root[data-design-v3][data-design='v2'] main h2.sp3-split-title {
+  font-weight: 600;
+}
+.sp3-split-chip {
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: var(--sp3-sunken);
+  font: 600 12px/18px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-split-week {
+  width: 100%;
+  margin-top: 6px;
+  padding: 14px 16px;
+  border-radius: 24px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+.sp3-split-week-title {
+  margin: 0;
+  font: 600 15px/20px var(--font-sans);
+  color: var(--sp3-ink);
+}
+.sp3-split-week-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px 0 0;
+}
+.sp3-split-week-row > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.sp3-split-week-row dt {
+  font: 400 13px/18px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-split-week-row dd {
+  margin: 0;
+  font: 700 22px/26px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--sp3-ink);
+}
+.sp3-split-week-note {
+  margin: 8px 0 0;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+
 /* The composer's primary action (Publish, Post, Share reaction), wherever it appears: the Share colour. */
 :root[data-design-v3] [data-composer-section='publish'] > button[type='submit'],
 :root[data-design-v3] [data-testid='composer-publish'],
@@ -884,6 +1417,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sp3-clique-row {
+    scroll-behavior: auto;
+  }
   .sp3-chevron,
   .sp3-header {
     transition: none;

@@ -53,7 +53,8 @@ import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { useDesignV2On, useDesignV3On } from './designV2'
-import { CliqueCapsule, ReactionsRail, TodayTitle, groupReactions, type ReactionGroup } from './designV3'
+import { ReactionsRail, TodayTitle, groupReactions, type ReactionGroup } from './designV3'
+import { CliqueCard } from './designV3Clique'
 import { usePostReactions } from './reactions'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
@@ -521,12 +522,13 @@ function CliqueRow() {
   // SP-PRODUCT-004 final Home decision (Dec 15, hybrid): with design_v2 the original Clique strip stays exactly as it
   // was (pictures, first names, unseen counts, seafoam rings, Edit Clique), right above the original Connection Points
   // card. The cobalt band of the earlier concept is not used.
-  // Premium redesign (design_v3): the same strip, folded into one capsule ("Your Clique", stacked pictures, "N new").
+  // Premium redesign (design_v3; the founder's Clique concept, PR B): one card, "Your Clique" and its new posts over a
+  // row of circular pictures (newest post first, as the strip), Manage Clique last; it folds and opens.
   if (v3 && relationships.data) {
     const members = stripMembers(relationships.data, unseen.data ?? [], true)
     return (
-      <div className="mb-2" data-tour="clique-row">
-        <CliqueCapsule members={members} samples={samples} strip={<CliqueStrip clique={members} samples={samples} signature />} />
+      <div className="mb-2">
+        <CliqueCard members={members} samples={samples} />
       </div>
     )
   }

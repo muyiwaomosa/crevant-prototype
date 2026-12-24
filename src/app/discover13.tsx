@@ -11,9 +11,10 @@ import { loadFeatures, peekFeatures } from './onboarding'
 import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
 import { railShowsCreators } from './ux13Layout'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { useMaybeMyProfile } from './AppApiContext'
 import { capacityLabel, useCliqueLimit } from './cliqueLimit'
-import { MosaicGrid, MosaicSkeleton, mosaicKind, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { MosaicGrid, MosaicSkeleton, MosaicTile, mosaicKind, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './profileSignature.css'
 
@@ -624,12 +625,18 @@ function SignatureDiscover() {
     setParams(p, { replace: true })
   }
   const kindLabel = KINDS.find(([k]) => k === kind)?.[1] ?? 'All posts'
-  const lead = useHeaderLead()
+  const headerLead = useHeaderLead()
+  // Premium redesign, PR B (design_v3): no band. The large dark title on the page ground, the search beneath it, then
+  // the blended For you (below), the tabs kept for Topics and Creators.
+  const v3 = useDesignV3On()
+  const lead = v3 ? null : headerLead
   return (
-    <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design="signature">
-      <header data-sig-band="" className={clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-1' : 'pt-4')} data-testid="discover-band">
+    <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design={v3 ? 'v3' : 'signature'}>
+      <header data-sig-band={v3 ? undefined : ''} className={v3 ? 'sp3-discover-head' : clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-1' : 'pt-4')} data-testid="discover-band">
         {/* On phones the title stands in the header's row (one compact header); else it heads the band. */}
-        {lead ? (
+        {v3 ? (
+          <h1 className="sp3-title">Discover</h1>
+        ) : lead ? (
           <HeaderLead slot={lead} replacesBrand>
             <h1 className={clsx(HEADER_TITLE_CLASS, 'pl-1')}>Discover</h1>
           </HeaderLead>
@@ -646,7 +653,7 @@ function SignatureDiscover() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Splitpost"
+            placeholder={v3 ? 'Interests, creators, posts' : 'Search Splitpost'}
             autoComplete="off"
             enterKeyHint="search"
             className="h-12 w-full rounded-full border-0 bg-[var(--sig-field-bg)] pl-12 pr-12 text-base text-[var(--sig-field-text)] placeholder:text-[var(--sig-field-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)] [&::-webkit-search-cancel-button]:hidden"
@@ -665,7 +672,7 @@ function SignatureDiscover() {
           )}
         </form>
       </header>
-      <div className="relative -mx-3 -mt-[18px] min-h-[60vh] overflow-x-clip rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5" data-testid="discover-sheet">
+      <div className={v3 ? 'relative min-h-[60vh] overflow-x-clip pb-6 pt-1' : 'relative -mx-3 -mt-[18px] min-h-[60vh] overflow-x-clip rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5'} data-testid="discover-sheet" data-design={v3 ? 'v3' : undefined}>
         {searching ? (
           <SignatureSearchResults q={q} />
         ) : (
@@ -676,6 +683,8 @@ function SignatureDiscover() {
               {tab === 'creators' && <AllCreators porcelain />}
               {tab === 'posts' && (
           <>
+            {v3 && <DiscoverBlendV3 />}
+            {v3 && <h2 className="sp3-section-title pt-6" data-testid="discover-trending-title">Trending</h2>}
             <div className="flex items-center gap-2">
               <div role="group" aria-label="Show posts" className="flex flex-1 gap-2">
                 {FEEDS.map(([key, label]) => (
@@ -706,6 +715,176 @@ function SignatureDiscover() {
         )}
       </div>
     </section>
+  )
+}
+
+/**
+ * Premium redesign, PR B (design_v3): Discover's blended For you, above the Trending grid, built only from reads the app
+ * already makes: the member's interests as pills (For you first), one post Picked for you with Follow (For you's own
+ * feed, app_discover_feed), Creators to follow shown through their posts (app_discover_creators, with posts from the
+ * same Discover reads), new creators to watch (the same list's new-creator flag) and an interest the member has not
+ * chosen yet (the topic catalog). Each part is left out while it loads, on an error or when it has nothing to show.
+ * Discover's ranking is the server's and stays apart from Connection Points: nothing here counts toward points.
+ */
+export function DiscoverBlendV3() {
+  const api = useAppApi()
+  const me = useMaybeMyProfile()?.profile.id ?? null
+  const { myInterests } = useUx13Discover()
+  const catalog = useCatalog(`${CACHE}:v3:catalog`)
+  const mine = useLoad(async () => (myInterests ? ((await api.ux13Topics?.myInterests()) ?? null) : null), [api, myInterests], { cacheKey: `${CACHE}:v3:mine` })
+  const feed = useLoad(async () => (await api.discoverFeed()) ?? [], [api], { cacheKey: `${CACHE}:v3:feed` })
+  const popular = useLoad(async () => (await api.ux13Topics?.popularPosts(null, SIGNATURE_PAGE)) ?? [], [api], { cacheKey: `${CACHE}:signature:popular:all` })
+  const following = useLoad(async () => new Set(((await api.relationships()) ?? []).map((r) => r.id)), [api], { cacheKey: `${CACHE}:v3:following` })
+  const creators = useLoad(() => loadCreators(api, null), [api], { cacheKey: `${CACHE}:v3:creators` })
+  const [followed, setFollowed] = useState<Record<string, boolean>>({})
+  const isFollowing = (id: string, base: boolean) => followed[id] ?? base
+  const onFollow = (id: string) => (f: boolean) => setFollowed((m) => ({ ...m, [id]: f }))
+  // The interests as pills: the member's picks, named from the catalog.
+  const labels = new Map<string, string>()
+  for (const i of catalog.data?.interests ?? []) {
+    labels.set(i.id, i.label)
+    for (const t of i.topics) labels.set(t.id, t.label)
+  }
+  const interestOf = (id: string) => catalog.data?.interests.find((i) => i.id === id || i.topics.some((t) => t.id === id)) ?? null
+  const picks = (mine.data?.available ? mine.data.nodes : []).filter((n) => !n.retired && labels.has(n.id)).slice(0, 8)
+  // Picked for you: the first post of For you with a picture or video, by someone the member does not follow.
+  const posts = [...(feed.data ?? []), ...(popular.data ?? [])]
+  const picked = following.data
+    ? (feed.data ?? []).find((p) => p.author.id !== me && !following.data!.has(p.author.id) && (p.media?.kind === 'photo' || p.media?.kind === 'video')) ?? null
+    : null
+  const people = (creators.data ?? []).filter((c) => c.id !== me && !c.followedByMe)
+  const rail = people.filter((c) => !c.isNewCreator).slice(0, 8)
+  const fresh = people.filter((c) => c.isNewCreator).slice(0, 3)
+  const postsBy = (id: string) => posts.filter((p, k) => p.author.id === id && posts.findIndex((x) => x.id === p.id) === k).slice(0, 3)
+  const chosen = new Set(picks.map((n) => n.id))
+  const suggestion = mine.data?.available ? ((catalog.data?.interests ?? []).find((i) => !chosen.has(i.id) && !i.topics.some((t) => chosen.has(t.id)) && i.sensitivity !== 'high') ?? null) : null
+  return (
+    <div className="flex flex-col" data-testid="discover-blend">
+      <nav aria-label="Your interests" className="-mx-3 mb-1">
+        <ul className="no-scrollbar m-0 flex list-none gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none]" data-testid="discover-pills">
+          <li>
+            <span className="sp3-pill" aria-current="page" data-on="true" data-testid="discover-pill-for-you">
+              For you
+            </span>
+          </li>
+          {picks.map((n) => {
+            const area = interestOf(n.id)
+            return (
+              <li key={n.id}>
+                <Link to={area && area.id !== n.id ? `${interestPath(area)}/${encodeURIComponent(n.id)}` : `/app/topics/${encodeURIComponent(n.id)}`} className="sp3-pill" data-testid="discover-pill">
+                  {labels.get(n.id)}
+                </Link>
+              </li>
+            )
+          })}
+          {myInterests && mine.data?.available && picks.length === 0 && (
+            <li>
+              <Link to="/app/interests" className="sp3-pill" data-testid="discover-pill-choose">
+                Choose your interests
+              </Link>
+            </li>
+          )}
+        </ul>
+      </nav>
+      {picked && (
+        <section aria-labelledby="sp3-picked" className="pt-4" data-testid="discover-picked">
+          <h2 id="sp3-picked" className="sp3-section-title">
+            Picked for you
+          </h2>
+          <div className="sp3-picked mt-2.5">
+            <MosaicTile post={picked} ratio={4 / 5} linkState={LINK_STATE} />
+            <div className="flex items-center gap-2.5 pt-3">
+              <Link to={profilePath(picked.author) ?? '#'} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5" aria-label={`Open ${picked.author.displayName}`}>
+                <MemberAvatar member={picked.author} size={36} />
+                <span className="min-w-0">
+                  <span className="block truncate text-body font-semibold text-[var(--sp3-ink)]">{picked.author.displayName}</span>
+                  {(picked as { topicLabel?: string | null }).topicLabel && <span className="block truncate text-meta text-[var(--sp3-ink2)]">{(picked as { topicLabel?: string | null }).topicLabel}</span>}
+                </span>
+              </Link>
+              <FollowButton person={{ ...picked.author, followedByMe: isFollowing(picked.author.id, false) }} source="discover" onChange={onFollow(picked.author.id)} />
+            </div>
+          </div>
+        </section>
+      )}
+      {rail.length > 0 && (
+        <section aria-labelledby="sp3-creators" className="pt-6" data-testid="discover-creators-rail">
+          <div className="flex items-center justify-between">
+            <h2 id="sp3-creators" className="sp3-section-title">
+              Creators to follow
+            </h2>
+            <Link to="/app/discover?tab=creators" replace className="sp3-see-all" data-testid="discover-creators-see-all">
+              See all
+            </Link>
+          </div>
+          <Scroller label="Creators to follow">
+            {rail.map((c) => {
+              const own = postsBy(c.id)
+              const to = profilePath(c)
+              return (
+                <div key={c.id} className="sp3-creator snap-start" data-testid="discover-creator">
+                  <div className="sp3-creator-mosaic" data-count={own.length}>
+                    {own.length > 0 ? (
+                      own.map((p) => <CreatorThumb key={p.id} post={p} />)
+                    ) : (
+                      <span className="grid h-full place-items-center" aria-hidden="true">
+                        <MemberAvatar member={c} size={64} />
+                      </span>
+                    )}
+                  </div>
+                  <Link to={to ?? '#'} className="flex min-h-11 items-center gap-2 pt-2" data-testid="discover-creator-link">
+                    <MemberAvatar member={c} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-meta font-semibold text-[var(--sp3-ink)]">{c.displayName}</span>
+                      {c.postingTopics[0] && <span className="block truncate text-caption text-[var(--sp3-ink2)]">{c.postingTopics[0].label}</span>}
+                    </span>
+                  </Link>
+                  <div className="pt-2">
+                    <FollowButton person={{ ...c, followedByMe: isFollowing(c.id, c.followedByMe) }} source="discover" onChange={onFollow(c.id)} wide />
+                  </div>
+                </div>
+              )
+            })}
+          </Scroller>
+        </section>
+      )}
+      {fresh.length > 0 && (
+        <section aria-labelledby="sp3-new" className="pt-6" data-testid="discover-new-creators">
+          <h2 id="sp3-new" className="sp3-section-title">
+            New creators to watch
+          </h2>
+          <ul className="m-0 mt-1 list-none p-0">
+            {fresh.map((c) => (
+              <li key={c.id}>
+                <CreatorRow person={{ ...c, followedByMe: isFollowing(c.id, c.followedByMe) }} topic={c.postingTopics[0]?.label ?? null} source="discover" onChange={onFollow(c.id)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {suggestion && (
+        <section aria-labelledby="sp3-interest" className="pt-6" data-testid="discover-interest">
+          <h2 id="sp3-interest" className="sp3-section-title">
+            An interest you might like
+          </h2>
+          <div className="sp3-card mt-2.5 flex flex-col gap-2 p-4">
+            <Link to={interestPath(suggestion)} className="text-subhead font-semibold text-[var(--sp3-ink)]" data-testid="discover-interest-link">
+              {suggestion.label}
+            </Link>
+            {suggestion.description && <p className="m-0 text-meta leading-snug text-[var(--sp3-ink2)]">{suggestion.description}</p>}
+            <InterestButton interest={suggestion} node={suggestion.id} />
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** One of a creator's posts in their mosaic: the picture or the poster only (never the video file), else its words. */
+function CreatorThumb({ post }: { post: Post }) {
+  return (
+    <span className="sp3-creator-thumb" data-kind={mosaicKind(post)}>
+      <MosaicTile post={post} ratio={1} linkState={LINK_STATE} />
+    </span>
   )
 }
 

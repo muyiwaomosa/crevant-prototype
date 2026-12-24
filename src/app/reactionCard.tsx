@@ -236,7 +236,64 @@ function ReactionWords({ post, body, editing }: { post: Post; body: string; edit
 }
 
 /** The Signature Split Card: the reaction first (cobalt tint), the original second (mint tint), one card. */
-export function ReactionSplitCard({ post, reaction, body, editing, menu, when, views, inClique }: CardProps) {
+export function ReactionSplitCard(props: CardProps) {
+  // Premium redesign, PR B (design_v3): the written reaction in the quiet, reaction-led style of PR A's header.
+  return useDesignV3On() ? <ReactionSplitCardV3 {...props} /> : <ReactionSplitCardSignature {...props} />
+}
+
+/**
+ * Premium redesign, PR B (design_v3): a written reaction (words to a text original) without the cobalt and mint tints,
+ * the REACTION badge or the divider. The reaction-led header (one avatar, "Priya reacted to Marcus's post", the time and
+ * the quiet 50/50 label, the menu), the reaction's words, then the original as a quiet quoted card (a hairline, the
+ * card colour, its creator's small picture and name, its words). Same links, same states (kept, former, removed).
+ */
+function ReactionSplitCardV3({ post, reaction, body, editing, menu, when, views, inClique }: CardProps) {
+  const perm = usePermanenceDisplay(reaction)
+  const original = perm ? null : reaction.original
+  const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (original?.author ?? reaction.originalCreator ?? null)
+  return (
+    <div className="mt-1" data-testid="reaction-split-card" data-design="v3" data-state={reaction.state} data-permanence={perm?.kind}>
+      <ReactionAttribution post={post} reaction={reaction} when={when} menu={menu} inClique={inClique} />
+      <TakeCommentLine postId={post.id} />
+      <ReactionWords post={post} body={body} editing={editing} />
+      {views && <div className="mt-2 flex">{views}</div>}
+      <section
+        className="sp3-quote"
+        aria-label={creator ? `Original by ${creator.displayName}` : perm?.kind === 'former' ? 'Original by a former member' : 'Original post'}
+        data-testid="reaction-split-original"
+      >
+        <p className="sp3-quote-by">
+          {creator ? <MemberAvatarLink member={creator} size={24} ring="none" /> : null}
+          {creator ? <Name member={creator} /> : <span>{perm?.kind === 'former' ? 'A former member' : 'Original post'}</span>}
+          {original && (
+            <Link to={`/app/post/${original.id}`} className="sp3-quote-when" data-testid="reaction-original-permalink">
+              <When iso={original.createdAt} />
+            </Link>
+          )}
+        </p>
+        {perm ? (
+          <PermanenceSection perm={perm} />
+        ) : original ? (
+          <>
+            {original.body !== '' && (
+              <Link to={`/app/post/${original.id}`} className="sp3-quote-text" data-testid="reaction-original">
+                <span className="sr-only">Original post: </span>
+                <span className="line-clamp-4 whitespace-pre-wrap break-words">{original.body}</span>
+              </Link>
+            )}
+            <OriginalMedia original={original} />
+          </>
+        ) : (
+          <p className="mt-2 text-meta text-text-secondary" data-testid="reaction-original-gone">
+            Original no longer available
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function ReactionSplitCardSignature({ post, reaction, body, editing, menu, when, views, inClique }: CardProps) {
   const split = useReactionSplit(post, reaction)
   // SP-PRODUCT-005C (reaction_permanence): the original's state when it is no longer live (null: as today).
   const perm = usePermanenceDisplay(reaction)

@@ -36,6 +36,7 @@ import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicLis
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { MEDIA_MAX_HEIGHT, MEDIA_RATIO_MAX, MEDIA_RATIO_MIN, mediaFrameRatio } from "./mediaFrame";
 import { useFeaturesState } from "./onboarding";
+import { useDesignV3On } from "./designV2";
 import { TakeCapture } from "./takeCapture";
 import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind, type CameraProblem } from "./liveCamera";
 import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
@@ -1206,6 +1207,8 @@ function SimpleComposer(p: {
   const [caret, setCaret] = useState<number | null>(null);
   const inset = useKeyboardInset();
   const mediaOn = p.photosEnabled || p.videoEnabled;
+  // Premium redesign, PR B (design_v3): Create's look only (designV3.css): the media first, then the caption and topics.
+  const v3 = useDesignV3On();
   // The text grows with what is written (no inner scroll bar), from three lines.
   useLayoutEffect(() => {
     const el = textRef.current;
@@ -1380,7 +1383,7 @@ function SimpleComposer(p: {
     />
   );
   return (
-    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} inert={pc?.capture ? true : undefined}>
+    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} data-design={v3 ? "v3" : undefined} inert={pc?.capture ? true : undefined}>
       <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
         <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel={pc ? "Close" : undefined} className={pc ? "grid size-11 place-items-center rounded-full text-ink-800" : "flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700"}>
           {pc ? <X className="size-6" aria-hidden="true" /> : "Cancel"}
@@ -1577,6 +1580,7 @@ function ReviewLayer({
   const titleId = useId();
   const navigate = useNavigate();
   const video = pc.mediaKind === "video";
+  const v3 = useDesignV3On();
   // Close: while it publishes, Create is left (the publish carries on in the members area); otherwise the photo or
   // video goes and Create is back, with the caption kept.
   function close() {
@@ -1611,6 +1615,7 @@ function ReviewLayer({
       className="fixed inset-x-0 top-0 z-[60] flex flex-col bg-surface-page text-text-primary outline-none"
       style={{ bottom: inset, height: inset > 0 ? undefined : "100dvh" }}
       data-testid="review-layer"
+      data-design={v3 ? "v3" : undefined}
     >
     <form
       onSubmit={p.submit}

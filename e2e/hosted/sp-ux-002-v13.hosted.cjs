@@ -128,7 +128,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
-  V3: 'Premium redesign PR A (design_v3, Dec 24): Home under the ivory header (wordmark, quiet points, bell), the date eyebrow and a large Today handing over to a compact title on scroll, Your Clique in one capsule opening to the strip, full-width media cards, reactions from the Clique to one original as a rail (View opens its reactions), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
+  V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, bell), the date eyebrow and a large Today handing over to a compact title on scroll, Your Clique as one open card of circles that folds, one ground on every screen and every picture a circle, Discover blended (For you pills, Picked for you, Creators to follow), your own profile (the username once, Help & support), another profile (the Support card, words only), My Split (the ring, no tick), full-width media cards, reactions from the Clique to one original as a rail (View opens its reactions), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
   P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
@@ -662,22 +662,38 @@ async function established(browser, vp) {
       notes.push(`Today ${todayOk} ("${eyebrow}"), weight ${weight.w}, tracking ${weight.ls}px`)
       if (!todayOk) problems.push('Home does not open on the date and Today')
       if (weight.w < 700 || weight.ls >= 0) problems.push(`Today is not the bold large title (weight ${weight.w}, tracking ${weight.ls}px)`)
-      // Your Clique: one capsule (the established member has Acceptance Grace), opening to the strip and closing again.
-      const capsule = page.getByTestId('clique-capsule')
-      await capsule.waitFor({ timeout: TIMEOUT })
-      const cap = await capsule.evaluate((el) => ({ tag: el.tagName, expanded: el.getAttribute('aria-expanded'), label: el.getAttribute('aria-label') || '', h: el.getBoundingClientRect().height }))
-      let opened = false
-      if (cap.tag === 'BUTTON') {
-        await capsule.click()
-        opened = (await capsule.getAttribute('aria-expanded')) === 'true' && (await visible(page.getByTestId('clique-capsule-open').getByTestId('clique-row'), TIMEOUT / 2))
-        const grace = opened && (await page.getByTestId('clique-capsule-open').locator(`a[title^="${CLIQUE_NAME}"]`).count()) > 0
-        await step(page, vp, 'V3', 'clique-open')
-        await capsule.click()
-        notes.push(`capsule "${cap.label}", ${Math.round(cap.h)}px tall, opens to the strip ${opened} (Acceptance Grace ${grace})`)
-        if (!grace) problems.push('the capsule does not open to the Clique strip with Acceptance Grace')
-      } else problems.push('the established member sees no Clique capsule button')
-      if (cap.h < 43.5) problems.push('the capsule is under 44px tall')
-      if (cap.expanded !== 'false') problems.push('the capsule is not a collapsed disclosure at first')
+      // Your Clique (PR B, the founder concept): one rounded card, open by default: the header (Your Clique, what is
+      // new, a chevron that folds it), a row of large circles with names (the established member has Acceptance
+      // Grace), Manage Clique last; it folds and opens again.
+      const card = page.getByTestId('clique-card')
+      await card.waitFor({ timeout: TIMEOUT })
+      const toggle = card.getByTestId('clique-card-toggle')
+      const cc = await card.evaluate((el) => {
+        const t = el.querySelector('[data-testid="clique-card-toggle"]')
+        const pics = [...el.querySelectorAll('[data-testid="clique-portrait"] [data-avatar]')]
+        const tiles = [...el.querySelectorAll('[data-testid="clique-strip"] > li')]
+        const cs = getComputedStyle(el)
+        return { expanded: t && t.getAttribute('aria-expanded'), label: (t && t.getAttribute('aria-label')) || '', h: t ? t.getBoundingClientRect().height : 0,
+          radius: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor,
+          circles: pics.length > 0 && pics.every((p) => { const r = p.getBoundingClientRect(); return r.width >= 64 && Math.abs(r.width - r.height) < 1 && parseFloat(getComputedStyle(p).borderTopLeftRadius) >= r.width / 2 - 1 }),
+          manageLast: tiles.length > 0 && !!tiles[tiles.length - 1].querySelector('[data-testid="clique-manage"]') }
+      })
+      const grace = (await card.locator(`[data-testid="clique-strip"] a[title^="${CLIQUE_NAME}"]`).count()) > 0
+      await step(page, vp, 'V3', 'clique-open')
+      await toggle.click()
+      const folded = (await toggle.getAttribute('aria-expanded')) === 'false' && (await card.getByTestId('clique-strip').count()) === 0
+      await step(page, vp, 'V3', 'clique-closed')
+      await toggle.click()
+      const reopened = (await toggle.getAttribute('aria-expanded')) === 'true' && (await visible(card.getByTestId('clique-strip'), TIMEOUT / 2))
+      notes.push(`Clique card "${cc.label}", ${Math.round(cc.radius)}px corners on ${cc.bg}, header ${Math.round(cc.h)}px; open at first ${cc.expanded === 'true'}, circles of 64px or more ${cc.circles}, Manage Clique last ${cc.manageLast}, Acceptance Grace ${grace}; folds ${folded}, opens again ${reopened}`)
+      if (cc.expanded !== 'true') problems.push('the Clique card is not open at first')
+      if (!grace) problems.push('the Clique card does not show Acceptance Grace')
+      if (!cc.circles) problems.push('the Clique pictures are not large circles')
+      if (!cc.manageLast) problems.push('Manage Clique is not the last tile of the Clique card')
+      if (cc.radius < 24) problems.push(`the Clique card's corners are ${cc.radius}px, not the rounded card`)
+      if (cc.h < 43.5) problems.push('the Clique card header is under 44px tall')
+      if (!folded || !reopened) problems.push('the Clique card does not fold and open from its header')
+      if (await page.getByTestId('clique-capsule').count()) problems.push('the old Clique capsule still shows')
       // Cards: photo posts as the full-width card with the actions on the picture; the share row below.
       const c = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
         const cards = [...feed.querySelectorAll('[data-variant="v3-media"]')]
@@ -775,6 +791,82 @@ async function established(browser, vp) {
       }
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
       if (!fits) problems.push('Home scrolls sideways')
+      // PR B (design_v3): one ground on every screen (pure white, or navy in dark mode), every profile picture a circle,
+      // then Discover's blend, your own profile (the username once, Help & support), someone else's (Followed by where
+      // shown, the Support card with no button) and My Split (the ring with no tick). Read-only: Help & support is
+      // opened and closed; nothing is followed, posted or sent.
+      const ground = async (where) => {
+        const g = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, dark: document.documentElement.getAttribute('data-theme') === 'dark',
+          round: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).every((a) => parseFloat(getComputedStyle(a).borderTopLeftRadius) >= a.getBoundingClientRect().width / 2 - 1),
+          avatars: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).length }))
+        const want = g.dark ? 'rgb(12, 22, 49)' : 'rgb(255, 255, 255)'
+        notes.push(`${where}: ground ${g.body} (${g.dark ? 'dark' : 'light'}), ${g.avatars} pictures, all circles ${g.round}`)
+        if (g.body !== want) problems.push(`${where}: the ground is ${g.body}, not ${want}`)
+        if (!g.round) problems.push(`${where}: a profile picture is not a circle`)
+      }
+      await ground('Home')
+      const someone = await page.getByTestId('clique-card').locator('a[data-testid="clique-portrait"]').first().getAttribute('href').catch(() => null)
+      await page.goto(appUrl('/app/discover'))
+      await page.getByTestId('discover13').waitFor({ timeout: TIMEOUT })
+      await page.getByTestId('discover-blend').waitFor({ timeout: TIMEOUT }).catch(() => {})
+      await sleep(1200)
+      const d = await page.evaluate(() => {
+        const q = (s) => document.querySelector(s)
+        const title = q('[data-testid="discover-band"] h1')
+        const sections = ['discover-picked', 'discover-creators-rail', 'discover-new-creators', 'discover-interest'].filter((id) => q(`[data-testid="${id}"]`))
+        return { design: q('[data-testid="discover13"]')?.getAttribute('data-design'), band: !!q('[data-sig-band]'), title: title ? getComputedStyle(title).color : null,
+          placeholder: q('[data-testid="discover-search-field"]')?.getAttribute('placeholder'), pills: [...document.querySelectorAll('[data-testid="discover-pills"] li')].map((li) => li.textContent.trim()),
+          tabs: !!q('[data-testid="discover-tabs"]'), sections, videos: document.querySelectorAll('main video').length,
+          pillTargets: [...document.querySelectorAll('[data-testid="discover-pills"] .sp3-pill')].every((n) => n.getBoundingClientRect().height >= 43.5) }
+      })
+      notes.push(`Discover ${d.design}: band ${d.band}, title colour ${d.title}, search "${d.placeholder}", pills ${d.pills.join(', ')} (44px ${d.pillTargets}), tabs ${d.tabs}, sections ${d.sections.join(', ') || 'none (the reads had nothing)'}; <video> ${d.videos}`)
+      if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.pills[0] !== 'For you' || !d.tabs || !d.pillTargets) problems.push('Discover is not the blended v3 page (title and search on the ground, For you first, the tabs kept)')
+      if (d.videos) problems.push('Discover loads a video')
+      await step(page, vp, 'V3', 'discover-top')
+      await ground('Discover')
+      await page.goto(appUrl('/app/profile'))
+      await page.getByTestId('profile-header').waitFor({ timeout: TIMEOUT })
+      const helpToggle = page.getByTestId('v3-help-toggle')
+      await helpToggle.waitFor({ timeout: TIMEOUT }).catch(() => {})
+      const own = await page.getByTestId('profile-header').evaluate((el) => {
+        const handle = (el.querySelector('[data-testid="profile-identity"] p')?.textContent || '').trim()
+        return { handle, times: handle ? (el.textContent.split(handle).length - 1) : 0, names: el.querySelectorAll('h1').length }
+      })
+      let helpOk = false
+      if (await helpToggle.count()) {
+        await helpToggle.click()
+        const links = (await page.getByTestId('v3-help-list').getByRole('link').allInnerTexts()).map(flat)
+        helpOk = (await helpToggle.getAttribute('aria-expanded')) === 'true' && links[0] === 'Help centre' && links.every((t) => ['Help centre', 'Contact support', 'Report a problem'].includes(t))
+        notes.push(`own profile: ${own.handle} shown ${own.times} time(s), one name ${own.names === 1}; Help & support opens to ${links.join(', ')}`)
+        await step(page, vp, 'V3', 'profile-help')
+        await helpToggle.click()
+      }
+      if (own.times !== 1 || own.names !== 1) problems.push(`your own profile shows the username ${own.times} times or the name more than once`)
+      if (!helpOk) problems.push('your own profile has no Help & support row opening the Help centre, Contact support and Report a problem')
+      await ground('Profile')
+      const username = someone && /\/app\/catch-up\/([a-z0-9_]+)/.exec(someone)?.[1]
+      if (username) {
+        await page.goto(appUrl(`/app/u/${username}`))
+        const card = page.getByTestId('v3-support-card')
+        await card.waitFor({ timeout: TIMEOUT }).catch(() => {})
+        const sc = (await card.count())
+          ? await card.evaluate((el) => ({ text: el.textContent || '', controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length }))
+          : null
+        const money = sc && sc.text.match(/\$|€|£|\bpay|paid|price|donat|subscri|membership|monthly|a month|coming later|checkout/i)
+        notes.push(`${username}'s profile: Support card ${!!sc}${sc ? `, controls ${sc.controls}, money wording ${money ? `"${money[0]}"` : 'none'}, prototype note ${/Prototype: Support is not available yet\./.test(sc.text)}` : ''}; Followed by ${(await page.getByTestId('profile-followed-by').count()) > 0 ? 'shown' : 'not shown'}; old Support button ${(await page.getByTestId('support-creator-button').count()) > 0}`)
+        if (!sc || sc.controls || money || !/coming soon/.test(sc.text) || !/Prototype: Support is not available yet\./.test(sc.text)) problems.push('someone else’s profile has no quiet Support card (words only, no button, no money)')
+        await step(page, vp, 'V3', 'profile-other')
+        await ground('Another profile')
+      } else notes.push('no Clique member to open another profile')
+      await page.goto(appUrl('/app/split'))
+      const hero = page.getByTestId('v3-split-hero')
+      const heroOn = await hero.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+      const sp = heroOn ? await hero.evaluate((el) => ({ tick: !!el.querySelector('.lucide-check'), simulated: /Simulated/.test(el.textContent || ''), claims: /\$|cash|guarantee|payout/i.test(el.textContent || '') })) : null
+      notes.push(`My Split ring ${heroOn}${sp ? `, tick ${sp.tick}, simulated ${sp.simulated}, claims ${sp.claims}` : ''}`)
+      if (!sp || sp.tick || !sp.simulated || sp.claims) problems.push('My Split does not lead with the ring (no tick, simulated, no claims)')
+      await step(page, vp, 'V3', 'split')
+      await ground('My Split')
+      await openHome(page)
       if (problems.length) notes.push(...problems)
       return problems.length === 0
     })
@@ -1920,8 +2012,8 @@ async function coldStart(browser, vp) {
       const welcome = page.getByTestId('home-suggestions-welcome')
       await welcome.waitFor()
       const line = flat(await welcome.innerText())
-      // design_v3: the empty Clique is the capsule, a link to the Clique asking for the creators the member supports most.
-      const hint = (await visible(page.getByTestId('clique-row').getByTestId('clique-hint'), 4000)) || ((await designV3(page)) && (await page.locator('a[data-testid="clique-capsule"][href="/app/clique"]').count()) === 1)
+      // design_v3 (PR B): the empty Clique card is open, with the hint inside it and Add to Clique, a link to the Clique.
+      const hint = (await visible(page.getByTestId('clique-row').getByTestId('clique-hint'), 4000)) && (!(await designV3(page)) || (await page.locator('[data-testid="clique-card"] a[data-testid="clique-manage"][href="/app/clique"]').count()) === 1)
       const rows = await homeRows(page)
       const picked = rows.length > 0 && rows.every((r) => r.suggestion && r.follow) && rows[0].divider === 'Picked for you'
       await screen(page, vp, 'cold')

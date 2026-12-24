@@ -8,6 +8,31 @@ import { sp005uiOverrides } from './sp005ui'
 
 type Person = { id: string; username: string; displayName: string }
 
+/** The other switches on Staging (Dec 24), as the founder sees the app there. */
+const STAGING_SWITCHES: Partial<Features> = {
+  ux13Navigation: true,
+  ux13Layout: true,
+  ux13PostLayout: true,
+  ux13ThreeTopics: true,
+  ux13MyInterests: true,
+  ux13Discover: true,
+  ux13Feedback: true,
+  feedbackRecognition: true,
+  communityChampions: true,
+  visualFirst: true,
+  profileReactions: true,
+  profileReposts: true,
+  profileGrid: true,
+  composerV2: true,
+  mentions: true,
+  creatorStyling: true,
+  takeCapture: true,
+  liveCamera: true,
+  mySplitTabs: true,
+  conversations: true,
+  conversationsAvailable: true,
+}
+
 export function premiumOverrides(o: {
   me: Person
   priya: Person
@@ -22,7 +47,9 @@ export function premiumOverrides(o: {
   relationship: (p: Person, clique: boolean, h: number) => unknown
   progress: unknown
 }): Partial<AppApi> {
-  const on = new URLSearchParams(window.location.search).get('v3') !== '0'
+  const q = new URLSearchParams(window.location.search)
+  const on = q.get('v3') !== '0'
+  const staging = q.get('stg') !== '0'
   const base = sp005uiOverrides(o)
   const id = (n: number) => `00000000-0000-4000-b000-${String(n).padStart(12, '0')}`
   const post = (n: number, author: Person, body: string, h: number, over: Partial<Post> = {}): Post => ({
@@ -61,7 +88,8 @@ export function premiumOverrides(o: {
   const all = async () => [...(await home()), original]
   return {
     ...base,
-    features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true }),
+    // The switches on Staging next to design_v3 (Dec 24), so the screens look as they do there; &stg=0 leaves them out.
+    features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true, followLists: true, followListsPublic: true, ...(staging ? STAGING_SWITCHES : {}) }),
     activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
     // The header's Connection Points, as on the ordinary Home scenario.
     connectionProgress: async () => o.progress,
@@ -87,5 +115,78 @@ export function premiumOverrides(o: {
       return { ...rest, ...Object.fromEntries(ids.filter((i) => reactionIds.has(i)).map((i) => [i, info({ state: 'available', originalCreator: o.marcus, original: ORIGINAL })])) }
     },
     photoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => o.photos[i]).map((i) => [i, { feed: o.photos[i], full: o.photos[i] }])),
+    // PR B: Discover's blended For you and the profiles (&empty=1: every Discover read answers nothing).
+    ...discoverAndProfiles(o, { post, photo, original, lead, later, reactions, empty: q.get('empty') === '1' }),
+  } as Partial<AppApi>
+}
+
+/** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */
+function discoverAndProfiles(
+  o: Parameters<typeof premiumOverrides>[0],
+  x: { post: (n: number, a: Person, body: string, h: number, over?: Partial<Post>) => Post; photo: (p: Post, src: string) => Post; original: Post; lead: Post; later: Post; reactions: Post[]; empty: boolean },
+): Partial<AppApi> {
+  const sam: Person = { id: '00000000-0000-4000-8000-000000000009', username: 'sam', displayName: 'Sam Okoro' }
+  const jordan: Person = { id: '00000000-0000-4000-8000-000000000005', username: 'jordan', displayName: 'Jordan Ellis' }
+  const more = [
+    x.photo(x.post(21, o.marcus, 'Sunday rehearsal, from the back row.', 20, { authorInMyClique: false }), '/media/tour/posts/kofi-harvest.jpg'),
+    x.photo(x.post(22, o.marcus, 'The choir loft before anyone arrives.', 40, { authorInMyClique: false }), '/media/tour/posts/hana-book.jpg'),
+    x.photo(x.post(23, sam, 'Morning loaves, still warm.', 3, { authorInMyClique: false }), '/media/tour/posts/amara-budget.jpg'),
+    x.photo(x.post(24, sam, 'Rye, three ways.', 30, { authorInMyClique: false }), '/media/tour/posts/theo-trail.jpg'),
+    x.photo(x.post(25, o.lena, 'Canal mornings.', 12, { authorInMyClique: true }), '/media/tour/posts/theo-trail.jpg'),
+    x.post(26, jordan, 'Three things I learned running my first ultra: eat early, walk the hills, and thank every volunteer.', 5, { authorInMyClique: false }),
+  ]
+  const popular = [x.lead, ...x.reactions, x.later, x.original, ...more]
+  const topic = (id: string, label: string) => ({ id, label, sensitivity: 'standard' as const, synonyms: [] })
+  const interest = (id: string, label: string, description: string, topics: Array<[string, string]>) => ({ ...topic(id, label), description, legacySlug: null, topics: topics.map(([i, l]) => topic(i, l)) })
+  const catalog = [
+    interest('int.food', 'Food & cooking', 'Recipes, markets and the people who cook.', [['int.food.bread', 'Baking'], ['int.food.markets', 'Markets']]),
+    interest('int.photo', 'Photography', 'Light, places and the stories behind each shot.', [['int.photo.street', 'Street'], ['int.photo.film', 'Film']]),
+    interest('int.outdoors', 'Outdoors', 'Trails, ridges and long days outside.', [['int.outdoors.hiking', 'Hiking'], ['int.outdoors.running', 'Running']]),
+    interest('int.music', 'Music', 'Choirs, rehearsals and Sunday recordings.', [['int.music.choir', 'Choir']]),
+  ]
+  const card = (p: Person, i: number, isNewCreator: boolean) => ({
+    ...p,
+    statement: null,
+    statementSource: null,
+    postingTopics: [[{ id: 'int.music.choir', label: 'Choir', legacySlug: null }], [{ id: 'int.food.bread', label: 'Baking', legacySlug: null }], [{ id: 'int.outdoors.running', label: 'Running', legacySlug: null }], [{ id: 'int.photo.film', label: 'Film', legacySlug: null }]][i % 4],
+    reason: 'new_to_explore' as const,
+    followedByMe: false,
+    inMyClique: false,
+    isNewCreator,
+  })
+  if (x.empty)
+    return {
+      discoverFeed: async () => [],
+      ux13Topics: {
+        topicCatalog: async () => ({ available: true, interests: [] }),
+        myInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+        setMyInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }),
+        topicPosts: async () => [],
+        popularPosts: async () => [],
+        searchAll: async () => ({ creators: [], topics: [], posts: [] }),
+        discoverCreators: async () => [],
+      },
+    } as Partial<AppApi>
+  return {
+    discoverFeed: async () => [{ ...more[0], tier: 1 as const }, { ...more[2], tier: 1 as const }, { ...more[5], tier: 2 as const }],
+    ux13Topics: {
+      topicCatalog: async () => ({ available: true, interests: catalog }),
+      myInterests: async () => ({ available: true, nodes: [{ id: 'int.food', consented: true }, { id: 'int.photo.street', consented: true }, { id: 'int.outdoors.hiking', consented: true }], suggestionsOn: true }),
+      setMyInterests: async (nodes: string[]) => ({ available: true, nodes: nodes.map((id) => ({ id, consented: true })), suggestionsOn: true }),
+      topicPosts: async () => popular.slice(0, 6),
+      popularPosts: async () => popular,
+      searchAll: async () => ({ creators: [], topics: [], posts: popular.slice(0, 4) }),
+      discoverCreators: async () => [card(o.marcus, 0, false), card(sam, 1, false), card(jordan, 2, true), card({ id: '00000000-0000-4000-8000-000000000010', username: 'ines', displayName: 'Inès Moreau' }, 3, true)],
+    },
+    memberPostsOfKind: async (mid: string, kind: string, before?: unknown) => (before || kind === 'reactions' ? [] : popular.filter((p) => p.author.id === mid)),
+    memberPostCounts: async () => ({ originals: 48, reactions: 6, reposts: 2 }),
+    memberDetails: async (mid: string) => ({
+      identity: null,
+      bio: mid === o.me.id ? 'Lagos-born, London-based food writer. Weeknight recipes and market finds.' : 'Street photographer in Toronto. Hidden coastlines and the stories behind each shot.',
+      followReason: null,
+      topics: [],
+    }),
+    followList: async (mid: string, kind: string) =>
+      [o.lena, o.noor, o.theo, sam].map((p, i) => ({ ...p, followedAt: o.ago(2 + i * 9), followedByMe: kind === 'followers' && mid !== o.me.id ? i < 2 : true })),
   } as Partial<AppApi>
 }
