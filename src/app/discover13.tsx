@@ -1057,7 +1057,7 @@ function AllCreators({ porcelain = false }: { porcelain?: boolean } = {}) {
             {[[null, 'All topics'] as const, ...topics].map(([id, label]) => (
               <button key={id ?? 'all'} type="button" aria-pressed={id === selected}
                 className={clsx('min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold', id === selected
-                  ? 'border-transparent bg-[#2447a6] text-white' : 'border-hairline bg-surface-card text-text-primary')}
+                  ? 'border-transparent bg-surface-header text-on-header' : 'border-hairline bg-surface-card text-text-primary')}
                 onClick={() => {
                   const p = new URLSearchParams(params)
                   if (id) p.set('creatorTopic', id)

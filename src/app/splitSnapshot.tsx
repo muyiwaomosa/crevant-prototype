@@ -180,7 +180,7 @@ export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, 
       )}
 
       {/* The milestone and a thin bar to it (no ring); its sentence is the bar's text equivalent. */}
-      <div className="grid gap-2 rounded-[22px] bg-[#203f99] bg-linear-to-br from-[#294eb2] to-[#122865] p-4 text-white shadow-sm [&_span]:text-white [&_p]:text-white" data-testid="split-snapshot-milestone">
+      <div className="grid gap-2 rounded-[22px] bg-surface-header bg-linear-to-br from-surface-header to-accent-fill-hover p-4 text-white shadow-sm [&_span]:text-white [&_p]:text-white" data-testid="split-snapshot-milestone">
         {target && !paused && (
           <div aria-hidden="true" className="flex items-center gap-3">
             <span className="text-3xl font-bold tracking-tight tabular-nums">{Math.round(target.pct)}%</span>
@@ -206,11 +206,11 @@ export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, 
             aria-valuemax={100}
             aria-valuenow={target.pct}
             aria-valuetext={sentence ?? undefined}
-            className="h-2.5 overflow-hidden rounded-full bg-white/25"
+            className="h-2.5 overflow-hidden rounded-full bg-header-track"
             data-testid="split-snapshot-bar"
             data-pct={target.pct}
           >
-            <div className="h-full rounded-full bg-[#a8e7d8] transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${target.pct}%` }} />
+            <div className="h-full rounded-full bg-header-progress transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${target.pct}%` }} />
           </div>
         )}
         <p className="m-0 flex flex-wrap justify-between gap-x-3 text-caption text-ink-700" data-testid="split-journey-goal">
