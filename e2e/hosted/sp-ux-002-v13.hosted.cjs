@@ -733,14 +733,15 @@ async function established(browser, vp) {
             names: links.map((a) => (a.textContent || '').trim() || a.getAttribute('title') || ''),
             split: links.filter((a) => a.querySelector('[data-testid="split-shape"]')).map((a) => a.getAttribute('href')),
             ring: links.filter((a) => a.querySelector('[data-testid="tab-split-ring"]')).map((a) => a.getAttribute('href')),
+            splitIcon: links.filter((a) => a.getAttribute('href') === '/app/split' && a.querySelector('svg rect')).length,
             targets: links.every((a) => a.getBoundingClientRect().height >= 43.5 && a.getBoundingClientRect().width >= 43.5),
             fixed: getComputedStyle(el).position === 'fixed',
             inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
           }
         })
-        notes.push(`tab bar ${bar.design}: ${bar.names.join(', ')}; the split on ${bar.split.join(', ')}; the split ring on ${bar.ring.join(', ')}; 44px ${bar.targets}; floating ${bar.fixed} and inside the screen ${bar.inside}`)
+        notes.push(`tab bar ${bar.design}: ${bar.names.join(', ')}; the split on ${bar.split.join(', ')}; My Split keeps the shell icon ${bar.splitIcon === 1 && bar.ring.length === 0}; 44px ${bar.targets}; floating ${bar.fixed} and inside the screen ${bar.inside}`)
         if (bar.design !== 'v3' || bar.names.join('|') !== 'Home|Discover|Create|My Split|Profile' || bar.split.join('|') !== '/app/new' || !bar.targets || !bar.fixed || !bar.inside) problems.push('the tab bar is not the floating one with the split + Create')
-        if (bar.ring.join('|') !== '/app/split') problems.push('My Split in the tab bar is not the split ring')
+        if (bar.ring.length !== 0 || bar.splitIcon !== 1) problems.push('My Split in the tab bar is not the shell’s own icon')
         await step(page, vp, 'V3', 'home-top')
         // Scrolled: the large title hands over to the compact one in the header.
         await page.evaluate(() => window.scrollTo(0, 400))

@@ -119,21 +119,10 @@ export function TodayTitle({ now = new Date() }: { now?: Date }) {
 // The floating tab bar.
 
 /**
- * My Split's glyph in the tab bar, path for path from the approved concept (round 6, tabbar-detail): a ring split by
- * its upright and one spoke to the lower right. Replaces the shell's rounded-square split only under design_v3.
+ * The tab bar's own glyphs, where they differ from the shell's (NavIcons). None today: the founder kept the shell's My
+ * Split icon (Dec 24, 2026), so every tab, My Split included, uses the shell's glyph under design_v3 too.
  */
-export function SplitRingIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" data-testid="tab-split-ring">
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 3.5v17" />
-      <path d="M12 12l6 6" />
-    </svg>
-  )
-}
-
-/** The tab bar's own glyphs, where the concept differs from the shell's (NavIcons). */
-const TAB_ICONS: Record<string, () => ReactNode> = { '/app/split': SplitRingIcon }
+const TAB_ICONS: Record<string, () => ReactNode> = {}
 
 export type TabItem = {
   to: string

@@ -526,25 +526,18 @@ describe('Today', () => {
 })
 
 describe('My Split in the tab bar', () => {
-  it('uses the concept’s split ring under design_v3; the shell keeps its own icon', () => {
+  it('keeps the shell’s own icon under design_v3 (the founder kept it, Dec 24, 2026)', () => {
     render(
       <MemoryRouter initialEntries={['/app']}>
         <TabBar items={NAV} lit={(_i, a) => a} onClick={() => undefined} />
       </MemoryRouter>,
     )
     const split = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'My Split' })
-    const ring = within(split).getByTestId('tab-split-ring')
-    expect(ring.getAttribute('aria-hidden')).toBe('true')
-    expect(ring.querySelector('circle')?.getAttribute('r')).toBe('8.5')
-    expect([...ring.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual(['M12 3.5v17', 'M12 12l6 6'])
-    expect(split.querySelector('rect')).toBeNull()
-    // Only My Split changes: the other tabs keep the shell's icons.
-    expect(screen.getAllByTestId('tab-split-ring')).toHaveLength(1)
-    cleanup()
-    // The shell's own icon (the switch off) is unchanged: the rounded square split on the diagonal.
+    expect(split.querySelector('[data-testid="tab-split-ring"]')).toBeNull()
+    // The rounded square split on the diagonal, the same glyph as with the switch off.
+    expect(split.querySelector('rect')).toBeTruthy()
     const { container } = render(<NavIcons.split />)
-    expect(container.querySelector('rect')).toBeTruthy()
-    expect(container.querySelector('[data-testid="tab-split-ring"]')).toBeNull()
+    expect(split.querySelector('svg')!.innerHTML).toBe(container.querySelector('svg')!.innerHTML)
   })
 })
 
