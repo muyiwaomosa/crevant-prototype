@@ -817,33 +817,47 @@ async function established(browser, vp) {
       await page.goto(appUrl('/app/discover'))
       await page.getByTestId('discover13').waitFor({ timeout: TIMEOUT })
       await page.getByTestId('discover-blend').waitFor({ timeout: TIMEOUT }).catch(() => {})
+      // The founder's concept: the chosen interest's hero (For you with no picture has none, so this may time out).
+      await page.getByTestId('discover-hero').waitFor({ timeout: TIMEOUT }).catch(() => {})
       await sleep(1200)
       const d = await page.evaluate(() => {
         const q = (s) => document.querySelector(s)
         const title = q('[data-testid="discover-band"] h1')
-        const sections = ['discover-picked', 'discover-creators-rail', 'discover-new-creators', 'discover-interest'].filter((id) => q(`[data-testid="${id}"]`))
+        const sections = ['discover-hero', 'discover-creators-rail', 'discover-interest-posts', 'discover-interest', 'discover-new-creators'].filter((id) => q(`[data-testid="${id}"]`))
+        const pressed = [...document.querySelectorAll('[data-testid="discover-pills"] button[aria-pressed="true"]')].map((b) => b.textContent.trim())
+        const hero = q('[data-testid="discover-hero"]')
         return { design: q('[data-testid="discover13"]')?.getAttribute('data-design-v3') === 'on' ? 'v3' : q('[data-testid="discover13"]')?.getAttribute('data-design'), band: !!q('[data-sig-band]'), title: title ? getComputedStyle(title).color : null,
+          titleSize: title ? parseFloat(getComputedStyle(title).fontSize) : 0,
           placeholder: q('[data-testid="discover-search-field"]')?.getAttribute('placeholder'), pills: [...document.querySelectorAll('[data-testid="discover-pills"] li')].map((li) => li.textContent.trim()),
+          pressed, heroName: hero?.querySelector('[data-testid="discover-hero-name"]')?.textContent.trim() ?? null, heroImage: hero?.getAttribute('data-image') ?? null,
+          heroRadius: hero ? parseFloat(getComputedStyle(hero).borderTopLeftRadius) : 0, picked: !!q('[data-testid="discover-picked"]'),
           tabs: !!q('[data-testid="discover-tabs"]'), sections, videos: document.querySelectorAll('main video').length,
           pillTargets: [...document.querySelectorAll('[data-testid="discover-pills"] .sp3-pill')].every((n) => n.getBoundingClientRect().height >= 43.5) }
       })
-      notes.push(`Discover ${d.design}: band ${d.band}, title colour ${d.title}, search "${d.placeholder}", pills ${d.pills.join(', ')} (44px ${d.pillTargets}), tabs ${d.tabs}, sections ${d.sections.join(', ') || 'none (the reads had nothing)'}; <video> ${d.videos}`)
-      if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.pills[0] !== 'For you' || !d.tabs || !d.pillTargets) problems.push('Discover is not the blended v3 page (title and search on the ground, For you first, the tabs kept)')
+      notes.push(`Discover ${d.design}: band ${d.band}, title colour ${d.title} at ${d.titleSize}px, search "${d.placeholder}", pills ${d.pills.join(', ')} (chosen ${d.pressed.join(', ') || 'none'}; 44px ${d.pillTargets}), hero ${d.heroName ?? 'none'} (${d.heroImage ?? '-'}, ${d.heroRadius}px corners), tabs ${d.tabs}, sections ${d.sections.join(', ') || 'none (the reads had nothing)'}; <video> ${d.videos}`)
+      // The founder's Discover concept (Dec 24): one chosen interest pill (For you only for a member with no interests,
+      // and then first); the hero names the chosen interest (For you's hero only when it has a picture); no Picked for you.
+      const forYouOk = !d.pills.includes('For you') || d.pills[0] === 'For you'
+      const heroOk = d.pressed.length === 1 && (d.heroName === d.pressed[0] ? d.heroRadius >= 27.5 : d.pressed[0] === 'For you' && d.heroName === null)
+      if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.titleSize < 33 || !forYouOk || !heroOk || d.picked || !d.tabs || !d.pillTargets)
+        problems.push('Discover is not the founder’s concept (the large title and search on the ground, one chosen interest pill naming the hero card, no Picked for you, the tabs kept)')
       if (d.videos) problems.push('Discover loads a video')
       await step(page, vp, 'V3', 'discover-top')
-      // PR B follow-up (founder, Dec 24: grey tiles and broken pictures): no creator card or Picked tile is empty or broken.
+      // PR B follow-up (founder, Dec 24: grey tiles and broken pictures): no creator tile, hero or post tile is empty or broken.
       await page.getByTestId('discover-creators-rail').scrollIntoViewIfNeeded().catch(() => {})
       await sleep(2500)
       const tiles = await page.evaluate(() => {
         const blend = document.querySelector('[data-testid="discover-blend"]')
         if (!blend) return null
         const cards = [...blend.querySelectorAll('[data-testid="discover-creator"]')]
-        const empty = cards.filter((c) => !c.querySelector('[data-testid="mosaic-tile"]') && !c.querySelector('[data-testid="discover-creator-portrait"] [data-avatar]')).length
+        const empty = cards.filter((c) => !c.querySelector('[data-testid="discover-creator-picture"] img') && !c.querySelector('[data-testid="discover-creator-portrait"] [data-avatar]')).length
+        const heroEmpty = blend.querySelector('[data-testid="discover-hero"][data-image="post"]') && !blend.querySelector('[data-testid="discover-hero"] img') ? 1 : 0
         const broken = blend.querySelectorAll('[data-testid="mosaic-missing"]').length + document.querySelectorAll('[data-testid="discover-grid"] [data-testid="mosaic-missing"]').length
         const failed = [...blend.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0 && i.getAttribute('src')).length
-        return { cards: cards.length, empty, broken, failed, layouts: cards.map((c) => c.getAttribute('data-layout')).join('/') }
+        const sizes = cards.slice(0, 1).map((c) => { const r = c.querySelector('[data-testid="discover-creator-picture"], [data-testid="discover-creator-portrait"]')?.getBoundingClientRect(); return r ? `${Math.round(r.width)}x${Math.round(r.height)}` : '-' })
+        return { cards: cards.length, empty: empty + heroEmpty, broken, failed, layouts: cards.map((c) => c.getAttribute('data-layout')).join('/'), sizes: sizes.join(',') }
       })
-      notes.push(`Discover tiles: ${tiles ? `creators ${tiles.cards} (${tiles.layouts || 'none'}), empty ${tiles.empty}, broken ${tiles.broken}, failed pictures shown ${tiles.failed}` : 'no blend'}`)
+      notes.push(`Discover tiles: ${tiles ? `creators ${tiles.cards} (${tiles.layouts || 'none'}; tile ${tiles.sizes || '-'}), empty ${tiles.empty}, broken ${tiles.broken}, failed pictures shown ${tiles.failed}` : 'no blend'}`)
       if (tiles && (tiles.empty || tiles.broken || tiles.failed)) problems.push('Discover shows an empty or broken tile')
       await ground('Discover')
       await page.goto(appUrl('/app/profile'))

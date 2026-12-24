@@ -815,10 +815,22 @@ describe('PR B follow-up: My Split below the ring and the creators mosaic (desig
     expect(css).toMatch(/\.sp3-split-page \[data-testid='split-earn-card'\] \[data-testid='split-earn-action'\] \{\s*color: var\(--sp3-link\)/)
   })
 
-  it('the mosaic layouts: none is the creator’s picture (no grey fill), one fills, two side by side, three as before', () => {
-    expect(css).toMatch(/\.sp3-creator-mosaic\[data-layout='portrait'\] \{[^}]*background: transparent/)
-    expect(css).toMatch(/\.sp3-creator-mosaic\[data-layout='one'\] > \.sp3-creator-thumb \{[^}]*grid-column: 1 \/ -1/)
-    expect(css).toMatch(/\.sp3-creator-mosaic\[data-layout='two'\] \{[^}]*grid-template-columns: 1fr 1fr/)
-    expect(css).not.toMatch(/data-count=/)
+  it('the founder’s Discover concept: the seafoam pill, the 28px hero with its scrim, 140×128 creator tiles at 24px, the two-column 20px grid', () => {
+    const section = css.slice(css.indexOf('Discover concept (founder, Dec 24'))
+    expect(section.length).toBeGreaterThan(100)
+    expect(section).toMatch(/\.sp3-discover-head h1\.sp3-title \{[^}]*font: 700 34px/)
+    expect(section).toMatch(/input\[type='search'\] \{[^}]*border-radius: 16px;[^}]*background: var\(--sp3-sunken\)/)
+    expect(section).toMatch(/\.sp3-pill\[data-on='true'\] \{[^}]*background: var\(--sp3-tint\);[^}]*color: var\(--sp3-on-tint\);[^}]*box-shadow: inset 0 0 0 1\.5px var\(--sp3-count\)/)
+    expect(section).toMatch(/\.sp3-disc-hero \{[^}]*border-radius: 28px/)
+    expect(section).toMatch(/\.sp3-disc-hero\[data-image='post'\] \.sp3-disc-hero-link::after \{[^}]*linear-gradient/)
+    expect(section).toMatch(/\.sp3-disc-creator \{[^}]*width: 140px/)
+    expect(section).toMatch(/\.sp3-disc-creator-pic \{[^}]*height: 128px;[^}]*border-radius: 24px/)
+    expect(section).toMatch(/\.sp3-disc-grid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
+    expect(section).toMatch(/\.sp3-disc-grid \[data-testid='mosaic-tile'\] \{[^}]*border-radius: 20px/)
+    // 44px targets and a visible focus ring on every new control.
+    for (const sel of ['.sp3-disc-follow {', ":root[data-design-v3] .sp3-disc-creator > button,", '.sp3-disc-suggest-name {']) expect(section.slice(section.indexOf(sel), section.indexOf('}', section.indexOf(sel))), sel).toMatch(/min-height: 44px/)
+    for (const sel of ['.sp3-disc-hero-link:focus-visible', '.sp3-disc-follow:focus-visible', '.sp3-disc-creator-link:focus-visible']) expect(section, sel).toContain(sel)
+    // The PR B mosaic cards are gone.
+    expect(css).not.toMatch(/sp3-creator-mosaic|sp3-picked/)
   })
 })

@@ -166,6 +166,7 @@ function discoverAndProfiles(
         searchAll: async () => ({ creators: [], topics: [], posts: [] }),
         discoverCreators: async () => [],
       },
+      discoverTopicPosts: async () => [],
     } as Partial<AppApi>
   return {
     discoverFeed: async () => [{ ...more[0], tier: 1 as const }, { ...more[2], tier: 1 as const }, { ...more[5], tier: 2 as const }],
@@ -180,6 +181,8 @@ function discoverAndProfiles(
       discoverCreators: async () => [card(o.marcus, 0, false), card(sam, 1, false), card(o.theo, 3, false), card(o.hana, 2, false), card(jordan, 2, true), card({ id: '00000000-0000-4000-8000-000000000010', username: 'ines', displayName: 'Inès Moreau' }, 3, true)],
     },
     memberPostsOfKind: async (mid: string, kind: string, before?: unknown) => (before || kind === 'reactions' ? [] : popular.filter((p) => p.author.id === mid)),
+    // The founder's Discover concept: an interest's Discover posts (people the member does not follow).
+    discoverTopicPosts: async () => [more[1], more[3], more[0], more[2], more[5], ...popular.filter((p) => p.author.id !== o.me.id && !more.includes(p))].filter((p) => p.author.id !== o.me.id),
     memberPostCounts: async () => ({ originals: 48, reactions: 6, reposts: 2 }),
     memberDetails: async (mid: string) => ({
       identity: null,

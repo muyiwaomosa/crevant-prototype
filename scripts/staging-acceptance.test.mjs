@@ -284,6 +284,14 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
   // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
   assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)
+  // The founder's Discover concept (Dec 24): one chosen interest pill naming the 28px hero, For you only first, no Picked
+  // for you, the large title; each creator tile shows a picture or the creator's portrait, and the hero is never empty.
+  assert.match(h, /problems\.push\('Discover is not the founder’s concept \(the large title and search on the ground, one chosen interest pill naming the hero card, no Picked for you, the tabs kept\)'\)/)
+  assert.match(h, /const forYouOk = !d\.pills\.includes\('For you'\) \|\| d\.pills\[0\] === 'For you'/)
+  assert.match(h, /const heroOk = d\.pressed\.length === 1 && \(d\.heroName === d\.pressed\[0\] \? d\.heroRadius >= 27\.5 : d\.pressed\[0\] === 'For you' && d\.heroName === null\)/)
+  assert.match(h, /d\.titleSize < 33 \|\| !forYouOk \|\| !heroOk \|\| d\.picked \|\| !d\.tabs \|\| !d\.pillTargets/)
+  assert.match(h, /!c\.querySelector\('\[data-testid="discover-creator-picture"\] img'\) && !c\.querySelector\('\[data-testid="discover-creator-portrait"\] \[data-avatar\]'\)/)
+  assert.match(h, /empty: empty \+ heroEmpty/)
   assert.match(h, /problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
