@@ -52,9 +52,9 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     expect(token('sp-ink')).toBe('#0b123f')
     expect(token('text-primary')).toBe(token('sp-ink'))
     expect(token('text-secondary')).toBe('#4d5470')
-    // Editorial type: DM Serif Display headings, DM Sans text, both self-hosted (boot.tsx).
-    expect(css).toMatch(/--font-display:\s*'DM Serif Display'/)
-    expect(css).toMatch(/--font-sans:\s*'DM Sans Variable'/)
+    // Everyday type: Inter headings and text, both self-hosted (boot.tsx).
+    expect(css).toMatch(/--font-display:\s*'Inter Variable'/)
+    expect(css).toMatch(/--font-sans:\s*'Inter Variable'/)
     // Seafoam is only ever behind midnight text, never white text.
     expect(token('on-accent-2')).toBe(token('sp-ink'))
     expect(token('on-original-badge')).toBe(token('sp-ink'))

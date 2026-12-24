@@ -302,6 +302,12 @@ describe('005B: video, photo, mixed-media and sequenced reactions are immersive'
         return v
       })
       const media = await waitFor(() => within(view).getByTestId(inner))
+      if (name === 'recorded video') {
+        expect(within(media).getByTestId('reaction-player').dataset.primary).toBe('reaction')
+        const audio = within(media).getByRole('slider', { name: 'Original video volume' })
+        fireEvent.change(audio, { target: { value: '25' } })
+        expect((within(media).getByTestId('reaction-original-video') as HTMLVideoElement).volume).toBe(0.25)
+      }
       const avatars = within(view).getByTestId('reaction-avatars')
       const links = within(avatars).getAllByRole('link')
       expect(links.map((l) => l.getAttribute('href'))).toEqual(['/app/u/rosa', '/app/u/grace'])
@@ -351,8 +357,8 @@ describe('005B: video, photo, mixed-media and sequenced reactions are immersive'
     const view = await screen.findByTestId('reaction-immersive')
     expect(view.dataset.layout).toBe('photo-pair')
     const pair = within(view).getByTestId('reaction-photo-pair')
-    expect(within(pair).getByTestId('reaction-original-credit').textContent).toBe('Original · Grace')
-    expect(within(within(pair).getByTestId('reaction-own')).getByTestId('reaction-own-credit').textContent).toBe('Reaction · Rosa')
+    expect(within(pair).getByTestId('reaction-original-credit').textContent).toBe('Reaction · Rosa')
+    expect(within(within(pair).getByTestId('reaction-own')).getByTestId('reaction-own-credit').textContent).toBe('Original · Grace')
     expect(within(view).getByTestId('reaction-symbol')).toBeTruthy()
     expect(screen.queryByTestId('reaction-split-card')).toBeNull()
     cleanup()
@@ -361,20 +367,20 @@ describe('005B: video, photo, mixed-media and sequenced reactions are immersive'
     expect(await screen.findByTestId('reaction-split-card')).toBeTruthy()
   })
 
-  it('photo on photo: the original is the main picture, the reaction photo floats; the swap is labelled and swaps them', async () => {
+  it('photo on photo: the reaction leads, the original floats; the swap is labelled and swaps them', async () => {
     show(cardApi({ reactionIdentity: true, photos: true }, { state: 'available', originalCreator: grace, original: photoOriginal }), <PostItem post={post(T, { media: photoMedia })} />)
     const pair = await screen.findByTestId('reaction-photo-pair')
-    expect(pair.dataset.primary).toBe('original')
-    expect(within(pair).getByTestId('reaction-original-credit').textContent).toBe('Original · Grace')
+    expect(pair.dataset.primary).toBe('reaction')
+    expect(within(pair).getByTestId('reaction-original-credit').textContent).toBe('Reaction · Rosa')
     const small = within(pair).getByTestId('reaction-own')
     expect(small.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-2xl', 'border-[3px]', 'border-floating-edge']))
     // The window's label in full, an ivory pill in midnight type (SP-PRODUCT-007 Floating; was "Rosa" on a scrim).
     const ownCredit = within(small).getByTestId('reaction-own-credit')
-    expect(ownCredit.textContent).toBe('Reaction · Rosa')
+    expect(ownCredit.textContent).toBe('Original · Grace')
     expect(ownCredit.className.split(/\s+/)).toEqual(expect.arrayContaining(['bg-floating-edge', 'text-on-floating-edge']))
-    fireEvent.click(within(pair).getByRole('button', { name: "Show Rosa Diaz's photo larger" }))
-    expect(pair.dataset.primary).toBe('reaction')
-    expect(within(pair).getByRole('button', { name: "Show Grace Ade's photo larger" })).toBeTruthy()
+    fireEvent.click(within(pair).getByRole('button', { name: "Show Grace Ade's photo larger" }))
+    expect(pair.dataset.primary).toBe('original')
+    expect(within(pair).getByRole('button', { name: "Show Rosa Diaz's photo larger" })).toBeTruthy()
     expect(within(pair).getByTestId('watch-original').getAttribute('href')).toBe(`/app/post/${O}`)
   })
 })

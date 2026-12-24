@@ -1,7 +1,7 @@
 /*
  * SP-PRODUCT-007 "Porcelain" (founder approved, Dec 23) replaces the Signature palette in place: warm ivory #faf7f1
  * ground, midnight #0b123f ink, cobalt #2447a6 identity, seafoam #a8d9cf connection, apricot for Connection Points,
- * DM Serif Display headings and DM Sans text. Roles are unchanged from Signature (below), so every screen follows;
+ * Inter headings and text. Roles are unchanged from Signature (below), so every screen follows;
  * the header is ivory with midnight text instead of a cobalt band.
  *
  * SP-PRODUCT-004 v1.1 Phase 2.1: the new visual system's tokens, applied only while the design_v2 switch is on
@@ -23,10 +23,10 @@
  * src/app/designV2.test.tsx and designV2Dark.test.tsx; dark values are in designV2Dark.css.
  */
 :root[data-design='v2'] {
-  --font-sans: 'DM Sans Variable', 'DM Sans', 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-sp-body: 'DM Sans Variable', 'DM Sans', 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'DM Serif Display', Georgia, 'Times New Roman', serif;
-  --font-sp-display: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sp-body: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sp-display: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-paper: #faf7f1;
   --color-card: #ffffff;
@@ -157,12 +157,11 @@
   border-color: transparent;
 }
 
-/* Editorial headings (SP-PRODUCT-007 Porcelain): DM Serif Display has one weight, so headings and display text are
-   set at 400 and never synthesised bold, whatever weight class a component carries. */
+/* Compact, self-hosted Inter across headings, controls and captions. */
 :root[data-design='v2'] main h1,
 :root[data-design='v2'] .font-display,
 :root[data-design='v2'] .font-sp-display {
-  font-weight: 400;
+  font-weight: 700;
   font-synthesis-weight: none;
   letter-spacing: -0.01em;
 }

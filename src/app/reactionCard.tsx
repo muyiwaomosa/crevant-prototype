@@ -172,7 +172,7 @@ function OriginalMedia({ original }: { original: ReactionOriginal }) {
     <Link
       to={`/app/post/${original.id}`}
       className={clsx('relative mt-3 block w-full overflow-hidden rounded-media bg-surface-media', REACTION_MEDIA_FRAME)}
-      style={reactionMediaStyle(immersiveAspect(media.width, media.height))}
+      style={reactionMediaStyle(immersiveAspect(main.media?.width ?? media.width, main.media?.height ?? media.height))}
       data-testid="reaction-original-media"
       data-kind={media.kind}
     >
@@ -323,9 +323,9 @@ export function ReactionAttribution({ post, reaction, when, menu, inClique }: { 
         </span>
         <div className="min-w-0">
           {/* Wraps rather than cutting names short; a name longer than the whole line is truncated. */}
-          <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0 font-display text-subhead leading-tight" data-testid="reaction-identity">
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0 font-display text-base leading-tight" data-testid="reaction-identity">
             <Name member={post.author} className="max-w-full" editorial />
-            <span className="shrink-0 text-text-primary" data-testid="reaction-reacted-to">
+            <span className="shrink-0 text-meta font-normal text-text-secondary" data-testid="reaction-reacted-to">
               reacted to
             </span>
             {creator ? <Name member={creator} className="max-w-full" editorial /> : <span className="shrink-0 text-text-secondary">a post</span>}
@@ -392,7 +392,7 @@ function WrittenToVisual({ original }: { original: ReactionOriginal }) {
 
 /** Photo on photo: the original as the main picture, the reaction's photo in a floating window; a tap swaps them. */
 export function ReactionPhotoPair({ post, original, kept = false }: { post: Post; original: ReactionOriginal; kept?: boolean }) {
-  const [swapped, setSwapped] = useState(false)
+  const [swapped, setSwapped] = useState(true)
   const media = original.media!
   const ownPost = { id: post.id, media: post.media } as Post
   const originalPost = { id: original.id, media } as Post
@@ -417,7 +417,7 @@ export function ReactionPhotoPair({ post, original, kept = false }: { post: Post
         {/* SP-PRODUCT-007 refinements (Floating): a refined ivory border, and the window's label in full. */}
         <div className={clsx('absolute bottom-3 right-3 z-10 aspect-[4/5] h-[64%] max-w-[42%] overflow-hidden bg-surface-media shadow-lg', FLOATING_WINDOW)} data-testid="reaction-own" data-position="small">
           <MediaThumb post={small} />
-          <p className={clsx('absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2', swapped ? scrimLabel : clsx(label, FLOATING_LABEL))} aria-hidden="true" data-testid="reaction-own-credit">
+          <p className={clsx('absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2', clsx(label, FLOATING_LABEL))} aria-hidden="true" data-testid="reaction-own-credit">
             {swapped ? `Original · ${originalFirst}` : `Reaction · ${reactorFirst}`}
           </p>
           <button
