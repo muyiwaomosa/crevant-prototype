@@ -16706,5 +16706,22 @@ describe('design_v3 (premium redesign, PR A)', () => {
     renderApp('/app/split', f.api)
     await screen.findByTestId('split-journey')
     expect(screen.queryByTestId('v3-split-hero')).toBeNull()
+    expect(screen.queryByTestId('split-v3')).toBeNull()
+    expect(document.querySelector('.sp3-split-page')).toBeNull()
+  })
+
+  it('PR B follow-up on: every section below the ring sits in the redesign (sp3-split-page), its words as gated today', async () => {
+    const { f } = setup(true)
+    journey(f)
+    renderApp('/app/split', f.api)
+    await screen.findByTestId('v3-split-hero')
+    const page = await screen.findByTestId('split-v3')
+    expect(page.className).toBe('sp3-split-page')
+    // The lower sections (the snapshot, Earn more points, the journey and the pilot note) are all inside it.
+    for (const id of ['split-journey', 'split-snapshot']) expect(page.contains(screen.getByTestId(id)), id).toBe(true)
+    const lower = ['split-earn-more', 'split-disclosure'].map((id) => screen.queryByTestId(id)).filter(Boolean) as HTMLElement[]
+    expect(lower.length).toBeGreaterThan(0)
+    for (const el of lower) expect(page.contains(el)).toBe(true)
+    expect(screen.getByText(/No cash value/)).toBeTruthy()
   })
 })

@@ -655,7 +655,7 @@ async function established(browser, vp) {
       if (await header.getByTestId('header-lead').count()) problems.push('a band shows under the header on Home')
       // Today: the date eyebrow over the page's one heading.
       const today = page.getByRole('heading', { level: 1, name: 'Today' })
-      const eyebrow = flat(await page.getByTestId('today-eyebrow').innerText().catch(() => ''))
+      const eyebrow = flat(await page.getByTestId('today-eyebrow').textContent().catch(() => ''))
       const todayOk = (await today.isVisible()) && /^[A-Z][a-z]+day/.test(eyebrow)
       // The concept's large title: bold (700) with tight tracking.
       const weight = await today.evaluate((el) => ({ w: Number(getComputedStyle(el).fontWeight), ls: parseFloat(getComputedStyle(el).letterSpacing) || 0 }))
@@ -814,7 +814,7 @@ async function established(browser, vp) {
         const q = (s) => document.querySelector(s)
         const title = q('[data-testid="discover-band"] h1')
         const sections = ['discover-picked', 'discover-creators-rail', 'discover-new-creators', 'discover-interest'].filter((id) => q(`[data-testid="${id}"]`))
-        return { design: q('[data-testid="discover13"]')?.getAttribute('data-design'), band: !!q('[data-sig-band]'), title: title ? getComputedStyle(title).color : null,
+        return { design: q('[data-testid="discover13"]')?.getAttribute('data-design-v3') === 'on' ? 'v3' : q('[data-testid="discover13"]')?.getAttribute('data-design'), band: !!q('[data-sig-band]'), title: title ? getComputedStyle(title).color : null,
           placeholder: q('[data-testid="discover-search-field"]')?.getAttribute('placeholder'), pills: [...document.querySelectorAll('[data-testid="discover-pills"] li')].map((li) => li.textContent.trim()),
           tabs: !!q('[data-testid="discover-tabs"]'), sections, videos: document.querySelectorAll('main video').length,
           pillTargets: [...document.querySelectorAll('[data-testid="discover-pills"] .sp3-pill')].every((n) => n.getBoundingClientRect().height >= 43.5) }
@@ -823,6 +823,20 @@ async function established(browser, vp) {
       if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.pills[0] !== 'For you' || !d.tabs || !d.pillTargets) problems.push('Discover is not the blended v3 page (title and search on the ground, For you first, the tabs kept)')
       if (d.videos) problems.push('Discover loads a video')
       await step(page, vp, 'V3', 'discover-top')
+      // PR B follow-up (founder, Dec 24: grey tiles and broken pictures): no creator card or Picked tile is empty or broken.
+      await page.getByTestId('discover-creators-rail').scrollIntoViewIfNeeded().catch(() => {})
+      await sleep(2500)
+      const tiles = await page.evaluate(() => {
+        const blend = document.querySelector('[data-testid="discover-blend"]')
+        if (!blend) return null
+        const cards = [...blend.querySelectorAll('[data-testid="discover-creator"]')]
+        const empty = cards.filter((c) => !c.querySelector('[data-testid="mosaic-tile"]') && !c.querySelector('[data-testid="discover-creator-portrait"] [data-avatar]')).length
+        const broken = blend.querySelectorAll('[data-testid="mosaic-missing"]').length + document.querySelectorAll('[data-testid="discover-grid"] [data-testid="mosaic-missing"]').length
+        const failed = [...blend.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0 && i.getAttribute('src')).length
+        return { cards: cards.length, empty, broken, failed, layouts: cards.map((c) => c.getAttribute('data-layout')).join('/') }
+      })
+      notes.push(`Discover tiles: ${tiles ? `creators ${tiles.cards} (${tiles.layouts || 'none'}), empty ${tiles.empty}, broken ${tiles.broken}, failed pictures shown ${tiles.failed}` : 'no blend'}`)
+      if (tiles && (tiles.empty || tiles.broken || tiles.failed)) problems.push('Discover shows an empty or broken tile')
       await ground('Discover')
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-header').waitFor({ timeout: TIMEOUT })
@@ -865,10 +879,26 @@ async function established(browser, vp) {
       notes.push(`My Split ring ${heroOn}${sp ? `, tick ${sp.tick}, simulated ${sp.simulated}, claims ${sp.claims}` : ''}`)
       if (!sp || sp.tick || !sp.simulated || sp.claims) problems.push('My Split does not lead with the ring (no tick, simulated, no claims)')
       await step(page, vp, 'V3', 'split')
+      // PR B follow-up (founder, Dec 24): below the ring every section is the redesign too: no mint panel, no cobalt slab;
+      // the cards on the card colour with a hairline and rounded corners.
+      const lower = await page.evaluate(() => {
+        const root = document.querySelector('.sp3-split-page')
+        if (!root) return null
+        const cs = (n) => getComputedStyle(n)
+        const mint = [...root.querySelectorAll('.bg-sp-secondary-tint:not(.rounded-full)')].filter((n) => n.getBoundingClientRect().height > 0 && !['rgb(246, 246, 244)', 'rgb(19, 32, 74)', 'rgba(0, 0, 0, 0)'].includes(cs(n).backgroundColor)).length
+        const slabs = [...root.querySelectorAll('[data-testid="split-earn-card"], section.bg-brand-600')].filter((n) => cs(n).backgroundColor === 'rgb(36, 72, 171)').length
+        const sections = ['split-earn-more', 'split-journey', 'split-disclosure'].filter((id) => root.querySelector(`[data-testid="${id}"]`)).length
+        return { mint, slabs, sections }
+      })
+      notes.push(`My Split below the ring: in the redesign ${!!lower}${lower ? `, mint panels ${lower.mint}, cobalt slabs ${lower.slabs}, sections ${lower.sections}` : ''}`)
+      if (!lower || lower.mint || lower.slabs) problems.push('My Split below the ring is not the redesign (mint panels or a cobalt slab)')
+      await page.mouse.wheel(0, 1600)
+      await sleep(400)
+      await step(page, vp, 'V3', 'split-lower')
       await ground('My Split')
       await openHome(page)
-      if (problems.length) notes.push(...problems)
-      return problems.length === 0
+      // The problems lead the row's detail (a row is cut at 400 characters), the notes follow.
+      return problems.length ? ['fail', problems.join('; ')] : true
     })
 
     // J5: My Interests: remove Football (Soccer), then Suggested posts on Home off.
@@ -1686,7 +1716,10 @@ async function established(browser, vp) {
             const b = a.querySelector('[data-testid="post-actions"]')
             if (c && !c.textContent.trim()) out.emptyCaption++
             const mr = m.getBoundingClientRect()
-            if (c && mr.bottom > c.getBoundingClientRect().top + 1) out.bad++
+            // Premium redesign (design_v3, PR A, the approved concept): a photo post is the full-width media card with its
+            // caption set on the picture, inside the card; the share row still sits below the picture.
+            const onCard = !!c && !!a.querySelector('[data-testid="v3-media-card"]')?.contains(c)
+            if (c && !onCard && mr.bottom > c.getBoundingClientRect().top + 1) out.bad++
             if (b && mr.bottom > b.getBoundingClientRect().top + 1) out.bad++
           }
           return out
@@ -1920,7 +1953,8 @@ async function established(browser, vp) {
       await openHome(page)
       // SP-PRODUCT-006A (Signature): Help Shape Splitpost is in the owner's Profile menu, not the header.
       const header = page.getByTestId('member-header')
-      const signatureHeader = header.locator('[data-testid="header-actions"][data-design="signature"]')
+      // Premium redesign (design_v3): the same Profile menu path as Signature.
+      const signatureHeader = header.locator('[data-testid="header-actions"][data-design="signature"], [data-testid="header-actions"][data-design="v3"]')
       const headerLink = header.getByRole('link', { name: 'Help Shape Splitpost' })
       await headerLink.or(signatureHeader).first().waitFor()
       if ((await signatureHeader.count()) > 0) {

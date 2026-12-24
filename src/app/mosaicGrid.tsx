@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { ImageOff, Play } from 'lucide-react'
@@ -182,6 +182,40 @@ export function MosaicGrid({
   )
 }
 
+/**
+ * PR B follow-up (founder, Dec 24: grey tiles with a broken-picture icon on Discover). The posts whose picture or poster
+ * could not be shown in this session (no link, or the image failed to load). Tiles report here as well as showing their
+ * usual placeholder; Discover under design_v3 leaves those posts out (Picked for you, the creators' mosaics, Trending)
+ * and takes the next. Nothing is stored or sent anywhere.
+ */
+const broken = new Set<string>()
+let brokenVersion = 0
+const brokenListeners = new Set<() => void>()
+export function markMediaBroken(postId: string) {
+  if (broken.has(postId)) return
+  broken.add(postId)
+  brokenVersion++
+  for (const l of brokenListeners) l()
+}
+export function isMediaBroken(postId: string): boolean {
+  return broken.has(postId)
+}
+/** Re-renders when a picture fails; returns the check. */
+export function useBrokenMedia(): (postId: string) => boolean {
+  useSyncExternalStore(
+    (l) => (brokenListeners.add(l), () => void brokenListeners.delete(l)),
+    () => brokenVersion,
+    () => brokenVersion,
+  )
+  return isMediaBroken
+}
+/** For tests: forget what failed. */
+export function resetBrokenMedia() {
+  broken.clear()
+  brokenVersion++
+  for (const l of brokenListeners) l()
+}
+
 const tileBase =
   'sig-tile relative block w-full overflow-hidden rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]'
 
@@ -232,14 +266,17 @@ const videoMs = (post: Post) => (post.media?.kind === 'video' && post.media.dura
 function TilePhoto({ post }: { post: Post }) {
   const { links, failed } = usePhotoLinks(post.id)
   if (links === undefined) return <span className="absolute inset-0 bg-[var(--sig-placeholder)] motion-safe:animate-pulse" aria-hidden="true" data-testid="mosaic-loading" />
-  if (links === null) return <MissingPicture />
+  if (links === null) return <MissingPicture postId={post.id} />
   return (
     <img
       src={links.feed}
       alt=""
       loading="lazy"
       decoding="async"
-      onError={failed}
+      onError={() => {
+        markMediaBroken(post.id)
+        failed()
+      }}
       className="sig-tile-media absolute inset-0 h-full w-full object-cover"
       data-testid="mosaic-photo"
     />
@@ -253,7 +290,7 @@ function TileVideo({ post }: { post: Post }) {
   const links = useVideoLinks(media?.poster ? post.id : null)
   const [broken, setBroken] = useState(false)
   if (links?.poster && !broken)
-    return <img src={links.poster} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="sig-tile-media absolute inset-0 h-full w-full object-cover" data-testid="mosaic-poster" />
+    return <img src={links.poster} alt="" loading="lazy" decoding="async" onError={() => (markMediaBroken(post.id), setBroken(true))} className="sig-tile-media absolute inset-0 h-full w-full object-cover" data-testid="mosaic-poster" />
   return <VideoPlaceholder testId="mosaic-video-neutral" />
 }
 
@@ -297,7 +334,8 @@ function TileText({ post, badged, reserveCorner }: { post: Post; badged: boolean
   )
 }
 
-function MissingPicture() {
+function MissingPicture({ postId }: { postId: string }) {
+  useEffect(() => markMediaBroken(postId), [postId])
   return (
     <span className="absolute inset-0 grid place-items-center bg-[var(--sig-placeholder)] text-[var(--sig-muted)]" aria-hidden="true" data-testid="mosaic-missing">
       <ImageOff className="size-6" strokeWidth={2} />

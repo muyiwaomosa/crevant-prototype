@@ -1132,19 +1132,25 @@
   border-radius: 18px;
   background: var(--sp3-sunken);
 }
-.sp3-creator-mosaic[data-count='0'] {
-  display: block;
-}
-.sp3-creator-mosaic[data-count='1'] > .sp3-creator-thumb {
+.sp3-creator-mosaic[data-layout='one'] > .sp3-creator-thumb {
   grid-column: 1 / -1;
   grid-row: 1 / -1;
 }
-.sp3-creator-mosaic[data-count='2'] > .sp3-creator-thumb:first-child,
-.sp3-creator-mosaic[data-count='3'] > .sp3-creator-thumb:first-child {
+.sp3-creator-mosaic[data-layout='two'] {
+  grid-template-columns: 1fr 1fr;
+}
+.sp3-creator-mosaic[data-layout='two'] > .sp3-creator-thumb,
+.sp3-creator-mosaic[data-layout='three'] > .sp3-creator-thumb:first-child {
   grid-row: 1 / -1;
 }
-.sp3-creator-mosaic[data-count='2'] > .sp3-creator-thumb:nth-child(2) {
-  grid-row: 1 / -1;
+/* PR B follow-up (founder: "pictures aren't showing up for a lot of creators"): a creator with no post that has a
+   picture is shown by their profile picture, large, with their name and interest beneath; never grey boxes. */
+.sp3-creator-mosaic[data-layout='portrait'] {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  place-items: center;
+  background: transparent;
 }
 .sp3-creator-thumb {
   position: relative;
@@ -1430,4 +1436,127 @@
   .sp3-rail-list {
     scroll-behavior: auto;
   }
+}
+
+/* ===========================================================================
+ * PR B follow-up (Dec 24): My Split's lower sections and the screens' lower sections. Kept apart from the header and
+ * Profile rules.
+ * ===========================================================================
+ */
+/* ---------------------------------------------------------------------------
+ * PR B follow-up (founder, Dec 24: "My Split: the first part looks like the new design, but scrolling down shows the old
+ * design"). Every section below the ring, under design_v3: the page carries .sp3-split-page (display: contents, so its
+ * layout is unchanged) and its sections take the same tokens as the hero (white ground, #f6f6f4 cards with a hairline,
+ * 20px radii, Inter, quiet labels). Cobalt stays only on links, the ring, progress and primary buttons. Styling only:
+ * every word, gate and figure is the page's own.
+ */
+:root[data-design-v3] .sp3-split-page {
+  display: contents;
+}
+/* Mint panels (Earn more points, the promise, the boost, the pilot note) become cards; a panel that holds cards opens up
+   so its cards sit on the ground, as rows (the concept's How you earn). */
+:root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full) {
+  background: var(--sp3-card) !important;
+  border: 1px solid var(--sp3-line);
+  border-radius: 20px !important;
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full):has(.bg-card),
+:root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full):has([data-testid='split-earn-card']) {
+  background: transparent !important;
+  border: 0;
+  padding-inline: 0;
+}
+/* Quiet chips and progress tracks: the sunken tone, never mint. */
+:root[data-design-v3] .sp3-split-page .rounded-full.bg-sp-secondary-tint,
+:root[data-design-v3] .sp3-split-page .bg-brand-50 {
+  background: var(--sp3-sunken) !important;
+}
+:root[data-design-v3] .sp3-split-page .text-sp-secondary-text,
+:root[data-design-v3] .sp3-split-page .bg-brand-50.text-brand-700 {
+  color: var(--sp3-ink2) !important;
+}
+/* Cards: one card colour, a hairline, 20px corners (bordered lists and rows included). */
+:root[data-design-v3] .sp3-split-page .bg-card:not(.rounded-full),
+:root[data-design-v3] .sp3-split-page .rounded-card {
+  background: var(--sp3-card) !important;
+  border-color: var(--sp3-line) !important;
+}
+:root[data-design-v3] .sp3-split-page [class*='rounded-[18px]'],
+:root[data-design-v3] .sp3-split-page [class*='rounded-[22px]'],
+:root[data-design-v3] .sp3-split-page .rounded-card {
+  border-radius: 20px !important;
+}
+:root[data-design-v3] .sp3-split-page [class*='rounded-[14px]'],
+:root[data-design-v3] .sp3-split-page [class*='rounded-[16px]'] {
+  border-radius: 16px !important;
+}
+:root[data-design-v3] .sp3-split-page .divide-hairline > * + *,
+:root[data-design-v3] .sp3-split-page .border-hairline {
+  border-color: var(--sp3-line) !important;
+}
+/* Earn more points: each way to earn a quiet row (the concept), the leading one no longer a cobalt slab. */
+:root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] {
+  background: var(--sp3-card) !important;
+  border: 1px solid var(--sp3-line);
+  border-radius: 20px !important;
+  color: var(--sp3-ink) !important;
+}
+:root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] .text-paper,
+:root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] [data-testid='split-earn-title'] {
+  color: var(--sp3-ink) !important;
+  opacity: 1;
+}
+:root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] [data-testid='split-earn-detail'] {
+  color: var(--sp3-ink2) !important;
+  opacity: 1;
+}
+:root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] [data-testid='split-earn-action'] {
+  color: var(--sp3-link) !important;
+}
+:root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] > span:first-child > span:first-child {
+  border-radius: 12px;
+  background: var(--sp3-sunken) !important;
+  color: var(--sp3-ink) !important;
+}
+:root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] [data-testid='split-earn-value'] {
+  background: var(--sp3-sunken) !important;
+  color: var(--sp3-ink2) !important;
+}
+/* The other cobalt panels (the classic hero and narrative hero, where they show): cards with ink words. */
+:root[data-design-v3] .sp3-split-page section.bg-brand-600,
+:root[data-design-v3] .sp3-split-page div.bg-brand-600:not(.rounded-full):not([class*='size-']):not([class*='h-']) {
+  background: var(--sp3-card) !important;
+  border: 1px solid var(--sp3-line);
+  color: var(--sp3-ink) !important;
+}
+:root[data-design-v3] .sp3-split-page section.bg-brand-600 .text-paper,
+:root[data-design-v3] .sp3-split-page section.bg-brand-600 [class*='opacity-'] {
+  color: var(--sp3-ink) !important;
+}
+:root[data-design-v3] .sp3-split-page section.bg-brand-600 [class*='bg-white/'] {
+  background: var(--sp3-sunken) !important;
+}
+/* Type: Inter, the hero's weights; labels quiet. */
+:root[data-design-v3] .sp3-split-page h2.font-display,
+:root[data-design-v3] .sp3-split-page h3.font-display,
+:root[data-design-v3] .sp3-split-page .font-display.font-extrabold {
+  font-family: var(--font-sp-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+:root[data-design-v3] .sp3-split-page .text-ink-900 {
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] .sp3-split-page .text-ink-700,
+:root[data-design-v3] .sp3-split-page .text-ink-600 {
+  color: var(--sp3-ink2);
+}
+:root[data-design-v3] .sp3-split-page .text-ink-500 {
+  color: var(--sp3-ink3);
+}
+:root[data-design-v3] .sp3-split-page .text-brand-700,
+:root[data-design-v3] .sp3-split-page .text-brand-600,
+:root[data-design-v3] .sp3-split-page .text-sp-link {
+  color: var(--sp3-link);
 }

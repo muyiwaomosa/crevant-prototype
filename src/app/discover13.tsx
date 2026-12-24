@@ -14,7 +14,7 @@ import { railShowsCreators } from './ux13Layout'
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { useMaybeMyProfile } from './AppApiContext'
 import { capacityLabel, useCliqueLimit } from './cliqueLimit'
-import { MosaicGrid, MosaicSkeleton, MosaicTile, mosaicKind, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
+import { MosaicGrid, MosaicSkeleton, MosaicTile, mosaicKind, useBrokenMedia, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './profileSignature.css'
 
@@ -631,7 +631,7 @@ function SignatureDiscover() {
   const v3 = useDesignV3On()
   const lead = v3 ? null : headerLead
   return (
-    <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design={v3 ? 'v3' : 'signature'}>
+    <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design="signature" data-design-v3={v3 ? 'on' : undefined}>
       <header data-sig-band={v3 ? undefined : ''} className={v3 ? 'sp3-discover-head' : clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-1' : 'pt-4')} data-testid="discover-band">
         {/* On phones the title stands in the header's row (one compact header); else it heads the band. */}
         {v3 ? (
@@ -749,13 +749,15 @@ export function DiscoverBlendV3() {
   const picks = (mine.data?.available ? mine.data.nodes : []).filter((n) => !n.retired && labels.has(n.id)).slice(0, 8)
   // Picked for you: the first post of For you with a picture or video, by someone the member does not follow.
   const posts = [...(feed.data ?? []), ...(popular.data ?? [])]
+  // PR B follow-up: only a picture that shows (a photo, or a video with its poster); one that failed is passed over for
+  // the next, and with none left the section is left out.
+  const isBroken = useBrokenMedia()
   const picked = following.data
-    ? (feed.data ?? []).find((p) => p.author.id !== me && !following.data!.has(p.author.id) && (p.media?.kind === 'photo' || p.media?.kind === 'video')) ?? null
+    ? (feed.data ?? []).find((p) => p.author.id !== me && !following.data!.has(p.author.id) && hasPicture(p) && !isBroken(p.id)) ?? null
     : null
   const people = (creators.data ?? []).filter((c) => c.id !== me && !c.followedByMe)
   const rail = people.filter((c) => !c.isNewCreator).slice(0, 8)
   const fresh = people.filter((c) => c.isNewCreator).slice(0, 3)
-  const postsBy = (id: string) => posts.filter((p, k) => p.author.id === id && posts.findIndex((x) => x.id === p.id) === k).slice(0, 3)
   const chosen = new Set(picks.map((n) => n.id))
   const suggestion = mine.data?.available ? ((catalog.data?.interests ?? []).find((i) => !chosen.has(i.id) && !i.topics.some((t) => chosen.has(t.id)) && i.sensitivity !== 'high') ?? null) : null
   return (
@@ -817,33 +819,9 @@ export function DiscoverBlendV3() {
             </Link>
           </div>
           <Scroller label="Creators to follow">
-            {rail.map((c) => {
-              const own = postsBy(c.id)
-              const to = profilePath(c)
-              return (
-                <div key={c.id} className="sp3-creator snap-start" data-testid="discover-creator">
-                  <div className="sp3-creator-mosaic" data-count={own.length}>
-                    {own.length > 0 ? (
-                      own.map((p) => <CreatorThumb key={p.id} post={p} />)
-                    ) : (
-                      <span className="grid h-full place-items-center" aria-hidden="true">
-                        <MemberAvatar member={c} size={64} />
-                      </span>
-                    )}
-                  </div>
-                  <Link to={to ?? '#'} className="flex min-h-11 items-center gap-2 pt-2" data-testid="discover-creator-link">
-                    <MemberAvatar member={c} size={28} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-meta font-semibold text-[var(--sp3-ink)]">{c.displayName}</span>
-                      {c.postingTopics[0] && <span className="block truncate text-caption text-[var(--sp3-ink2)]">{c.postingTopics[0].label}</span>}
-                    </span>
-                  </Link>
-                  <div className="pt-2">
-                    <FollowButton person={{ ...c, followedByMe: isFollowing(c.id, c.followedByMe) }} source="discover" onChange={onFollow(c.id)} wide />
-                  </div>
-                </div>
-              )
-            })}
+            {rail.map((c) => (
+              <CreatorCardV3 key={c.id} creator={c} loaded={posts} broken={isBroken} following={isFollowing(c.id, c.followedByMe)} onFollow={onFollow(c.id)} />
+            ))}
           </Scroller>
         </section>
       )}
@@ -875,6 +853,71 @@ export function DiscoverBlendV3() {
           </div>
         </section>
       )}
+    </div>
+  )
+}
+
+/**
+ * PR B follow-up (founder, Dec 24: "pictures aren't showing up for a lot of creators"). The posts that can show a
+ * picture in a creator's mosaic: their photos, and their videos that have a poster (never a words tile, never a video
+ * without a picture), each once, at most three.
+ */
+export function creatorMosaicPosts(posts: Post[], authorId: string, broken: (postId: string) => boolean = () => false): Post[] {
+  const seen = new Set<string>()
+  const out: Post[] = []
+  for (const p of posts) {
+    if (p.author.id !== authorId || seen.has(p.id)) continue
+    seen.add(p.id)
+    if (hasPicture(p) && !broken(p.id)) out.push(p)
+    if (out.length === 3) break
+  }
+  return out
+}
+
+/** A post that shows a picture in a tile: a photo, or a video that has a poster. */
+export function hasPicture(p: Post): boolean {
+  const m = p.media
+  return m?.kind === 'photo' || (m?.kind === 'video' && !!m.poster)
+}
+
+/** The mosaic that fits what a creator has: their picture large (none), one large, two side by side, or three. */
+export type CreatorMosaicLayout = 'portrait' | 'one' | 'two' | 'three'
+export function creatorMosaicLayout(count: number): CreatorMosaicLayout {
+  return count <= 0 ? 'portrait' : count === 1 ? 'one' : count === 2 ? 'two' : 'three'
+}
+
+/**
+ * One creator in Creators to follow: their latest posts with a picture (their own posts read, app_member_posts_kind_page,
+ * the one the profile grid makes; with the posts Discover already loaded), in the layout that fits how many there are.
+ * With none, their profile picture large (initials only when they have no picture). Never an empty tile.
+ */
+function CreatorCardV3({ creator: c, loaded, broken, following, onFollow }: { creator: DiscoverPersonCard & { isNewCreator?: boolean }; loaded: Post[]; broken: (postId: string) => boolean; following: boolean; onFollow: (f: boolean) => void }) {
+  const api = useAppApi()
+  const own = useLoad(async () => (await api.memberPostsOfKind?.(c.id, 'originals')) ?? [], [api, c.id], { cacheKey: `${CACHE}:v3:creator-posts:${c.id}` })
+  const tiles = creatorMosaicPosts([...loaded, ...(own.data ?? [])], c.id, broken)
+  const layout = creatorMosaicLayout(tiles.length)
+  const to = profilePath(c)
+  return (
+    <div className="sp3-creator snap-start" data-testid="discover-creator" data-layout={layout}>
+      <div className="sp3-creator-mosaic" data-count={tiles.length} data-layout={layout} data-testid="discover-creator-mosaic">
+        {layout === 'portrait' ? (
+          <span className="grid place-items-center" aria-hidden="true" data-testid="discover-creator-portrait">
+            <MemberAvatar member={c} size={112} />
+          </span>
+        ) : (
+          tiles.map((p) => <CreatorThumb key={p.id} post={p} />)
+        )}
+      </div>
+      <Link to={to ?? '#'} className="flex min-h-11 items-center gap-2 pt-2" data-testid="discover-creator-link">
+        {layout !== 'portrait' && <MemberAvatar member={c} size={28} />}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-meta font-semibold text-[var(--sp3-ink)]">{c.displayName}</span>
+          {c.postingTopics[0] && <span className="block truncate text-caption text-[var(--sp3-ink2)]">{c.postingTopics[0].label}</span>}
+        </span>
+      </Link>
+      <div className="pt-2">
+        <FollowButton person={{ ...c, followedByMe: following }} source="discover" onChange={onFollow} wide />
+      </div>
     </div>
   )
 }
@@ -963,6 +1006,9 @@ function SignatureFeed({ feed, kind }: { feed: DiscoverFeed; kind: PopularKind |
   )
   useKeptGridScroll(`discover:${feed}:${kind ?? 'all'}`, list.data !== undefined)
   const what = feed === 'popular' ? 'Popular posts' : 'Latest posts'
+  // PR B follow-up (design_v3): a post whose picture failed to show leaves the grid; the rest close up.
+  const v3 = useDesignV3On()
+  const isBroken = useBrokenMedia()
   if (list.error !== null && !list.data) return <ErrorNote error={list.error} />
   if (!list.data) return <div className="pt-3"><MosaicSkeleton label={`Loading ${what.toLowerCase()}`} /></div>
   if (list.data.length === 0)
@@ -976,7 +1022,7 @@ function SignatureFeed({ feed, kind }: { feed: DiscoverFeed; kind: PopularKind |
     )
   return (
     <div className="pt-3">
-      <MosaicGrid posts={list.data} label={what} linkState={LINK_STATE} testId="discover-grid" />
+      <MosaicGrid posts={v3 ? list.data.filter((p) => !isBroken(p.id)) : list.data} label={what} linkState={LINK_STATE} testId="discover-grid" />
       <p className="m-0 px-6 pb-2 pt-6 text-center text-sm leading-normal text-[var(--sig-muted)]" data-testid="discover-end">
         {feed === 'popular' ? "You're up to date with this week's most popular posts." : "You're up to date with the newest posts."}
       </p>
