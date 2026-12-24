@@ -349,7 +349,10 @@ test('the pkgbf hosted script checks C to F at both viewports, reads the switche
   const plan = JSON.parse(execFileSync(process.execPath, [join(root, PKGBF_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
-  assert.deepEqual(Object.keys(plan.checks), ['C1', 'E1', 'D1', 'E2', 'F1'])
+  assert.deepEqual(Object.keys(plan.checks), ['C1', 'E1', 'D1', 'E2', 'TC1', 'F1'])
+  // Top comments (founder request, Dec 24): one or two shown, "View all N comments" naming the post's count, a 44px
+  // target, and it opens the comments view in place of the preview.
+  assert.match(h, /return items\.length >= 1 && items\.length <= 2 && label === wantLabel && !!ab && ab\.height >= 43\.5 && opened && hidden/)
   assert.deepEqual(Object.keys(plan.steps), Object.keys(plan.checks))
   for (const n of Object.keys(plan.checks)) assert.match(h, new RegExp(`check\\('${n}', vp, page,`), `${n} is run`)
   for (const name of Object.values(plan.steps).flat()) assert.match(h, new RegExp(`step\\(page, vp, '${name}'\\)`), `${name} is captured`)

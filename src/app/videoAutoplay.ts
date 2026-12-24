@@ -41,6 +41,32 @@ export function setVideoSound(on: boolean) {
   }
 }
 
+/**
+ * The original video's sound under a recorded reaction (founder request, Dec 24): full, lowered or muted, so the
+ * reaction's own voice can be heard over it. The reaction's sound is never changed by it. Kept on this device, as the
+ * choice above is; full by default.
+ */
+export type ReactionOriginalSound = 'full' | 'lowered' | 'muted'
+const REACTION_ORIGINAL_SOUND_KEY = 'splitpost.reaction_original_sound'
+export function reactionOriginalSound(): ReactionOriginalSound {
+  try {
+    const v = typeof window !== 'undefined' ? window.localStorage.getItem(REACTION_ORIGINAL_SOUND_KEY) : null
+    return v === 'lowered' || v === 'muted' ? v : 'full'
+  } catch {
+    return 'full'
+  }
+}
+export function setReactionOriginalSound(level: ReactionOriginalSound) {
+  try {
+    if (level === 'full') window.localStorage.removeItem(REACTION_ORIGINAL_SOUND_KEY)
+    else window.localStorage.setItem(REACTION_ORIGINAL_SOUND_KEY, level)
+  } catch {
+    // Storage unavailable (private mode): the choice lasts while the page is open.
+  }
+}
+/** The next level for the one control: full, then lowered, then muted, then full again. */
+export const NEXT_REACTION_ORIGINAL_SOUND: Record<ReactionOriginalSound, ReactionOriginalSound> = { full: 'lowered', lowered: 'muted', muted: 'full' }
+
 /** Reduced motion or data saver: no autoplay. */
 export function autoplayAllowed(): boolean {
   if (typeof window === 'undefined') return false

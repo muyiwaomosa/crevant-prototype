@@ -22,6 +22,7 @@ import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
+import { TopComments } from './topComments'
 import { ConversationSheet } from './conversationSheet'
 import { useConversationsOn } from './conversations'
 import { PostViewsButton, fmtCount } from './postInsights'
@@ -300,6 +301,11 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
   const conversationsOn = useConversationsOn()
   const commentSheet = v2 && conversationsOn && linkToPost
+  // Founder request (Dec 24): in a feed, up to two top comments under the card and "View all N comments", which opens
+  // the comments view above. Hidden while that view is open (it shows them all).
+  const topComments = linkToPost && !commentsOpen && comments > 0 && (
+    <TopComments postId={post.id} count={comments} onViewAll={toggleComments} opensSheet={commentSheet} />
+  )
   const commentsView = commentSheet ? (
     <ConversationSheet post={post} count={comments} onClose={closeComments} onCount={setComments} />
   ) : (
@@ -524,6 +530,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {topComments}
           {linkToPost && commentsOpen && commentsView}
         </article>
       </PostFrame>
@@ -589,6 +596,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {topComments}
           {commentsOpen && commentsView}
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
@@ -815,6 +823,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <ErrorNote error={error} />
           </div>
         )}
+        {topComments}
         {linkToPost && commentsOpen && commentsView}
       </article>
     </PostFrame>

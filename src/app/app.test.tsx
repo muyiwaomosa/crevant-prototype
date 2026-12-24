@@ -13829,6 +13829,34 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(card.getAllByTestId('comment-confirmed')).toHaveLength(1)
   })
 
+  it('Founder request (Dec 24): two top comments show under a card in Home with "View all N comments", which opens the comments; none on a post without comments or on the post page', async () => {
+    const f = fakeApi()
+    f.follows.add(f.key('me', 'c1'))
+    const first = f.seedPost('c1', 'First post')
+    f.seedPost('c1', 'Quiet post')
+    for (let i = 1; i <= 4; i++) f.commentStore.push({ id: `cm${i}`, post: first, author: 'c2', body: `Earlier comment ${i}`, at: i, deleted: false })
+    renderApp('/app', f.api)
+    await screen.findByText('First post')
+    await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
+    await settle()
+    const byText = (t: string) => within(screen.getAllByTestId('post').find((p) => p.textContent?.includes(t))!)
+    const card = byText('First post')
+    // The newest two (this database has no conversation read), before anything is opened.
+    await waitFor(() => expect(card.getAllByTestId('top-comment').map((li) => li.textContent)).toEqual(['Creator 2 Earlier comment 4', 'Creator 2 Earlier comment 3']))
+    expect(card.queryByTestId('inline-comments')).toBeNull()
+    expect(byText('Quiet post').queryByTestId('top-comments')).toBeNull()
+    fireEvent.click(card.getByRole('button', { name: 'View all 4 comments' }))
+    // The existing comments view opens in place of the preview.
+    expect(await card.findByTestId('inline-comments')).toBeTruthy()
+    await waitFor(() => expect(card.getByRole('button', { name: '4 comments' }).getAttribute('aria-expanded')).toBe('true'))
+    expect(card.queryByTestId('top-comments')).toBeNull()
+    cleanup()
+    renderApp(`/app/post/${first}`, f.api)
+    expect(await screen.findByText('Earlier comment 1')).toBeTruthy()
+    await settle()
+    expect(screen.queryByTestId('top-comments')).toBeNull()
+  })
+
   it('UX-07: a retry after a lost answer is stored once, and a restricted member sees the restriction message', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c1'))
