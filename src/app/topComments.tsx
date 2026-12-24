@@ -58,7 +58,20 @@ function readTopComments(api: AppApi, postId: string, count: number): Promise<To
   return p
 }
 
-export function TopComments({ postId, count, onViewAll, opensSheet }: { postId: string; count: number; onViewAll: () => void; opensSheet: boolean }) {
+export function TopComments({
+  postId,
+  count,
+  onViewAll,
+  opensSheet,
+  quiet = false,
+}: {
+  postId: string
+  count: number
+  onViewAll: () => void
+  opensSheet: boolean
+  /** Premium redesign (design_v3): one quiet line per comment (cut short with an ellipsis), and a quieter "View all". */
+  quiet?: boolean
+}) {
   const api = useAppApi()
   const box = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined')
@@ -85,13 +98,18 @@ export function TopComments({ postId, count, onViewAll, opensSheet }: { postId: 
   if (count <= 0) return null
   const shown = top ?? []
   return (
-    <div ref={box} className="mt-1 grid gap-1" data-testid="top-comments">
+    <div ref={box} className={quiet ? 'sp3-comments px-1' : 'mt-1 grid gap-1'} data-testid="top-comments" data-design={quiet ? 'v3' : undefined}>
       {shown.length > 0 && (
-        <ul className="grid gap-1" aria-label="Top comments">
+        <ul className={quiet ? 'grid' : 'grid gap-1'} aria-label="Top comments">
           {shown.map((c) => (
-            <li key={c.id} className="line-clamp-2 min-w-0 break-words text-body leading-snug text-text-primary" data-testid="top-comment" data-pinned={c.pinned ? '' : undefined}>
-              <MemberLink member={c.author} className="font-bold text-text-primary [overflow-wrap:anywhere]" />{' '}
-              <span className="whitespace-pre-line">{c.body}</span>
+            <li
+              key={c.id}
+              className={quiet ? 'sp3-comment min-w-0' : 'line-clamp-2 min-w-0 break-words text-body leading-snug text-text-primary'}
+              data-testid="top-comment"
+              data-pinned={c.pinned ? '' : undefined}
+            >
+              <MemberLink member={c.author} className={quiet ? undefined : 'font-bold text-text-primary [overflow-wrap:anywhere]'} />{' '}
+              <span className={quiet ? undefined : 'whitespace-pre-line'}>{c.body}</span>
             </li>
           ))}
         </ul>
@@ -100,7 +118,11 @@ export function TopComments({ postId, count, onViewAll, opensSheet }: { postId: 
         type="button"
         onClick={onViewAll}
         aria-haspopup={opensSheet ? 'dialog' : undefined}
-        className="-ml-1 inline-flex min-h-11 items-center justify-self-start rounded-md px-1 text-meta font-semibold text-text-secondary hover:text-text-primary hover:underline focus-visible:outline-[2.5px] focus-visible:outline-offset-0 focus-visible:outline-accent-edge"
+        className={
+          quiet
+            ? 'sp3-comments-all -ml-1 px-1'
+            : '-ml-1 inline-flex min-h-11 items-center justify-self-start rounded-md px-1 text-meta font-semibold text-text-secondary hover:text-text-primary hover:underline focus-visible:outline-[2.5px] focus-visible:outline-offset-0 focus-visible:outline-accent-edge'
+        }
         data-testid="top-comments-view-all"
       >
         {count === 1 ? 'View 1 comment' : `View all ${count} comments`}

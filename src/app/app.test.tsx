@@ -16359,3 +16359,217 @@ function refinedContrast(a: string, b: string): number {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
   return (x + 0.05) / (y + 0.05)
 }
+
+// Premium redesign, PR A (design_v3, Dec 24, 2026): the shell, Home, cards and top comments with the switch on; the
+// switch off (or absent) leaves the app exactly as before, which every other test in this file keeps checking.
+describe('design_v3 (premium redesign, PR A)', () => {
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 60))
+    })
+  function setup(on: boolean) {
+    const f = fakeApi('me', { photos: true, video: true })
+    for (const c of ['c1', 'c2', 'c3', 'c4']) {
+      f.follows.add(f.key('me', c))
+      f.clique.add(f.key('me', c))
+    }
+    const orig = f.seedPost('c4', 'The bay at dawn', 1)
+    f.posts.find((p) => p.id === orig)!.media = {
+      kind: 'photo',
+      width: 1600,
+      height: 1200,
+      description: 'The bay',
+    }
+    const r1 = f.seedPost('c1', 'Reaction one', 2)
+    const r2 = f.seedPost('c2', 'Reaction two', 3)
+    const photo = f.seedPost('c3', 'Sunday jollof', 4)
+    f.posts.find((p) => p.id === photo)!.media = {
+      kind: 'photo',
+      width: 1600,
+      height: 1200,
+      description: 'A pot of jollof',
+    }
+    for (const r of [r1, r2])
+      f.posts.find((p) => p.id === r)!.media = {
+        kind: 'video',
+        width: 720,
+        height: 1280,
+        description: null,
+        durationMs: 24000,
+        poster: true,
+      }
+    const levels = [
+      { level: 1, name: 'Member', threshold: 0 },
+      { level: 2, name: 'Connector', threshold: 100 },
+      { level: 3, name: 'Contributor', threshold: 500 },
+    ]
+    f.gam.progress = {
+      score: 240,
+      today: 12,
+      level: 2,
+      levelName: 'Connector',
+      nextLevel: 3,
+      nextName: 'Contributor',
+      nextThreshold: 500,
+      remaining: 260,
+      progressPct: 35,
+      qualificationTarget: 2500,
+      cliqueMultiplier: 5,
+      levels,
+      thisMonth: 0,
+      dailyLimit: 0,
+      meetsQualificationTarget: false,
+      unifiedEconomy: false,
+      unsettled: 0,
+      settled: 0,
+      onHold: 0,
+      qualified: false,
+      qualificationState: null,
+      eligibilityPaused: false,
+      settledLockedCents: 0,
+      settledUnlockedCents: 0,
+      onHoldCents: 0,
+    }
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({
+      ...(await features())!,
+      designV2: on,
+      designV3: on,
+      photos: true,
+      videoPosts: true,
+      reactions: true,
+      reactionsAvailable: true,
+    })
+    const author = { id: 'c4', username: 'creator4', displayName: 'Creator 4' }
+    const original = {
+      id: orig,
+      author,
+      body: 'The bay at dawn',
+      createdAt: new Date().toISOString(),
+      media: {
+        kind: 'photo' as const,
+        width: 1600,
+        height: 1200,
+        description: 'The bay',
+      },
+    }
+    f.api.postReactions = async (ids: string[]) =>
+      Object.fromEntries(
+        ids.map((i) => [
+          i,
+          {
+            takes: i === orig ? 2 : 0,
+            takeAllowed: true,
+            reaction:
+              i === r1 || i === r2
+                ? {
+                    state: 'available' as const,
+                    originalCreator: author,
+                    original,
+                  }
+                : null,
+          },
+        ]),
+      )
+    return { f, orig, r1, r2, photo }
+  }
+
+  it('off: no tab bar of the new design, no Today, no capsule or rail; the header and Home are as before', async () => {
+    const { f } = setup(false)
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await settle()
+    expect(document.documentElement.hasAttribute('data-design-v3')).toBe(false)
+    expect(screen.getByTestId('member-header').dataset.design).toBeUndefined()
+    expect(screen.getByTestId('member-bar').dataset.design).toBeUndefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' }).className).toContain('sr-only')
+    for (const id of ['today-title', 'clique-capsule', 'reactions-rail', 'v3-media-card', 'split-shape']) expect(screen.queryByTestId(id), id).toBeNull()
+    // Both reactions are still their own cards.
+    expect(screen.getByText('Reaction one')).toBeTruthy()
+    expect(screen.getByText('Reaction two')).toBeTruthy()
+  })
+
+  it('on: the ivory header (wordmark, quiet points, bell), Today, the Clique capsule, the floating tab bar with the split + Create', async () => {
+    const { f } = setup(true)
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await settle()
+    expect(document.documentElement.getAttribute('data-design-v3')).toBe('on')
+    const header = screen.getByTestId('member-header')
+    expect(header.dataset.design).toBe('v3')
+    expect(within(header).getByRole('link', { name: 'Splitpost home' }).textContent).toContain('splitpost')
+    const points = await within(header).findByTestId('header-points')
+    expect(points.dataset.design).toBe('v3')
+    expect(points.getAttribute('href')).toBe('/app/split')
+    expect(points.getAttribute('aria-label')).toBeTruthy()
+    expect(within(header).getByTestId('header-actions').dataset.design).toBe('v3')
+    // Home's heading is the large Today; the compact title in the header is decorative.
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(screen.getByTestId('header-compact-title').getAttribute('aria-hidden')).toBe('true')
+    expect(header.dataset.compact).toBe('false')
+    // Your Clique, folded.
+    const capsule = await screen.findByTestId('clique-capsule')
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(capsule)
+    expect(await screen.findByTestId('clique-row')).toBeTruthy()
+    // The tab bar: five destinations, Create is the split.
+    const bar = screen.getByTestId('member-bar')
+    expect(bar.dataset.design).toBe('v3')
+    expect(
+      within(bar)
+        .getAllByRole('link')
+        .map((a) => a.textContent?.trim() || a.getAttribute('title')),
+    ).toEqual(['Home', 'Discover', 'Create', 'My Split', 'Profile'])
+    expect(within(within(bar).getByRole('link', { name: 'Create' })).getByTestId('split-shape')).toBeTruthy()
+    // No cobalt band under the header on Home.
+    expect(screen.queryByTestId('header-lead')).toBeNull()
+  })
+
+  it('on: two people from the Clique reacting to one original are one rail (View opens its reactions); a photo post is the full-width card', async () => {
+    const { f, orig, r1, r2, photo } = setup(true)
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
+    const rail = await screen.findByTestId('reactions-rail')
+    expect(
+      within(rail).getByRole('heading', {
+        level: 2,
+        name: 'Reactions to Creator’s photo',
+      }),
+    ).toBeTruthy()
+    expect(within(rail).getByText('2 people from your Clique')).toBeTruthy()
+    expect(
+      within(rail)
+        .getByRole('link', { name: /^View reactions to/ })
+        .getAttribute('href'),
+    ).toBe(`/app/post/${orig}/takes`)
+    expect(
+      within(rail)
+        .getAllByTestId('reactions-rail-tile')
+        .map((t) => t.dataset.postId)
+        .sort(),
+    ).toEqual([r1, r2].sort())
+    // The two reactions are not repeated as cards.
+    expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toBe(false)
+    const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
+    expect(card.dataset.variant).toBe('v3-media')
+    const acts = within(card).getByTestId('v3-media-actions')
+    expect(within(acts).getByRole('button', { name: /like/i })).toBeTruthy()
+    expect(within(card).getByTestId('post-actions')).toBeTruthy()
+    expect(within(card).getByTestId('share-action')).toBeTruthy()
+  })
+
+  it('on: a single reaction stays a card', async () => {
+    const { f, r1, r2 } = setup(true)
+    f.posts.splice(
+      f.posts.findIndex((p) => p.id === r2),
+      1,
+    )
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
+    await settle()
+    expect(screen.queryByTestId('reactions-rail')).toBeNull()
+    expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true)
+  })
+})

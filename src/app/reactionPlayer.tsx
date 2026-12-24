@@ -200,6 +200,7 @@ export function ReactionPlayer({
   autoStart = false,
   fill = false,
   identity = false,
+  leadWithReaction = false,
 }: {
   /** One per segment of the timeline, in order: the clip's link (null when it can't be played now); null while they load. */
   clips: Array<string | null> | null
@@ -223,6 +224,11 @@ export function ReactionPlayer({
    * on the controls, and playback held together while either video waits for data. Off, the player is as before.
    */
   identity?: boolean
+  /**
+   * Premium redesign (design_v3): the reaction leads (the main picture) and the original is the small inset, until the
+   * viewer swaps them. Off: the original leads, as before.
+   */
+  leadWithReaction?: boolean
 }) {
   const reactorName = reactorNameGiven ?? 'The reaction'
   // In a preview (no reactor named) the reaction is the member's own.
@@ -235,7 +241,7 @@ export function ReactionPlayer({
   const [ended, setEnded] = useState(false)
   // Founder decision (Dec 16): the original is the main picture and the reaction the small window, until the viewer
   // swaps them (a tap on the small window) or opens the player full screen.
-  const [swapped, setSwapped] = useState(false)
+  const [swapped, setSwapped] = useState(leadWithReaction)
   const [expanded, setExpanded] = useState(false)
   // Founder request (Dec 24): the original's sound under the reaction (full, lowered or muted), remembered on this
   // device. Only the original changes; the reaction's own sound is untouched.
@@ -872,6 +878,7 @@ export function RecordedReaction({
   creditName,
   reactorName,
   identity = false,
+  leadWithReaction = false,
 }: {
   takeId: string
   original: ReactionOriginal | null
@@ -880,6 +887,8 @@ export function RecordedReaction({
   reactorName: string
   /** SP-PRODUCT-005B2 (reaction_identity), passed to the player. */
   identity?: boolean
+  /** Premium redesign (design_v3), passed to the player: the reaction leads, the original is the inset. */
+  leadWithReaction?: boolean
 }) {
   const api = useAppApi()
   const [clips, setClips] = useState<Record<string, VideoLinks> | null>(null)
@@ -922,6 +931,7 @@ export function RecordedReaction({
         reactorName={reactorName}
         label={label}
         identity={identity}
+        leadWithReaction={leadWithReaction}
       />
       {original && (
         <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">

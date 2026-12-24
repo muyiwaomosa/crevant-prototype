@@ -105,6 +105,34 @@ export function usePostReaction(postId: string, active = true): PostReactionInfo
   return enabled ? (store.info.get(postId)?.value ?? null) : null
 }
 
+/**
+ * Premium redesign (design_v3), Home's reactions rail: what the cards of a loaded page know about takes, from the same
+ * batched read and store the cards use (nothing extra is read: each id is the one its card would ask for). `settled`
+ * once every id has an answer (a value or null), or at once when reactions are unknown or `active` is false.
+ */
+export function usePostReactions(postIds: readonly string[], active = true): { info: ReadonlyMap<string, PostReactionInfo | null>; settled: boolean } {
+  const api = useAppApi()
+  const enabled = useReactionsKnown() && active
+  const store = reactionStore(api)
+  const [, bump] = useState(0)
+  const key = postIds.join(',')
+  useEffect(() => (enabled ? store.subscribe(() => bump((v) => v + 1)) : undefined), [store, enabled])
+  useEffect(() => {
+    if (!enabled) return
+    for (const id of postIds) store.request(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, key, enabled])
+  const info = new Map<string, PostReactionInfo | null>()
+  if (!enabled) return { info, settled: true }
+  let settled = true
+  for (const id of postIds) {
+    const have = store.info.get(id)
+    if (have) info.set(id, have.value)
+    else settled = false
+  }
+  return { info, settled }
+}
+
 /** After a take is published, the original's count and "may add a take" are read again. */
 export function useForgetReaction(): (postId: string) => void {
   const api = useAppApi()

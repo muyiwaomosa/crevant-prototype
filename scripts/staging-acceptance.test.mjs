@@ -253,10 +253,18 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const plan = JSON.parse(execFileSync(process.execPath, [join(root, UX13_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
-  // The twelve v1.3 journeys, then SP-PRODUCT-007 P7 (Porcelain Home), each run.
-  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'P7'])
+  // The twelve v1.3 journeys, then the premium Home (design_v3, V3) and SP-PRODUCT-007 P7 (Porcelain Home), each run.
+  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'P7'])
   for (let i = 1; i <= 12; i++) assert.match(h, new RegExp(`journey\\('J${i}', vp, page,`), `J${i} is run`)
   assert.match(h, /journey\('P7', vp, page,/, 'P7 is run')
+  // Premium redesign PR A (design_v3): V3 checks the new Home where the switch is on and is a skip, with its reason,
+  // where it is off; P7 (the Porcelain Home) is a skip while design_v3 is on, so switch off keeps every earlier check.
+  assert.match(h, /journey\('V3', vp, page,/, 'V3 is run')
+  assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: Home as before \(P7 and J12 check it\)'\]/)
+  assert.match(h, /if \(await designV3\(page\)\) return \['skip', 'design_v3 is on on Staging: /)
+  assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
+  assert.match(h, /bar\.names\.join\('\|'\) !== 'Home\|Discover\|Create\|My Split\|Profile'/)
+  assert.match(h, /railsOk: rails\.every\(/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)

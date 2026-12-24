@@ -128,6 +128,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
+  V3: 'Premium redesign PR A (design_v3, Dec 24): Home under the ivory header (wordmark, quiet points, bell), the date eyebrow and a large Today handing over to a compact title on scroll, Your Clique in one capsule opening to the strip, full-width media cards, reactions from the Clique to one original as a rail (View opens its reactions), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
   P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
@@ -271,6 +272,8 @@ async function bypassWorks() {
 const appUrl = (p) => `${APP}${p}`
 const here = (page) => new URL(page.url()).pathname + new URL(page.url()).search
 const visible = (loc, timeout = TIMEOUT / 2) => loc.first().waitFor({ timeout }).then(() => true, () => false)
+// Premium redesign (design_v3): the app marks the root while the switch is on, as it reads it (never changed here).
+const designV3 = (page) => page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on').catch(() => false)
 const backButton = (page) => page.locator('[data-testid="nav-back"]:visible').first()
 async function signIn(page, email) {
   await page.goto(appUrl('/sign-in?next=%2Fapp'))
@@ -503,6 +506,7 @@ async function established(browser, vp) {
     // loyalty line, and Home tapped again. Skipped, with the reason, where design_v2 is off on Staging.
     await journey('P7', vp, page, async (notes) => {
       await openHome(page)
+      if (await designV3(page)) return ['skip', 'design_v3 is on on Staging: the Clique strip is folded into the capsule and Home is the premium one (checked by V3)']
       const strip = page.getByTestId('clique-row')
       await strip.waitFor({ timeout: TIMEOUT })
       if ((await strip.getAttribute('data-design')) !== 'porcelain') return ['skip', 'design_v2 is off on Staging (the Clique strip is not the Porcelain one)']
@@ -619,6 +623,117 @@ async function established(browser, vp) {
       if (t.text === 0 && t.media === 0) return ['skip', 'no post on Home to check (the strip, placement and Home again passed)']
       if (t.text === 0) notes.push(`text posts in three sizes: superseded by visual first; ${t.media} cards lead with their photo or video, captions beneath`)
       return true
+    })
+
+    // Premium redesign PR A (design_v3): Home, the header, the Clique capsule, cards, the reactions rail, top comments and
+    // the floating tab bar. Read-only (the capsule is opened and closed; nothing is posted, liked or followed). Skipped,
+    // with the reason, while design_v3 is off on Staging: then Home is exactly as before, which P7 and J12 check.
+    await journey('V3', vp, page, async (notes) => {
+      await openHome(page)
+      if (!(await designV3(page))) return ['skip', 'design_v3 is off on Staging: Home as before (P7 and J12 check it)']
+      const problems = []
+      const header = page.getByTestId('member-header')
+      // The header: ivory (light) or navy (dark), the badge with the wordmark, quiet points (where shown) and the bell.
+      const h = await header.evaluate((el) => {
+        const brand = el.querySelector('[data-testid="member-brand"]')
+        const word = brand && brand.querySelector('span')
+        const points = el.querySelector('[data-testid="header-points"]')
+        const actions = [...el.querySelectorAll('[data-testid="header-actions"] a, [data-testid="header-actions"] button')].filter((n) => n.getBoundingClientRect().width > 0)
+        return {
+          design: el.getAttribute('data-design'),
+          wordmark: !!word && getComputedStyle(word).display !== 'none' && word.textContent.trim() === 'splitpost',
+          points: points ? points.getAttribute('data-design') : null,
+          pointsHref: points ? points.getAttribute('href') : null,
+          bell: actions.some((n) => /^\/app\/activity/.test(n.getAttribute('href') || '')),
+          targets: actions.every((n) => n.getBoundingClientRect().width >= 43.5 && n.getBoundingClientRect().height >= 43.5) && (!points || points.getBoundingClientRect().height >= 43.5),
+          bar: !!el.querySelector('[data-testid="header-points-bar"]'),
+        }
+      })
+      notes.push(`header ${h.design}: wordmark ${h.wordmark}, quiet points ${h.points ?? 'not shown'} (${h.pointsHref ?? '-'}), no points bar ${!h.bar}, bell ${h.bell}, 44px targets ${h.targets}`)
+      if (h.design !== 'v3' || !h.wordmark || !h.bell || !h.targets || h.bar) problems.push('the header is not the premium one (wordmark, quiet points, bell, 44px targets)')
+      if (h.points !== null && (h.points !== 'v3' || h.pointsHref !== '/app/split')) problems.push('the points are not the quiet link to My Split')
+      if (await header.getByTestId('header-lead').count()) problems.push('a band shows under the header on Home')
+      // Today: the date eyebrow over the page's one heading.
+      const today = page.getByRole('heading', { level: 1, name: 'Today' })
+      const eyebrow = flat(await page.getByTestId('today-eyebrow').innerText().catch(() => ''))
+      const todayOk = (await today.isVisible()) && /^[A-Z][a-z]+day/.test(eyebrow)
+      notes.push(`Today ${todayOk} ("${eyebrow}")`)
+      if (!todayOk) problems.push('Home does not open on the date and Today')
+      // Your Clique: one capsule (the established member has Acceptance Grace), opening to the strip and closing again.
+      const capsule = page.getByTestId('clique-capsule')
+      await capsule.waitFor({ timeout: TIMEOUT })
+      const cap = await capsule.evaluate((el) => ({ tag: el.tagName, expanded: el.getAttribute('aria-expanded'), label: el.getAttribute('aria-label') || '', h: el.getBoundingClientRect().height }))
+      let opened = false
+      if (cap.tag === 'BUTTON') {
+        await capsule.click()
+        opened = (await capsule.getAttribute('aria-expanded')) === 'true' && (await visible(page.getByTestId('clique-capsule-open').getByTestId('clique-row'), TIMEOUT / 2))
+        const grace = opened && (await page.getByTestId('clique-capsule-open').locator(`a[title^="${CLIQUE_NAME}"]`).count()) > 0
+        await step(page, vp, 'V3', 'clique-open')
+        await capsule.click()
+        notes.push(`capsule "${cap.label}", ${Math.round(cap.h)}px tall, opens to the strip ${opened} (Acceptance Grace ${grace})`)
+        if (!grace) problems.push('the capsule does not open to the Clique strip with Acceptance Grace')
+      } else problems.push('the established member sees no Clique capsule button')
+      if (cap.h < 43.5) problems.push('the capsule is under 44px tall')
+      if (cap.expanded !== 'false') problems.push('the capsule is not a collapsed disclosure at first')
+      // Cards: photo posts as the full-width card with the actions on the picture; the share row below.
+      const c = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
+        const cards = [...feed.querySelectorAll('[data-variant="v3-media"]')]
+        const acts = cards.flatMap((a) => [...a.querySelectorAll('[data-testid="v3-media-actions"] a, [data-testid="v3-media-actions"] button')])
+        const rails = [...feed.querySelectorAll('[data-testid="reactions-rail"]')]
+        const comments = [...feed.querySelectorAll('[data-testid="top-comments"]')]
+        return {
+          cards: cards.length,
+          radius: cards.every((a) => parseFloat(getComputedStyle(a.querySelector('[data-testid="v3-media-card"]')).borderTopLeftRadius) >= 24),
+          acts: acts.length,
+          actsOk: acts.every((n) => n.getBoundingClientRect().height >= 43.5 && n.getBoundingClientRect().width >= 43.5),
+          shareRow: cards.every((a) => !!a.querySelector('[data-testid="post-actions"] [data-testid="share-action"]')),
+          rails: rails.length,
+          railsOk: rails.every((r) => /\/takes$/.test(r.querySelector('[data-testid="reactions-rail-view"]')?.getAttribute('href') || '') && r.querySelectorAll('[data-testid="reactions-rail-tile"]').length >= 2 && !!r.querySelector('h2')),
+          comments: comments.length,
+          commentsQuiet: comments.every((n) => n.getAttribute('data-design') === 'v3'),
+        }
+      })
+      notes.push(`${c.cards} media cards (28px corners ${c.radius}, ${c.acts} actions on the picture at 44px ${c.actsOk}, Share below ${c.shareRow}); ${c.rails} reactions rails (View to the reactions, 2+ tiles, a heading ${c.railsOk}); ${c.comments} top comments, quiet ${c.commentsQuiet}`)
+      if (!c.radius || !c.actsOk || !c.shareRow) problems.push('a media card is not the full-width card with 44px actions and Share below')
+      if (!c.railsOk) problems.push('a reactions rail has no View to its reactions, fewer than two tiles or no heading')
+      if (!c.commentsQuiet) problems.push('top comments are not the quiet ones')
+      if (c.rails) {
+        await page.getByTestId('reactions-rail').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await step(page, vp, 'V3', 'reactions-rail')
+      }
+      // The floating tab bar (phones): five destinations in order, Create is the split, 44px targets, inside the screen.
+      if (vp === 'mobile') {
+        const bar = await page.getByTestId('member-bar').evaluate((el) => {
+          const links = [...el.querySelectorAll('a')]
+          const r = el.getBoundingClientRect()
+          return {
+            design: el.getAttribute('data-design'),
+            names: links.map((a) => (a.textContent || '').trim() || a.getAttribute('title') || ''),
+            split: links.filter((a) => a.querySelector('[data-testid="split-shape"]')).map((a) => a.getAttribute('href')),
+            targets: links.every((a) => a.getBoundingClientRect().height >= 43.5 && a.getBoundingClientRect().width >= 43.5),
+            fixed: getComputedStyle(el).position === 'fixed',
+            inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+          }
+        })
+        notes.push(`tab bar ${bar.design}: ${bar.names.join(', ')}; the split on ${bar.split.join(', ')}; 44px ${bar.targets}; floating ${bar.fixed} and inside the screen ${bar.inside}`)
+        if (bar.design !== 'v3' || bar.names.join('|') !== 'Home|Discover|Create|My Split|Profile' || bar.split.join('|') !== '/app/new' || !bar.targets || !bar.fixed || !bar.inside) problems.push('the tab bar is not the floating one with the split + Create')
+        await step(page, vp, 'V3', 'home-top')
+        // Scrolled: the large title hands over to the compact one in the header.
+        await page.evaluate(() => window.scrollTo(0, 400))
+        let compact = false
+        for (let i = 0; i < 10 && !compact; i++) {
+          await sleep(100)
+          compact = (await header.getAttribute('data-compact')) === 'true'
+        }
+        notes.push(`compact title on scroll ${compact}`)
+        if (!compact) problems.push('the header shows no compact title once Today has scrolled away')
+        await step(page, vp, 'V3', 'home-scrolled')
+        await page.evaluate(() => window.scrollTo(0, 0))
+      }
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+      if (!fits) problems.push('Home scrolls sideways')
+      if (problems.length) notes.push(...problems)
+      return problems.length === 0
     })
 
     // J5: My Interests: remove Football (Soccer), then Suggested posts on Home off.
@@ -871,8 +986,22 @@ async function established(browser, vp) {
       // SP-PRODUCT-006A (Signature, design_v2 on): the header keeps the brand, the Connection Points control and the bell;
       // Creator Insights is an owner action on the Profile and Settings and Help Shape Splitpost are in its menu.
       const signature = (await header.locator('[data-testid="header-actions"][data-design="signature"]').count()) > 0
+      // Premium redesign (design_v3): the header is checked by V3 on Home; here, that Insights and Settings stay on the
+      // Profile (its Insights action and menu) and nothing moved into the header.
+      const v3Header = (await header.locator('[data-testid="header-actions"][data-design="v3"]').count()) > 0
       let headerOk
-      if (signature) {
+      if (v3Header) {
+        const hrefs = await header.getByRole('link').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('href')))
+        const moved = ['/app/feedback', '/app/messages', '/app/saved', '/app/discover', '/app/discover/search'].filter((x) => hrefs.includes(x))
+        const insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
+        await page.getByTestId('profile-owner-menu').click()
+        const settingsLink = page.getByTestId('profile-menu-settings')
+        const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
+        await page.keyboard.press('Escape')
+        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+        headerOk = moved.length === 0 && insights && settings && fits
+        notes.push(`premium header (design_v3, checked on Home by V3): links ${hrefs.join(', ')}; nothing moved in ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}; no sideways scroll ${fits}`)
+      } else if (signature) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
         // Header Option A (Dec 23 second review, superseding section 2): Activity, Insights and Settings, in that order after
         // the points; no Search on the header (it stays in Discover); Help Shape Splitpost, Messages and Saved stay out
@@ -1066,7 +1195,8 @@ async function established(browser, vp) {
     await journey('J4', vp, page, async () => {
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-edit').waitFor()
-      if ((await page.getByTestId('member-header').getByTestId('header-settings').count()) > 0) {
+      // design_v3 keeps Settings off the phone header (CSS-hidden there): only a visible header link is tapped.
+      if (await page.getByTestId('member-header').getByTestId('header-settings').isVisible().catch(() => false)) {
         await page.getByTestId('member-header').getByTestId('header-settings').click()
       } else {
         // SP-PRODUCT-006A (Signature): Settings is in the owner's Profile menu.
@@ -1747,7 +1877,8 @@ async function coldStart(browser, vp) {
       const welcome = page.getByTestId('home-suggestions-welcome')
       await welcome.waitFor()
       const line = flat(await welcome.innerText())
-      const hint = await visible(page.getByTestId('clique-row').getByTestId('clique-hint'), 4000)
+      // design_v3: the empty Clique is the capsule, a link to the Clique asking for the creators the member supports most.
+      const hint = (await visible(page.getByTestId('clique-row').getByTestId('clique-hint'), 4000)) || ((await designV3(page)) && (await page.locator('a[data-testid="clique-capsule"][href="/app/clique"]').count()) === 1)
       const rows = await homeRows(page)
       const picked = rows.length > 0 && rows.every((r) => r.suggestion && r.follow) && rows[0].divider === 'Picked for you'
       await screen(page, vp, 'cold')

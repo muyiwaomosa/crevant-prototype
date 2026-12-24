@@ -3,10 +3,13 @@ import type { Features } from './api'
 import { useFeaturesState } from './onboarding'
 import './designV2.css'
 import './designV2Dark.css'
+import './designV3.css'
 import { THEME_ATTRIBUTE, resolvesDark, useDeviceDark, useThemeChoice } from './theme'
 
 /** The root element's attribute that switches on the new visual system's tokens (designV2.css). */
 export const DESIGN_ATTRIBUTE = 'data-design'
+/** The root element's attribute for the premium redesign's tokens (designV3.css), on top of data-design="v2". */
+export const DESIGN_V3_ATTRIBUTE = 'data-design-v3'
 
 /**
  * SP-PRODUCT-004 v1.1 Phase 2: while the design_v2 switch is on, the root element carries data-design="v2" and the
@@ -21,6 +24,15 @@ export function useDesignV2(features: Features | null | undefined): void {
     else root.removeAttribute(DESIGN_ATTRIBUTE)
     return () => root.removeAttribute(DESIGN_ATTRIBUTE)
   }, [on])
+  // Premium redesign, PR A (design_v3): its tokens on top of the design_v2 system. Off, unknown or on leaving the members
+  // area, the attribute is removed and nothing in designV3.css matches.
+  const v3 = features?.designV3 === true
+  useEffect(() => {
+    const root = document.documentElement
+    if (v3) root.setAttribute(DESIGN_V3_ATTRIBUTE, 'on')
+    else root.removeAttribute(DESIGN_V3_ATTRIBUTE)
+    return () => root.removeAttribute(DESIGN_V3_ATTRIBUTE)
+  }, [v3])
   // Dark mode (theme.ts, designV2Dark.css): only with the new visual system; the device's setting unless the member chose.
   const choice = useThemeChoice()
   const deviceDark = useDeviceDark()
@@ -36,4 +48,9 @@ export function useDesignV2(features: Features | null | undefined): void {
 /** Whether the new visual system is on, for the few screens whose markup (not only colours) changes with it. */
 export function useDesignV2On(): boolean {
   return useFeaturesState()?.designV2 === true
+}
+
+/** Whether the premium redesign (design_v3) is on, for the screens whose markup changes with it (shell, Home, cards). */
+export function useDesignV3On(): boolean {
+  return useFeaturesState()?.designV3 === true
 }
