@@ -23,7 +23,7 @@ import { HowToEarn, useEarningRules } from './earningRules'
 import { useFeatures, useFeaturesState } from './onboarding'
 import { SplitJourneyPage } from './splitJourney'
 import { CreatorBreakdownPanel } from './splitByCreator'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
 import { ClassicSplitSnapshot } from './splitSnapshot'
 import { GuideEntry, SplitFirstUseTip } from './guideV2'
 
@@ -48,7 +48,17 @@ export function MySplitPage() {
   // SP-PRODUCT-005 005D: the journey while split_journey is on. Until the switches are known, and whenever it is off,
   // exactly today's My Split.
   const features = useFeaturesState()
-  return features?.splitJourney === true ? <JourneySplitPage features={features} /> : <ClassicSplitPage />
+  const v3 = useDesignV3On()
+  const page = features?.splitJourney === true ? <JourneySplitPage features={features} /> : <ClassicSplitPage />
+  // Premium redesign (design_v3), PR B follow-up: every section below the ring takes the redesign's tokens
+  // (designV3.css, .sp3-split-page: display contents, so nothing moves). Off: exactly today's page.
+  return v3 ? (
+    <div className="sp3-split-page" data-testid="split-v3">
+      {page}
+    </div>
+  ) : (
+    page
+  )
 }
 
 /** SP-PRODUCT-005 005D: the My Split journey (splitJourney.tsx), with today's referral and footer pieces. */

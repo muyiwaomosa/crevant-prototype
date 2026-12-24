@@ -176,7 +176,8 @@ function discoverAndProfiles(
       topicPosts: async () => popular.slice(0, 6),
       popularPosts: async () => popular,
       searchAll: async () => ({ creators: [], topics: [], posts: popular.slice(0, 4) }),
-      discoverCreators: async () => [card(o.marcus, 0, false), card(sam, 1, false), card(jordan, 2, true), card({ id: '00000000-0000-4000-8000-000000000010', username: 'ines', displayName: 'Inès Moreau' }, 3, true)],
+      // The rail covers every mosaic: three pictures (Marcus), two (Sam), one (Theo), none (Hana: a video with no poster).
+      discoverCreators: async () => [card(o.marcus, 0, false), card(sam, 1, false), card(o.theo, 3, false), card(o.hana, 2, false), card(jordan, 2, true), card({ id: '00000000-0000-4000-8000-000000000010', username: 'ines', displayName: 'Inès Moreau' }, 3, true)],
     },
     memberPostsOfKind: async (mid: string, kind: string, before?: unknown) => (before || kind === 'reactions' ? [] : popular.filter((p) => p.author.id === mid)),
     memberPostCounts: async () => ({ originals: 48, reactions: 6, reposts: 2 }),

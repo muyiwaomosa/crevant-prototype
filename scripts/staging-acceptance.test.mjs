@@ -276,6 +276,10 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('your own profile has no Help & support row/)
   assert.match(h, /problems\.push\('someone else’s profile has no quiet Support card/)
   assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
+  // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
+  assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)
+  assert.match(h, /problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
+  assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)

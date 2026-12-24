@@ -7,6 +7,8 @@ import { AuthProvider } from '../auth/AuthProvider'
 import MemberRoutes from './MemberRoutes'
 import { clearLoadCache } from './loadCache'
 import { clearSessionCaches } from './sessionCaches'
+import { creatorMosaicLayout, creatorMosaicPosts } from './discover13'
+import { resetBrokenMedia } from './mosaicGrid'
 import type { AppApi, Features, Member, Post, PostCursor } from './api'
 import type { Ux13TopicsApi } from './api/ux13Topics'
 
@@ -500,7 +502,9 @@ describe('Discover, premium redesign PR B (design_v3)', () => {
     const { api } = blendApi()
     renderAt('/app/discover', api)
     const page = await screen.findByTestId('discover13')
-    expect(page.dataset.design).toBe('v3')
+    // The hosted journeys still find Discover by its Signature mark; design_v3 is its own attribute.
+    expect(page.dataset.design).toBe('signature')
+    await waitFor(() => expect(page.dataset.designV3).toBe('on'))
     expect(within(screen.getByTestId('discover-band')).getByRole('heading', { level: 1, name: 'Discover' })).toBeTruthy()
     expect(screen.getByTestId('discover-band').hasAttribute('data-sig-band')).toBe(false)
     const field = within(page).getByRole('searchbox', { name: 'Search Splitpost' })
@@ -577,10 +581,103 @@ describe('Discover, premium redesign PR B (design_v3)', () => {
     renderAt('/app/discover', api)
     const page = await screen.findByTestId('discover13')
     expect(page.dataset.design).toBe('signature')
+    expect(page.dataset.designV3).toBeUndefined()
     expect(screen.getByTestId('discover-band').hasAttribute('data-sig-band')).toBe(true)
     expect(within(page).getByRole('searchbox', { name: 'Search Splitpost' }).getAttribute('placeholder')).toBe('Search Splitpost')
     expect(await screen.findByTestId('discover-grid')).toBeTruthy()
     for (const id of ['discover-blend', 'discover-pills', 'discover-picked', 'discover-trending-title']) expect(screen.queryByTestId(id), id).toBeNull()
+  })
+})
+
+describe('Discover, PR B follow-up (design_v3): pictures that show, never an empty or broken tile', () => {
+  const V3 = { ...SIG, designV3: true, ux13MyInterests: true }
+  const card = (who: { id: string; username: string; displayName: string }) => ({
+    ...who,
+    statement: null,
+    statementSource: null,
+    postingTopics: [{ id: `t.${who.username}`, label: 'Choir', legacySlug: null }],
+    reason: 'new_to_explore' as const,
+    followedByMe: false,
+    inMyClique: false,
+    isNewCreator: false,
+  })
+  const people = [0, 1, 2, 4].map((n, i) => ({ id: `00000000-0000-4000-8000-0000000001${i}0`, username: `c${n}`, displayName: `Creator ${n}`, n }))
+  const by = (who: { id: string; username: string; displayName: string }, id: string, over: Partial<Post> = {}) => ({ ...photo(id), author: { ...GRACE, ...who }, ...over }) as Post
+  beforeEach(() => resetBrokenMedia())
+
+  it('creatorMosaicPosts: photos and videos with a poster only, each once, at most three, skipping any that failed', () => {
+    const a = people[3]
+    const posts = [
+      by(a, 'p1'),
+      by(a, 'p1'),
+      by(a, 'w1', { media: null }),
+      by(a, 'v0', { media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 9000, poster: false } as never }),
+      by(a, 'v1', { media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 9000, poster: true } as never }),
+      by(people[0], 'other'),
+      by(a, 'p2'),
+      by(a, 'p3'),
+    ]
+    expect(creatorMosaicPosts(posts, a.id).map((p) => p.id)).toEqual(['p1', 'v1', 'p2'])
+    expect(creatorMosaicPosts(posts, a.id, (id) => id === 'v1').map((p) => p.id)).toEqual(['p1', 'p2', 'p3'])
+    expect(creatorMosaicPosts([], a.id)).toEqual([])
+    expect([0, 1, 2, 3, 7].map(creatorMosaicLayout)).toEqual(['portrait', 'one', 'two', 'three', 'three'])
+  })
+
+  it('each creator gets the mosaic that fits: their picture large with none, one large, two side by side, three; from their own posts read', async () => {
+    const asked: string[] = []
+    const { api } = makeApi(V3, {
+      discoverFeed: async () => [],
+      avatarLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { url: `/avatar/${i}.jpg`, updatedAt: null }])),
+      memberPostsOfKind: async (mid: string, kind: string) => {
+        asked.push(`${mid}:${kind}`)
+        const who = people.find((x) => x.id === mid)!
+        return Array.from({ length: who.n }, (_, k) => by(who, `${who.username}-${k}`))
+      },
+      ux13Topics: { ...topicsApi([]), popularPosts: async () => [], discoverCreators: async () => people.map(card) },
+    })
+    renderAt('/app/discover', api)
+    const rail = await screen.findByTestId('discover-creators-rail')
+    await waitFor(() => expect(within(rail).getAllByTestId('discover-creator').map((c) => c.dataset.layout)).toEqual(['portrait', 'one', 'two', 'three']))
+    const cards = within(rail).getAllByTestId('discover-creator')
+    expect(cards.map((c) => within(c).queryAllByTestId('mosaic-tile').length)).toEqual([0, 1, 2, 3])
+    // None: the creator's own picture, large, with their name and interest beneath; no grey boxes, no broken tiles.
+    const portrait = within(cards[0]).getByTestId('discover-creator-portrait')
+    await waitFor(() => expect(portrait.querySelector('img')?.getAttribute('src')).toBe(`/avatar/${people[0].id}.jpg`))
+    expect(within(cards[0]).getByText('Creator 0')).toBeTruthy()
+    expect(within(cards[0]).getByText('Choir')).toBeTruthy()
+    expect(rail.querySelectorAll('[data-testid="mosaic-missing"]')).toHaveLength(0)
+    expect(asked).toEqual(expect.arrayContaining(people.map((x) => `${x.id}:originals`)))
+  })
+
+  it('a picture that fails to load leaves: Picked for you takes the next post, the mosaic closes up, Trending drops it', async () => {
+    const { api } = makeApi(V3, {
+      discoverFeed: async () => [{ ...photo('bad1'), author: KOFI, tier: 1 as const }, { ...photo('good1'), author: KOFI, tier: 1 as const }],
+      ux13Topics: { ...topicsApi([]), popularPosts: async () => [{ ...photo('bad1'), author: KOFI }, { ...photo('good2'), author: KOFI }], discoverCreators: async () => [card(KOFI)] },
+    })
+    renderAt('/app/discover', api)
+    const picked = await screen.findByTestId('discover-picked')
+    await waitFor(() => expect(within(picked).getByTestId('mosaic-tile').dataset.postId).toBe('bad1'))
+    const img = await within(picked).findByTestId('mosaic-photo')
+    fireEvent.error(img)
+    await waitFor(() => expect(within(screen.getByTestId('discover-picked')).getByTestId('mosaic-tile').dataset.postId).toBe('good1'))
+    const grid = await screen.findByTestId('discover-grid')
+    await waitFor(() => expect(tileIds(grid)).not.toContain('bad1'))
+    expect(tileIds(grid)).toContain('good2')
+    const rail = screen.getByTestId('discover-creators-rail')
+    expect([...rail.querySelectorAll('[data-testid="mosaic-tile"]')].map((t) => (t as HTMLElement).dataset.postId)).not.toContain('bad1')
+    expect(document.querySelectorAll('[data-testid="discover-blend"] [data-testid="mosaic-missing"]')).toHaveLength(0)
+  })
+
+  it('with no picture that shows, Picked for you is left out', async () => {
+    const { api } = makeApi(V3, {
+      photoLinks: async () => ({}),
+      discoverFeed: async () => [{ ...photo('gone1'), author: KOFI, tier: 1 as const }],
+      ux13Topics: { ...topicsApi([]), popularPosts: async () => [], discoverCreators: async () => [] },
+    })
+    renderAt('/app/discover', api)
+    await screen.findByTestId('discover-blend')
+    await waitFor(() => expect(screen.queryByTestId('discover-picked')).toBeNull())
+    expect(screen.queryByTestId('mosaic-missing')).toBeNull()
   })
 })
 

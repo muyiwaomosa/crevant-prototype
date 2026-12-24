@@ -770,3 +770,24 @@ describe('PR B: My Split', () => {
     expect(css).toMatch(/\.sp3-split-ring \{[^}]*color:\s*var\(--sp3-link\)/)
   })
 })
+
+describe('PR B follow-up: My Split below the ring and the creators mosaic (design_v3 only)', () => {
+  it('the lower My Split sections take the redesign tokens: cards on the card colour with a hairline, 20px corners, no mint and no cobalt slab', () => {
+    const rule = (sel: string) => {
+      const i = css.indexOf(`${sel} {`)
+      expect(i, sel).toBeGreaterThan(-1)
+      return css.slice(i, css.indexOf('}', i))
+    }
+    expect(rule(':root[data-design-v3] .sp3-split-page')).toMatch(/display: contents/)
+    expect(rule(':root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full)')).toMatch(/background: var\(--sp3-card\)[\s\S]*border: 1px solid var\(--sp3-line\)[\s\S]*border-radius: 20px/)
+    expect(rule(":root[data-design-v3] .sp3-split-page [data-testid='split-earn-card']")).toMatch(/background: var\(--sp3-card\)/)
+    expect(css).toMatch(/\.sp3-split-page \[data-testid='split-earn-card'\] \[data-testid='split-earn-action'\] \{\s*color: var\(--sp3-link\)/)
+  })
+
+  it('the mosaic layouts: none is the creator’s picture (no grey fill), one fills, two side by side, three as before', () => {
+    expect(css).toMatch(/\.sp3-creator-mosaic\[data-layout='portrait'\] \{[^}]*background: transparent/)
+    expect(css).toMatch(/\.sp3-creator-mosaic\[data-layout='one'\] > \.sp3-creator-thumb \{[^}]*grid-column: 1 \/ -1/)
+    expect(css).toMatch(/\.sp3-creator-mosaic\[data-layout='two'\] \{[^}]*grid-template-columns: 1fr 1fr/)
+    expect(css).not.toMatch(/data-count=/)
+  })
+})
