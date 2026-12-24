@@ -128,7 +128,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
-  V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, bell), the date eyebrow and a large Today handing over to a compact title on scroll, Your Clique as one open card of circles that folds, one ground on every screen and every picture a circle, Discover blended (For you pills, Picked for you, Creators to follow), your own profile (the username once, Help & support), another profile (the Support card, words only), My Split (the ring, no tick), full-width media cards, reactions from the Clique to one original as a rail (View opens its reactions), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
+  V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, Insights, Settings and the bell), the date eyebrow and a large Today handing over to a compact title on scroll, Your Clique as one open card of circles that folds, one ground on every screen and every picture a circle, Discover blended (For you pills, Picked for you, Creators to follow), your own profile (the username once, Help & support), another profile (Follow, Clique and Support; the sheet leads with the Staging prototype’s financial ideas, checked by sp005), My Split (the ring, no tick), full-width media cards, reactions from the Clique to one original as a rail (View opens its reactions), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
   P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
@@ -647,10 +647,18 @@ async function established(browser, vp) {
           bell: actions.some((n) => /^\/app\/activity/.test(n.getAttribute('href') || '')),
           targets: actions.every((n) => n.getBoundingClientRect().width >= 43.5 && n.getBoundingClientRect().height >= 43.5) && (!points || points.getBoundingClientRect().height >= 43.5),
           bar: !!el.querySelector('[data-testid="header-points-bar"]'),
+          // Founder, Dec 24: Insights and Settings back at the top on phones, before the bell; nothing overlaps.
+          order: actions.map((n) => `${n.getAttribute('data-testid')}:${n.getAttribute('href')}:${n.getAttribute('aria-label') ? 'named' : 'unnamed'}`),
+          overlap: (() => {
+            const boxes = [brand, points, ...actions].filter((n) => n && n.getBoundingClientRect().width > 0).map((n) => n.getBoundingClientRect())
+            return boxes.some((a, i) => boxes.some((b, j) => j > i && a.left < b.right - 0.5 && b.left < a.right - 0.5))
+          })(),
         }
       })
-      notes.push(`header ${h.design}: wordmark ${h.wordmark}, quiet points ${h.points ?? 'not shown'} (${h.pointsHref ?? '-'}), no points bar ${!h.bar}, bell ${h.bell}, 44px targets ${h.targets}`)
+      notes.push(`header ${h.design}: wordmark ${h.wordmark}, quiet points ${h.points ?? 'not shown'} (${h.pointsHref ?? '-'}), no points bar ${!h.bar}, bell ${h.bell}, 44px targets ${h.targets}, actions ${h.order.join(' ')}, overlap ${h.overlap}`)
       if (h.design !== 'v3' || !h.wordmark || !h.bell || !h.targets || h.bar) problems.push('the header is not the premium one (wordmark, quiet points, bell, 44px targets)')
+      if (h.order.length !== 3 || h.order[0] !== 'header-insights:/app/insights:named' || h.order[1] !== 'header-settings:/app/settings:named' || !/^header-activity:\/app\/activity[^:]*:named$/.test(h.order[2])) problems.push(`the header actions are not Insights, Settings and the bell, named, in that order (${h.order.join(' ')})`)
+      if (h.overlap) problems.push('header controls overlap')
       if (h.points !== null && (h.points !== 'v3' || h.pointsHref !== '/app/split')) problems.push('the points are not the quiet link to My Split')
       if (await header.getByTestId('header-lead').count()) problems.push('a band shows under the header on Home')
       // Today: the date eyebrow over the page's one heading.
@@ -857,18 +865,32 @@ async function established(browser, vp) {
       }
       if (own.times !== 1 || own.names !== 1) problems.push(`your own profile shows the username ${own.times} times or the name more than once`)
       if (!helpOk) problems.push('your own profile has no Help & support row opening the Help centre, Contact support and Report a problem')
+      // Founder, Dec 24: three tabs only, Posts, Reactions (where profile_reactions lists them) and Saved; no Reposts;
+      // full labels (never cut off).
+      if (await page.getByTestId('profile-tabs').waitFor({ timeout: TIMEOUT / 2 }).then(() => true, () => false)) {
+        const tabs = await page.getByTestId('profile-tabs').evaluate((el) =>
+          [...el.querySelectorAll('[role="tab"]')].map((t) => {
+            const label = t.querySelector('span') || t
+            return { name: (t.textContent || '').trim(), cut: label.scrollWidth > label.clientWidth + 0.5 }
+          }),
+        )
+        const names = tabs.map((t) => t.name).join('|')
+        notes.push(`own profile tabs ${names}; cut off ${tabs.filter((t) => t.cut).map((t) => t.name).join(', ') || 'none'}`)
+        if (names !== 'Posts|Reactions|Saved' && names !== 'Posts|Saved') problems.push(`your own profile's tabs are ${names}, not Posts, Reactions and Saved`)
+        if (tabs.some((t) => t.cut)) problems.push('a profile tab label is cut off')
+      } else problems.push('your own profile has no tabs')
       await ground('Profile')
       const username = someone && /\/app\/catch-up\/([a-z0-9_]+)/.exec(someone)?.[1]
       if (username) {
         await page.goto(appUrl(`/app/u/${username}`))
-        const card = page.getByTestId('v3-support-card')
-        await card.waitFor({ timeout: TIMEOUT }).catch(() => {})
-        const sc = (await card.count())
-          ? await card.evaluate((el) => ({ text: el.textContent || '', controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length }))
-          : null
-        const money = sc && sc.text.match(/\$|€|£|\bpay|paid|price|donat|subscri|membership|monthly|a month|coming later|checkout/i)
-        notes.push(`${username}'s profile: Support card ${!!sc}${sc ? `, controls ${sc.controls}, money wording ${money ? `"${money[0]}"` : 'none'}, prototype note ${/Prototype: Support is not available yet\./.test(sc.text)}` : ''}; Followed by ${(await page.getByTestId('profile-followed-by').count()) > 0 ? 'shown' : 'not shown'}; old Support button ${(await page.getByTestId('support-creator-button').count()) > 0}`)
-        if (!sc || sc.controls || money || !/coming soon/.test(sc.text) || !/Prototype: Support is not available yet\./.test(sc.text)) problems.push('someone else’s profile has no quiet Support card (words only, no button, no money)')
+        // Founder, Dec 24: no coming-soon card; the Support button beside Follow and Clique, in the new look.
+        const support = page.getByTestId('signature-relationship-row').getByTestId('support-creator-button')
+        const shown = await support.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+        const row = shown ? await page.getByTestId('signature-relationship-row').evaluate((el) => [...el.querySelectorAll('button')].map((b) => ({ id: b.getAttribute('data-testid'), h: b.getBoundingClientRect().height, v3: b.classList.contains('sp3-support-btn') }))) : []
+        const card = await page.getByTestId('v3-support-card').count()
+        notes.push(`${username}'s profile: actions ${row.map((b) => b.id).join(', ')}; Support in the new look ${row.some((b) => b.id === 'support-creator-button' && b.v3)}; Support card ${card > 0}; Followed by ${(await page.getByTestId('profile-followed-by').count()) > 0 ? 'shown' : 'not shown'}`)
+        if (!shown || !row.some((b) => b.id === 'support-creator-button' && b.v3 && b.h >= 43.5) || row[0]?.id !== 'profile-follow') problems.push('someone else’s profile has no Support button beside Follow and Clique in the new look')
+        if (card) problems.push('the coming-soon Support card is still on someone else’s profile')
         await step(page, vp, 'V3', 'profile-other')
         await ground('Another profile')
       } else notes.push('no Clique member to open another profile')
@@ -1151,8 +1173,9 @@ async function established(browser, vp) {
       // SP-PRODUCT-006A (Signature, design_v2 on): the header keeps the brand, the Connection Points control and the bell;
       // Creator Insights is an owner action on the Profile and Settings and Help Shape Splitpost are in its menu.
       const signature = (await header.locator('[data-testid="header-actions"][data-design="signature"]').count()) > 0
-      // Premium redesign (design_v3): the header is checked by V3 on Home; here, that Insights and Settings stay on the
-      // Profile (its Insights action and menu) and nothing moved into the header.
+      // Premium redesign (design_v3): the header is checked by V3 on Home (Insights, Settings and the bell at the top on
+      // phones too); here, that Insights and Settings are also on the Profile (its Insights action and menu) and nothing
+      // else moved into the header.
       const v3Header = (await header.locator('[data-testid="header-actions"][data-design="v3"]').count()) > 0
       let headerOk
       if (v3Header) {
@@ -1164,8 +1187,9 @@ async function established(browser, vp) {
         const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
         await page.keyboard.press('Escape')
         const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
-        headerOk = moved.length === 0 && insights && settings && fits
-        notes.push(`premium header (design_v3, checked on Home by V3): links ${hrefs.join(', ')}; nothing moved in ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}; no sideways scroll ${fits}`)
+        const atTop = hrefs.includes('/app/insights') && hrefs.includes('/app/settings')
+        headerOk = moved.length === 0 && insights && settings && fits && atTop
+        notes.push(`premium header (design_v3, checked on Home by V3): links ${hrefs.join(', ')}; Insights and Settings at the top ${atTop}; nothing moved in ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}; no sideways scroll ${fits}`)
       } else if (signature) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
         // Header Option A (Dec 23 second review, superseding section 2): Activity, Insights and Settings, in that order after
@@ -1281,10 +1305,15 @@ async function established(browser, vp) {
       const camera = await page.getByTestId('profile-picture-camera').count()
       // The tabs appear once the reposts list has loaded: wait for them before counting.
       await visible(page.getByTestId('profile-tabs'), TIMEOUT)
-      const tabs = (await page.getByRole('tab', { name: 'Posts' }).count()) > 0 && (await page.getByRole('tab', { name: 'Reposts' }).count()) > 0
+      // design_v3 (founder, Dec 24): exactly Posts, Reactions (where profile_reactions lists them) and Saved; no Reposts.
+      const tabNames = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim()).join('|')
+      const tabs = v3Header
+        ? tabNames === 'Posts|Reactions|Saved' || tabNames === 'Posts|Saved'
+        : (await page.getByRole('tab', { name: 'Posts' }).count()) > 0 && (await page.getByRole('tab', { name: 'Reposts' }).count()) > 0
       let savedOk
-      if (signature) {
-        // Signature: Saved is an owner-only tab beside Posts, Reactions and Reposts.
+      if (signature || v3Header) {
+        // Signature (and design_v3 on top of it): Saved is an owner-only tab beside Posts and Reactions (and Reposts,
+        // Signature only).
         savedOk = (await page.getByRole('tab', { name: /Saved/ }).count()) === 1
         await step(page, vp, 'FA', 'profile-menu')
       } else {
@@ -1295,7 +1324,7 @@ async function established(browser, vp) {
         await page.keyboard.press('Escape')
       }
       const profileOk = panel === 0 && addPicture === 0 && camera === 1 && tabs && savedOk
-      notes.push(`profile: owner panel ${panel}, Add profile picture ${addPicture}, picture camera ${camera}, Posts and Reposts ${tabs}, Saved posts in the menu ${savedOk}`)
+      notes.push(`profile: owner panel ${panel}, Add profile picture ${addPicture}, picture camera ${camera}, ${v3Header ? `tabs ${tabNames} (Posts, Reactions, Saved)` : 'Posts and Reposts'} ${tabs}, Saved ${signature || v3Header ? 'tab' : 'posts in the menu'} ${savedOk}`)
       // FA-02 and FA-03: Discover previews all one size; rows without a visible scrollbar; the page never wider than the screen.
       await page.goto(appUrl('/app/discover'))
       // SP-PRODUCT-006A (Signature): Discover is the approved masonry grid, whose tiles are not all one size by design, so
@@ -1360,7 +1389,7 @@ async function established(browser, vp) {
     await journey('J4', vp, page, async () => {
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-edit').waitFor()
-      // design_v3 keeps Settings off the phone header (CSS-hidden there): only a visible header link is tapped.
+      // Settings is on the header (design_v3 included, Dec 24); otherwise (Signature) it is in the Profile menu.
       if (await page.getByTestId('member-header').getByTestId('header-settings').isVisible().catch(() => false)) {
         await page.getByTestId('member-header').getByTestId('header-settings').click()
       } else {

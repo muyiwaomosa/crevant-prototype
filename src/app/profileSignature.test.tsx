@@ -545,7 +545,7 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
   ]
   const countIn = (el: HTMLElement, text: string) => (el.textContent ?? '').split(text).length - 1
 
-  it('visitor: the name once and @username once, Followed by, Follow and Add to Clique, the Support card with no button and no money', async () => {
+  it('visitor: the name once and @username once, Followed by, Follow, Add to Clique and Support in the new look (no Support card)', async () => {
     const { api, log } = makeApi(V3, { followList: followers })
     renderAt('/app/u/grace', api)
     const header = await screen.findByTestId('profile-header')
@@ -557,18 +557,74 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     expect(screen.getByTestId('profile-followed-by').textContent).toBe('Followed by Lena Fischer and Noor Haddad')
     expect(screen.getByTestId('profile-follow').textContent).toMatch(/^Follow/)
     expect(screen.getByTestId('profile-clique').textContent).toContain('Clique')
-    // Support is the quiet card now: words only.
-    expect(screen.queryByTestId('support-creator-button')).toBeNull()
-    const card = screen.getByTestId('v3-support-card')
-    expect(within(card).getByRole('heading', { level: 2, name: 'Support Grace Mensah' })).toBeTruthy()
-    expect(card.textContent).toContain('A way to show your support for creators you love is coming soon.')
-    expect(within(card).getByTestId('v3-support-note').textContent).toBe('Prototype: Support is not available yet.')
-    expect(card.querySelectorAll('button, a, input, select, textarea, [role="button"], [tabindex]')).toHaveLength(0)
-    expect(card.textContent).not.toMatch(MONEY)
+    // Founder, Dec 24: the coming-soon card is gone; the Support button is back beside Follow and Clique, in the new look.
+    expect(screen.queryByTestId('v3-support-card')).toBeNull()
+    expect(screen.queryByTestId('v3-support-note')).toBeNull()
+    expect(header.textContent).not.toContain('Prototype: Support is not available yet.')
+    const row = screen.getByTestId('signature-relationship-row')
+    const support = within(row).getByTestId('support-creator-button')
+    expect(within(row).getAllByRole('button').map((b) => b.dataset.testid)).toEqual(['profile-follow', 'profile-clique', 'support-creator-button'])
+    expect(support).toBe(within(row).getByRole('button', { name: 'Support Grace Mensah' }))
+    expect(support.className.split(/\s+/)).toContain('sp3-support-btn')
+    expect(row.textContent).not.toMatch(MONEY)
     // Nothing about support is read or written.
     expect(log.filter((k) => /support/i.test(k))).toEqual([])
     // Posts and Reactions, as the segmented control.
     await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions']))
+  })
+
+  it('Staging (gate open): the Support sheet leads with one-time support and monthly membership, both "Coming later", then the free ways', async () => {
+    flags.staging = true
+    vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', true)
+    vi.stubEnv('VITE_SUPABASE_URL', STAGING_SUPABASE_URL)
+    const { api, log } = makeApi(V3)
+    renderAt('/app/u/grace', api)
+    fireEvent.click(await screen.findByTestId('support-creator-button'))
+    const sheet = await screen.findByTestId('support-creator-sheet')
+    const lead = await within(sheet).findByTestId('support-prototype-lead')
+    await act(async () => {})
+    const before = log.length
+    // The prototype's financial ideas first, then Follow / Clique, then share and browse.
+    const body = lead.parentElement!
+    expect([...body.children].map((c) => c.getAttribute('data-testid') ?? c.tagName)).toEqual(['support-prototype-lead', 'support-connect', 'UL'])
+    expect(within(lead).getByRole('heading', { level: 3, name: 'Support Grace directly' })).toBeTruthy()
+    expect([...lead.querySelectorAll('[data-available]')].map((n) => [n.getAttribute('data-testid'), n.getAttribute('data-available')])).toEqual([
+      ['support-option-one-time', 'later'],
+      ['support-option-membership', 'later'],
+    ])
+    expect(within(lead).getAllByText('Coming later')).toHaveLength(2)
+    expect(within(lead).getByTestId('support-prototype-note').textContent).toBe(SUPPORT_PREVIEW_NOTE)
+    // Words only: no prices, payment fields, dates or controls; the foot link gives way to it.
+    expect(lead.textContent).not.toMatch(/\$|€|£|\d+\s*(a|per)\s*month|card number|billing|checkout|by (January|February|March|spring|summer)/i)
+    expect(lead.querySelectorAll('button, a, input, select, textarea, [role="button"]')).toHaveLength(0)
+    expect(sheet.querySelectorAll('input, select, textarea')).toHaveLength(0)
+    expect(within(sheet).queryByTestId('support-prototype-button')).toBeNull()
+    expect(within(sheet).getByTestId('support-share')).toBeTruthy()
+    expect(within(sheet).getByTestId('support-see-posts')).toBeTruthy()
+    await act(async () => {})
+    expect(log.slice(before).filter((k) => WRITES.test(k) || /support/i.test(k))).toEqual([])
+  })
+
+  it('gate closed (a Production URL, or not a Staging build): the Support sheet has no prototype at all', async () => {
+    for (const [staging, url] of [
+      [true, PRODUCTION_URL],
+      [false, STAGING_SUPABASE_URL],
+    ] as const) {
+      flags.staging = staging
+      vi.stubGlobal('__CREVANT_STAGING_PREVIEW__', staging)
+      vi.stubEnv('VITE_SUPABASE_URL', url)
+      const { api } = makeApi(V3)
+      renderAt('/app/u/grace', api)
+      fireEvent.click(await screen.findByTestId('support-creator-button'))
+      const sheet = await screen.findByTestId('support-creator-sheet')
+      await act(async () => {})
+      await act(async () => {})
+      for (const id of ['support-prototype-lead', 'support-prototype-button', 'support-option-one-time', 'support-option-membership']) expect(screen.queryByTestId(id), id).toBeNull()
+      expect(sheet.textContent).not.toMatch(/\$|€|£|\bpay|paid|price|money|membership|monthly|one-time|coming later|card|billing|checkout/i)
+      cleanup()
+      clearLoadCache()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('owner: Edit profile, Share, Insights and one Help & support row opening Help centre, Contact support and Report a problem', async () => {
@@ -579,6 +635,7 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     expect(countIn(header, '@ada')).toBe(1)
     expect(screen.getByTestId('profile-edit')).toBeTruthy()
     expect(screen.queryByTestId('v3-support-card')).toBeNull()
+    expect(screen.queryByTestId('support-creator-button')).toBeNull()
     expect(screen.queryByTestId('profile-followed-by')).toBeNull()
     expect(toggle.textContent).toBe('Help & support')
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
@@ -606,14 +663,14 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
   it('no Followed by while the lists are closed, or when no one the member follows follows them', async () => {
     const closed = makeApi({ ...V2, designV3: true }, { followList: followers })
     renderAt('/app/u/grace', closed.api)
-    await screen.findByTestId('v3-support-card')
+    await screen.findByTestId('support-creator-button')
     expect(screen.queryByTestId('profile-followed-by')).toBeNull()
     expect(closed.log).not.toContain('followList')
     cleanup()
     clearLoadCache()
     const none = makeApi(V3, { followList: async () => [{ id: 'f2', username: 'sam', displayName: 'Sam Okoro', followedAt: ago(6), followedByMe: false }] })
     renderAt('/app/u/grace', none.api)
-    await screen.findByTestId('v3-support-card')
+    await screen.findByTestId('support-creator-button')
     await waitFor(() => expect(none.log).toContain('followList'))
     expect(screen.queryByTestId('profile-followed-by')).toBeNull()
   })
@@ -624,6 +681,27 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     expect(await screen.findByTestId('support-creator-button')).toBeTruthy()
     expect(screen.getByTestId('profile-header').dataset.designV3).toBeUndefined()
     for (const id of ['v3-support-card', 'profile-followed-by', 'v3-help-toggle']) expect(screen.queryByTestId(id), id).toBeNull()
+  })
+
+  it('tabs: exactly Posts, Reactions and Saved on your own profile (no Reposts), full labels; visitors Posts and Reactions', async () => {
+    const { api } = makeApi(V3, { memberShares: async () => [post('s1', 'Reposted', GRACE)] })
+    renderAt('/app/profile', api)
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Saved']))
+    expect(screen.queryByRole('tab', { name: 'Reposts' })).toBeNull()
+    expect(screen.queryByTestId('profile-shared')).toBeNull()
+    for (const t of within(screen.getByTestId('profile-tabs')).getAllByRole('tab')) expect(t.textContent).toBe(t.querySelector('span')!.textContent)
+    // ?tab=reposts (an old address) opens Posts.
+    cleanup()
+    clearLoadCache()
+    renderAt('/app/profile?tab=reposts', api)
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Saved']))
+    expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('design_v3 off: your own profile keeps every tab (Posts, Reactions, Reposts, Saved)', async () => {
+    const { api } = makeApi({ ...V2, followLists: true, followListsPublic: true }, { memberShares: async () => [post('s1', 'Reposted', GRACE)] })
+    renderAt('/app/profile', api)
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Reposts', 'Saved']))
   })
 
   it('followedByLine names two at most', () => {

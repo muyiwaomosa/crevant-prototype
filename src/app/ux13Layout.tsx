@@ -86,18 +86,22 @@ const signatureItem = ({ isActive }: { isActive: boolean }) =>
  * action); Settings opens /app/settings. Saved stays in the Profile.
  */
 export function SignatureHeaderEnd({ quiet = false }: { quiet?: boolean } = {}) {
-  // Premium redesign (design_v3, `quiet`): on phones the header keeps the bell alone; Insights and Settings stay in the
-  // Profile (its Insights action and menu) and come back beside the bell from the tablet layout up.
-  const tool = (a: { isActive: boolean }) => clsx(signatureItem(a), quiet && 'max-tab:hidden')
+  // Premium redesign (design_v3, `quiet`; founder, Dec 24): Insights and Settings back at the top on phones too, as quiet
+  // 44px icons before the bell: Connection Points, Insights, Settings, then the bell (designV3.css keeps it within 320px).
+  const insights = (
+    <NavLink key="insights" to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={signatureItem}>
+      <NavIcons.insights />
+    </NavLink>
+  )
+  const settings = (
+    <NavLink key="settings" to="/app/settings" aria-label="Settings" title="Settings" data-testid="header-settings" data-tour="settings" className={signatureItem}>
+      <NavIcons.settings />
+    </NavLink>
+  )
+  const bell = <ActivityBell key="bell" className={signatureItem} />
   return (
     <div className="flex items-center gap-0.5 max-[359.98px]:gap-0" data-testid="header-actions" data-design={quiet ? 'v3' : 'signature'}>
-      <ActivityBell className={signatureItem} />
-      <NavLink to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={tool}>
-        <NavIcons.insights />
-      </NavLink>
-      <NavLink to="/app/settings" aria-label="Settings" title="Settings" data-testid="header-settings" data-tour="settings" className={tool}>
-        <NavIcons.settings />
-      </NavLink>
+      {quiet ? [insights, settings, bell] : [bell, insights, settings]}
     </div>
   )
 }

@@ -119,7 +119,7 @@ export function SignatureProfileHeader({
   const ownName = member.isMe ? 'Share profile' : `Share ${member.displayName}'s profile`
   const lead = useHeaderLead()
   // Premium redesign, PR B (design_v3): the name once and @username once, the bio, the counts, "Followed by" (someone
-  // else's profile), the actions; your own profile adds Help & support, someone else's a quiet Support card (no button).
+  // else's profile), the actions; your own profile adds Help & support, someone else's keeps the Support button (Dec 24).
   const v3 = useDesignV3On()
   const bandTools = (
     <div className="flex items-center gap-0.5">
@@ -221,16 +221,15 @@ export function SignatureProfileHeader({
                 postsHref={member.postCount > 0 ? '#posts' : undefined}
                 variant="signature"
                 extra={
-                  v3 ? undefined : (
-                    <SupportCreatorButton
-                      creator={member}
-                      onChange={onChange}
-                      onShare={share}
-                      onSeePosts={onSeePosts}
-                      onSeeReactions={onSeeReactions}
-                      className="w-full"
-                    />
-                  )
+                  // design_v3 (founder, Dec 24): the same Support button and sheet beside Follow and Clique, in the new look.
+                  <SupportCreatorButton
+                    creator={member}
+                    onChange={onChange}
+                    onShare={share}
+                    onSeePosts={onSeePosts}
+                    onSeeReactions={onSeeReactions}
+                    className={v3 ? 'w-full sp3-support-btn' : 'w-full'}
+                  />
                 }
               />
             )}
@@ -245,7 +244,6 @@ export function SignatureProfileHeader({
           </div>
           <CreatorTopicChips topics={creator.topics} name={member.isMe ? 'you' : member.displayName} />
           <MoreAboutMe info={creator} />
-          {v3 && !member.isMe && !official && <SupportCard name={member.displayName} />}
         </div>
       </div>
       {photo && <AvatarEditor open hasPicture={hasPicture === true} onClose={() => setPhoto(false)} />}
@@ -326,24 +324,6 @@ export function HelpAndSupport() {
         )}
       </ul>
     </div>
-  )
-}
-
-/**
- * PR B (design_v3): a quiet card on someone else's profile. Words only: no button, no price, no payment and no date;
- * nothing is sent or stored. Labelled as a prototype.
- */
-export function SupportCard({ name }: { name: string }) {
-  return (
-    <section className="sp3-support" aria-labelledby="sp3-support-title" data-testid="v3-support-card">
-      <h2 id="sp3-support-title" className="sp3-support-title">
-        Support {name}
-      </h2>
-      <p className="sp3-support-text">A way to show your support for creators you love is coming soon.</p>
-      <p className="sp3-support-note" data-testid="v3-support-note">
-        Prototype: Support is not available yet.
-      </p>
-    </section>
   )
 }
 

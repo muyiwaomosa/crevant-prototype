@@ -94,6 +94,33 @@ export function SupportPrototypeEntry({ creator, onShare, onEngage }: SupportPro
   )
 }
 
+/**
+ * Premium redesign (design_v3, founder, Dec 24: "an option to support the creator financially"): on a Staging build
+ * the Support sheet leads with the prototype's financial ideas, one-time support and monthly membership, both "Coming
+ * later", before the free ways to support. Loaded on demand from this module's own chunk, exactly as the entry is, and
+ * behind the same gate; words only (no prices, payment fields, dates or buttons) and nothing reaches the server.
+ */
+export function SupportPrototypeLead({ creator }: Pick<SupportPrototypeEntryProps, 'creator'>) {
+  const official = useIsOfficial(creator.id)
+  if (official || !isSupportPrototypeEnabled()) return null
+  const first = creator.displayName.split(/\s+/)[0] || creator.displayName
+  return (
+    <section className="grid gap-2" aria-labelledby="support-prototype-lead-title" data-testid="support-prototype-lead" data-preview={SUPPORT_PROTOTYPE_MARKER}>
+      <h3 id="support-prototype-lead-title" className="text-body font-bold sig-ink">
+        Support {first} directly
+      </h3>
+      <ul className="grid gap-2" aria-label={`Ways to support ${first} directly`}>
+        <Option icon={<Gift />} title="One-time support" body={`Send ${first} a one-off thank you.`} tag="Coming later" testId="support-option-one-time" />
+        <Option icon={<CalendarHeart />} title="Monthly membership" body={`Support ${first} every month.`} tag="Coming later" testId="support-option-membership" />
+      </ul>
+      <p className="flex items-start gap-2 rounded-2xl px-4 py-3 text-meta leading-snug sig-soft sig-ink" data-testid="support-prototype-note">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>{SUPPORT_PREVIEW_NOTE}</span>
+      </p>
+    </section>
+  )
+}
+
 export function SupportPrototypeSheet({
   open,
   creator,
