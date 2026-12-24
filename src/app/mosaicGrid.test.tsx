@@ -121,6 +121,19 @@ describe('mosaic layout', () => {
 })
 
 describe('MosaicGrid', () => {
+  it('uses the recorded take poster even when its parent post has only a caption', async () => {
+    const { api } = makeApi({
+      features: async () => ({ reactionsAvailable: true, reactionIdentity: true, takeSequencing: true, takeV2: true }) as Features,
+      takeSegments: async () => ({ r1: [{ position: 1, placement: 'alongside', atMs: 0, clip: true, text: null, durationMs: 4000 }] }),
+      takeClipLinks: async () => ({ 'r1:1': { src: '/clip.mp4', poster: '/reaction.jpg' } }),
+    })
+    show([post('r1', 'Such a cutie')], api)
+    expect((await screen.findByTestId('reaction-clip-poster')).getAttribute('src')).toBe('/reaction.jpg')
+    expect(screen.getByTestId('mosaic-video-length').textContent).toBe('0:04')
+    expect(document.querySelector('video')).toBeNull()
+    expect(screen.getByRole('link').getAttribute('aria-label')).toContain('Such a cutie')
+  })
+
   it('each tile is one link to its post, named for the creator and kind; photos use the feed variant, lazily', async () => {
     const { api } = makeApi()
     show([photo('p1'), post('t1', 'Sunday reading list: three books on slow travel.'), video('v1', true)], api)

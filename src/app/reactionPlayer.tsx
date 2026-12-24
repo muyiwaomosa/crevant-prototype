@@ -167,6 +167,7 @@ const nowMs = (el: HTMLMediaElement | null) => {
 export function ReactionPlayer({
   clips,
   clipPosters = [],
+  reactionFirst = false,
   timeline,
   original,
   creditName,
@@ -180,6 +181,7 @@ export function ReactionPlayer({
   /** One per segment of the timeline, in order: the clip's link (null when it can't be played now); null while they load. */
   clips: Array<string | null> | null
   /** The clips' posters where the server has them (the first is shown in the small window before playback). */
+  reactionFirst?: boolean
   clipPosters?: Array<string | null>
   timeline: Timeline
   original: PlayerOriginal004B
@@ -211,7 +213,7 @@ export function ReactionPlayer({
   const [ended, setEnded] = useState(false)
   // Founder decision (Dec 16): the original is the main picture and the reaction the small window, until the viewer
   // swaps them (a tap on the small window) or opens the player full screen.
-  const [swapped, setSwapped] = useState(false)
+  const [swapped, setSwapped] = useState(reactionFirst)
   const [expanded, setExpanded] = useState(false)
   // The viewer can put the small window in any corner (a drag, or its Move menu); a new corner from outside (the
   // recorder's, in the preview) wins.
@@ -229,6 +231,11 @@ export function ReactionPlayer({
   const menuRef = useRef<HTMLDivElement>(null)
   const clipRefs = useRef<Array<HTMLVideoElement | null>>([])
   const origRef = useRef<HTMLVideoElement>(null)
+  const [clipAspect, setClipAspect] = useState<number | null>(null)
+  const [originalVolume, setOriginalVolume] = useState(100)
+  useEffect(() => {
+    if (origRef.current) origRef.current.volume = originalVolume / 100
+  }, [originalVolume, original.kind])
   const expandRef = useRef<HTMLButtonElement>(null)
   const tRef = useRef(0)
   tRef.current = t
@@ -470,7 +477,7 @@ export function ReactionPlayer({
   const swapLabel = swapped ? `Show ${creditName}'s ${noun} larger` : `Show ${reactorName}'s reaction larger`
   const smallName = swapped ? `${creditName}'s ${noun}` : `${reactorName}'s reaction`
   const onMedia = expanded
-  const aspect = identity && original.kind !== 'gone' ? (original.aspect ?? 4 / 3) : null
+  const aspect = reactionFirst && swapped ? (clipAspect ?? 4 / 3) : identity && original.kind !== 'gone' ? (original.aspect ?? 4 / 3) : null
   const originalFirst = first(creditName)
   const reactorFirst = reactorNameGiven === undefined ? reactorChip : first(reactorChip)
   const controls = (
@@ -548,7 +555,7 @@ export function ReactionPlayer({
         ref={frameRef}
         data-testid="reaction-frame"
       >
-        {/* The original: the main picture by default, credited wherever it is. */}
+        {/* The original stays credited at either size. */}
         <div
           className={clsx(originalSmall ? clsx(PIP, !identity && 'ring-2 ring-sp-secondary') : MAIN, 'bg-surface-media')}
           style={originalSmall ? pipStyle : undefined}
@@ -562,7 +569,7 @@ export function ReactionPlayer({
               src={originalSrc}
               poster={startAt > 0 ? undefined : (original.poster ?? undefined)}
               playsInline
-              muted={!started}
+              muted={!started || originalVolume === 0}
               preload={startAt > 0 && !started ? 'metadata' : preload(original.poster)}
               aria-label={`Original by ${creditName}`}
               onWaiting={originalWaiting}
@@ -625,6 +632,10 @@ export function ReactionPlayer({
                   poster={k === 0 ? (clipPosters[0] ?? undefined) : undefined}
                   playsInline
                   preload={k === 0 ? preload(clipPosters[0]) : started ? 'auto' : 'none'}
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget
+                    if (reactionFirst && k === 0) setClipAspect(immersiveAspect(v.videoWidth, v.videoHeight))
+                  }}
                   onTimeUpdate={(e) => onTime(k, e.currentTarget)}
                   onWaiting={() => clipWaiting(k)}
                   onPlaying={() => clipPlaying(k)}
@@ -794,13 +805,23 @@ export function ReactionPlayer({
       </p>
       {/* One control for both: play and pause, one timeline, and full screen (on the picture itself with 005B). */}
       {!identity && controls}
+      {reactionFirst && original.kind === 'video' && (
+        <label className={clsx('flex min-h-11 items-center gap-3 px-2 text-meta font-semibold', expanded ? 'text-on-media' : 'text-text-primary')}>
+          Original audio
+          <input type="range" min={0} max={100} step={5} value={originalVolume}
+            className="h-11 min-w-0 flex-1 accent-accent" aria-label="Original video volume"
+            aria-valuetext={originalVolume === 0 ? 'Muted' : originalVolume + '%'}
+            onChange={(event) => setOriginalVolume(Number(event.currentTarget.value))} />
+          <span className="w-12 text-right tabular-nums">{originalVolume}%</span>
+        </label>
+      )}
     </section>
   )
 }
 
 /**
  * SP-PRODUCT-004B: a recorded reaction in Home and on its post (take_v2 and take_sequencing on). Both show at once,
- * before anyone presses Play (founder decision, Dec 16, 2026): the original as the main picture and the reaction in its
+ * before anyone presses Play (founder decision, Dec 16, 2026): the reaction leads in the identity layout with the original in its
  * small window, from their posters. The links are signed when the reaction is shown, as an ordinary video post's are;
  * nothing plays, downloads beyond posters, opens a viewing session or reports anything until the viewer presses Play,
  * and nothing inside a reaction ever earns. "Watch <name>'s original" opens the original.
@@ -854,6 +875,7 @@ export function RecordedReaction({
   return (
     <div className="grid gap-1" data-testid="recorded-reaction">
       <ReactionPlayer
+        reactionFirst={identity}
         clips={clips === null ? null : timeline.segments.map((s) => linksFor(s)?.src ?? null)}
         clipPosters={timeline.segments.map((s) => linksFor(s)?.poster ?? null)}
         timeline={timeline}

@@ -300,6 +300,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
   const conversationsOn = useConversationsOn()
   const commentSheet = v2 && conversationsOn && linkToPost
+  const preview = commentSheet && comments > 0 && !commentsOpen
+    ? <TopComment key={post.id} postId={post.id} total={comments} open={toggleComments} />
+    : null
   const commentsView = commentSheet ? (
     <ConversationSheet post={post} count={comments} onClose={closeComments} onCount={setComments} />
   ) : (
@@ -524,6 +527,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {preview}
           {linkToPost && commentsOpen && commentsView}
         </article>
       </PostFrame>
@@ -589,6 +593,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {preview}
           {commentsOpen && commentsView}
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
@@ -815,6 +820,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <ErrorNote error={error} />
           </div>
         )}
+        {preview}
         {linkToPost && commentsOpen && commentsView}
       </article>
     </PostFrame>
@@ -1733,4 +1739,44 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], options?: Lo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload])
   return { data, setData, error, loading, reload }
+}
+
+/** Reading the public thread does not mark it read. Only fetch near the viewport. */
+function TopComment({ postId, total, open }: { postId: string; total: number; open: () => void }) {
+  const api = useAppApi()
+  const slot = useRef<HTMLDivElement>(null)
+  const [top, setTop] = useState<{ name: string; body: string } | null>(null)
+  useEffect(() => {
+    const el = slot.current
+    if (!el || !api.conversation || typeof IntersectionObserver === 'undefined') return
+    let live = true
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      observer.disconnect()
+      void api.conversation?.(postId).then((thread) => {
+        if (!live || !thread?.comments?.length) return
+        const visible = thread.comments.filter((c) => !c.hidden)
+        const replies = new Map<string, number>()
+        for (const c of visible) {
+          if (c.parentId && c.rootId) replies.set(c.rootId, (replies.get(c.rootId) ?? 0) + 1)
+        }
+        const first = visible.filter((c) => !c.parentId && c.body.trim()).sort((a, b) =>
+          (replies.get(b.id) ?? 0) - (replies.get(a.id) ?? 0) || b.createdAt.localeCompare(a.createdAt),
+        )[0]
+        if (first) setTop({ name: first.author.displayName, body: first.body })
+      }).catch(() => {})
+    }, { rootMargin: '120px' })
+    observer.observe(el)
+    return () => { live = false; observer.disconnect() }
+  }, [api, postId, total])
+  return (
+    <div ref={slot}>
+      {top && (
+        <button type="button" onClick={open} className="mt-2 grid w-full gap-1 rounded-2xl bg-surface-inset px-3 py-2.5 text-left text-sm text-text-primary" data-testid="top-comment">
+          <span className="line-clamp-2 break-words"><strong>{top.name}</strong>{' '}{top.body}</span>
+          <span className="text-meta font-semibold text-sp-link">{total > 1 ? 'View all comments' : 'Reply'}</span>
+        </button>
+      )}
+    </div>
+  )
 }

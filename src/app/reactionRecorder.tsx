@@ -258,11 +258,17 @@ export function RecordReaction({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [links?.src])
 
+  // Monitor only. Preserve the existing automatic attenuation until the creator chooses a level.
+  const [monitorLevel, setMonitorLevel] = useState<number | null>(null)
+  const monitorVolume = monitorLevel ?? (policy.sound === 'lowered' && phase === 'recording' ? LOWERED_VOLUME : 1)
   // Question 3: the original's sound while the camera records.
   useEffect(() => {
     const o = origRef.current
-    if (o) o.volume = policy.sound === 'lowered' && phase === 'recording' ? LOWERED_VOLUME : 1
-  }, [phase, policy.sound])
+    if (o) {
+      o.volume = monitorVolume
+      o.muted = monitorVolume === 0
+    }
+  }, [monitorVolume, links?.src, phase])
 
   // The clock, and a whole minute announced (never every second); the 5-minute limit pauses (or stops) recording.
   useEffect(() => {
@@ -722,6 +728,15 @@ export function RecordReaction({
           <p className={clsx('mx-auto flex items-center gap-2 rounded-full bg-scrim px-3.5 py-2 text-meta', fade(secondary))} data-testid="reaction-tip">
             <Headphones className="size-4" aria-hidden="true" /> Tip: headphones keep {name}&apos;s sound out of your recording
           </p>
+        )}
+        {isVideo && (ready || recording || paused) && (
+          <label className="flex min-h-11 items-center gap-2 rounded-xl bg-black/70 px-3 text-sm font-semibold text-white">
+            Original audio
+            <input type="range" aria-label="Original audio while recording" min={0} max={100}
+              value={Math.round(monitorVolume * 100)} className="h-11 min-w-0 flex-1 accent-white"
+              onChange={(event) => setMonitorLevel(Number(event.currentTarget.value) / 100)} />
+            <span className="w-11 text-right tabular-nums">{Math.round(monitorVolume * 100)}%</span>
+          </label>
         )}
         {ready && isVideo && (
           <p className={clsx('text-center text-meta', fade(secondary))} data-testid="reaction-drag-hint">

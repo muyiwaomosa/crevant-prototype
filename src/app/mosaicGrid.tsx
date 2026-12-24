@@ -7,6 +7,8 @@ import { usePhotoLinks } from './media'
 import { useVideoLinks } from './video'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { formatDuration } from './videoPrep'
+import { isRecordedReaction } from './reactionTimeline'
+import { useTakePieces } from './takeSequenceView'
 import { usePostReaction } from './reactions'
 import { SplitpostReactionIcon } from './reactionIcon'
 import { tileExcerpt, tileLabel } from './profileGrid'
@@ -187,11 +189,14 @@ const tileBase =
 
 /** One tile: a link to the post, its picture or words, and its badges. */
 export function MosaicTile({ post, ratio, linkState, unavailable = false, reserveCorner = false }: { post: Post; ratio?: number; linkState?: unknown; unavailable?: boolean; /** An action sits in the bottom right corner: text keeps clear of it. */ reserveCorner?: boolean }) {
-  const kind = mosaicKind(post)
-  const reaction = !!usePostReaction(post.id)?.reaction
+  const reaction = !!usePostReaction(post.id, !unavailable)?.reaction
+  const pieces = useTakePieces(post.id, reaction && !post.media && !unavailable)
+  const recorded = pieces && isRecordedReaction(pieces) ? pieces : null
+  const kind = recorded ? 'video' : mosaicKind(post)
+  const duration = recorded ? recorded.reduce((sum, p) => sum + (p.durationMs ?? 0), 0) : videoMs(post)
   const r = ratio ?? tileRatio(post)
   // The text tile shows @username under the words; the label says it too, in the same order (WCAG 2.5.3).
-  const label = tileLabel(post, { take: reaction, handle: kind === 'text', length: kind === 'video' && videoMs(post) > 0 })
+  const label = tileLabel(post, { take: reaction, handle: kind === 'text', length: kind === 'video' && videoMs(post) > 0 }) + (recorded && duration > 0 ? ', ' + formatDuration(duration) : '')
   if (unavailable) return <UnavailableTile ratio={r} />
   return (
     <Link
@@ -205,7 +210,7 @@ export function MosaicTile({ post, ratio, linkState, unavailable = false, reserv
       data-post-id={post.id}
     >
       {kind === 'photo' && <TilePhoto post={post} />}
-      {kind === 'video' && <TileVideo post={post} />}
+      {recorded ? <ClipPoster key={post.id} id={post.id} position={recorded[0].position} /> : kind === 'video' && <TileVideo post={post} />}
       {kind === 'text' && <TileText post={post} badged={reaction} reserveCorner={reserveCorner} />}
       {(kind === 'video' || reaction) && (
         <span className="absolute right-2 top-2 flex gap-1.5" aria-hidden="true">
@@ -217,7 +222,7 @@ export function MosaicTile({ post, ratio, linkState, unavailable = false, reserv
           {kind === 'video' && (
             <span className="inline-flex h-6 min-w-7 items-center justify-center gap-1 rounded-[7px] bg-[var(--sig-chip)] px-1.5 text-caption font-semibold tabular-nums text-[var(--sig-chip-text)] shadow-sm" data-testid="mosaic-video-badge">
               <Play className="size-3.5 shrink-0 fill-current" strokeWidth={2} />
-              {videoMs(post) > 0 && <span data-testid="mosaic-video-length">{formatDuration(videoMs(post))}</span>}
+              {duration > 0 && <span data-testid="mosaic-video-length">{formatDuration(duration)}</span>}
             </span>
           )}
         </span>
@@ -244,6 +249,25 @@ function TilePhoto({ post }: { post: Post }) {
       data-testid="mosaic-photo"
     />
   )
+}
+
+// Recorded reactions have a clip poster separate from the post media. Never mount a player in the grid.
+function ClipPoster({ id, position }: { id: string; position: number }) {
+  const api = useAppApi()
+  const [poster, setPoster] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    setPoster(null)
+    api.takeClipLinks?.([id]).then(
+      (links) => { if (live) setPoster(links?.[id + ':' + position]?.poster ?? null) },
+      () => { if (live) setPoster(null) },
+    )
+    return () => { live = false }
+  }, [api, id, position])
+  return poster ? (
+    <img src={poster} alt="" loading="lazy" decoding="async" onError={() => setPoster(null)}
+      className="sig-tile-media absolute inset-0 h-full w-full object-cover" data-testid="reaction-clip-poster" />
+  ) : <VideoPlaceholder testId="mosaic-video-neutral" />
 }
 
 function TileVideo({ post }: { post: Post }) {
