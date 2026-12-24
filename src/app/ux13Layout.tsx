@@ -350,7 +350,7 @@ function PortraitCliqueStrip({ clique, samples }: { clique: StripMember[]; sampl
   const tile = 'flex w-[4.75rem] flex-col items-center gap-1.5 rounded-[14px] text-meta font-semibold leading-tight text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-edge'
   const frame = 'relative block h-[5.75rem] w-full rounded-[14px] border-[1.5px] border-accent-edge bg-surface-card p-[3px]'
   return (
-    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-3 pt-3" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain" data-frame="fine">
+    <section aria-label="Your Clique" className="-mx-3 -mt-3 mb-3 border-b border-hairline pb-1 pt-5" data-testid="clique-row" data-tour="clique-row" data-layout="ux13" data-design="porcelain" data-frame="fine">
       <ul ref={row} className="no-scrollbar relative flex gap-3 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none]" data-testid="clique-strip">
         {clique.map((c) => {
           const fresh = c.unseenCount > 0
