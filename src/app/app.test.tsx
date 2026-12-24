@@ -16611,14 +16611,14 @@ describe('design_v3 (premium redesign, PR A)', () => {
     }
   })
 
-  it('My Split’s tab: the split ring under design_v3, the shell’s icon with it off; the header has no v3 classes off', async () => {
+  it('My Split’s tab keeps the shell’s icon under design_v3 and with it off; the header has no v3 classes off', async () => {
     const { f } = setup(true)
     renderApp('/app', f.api)
     await screen.findByText('Sunday jollof')
     await settle()
     const on = within(screen.getByTestId('member-bar')).getByRole('link', { name: 'My Split' })
-    expect(within(on).getByTestId('tab-split-ring')).toBeTruthy()
-    expect(on.querySelector('rect')).toBeNull()
+    expect(on.querySelector('[data-testid="tab-split-ring"]')).toBeNull()
+    expect(on.querySelector('rect')).toBeTruthy()
     cleanup()
     const off = setup(false)
     renderApp('/app', off.f.api)
