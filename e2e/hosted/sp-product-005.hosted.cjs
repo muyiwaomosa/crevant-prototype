@@ -1072,7 +1072,7 @@ async function run(browser, w, theme) {
       const split = await post.getByTestId('reaction-split-card').count()
       const embed = await post.getByTestId('reaction-embed').count()
       // SP-PRODUCT-007 (Floating): words to a photo or video original are immersive now; the Split Card is for text originals.
-      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"]').count()
+      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"], [data-testid="reaction-attribution-header"][data-style="v3"]').count()
       notes.push(`split card ${split > 0}, embedded original ${embed > 0}, Floating identity ${floating > 0}`)
       if (split) {
         const hd = await reactionHeader(post)
@@ -1110,15 +1110,24 @@ async function run(browser, w, theme) {
         const own = el.querySelector('[data-testid="reaction-own"][data-position="small"] [data-testid="reaction-own-credit"]')
         const frame = el.querySelector('[data-testid="reaction-frame"], [data-testid="reaction-original-media"]')
         const cap = el.querySelector('[data-testid="post-caption"]')
+        const line = head?.querySelector('[data-testid="reaction-identity"]')
         return {
           floating: head?.getAttribute('data-style') === 'floating',
+          // Premium redesign (design_v3 on): the reaction-led header instead, one avatar and one line naming both.
+          v3: head?.getAttribute('data-style') === 'v3' && document.documentElement.getAttribute('data-design-v3') === 'on',
+          v3ok: !!head && head.querySelectorAll('[data-testid="member-avatar-link"]').length === 1 && !!line && line.getBoundingClientRect().height <= 24.5 && / reacted to /.test(head.getAttribute('aria-label') || ''),
           symbol: !!el.querySelector('[data-testid="reaction-symbol"] [data-testid="splitpost-reaction-icon"]'),
           label: own ? own.textContent : null,
           captionBelow: cap && frame ? cap.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom - 1 : null,
         }
       })
-      notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
-      if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      if (fl.v3) {
+        notes.push(`design_v3: reaction-led header (one avatar, one line, named in full) ${fl.v3ok}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+        if (!fl.v3ok) problems.push('the reaction header is not the design_v3 reaction-led one (one avatar, one line, named in full)')
+      } else {
+        notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+        if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      }
       if (fl.label !== null && !/^(Reaction · |Your reaction)/.test(fl.label)) problems.push(`the floating window is labelled "${fl.label}", not "Reaction · <name>"`)
       if (fl.captionBelow === false) problems.push('the reaction caption sits above the media')
       // SP-PRODUCT-005 UI corrections: the media ends above the bottom navigation; before playback the floating window

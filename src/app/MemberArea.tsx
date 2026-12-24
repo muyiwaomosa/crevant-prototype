@@ -808,6 +808,9 @@ function MemberLayout() {
   const signature = useSignatureOn()
   // SP-PRODUCT-006A (Signature): on phones the content starts as a rounded sheet overlapping the cobalt band.
   const { pathname } = useLocation()
+  // design_v3: Home's header collapses to the badge and a compact "Today" once the large title has scrolled away.
+  const atHome = onHome(pathname)
+  const compact = v3 && atHome && compactTitle
   const sheet = v2 && !v3
   // SP-PRODUCT-006A: on phones a page's cobalt band puts its top row (title or Back) here, in the header's row.
   const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null)
@@ -870,19 +873,32 @@ function MemberLayout() {
             hidden={chromeHidden}
             data-testid="member-header"
             data-design={v3 ? 'v3' : v2 ? 'signature' : undefined}
-            data-compact={v3 ? (compactTitle && pathname.replace(/\/+$/, '') === '/app' ? 'true' : 'false') : undefined}
+            data-compact={v3 ? (compact ? 'true' : 'false') : undefined}
             className={clsx(
               'sticky top-0 z-40 pt-[env(safe-area-inset-top)] text-on-header',
-              v3 ? 'relative' : 'border-b border-header-edge bg-surface-header',
+              // design_v3: a solid ivory (dark: navy) surface, so nothing scrolling under it shows through; the hairline
+              // appears once compact (designV3.css).
+              v3 ? clsx('relative sp3-header', compact && 'is-compact') : 'border-b border-header-edge bg-surface-header',
               sheet && 'max-tab:border-b-0',
             )}
           >
             <div className={clsx('flex items-center justify-between', v3 ? 'min-h-[52px] gap-1 py-1 pl-4 pr-2 max-[359.98px]:pl-3' : v2 ? 'gap-2 px-4 pb-2 pt-2.5 max-[359.98px]:gap-1 max-[359.98px]:px-3' : 'gap-3 px-4 pb-2.5 pt-3.5')}>
               {v3 ? (
-                <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl sp3-focus" data-testid="member-brand">
-                  <SplitpostLogo className="size-[30px]" />
-                  <span aria-hidden="true">{BRAND.wordmark}</span>
-                </Link>
+                // design_v3: one title at a time. Once Home's large "Today" has scrolled away, the badge stays and the
+                // compact "Today" takes the wordmark's place beside it (the page keeps the heading; this is decorative).
+                <div className="flex min-w-0 items-center gap-2" data-testid="header-lead-v3">
+                  <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl sp3-focus" data-testid="member-brand">
+                    <SplitpostLogo className="size-[30px]" />
+                    <span aria-hidden="true" className="sp3-wordmark" data-testid="member-wordmark">
+                      {BRAND.wordmark}
+                    </span>
+                  </Link>
+                  {atHome && (
+                    <span aria-hidden="true" className="sp3-compact-title pointer-events-none min-w-0 truncate" data-testid="header-compact-title">
+                      Today
+                    </span>
+                  )}
+                </div>
               ) : v2 ? (
                 // SP-PRODUCT-006A: the lead slot (a band page's title or Back, phones only), then the wordmark, which a
                 // page title stands in for (the bar's Home is the way home there).
@@ -902,12 +918,6 @@ function MemberLayout() {
                     {BRAND.wordmark}
                   </span>
                 </Link>
-              )}
-              {/* design_v3: Home's compact title, once the large "Today" has scrolled away (the page keeps the heading). */}
-              {v3 && pathname.replace(/\/+$/, '') === '/app' && (
-                <span aria-hidden="true" className="sp3-compact-title pointer-events-none absolute left-1/2 -translate-x-1/2 max-[359.98px]:hidden" data-testid="header-compact-title">
-                  Today
-                </span>
               )}
               {v2 && !v3 && <HeaderPoints />}
               <div className="flex min-w-0 shrink-0 items-center gap-1.5" data-testid="header-end">

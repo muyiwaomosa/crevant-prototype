@@ -4,15 +4,18 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import axe from 'axe-core'
-import type { AppApi, Post, PostReactionInfo, ReactionOriginal } from './api'
+import type { AppApi, Post, PostMeta, PostReactionInfo, ReactionOriginal } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { AuthProvider } from '../auth/AuthProvider'
 import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE, useDesignV2 } from './designV2'
-import { CliqueCapsule, ReactionsRail, SplitShape, TabBar, TodayTitle, clockOf, groupReactions, railSubtitle, railTitle, todayEyebrow, type CapsuleMember } from './designV3'
+import { CliqueCapsule, ReactionsRail, SplitShape, TabBar, TodayTitle, clockOf, groupReactions, railSubtitle, railTitle, todayEyebrow, useCompactTitle, type CapsuleMember } from './designV3'
+import { PostItem } from './components'
+import { PostMetaProvider } from './content'
+import { ToastProvider } from '../components/ui'
 import { NavIcons } from './shell'
 
 const css = readFileSync(join(__dirname, 'designV3.css'), 'utf8')
@@ -454,5 +457,211 @@ describe('the reactions rail', () => {
       rules: { 'color-contrast': { enabled: false } },
     })
     expect(result.violations.map((v) => v.id)).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Polish (founder review of PR A, Dec 24): the compact header, Today's weight, My Split's glyph, Share, the reaction
+// header.
+
+describe('the compact header', () => {
+  it('is a solid surface (ivory, dark: navy) with the hairline once compact, never see-through', () => {
+    const header = block('.sp3-header')
+    expect(header).toMatch(/background:\s*var\(--sp3-bg\);/)
+    expect(header).not.toMatch(/color-mix|transparent\)|rgb\(|backdrop-filter/)
+    expect(block('.sp3-header.is-compact')).toMatch(/border-bottom-color:\s*var\(--sp3-line\)/)
+    // The ground behind it is a solid colour in both themes.
+    expect(token(LIGHT, '--sp3-bg')).toBe('#faf7f1')
+    expect(token(DARK, '--sp3-bg')).toBe('#0c1631')
+    // The old translucent header is gone.
+    expect(css).not.toMatch(/\[data-testid='member-header'\]\[data-design='v3'\] \{/)
+  })
+
+  it('shows one title at a time: the wordmark, or once compact the badge and "Today"', () => {
+    expect(block('.sp3-compact-title')).toMatch(/display:\s*none/)
+    expect(block('.sp3-header.is-compact .sp3-compact-title')).toMatch(/display:\s*block/)
+    expect(block(":root[data-design-v3] .sp3-header.is-compact [data-testid='member-brand'] .sp3-wordmark")).toMatch(/display:\s*none/)
+  })
+
+  it('turns compact once the large Today has scrolled under the header, and back', async () => {
+    const callbacks: IntersectionObserverCallback[] = []
+    class IO {
+      constructor(cb: IntersectionObserverCallback) {
+        callbacks.push(cb)
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    function Probe() {
+      return <span data-testid="probe">{useCompactTitle() ? 'compact' : 'large'}</span>
+    }
+    render(
+      <>
+        <TodayTitle />
+        <Probe />
+      </>,
+    )
+    expect(screen.getByTestId('probe').textContent).toBe('large')
+    const fire = (isIntersecting: boolean, top: number) =>
+      act(() => callbacks[0]([{ isIntersecting, boundingClientRect: { top } } as IntersectionObserverEntry], {} as IntersectionObserver))
+    fire(false, -40)
+    expect(screen.getByTestId('probe').textContent).toBe('compact')
+    fire(true, 10)
+    expect(screen.getByTestId('probe').textContent).toBe('large')
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('Today', () => {
+  it('is the concept’s large title: Inter 700 at 34/41 with -0.025em tracking, also over design_v2’s heading weight', () => {
+    expect(block('.sp3-title')).toMatch(/font:\s*700 34px\/41px/)
+    expect(block('.sp3-title')).toMatch(/letter-spacing:\s*-0\.025em/)
+    const over = block(":root[data-design-v3][data-design='v2'] main h1.sp3-title")
+    expect(over).toMatch(/font-weight:\s*700/)
+    expect(over).toMatch(/letter-spacing:\s*-0\.025em/)
+    render(<TodayTitle />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' }).className).toContain('sp3-title')
+  })
+})
+
+describe('My Split in the tab bar', () => {
+  it('uses the concept’s split ring under design_v3; the shell keeps its own icon', () => {
+    render(
+      <MemoryRouter initialEntries={['/app']}>
+        <TabBar items={NAV} lit={(_i, a) => a} onClick={() => undefined} />
+      </MemoryRouter>,
+    )
+    const split = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'My Split' })
+    const ring = within(split).getByTestId('tab-split-ring')
+    expect(ring.getAttribute('aria-hidden')).toBe('true')
+    expect(ring.querySelector('circle')?.getAttribute('r')).toBe('8.5')
+    expect([...ring.querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual(['M12 3.5v17', 'M12 12l6 6'])
+    expect(split.querySelector('rect')).toBeNull()
+    // Only My Split changes: the other tabs keep the shell's icons.
+    expect(screen.getAllByTestId('tab-split-ring')).toHaveLength(1)
+    cleanup()
+    // The shell's own icon (the switch off) is unchanged: the rounded square split on the diagonal.
+    const { container } = render(<NavIcons.split />)
+    expect(container.querySelector('rect')).toBeTruthy()
+    expect(container.querySelector('[data-testid="tab-split-ring"]')).toBeNull()
+  })
+})
+
+describe('Share in the composer', () => {
+  it('is solid cobalt (dark: the lifted cobalt with navy type), readable (AA) in both themes', () => {
+    expect(token(LIGHT, '--sp3-share')).toBe('#2447a6')
+    expect(token(LIGHT, '--sp3-on-share')).toBe('#faf7f1')
+    expect(token(DARK, '--sp3-share')).toBe('#8da6ee')
+    expect(token(DARK, '--sp3-on-share')).toBe('#0c1631')
+    for (const b of [LIGHT, DARK]) {
+      expect(contrast(token(b, '--sp3-on-share'), token(b, '--sp3-share'))).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(token(b, '--sp3-on-share'), token(b, '--sp3-share-hover'))).toBeGreaterThanOrEqual(4.5)
+      // The button stands out from the page (3:1, non-text).
+      expect(contrast(token(b, '--sp3-share'), token(b, '--sp3-bg'))).toBeGreaterThanOrEqual(3)
+    }
+    // Navy type on plain cobalt (the dark theme before this) would not be readable.
+    expect(contrast('#0c1631', '#2447a6')).toBeLessThan(4.5)
+  })
+
+  it('applies to every primary publish action in the composer', () => {
+    const i = css.indexOf(":root[data-design-v3] [data-composer-section='publish'] > button[type='submit'],")
+    expect(i).toBeGreaterThan(0)
+    const rule = css.slice(i, css.indexOf('}', i))
+    for (const id of ['composer-publish', 'composer-publish-keyboard', 'reaction-share', 'reaction-share-keep', 'seq-publish']) expect(rule, id).toContain(`[data-testid='${id}']`)
+    expect(rule).toMatch(/background-color:\s*var\(--sp3-share\);/)
+    expect(rule).toMatch(/color:\s*var\(--sp3-on-share\);/)
+  })
+})
+
+describe('a single reaction’s header', () => {
+  const RO = '11111111-1111-4111-8111-111111111111'
+  const RT = '22222222-2222-4222-8222-222222222222'
+  const lena = { id: 'g1', username: 'lena', displayName: 'Lena Fischer-Montgomery' }
+  const priya = { id: 'r1', username: 'priya', displayName: 'Priya Ramanathan-Krishnan' }
+  const photo = { kind: 'photo', width: 1600, height: 1200, description: 'A loaf' } as NonNullable<Post['media']>
+  const original: ReactionOriginal = { id: RO, author: lena, body: 'Sunrise ride', createdAt: '2026-12-11T10:00:00Z', media: photo }
+  function show(v3: boolean) {
+    const api = new Proxy(
+      {
+        features: async () => ({ ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: true, rewards: true, reactions: true, reactionsAvailable: true, reactionIdentity: true, livePoints: true, designV2: v3, designV3: v3 }),
+        postReactions: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { takes: 0, takeAllowed: false, reaction: id === RT ? { state: 'available', originalCreator: lena, original } : null }])),
+        postMeta: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { repostedByMe: false, repostCount: 0, savedByMe: false } as unknown as PostMeta])),
+        takeSegments: async () => ({}),
+        takeClipLinks: async () => ({}),
+      } as unknown as Partial<AppApi>,
+      { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null) },
+    ) as AppApi
+    const post: Post = { id: RT, author: priya, body: 'My take on it', createdAt: '2026-12-12T10:00:00Z', likeCount: 3, commentCount: 1, likedByMe: false, authorInMyClique: true, isMine: false, media: photo }
+    return render(
+      <MemoryRouter initialEntries={['/app']}>
+        <AppApiProvider api={api}>
+          <ToastProvider>
+            <PostMetaProvider>
+              <PostItem post={post} />
+            </PostMetaProvider>
+          </ToastProvider>
+        </AppApiProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('on: one avatar, one line "Priya reacted to Lena’s photo" cut short with an ellipsis, the full sentence as its name, the time, 50/50 and the menu', async () => {
+    show(true)
+    const header = await waitFor(() => {
+      const h = screen.getByTestId('reaction-attribution-header')
+      expect(h.dataset.style).toBe('v3')
+      return h
+    })
+    expect(header.className).toContain('sp3-rxh')
+    expect(header.getAttribute('role')).toBe('group')
+    expect(header.getAttribute('aria-label')).toBe('Priya Ramanathan-Krishnan reacted to Lena Fischer-Montgomery’s photo')
+    expect(header.getAttribute('title')).toBe(header.getAttribute('aria-label'))
+    expect(screen.getByRole('group', { name: 'Priya Ramanathan-Krishnan reacted to Lena Fischer-Montgomery’s photo' })).toBe(header)
+    // One avatar: the reactor's, linking to their profile.
+    const avatars = within(header).getAllByTestId('member-avatar-link')
+    expect(avatars).toHaveLength(1)
+    expect(avatars[0].getAttribute('href')).toBe('/app/u/priya')
+    expect(within(header).queryByTestId('reaction-avatars')).toBeNull()
+    // One compact line, first names shown, full names read, each linking to its profile.
+    const line = within(header).getByTestId('reaction-identity')
+    expect(line.className).toBe('sp3-rxh-line')
+    expect(line.textContent).toBe('Priyareacted toLena’s photo')
+    expect(within(line).getByRole('link', { name: 'Priya Ramanathan-Krishnan' }).getAttribute('href')).toBe('/app/u/priya')
+    expect(within(line).getByRole('link', { name: 'Lena Fischer-Montgomery' }).getAttribute('href')).toBe('/app/u/lena')
+    for (const n of within(line).getAllByTestId('reaction-name')) expect(n.className).toContain('sp3-rxh-name')
+    // The line never wraps and the names give way with an ellipsis; "reacted to" and "’s photo" never shrink.
+    expect(block('.sp3-rxh-line')).toMatch(/white-space:\s*nowrap/)
+    expect(block('.sp3-rxh-line')).toMatch(/display:\s*flex/)
+    expect(block('.sp3-rxh-name')).toMatch(/text-overflow:\s*ellipsis/)
+    expect(block('.sp3-rxh-name')).toMatch(/overflow:\s*hidden/)
+    expect(block('.sp3-rxh-name')).toMatch(/min-width:\s*0/)
+    expect(block('.sp3-rxh-to')).toMatch(/flex:\s*none/)
+    expect(block('.sp3-rxh-noun')).toMatch(/flex:\s*none/)
+    // No large reaction symbol; the quiet 50/50 label with the time; the menu kept.
+    expect(within(header).queryByTestId('reaction-symbol')).toBeNull()
+    const chip = await within(header).findByTestId('reaction-split-badge')
+    expect(chip.textContent).toContain('50/50')
+    expect(within(header).getByTestId('reaction-byline-row').contains(chip)).toBe(true)
+    expect(within(header).getByTestId('reaction-identity').contains(chip)).toBe(false)
+    expect(within(header).getByRole('button', { name: /more|options|menu/i })).toBeTruthy()
+    // The reaction stays reaction-led: its media, then the caption.
+    expect(screen.getByTestId('reaction-immersive').dataset.layout).toBe('photo-pair')
+    expect(screen.getByTestId('post-caption').textContent).toBe('My take on it')
+    const result = await axe.run(header, { rules: { 'color-contrast': { enabled: false } } })
+    expect(result.violations.map((v) => v.id)).toEqual([])
+  })
+
+  it('off: the Floating header as before (two avatars, the full names, the reaction symbol)', async () => {
+    show(false)
+    const header = await waitFor(() => {
+      const h = screen.getByTestId('reaction-attribution-header')
+      expect(h.dataset.style).toBe('floating')
+      return h
+    })
+    expect(header.getAttribute('role')).toBeNull()
+    expect(within(header).getAllByTestId('member-avatar-link')).toHaveLength(2)
+    expect(within(header).getByTestId('reaction-identity').textContent).toBe('Priya Ramanathan-Krishnanreacted toLena Fischer-Montgomery')
+    expect(within(header).getByTestId('reaction-symbol')).toBeTruthy()
   })
 })

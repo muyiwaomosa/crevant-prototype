@@ -97,6 +97,10 @@
   --sp3-split-top: #2447a6;
   --sp3-split-bottom: #a8d9cf;
   --sp3-create-shadow: 0 8px 20px -10px rgb(36 71 166 / 0.55);
+  /* The composer's Share (Publish, Post, Share reaction): solid cobalt with ivory type. */
+  --sp3-share: #2447a6;
+  --sp3-share-hover: #1b3784;
+  --sp3-on-share: #faf7f1;
 }
 
 /* ---------------------------------------------------------------------------
@@ -166,6 +170,10 @@
   --sp3-glass: rgb(19 32 74 / 0.78);
   --sp3-glass-edge: rgb(250 247 241 / 0.1);
   --sp3-create-shadow: 0 0 0 1.5px rgb(250 247 241 / 0.28), 0 8px 20px -10px rgb(0 0 0 / 0.6);
+  /* Cobalt does not read on navy: the lifted cobalt with navy type. */
+  --sp3-share: #8da6ee;
+  --sp3-share-hover: #a3b8f2;
+  --sp3-on-share: #0c1631;
 }
 
 :root[data-design-v3] body {
@@ -189,14 +197,14 @@
 :root[data-design-v3][data-design='v2'] [data-sig-band] [data-testid='member-header'] {
   --color-on-header: var(--sp3-ink);
 }
-:root[data-design-v3] [data-testid='member-header'][data-design='v3'] {
-  background: color-mix(in srgb, var(--sp3-bg) 92%, transparent);
-  -webkit-backdrop-filter: saturate(1.6) blur(20px);
-  backdrop-filter: saturate(1.6) blur(20px);
-  border-bottom: 0.5px solid transparent;
+/* A solid surface (ivory, dark: navy): nothing scrolling under the header shows through it. Compact (Home, once Today
+   has scrolled away): the hairline under it. */
+.sp3-header {
+  background: var(--sp3-bg);
+  border-bottom: 1px solid transparent;
   transition: border-color 0.2s ease-out;
 }
-:root[data-design-v3] [data-testid='member-header'][data-design='v3'][data-compact='true'] {
+.sp3-header.is-compact {
   border-bottom-color: var(--sp3-line);
 }
 :root[data-design-v3][data-design='v2'] [data-testid='member-brand'] span {
@@ -215,18 +223,19 @@
 :root[data-design-v3][data-design='v2'][data-theme='dark'] [data-testid='member-brand'] img {
   box-shadow: 0 0 0 1.5px rgb(250 247 241 / 0.9);
 }
-/* The compact title that takes over as Today scrolls away (Home). */
+/* One title at a time: the wordmark beside the badge, or, once Home's large Today has scrolled away, the compact
+   "Today" in its place (the badge stays). */
 .sp3-compact-title {
+  display: none;
   font: 600 17px/22px var(--font-sans);
   letter-spacing: -0.01em;
   color: var(--sp3-ink);
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
 }
-[data-compact='true'] .sp3-compact-title {
-  opacity: 1;
-  transform: none;
+:root[data-design-v3] .sp3-header.is-compact [data-testid='member-brand'] .sp3-wordmark {
+  display: none;
+}
+.sp3-header.is-compact .sp3-compact-title {
+  display: block;
 }
 
 /* Quiet Connection Points: a tiny split glyph, the number, "CP". No pill, no bar. */
@@ -385,6 +394,12 @@
   font: 700 34px/41px var(--font-sans);
   letter-spacing: -0.025em;
   color: var(--sp3-ink);
+}
+/* The concept's large title (build6 .lt h1: Inter 700, 34/41, -0.025em). design_v2 sets every heading in main at 400,
+   and the heading reset above only reverts it, so Today names its weight and tracking again. */
+:root[data-design-v3][data-design='v2'] main h1.sp3-title {
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 .sp3-capsule {
@@ -744,6 +759,93 @@
   backdrop-filter: blur(10px);
 }
 
+/* A single reaction's header (reactionCard.tsx), reaction-led: one avatar, one line "Priya reacted to Lena's video"
+   (names cut short with an ellipsis, never wrapping), the time and the quiet 50/50 label under it, the menu. */
+.sp3-rxh {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.sp3-rxh-text {
+  min-width: 0;
+}
+.sp3-rxh-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+  font: 400 15px/20px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-rxh-name {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--sp3-ink);
+}
+.sp3-rxh-name a {
+  color: var(--sp3-ink);
+  border-radius: 4px;
+}
+.sp3-rxh-name a:hover {
+  text-decoration: underline;
+}
+.sp3-rxh-to {
+  flex: none;
+}
+.sp3-rxh-noun {
+  flex: none;
+  margin-left: -4px;
+}
+.sp3-rxh-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 18px;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sp3-ink3);
+  white-space: nowrap;
+}
+.sp3-rxh-when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp3-rxh-when a {
+  color: inherit;
+}
+.sp3-rxh-aside {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin: -8px 0;
+}
+
+/* The composer's primary action (Publish, Post, Share reaction), wherever it appears: the Share colour. */
+:root[data-design-v3] [data-composer-section='publish'] > button[type='submit'],
+:root[data-design-v3] [data-testid='composer-publish'],
+:root[data-design-v3] [data-testid='composer-publish-keyboard'],
+:root[data-design-v3] [data-testid='reaction-share'],
+:root[data-design-v3] [data-testid='reaction-share-keep'],
+:root[data-design-v3] [data-testid='seq-publish'] {
+  background-color: var(--sp3-share);
+  color: var(--sp3-on-share);
+}
+:root[data-design-v3] [data-composer-section='publish'] > button[type='submit']:hover:not(:disabled),
+:root[data-design-v3] [data-testid='composer-publish']:hover:not(:disabled),
+:root[data-design-v3] [data-testid='composer-publish-keyboard']:hover:not(:disabled),
+:root[data-design-v3] [data-testid='reaction-share']:hover:not(:disabled),
+:root[data-design-v3] [data-testid='reaction-share-keep']:hover:not(:disabled),
+:root[data-design-v3] [data-testid='seq-publish']:hover:not(:disabled) {
+  background-color: var(--sp3-share-hover);
+}
+
 /* Home's feed under design_v3: cards are spaced, not divided. */
 :root[data-design-v3] [data-testid='home-feed'][data-design='v3'] [data-testid='post-flat'] {
   border-top: 0;
@@ -782,9 +884,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sp3-compact-title,
   .sp3-chevron,
-  :root[data-design-v3] [data-testid='member-header'][data-design='v3'] {
+  .sp3-header {
     transition: none;
   }
   .sp3-create:active .sp3-split {

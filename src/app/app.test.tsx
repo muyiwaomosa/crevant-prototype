@@ -16559,6 +16559,82 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(within(card).getByTestId('share-action')).toBeTruthy()
   })
 
+  it('on: scrolled, the header is the solid compact header with one title (the badge and Today); the wordmark is back at the top', async () => {
+    const callbacks: IntersectionObserverCallback[] = []
+    class IO {
+      constructor(cb: IntersectionObserverCallback) {
+        callbacks.push(cb)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', IO)
+    try {
+      const { f } = setup(true)
+      renderApp('/app', f.api)
+      await screen.findByText('Sunday jollof')
+      await settle()
+      const header = screen.getByTestId('member-header')
+      expect(header.className.split(/\s+/)).toEqual(expect.arrayContaining(['sp3-header']))
+      expect(header.className.split(/\s+/)).not.toContain('is-compact')
+      expect(header.dataset.compact).toBe('false')
+      const wordmark = within(header).getByTestId('member-wordmark')
+      expect(wordmark.className).toBe('sp3-wordmark')
+      expect(wordmark.textContent).toBe('splitpost')
+      // The compact title sits beside the badge (not centred over the header's end), decorative.
+      const lead = within(header).getByTestId('header-lead-v3')
+      const title = within(lead).getByTestId('header-compact-title')
+      expect(title.getAttribute('aria-hidden')).toBe('true')
+      expect(title.className).toContain('sp3-compact-title')
+      expect(title.className).not.toMatch(/absolute|left-1\/2/)
+      expect(within(header).getByTestId('member-brand').compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Today scrolls under the header.
+      const today = callbacks.length
+      expect(today).toBeGreaterThan(0)
+      act(() => {
+        for (const cb of callbacks) cb([{ isIntersecting: false, boundingClientRect: { top: -60 } } as IntersectionObserverEntry], {} as IntersectionObserver)
+      })
+      await waitFor(() => expect(header.dataset.compact).toBe('true'))
+      expect(header.className.split(/\s+/)).toEqual(expect.arrayContaining(['sp3-header', 'is-compact']))
+      // Back at the top: the wordmark again.
+      act(() => {
+        for (const cb of callbacks) cb([{ isIntersecting: true, boundingClientRect: { top: 80 } } as IntersectionObserverEntry], {} as IntersectionObserver)
+      })
+      await waitFor(() => expect(header.dataset.compact).toBe('false'))
+      expect(header.className.split(/\s+/)).not.toContain('is-compact')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('My Split’s tab: the split ring under design_v3, the shell’s icon with it off; the header has no v3 classes off', async () => {
+    const { f } = setup(true)
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await settle()
+    const on = within(screen.getByTestId('member-bar')).getByRole('link', { name: 'My Split' })
+    expect(within(on).getByTestId('tab-split-ring')).toBeTruthy()
+    expect(on.querySelector('rect')).toBeNull()
+    cleanup()
+    const off = setup(false)
+    renderApp('/app', off.f.api)
+    await screen.findByText('Sunday jollof')
+    await settle()
+    const bar = screen.getByTestId('member-bar')
+    expect(bar.querySelector('[data-testid="tab-split-ring"]')).toBeNull()
+    const link = [...bar.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/app/split')!
+    expect(link.querySelector('rect')).toBeTruthy()
+    const header = screen.getByTestId('member-header')
+    expect(header.className).not.toMatch(/sp3-/)
+    expect(header.dataset.compact).toBeUndefined()
+    expect(screen.queryByTestId('member-wordmark')).toBeNull()
+    expect(screen.queryByTestId('header-compact-title')).toBeNull()
+  })
+
   it('on: a single reaction stays a card', async () => {
     const { f, r1, r2 } = setup(true)
     f.posts.splice(
