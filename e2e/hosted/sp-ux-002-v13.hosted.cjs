@@ -915,6 +915,39 @@ async function established(browser, vp) {
       notes.push(`My Split ring ${heroOn}${sp ? `, tick ${sp.tick}, simulated ${sp.simulated}, claims ${sp.claims}` : ''}`)
       if (!sp || sp.tick || !sp.simulated || sp.claims) problems.push('My Split does not lead with the ring (no tick, simulated, no claims)')
       await step(page, vp, 'V3', 'split')
+      // My Split restructure (founder concept v6, Dec 24): the title and one line, +N this week from the member's own
+      // points, How you earn as compact rows whose full card opens in a sheet, the disclaimer verbatim, the rest in More.
+      const rs = await page.evaluate(() => {
+        const q = (id) => document.querySelector(`[data-testid="${id}"]`)
+        const rows = [...document.querySelectorAll('[data-testid="v3-split-earn-row"]')]
+        const more = [...document.querySelectorAll('[data-testid="v3-split-more-item"]')].filter((n) => !n.hidden)
+        const small = [...rows, ...more.map((n) => n.querySelector('button'))].filter((b) => b && b.getBoundingClientRect().height < 44).length
+        return {
+          title: q('v3-split-head')?.querySelector('h1')?.textContent || null,
+          pill: q('v3-split-week-pill')?.textContent || null,
+          rows: rows.length,
+          oldCards: !!q('split-earn-more'),
+          disclaimer: q('v3-split-disclaimer-simulated')?.textContent || null,
+          more: more.map((n) => n.dataset.key),
+          small,
+        }
+      })
+      notes.push(`My Split restructure: title ${rs.title}, pill ${rs.pill}, earn rows ${rs.rows}, old cards ${rs.oldCards}, disclaimer ${rs.disclaimer === 'Simulated points. No cash value.'}, More ${rs.more.join('/')}, under 44px ${rs.small}`)
+      if (rs.title !== 'My Split' || rs.oldCards || rs.disclaimer !== 'Simulated points. No cash value.' || !rs.more.includes('connection') || !rs.more.includes('how-points-work') || rs.small || (rs.pill !== null && !/^(\+[\d,.]+ this week|This week: 0)$/.test(rs.pill)))
+        problems.push('My Split is not the restructured page (title, this week, How you earn rows, the disclaimer, More)')
+      if (rs.rows) {
+        const row = page.getByTestId('v3-split-earn-row').first()
+        const line = (await row.locator('.sp3-earn-line').textContent()) || ''
+        await row.click()
+        const sheet = page.getByTestId('v3-split-earn-sheet')
+        const opened = await sheet.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+        const detail = opened ? (await sheet.getByTestId('split-earn-detail').textContent()) || '' : ''
+        notes.push(`How you earn row opens its card ${opened}, same words ${detail === line}`)
+        if (!opened || detail !== line) problems.push('a How you earn row does not open its full card word for word')
+        await step(page, vp, 'V3', 'split-earn-sheet')
+        await page.keyboard.press('Escape')
+        await sheet.waitFor({ state: 'detached', timeout: TIMEOUT }).catch(() => {})
+      }
       // PR B follow-up (founder, Dec 24): below the ring every section is the redesign too: no mint panel, no cobalt slab;
       // the cards on the card colour with a hairline and rounded corners.
       const lower = await page.evaluate(() => {

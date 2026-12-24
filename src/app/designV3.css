@@ -1514,6 +1514,266 @@
 }
 
 /* ===========================================================================
+ * My Split restructure (founder concept v6, Dec 24: "no change in My Split"). Under design_v3 My Split is the title,
+ * the ring with "+N this week", How you earn as compact rows (each card's words in a sheet), one quiet disclaimer line,
+ * then More: every other section as one row that opens in place. Kept apart from the header and Profile rules; the
+ * markup is design_v3 only (designV3Split.tsx), so nothing here touches the page with the switch off.
+ * ===========================================================================
+ */
+.sp3-split-head {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0 2px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-h1,
+.sp3-split-h1 {
+  margin: 0;
+  font: 700 34px/40px var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--sp3-ink);
+}
+.sp3-split-sub {
+  margin: 0;
+  font: 400 16px/22px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+/* The ring: cobalt on a quiet neutral track, never a tick; the balance large in the centre, Connection Points beneath. */
+.sp3-split-ring svg circle:first-child {
+  stroke: var(--sp3-sunken);
+  stroke-opacity: 1;
+}
+.sp3-split-ring .sp3-split-figure {
+  font: 700 52px/56px var(--font-sans);
+  letter-spacing: -0.035em;
+}
+:root[data-design-v3] .sp3-split-page h2.sp3-split-title,
+.sp3-split-centre .sp3-split-title {
+  display: block;
+  margin: 2px 0 0;
+  font: 500 15px/20px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-split-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sp3-split-week-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--sp3-line);
+  background: var(--sp3-ground);
+  font: 600 15px/20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--sp3-ink);
+}
+/* How you earn. */
+.sp3-earn {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.sp3-earn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn-title,
+:root[data-design-v3] .sp3-split-page .sp3-more-title,
+.sp3-earn-title,
+.sp3-more-title {
+  margin: 0;
+  font: 700 22px/28px var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sp3-ink);
+}
+.sp3-earn-rules {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: flex-end;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font: 600 16px/20px var(--font-sans);
+  color: var(--sp3-link);
+  cursor: pointer;
+}
+.sp3-earn-list,
+.sp3-more-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp3-earn-row,
+.sp3-more-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--sp3-line);
+  border-radius: 22px;
+  background: var(--sp3-ground);
+  text-align: left;
+  color: var(--sp3-ink);
+  cursor: pointer;
+}
+.sp3-more-row {
+  min-height: 56px;
+  padding: 10px 14px 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.sp3-earn-row:focus-visible,
+.sp3-more-row:focus-visible,
+.sp3-earn-rules:focus-visible {
+  outline: 2px solid var(--sp3-link);
+  outline-offset: 2px;
+}
+/* More's rows sit inside one card: the ring is drawn inside the row so the card's edge never clips it. */
+.sp3-more-row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 18px;
+}
+.sp3-earn-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--sp3-sunken);
+  color: var(--sp3-ink);
+}
+.sp3-earn-text,
+.sp3-more-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.sp3-earn-row-title,
+.sp3-more-row-title {
+  font: 600 17px/22px var(--font-sans);
+  color: var(--sp3-ink);
+}
+.sp3-more-row-title {
+  font-size: 16px;
+}
+.sp3-earn-value {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp3-ink2);
+}
+.sp3-earn-line,
+.sp3-more-status {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-earn-chevron,
+.sp3-more-chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--sp3-ink2);
+  transition: transform 160ms ease-out;
+}
+.sp3-more-row[aria-expanded='true'] .sp3-more-chevron {
+  transform: rotate(90deg);
+}
+.sp3-earn-paused {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sp3-line);
+  border-radius: 20px;
+  font: 400 15px/21px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+.sp3-split-disclaimer {
+  margin: 2px 2px 0;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+/* The sheet a row opens: the card's figure, its words in full and its action. */
+.sp3-earn-sheet {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+.sp3-earn-sheet-value {
+  justify-self: start;
+  margin: 0;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: var(--sp3-sunken);
+  font: 600 14px/20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--sp3-ink);
+}
+.sp3-earn-sheet-detail {
+  margin: 0;
+  font: 400 16px/24px var(--font-sans);
+  color: var(--sp3-ink);
+}
+.sp3-earn-sheet-action {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  min-height: 44px;
+  font: 600 15px/20px var(--font-sans);
+  color: var(--sp3-link);
+}
+/* More: one row per section; an open row shows the section's own content beneath it. */
+.sp3-more {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.sp3-more-list {
+  gap: 0;
+  border: 1px solid var(--sp3-line);
+  border-radius: 20px;
+  background: var(--sp3-card);
+  overflow: hidden;
+}
+.sp3-more-item {
+  display: grid;
+}
+.sp3-more-item + .sp3-more-item {
+  border-top: 1px solid var(--sp3-line);
+}
+.sp3-more-panel {
+  padding: 0 10px 12px;
+}
+.sp3-more-item[hidden],
+.sp3-more-panel[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp3-earn-chevron,
+  .sp3-more-chevron {
+    transition: none;
+  }
+
  * Discover concept (founder, Dec 24; design_v3 only). Interest-led: the large title, the sunken search, the member's
  * interests as pills (the chosen one seafoam with a seafoam edge), the interest's hero card (28px, a soft scrim, the
  * name large in white, Follow top right), Creators as large picture tiles (24px), the interest's posts in two columns
