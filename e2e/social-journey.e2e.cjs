@@ -483,7 +483,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
     check('the server accepted B\'s comment', commentStatus === 200, String(commentStatus))
     await inline.getByTestId('inline-comment').filter({ hasText: 'This finally made it click for my class.' }).waitFor()
     check('commenting inline stays on Home', new URL(pageB.url()).pathname === '/app')
-    await card.getByRole('button', { name: '1 comment' }).waitFor()
+    await card.getByRole('button', { name: '1 comment', exact: true }).waitFor()
     check('the card\'s comment count updates', true)
     // Points feedback only after the server confirms an award, and only then.
     await pageB.waitForTimeout(2500)
@@ -505,7 +505,7 @@ async function signInAndSetUp(page, email, username, displayName, setup = null, 
   {
     const shown = await pageB.getByRole('button', { name: /^\d+ comments?$/ }).evaluateAll((els) => els.map((e) => e.textContent))
     const stored = rowsReport('social.comments', `author_id = '${idB}' and deleted_at is null`, 'id, created_at, post_id, left(body, 40) as body')
-    check('after a reload, the comment count is still 1', await pageB.getByRole('button', { name: '1 comment' }).isVisible(), `page shows ${JSON.stringify(shown)}; stored ${stored.detail}`)
+    check('after a reload, the comment count is still 1', await pageB.getByRole('button', { name: '1 comment', exact: true }).isVisible(), `page shows ${JSON.stringify(shown)}; stored ${stored.detail}`)
   }
   // Only the sign-in session and interface preferences (welcome seen, tips and first steps dismissed,
   // milestones already acknowledged; SP-UX-002; the tour stop to resume at, kept when B left the tour
