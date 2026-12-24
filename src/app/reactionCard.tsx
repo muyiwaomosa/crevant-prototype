@@ -6,6 +6,7 @@ import { ArrowLeftRight, Play } from 'lucide-react'
 import type { MemberSummary, Post, PostReaction, ReactionOriginal } from './api'
 import { MemberAvatarLink, MemberLink, MemberUsername, When, profilePath } from './components'
 import { useFeaturesState } from './onboarding'
+import { useDesignV3On } from './designV2'
 import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
@@ -452,6 +453,8 @@ export function ReactionPostView(props: CardProps) {
   const { post, reaction, body, editing, menu, when, inClique } = props
   const pieces = useTakePieces(post.id, true)
   const takeV2 = useFeaturesState()?.takeV2 === true
+  // Premium redesign (design_v3): a recorded reaction leads with the reaction, the original as the small inset.
+  const v3 = useDesignV3On()
   const layout = reactionLayout(post, reaction, pieces, takeV2)
   // SP-PRODUCT-005C: the original's state when it is no longer live (null: as today, whatever the switch).
   const perm = usePermanenceDisplay(reaction)
@@ -465,7 +468,7 @@ export function ReactionPostView(props: CardProps) {
       {/* SP-PRODUCT-007 refinements (Floating): the media first, the caption underneath it. */}
       <div className="mt-3">
         {layout === 'recorded' && pieces ? (
-          <RecordedReaction takeId={post.id} original={original} pieces={pieces} creditName={creditName} reactorName={post.author.displayName} identity />
+          <RecordedReaction takeId={post.id} original={original} pieces={pieces} creditName={creditName} reactorName={post.author.displayName} identity leadWithReaction={v3} />
         ) : layout === 'written' && pieces ? (
           <WrittenReaction original={original} text={pieces[0].text ?? ''} atMs={pieces[0].atMs ?? 0} creditName={creditName} reactorName={post.author.displayName} identity />
         ) : layout === 'sequenced' && pieces ? (

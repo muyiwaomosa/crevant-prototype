@@ -47,7 +47,8 @@ import { useSignatureOn } from './mosaicGrid'
 import { HeaderActions, HeaderPoints, SignatureHeaderEnd } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell, MessagesLink } from './activity'
-import { useDesignV2, useDesignV2On } from './designV2'
+import { useDesignV2, useDesignV2On, useDesignV3On } from './designV2'
+import { TabBar, useCompactTitle } from './designV3'
 import { HeaderLeadContext } from './headerLead'
 import { MemberChromeProvider } from './memberChrome'
 import { CreateSheet } from './quickPicks'
@@ -798,12 +799,16 @@ function MemberLayout() {
   const ux = useUx13()
   // SP-PRODUCT-004 (design_v2 tablet concept): from 700px a narrow icon rail instead of the floating bar.
   const v2 = useDesignV2On()
+  // Premium redesign, PR A (design_v3, on top of design_v2): the ivory header with the wordmark and quiet points, the
+  // floating glass tab bar with the split + Create, no cobalt band or sheet. Off: exactly as before.
+  const v3 = useDesignV3On()
+  const compactTitle = useCompactTitle()
   // The Saved page picks its Signature band (with its own Back) from the same reading, so the shell's Back never shows
   // beside it while the switches are still loading.
   const signature = useSignatureOn()
   // SP-PRODUCT-006A (Signature): on phones the content starts as a rounded sheet overlapping the cobalt band.
   const { pathname } = useLocation()
-  const sheet = v2
+  const sheet = v2 && !v3
   // SP-PRODUCT-006A: on phones a page's cobalt band puts its top row (title or Back) here, in the header's row.
   const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null)
   // SP-PRODUCT-007F (Porcelain Create: composer_v2, design_v2 and live_camera on): Create, Capture, Publish. A tap on
@@ -830,7 +835,7 @@ function MemberLayout() {
     <ToastProvider>
       <PublishingProvider>
       <ContextRailProvider value={railSlot}>
-      <HeaderLeadContext.Provider value={v2 ? leadSlot : null}>
+      <HeaderLeadContext.Provider value={v2 && !v3 ? leadSlot : null}>
       {/* SP-PRODUCT-007F: a full-screen layer (Create's camera and review) hides the header and navigation. */}
       <MemberChromeProvider>
       {(chromeHidden) => (
@@ -864,11 +869,21 @@ function MemberLayout() {
           <header
             hidden={chromeHidden}
             data-testid="member-header"
-            data-design={v2 ? 'signature' : undefined}
-            className={clsx('sticky top-0 z-40 border-b border-header-edge bg-surface-header pt-[env(safe-area-inset-top)] text-on-header', sheet && 'max-tab:border-b-0')}
+            data-design={v3 ? 'v3' : v2 ? 'signature' : undefined}
+            data-compact={v3 ? (compactTitle && pathname.replace(/\/+$/, '') === '/app' ? 'true' : 'false') : undefined}
+            className={clsx(
+              'sticky top-0 z-40 pt-[env(safe-area-inset-top)] text-on-header',
+              v3 ? 'relative' : 'border-b border-header-edge bg-surface-header',
+              sheet && 'max-tab:border-b-0',
+            )}
           >
-            <div className={clsx('flex items-center justify-between', v2 ? 'gap-2 px-4 pb-2 pt-2.5 max-[359.98px]:gap-1 max-[359.98px]:px-3' : 'gap-3 px-4 pb-2.5 pt-3.5')}>
-              {v2 ? (
+            <div className={clsx('flex items-center justify-between', v3 ? 'min-h-[52px] gap-1 py-1 pl-4 pr-2 max-[359.98px]:pl-3' : v2 ? 'gap-2 px-4 pb-2 pt-2.5 max-[359.98px]:gap-1 max-[359.98px]:px-3' : 'gap-3 px-4 pb-2.5 pt-3.5')}>
+              {v3 ? (
+                <Link to="/app" aria-label="Splitpost home" className="flex shrink-0 items-center gap-2 rounded-xl sp3-focus" data-testid="member-brand">
+                  <SplitpostLogo className="size-[30px]" />
+                  <span aria-hidden="true">{BRAND.wordmark}</span>
+                </Link>
+              ) : v2 ? (
                 // SP-PRODUCT-006A: the lead slot (a band page's title or Back, phones only), then the wordmark, which a
                 // page title stands in for (the bar's Home is the way home there).
                 <div className="group/lead flex min-w-0 items-center gap-1 has-[[data-replaces-brand]]:shrink-0">
@@ -888,11 +903,18 @@ function MemberLayout() {
                   </span>
                 </Link>
               )}
-              {v2 && <HeaderPoints />}
+              {/* design_v3: Home's compact title, once the large "Today" has scrolled away (the page keeps the heading). */}
+              {v3 && pathname.replace(/\/+$/, '') === '/app' && (
+                <span aria-hidden="true" className="sp3-compact-title pointer-events-none absolute left-1/2 -translate-x-1/2 max-[359.98px]:hidden" data-testid="header-compact-title">
+                  Today
+                </span>
+              )}
+              {v2 && !v3 && <HeaderPoints />}
               <div className="flex min-w-0 shrink-0 items-center gap-1.5" data-testid="header-end">
+              {v3 && <HeaderPoints quiet />}
               {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
               {v2 ? (
-                <SignatureHeaderEnd />
+                <SignatureHeaderEnd quiet={v3} />
               ) : ux.layout ? (
                 <HeaderActions />
               ) : (
@@ -1007,7 +1029,11 @@ function MemberLayout() {
             </ContextRail>
           </div>
 
-          {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. */}
+          {/* The floating bar (.nav): white, five equal columns, 10px from the edges, radius 22. design_v3: the floating
+              glass tab bar with the split + Create (designV3.tsx). */}
+          {v3 ? (
+            <TabBar items={NAV} lit={lit} onClick={navClick} hidden={chromeHidden} />
+          ) : (
           <nav
             aria-label="Main"
             hidden={chromeHidden}
@@ -1021,6 +1047,7 @@ function MemberLayout() {
               </NavLink>
             ))}
           </nav>
+          )}
         </div>
       )}
       </MemberChromeProvider>

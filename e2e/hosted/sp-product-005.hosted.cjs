@@ -85,7 +85,10 @@
  * (touch-action on the window and its ancestors, as a phone reads it); scrolling past it earns nothing ("Simply
  * scrolling past a video must never automatically generate Connection Points": no viewing session, no "played" view,
  * and the member's points, app_my_points and app_connection_progress, unchanged); after a pause it is locked again. At
- * the end both creators' points are read again: unchanged since the reaction was made. Extra screenshots of those
+ * the end both creators' points are read again: unchanged since the reaction was made. Founder request (Dec 24): before
+ * playback the reaction in the floating window is fitted with cover and fills the window, the main picture with
+ * contain, and the clip has a poster or a first-frame fragment; while playing, the original-sound control (44 px,
+ * from the keyboard) goes full, lowered, muted and back to full, changing the original only, never the reaction. Extra screenshots of those
  * states: pip-real/pip-real-<width>-<theme>-<ready|playing|scrolled|paused>.png (not in the plan's count).
  *
  * Not covered by this run, reported as SKIP rows with the reason, not failures: a reaction's video picture in picture
@@ -823,6 +826,38 @@ async function pipPlayback(page, ctx, immersive, w, theme, notes, problems) {
     if (b1.locked) problems.push('while playing the floating window is still locked')
     if (!hb) problems.push('while playing the floating window has no move handle')
     else if (hb.width < 43.5 || hb.height < 43.5) problems.push(`the move handle is ${Math.round(hb.width)}x${Math.round(hb.height)}px, under 44px`)
+    // Founder request (Dec 24): the original's sound, while the reaction plays: one labelled 44px control in the bar,
+    // full, then lowered, then muted; only the original changes (the reaction's own clip keeps its sound). Put back to
+    // full at the end (the choice is kept on this device only; nothing is sent).
+    const sound = player.getByTestId('reaction-original-sound').first()
+    if (!(await sound.count())) problems.push("the reaction has no control for the original's sound")
+    else {
+      const levels = () => player.evaluate((p) => {
+        const o = p.querySelector('[data-testid="reaction-original-video"]')
+        const c = p.querySelector('[data-testid="reaction-clip"][data-active]') || p.querySelector('[data-testid="reaction-clip"]')
+        return { o: o && { muted: o.muted, volume: Math.round(o.volume * 100) / 100 }, c: c && { muted: c.muted, volume: Math.round(c.volume * 100) / 100 } }
+      })
+      const sb = await sound.boundingBox().catch(() => null)
+      const steps = []
+      for (let k = 0; k < 3; k++) {
+        const name = await sound.getAttribute('aria-label')
+        steps.push({ name, ...(await levels()) })
+        await sound.focus()
+        await page.keyboard.press('Enter')
+        await sleep(200)
+      }
+      const back = await sound.getAttribute('aria-label')
+      notes.push(`original sound: ${sb ? `${Math.round(sb.width)}x${Math.round(sb.height)}px` : 'no box'}; ${steps.map((x) => `"${x.name}" original ${x.o ? `${x.o.muted ? 'muted' : 'on'} ${x.o.volume}` : 'none'}, reaction ${x.c ? `${x.c.muted ? 'muted' : 'on'} ${x.c.volume}` : 'none'}`).join('; ')}; then "${back}"`)
+      if (!sb || sb.width < 43.5 || sb.height < 43.5) problems.push(`the original-sound control is ${sb ? `${Math.round(sb.width)}x${Math.round(sb.height)}px` : 'not laid out'}, under 44px`)
+      const [full, lowered, muted] = steps
+      if (full.name !== 'Original sound: full' || lowered.name !== 'Original sound: lowered' || muted.name !== 'Original sound: muted' || back !== 'Original sound: full')
+        problems.push(`the original-sound control did not cycle full, lowered, muted, full (${steps.map((x) => x.name).join(', ')}, ${back})`)
+      if (!full.o || full.o.muted || full.o.volume !== 1) problems.push('at full the original is not playing at full sound')
+      // iOS Safari fixes the level; this run is Chromium, which applies it.
+      if (!lowered.o || lowered.o.muted || !(lowered.o.volume > 0 && lowered.o.volume < 1)) problems.push('lowered did not lower the original')
+      if (!muted.o || !muted.o.muted) problems.push('muted did not mute the original')
+      if (steps.some((x) => !x.c || x.c.muted || x.c.volume !== 1)) problems.push("changing the original's sound changed the reaction's own sound")
+    }
     // The drag: by the handle, toward the opposite corner; it settles in a corner, inside the video, still playing.
     if (hb && b1.frame && b1.pip) {
       const corner0 = (await times()).corner
@@ -1104,6 +1139,26 @@ async function run(browser, w, theme) {
       if (g.frameBottom !== null && g.frameBottom > limit) problems.push(`the reaction media runs under the bottom navigation (${g.frameBottom} > ${limit})`)
       if (g.inside === false) problems.push('the floating window reaches outside the video')
       if (sw.reaction_identity && (g.locked === false || g.handle)) problems.push('before playback the floating window is not locked (or a move handle shows)')
+      // Founder request (Dec 24): the floating window is filled (object-fit cover, no thin strip on navy), the main
+      // picture whole (contain); a clip shows its poster, or its first frame (#t=0.1) where it has none.
+      if (sw.reaction_identity && created) {
+        const fit = await immersive.evaluate((el) => {
+          const small = el.querySelector('[data-testid="reaction-own"][data-position="small"] video[data-testid="reaction-clip"]')
+          const main = el.querySelector('[data-testid="reaction-original"][data-position="main"] video')
+          const own = el.querySelector('[data-testid="reaction-own"][data-position="small"]')
+          const box = (e) => e && e.getBoundingClientRect()
+          const sb = box(small)
+          const ob = box(own)
+          return { small: small ? getComputedStyle(small).objectFit : null, main: main ? getComputedStyle(main).objectFit : null,
+            fills: sb && ob ? Math.abs(sb.width - ob.width) <= 8 && Math.abs(sb.height - ob.height) <= 8 : null,
+            poster: small ? small.getAttribute('poster') !== null : null, firstFrame: small ? /#t=/.test(small.getAttribute('src') || '') : null }
+        })
+        notes.push(`floating window video fitted ${fit.small}, fills the window ${fit.fills}, poster ${fit.poster}, first frame fragment ${fit.firstFrame}; main picture fitted ${fit.main}`)
+        if (fit.small !== 'cover') problems.push(`the reaction in the floating window is fitted with ${fit.small}, not cover`)
+        if (fit.fills === false) problems.push("the reaction's video box does not fill the floating window")
+        if (fit.main !== null && fit.main !== 'contain') problems.push(`the main picture is fitted with ${fit.main}, not contain`)
+        if (fit.poster === false && fit.firstFrame === false) problems.push('the reaction clip has neither a poster nor a first-frame fragment, so nothing shows before Play')
+      }
       // SP-PRODUCT-005 real video picture in picture: played for real, on the run's own reaction only.
       if (created && sw.reaction_identity) {
         await pipPlayback(page, ctx, immersive, w, theme, notes, problems)

@@ -14,7 +14,10 @@ import {
   REACTION_MEDIA_FRAME,
   ReactionPlayer,
   WrittenReactionPlayer,
+  ORIGINAL_SOUND_VOLUME,
   clampPipOffset,
+  clipSource,
+  reactionVideoFit,
   cornerByKey,
   nearestCorner,
   pipMovable,
@@ -270,7 +273,13 @@ describe('the reaction media frame follows the viewport height (reaction_identit
     expect(frame.className.split(/\s+/)).toEqual(expect.arrayContaining(['reaction-media-frame', 'mx-auto']))
     expect(frame.className).not.toMatch(/68dvh/)
     expect(frame.style.aspectRatio).toBe(String(3 / 4))
-    for (const v of [screen.getByTestId('reaction-original-video'), screen.getByTestId('reaction-clip')]) expect(v.className.split(/\s+/)).toContain('object-contain')
+    // Founder request (Dec 24): the main picture is whole (contain); the floating window is filled (cover), never a
+    // thin strip on navy.
+    expect(screen.getByTestId('reaction-original-video').className.split(/\s+/)).toContain('object-contain')
+    expect(screen.getByTestId('reaction-original-video').getAttribute('data-fit')).toBe('contain')
+    expect(screen.getByTestId('reaction-clip').className.split(/\s+/)).toContain('object-cover')
+    expect(screen.getByTestId('reaction-clip').className.split(/\s+/)).not.toContain('object-contain')
+    expect(screen.getByTestId('reaction-clip').getAttribute('data-fit')).toBe('cover')
     expect(screen.getByRole('button', { name: 'Full screen' }).getAttribute('aria-pressed')).toBe('false')
     cleanup()
     render(<WrittenReactionPlayer original={{ kind: 'video', src: 'https://x.test/o.mp4', poster: null, durationMs: 10_000, aspect: 16 / 9 }} text="Yes" atMs={2000} reactorName="Rosa Diaz" creditName="Grace Ade" label="w" identity />)
@@ -296,5 +305,134 @@ describe('the reaction media frame follows the viewport height (reaction_identit
     expect(frame.className).toMatch(/aspect-\[3\/4\]/)
     expect(frame.className).not.toMatch(/reaction-media-frame/)
     expect(within(screen.getByTestId('reaction-pip-hit')).getByTestId('reaction-swap').className.split(/\s+/)).toContain('touch-none')
+  })
+})
+
+// Founder request (Dec 24): the Floating card's reaction window is filled, shows a picture before Play, and the
+// original's sound can be lowered or muted while the reaction plays.
+describe('the floating window fills its frame and shows a picture before Play', () => {
+  const timeline = reactionTimeline([{ placement: 'after', atMs: null, durationMs: 3000 }], 10_000)
+  const renderIt = (props: Partial<Parameters<typeof ReactionPlayer>[0]> = {}) =>
+    render(
+      <ReactionPlayer
+        clips={['https://x.test/a.mp4']}
+        timeline={timeline}
+        original={{ kind: 'video', src: 'https://x.test/o.mp4', poster: 'https://x.test/o.jpg', durationMs: 10_000, aspect: 16 / 9 }}
+        creditName="Grace Ade"
+        reactorName="Rosa Diaz"
+        label="Rosa's reaction"
+        identity
+        {...props}
+      />,
+    )
+
+  it('the rule: cover only in the floating window with the switch on, contain in the main picture and full screen', () => {
+    expect(reactionVideoFit(true, true, false)).toBe('cover')
+    expect(reactionVideoFit(true, false, false)).toBe('contain')
+    expect(reactionVideoFit(true, true, true)).toBe('contain')
+    expect(reactionVideoFit(false, true, false)).toBe('contain')
+  })
+
+  it('swapped, the original fills the window and the reaction is whole; full screen shows both whole', () => {
+    renderIt()
+    fireEvent.click(screen.getByTestId('reaction-swap'))
+    expect(screen.getByTestId('reaction-player').getAttribute('data-primary')).toBe('reaction')
+    expect(screen.getByTestId('reaction-original-video').getAttribute('data-fit')).toBe('cover')
+    expect(screen.getByTestId('reaction-original-video').className.split(/\s+/)).toContain('object-cover')
+    expect(screen.getByTestId('reaction-clip').getAttribute('data-fit')).toBe('contain')
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    for (const v of [screen.getByTestId('reaction-original-video'), screen.getByTestId('reaction-clip')]) {
+      expect(v.getAttribute('data-fit')).toBe('contain')
+      expect(v.className.split(/\s+/)).toContain('object-contain')
+    }
+  })
+
+  it('off: both videos stay whole, as before', () => {
+    renderIt({ identity: false })
+    for (const v of [screen.getByTestId('reaction-original-video'), screen.getByTestId('reaction-clip')]) expect(v.className.split(/\s+/)).toContain('object-contain')
+  })
+
+  it('a clip with a poster shows it; one without shows its first frame from its header', () => {
+    expect(clipSource('https://x.test/a.mp4', 'https://x.test/a.jpg')).toBe('https://x.test/a.mp4')
+    expect(clipSource('https://x.test/a.mp4', null)).toBe('https://x.test/a.mp4#t=0.1')
+    expect(clipSource('blob:https://x.test/1', null)).toBe('blob:https://x.test/1')
+    expect(clipSource('https://x.test/a.mp4#t=2', null)).toBe('https://x.test/a.mp4#t=2')
+    renderIt({ clipPosters: ['https://x.test/a.jpg'] })
+    const withPoster = screen.getByTestId('reaction-clip')
+    expect(withPoster.getAttribute('poster')).toBe('https://x.test/a.jpg')
+    expect(withPoster.getAttribute('src')).toBe('https://x.test/a.mp4')
+    expect(withPoster.getAttribute('preload')).toBe('none')
+    cleanup()
+    renderIt({ clipPosters: [null] })
+    const without = screen.getByTestId('reaction-clip')
+    expect(without.getAttribute('poster')).toBeNull()
+    expect(without.getAttribute('src')).toBe('https://x.test/a.mp4#t=0.1')
+    expect(without.getAttribute('preload')).toBe('metadata')
+  })
+})
+
+describe("the original's sound under a recorded reaction", () => {
+  const timeline = reactionTimeline([{ placement: 'alongside', atMs: 0, durationMs: 3000 }], 10_000)
+  const renderIt = (identity = true) =>
+    render(
+      <ReactionPlayer
+        clips={['https://x.test/a.mp4']}
+        timeline={timeline}
+        original={{ kind: 'video', src: 'https://x.test/o.mp4', poster: null, durationMs: 10_000, aspect: 16 / 9 }}
+        creditName="Grace Ade"
+        reactorName="Rosa Diaz"
+        label="Rosa's reaction"
+        identity={identity}
+      />,
+    )
+  beforeEach(() => window.localStorage.clear())
+
+  it('one labelled 44px control cycles full, lowered, muted; only the original changes, and the choice is remembered', () => {
+    renderIt()
+    const original = screen.getByTestId('reaction-original-video') as HTMLVideoElement
+    const clip = screen.getByTestId('reaction-clip') as HTMLVideoElement
+    const control = screen.getByRole('button', { name: 'Original sound: full' })
+    expect(control.tagName).toBe('BUTTON')
+    expect(control.className.split(/\s+/)).toContain('size-11')
+    expect(control.getAttribute('title')).toBe('Original sound: full. Change to lowered')
+    // Silent before Play, as before.
+    expect(original.muted).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: "Play Rosa's reaction" }))
+    expect(original.muted).toBe(false)
+    expect(original.volume).toBe(1)
+    fireEvent.click(control)
+    expect(control.getAttribute('aria-label')).toBe('Original sound: lowered')
+    expect(control.getAttribute('data-level')).toBe('lowered')
+    expect(original.volume).toBe(ORIGINAL_SOUND_VOLUME.lowered)
+    expect(ORIGINAL_SOUND_VOLUME.lowered).toBe(0.2)
+    expect(original.muted).toBe(false)
+    expect(screen.getByTestId('reaction-announce').textContent).toBe("Grace Ade's original sound lowered")
+    fireEvent.click(control)
+    expect(control.getAttribute('aria-label')).toBe('Original sound: muted')
+    expect(original.muted).toBe(true)
+    // The reaction's own sound is never touched.
+    expect(clip.muted).toBe(false)
+    expect(clip.volume).toBe(1)
+    expect(window.localStorage.getItem('splitpost.reaction_original_sound')).toBe('muted')
+    cleanup()
+    renderIt()
+    expect(screen.getByRole('button', { name: 'Original sound: muted' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Original sound: muted' }))
+    expect(screen.getByRole('button', { name: 'Original sound: full' })).toBeTruthy()
+    expect(window.localStorage.getItem('splitpost.reaction_original_sound')).toBeNull()
+  })
+
+  it('it sits in the controls bar, reached by Tab like the others; not shown with the switch off or for a photo original', () => {
+    renderIt()
+    const bar = screen.getByTestId('reaction-controls')
+    const names = within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    expect(names).toEqual(['Play reaction', 'Original sound: full', 'Full screen'])
+    expect(screen.getByTestId('reaction-original-sound').getAttribute('tabindex')).toBeNull()
+    cleanup()
+    renderIt(false)
+    expect(screen.queryByTestId('reaction-original-sound')).toBeNull()
+    cleanup()
+    render(<ReactionPlayer clips={['https://x.test/a.mp4']} timeline={timeline} original={{ kind: 'still', node: <span />, aspect: 1 }} creditName="G" reactorName="R" label="r" identity />)
+    expect(screen.queryByTestId('reaction-original-sound')).toBeNull()
   })
 })

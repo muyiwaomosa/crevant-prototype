@@ -1,0 +1,796 @@
+/*
+ * Premium redesign, PR A (design_v3; founder-approved concepts, round 6, Dec 24, 2026).
+ *
+ * Only while the design_v3 switch is on: useDesignV2 (designV2.ts) sets data-design-v3="on" on the root element, next
+ * to data-design="v2" (the app reads design_v2 as on whenever design_v3 is on). Nothing here matches otherwise, so with
+ * the switch off the app looks exactly as before. Every token and override starts with :root[data-design-v3]; the
+ * .sp3-* classes belong to markup that only renders while design_v3 is on (designV3.tsx, MemberArea, Home, cards).
+ *
+ * Type: Inter only (self-hosted, @fontsource-variable/inter, OFL), on the 34 / 22 / 17 / 13 scale. The wordmark keeps
+ * the app's own lettering (Archivo 800), as the logo lock-up sets it.
+ *
+ * Palette, from the official logo (src/logo/splitpost-logo.svg), used quietly:
+ *   ivory   #faf7f1  the ground (light)            navy  #0c1631  the ground (dark)
+ *   navy    #101a36  ink text (light)              ivory #faf7f1  ink text (dark)
+ *   cobalt  #2447a6  links, Share, the ring (light); lifted cobalt #8da6ee where cobalt must read on navy
+ *   seafoam #a8d9cf  only as soft tints: the Clique count, new dots, selected chips
+ * Apricot appears only inside the unchanged logo badge. The two-tone split (cobalt over seafoam on the logo's 14 degree
+ * diagonal, no seam) is the + Create button alone (designV3.tsx). Contrast pairs: designV3.test.tsx.
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. Tokens, light. They override the design_v2 values (designV2.css), so every screen follows.
+ */
+:root[data-design-v3] {
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sp-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sp-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-paper: #faf7f1;
+  --color-card: #ffffff;
+  --color-ink-50: #faf7f1;
+  --color-ink-100: #f0ebe0;
+  --color-ink-200: #e5dfd2;
+  --color-ink-400: #545c77;
+  --color-ink-500: #4a526d;
+  --color-ink-600: #3e4766;
+  --color-ink-700: #27304f;
+  --color-ink-800: #1a2442;
+  --color-ink-900: #101a36;
+  --color-brand-900: #101a36;
+  --color-hairline: #e5dfd2;
+  --color-card-edge: #e5dfd2;
+  --color-muted: #545c77;
+  --color-sp-ink: #101a36;
+  --color-sp-muted: #545c77;
+  --color-sp-identity-ink: #101a36;
+  --color-sp-identity-muted: #545c77;
+  --color-sp-topic-chip: #f0ebe0;
+  --color-sp-secondary-tint: #dcefea;
+  --color-surface-page: #faf7f1;
+  --color-surface-inset: #f0ebe0;
+  --color-surface-tint: #dcefea;
+  --color-text-primary: #101a36;
+  --color-text-secondary: #545c77;
+  --color-border: #e5dfd2;
+  --color-chip-bg: #dcefea;
+  --color-toast-text: #101a36;
+  --color-surface-inverse: #101a36;
+  --color-inverse-edge: #101a36;
+  --color-surface-media: #101a36;
+  --color-on-accent-2: #101a36;
+  --color-on-original-badge: #101a36;
+  --color-on-floating-edge: #101a36;
+  /* The header: the ivory ground with navy ink (no cobalt band). */
+  --color-surface-header: #faf7f1;
+  --color-header-edge: #e5dfd2;
+  --color-on-header: #101a36;
+  --color-header-hover: rgb(16 26 54 / 0.06);
+  --color-header-muted: #545c77;
+  --color-header-focus: #2447a6;
+  --color-header-track: #e5dfd2;
+  --color-header-progress: #2447a6;
+
+  /* Shape: 28px cards, 20px tiles; one soft lift for floating things only. */
+  --radius-media: 28px;
+  --radius-card: 28px;
+  --shadow-nav: 0 12px 32px -12px rgb(16 26 54 / 0.35);
+
+  /* Own tokens (sp3-*). */
+  --sp3-bg: #faf7f1;
+  --sp3-surface: #ffffff;
+  --sp3-sunken: #f0ebe0;
+  --sp3-ink: #101a36;
+  --sp3-ink2: #3e4766;
+  --sp3-ink3: #545c77;
+  --sp3-line: #e5dfd2;
+  --sp3-link: #2447a6;
+  --sp3-ring: #2447a6;
+  --sp3-tint: #dcefea;
+  --sp3-on-tint: #101a36;
+  --sp3-count: #a8d9cf;
+  --sp3-on-count: #0c1631;
+  --sp3-dot: #2447a6;
+  --sp3-glass: rgb(255 253 249 / 0.84);
+  --sp3-glass-edge: rgb(16 26 54 / 0.08);
+  --sp3-split-top: #2447a6;
+  --sp3-split-bottom: #a8d9cf;
+  --sp3-create-shadow: 0 8px 20px -10px rgb(36 71 166 / 0.55);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Tokens, dark (with data-theme="dark", theme.ts): the navy ground, ivory ink, lifted cobalt where cobalt must read.
+ */
+:root[data-design-v3][data-theme='dark'] {
+  --color-paper: #0c1631;
+  --color-card: #13204a;
+  --color-ink-50: #13204a;
+  --color-ink-100: #1a2856;
+  --color-ink-200: #26346a;
+  --color-ink-400: #a9afc8;
+  --color-ink-500: #b7bcd2;
+  --color-ink-600: #cdd1e0;
+  --color-ink-700: #e1e3ec;
+  --color-ink-800: #eeeef2;
+  --color-ink-900: #faf7f1;
+  --color-hairline: #26346a;
+  --color-card-edge: #26346a;
+  --color-muted: #a9afc8;
+  --color-sp-ink: #faf7f1;
+  --color-sp-muted: #a9afc8;
+  --color-sp-identity-ink: #faf7f1;
+  --color-sp-identity-muted: #a9afc8;
+  --color-sp-topic-chip: #1a2856;
+  --color-sp-secondary-tint: #183a45;
+  --color-surface-page: #0c1631;
+  --color-surface-card: #13204a;
+  --color-surface-elevated: #1a2856;
+  --color-surface-inset: #13204a;
+  --color-surface-tint: #183a45;
+  --color-text-primary: #faf7f1;
+  --color-text-secondary: #a9afc8;
+  --color-border: #26346a;
+  --color-chip-bg: #183a45;
+  --color-toast-text: #faf7f1;
+  --color-surface-toast: #1a2856;
+  --color-surface-inverse: #1a2856;
+  --color-inverse-edge: #8da6ee;
+  --color-surface-media: #070e24;
+  --color-accent-edge: #8da6ee;
+  --color-nav-active-fg: #8da6ee;
+  --color-nav-active-bg: #1a2856;
+  --color-sp-link: #8da6ee;
+  --color-surface-header: #0c1631;
+  --color-header-edge: #26346a;
+  --color-on-header: #faf7f1;
+  --color-header-hover: rgb(250 247 241 / 0.08);
+  --color-header-muted: #a9afc8;
+  --color-header-focus: #8da6ee;
+  --color-header-track: #26346a;
+  --color-header-progress: #8da6ee;
+  --shadow-nav: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+
+  --sp3-bg: #0c1631;
+  --sp3-surface: #13204a;
+  --sp3-sunken: #1a2856;
+  --sp3-ink: #faf7f1;
+  --sp3-ink2: #cdd1e0;
+  --sp3-ink3: #a9afc8;
+  --sp3-line: #26346a;
+  --sp3-link: #8da6ee;
+  --sp3-ring: #8da6ee;
+  --sp3-tint: #183a45;
+  --sp3-on-tint: #a8d9cf;
+  --sp3-dot: #a8d9cf;
+  --sp3-glass: rgb(19 32 74 / 0.78);
+  --sp3-glass-edge: rgb(250 247 241 / 0.1);
+  --sp3-create-shadow: 0 0 0 1.5px rgb(250 247 241 / 0.28), 0 8px 20px -10px rgb(0 0 0 / 0.6);
+}
+
+:root[data-design-v3] body {
+  background: var(--sp3-bg);
+  color: var(--sp3-ink);
+}
+
+/* Inter has every weight: headings take the weight their component asks for again (design_v2 set its serif at 400). */
+:root[data-design-v3][data-design='v2'] main h1,
+:root[data-design-v3][data-design='v2'] .font-display,
+:root[data-design-v3][data-design='v2'] .font-sp-display {
+  font-weight: revert-layer;
+  font-synthesis-weight: auto;
+  letter-spacing: -0.015em;
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. The header: the official badge (unchanged) and the "splitpost" wordmark as the app sets it, quiet points, the bell.
+ */
+:root[data-design-v3][data-design='v2'] [data-testid='member-header'],
+:root[data-design-v3][data-design='v2'] [data-sig-band] [data-testid='member-header'] {
+  --color-on-header: var(--sp3-ink);
+}
+:root[data-design-v3] [data-testid='member-header'][data-design='v3'] {
+  background: color-mix(in srgb, var(--sp3-bg) 92%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(20px);
+  backdrop-filter: saturate(1.6) blur(20px);
+  border-bottom: 0.5px solid transparent;
+  transition: border-color 0.2s ease-out;
+}
+:root[data-design-v3] [data-testid='member-header'][data-design='v3'][data-compact='true'] {
+  border-bottom-color: var(--sp3-line);
+}
+:root[data-design-v3][data-design='v2'] [data-testid='member-brand'] span {
+  display: inline;
+  font-family: 'Archivo Variable', 'Archivo', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--sp3-ink);
+}
+:root[data-design-v3][data-design='v2'] [data-testid='member-brand'] img {
+  width: 30px;
+  height: 30px;
+  box-shadow: none;
+}
+:root[data-design-v3][data-design='v2'][data-theme='dark'] [data-testid='member-brand'] img {
+  box-shadow: 0 0 0 1.5px rgb(250 247 241 / 0.9);
+}
+/* The compact title that takes over as Today scrolls away (Home). */
+.sp3-compact-title {
+  font: 600 17px/22px var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--sp3-ink);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+[data-compact='true'] .sp3-compact-title {
+  opacity: 1;
+  transform: none;
+}
+
+/* Quiet Connection Points: a tiny split glyph, the number, "CP". No pill, no bar. */
+.sp3-cp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 14px;
+  font: 600 15px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--sp3-ink);
+}
+.sp3-cp small {
+  font: 500 12px/1 var(--font-sans);
+  color: var(--sp3-ink3);
+  margin-left: -2px;
+}
+.sp3-cp:hover {
+  background: var(--color-header-hover);
+}
+.sp3-cp:focus-visible,
+.sp3-focus:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. The floating glass tab bar: Home, Discover, + Create, My Split, Profile.
+ */
+.sp3-tabbar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px));
+  z-index: 40;
+  height: 68px;
+  border-radius: 34px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  background: var(--sp3-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 0 0 0.5px var(--sp3-glass-edge), var(--shadow-nav);
+}
+@media (min-width: 700px) {
+  .sp3-tabbar {
+    display: none;
+  }
+}
+.sp3-tab {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 20px;
+  font: 500 10px/12px var(--font-sans);
+  color: var(--sp3-ink3);
+  -webkit-tap-highlight-color: transparent;
+}
+.sp3-tab svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.7;
+}
+.sp3-tab.is-lit {
+  color: var(--sp3-ink);
+  font-weight: 600;
+}
+.sp3-tab.is-lit svg {
+  stroke-width: 2;
+}
+.sp3-tab:focus-visible,
+.sp3-create:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 1px;
+}
+.sp3-create {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+.sp3-create .sp3-split {
+  border-radius: 50%;
+  box-shadow: var(--sp3-create-shadow);
+}
+.sp3-create-plus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #101a36;
+  display: grid;
+  place-items: center;
+}
+.sp3-create-plus svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}
+.sp3-create:active .sp3-split {
+  transform: scale(0.96);
+}
+/* design_v2 makes the bar's third link a round cobalt icon (designV2.css): the split + replaces it here. */
+:root[data-design-v3] nav.sp3-tabbar > a:nth-child(3) svg {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+:root[data-design-v3] nav.sp3-tabbar > a:nth-child(3) svg.sp3-split {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  box-shadow: var(--sp3-create-shadow);
+}
+:root[data-design-v3] nav.sp3-tabbar > a:nth-child(3) .sp3-create-plus svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. Home: the date eyebrow and Today, the Clique capsule, the reactions rail, the cards and their top comments.
+ */
+.sp3-today {
+  padding: 4px 4px 16px 8px;
+}
+.sp3-eyebrow {
+  display: block;
+  font: 600 13px/18px var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sp3-ink3);
+}
+.sp3-title {
+  margin: 0;
+  font: 700 34px/41px var(--font-sans);
+  letter-spacing: -0.025em;
+  color: var(--sp3-ink);
+}
+
+.sp3-capsule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 12px 8px 10px;
+  border-radius: 30px;
+  background: var(--sp3-surface);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+  color: var(--sp3-ink3);
+  text-align: left;
+}
+.sp3-capsule:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+.sp3-stack {
+  display: inline-flex;
+  flex: none;
+}
+.sp3-stack > * + * {
+  margin-left: -9px;
+}
+.sp3-stack > * {
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--sp3-surface);
+}
+.sp3-capsule-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sp3-capsule-text b {
+  font: 600 15px/20px var(--font-sans);
+  color: var(--sp3-ink);
+}
+.sp3-capsule-text span {
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sp3-ink3);
+}
+.sp3-count {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: var(--sp3-count);
+  color: var(--sp3-on-count);
+  font: 700 13px/24px var(--font-sans);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sp3-chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--sp3-ink3);
+  transition: transform 0.2s ease-out;
+}
+[aria-expanded='true'] > .sp3-chevron {
+  transform: rotate(180deg);
+}
+.sp3-capsule-open {
+  margin-top: 8px;
+  border-radius: 28px;
+  background: var(--sp3-surface);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+  padding: 12px 0 2px;
+  overflow: hidden;
+}
+/* The existing Clique strip inside the open capsule: no page margins or line of its own. */
+.sp3-capsule-open > section[data-testid='clique-row'] {
+  margin: 0 !important;
+  border: 0 !important;
+  padding-top: 0 !important;
+}
+
+.sp3-rail {
+  margin-top: 20px;
+}
+.sp3-rail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px 12px 8px;
+}
+.sp3-rail-original {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--sp3-sunken);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+.sp3-rail-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sp3-rail-title h2 {
+  margin: 0;
+  font: 700 17px/22px var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--sp3-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp3-rail-title p {
+  margin: 0;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sp3-ink3);
+}
+.sp3-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  padding: 0 4px;
+  border-radius: 12px;
+  font: 600 15px/1 var(--font-sans);
+  color: var(--sp3-link);
+}
+.sp3-link:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+.sp3-rail-list {
+  display: flex;
+  gap: 10px;
+  margin: 0 -8px;
+  padding: 0 8px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 8px;
+  scrollbar-width: none;
+  list-style: none;
+}
+.sp3-rail-list::-webkit-scrollbar {
+  display: none;
+}
+.sp3-rail-list > li {
+  flex: none;
+  scroll-snap-align: start;
+}
+.sp3-tile {
+  width: 128px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+}
+.sp3-tile:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+.sp3-tile-media {
+  position: relative;
+  display: block;
+  height: 172px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--sp3-sunken);
+}
+.sp3-tile-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: rgb(10 12 24 / 0.38);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.sp3-tile-dur {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  font: 600 12px/16px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  background: rgb(10 12 24 / 0.62);
+}
+.sp3-tile-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  min-height: 20px;
+  font: 500 14px/20px var(--font-sans);
+  color: var(--sp3-ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The media card: full width, 28px radius, the name and caption over a soft scrim, the actions on the card. */
+.sp3-card {
+  position: relative;
+}
+.sp3-media {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--sp3-sunken);
+}
+.sp3-media [data-testid='post-photo'],
+.sp3-media [data-testid='video-frame'] {
+  border-radius: 0;
+}
+.sp3-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 72px 8px 12px 20px;
+  color: #ffffff;
+  background: linear-gradient(rgb(10 10 14 / 0), rgb(10 10 14 / 0.55) 40%, rgb(10 10 14 / 0.82));
+  pointer-events: none;
+}
+.sp3-scrim > * {
+  pointer-events: auto;
+}
+.sp3-scrim-text {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+.sp3-byline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 13px/18px var(--font-sans);
+}
+.sp3-byline a {
+  color: #ffffff;
+}
+.sp3-byline b,
+.sp3-byline b a {
+  font-weight: 600;
+  font-size: 15px;
+}
+.sp3-byline-meta {
+  opacity: 0.88;
+  white-space: nowrap;
+}
+.sp3-caption {
+  margin: 8px 0 0;
+  font: 600 17px/23px var(--font-sans);
+  letter-spacing: -0.01em;
+  color: #ffffff;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.sp3-acts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.sp3-acts button,
+.sp3-acts a {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  border-radius: 9999px;
+}
+.sp3-acts [data-testid] span.tabular-nums {
+  font: 600 11px/1 var(--font-sans);
+  color: #ffffff;
+}
+.sp3-acts button:focus-visible,
+.sp3-acts a:focus-visible,
+.sp3-byline a:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+.sp3-below {
+  padding: 10px 4px 0;
+}
+.sp3-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 -6px;
+}
+.sp3-row > .-mr-2 {
+  margin-right: 0;
+}
+
+/* Top comments: one quiet line each and "View all". */
+.sp3-comments {
+  margin-top: 4px;
+  display: grid;
+  gap: 0;
+}
+.sp3-comment {
+  font: 400 15px/21px var(--font-sans);
+  color: var(--sp3-ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp3-comment a {
+  font-weight: 600;
+  color: var(--sp3-ink);
+}
+.sp3-comments-all {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  font: 500 13px/1 var(--font-sans);
+  color: var(--sp3-ink3);
+  border-radius: 8px;
+}
+.sp3-comments-all:hover {
+  color: var(--sp3-ink);
+}
+.sp3-comments-all:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+
+/* The quiet 50/50 label on a reaction: the tiny split glyph and the words, on the media. */
+.sp3-q50 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font: 600 12px/1 var(--font-sans);
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  background: rgb(10 12 24 / 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* Home's feed under design_v3: cards are spaced, not divided. */
+:root[data-design-v3] [data-testid='home-feed'][data-design='v3'] [data-testid='post-flat'] {
+  border-top: 0;
+  border-bottom: 0;
+}
+:root[data-design-v3] [data-testid='home-feed'][data-design='v3'] > * + * {
+  margin-top: 0;
+}
+/* The reaction's floating window (the original, small) as an inset: rounded, a fine white edge, a soft lift. */
+:root[data-design-v3] [data-testid='reaction-frame'] {
+  border-radius: 28px;
+}
+:root[data-design-v3] [data-testid='reaction-frame'] [data-position='small'] {
+  border-radius: 18px;
+  border-width: 2px;
+  border-color: #ffffff;
+  box-shadow: 0 14px 28px -10px rgb(0 0 0 / 0.5);
+}
+
+/* The 50/50 label on a reaction (live_points only): quiet text with the tiny split glyph, no pill. */
+:root[data-design-v3] [data-testid='reaction-split-badge'] > span {
+  background: transparent;
+  box-shadow: none;
+  padding-left: 0;
+  color: var(--sp3-ink2);
+}
+:root[data-design-v3] [data-testid='reaction-split-badge'] > span > span:first-child {
+  width: 8px;
+  height: 8px;
+  background: linear-gradient(166deg, #2447a6 50%, #a8d9cf 50%);
+}
+
+/* The page under the floating tab bar: no sheet, the ivory ground runs under the header. */
+:root[data-design-v3] [data-testid='member-shell'] {
+  background: var(--sp3-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp3-compact-title,
+  .sp3-chevron,
+  :root[data-design-v3] [data-testid='member-header'][data-design='v3'] {
+    transition: none;
+  }
+  .sp3-create:active .sp3-split {
+    transform: none;
+  }
+  .sp3-rail-list {
+    scroll-behavior: auto;
+  }
+}
