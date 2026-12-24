@@ -1172,8 +1172,8 @@
 }
 
 /* ---------------------------------------------------------------------------
- * PR B. Profile: the centred identity on the ground; "Followed by"; Help & support (your own); the Support card
- * (someone else's: words only); Posts and Reactions as a segmented control over the grid.
+ * PR B. Profile: the centred identity on the ground; "Followed by"; Help & support (your own); Posts and Reactions as
+ * a segmented control over the grid (the Support button: the Header and Profile section below).
  */
 .sp3-followed-by {
   margin: -4px 0 0;
@@ -1223,30 +1223,6 @@
 .sp3-help-item:focus-visible {
   outline: 2px solid var(--sp3-ring);
   outline-offset: -2px;
-}
-.sp3-support {
-  padding: 16px;
-  border-radius: 24px;
-  background: var(--sp3-card);
-  box-shadow: inset 0 0 0 1px var(--sp3-line);
-}
-.sp3-support-title {
-  margin: 0;
-  font: 700 17px/22px var(--font-sans);
-  color: var(--sp3-ink);
-}
-:root[data-design-v3][data-design='v2'] main h2.sp3-support-title {
-  font-weight: 700;
-}
-.sp3-support-text {
-  margin: 6px 0 0;
-  font: 400 15px/21px var(--font-sans);
-  color: var(--sp3-ink2);
-}
-.sp3-support-note {
-  margin: 10px 0 0;
-  font: 500 13px/18px var(--font-sans);
-  color: var(--sp3-ink3);
 }
 :root[data-design-v3] [data-testid='profile-header'] [data-testid='profile-identity'] h1 {
   font: 700 26px/32px var(--font-sans);
@@ -1559,4 +1535,56 @@
 :root[data-design-v3] .sp3-split-page .text-brand-600,
 :root[data-design-v3] .sp3-split-page .text-sp-link {
   color: var(--sp3-link);
+}
+
+/* ---------------------------------------------------------------------------
+ * Header and Profile (founder, Dec 24). The header on phones: Connection Points, Insights, Settings and the bell, each
+ * a 44px quiet icon, within 320px (below 375px the badge stands alone and below 360px the points show the number only;
+ * the compact "Today" still takes the wordmark's place). Profile: the Support button beside Follow and Clique in the new look, and
+ * three full-width tab labels (Posts, Reactions, Saved) with no icons and no truncation.
+ */
+:root[data-design-v3] .sp3-header [data-testid='header-end'] {
+  gap: 0;
+}
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] {
+  gap: 0;
+}
+@media (max-width: 399.98px) {
+  :root[data-design-v3] .sp3-header .sp3-cp {
+    padding: 0 4px;
+  }
+}
+/* Below 375px the badge stands alone (the wordmark cannot fit beside the points and three icons there); below 360px
+   the points show the number only (the name still says "CP"), so the compact "Today" keeps its full width. */
+@media (max-width: 374.98px) {
+  :root[data-design-v3] .sp3-header [data-testid='member-brand'] .sp3-wordmark {
+    display: none;
+  }
+}
+@media (max-width: 359.98px) {
+  :root[data-design-v3] .sp3-header .sp3-cp small {
+    display: none;
+  }
+}
+:root[data-design-v3] .sp3-support-btn {
+  border: 0;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] .sp3-support-btn:hover {
+  background: var(--color-header-hover);
+}
+:root[data-design-v3] .sp3-support-btn:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > svg {
+  display: none;
+}
+:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > span {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
 }

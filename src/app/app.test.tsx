@@ -16566,6 +16566,33 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(within(card).getByTestId('share-action')).toBeTruthy()
   })
 
+  it('on: Insights, Settings and the bell beside the points at the top, on phones too (44px, named, same destinations)', async () => {
+    const { f } = setup(true)
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, activityCentre: true, activityCentreAvailable: true })
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await settle()
+    const header = screen.getByTestId('member-header')
+    const end = within(header).getByTestId('header-end')
+    await within(end).findByTestId('header-points')
+    await within(end).findByTestId('header-activity')
+    // Founder, Dec 24: the points, Insights, Settings, then the bell.
+    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-points', 'header-insights', 'header-settings', 'header-activity'])
+    const insights = within(end).getByRole('link', { name: 'Insights' })
+    const settings = within(end).getByRole('link', { name: 'Settings' })
+    expect(insights).toBe(within(end).getByTestId('header-insights'))
+    expect(settings).toBe(within(end).getByTestId('header-settings'))
+    expect(insights.getAttribute('href')).toBe('/app/insights')
+    expect(settings.getAttribute('href')).toBe('/app/settings')
+    expect(within(end).getByTestId('header-activity').getAttribute('href')).toMatch(/^\/app\/activity/)
+    // Never hidden on phones any more; each a 44px target.
+    for (const el of [insights, settings, within(end).getByTestId('header-activity')]) {
+      expect(el.className).not.toMatch(/max-tab:hidden|(^|\s)hidden(\s|$)/)
+      expect(el.className.split(/\s+/)).toContain('size-11')
+    }
+  })
+
   it('on: scrolled, the header is the solid compact header with one title (the badge and Today); the wordmark is back at the top', async () => {
     const callbacks: IntersectionObserverCallback[] = []
     class IO {

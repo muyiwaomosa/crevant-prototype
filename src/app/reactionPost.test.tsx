@@ -1020,7 +1020,12 @@ describe('B3 audit: @ suggestions in the reaction text boxes', () => {
 describe('PR B (design_v3): the written reaction, quiet', () => {
   it('the reaction-led header, the words, then the original as a quiet quoted card: no tints, no REACTION badge, no divider', async () => {
     show(cardApi({ reactionIdentity: true, designV2: true, designV3: true }), <PostItem post={post(T)} />)
-    await waitFor(() => expect(screen.getByTestId('reaction-split-card').dataset.design).toBe('v3'))
+    // The card and its header each settle on the switches as they load: wait for both (a loaded CI runner can render
+    // the card's v3 frame a tick before the header's style).
+    await waitFor(() => {
+      expect(screen.getByTestId('reaction-split-card').dataset.design).toBe('v3')
+      expect(within(screen.getByTestId('reaction-split-card')).getByTestId('reaction-attribution-header').dataset.style).toBe('v3')
+    })
     const card = screen.getByTestId('reaction-split-card')
     expect(within(card).getByTestId('reaction-attribution-header').dataset.style).toBe('v3')
     for (const id of ['reaction-split-reaction', 'reaction-split-divider', 'reaction-badge', 'original-badge']) expect(within(card).queryByTestId(id), id).toBeNull()
