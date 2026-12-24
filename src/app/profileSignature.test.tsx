@@ -9,6 +9,7 @@ import MemberRoutes from './MemberRoutes'
 import { clearLoadCache } from './loadCache'
 import { forgetKeptGrids, mosaicLayout } from './profileGrid'
 import { SUPPORT_PREVIEW_NOTE, supportPrototypeGate } from './supportPrototype'
+import { followedByLine } from './profileSignature'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppApi, Features, Member, Post } from './api'
@@ -531,5 +532,103 @@ describe('mosaicLayout', () => {
     expect(mosaicLayout(13)[6]).toBe('featured-right')
     expect(mosaicLayout(13)[12]).toBe('small')
     expect(mosaicLayout(15)[12]).toBe('featured-left')
+  })
+})
+
+describe('Profile, premium redesign PR B (design_v3)', () => {
+  const V3 = { ...V2, designV3: true, followLists: true, followListsPublic: true }
+  const MONEY = /\$|€|£|\bpay|paid|price|donat|subscri|membership|monthly|a month|coming later|card number|billing|checkout|\d{1,2}\s?(?:January|February|March|April|May|June|July|August|September|October|November|December)/i
+  const followers = async () => [
+    { id: 'f1', username: 'lena', displayName: 'Lena Fischer', followedAt: ago(5), followedByMe: true },
+    { id: 'f2', username: 'sam', displayName: 'Sam Okoro', followedAt: ago(6), followedByMe: false },
+    { id: 'f3', username: 'noor', displayName: 'Noor Haddad', followedAt: ago(7), followedByMe: true },
+  ]
+  const countIn = (el: HTMLElement, text: string) => (el.textContent ?? '').split(text).length - 1
+
+  it('visitor: the name once and @username once, Followed by, Follow and Add to Clique, the Support card with no button and no money', async () => {
+    const { api, log } = makeApi(V3, { followList: followers })
+    renderAt('/app/u/grace', api)
+    const header = await screen.findByTestId('profile-header')
+    await waitFor(() => expect(screen.getByTestId('profile-header').dataset.designV3).toBe('on'))
+    // Never the username twice, never the name twice, anywhere on the page's header.
+    expect(countIn(header, '@grace')).toBe(1)
+    expect(within(header).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Grace Mensah'])
+    expect(await within(header).findByTestId('profile-followed-by')).toBeTruthy()
+    expect(screen.getByTestId('profile-followed-by').textContent).toBe('Followed by Lena Fischer and Noor Haddad')
+    expect(screen.getByTestId('profile-follow').textContent).toMatch(/^Follow/)
+    expect(screen.getByTestId('profile-clique').textContent).toContain('Clique')
+    // Support is the quiet card now: words only.
+    expect(screen.queryByTestId('support-creator-button')).toBeNull()
+    const card = screen.getByTestId('v3-support-card')
+    expect(within(card).getByRole('heading', { level: 2, name: 'Support Grace Mensah' })).toBeTruthy()
+    expect(card.textContent).toContain('A way to show your support for creators you love is coming soon.')
+    expect(within(card).getByTestId('v3-support-note').textContent).toBe('Prototype: Support is not available yet.')
+    expect(card.querySelectorAll('button, a, input, select, textarea, [role="button"], [tabindex]')).toHaveLength(0)
+    expect(card.textContent).not.toMatch(MONEY)
+    // Nothing about support is read or written.
+    expect(log.filter((k) => /support/i.test(k))).toEqual([])
+    // Posts and Reactions, as the segmented control.
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions']))
+  })
+
+  it('owner: Edit profile, Share, Insights and one Help & support row opening Help centre, Contact support and Report a problem', async () => {
+    const { api } = makeApi(V3)
+    renderAt('/app/profile', api)
+    const toggle = await screen.findByTestId('v3-help-toggle')
+    const header = screen.getByTestId('profile-header')
+    expect(countIn(header, '@ada')).toBe(1)
+    expect(screen.getByTestId('profile-edit')).toBeTruthy()
+    expect(screen.queryByTestId('v3-support-card')).toBeNull()
+    expect(screen.queryByTestId('profile-followed-by')).toBeNull()
+    expect(toggle.textContent).toBe('Help & support')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect((screen.getByTestId('v3-help-list') as HTMLElement).hidden).toBe(true)
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const list = screen.getByTestId('v3-help-list')
+    expect(list.hidden).toBe(false)
+    expect(toggle.getAttribute('aria-controls')).toBe(list.id)
+    expect(await within(list).findByRole('link', { name: 'Contact support' })).toBeTruthy()
+    expect(within(list).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Help centre', '/app/help'],
+      ['Contact support', '/app/feedback'],
+      ['Report a problem', '/app/feedback'],
+    ])
+  })
+
+  it('owner without feedback: Help & support holds the Help centre only (never a page that is not there)', async () => {
+    const { api } = makeApi(V3, { feedbackAccess: async () => ({ available: false, founder: false }) })
+    renderAt('/app/profile', api)
+    fireEvent.click(await screen.findByTestId('v3-help-toggle'))
+    expect(within(screen.getByTestId('v3-help-list')).getAllByRole('link').map((a) => a.textContent)).toEqual(['Help centre'])
+  })
+
+  it('no Followed by while the lists are closed, or when no one the member follows follows them', async () => {
+    const closed = makeApi({ ...V2, designV3: true }, { followList: followers })
+    renderAt('/app/u/grace', closed.api)
+    await screen.findByTestId('v3-support-card')
+    expect(screen.queryByTestId('profile-followed-by')).toBeNull()
+    expect(closed.log).not.toContain('followList')
+    cleanup()
+    clearLoadCache()
+    const none = makeApi(V3, { followList: async () => [{ id: 'f2', username: 'sam', displayName: 'Sam Okoro', followedAt: ago(6), followedByMe: false }] })
+    renderAt('/app/u/grace', none.api)
+    await screen.findByTestId('v3-support-card')
+    await waitFor(() => expect(none.log).toContain('followList'))
+    expect(screen.queryByTestId('profile-followed-by')).toBeNull()
+  })
+
+  it('design_v3 off: Support is the nonfinancial sheet button as before; no Help & support row, no card, no Followed by', async () => {
+    const { api } = makeApi({ ...V2, followLists: true, followListsPublic: true }, { followList: followers })
+    renderAt('/app/u/grace', api)
+    expect(await screen.findByTestId('support-creator-button')).toBeTruthy()
+    expect(screen.getByTestId('profile-header').dataset.designV3).toBeUndefined()
+    for (const id of ['v3-support-card', 'profile-followed-by', 'v3-help-toggle']) expect(screen.queryByTestId(id), id).toBeNull()
+  })
+
+  it('followedByLine names two at most', () => {
+    expect(followedByLine(['Ava'])).toBe('Followed by Ava')
+    expect(followedByLine(['Ava', 'Leo'])).toBe('Followed by Ava and Leo')
+    expect(followedByLine(['Ava', 'Leo', 'Mia'])).toBe('Followed by Ava, Leo and others you follow')
   })
 })

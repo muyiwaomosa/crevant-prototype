@@ -464,6 +464,126 @@ describe('Signature Discover (design_v2 with ux13_discover)', () => {
   })
 })
 
+describe('Discover, premium redesign PR B (design_v3)', () => {
+  const V3 = { ...SIG, designV3: true, ux13MyInterests: true }
+  const creator = (who: typeof GRACE, isNewCreator: boolean, label: string) => ({
+    ...who,
+    statement: null,
+    statementSource: null,
+    postingTopics: [{ id: `t.${who.username}`, label, legacySlug: null }],
+    reason: 'new_to_explore' as const,
+    followedByMe: false,
+    inMyClique: false,
+    isNewCreator,
+  })
+  const NEWBIE = { id: '00000000-0000-4000-8000-000000000023', username: 'ama', displayName: 'Ama Boateng' }
+  const blendApi = (over: Partial<AppApi> = {}, topics: Partial<Ux13TopicsApi> = {}) =>
+    makeApi(V3, {
+      discoverFeed: async () => [{ ...photo('pick1'), author: KOFI, tier: 1 as const }],
+      ux13Topics: {
+        ...topicsApi([]),
+        topicCatalog: async () => ({
+          available: true,
+          interests: [
+            { id: 'int.food', label: 'Food & cooking', sensitivity: 'standard', synonyms: [], description: 'Recipes and markets.', legacySlug: 'food', topics: [{ id: 'int.food.bread', label: 'Baking', sensitivity: 'standard', synonyms: [] }] },
+            { id: 'int.music', label: 'Music', sensitivity: 'standard', synonyms: [], description: 'Choirs and recordings.', legacySlug: null, topics: [] },
+          ],
+        }),
+        myInterests: async () => ({ available: true, nodes: [{ id: 'int.food.bread', consented: true }], suggestionsOn: true }),
+        discoverCreators: async () => [creator(GRACE, false, 'Choir'), creator(NEWBIE, true, 'Running')],
+        ...topics,
+      },
+      ...over,
+    })
+
+  it('blends For you: the large title and search, the interests as pills, Picked for you with Follow, Creators to follow through their posts, new creators, an interest', async () => {
+    const { api } = blendApi()
+    renderAt('/app/discover', api)
+    const page = await screen.findByTestId('discover13')
+    expect(page.dataset.design).toBe('v3')
+    expect(within(screen.getByTestId('discover-band')).getByRole('heading', { level: 1, name: 'Discover' })).toBeTruthy()
+    expect(screen.getByTestId('discover-band').hasAttribute('data-sig-band')).toBe(false)
+    const field = within(page).getByRole('searchbox', { name: 'Search Splitpost' })
+    expect(field.getAttribute('placeholder')).toBe('Interests, creators, posts')
+    // The interests: For you first (the page itself), then the member's picks, named from the catalog.
+    const pills = await screen.findByTestId('discover-pills')
+    await waitFor(() => expect(within(pills).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['For you', 'Baking']))
+    expect(screen.getByTestId('discover-pill-for-you').getAttribute('aria-current')).toBe('page')
+    expect(within(pills).getByRole('link', { name: 'Baking' }).getAttribute('href')).toBe('/app/topics/int.food/int.food.bread')
+    // Picked for you: For you's first post with a picture, by someone not followed, with Follow.
+    const picked = await screen.findByTestId('discover-picked')
+    expect(within(picked).getByRole('heading', { level: 2, name: 'Picked for you' })).toBeTruthy()
+    expect(within(picked).getByTestId('mosaic-tile').dataset.postId).toBe('pick1')
+    expect(within(picked).getByRole('button', { name: 'Follow Kofi Asante' })).toBeTruthy()
+    // Creators to follow: the established ones, each through their own posts (from the same reads), See all to the tab.
+    const rail = await screen.findByTestId('discover-creators-rail')
+    expect(within(rail).getAllByTestId('discover-creator')).toHaveLength(1)
+    expect(within(rail).getByText('Grace Mensah')).toBeTruthy()
+    expect(within(rail).getAllByTestId('mosaic-tile').length).toBeGreaterThan(0)
+    expect(within(rail).getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/app/discover?tab=creators')
+    // New creators to watch: the list's own new-creator flag.
+    const fresh = screen.getByTestId('discover-new-creators')
+    expect(within(fresh).getByText('Ama Boateng')).toBeTruthy()
+    expect(within(fresh).getByTestId('new-creator')).toBeTruthy()
+    // An interest the member has not chosen.
+    const interest = screen.getByTestId('discover-interest')
+    expect(within(interest).getByRole('link', { name: 'Music' }).getAttribute('href')).toBe('/app/topics/int.music')
+    // The tabs and the Trending grid are still there, below.
+    expect(screen.getByTestId('discover-tabs')).toBeTruthy()
+    expect(screen.getByTestId('discover-trending-title').textContent).toBe('Trending')
+    expect(await screen.findByTestId('discover-grid')).toBeTruthy()
+    // No video is ever loaded by Discover.
+    expect(page.querySelectorAll('video')).toHaveLength(0)
+  })
+
+  it('Follow on Picked for you is the existing follow, from Discover', async () => {
+    const follows: string[] = []
+    const { api } = blendApi({ follow: async (id: string, source?: string) => void follows.push(`${id}:${source}`) })
+    renderAt('/app/discover', api)
+    const picked = await screen.findByTestId('discover-picked')
+    fireEvent.click(within(picked).getByRole('button', { name: 'Follow Kofi Asante' }))
+    await waitFor(() => expect(follows).toEqual([`${KOFI.id}:discover`]))
+    expect(await within(picked).findByRole('button', { name: /^Following Kofi Asante/ })).toBeTruthy()
+  })
+
+  it('degrades quietly: with nothing to show, only For you and the calm empty grid; someone followed is never Picked', async () => {
+    const { api } = blendApi(
+      { discoverFeed: async () => [] },
+      { topicCatalog: async () => ({ available: true, interests: [] }), myInterests: async () => ({ available: true, nodes: [], suggestionsOn: true }), discoverCreators: async () => [], popularPosts: async () => [] },
+    )
+    renderAt('/app/discover', api)
+    expect((await screen.findByTestId('discover-empty')).textContent).toMatch(/Nothing popular yet this week/)
+    expect(screen.getByTestId('discover-pill-for-you')).toBeTruthy()
+    for (const id of ['discover-picked', 'discover-creators-rail', 'discover-new-creators', 'discover-interest']) expect(screen.queryByTestId(id), id).toBeNull()
+    cleanup()
+    clearLoadCache()
+    clearSessionCaches()
+    const followed = blendApi({ relationships: async () => [{ ...KOFI, followedAt: ago(9), inMyClique: false, cliqueAddedAt: null, activeSupporter: false, muted: false, supportChoice: null, latestPostAt: null }] as never })
+    renderAt('/app/discover', followed.api)
+    await screen.findByTestId('discover-creators-rail')
+    expect(screen.queryByTestId('discover-picked')).toBeNull()
+  })
+
+  it('a failed read leaves its part out, never the page', async () => {
+    const { api } = blendApi({ discoverFeed: async () => Promise.reject(new Error('down')) }, { discoverCreators: async () => Promise.reject(new Error('down')) })
+    renderAt('/app/discover', api)
+    expect(await screen.findByTestId('discover-grid')).toBeTruthy()
+    expect(screen.queryByTestId('discover-picked')).toBeNull()
+    expect(screen.queryByTestId('discover-creators-rail')).toBeNull()
+  })
+
+  it('design_v3 off: no blend, the band and its search as before', async () => {
+    const { api } = makeApi({ ...SIG, ux13MyInterests: true })
+    renderAt('/app/discover', api)
+    const page = await screen.findByTestId('discover13')
+    expect(page.dataset.design).toBe('signature')
+    expect(screen.getByTestId('discover-band').hasAttribute('data-sig-band')).toBe(true)
+    expect(within(page).getByRole('searchbox', { name: 'Search Splitpost' }).getAttribute('placeholder')).toBe('Search Splitpost')
+    expect(await screen.findByTestId('discover-grid')).toBeTruthy()
+    for (const id of ['discover-blend', 'discover-pills', 'discover-picked', 'discover-trending-title']) expect(screen.queryByTestId(id), id).toBeNull()
+  })
+})
+
 describe('Saved as the grid (design_v2)', () => {
   const SAVED = Array.from({ length: 20 }, (_, i) => ({ ...(i % 3 === 0 ? photo(`s${i}`, 100 + i) : post(`s${i}`, `Saved ${i}`, 100 + i)), activityAt: ago(i + 1) }))
 

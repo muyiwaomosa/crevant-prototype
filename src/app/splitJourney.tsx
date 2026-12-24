@@ -17,8 +17,9 @@ import { splitExample, type SplitExampleKey } from './splitJourneyFixtures'
 import { fmtMultiplier, fmtPoints, useRevisedEngine } from './revisedEngine'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { ActivityHistory, HeroSkeleton, LoyaltyActivity, type PointsHistory } from './splitNarrative'
-import { SplitSnapshot } from './splitSnapshot'
-import { useDesignV2On } from './designV2'
+import { SplitSnapshot, dayEntryFromActivity, dayEntryFromHistory } from './splitSnapshot'
+import { SplitRingV3 } from './designV3Split'
+import { useDesignV2On, useDesignV3On } from './designV2'
 import {
   LIVE_PROGRESSION,
   LIVE_REFERRAL_POINTS,
@@ -137,6 +138,9 @@ export function SplitJourneyPage({
   // SP-PRODUCT-007G (Porcelain): with design_v2 the snapshot leads the page in place of the ring hero. The header shows
   // the balance there, so the snapshot does not repeat it.
   const porcelain = useDesignV2On()
+  // Premium redesign, PR B (design_v3): the ring and this week lead, over the same snapshot.
+  const v3 = useDesignV3On()
+  const v3Entries = loyalty?.activity ? loyalty.activity.map(dayEntryFromActivity) : history.rows?.map(dayEntryFromHistory)
   const target = hash.replace('#', '')
   useEffect(() => {
     if (!ready || !target) return
@@ -155,6 +159,7 @@ export function SplitJourneyPage({
         <HeroSkeleton />
       ) : (
         <div className="grid gap-3" data-testid="split-journey" data-live-points={livePoints ? 'on' : 'off'} data-revised={inForce ? 'in-force' : 'off'}>
+          {v3 && <SplitRingV3 balance={balance} goal={goal} entries={v3Entries} paused={paused} />}
           {porcelain ? (
             <SplitSnapshot
               goal={goal}

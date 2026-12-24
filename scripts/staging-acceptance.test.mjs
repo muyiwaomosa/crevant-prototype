@@ -265,6 +265,17 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
   assert.match(h, /bar\.names\.join\('\|'\) !== 'Home\|Discover\|Create\|My Split\|Profile'/)
   assert.match(h, /railsOk: rails\.every\(/)
+  // Premium redesign PR B (design_v3), inside V3: the Clique card (open, circles, folds), one ground on every screen,
+  // Discover blended, your own profile (the username once, Help & support), another's (the Support card, words only)
+  // and My Split (the ring, no tick); the old capsule is a failure.
+  assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
+  assert.match(h, /if \(await page\.getByTestId\('clique-capsule'\)\.count\(\)\) problems\.push\('the old Clique capsule still shows'\)/)
+  for (const where of ['Home', 'Discover', 'Profile', 'Another profile', 'My Split']) assert.match(h, new RegExp(`await ground\\('${where}'\\)`), `the ground is read on ${where}`)
+  assert.match(h, /const want = g\.dark \? 'rgb\(12, 22, 49\)' : 'rgb\(255, 255, 255\)'/)
+  assert.match(h, /d\.placeholder !== 'Interests, creators, posts'/)
+  assert.match(h, /problems\.push\('your own profile has no Help & support row/)
+  assert.match(h, /problems\.push\('someone else’s profile has no quiet Support card/)
+  assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)

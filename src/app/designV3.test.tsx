@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Premium redesign, PR A (design_v3): tokens and contrast, the split, the tab bar, Today, the Clique capsule, the
+// Premium redesign, PR A (design_v3): tokens and contrast, the split, the tab bar, Today, the Clique card (PR B), the
 // reactions rail and its grouping. The whole app with the switch off and on is in app.test.tsx.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,8 +11,12 @@ import axe from 'axe-core'
 import type { AppApi, Post, PostMeta, PostReactionInfo, ReactionOriginal } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { AuthProvider } from '../auth/AuthProvider'
-import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE, useDesignV2 } from './designV2'
-import { CliqueCapsule, ReactionsRail, SplitShape, TabBar, TodayTitle, clockOf, groupReactions, railSubtitle, railTitle, todayEyebrow, useCompactTitle, type CapsuleMember } from './designV3'
+import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE, V3_GROUND, useDesignV2 } from './designV2'
+import { SplitRingV3, ringPct, weekSummary } from './designV3Split'
+import type { DayEntry } from './splitJourneyModel'
+import { ReactionsRail, SplitShape, TabBar, TodayTitle, clockOf, groupReactions, railSubtitle, railTitle, todayEyebrow, useCompactTitle } from './designV3'
+import { CliqueCard, cliqueMemberLabel, cliqueSummary } from './designV3Clique'
+import type { StripMember } from './ux13Layout'
 import { PostItem } from './components'
 import { PostMetaProvider } from './content'
 import { ToastProvider } from '../components/ui'
@@ -37,6 +41,9 @@ function block(selector: string): string {
 const LIGHT = block(':root[data-design-v3]')
 const DARK = block(":root[data-design-v3][data-theme='dark']")
 function token(b: string, name: string): string {
+  // A token is a hex, or another token of the same block (PR B: the ground and the card are single tokens).
+  const ref = new RegExp(`${name}:\\s*var\\((--[a-z0-9-]+)\\)\\s*;`, 'i').exec(b)
+  if (ref) return token(b, ref[1])
   const m = new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(b)
   if (!m) throw new Error(`missing token ${name}`)
   return m[1].toLowerCase()
@@ -60,8 +67,13 @@ describe('design_v3 tokens', () => {
     expect(v2css).not.toMatch(/design-v3|sp3-/)
   })
 
-  it('use the logo palette: ivory and navy ink, cobalt, seafoam only as tints; Inter only; no apricot', () => {
-    expect(token(LIGHT, '--sp3-bg')).toBe('#faf7f1')
+  it('use the logo palette: a pure white ground and navy ink, cobalt, seafoam only as tints; Inter only; no apricot', () => {
+    // Founder decision (PR B): pure white, cards a step off it; one ground token behind every screen.
+    expect(token(LIGHT, '--sp3-ground')).toBe('#ffffff')
+    expect(token(LIGHT, '--sp3-bg')).toBe('#ffffff')
+    expect(token(LIGHT, '--sp3-card')).toBe('#f6f6f4')
+    expect(token(LIGHT, '--sp3-surface')).toBe('#f6f6f4')
+    expect(token(LIGHT, '--sp3-line')).toBe('#ecece9')
     expect(token(LIGHT, '--sp3-ink')).toBe('#101a36')
     expect(token(LIGHT, '--sp3-link')).toBe('#2447a6')
     expect(token(LIGHT, '--sp3-split-top')).toBe('#2447a6')
@@ -241,50 +253,63 @@ function wrap(node: React.ReactNode, api: Partial<AppApi> = {}) {
   )
 }
 
-describe('the Clique capsule', () => {
-  const members: CapsuleMember[] = [
-    { ...person(1, 'Ava Stone'), unseenCount: 2 },
-    { ...person(2, 'Leo Park'), unseenCount: 0 },
-    { ...person(3, 'Mia Chen'), unseenCount: 1 },
-    { ...person(4, 'Noah Reed'), unseenCount: 1 },
-    { ...person(5, 'Zoe Hart'), unseenCount: 0 },
-  ]
-  it('folds the Clique into one button saying what is new, and opens the existing strip', () => {
-    wrap(<CliqueCapsule members={members} strip={<section data-testid="clique-row">strip</section>} />)
-    const b = screen.getByRole('button', {
-      name: 'Your Clique, 5 creators, 4 new posts',
-    })
-    expect(b.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.getByTestId('clique-capsule-count').textContent).toBe('4')
-    expect(screen.getByText('4 new posts')).toBeTruthy()
-    // Four faces at most, those with something new first.
-    expect(screen.getByTestId('clique-capsule-faces').children).toHaveLength(4)
-    expect(screen.queryByTestId('clique-row')).toBeNull()
-    fireEvent.click(b)
+describe('the Clique card (PR B, the founder concept)', () => {
+  const sm = (n: number, name: string, unseenCount: number) => ({ ...person(n, name), avatarUrl: null, latestPostAt: null, unseenCount }) as unknown as StripMember
+  const members: StripMember[] = [sm(1, 'Ava Stone', 2), sm(2, 'Leo Park', 0), sm(3, 'Mia Chen', 1), sm(4, 'Noah Reed', 1), sm(5, 'Zoe Hart', 0)]
+  const none = new Set<string>()
+  it('is one card, open by default: a header saying what is new, a row of circles with first names, Manage Clique last', () => {
+    wrap(<CliqueCard members={members} samples={none} />)
+    const card = screen.getByTestId('clique-card')
+    expect(card.tagName).toBe('SECTION')
+    expect(card.getAttribute('aria-label')).toBe('Your Clique')
+    const b = screen.getByRole('button', { name: 'Your Clique, 5 creators, 4 new posts' })
     expect(b.getAttribute('aria-expanded')).toBe('true')
-    expect(b.getAttribute('aria-controls')).toBe('sp3-clique-open')
-    expect(within(screen.getByTestId('clique-capsule-open')).getByTestId('clique-row')).toBeTruthy()
+    expect(screen.getByTestId('clique-card-summary').textContent).toBe('4 new posts')
+    // Never "today": the server's unseen counts are not limited to today.
+    expect(card.textContent).not.toMatch(/today/i)
+    const tiles = screen.getAllByTestId('clique-portrait')
+    expect(tiles.map((t) => t.querySelector('.sp3-clique-name')?.textContent)).toEqual(['Ava', 'Leo', 'Mia', 'Noah', 'Zoe'])
+    expect(tiles[0].getAttribute('href')).toBe('/app/catch-up/user1')
+    // Each name is said in full, with what is new.
+    expect(within(tiles[0]).getByText('Ava Stone has 2 new posts')).toBeTruthy()
+    expect(within(tiles[1]).getByText('Leo Park has nothing new')).toBeTruthy()
+    // The unread dot only on those with new posts.
+    expect(tiles.map((t) => within(t).queryByTestId('unseen-dot') !== null)).toEqual([true, false, true, true, false])
+    // Manage Clique is the last tile.
+    const items = screen.getByTestId('clique-strip').children
+    expect(within(items[items.length - 1] as HTMLElement).getByTestId('clique-manage').textContent).toBe('Manage Clique')
+    expect(screen.getByTestId('clique-manage').getAttribute('href')).toBe('/app/clique')
+    // The chevron folds it, and opens it again.
+    fireEvent.click(b)
+    expect(b.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('clique-strip')).toBeNull()
+    expect(b.getAttribute('aria-controls')).toBe(screen.getByTestId('clique-card-open').id)
+    fireEvent.click(b)
+    expect(screen.getByTestId('clique-strip')).toBeTruthy()
   })
 
-  it('says caught up with nothing new, caps the count at 9+, and links to the Clique when it is empty', () => {
-    wrap(<CliqueCapsule members={members.map((m) => ({ ...m, unseenCount: 0 }))} strip={null} />)
-    expect(
-      screen.getByRole('button', {
-        name: 'Your Clique, 5 creators, all caught up',
-      }),
-    ).toBeTruthy()
-    expect(screen.queryByTestId('clique-capsule-count')).toBeNull()
-    cleanup()
-    wrap(<CliqueCapsule members={[{ ...person(1), unseenCount: 10 }]} strip={null} />)
-    expect(screen.getByTestId('clique-capsule-count').textContent).toBe('9+')
-    expect(
-      screen.getByRole('button', {
-        name: 'Your Clique, 1 creator, more than 9 new posts',
-      }),
-    ).toBeTruthy()
-    cleanup()
-    wrap(<CliqueCapsule members={[]} strip={null} />)
-    expect(screen.getByRole('link', { name: /Your Clique/ }).getAttribute('href')).toBe('/app/clique')
+  it('says caught up with nothing new, caps the count at 9+, and offers Add to Clique when it is empty', () => {
+    expect(cliqueSummary(members.map((m) => ({ ...m, unseenCount: 0 })))).toBe('You’re all caught up')
+    expect(cliqueSummary([{ unseenCount: 10 }])).toBe('9+ new posts')
+    expect(cliqueSummary([{ unseenCount: 1 }])).toBe('1 new post')
+    expect(cliqueMemberLabel(sm(1, 'Ava Stone', 10), none)).toBe('Ava Stone has more than 9 new posts')
+    wrap(<CliqueCard members={[]} samples={none} />)
+    expect(screen.getByRole('button', { name: 'Your Clique, 0 creators, no one yet' })).toBeTruthy()
+    expect(screen.getByTestId('clique-hint')).toBeTruthy()
+    expect(screen.getByTestId('clique-manage').textContent).toBe('Add to Clique')
+  })
+
+  it('draws the pictures as large circles with a ringed cobalt dot, and every avatar as a circle under design_v3', () => {
+    const rule = (sel: string) => {
+      const i = css.indexOf(`${sel} {`)
+      expect(i, sel).toBeGreaterThan(-1)
+      return css.slice(i, css.indexOf('}', i))
+    }
+    expect(rule('.sp3-clique')).toMatch(/border-radius:\s*28px/)
+    expect(rule('.sp3-clique-pic')).toMatch(/width:\s*68px/)
+    expect(rule('.sp3-clique-pic')).toMatch(/border-radius:\s*50%/)
+    expect(rule('.sp3-clique-dot')).toMatch(/box-shadow:\s*0 0 0 2\.5px var\(--sp3-surface\)/)
+    expect(css).toMatch(/:root\[data-design-v3\] \[data-avatar\] \{\s*border-radius:\s*9999px !important;/)
   })
 })
 
@@ -471,7 +496,7 @@ describe('the compact header', () => {
     expect(header).not.toMatch(/color-mix|transparent\)|rgb\(|backdrop-filter/)
     expect(block('.sp3-header.is-compact')).toMatch(/border-bottom-color:\s*var\(--sp3-line\)/)
     // The ground behind it is a solid colour in both themes.
-    expect(token(LIGHT, '--sp3-bg')).toBe('#faf7f1')
+    expect(token(LIGHT, '--sp3-bg')).toBe('#ffffff')
     expect(token(DARK, '--sp3-bg')).toBe('#0c1631')
     // The old translucent header is gone.
     expect(css).not.toMatch(/\[data-testid='member-header'\]\[data-design='v3'\] \{/)
@@ -656,5 +681,92 @@ describe('a single reaction’s header', () => {
     expect(within(header).getAllByTestId('member-avatar-link')).toHaveLength(2)
     expect(within(header).getByTestId('reaction-identity').textContent).toBe('Priya Ramanathan-Krishnanreacted toLena Fischer-Montgomery')
     expect(within(header).getByTestId('reaction-symbol')).toBeTruthy()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// PR B: the ground, the browser bar, My Split's week, and the new screens' targets and contrast.
+
+describe('PR B: one ground, pure white', () => {
+  it('every screen, the header and the tab bar take the one ground token; cards, hairlines and sunken fields a step off it', () => {
+    for (const t of ['--color-paper', '--color-surface-page', '--color-surface-header', '--sp3-bg']) expect(LIGHT, t).toMatch(new RegExp(`${t}:\\s*var\\(--sp3-ground\\);`))
+    for (const t of ['--color-paper', '--color-surface-page', '--color-surface-header', '--sp3-bg']) expect(DARK, t).toMatch(new RegExp(`${t}:\\s*var\\(--sp3-ground\\);`))
+    expect(token(DARK, '--sp3-ground')).toBe('#0c1631')
+    expect(token(LIGHT, '--sp3-sunken')).toBe('#eeeeeb')
+    expect(LIGHT).toMatch(/--sp3-glass:\s*color-mix\(in srgb, var\(--sp3-card\)/)
+    // Signature screens (Discover, Saved, profiles) sit on the ground too: no white slab.
+    expect(css).toMatch(/:root\[data-design-v3\] \.sig \{[^}]*--sig-surface:\s*var\(--sp3-ground\);/)
+  })
+
+  it('muted text stays AA on white, on the card and in the sunken search field, light and dark', () => {
+    for (const b of [LIGHT, DARK])
+      for (const ground of ['--sp3-ground', '--sp3-card', '--sp3-sunken'])
+        for (const t of ['--sp3-ink', '--sp3-ink2', '--sp3-ink3']) expect(contrast(token(b, t), token(b, ground)), `${t} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('the browser bar takes the ground while design_v3 is on, and is put back when it is off', () => {
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    meta.content = '#faf7f1'
+    document.head.appendChild(meta)
+    try {
+      const h = renderHook(({ v3 }) => useDesignV2({ designV2: true, designV3: v3 } as never), { initialProps: { v3: true } })
+      expect(meta.content).toBe(V3_GROUND.light)
+      expect(V3_GROUND.light).toBe(token(LIGHT, '--sp3-ground'))
+      expect(V3_GROUND.dark).toBe(token(DARK, '--sp3-ground'))
+      h.rerender({ v3: false })
+      expect(meta.content).toBe('#faf7f1')
+      h.unmount()
+    } finally {
+      meta.remove()
+    }
+  })
+
+  it('the new controls are 44px targets with a visible focus ring, and their motion stops with reduced motion', () => {
+    const block = (sel: string) => {
+      const i = css.indexOf(`${sel} {`)
+      expect(i, sel).toBeGreaterThan(-1)
+      return css.slice(i, css.indexOf('}', i))
+    }
+    expect(block('.sp3-pill')).toMatch(/min-height:\s*44px/)
+    expect(block('.sp3-see-all')).toMatch(/min-height:\s*44px/)
+    expect(block('.sp3-help-row,\n.sp3-help-item')).toMatch(/min-height:\s*52px/)
+    expect(block('.sp3-clique-head')).toMatch(/min-height:\s*52px/)
+    expect(css).toMatch(/\[data-testid='profile-tabs'\] > \[role='tab'\] \{[^}]*min-height:\s*44px/)
+    expect(css).toMatch(/\[data-testid='discover-tabs'\] > button \{[^}]*min-height:\s*44px/)
+    for (const sel of ['.sp3-pill:focus-visible', '.sp3-help-row:focus-visible', '.sp3-quote-text:focus-visible']) expect(css, sel).toContain(sel)
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
+    expect(reduced).toMatch(/\.sp3-chevron/)
+  })
+})
+
+describe('PR B: My Split', () => {
+  const e = (daysAgo: number, points: number, state: DayEntry['state'] = 'confirmed', creatorId: string | null = 'c1'): DayEntry => ({
+    at: new Date(Date.UTC(2026, 11, 24, 12) - daysAgo * 86400000).toISOString(),
+    points,
+    creatorId,
+    creatorUsername: null,
+    postId: null,
+    state,
+  })
+  const now = new Date(Date.UTC(2026, 11, 24, 13))
+  it('this week is the last seven days of the member’s own points: confirmed and pending apart, active days and creators', () => {
+    expect(weekSummary([e(0, 10), e(1, 5, 'confirmed', 'c2'), e(1, 3), e(2, 4, 'pending'), e(3, 7, 'excluded'), e(9, 50)], now)).toEqual({ confirmed: 18, pending: 4, days: 2, creators: 2 })
+    expect(weekSummary([], now)).toEqual({ confirmed: 0, pending: 0, days: 0, creators: 0 })
+    expect(weekSummary(undefined, now)).toBeNull()
+  })
+  it('the ring follows the goal only, empty without one; it never shows a tick', () => {
+    expect(ringPct(null)).toBe(0)
+    expect(ringPct({ kind: 'none' } as never)).toBe(0)
+    expect(ringPct({ kind: 'level', pct: 140 } as never)).toBe(100)
+    expect(ringPct({ kind: 'qualify', pct: 37 } as never)).toBe(37)
+    render(<SplitRingV3 balance={1240} goal={{ kind: 'qualify', pct: 100, qualified: true } as never} entries={[]} paused={false} />)
+    const hero = screen.getByTestId('v3-split-hero')
+    expect(hero.querySelector('.lucide-check')).toBeNull()
+    expect(screen.getByTestId('v3-split-balance').textContent).toBe('1,240')
+    expect(within(hero).getByText('Simulated')).toBeTruthy()
+    expect(hero.textContent).not.toMatch(/\$|cash|guarantee|payout/i)
+    // Cobalt on its track: the ring draws in the link colour (cobalt), never apricot.
+    expect(css).toMatch(/\.sp3-split-ring \{[^}]*color:\s*var\(--sp3-link\)/)
   })
 })

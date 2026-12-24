@@ -1151,20 +1151,25 @@ async function run(browser, w, theme) {
       // Founder request (Dec 24): the floating window is filled (object-fit cover, no thin strip on navy), the main
       // picture whole (contain); a clip shows its poster, or its first frame (#t=0.1) where it has none.
       if (sw.reaction_identity && created) {
+        // Whichever leads: the reaction is the small window by default; with design_v3 on the reaction leads (the main
+        // picture) and the original is the small window. The same properties are measured on whichever is where.
         const fit = await immersive.evaluate((el) => {
-          const small = el.querySelector('[data-testid="reaction-own"][data-position="small"] video[data-testid="reaction-clip"]')
-          const main = el.querySelector('[data-testid="reaction-original"][data-position="main"] video')
-          const own = el.querySelector('[data-testid="reaction-own"][data-position="small"]')
+          const window_ = el.querySelector('[data-testid="reaction-own"][data-position="small"], [data-testid="reaction-original"][data-position="small"]')
+          const small = window_ && (window_.querySelector('video[data-testid="reaction-clip"][data-active]') || window_.querySelector('video'))
+          const mainBox = el.querySelector('[data-testid="reaction-own"][data-position="main"], [data-testid="reaction-original"][data-position="main"]')
+          const main = mainBox && (mainBox.querySelector('video[data-testid="reaction-clip"][data-active]') || mainBox.querySelector('video'))
+          const clip = el.querySelector('video[data-testid="reaction-clip"][data-active]') || el.querySelector('video[data-testid="reaction-clip"]')
           const box = (e) => e && e.getBoundingClientRect()
           const sb = box(small)
-          const ob = box(own)
-          return { small: small ? getComputedStyle(small).objectFit : null, main: main ? getComputedStyle(main).objectFit : null,
+          const ob = box(window_)
+          return { primary: window_ ? (window_.getAttribute('data-testid') === 'reaction-own' ? 'original' : 'reaction') : null,
+            small: small ? getComputedStyle(small).objectFit : null, main: main ? getComputedStyle(main).objectFit : null,
             fills: sb && ob ? Math.abs(sb.width - ob.width) <= 8 && Math.abs(sb.height - ob.height) <= 8 : null,
-            poster: small ? small.getAttribute('poster') !== null : null, firstFrame: small ? /#t=/.test(small.getAttribute('src') || '') : null }
+            poster: clip ? clip.getAttribute('poster') !== null : null, firstFrame: clip ? /#t=/.test(clip.getAttribute('src') || '') : null }
         })
-        notes.push(`floating window video fitted ${fit.small}, fills the window ${fit.fills}, poster ${fit.poster}, first frame fragment ${fit.firstFrame}; main picture fitted ${fit.main}`)
-        if (fit.small !== 'cover') problems.push(`the reaction in the floating window is fitted with ${fit.small}, not cover`)
-        if (fit.fills === false) problems.push("the reaction's video box does not fill the floating window")
+        notes.push(`${fit.primary === 'reaction' ? 'the reaction leads (the original in the floating window)' : 'the original leads (the reaction in the floating window)'}; floating window video fitted ${fit.small}, fills the window ${fit.fills}; the reaction clip's poster ${fit.poster}, first frame fragment ${fit.firstFrame}; main picture fitted ${fit.main}`)
+        if (fit.small !== 'cover') problems.push(`the video in the floating window is fitted with ${fit.small}, not cover`)
+        if (fit.fills === false) problems.push("the floating window's video box does not fill the window")
         if (fit.main !== null && fit.main !== 'contain') problems.push(`the main picture is fitted with ${fit.main}, not contain`)
         if (fit.poster === false && fit.firstFrame === false) problems.push('the reaction clip has neither a poster nor a first-frame fragment, so nothing shows before Play')
       }
@@ -1205,7 +1210,18 @@ async function run(browser, w, theme) {
         if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
         if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
         const support = page.getByTestId('support-creator-button')
-        if (!(await support.count())) problems.push('no Support button on a visitor profile')
+        // Premium redesign PR B (design_v3): Support is a quiet card on the visitor profile, words only (no button, no
+        // money, labelled a prototype), in place of the sheet's button.
+        const v3on = await page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on')
+        const v3card = v3on ? page.getByTestId('v3-support-card') : null
+        if (v3card && (await v3card.count())) {
+          const c = await v3card.evaluate((el) => ({ text: (el.textContent || '').replace(/\s+/g, ' ').trim(), controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length }))
+          const money = c.text.match(/\$|€|£|\bpay|paid|price|donat|subscri|membership|monthly|coming later|card number|billing|checkout/i)
+          notes.push(`design_v3 Support card: "${c.text.slice(0, 120)}"; controls ${c.controls}; money wording ${money ? `"${money[0]}"` : 'none'}; old Support button ${(await support.count()) > 0}`)
+          if (c.controls) problems.push(`the Support card has ${c.controls} controls (it is words only)`)
+          if (money) problems.push(`the Support card has money wording ("${money[0]}")`)
+          if (!/Prototype: Support is not available yet\./.test(c.text)) problems.push('the Support card is not labelled as a prototype')
+        } else if (!(await support.count())) problems.push(v3on ? 'no Support card on a visitor profile (design_v3)' : 'no Support button on a visitor profile')
         else {
           await support.click()
           const sheet = page.getByTestId('support-creator-sheet')
