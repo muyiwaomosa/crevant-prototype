@@ -285,6 +285,12 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
   assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)
   assert.match(h, /problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
+  // My Split restructure (founder concept v6): the title, this week, How you earn rows opening their card word for word,
+  // the disclaimer verbatim and More, inside V3.
+  assert.match(h, /problems\.push\('My Split is not the restructured page \(title, this week, How you earn rows, the disclaimer, More\)'\)/)
+  assert.match(h, /problems\.push\('a How you earn row does not open its full card word for word'\)/)
+  assert.match(h, /rs\.disclaimer !== 'Simulated points\. No cash value\.'/)
+  assert.match(h, /await step\(page, vp, 'V3', 'split-earn-sheet'\)/)
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()

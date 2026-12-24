@@ -16723,8 +16723,9 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(within(hero).getByRole('heading', { level: 2 }).textContent).toContain('Connection Points')
     // No new claim: nothing about money, cash or earning more in the hero.
     expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
-    expect(screen.getByTestId('split-snapshot')).toBeTruthy()
-    expect(screen.getByText(/No cash value/)).toBeTruthy()
+    // My Split restructure: the snapshot moved into More (its row opens it in place); the disclaimer stays in view.
+    expect(within(screen.getByTestId('v3-split-more')).getByTestId('split-snapshot')).toBeTruthy()
+    expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
   })
 
   it('PR B off: My Split as before, no ring hero', async () => {
@@ -16749,6 +16750,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
     const lower = ['split-earn-more', 'split-disclosure'].map((id) => screen.queryByTestId(id)).filter(Boolean) as HTMLElement[]
     expect(lower.length).toBeGreaterThan(0)
     for (const el of lower) expect(page.contains(el)).toBe(true)
-    expect(screen.getByText(/No cash value/)).toBeTruthy()
+    expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
+    expect(within(screen.getByTestId('split-snapshot')).getByText(/No cash value/)).toBeTruthy()
   })
 })
