@@ -1025,6 +1025,11 @@ function AllCreators({ porcelain = false }: { porcelain?: boolean } = {}) {
   useKeptGridScroll(`discover:creators:${cohort ?? 'all'}`, porcelain && list.data !== undefined)
   const setState = (id: string, next: { followedByMe: boolean; inMyClique: boolean }) =>
     list.setData((xs) => xs?.map((x) => (x.id === id ? { ...x, ...next } : x)))
+  const topics = Array.from(new Map(list.data?.flatMap((person) =>
+    person.postingTopics.map((topic) => [topic.id, topic.label] as const),
+  )).entries()).sort((a, b) => a[1].localeCompare(b[1]))
+  const selected = params.get('creatorTopic')
+  const filtered = selected ? list.data?.filter((person) => person.postingTopics.some((topic) => topic.id === selected)) : list.data
   if (porcelain)
     return (
       <>
@@ -1036,6 +1041,7 @@ function AllCreators({ porcelain = false }: { porcelain?: boolean } = {}) {
               aria-pressed={k === cohort}
               onClick={() => {
                 const p = new URLSearchParams(params)
+                p.delete('creatorTopic')
                 if (k) p.set('creators', k)
                 else p.delete('creators')
                 set(p)
@@ -1046,17 +1052,32 @@ function AllCreators({ porcelain = false }: { porcelain?: boolean } = {}) {
             </button>
           ))}
         </div>
+        {(topics.length > 0 || selected) && (
+          <div role="group" aria-label="Find creators by topic" className="no-scrollbar flex gap-2 overflow-x-auto py-2">
+            {[[null, 'All topics'] as const, ...topics].map(([id, label]) => (
+              <button key={id ?? 'all'} type="button" aria-pressed={id === selected}
+                className={clsx('min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold', id === selected
+                  ? 'border-transparent bg-[#2447a6] text-white' : 'border-hairline bg-surface-card text-text-primary')}
+                onClick={() => {
+                  const p = new URLSearchParams(params)
+                  if (id) p.set('creatorTopic', id)
+                  else p.delete('creatorTopic')
+                  set(p)
+                }}>{label}</button>
+            ))}
+          </div>
+        )}
         {params.get('from') === 'clique' && <CliqueCapacityNote />}
         {list.error !== null && <ErrorNote error={list.error} />}
         {list.loading && !list.data && list.error === null && <CreatorsSkeleton />}
-        {list.data && list.data.length === 0 && (
+        {filtered && filtered.length === 0 && (
           <p className="m-0 px-6 py-12 text-center text-sm leading-normal text-[var(--sig-muted)]" data-testid="discover-creators-empty">
-            {cohort ? 'No creators here yet. Try another filter.' : 'No creators to suggest right now. Search for someone by name.'}
+            {selected ? 'No matches here. Try All topics.' : cohort ? 'No creators here yet. Try another filter.' : 'No creators to suggest right now. Search for someone by name.'}
           </p>
         )}
-        {list.data && list.data.length > 0 && (
+        {filtered && filtered.length > 0 && (
           <ul className="m-0 grid list-none gap-2.5 p-0 pt-3 tab:grid-cols-2" aria-label="Creators" data-testid="discover-creators">
-            {list.data.map((c) => (
+            {filtered.map((c) => (
               <li key={c.id} className="min-w-0">
                 <PorcelainCreatorCard person={c} onChange={(next) => setState(c.id, next)} />
               </li>

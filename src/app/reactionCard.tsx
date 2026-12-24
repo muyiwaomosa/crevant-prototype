@@ -172,7 +172,7 @@ function OriginalMedia({ original }: { original: ReactionOriginal }) {
     <Link
       to={`/app/post/${original.id}`}
       className={clsx('relative mt-3 block w-full overflow-hidden rounded-media bg-surface-media', REACTION_MEDIA_FRAME)}
-      style={reactionMediaStyle(immersiveAspect(main.media?.width ?? media.width, main.media?.height ?? media.height))}
+      style={reactionMediaStyle(immersiveAspect(media.width, media.height))}
       data-testid="reaction-original-media"
       data-kind={media.kind}
     >
@@ -407,7 +407,7 @@ export function ReactionPhotoPair({ post, original, kept = false }: { post: Post
     <div className="grid gap-1" data-testid="reaction-photo-pair" data-primary={swapped ? 'reaction' : 'original'}>
       <div
         className={clsx('relative mt-3 w-full overflow-hidden rounded-media bg-surface-media', REACTION_MEDIA_FRAME)}
-        style={reactionMediaStyle(immersiveAspect(media.width, media.height))}
+        style={reactionMediaStyle(immersiveAspect(main.media?.width ?? media.width, main.media?.height ?? media.height))}
         data-testid="reaction-frame"
       >
         <MediaThumb post={main} />
