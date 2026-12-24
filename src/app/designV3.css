@@ -1089,82 +1089,6 @@
   font: 600 15px/1 var(--font-sans);
   color: var(--sp3-link);
 }
-.sp3-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  white-space: nowrap;
-  font: 600 15px/1 var(--font-sans);
-  color: var(--sp3-ink);
-  background: var(--sp3-card);
-  box-shadow: inset 0 0 0 1px var(--sp3-line);
-}
-.sp3-pill[data-on='true'] {
-  background: var(--sp3-ink);
-  color: var(--sp3-ground);
-  box-shadow: none;
-}
-.sp3-pill:focus-visible,
-.sp3-see-all:focus-visible {
-  outline: 2px solid var(--sp3-ring);
-  outline-offset: 2px;
-}
-.sp3-picked [data-testid='mosaic-tile'] {
-  border-radius: 28px;
-}
-.sp3-creator {
-  flex: none;
-  width: 176px;
-  padding: 10px;
-  border-radius: 24px;
-  background: var(--sp3-card);
-  box-shadow: inset 0 0 0 1px var(--sp3-line);
-}
-.sp3-creator-mosaic {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 3px;
-  height: 156px;
-  overflow: hidden;
-  border-radius: 18px;
-  background: var(--sp3-sunken);
-}
-.sp3-creator-mosaic[data-layout='one'] > .sp3-creator-thumb {
-  grid-column: 1 / -1;
-  grid-row: 1 / -1;
-}
-.sp3-creator-mosaic[data-layout='two'] {
-  grid-template-columns: 1fr 1fr;
-}
-.sp3-creator-mosaic[data-layout='two'] > .sp3-creator-thumb,
-.sp3-creator-mosaic[data-layout='three'] > .sp3-creator-thumb:first-child {
-  grid-row: 1 / -1;
-}
-/* PR B follow-up (founder: "pictures aren't showing up for a lot of creators"): a creator with no post that has a
-   picture is shown by their profile picture, large, with their name and interest beneath; never grey boxes. */
-.sp3-creator-mosaic[data-layout='portrait'] {
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: 1fr;
-  place-items: center;
-  background: transparent;
-}
-.sp3-creator-thumb {
-  position: relative;
-  display: block;
-  min-height: 0;
-  overflow: hidden;
-}
-.sp3-creator-thumb > a {
-  position: absolute !important;
-  inset: 0;
-  aspect-ratio: auto !important;
-  height: 100%;
-  border-radius: 0 !important;
-}
 .sp3-card {
   border-radius: 24px;
   background: var(--sp3-card);
@@ -1849,4 +1773,243 @@
   .sp3-more-chevron {
     transition: none;
   }
+}
+
+/* ===========================================================================
+ * Discover concept (founder, Dec 24; design_v3 only). Interest-led: the large title, the sunken search, the member's
+ * interests as pills (the chosen one seafoam with a seafoam edge), the interest's hero card (28px, a soft scrim, the
+ * name large in white, Follow top right), Creators as large picture tiles (24px), the interest's posts in two columns
+ * (20px), then an interest the member might like and new creators to watch. build6 tokens: seafoam #dcefea on #a8d9cf
+ * (dark #183a45 with #a8d9cf), sunken fields, Inter.
+ * ======================================================================== */
+:root[data-design-v3] .sp3-discover-head {
+  padding: 4px 4px 12px 4px;
+}
+:root[data-design-v3] .sp3-discover-head h1.sp3-title {
+  font: 700 34px/41px var(--font-sans);
+  letter-spacing: -0.025em;
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] .sp3-discover-head form {
+  margin-top: 14px;
+}
+:root[data-design-v3] .sp3-discover-head input[type='search'] {
+  height: 52px;
+  border-radius: 16px;
+  background: var(--sp3-sunken);
+  font-size: 17px;
+}
+.sp3-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9999px;
+  white-space: nowrap;
+  font: 600 15px/1 var(--font-sans);
+  color: var(--sp3-ink2);
+  background: var(--sp3-sunken);
+  cursor: pointer;
+}
+.sp3-pill[data-on='true'] {
+  background: var(--sp3-tint);
+  color: var(--sp3-on-tint);
+  box-shadow: inset 0 0 0 1.5px var(--sp3-count);
+}
+:root[data-design-v3][data-theme='dark'] .sp3-pill[data-on='true'] {
+  box-shadow: inset 0 0 0 1.5px rgb(168 217 207 / 0.45);
+}
+.sp3-pill:focus-visible,
+.sp3-see-all:focus-visible,
+.sp3-disc-hero-link:focus-visible,
+.sp3-disc-follow:focus-visible,
+.sp3-disc-creator-link:focus-visible,
+.sp3-disc-suggest-name:focus-visible {
+  outline: 2px solid var(--sp3-ring);
+  outline-offset: 2px;
+}
+.sp3-disc-sub {
+  margin: 2px 0 12px;
+  font: 400 15px/20px var(--font-sans);
+  color: var(--sp3-ink2);
+}
+/* The hero. */
+.sp3-disc-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  background: var(--sp3-tint);
+}
+.sp3-disc-hero[data-image='loading'] {
+  background: var(--sp3-sunken);
+}
+.sp3-disc-hero[data-image='none'] {
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.sp3-disc-hero-link {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  color: #fff;
+}
+.sp3-disc-hero[data-image='none'] .sp3-disc-hero-link {
+  position: relative;
+  min-height: 132px;
+  color: var(--sp3-on-tint);
+}
+.sp3-disc-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sp3-disc-hero[data-image='post'] .sp3-disc-hero-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(10 12 24 / 0) 30%, rgb(10 12 24 / 0.38) 58%, rgb(10 12 24 / 0.82) 100%);
+}
+.sp3-disc-hero-text {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sp3-disc-hero[data-image='none'] .sp3-disc-hero-text {
+  top: auto;
+  padding-right: 96px;
+}
+.sp3-disc-hero-name {
+  font: 700 28px/34px var(--font-sans);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.sp3-disc-hero-line {
+  font: 500 15px/20px var(--font-sans);
+  opacity: 0.94;
+}
+.sp3-disc-hero-follow {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+}
+.sp3-disc-follow {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 9999px;
+  font: 600 15px/1 var(--font-sans);
+  color: #101a36;
+  background: rgb(250 250 252 / 0.92);
+  box-shadow: 0 2px 10px -4px rgb(10 12 24 / 0.35);
+  cursor: pointer;
+}
+.sp3-disc-follow[aria-pressed='true'] {
+  background: #dcefea;
+  box-shadow: inset 0 0 0 1.5px #a8d9cf;
+}
+.sp3-disc-follow:disabled {
+  opacity: 0.7;
+}
+/* The creators rail: large rounded picture tiles, the name and Follow beneath. */
+.sp3-disc-creator {
+  flex: none;
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp3-disc-creator-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 24px;
+  color: var(--sp3-ink);
+}
+.sp3-disc-creator-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 128px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--sp3-sunken);
+}
+.sp3-disc-creator-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 15px/20px var(--font-sans);
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] .sp3-disc-creator > button,
+:root[data-design-v3] .sp3-disc-new button[aria-pressed] {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9999px;
+  font: 600 15px/1 var(--font-sans);
+  background: var(--sp3-sunken);
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] .sp3-disc-creator > button {
+  width: 100%;
+}
+:root[data-design-v3] .sp3-disc-creator > button[aria-pressed='true'],
+:root[data-design-v3] .sp3-disc-new button[aria-pressed='true'] {
+  background: var(--sp3-tint);
+  color: var(--sp3-on-tint);
+  box-shadow: inset 0 0 0 1.5px var(--sp3-count);
+}
+/* The interest's posts: two columns, 20px corners. */
+.sp3-disc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sp3-disc-grid [data-testid='mosaic-tile'] {
+  border-radius: 20px;
+}
+/* An interest you might like. */
+.sp3-disc-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--sp3-card);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+}
+.sp3-disc-suggest-name {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  font: 700 20px/26px var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--sp3-ink);
+}
+:root[data-design-v3] .sp3-disc-suggest [data-testid='topic-interest'] {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9999px;
+  padding: 0 18px;
+  font: 600 15px/1 var(--font-sans);
+  background: var(--sp3-tint);
+  color: var(--sp3-on-tint);
+  box-shadow: inset 0 0 0 1.5px var(--sp3-count);
+}
+.sp3-disc-hero[data-image='post'] {
+  background: #1b2547;
 }
