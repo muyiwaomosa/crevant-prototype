@@ -168,7 +168,7 @@ export function SaveButton({ post }: { post: Post }) {
           aria-label={saved ? 'Saved (tap to remove)' : 'Save'}
           title={saved ? 'Saved' : 'Save'}
           onClick={() => void toggle()}
-          className={clsx(actionClass, 'relative', saved && 'text-brand-600')}
+          className={clsx(actionClass, 'relative', saved && 'text-brand-600!')}
           data-testid="save-button"
         >
           {/* Icon only, as in familiar apps: the bookmark fills once saved; the name says "Saved" or "Save". */}
@@ -851,8 +851,9 @@ type Busy = null | 'outside' | 'copy'
  * a second award. Not on your own posts (the server refuses them): the action
  * stays in its place, unavailable, so the row never shifts. Hidden before the
  * content migration, as Share is.
+ * takeInMenu: false where the card already has its own Add your take beside it (design_v2), so Repost stays one tap.
  */
-export function RepostButton({ post }: { post: Post }) {
+export function RepostButton({ post, takeInMenu = true }: { post: Post; takeInMenu?: boolean }) {
   const api = useAppApi()
   const recognize = useRecognize()
   const toast = useToast()
@@ -940,7 +941,7 @@ export function RepostButton({ post }: { post: Post }) {
         <span className="sr-only">{count > 0 ? `${count} ${count === 1 ? 'repost' : 'reposts'}` : 'Reposts'}</span>
       </span>
     )
-  const withTake = reactionsOn && reaction?.takeAllowed === true
+  const withTake = takeInMenu && reactionsOn && reaction?.takeAllowed === true
   if (withTake)
     return (
       <span ref={menuRef} className="relative">
@@ -951,7 +952,7 @@ export function RepostButton({ post }: { post: Post }) {
           aria-expanded={menu}
           onClick={() => setMenu((m) => !m)}
           title="Repost or add your take"
-          className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
+          className={clsx(actionClass, 'relative', reposted && 'text-brand-600!')}
           data-testid="repost-action"
           data-state={reposted ? 'reposted' : 'not-reposted'}
         >
@@ -1000,7 +1001,7 @@ export function RepostButton({ post }: { post: Post }) {
         aria-pressed={reposted}
         onClick={() => request(!reposted)}
         title={reposted ? 'Reposted (tap to undo)' : 'Repost to your followers'}
-        className={clsx(actionClass, 'relative', reposted && 'text-brand-600')}
+        className={clsx(actionClass, 'relative', reposted && 'text-brand-600!')}
         data-testid="repost-action"
         data-state={reposted ? 'reposted' : 'not-reposted'}
       >

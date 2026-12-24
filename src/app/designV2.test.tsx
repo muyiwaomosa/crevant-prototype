@@ -29,15 +29,15 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     for (const s of selectors.filter((x) => !x.startsWith('@media'))) for (const part of s.split(',')) expect(part.trim().startsWith(":root[data-design='v2']"), part).toBe(true)
   })
 
-  it('use the approved roles: cobalt identity, seafoam relationships, a cool white reading ground', () => {
-    expect(token('sp-primary')).toBe('#1a3fd9')
+  it('use the approved roles: design v6: navy text on ivory, cobalt links, seafoam relationships', () => {
+    expect(token('sp-primary')).toBe('#2447a6')
     expect(token('brand-600')).toBe(token('sp-primary'))
     expect(token('sp-link')).toBe(token('sp-primary'))
-    expect(token('sp-secondary')).toBe('#4fd8b4')
-    expect(token('paper')).toBe('#f5f7fc')
+    expect(token('sp-secondary')).toBe('#a8d9cf')
+    expect(token('paper')).toBe('#faf7f1')
     expect(token('sp-bg')).toBe(token('paper'))
     expect(token('card')).toBe('#ffffff')
-    expect(token('sp-ink')).toBe('#0f172a')
+    expect(token('sp-ink')).toBe('#101a36')
     // Apricot (Connection Points) is not redefined.
     expect(css).not.toMatch(/--color-(sp-accent|spark-)/)
   })
@@ -63,6 +63,7 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     }
     // Midnight turns the card's text light (designV2.css, [data-surface='midnight']).
     const midnight = css.slice(css.indexOf("[data-surface='midnight']"))
+    // The comments panel after it is white again: only the block's own values count here.
     const light = (name: string) => midnight.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`))![1]
     for (const t of ['sp-ink', 'sp-muted', 'brand-600', 'sp-link']) expect(contrast(light(t), token('brand-900')), `${t} on midnight`).toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('brand-200'), token('brand-900')), 'emphasis on midnight').toBeGreaterThanOrEqual(4.5)

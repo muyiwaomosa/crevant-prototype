@@ -251,7 +251,7 @@ export function photoFrame(
   return { ratio, clamped: ratio !== r };
 }
 
-export function PostPhoto({ post, bleed = false, overlay }: { post: Post; bleed?: boolean; overlay?: ReactNode }) {
+export function PostPhoto({ post, bleed = false, overlay, maxRatio }: { post: Post; bleed?: boolean; overlay?: ReactNode; maxRatio?: number }) {
   const media = post.media;
   const { links, retry, failed } = usePhotoLinks(post.id);
   const [open, setOpen] = useState(false);
@@ -264,7 +264,10 @@ export function PostPhoto({ post, bleed = false, overlay }: { post: Post; bleed?
   // panorama) is cropped from the centre in the feed only, never stretched;
   // the original is untouched and opens whole on tap, and a cropped photo
   // shows a small expand mark saying so.
-  const { ratio, clamped } = photoFrame(media.width, media.height);
+  const frame = photoFrame(media.width, media.height);
+  // maxRatio (design v6): a very wide photo keeps enough height for the byline, caption and actions drawn over it.
+  const ratio = maxRatio ? Math.min(maxRatio, frame.ratio) : frame.ratio;
+  const clamped = frame.clamped || ratio !== frame.ratio;
   return (
     <div className={bleed ? undefined : "mt-3"}>
       <div

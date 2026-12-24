@@ -10468,7 +10468,7 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
       await new Promise((r) => setTimeout(r, 40))
     })
 
-  it('SP-PRODUCT-004 (design_v2 on, founder decision Dec 14): the original Connection Points card sits right below My Clique, with its figure, progress and sheet; the header carries no points and nothing folds', async () => {
+  it("SP-PRODUCT-004 design v6 (design_v2 on): the points are in Home's header and open the same sheet; Your Clique, then the feed, follow", async () => {
     const f = fakeApi()
     live(f)
     f.follows.add(f.key('me', 'c1'))
@@ -10477,25 +10477,48 @@ describe('unified Connection and Rewards Progression (SP-GAM-002)', () => {
     const features = f.api.features.bind(f.api)
     f.api.features = async () => ({ ...(await features())!, designV2: true })
     renderApp('/app', f.api)
-    const card = await screen.findByTestId('connection-card')
-    const band = await screen.findByTestId('clique-row')
-    const header = screen.getByTestId('member-header')
-    // Nothing about points in the header, and no strip or fold anywhere.
-    expect(header.contains(card)).toBe(false)
-    expect(within(header).queryByTestId('score-chip')).toBeNull()
-    expect(screen.queryByTestId('points-strip-fold')).toBeNull()
-    expect(screen.queryByTestId('points-strip-space')).toBeNull()
-    // Right below My Clique and above the feed.
-    expect(band.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const points = await screen.findByTestId('header-points')
+    expect(screen.getByTestId('member-header').contains(points)).toBe(true)
+    expect(within(points).getByTestId('header-points-figure').textContent).toBe('1,234')
+    // Said in full, not "CP".
+    expect(screen.getByRole('button', { name: /^1,234 Connection (Score|Points)$/ })).toBe(points)
+    expect(screen.queryByTestId('connection-card')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    const clique = await screen.findByTestId('clique-row')
     const posts = await screen.findAllByTestId('post')
-    expect(card.compareDocumentPosition(posts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // The same card as before design_v2: figure, level, progress, and the details sheet.
-    const chip = within(card).getByTestId('score-chip')
-    expect(chip.dataset.variant).not.toBe('strip')
-    expect(within(chip).getByTestId('connection-score').textContent).toBe('1,234')
-    expect(within(chip).getByRole('progressbar', { name: 'Progress to Influencer' })).toBeTruthy()
-    fireEvent.click(chip)
+    expect(clique.compareDocumentPosition(posts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(points)
     expect(await screen.findByTestId('connection-card-body')).toBeTruthy()
+  })
+
+  it('SP-PRODUCT-004 design v6 (design_v2 on): Clique takes on one post show as one rail on Home; with the switch off each is its own card', async () => {
+    for (const designV2 of [true, false]) {
+      const f = fakeApi()
+      live(f)
+      for (const c of ['c1', 'c2']) {
+        f.follows.add(f.key('me', c))
+        f.clique.add(f.key('me', c))
+      }
+      const [a, b] = [f.seedPost('c1', 'My answer'), f.seedPost('c2', 'Mine too')]
+      const author = (await f.api.post(a))!.author
+      const original = { id: 'original', author, body: 'The question', createdAt: new Date().toISOString(), media: null }
+      f.api.postReactions = async (ids: string[]) =>
+        Object.fromEntries(ids.map((id) => [id, { takes: 0, takeAllowed: false, reaction: id === a || id === b ? { state: 'available' as const, originalCreator: author, original } : null }]))
+      const features = f.api.features.bind(f.api)
+      f.api.features = async () => ({ ...(await features())!, designV2, reactions: true, reactionsAvailable: true })
+      renderApp('/app', f.api)
+      if (designV2) {
+        const rail = await screen.findByTestId('reactions-rail')
+        expect(within(rail).getAllByTestId('rail-tile').map((t) => t.getAttribute('href')).sort()).toEqual([`/app/post/${a}`, `/app/post/${b}`].sort())
+        expect(within(rail).getByTestId('rail-view').getAttribute('href')).toBe('/app/post/original/takes')
+        expect(screen.queryAllByTestId('post')).toHaveLength(0)
+      } else {
+        await waitFor(() => expect(screen.getAllByTestId('post')).toHaveLength(2))
+        expect(screen.queryByTestId('reactions-rail')).toBeNull()
+      }
+      cleanup()
+      clearLoadCache()
+    }
   })
 
   it('Home shows the Connection Score chip above the feed (UX-09): score, level, one labelled seam and points today; tapping opens the details and My Split', async () => {

@@ -23,7 +23,7 @@ export function useReactionsOn(): boolean {
   return useFeaturesState()?.reactions === true
 }
 /** The server knows reactions (the migration is applied), so cards may ask about takes; otherwise nothing is read. */
-function useReactionsKnown(): boolean {
+export function useReactionsKnown(): boolean {
   return useFeaturesState()?.reactionsAvailable === true
 }
 
@@ -100,6 +100,30 @@ export function usePostReaction(postId: string): PostReactionInfo | null {
   return enabled ? (store.info.get(postId)?.value ?? null) : null
 }
 
+const PRELOAD_MS = 600
+/**
+ * SP-PRODUCT-004 design v6: Home folds several Clique takes on one post into a rail, so it reads what each post reacts
+ * to before it shows the list and nothing moves afterwards. Never holds Home up for more than a moment: without an
+ * answer by then, every take shows as its own card.
+ */
+export async function preloadReactions(api: ReturnType<typeof useAppApi>, ids: string[]): Promise<void> {
+  const store = reactionStore(api)
+  for (const id of ids) store.request(id)
+  const ready = () => ids.every((id) => store.info.has(id))
+  if (!api.postReactions || ready()) return
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      stop()
+      clearTimeout(timer)
+      resolve()
+    }
+    const stop = store.subscribe(() => ready() && finish())
+    const timer = setTimeout(finish, PRELOAD_MS)
+  })
+}
+/** What is already known about a post's reaction, without asking again. */
+export const knownReaction = (api: ReturnType<typeof useAppApi>, id: string): PostReactionInfo | null | undefined => reactionStore(api).info.get(id)?.value
+
 /** After a take is published, the original's count and "may add a take" are read again. */
 export function useForgetReaction(): (postId: string) => void {
   const api = useAppApi()
@@ -172,25 +196,30 @@ export function TakeOriginalHero({ original }: { original: ReactionOriginal }) {
 }
 
 /** Under a post: for a take, the original it reacts to and who made it; for any post, how many takes it has. */
-export function PostReactionLines({ post }: { post: Post }) {
+export function PostReactionLines({ post, look = 'card' }: { post: Post; look?: 'card' | 'v2' }) {
   const info = usePostReaction(post.id)
   // SP-PRODUCT-004 3.3: a take with pieces plays as one video, with the original inside it.
   const pieces = useTakePieces(post.id, Boolean(info?.reaction))
   if (!info) return null
   const r = info.reaction
+  // Design v6: a photo take carries its original on the picture (ReactionInset); any other take names it in one row.
+  const v2Original = look === 'v2' && !!r?.original && !(pieces && pieces.length > 0)
+  const compact = v2Original && !(post.media?.kind === 'photo' && r?.original?.media)
   return (
     <>
       {r && (
-        <div className="mt-2.5 grid gap-1.5" data-testid="reaction-embed" data-state={r.state}>
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-1.5 empty:hidden" data-testid="reaction-embed" data-state={r.state}>
           {/* SP-PRODUCT-003 Package D: a shared comment, quoted above the post it was written on. */}
           <TakeCommentLine postId={post.id} />
-          {r.originalCreator && (
+          {r.originalCreator && !v2Original && (
             <p className="flex flex-wrap items-center gap-1 text-meta text-sp-muted" data-testid="reaction-attribution">
               <MessageSquareQuote className="size-4" aria-hidden="true" /> A take on a post by <MemberLink member={r.originalCreator} />
             </p>
           )}
           {pieces && pieces.length > 0 ? (
             <SequencedTake takeId={post.id} original={r.original} pieces={pieces} creditName={r.originalCreator?.displayName ?? r.original?.author.displayName ?? 'its creator'} />
+          ) : r.original && look === 'v2' ? (
+            compact && <ReactingTo original={r.original} />
           ) : r.original ? (
             <OriginalCard original={r.original} />
           ) : (
@@ -200,7 +229,7 @@ export function PostReactionLines({ post }: { post: Post }) {
           )}
         </div>
       )}
-      {info.takes > 0 && (
+      {info.takes > 0 && look === 'card' && (
         <p className="mt-2 text-meta">
           <Link to={takesPath(post.id)} className="font-semibold text-brand-700 hover:underline" data-testid="post-takes-link">
             {info.takes === 1 ? '1 take' : `${info.takes} takes`}
@@ -208,6 +237,52 @@ export function PostReactionLines({ post }: { post: Post }) {
         </p>
       )}
     </>
+  )
+}
+
+/** Design v6: "Reacting to Amara's photo", with the original's picture; opens the original. */
+function ReactingTo({ original }: { original: ReactionOriginal }) {
+  const thumb = { id: original.id, media: original.media } as Post
+  return (
+    <Link
+      to={`/app/post/${original.id}`}
+      className="flex min-h-14 items-center gap-3 rounded-[18px] bg-paper p-2 pr-3.5 text-left transition-colors hover:bg-ink-100"
+      data-testid="reaction-original"
+    >
+      {original.media && (
+        <span aria-hidden="true" className="relative block size-11 shrink-0 overflow-hidden rounded-[12px] bg-ink-100 [&_[data-testid=video-thumb-badge]]:hidden">
+          {original.media.kind === 'video' ? <VideoThumb post={thumb} /> : <PhotoThumb post={thumb} />}
+        </span>
+      )}
+      <span className={original.media ? 'min-w-0' : 'min-w-0 pl-1.5'}>
+        <span className="block truncate text-meta font-semibold text-ink-900" data-testid="reaction-attribution">
+          Reacting to {original.author.displayName}'s {original.media?.kind ?? 'post'}
+        </span>
+        {original.body !== '' && <span className="block truncate text-meta text-sp-muted">{original.body}</span>}
+      </span>
+    </Link>
+  )
+}
+
+/** Design v6: on a photo take, the picture or video it reacts to, set into the corner and named. */
+export function ReactionInset({ post }: { post: Post }) {
+  const r = usePostReaction(post.id)?.reaction
+  const pieces = useTakePieces(post.id, Boolean(r))
+  if (!r?.original?.media || (pieces && pieces.length > 0)) return null
+  const thumb = { id: r.original.id, media: r.original.media } as Post
+  const name = r.original.author.displayName
+  return (
+    <Link
+      to={`/app/post/${r.original.id}`}
+      className="absolute right-3.5 top-3.5 block h-[108px] w-[84px] overflow-hidden rounded-[18px] bg-ink-800 ring-2 ring-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white [&_[data-testid=video-thumb-badge]]:hidden"
+      data-testid="reaction-original"
+    >
+      {r.original.media.kind === 'video' ? <VideoThumb post={thumb} /> : <PhotoThumb post={thumb} />}
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/80 to-black/0 px-2 pb-1.5 pt-5 text-caption font-semibold text-white">
+        {name.split(/\s+/)[0]}
+      </span>
+      <span className="sr-only">{`A take on ${name}'s ${r.original.media.kind}`}</span>
+    </Link>
   )
 }
 

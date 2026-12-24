@@ -1,5 +1,5 @@
 import { setVideoSound, videoSoundOn } from './videoAutoplay'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bookmark, Camera, Check, ChevronRight, Compass, LifeBuoy, Lock, LogOut, MessageCircle, MoreHorizontal, Repeat2, Share2, Trash2, UserPlus, Users } from 'lucide-react'
@@ -36,7 +36,7 @@ import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton, SupportButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize } from './content'
-import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
+import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, knownReaction, preloadReactions, useForgetReaction, useReactionsKnown, useTakeOriginal } from './reactions'
 import { TakeSequenceEditor } from './takeSequenceEditor'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
@@ -47,7 +47,8 @@ import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
 import { useDesignV2On } from './designV2'
-import { CliqueBand } from './designV2Home'
+import { CliqueCapsule, HomeTitle, ReactionsRail } from './designV2Home'
+import { foldReactions } from './reactionRail'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip } from './ux13Layout'
@@ -105,6 +106,7 @@ function PostList({
   sharer,
   skip,
   onFollowed,
+  standIn,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -126,6 +128,8 @@ function PostList({
   sharer?: string
   /** SP-UX-002 v1.3 S5, Home only: after following a suggested post's creator. */
   onFollowed?: () => void
+  /** Design v6, Home only: what stands in a post's place (a rail of reactions at its newest take), or null. */
+  standIn?: (p: Post) => ReactNode
 }) {
   const [older, setOlder] = useState<Post[]>([])
   // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
@@ -166,8 +170,10 @@ function PostList({
   }
 
   return (
-    <div className="space-y-3">
+    <div className={standIn ? 'space-y-4' : 'space-y-3'}>
       {shown.map((p) => {
+        const instead = standIn?.(p)
+        if (instead) return instead
         const item = (
             <PostItem
               key={p.id}
@@ -225,16 +231,14 @@ function PostList({
 export function FeedPage() {
   const v2 = useDesignV2On()
   return (
-    <>
+    // SP-PRODUCT-004 design v6 (design_v2): 16px from the edges on phones, where the column gives 12.
+    <div className={v2 ? 'px-1 desk:px-0' : 'contents'}>
       {/* Approved design (V1): Home opens on content. The logo is in the
           header; the title stays for screen readers and page focus. Create is
           one tap away in the navigation. */}
-      <h1 className="sr-only">Home</h1>
-      {/* SP-PRODUCT-004 Phase 2 (design_v2): the Clique band continues the header, so it comes first. */}
+      {v2 ? <HomeTitle /> : <h1 className="sr-only">Home</h1>}
+      {/* Design v6: the date and Today, then Your Clique; the points are in the header (HeaderPoints). */}
       {v2 && <CliqueRow />}
-      {/* Founder decision (Dec 14): with design_v2 the original standalone Connection Points card comes back, right
-          below My Clique (the header strip and its folding are gone). Same card, figure, disclosure and sheet. */}
-      {v2 && <ConnectionScoreChip />}
       {/* SP-ACT-001 R2.8: one line, the first time the member comes back on a later day. */}
       <WelcomeBackLine />
       <GovernanceBanner />
@@ -246,7 +250,7 @@ export function FeedPage() {
       {!v2 && <ConnectionScoreChip />}
       <HomeOnboarding />
       <HomeFeed withAd />
-    </>
+    </div>
   )
 }
 
@@ -273,6 +277,10 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   // UX-43's safeguard stays: unless home_own_posts is on, a server row of the member's own is dropped here too.
   const ownOn = useFeaturesState()?.homeOwnPosts === true
   const fromServer = (rows: Post[]) => (ownOn ? rows : rows.filter((p) => !p.isMine))
+  // Design v6 (design_v2): several Clique takes on one post show as one rail (reactionRail.ts).
+  const v2 = useDesignV2On()
+  const reactionsKnown = useReactionsKnown()
+  const folding = v2 && reactionsKnown
   const page = useLoad(async () => {
     const answer = await api.homeFeed(undefined, 'all')
     const posts = answer && fromServer(answer)
@@ -287,12 +295,13 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
     const pending = memberId ? recentPublished(memberId, since) : []
     const own = (await Promise.all(pending.map((id) => api.post(id).catch(() => null)))).filter((p): p is Post => !!p && p.isMine)
     const ownIds = own.map((p) => p.id)
+    if (posts && folding) await preloadReactions(api, posts.map((p) => p.id))
     if (posts) return { posts: withOwnRecent(posts, own), home: true, resurfaced: null, ownIds }
     const [older, resurfaced] = await Promise.all([api.feed(undefined, 'all'), api.feedResurfaced().catch(() => null)])
     // UX-43 in this fallback too (the resurfaced shares here; the feed's own pages are skipped where shown, below),
     // except the member's own posts just confirmed in this tab, the same as above.
     return { posts: withOwnRecent(older, own), home: false, resurfaced: resurfaced && notByMember(resurfaced, memberId), ownIds }
-  }, [api, memberId, ownOn], { cacheKey: homeKey })
+  }, [api, memberId, ownOn, folding], { cacheKey: homeKey })
   const feed = {
     ...page,
     data: page.data?.posts,
@@ -304,7 +313,11 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const justPublished = new Set(page.data?.ownIds ?? [])
   const skip = !home && memberId ? (p: Post) => p.author.id === memberId && !justPublished.has(p.id) : undefined
   const visible = feed.data && (skip ? feed.data.filter((p) => !skip(p)) : feed.data)
-  const group = useLoad(() => api.homePriority(), [api], { cacheKey: useListCacheKey('home:priority') })
+  const group = useLoad(async () => {
+    const first = await api.homePriority()
+    if (first && folding) await preloadReactions(api, first.map((p) => p.id))
+    return first
+  }, [api, folding], { cacheKey: useListCacheKey('home:priority') })
   // SP-PRODUCT-004: opened from Create (or "View your take in Home"): bring the new post into view once it is there.
   const location = useLocation()
   const newPost = (location.state as { newPost?: string } | null)?.newPost
@@ -322,6 +335,16 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   }, [newPost, shown, location.key])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
+  // Settled when a list arrives, from what is known by then, so nothing regroups under the member while they read.
+  const feedRows = feed.data
+  const { rails, folded } = useMemo(
+    () => (folding ? foldReactions([...(group.data ?? []), ...(feedRows ?? [])], (id) => knownReaction(api, id)) : foldReactions([], () => null)),
+    [api, folding, group.data, feedRows],
+  )
+  const railFor = (p: Post) => {
+    const rail = rails.get(p.id)
+    return rail ? <ReactionsRail key={`rail-${rail.original.id}`} rail={rail} /> : null
+  }
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
   const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
     ? null
@@ -389,12 +412,12 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         />
       )}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
-      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data ? 'true' : 'false'}>
+      <div className={v2 ? 'pt-1' : '-mx-1 pt-2 desk:mx-0'} data-testid="home-feed" data-loaded={feed.data ? 'true' : 'false'}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
       {group.data && group.data.length > 0 && (
-        <div className="mb-3 space-y-3" data-testid="clique-first-group">
-          {group.data.map((p) => (
+        <div className={v2 ? 'mb-4 space-y-4' : 'mb-3 space-y-3'} data-testid="clique-first-group">
+          {group.data.filter((p) => !folded.has(p.id)).map((p) => railFor(p) ?? (
             <PostItem key={p.id} post={p} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />
           ))}
         </div>
@@ -419,7 +442,8 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         <PostList
           posts={feed.data}
           onFollowed={() => void feed.reload()}
-          hide={groupIds}
+          hide={folded.size > 0 ? new Set([...groupIds, ...folded]) : groupIds}
+          standIn={v2 ? railFor : undefined}
           resurfaced={resurfaced ?? undefined}
           skip={skip}
           loadOlder={async (before) => (home ? fromServer((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
@@ -476,8 +500,8 @@ function CliqueRow() {
     [],
   )
   // Optional: while loading, on error, or for someone who follows nobody, it takes no space.
-  // SP-PRODUCT-004 Phase 2 (design_v2): the same members as the cobalt "My Clique" band under the header.
-  if (v2 && relationships.data) return <CliqueBand clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
+  // SP-PRODUCT-004 Phase 2 (design_v2): design v6's Your Clique capsule.
+  if (v2 && relationships.data) return <CliqueCapsule clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (layout && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [])} samples={samples} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))

@@ -1,74 +1,63 @@
 /*
- * SP-PRODUCT-004 v1.1 Phase 2.1: the new visual system's tokens, applied only while the design_v2 switch is on
+ * SP-PRODUCT-004 Phase 2: the new visual system's tokens, applied only while the design_v2 switch is on
  * (useDesignV2 sets data-design="v2" on the root element; nothing here matches otherwise, so with the switch off
  * the app looks exactly as before).
  *
  * The app's colours are Tailwind theme variables (src/index.css), so redefining them here restyles every screen at
- * once without touching a component. Roles, from the approved visual references:
+ * once. Roles, from the founder's design v6 (docs/sp-product-004/VISUAL-BASELINE.md):
  *
- *   cobalt   #1A3FD9  identity: the header band, primary buttons, links, the member's own marks
- *   seafoam  #4FD8B4  relationships: Clique and follow marks, the take connector, connected people
- *   reading  #F5F7FC  the page ground, with white cards for anything people read
- *   ink      #0F172A  text, with slate greys for secondary text and edges
+ *   ivory    #FAF7F1  the page ground, the header included, with white cards and warm hairlines
+ *   navy     #101A36  text and icons, with #3E4766 and #545C77 for secondary text
+ *   cobalt   #2447A6  links, the bell's dot, and half of the split Create button
+ *   seafoam  #A8D9CF  the Clique count, the new-post dots, and the other half of Create
  *
- * Apricot stays as it is: it marks Connection Points, whose look is not part of this change. Contrast pairs are
- * checked in src/app/designV2.test.ts. Dark mode comes with milestone 2.5.
+ * Media brings the rest of the colour. Apricot stays as it is and appears in the badge only. Contrast pairs are
+ * checked in src/app/designV2.test.tsx. Dark mode is not part of this file yet.
  */
 :root[data-design='v2'] {
   --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-sp-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-paper: #f5f7fc;
+  --color-paper: #faf7f1;
   --color-card: #ffffff;
 
-  --color-ink-50: #f8fafc;
-  --color-ink-100: #f1f5f9;
-  --color-ink-200: #e2e8f0;
-  --color-ink-300: #cbd5e1;
-  --color-ink-400: #5b677a;
-  --color-ink-500: #475569;
-  --color-ink-600: #334155;
-  --color-ink-700: #1e293b;
-  --color-ink-800: #172033;
-  --color-ink-900: #0f172a;
+  --color-ink-50: #f7f3ea;
+  --color-ink-100: #f0ebe0;
+  --color-ink-200: #e5dfd2;
+  --color-ink-300: #cbc3b2;
+  --color-ink-400: #5f6780;
+  --color-ink-500: #545c77;
+  --color-ink-600: #3e4766;
+  --color-ink-700: #2f3857;
+  --color-ink-800: #1d2747;
+  --color-ink-900: #101a36;
 
-  --color-brand-50: #eef2fd;
-  --color-brand-100: #dce3fb;
-  --color-brand-200: #b9c7f6;
-  --color-brand-300: #8da3ef;
-  --color-brand-400: #5677e5;
-  --color-brand-500: #2e55df;
-  --color-brand-600: #1a3fd9;
-  --color-brand-700: #122ea6;
-  --color-brand-800: #0f2685;
-  --color-brand-900: #0c1e68;
+  --color-brand-50: #eef2fb;
+  --color-brand-200: #b8c8ec;
+  --color-brand-600: #2447a6;
+  --color-brand-700: #1d3a8a;
+  --color-brand-900: #0c1631;
 
-  --color-hairline: #e2e8f0;
-  --color-card-edge: #e2e8f0;
-  --color-field-edge: #cbd5e1;
-  --color-muted: #475569;
+  --color-hairline: #e5dfd2;
+  --color-card-edge: #e5dfd2;
+  --color-field-edge: #cbc3b2;
+  --color-muted: #545c77;
 
-  --color-sp-primary: #1a3fd9;
-  --color-sp-primary-raised: #2e55df;
-  --color-sp-link: #1a3fd9;
-  --color-sp-secondary: #4fd8b4;
-  --color-sp-secondary-tint: #e6faf4;
-  --color-sp-secondary-text: #0b6650;
-  --color-sp-secondary-on-dark: #4fd8b4;
-  --color-sp-identity-ink: #0f172a;
-  --color-sp-identity-muted: #475569;
-  --color-sp-topic-chip: #eef2f7;
-  --color-sp-bg: #f5f7fc;
-  --color-sp-ink: #0f172a;
-  --color-sp-muted: #475569;
-  --color-sp-muted-on-dark: #dce3fb;
-  --color-sp-pagination: #8da3ef;
+  --color-sp-primary: #2447a6;
+  --color-sp-link: #2447a6;
+  --color-sp-secondary: #a8d9cf;
+  --color-sp-secondary-tint: #dcefea;
+  --color-sp-secondary-text: #1f5c50;
+  --color-sp-identity-ink: #101a36;
+  --color-sp-identity-muted: #545c77;
+  --color-sp-topic-chip: #f0ebe0;
+  --color-sp-bg: #faf7f1;
+  --color-sp-ink: #101a36;
+  --color-sp-muted: #545c77;
+  --color-sp-muted-on-dark: #cdd1e0;
 
-  /* Shape and elevation: softer, borderless cards that lift slightly off the reading ground. */
-  --radius-card: 16px;
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 20px -8px rgb(15 23 42 / 0.12);
-  --shadow-nav: 0 12px 32px -14px rgb(15 23 42 / 0.35);
-  --sp2-shadow-raised: 0 8px 24px rgb(15 23 42 / 0.12);
+  /* Shape: large, calm radii; a hairline separates, not a shadow. */
+  --radius-card: 28px;
 }
 
 :root[data-design='v2'] body {
@@ -76,123 +65,122 @@
   color: var(--color-ink-900);
 }
 
-/* ---------------------------------------------------------------------------
- * 2.2 Screens: the shell, Home, Profile, My Split and My Clique. Selectors use the screens' own test ids and roles,
- * so no component changes shape for members with the switch off.
- */
-
-/* Cards: borderless; the soft shadow does the separating. */
+/* Cards: one hairline, no lift. (Tailwind writes the shadow's value into its class, so the class is set, not a token.) */
+:root[data-design='v2'] .shadow-card {
+  box-shadow: 0 0 0 1px var(--color-hairline);
+}
+:root[data-design='v2'] .shadow-nav {
+  box-shadow: 0 0 0 1px rgb(16 26 54 / 0.06), 0 14px 34px -18px rgb(16 26 54 / 0.45);
+}
 :root[data-design='v2'] .border-card-edge {
   border-color: transparent;
 }
 
 /* Bold, tight headings. */
 :root[data-design='v2'] main h1 {
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.025em;
 }
-:root[data-design='v2'] [data-testid='member-brand'] span {
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
 
-/* Header (VISUAL-BASELINE.md): the wordmark alone, large, then Notifications, Insights and Settings. On Home the
-   Connection Points strip is the second row and My Clique the third. */
-:root[data-design='v2'] [data-testid='member-brand'] img {
-  display: none;
+/*
+ * Header: no band. The badge and the wordmark on ivory, the page showing faintly through as it scrolls; its height is
+ * unchanged (the desktop rails start right below it).
+ */
+:root[data-design='v2'] [data-testid='member-header'] {
+  background: rgb(250 247 241 / 0.88);
+  color: var(--color-ink-900);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
 }
 :root[data-design='v2'] [data-testid='member-brand'] span {
-  font-size: 27px;
-  line-height: 1.2;
+  color: var(--color-ink-900);
+  font-family: 'Archivo Variable', 'Archivo', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-size: 21px;
+  letter-spacing: -0.02em;
 }
 :root[data-design='v2'] [data-testid='header-end'] a,
-:root[data-design='v2'] [data-testid='header-end'] button:not([data-testid='score-chip']) {
-  width: 2.25rem;
+:root[data-design='v2'] [data-testid='header-end'] button {
+  color: var(--color-ink-900);
+  outline-color: var(--color-brand-600);
 }
-@media (max-width: 389.98px) {
-  :root[data-design='v2'] [data-testid='member-brand'] span {
-    font-size: 23px;
+:root[data-design='v2'] [data-testid='header-end'] a:hover,
+:root[data-design='v2'] [data-testid='header-end'] button:hover,
+:root[data-design='v2'] [data-testid='header-end'] a[aria-current='page'] {
+  background: var(--color-ink-100);
+}
+:root[data-design='v2'] [data-testid='header-end'] svg {
+  stroke-width: 1.7;
+}
+/* The bell's count is a small dot here; the number is in the link's name. */
+:root[data-design='v2'] [data-testid='header-end'] [data-testid='activity-badge'] {
+  top: -2px;
+  right: -2px;
+  width: 11px;
+  min-width: 0;
+  height: 11px;
+  padding: 0;
+  border-color: var(--color-paper);
+  background: var(--color-brand-600);
+  font-size: 0;
+}
+/* Home on a phone keeps its header to the points and the bell; Insights and Settings are in it everywhere else. */
+@media (max-width: 899.98px) {
+  :root[data-design='v2'] [data-testid='member-header'][data-home='true'] [data-testid='header-insights'],
+  :root[data-design='v2'] [data-testid='member-header'][data-home='true'] [data-testid='header-feedback'],
+  :root[data-design='v2'] [data-testid='member-header'][data-home='true'] [data-testid='header-settings'] {
+    display: none;
   }
 }
 
-/* Home: Your Clique is the cobalt "My Clique" band (designV2Home.tsx); it sits flush under the header. */
-:root[data-design='v2'] section[data-testid='clique-row'][data-layout='v2'] [data-ring] {
-  box-shadow: 0 0 0 2.5px var(--color-brand-600), 0 0 0 5px var(--color-sp-secondary) !important;
-}
-
-/* Immersive photo posts: the photo edge to edge with no rounding, the actions in white on the dark ground. */
+/* Photo posts: the picture is the card. While it loads the frame stays dark, so the white byline still reads. */
 :root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] {
-  border-radius: 0;
-  background: #1e293b;
-  color: #e2e8f0;
+  border-radius: var(--radius-card);
+  background: #1d2747;
+  color: #e5dfd2;
 }
-/* While the photo loads (or if it can't), the frame stays dark so the white byline and caption still read. */
 :root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > .animate-pulse {
-  background: #273449;
+  background: #2f3857;
 }
 :root[data-design='v2'] [data-variant='immersive'] [data-testid='post-photo'] > div > p {
-  color: #e2e8f0;
+  color: #e5dfd2;
 }
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > span,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > a,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > a {
-  color: #ffffff;
+/* A liked heart over a picture: a lighter red, so it reads on the dark. */
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] [data-testid='like-action'][aria-pressed='true'] svg {
+  color: #ff6b6b;
 }
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > button:hover,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] > span > button:hover {
-  background: rgb(255 255 255 / 0.12);
+/* A short post is set large, in two steps by its length (textPostFormat.ts). */
+:root[data-design='v2'] [data-statement='xl'] {
+  font-size: 1.75rem;
+  line-height: 1.18;
 }
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-danger {
-  color: #ff8a8a;
+:root[data-design='v2'] [data-statement='lg'] {
+  font-size: 1.375rem;
+  line-height: 1.27;
 }
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='post-actions'] .text-brand-600 {
-  color: var(--color-sp-secondary);
+/* The mark for a cropped photo goes to the free corner; the actions are at the right. */
+:root[data-design='v2'] [data-variant='immersive'] [data-testid='photo-expand-hint'] {
+  top: 14px;
+  right: auto;
+  bottom: auto;
+  left: 14px;
 }
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-menu'] > div > button {
-  background: rgb(15 23 42 / 0.45);
-  color: #ffffff;
-}
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] p,
-:root[data-design='v2'] [data-variant='immersive'] [data-testid='immersive-context'] a {
-  color: #cbd5e1;
-}
-
-/* Posts: the member's own Clique marks and media sit on rounder, softer cards. */
 :root[data-design='v2'] [data-testid='post-photo'],
 :root[data-design='v2'] [data-testid='post-video'] {
-  border-radius: 14px;
+  border-radius: 20px;
 }
 
-/* The navigation bar: Create becomes the one round cobalt action in the middle. */
-:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) svg {
-  box-sizing: content-box;
-  width: 24px;
-  height: 24px;
-  margin-top: -20px;
-  padding: 12px;
-  border-radius: 9999px;
-  background: var(--color-brand-600);
-  color: #ffffff;
-  box-shadow: 0 6px 16px -4px rgb(26 63 217 / 0.55), 0 0 0 4px var(--color-card);
-}
-:root[data-design='v2'] nav[data-testid='member-bar'] > a:nth-child(3) {
-  background: transparent;
-}
-
-/* Profile: the generated cover in the new cobalts, with a seafoam split line. */
+/* Profile: the generated cover in cobalt, with a seafoam split line. */
 :root[data-design='v2'] [data-testid='profile-cover'] {
   background: var(--color-brand-600) !important;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(1) {
-  stop-color: #3a63ea;
+  stop-color: #3156b5;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(2) {
-  stop-color: #1a3fd9;
+  stop-color: #2447a6;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] linearGradient stop:nth-child(3) {
-  stop-color: #0f2685;
+  stop-color: #172f70;
 }
 :root[data-design='v2'] [data-testid='profile-cover'] line:nth-of-type(2) {
   stroke: var(--color-sp-secondary);
@@ -205,8 +193,25 @@
 }
 :root[data-design='v2'] [data-surface='midnight'] {
   --sp-emphasis: var(--color-brand-200);
-  --color-sp-ink: #f5f7fc;
-  --color-sp-muted: #c7d0ea;
-  --color-brand-600: #b9c7f6;
-  --color-sp-link: #b9c7f6;
+  --color-sp-ink: #faf7f1;
+  --color-sp-muted: #cdd1e0;
+  --color-brand-600: #b8c8ec;
+  --color-brand-700: #b8c8ec;
+  --color-ink-900: #faf7f1;
+  --color-sp-link: #b8c8ec;
+}
+/* Comments opened under a midnight post sit on their own white panel, in the usual colours. */
+:root[data-design='v2'] [data-surface='midnight'] [data-testid='inline-comments'] {
+  --color-sp-ink: #101a36;
+  --color-sp-muted: #545c77;
+  --color-brand-600: #2447a6;
+  --color-brand-700: #1d3a8a;
+  --color-ink-900: #101a36;
+  --color-sp-link: #2447a6;
+  margin-top: 12px;
+  padding: 12px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-card);
+  color: var(--color-ink-900);
 }

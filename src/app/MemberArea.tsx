@@ -27,7 +27,7 @@ import { AvatarProvider } from './avatars'
 import { PostMetaProvider } from './content'
 import { RecognitionProvider } from './recognition'
 import { ProgressProvider } from './journey'
-import { ConnectionProvider } from './connection'
+import { ConnectionProvider, HeaderPoints } from './connection'
 import { LoyaltyReadingProvider } from './loyaltyReading'
 import { TourProvider, TourSandboxProvider } from './tour'
 import { EducationMoments, EducationProvider } from './education'
@@ -45,7 +45,8 @@ import { HistoryTracker, ScrollRestoration, ShellBack, useUx13 } from './navigat
 import { HeaderActions } from './ux13Layout'
 import { RailCreatorsCard, RailInterestsCard } from './discover13'
 import { ActivityBell } from './activity'
-import { useDesignV2 } from './designV2'
+import { useDesignV2, useDesignV2On } from './designV2'
+import { SplitCreateMark, V2Icons } from './designV2Icons'
 
 /**
  * The members area (/app): invited, signed-in members only (RequireAuth wraps
@@ -737,11 +738,31 @@ const NAV = [
   { to: '/app/profile', label: 'Profile', icon: NavIcons.profile, tour: 'profile' },
 ]
 
+/** Design v6's thin icons for the same destinations (design_v2). Create is the split button in the bar. */
+const V2_NAV_ICONS: Partial<Record<string, (p: { className?: string }) => ReactNode>> = {
+  home: V2Icons.home,
+  discover: V2Icons.discover,
+  split: V2Icons.split,
+  profile: V2Icons.profile,
+}
+
 /** The header's two utilities (SP-UX-001 r2): the one Insights hub and Settings. */
 const HEADER_TOOLS = [
   { to: '/app/insights', label: 'Insights', icon: NavIcons.insights, testId: 'header-insights', tour: 'insights' },
   { to: '/app/settings', label: 'Settings', icon: NavIcons.settings, testId: 'header-settings', tour: 'settings' },
 ]
+
+function NavIcon({ item, v2 }: { item: (typeof NAV)[number]; v2: boolean }) {
+  const Icon = (v2 && V2_NAV_ICONS[item.tour]) || item.icon
+  return <Icon />
+}
+
+/** A destination in design v6's glass bar: thin icon over label, ink and slightly heavier when current; no fill. */
+const v2BarItemClass = (active: boolean) =>
+  clsx(
+    'group relative grid min-h-12 content-center justify-items-center gap-1 rounded-[20px] text-micro leading-none transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-brand-500 [&>svg]:size-[23px]',
+    active ? 'font-semibold text-ink-900 [&>svg]:[stroke-width:2]' : 'font-medium text-muted hover:text-ink-900',
+  )
 
 /**
  * The members area's shell, Cobalt Signature, as the approved preview
@@ -760,6 +781,9 @@ function MemberLayout() {
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
   // SP-UX-002 v1.3 S3: each behind its switch (absent means off, and the shell is exactly as before).
   const ux = useUx13()
+  // SP-PRODUCT-004 design v6 (design_v2): the points sit in Home's header, and the bar is the floating glass pill.
+  const v2 = useDesignV2On()
+  const onHome = useLocation().pathname.replace(/\/+$/, '') === '/app'
   return (
     <ToastProvider>
       <PublishingProvider>
@@ -780,7 +804,7 @@ function MemberLayout() {
           </a>
 
           {/* The cobalt band (.app-header): 14px 16px 10px, 64px tall, full width on every screen. */}
-          <header data-testid="member-header" className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
+          <header data-testid="member-header" data-home={v2 && onHome ? 'true' : undefined} className="sticky top-0 z-40 bg-brand-600 pt-[env(safe-area-inset-top)] text-paper">
             <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
               <Link to="/app" aria-label="Splitpost home" className="flex items-center gap-2 rounded-xl focus-visible:outline-white" data-testid="member-brand">
                 <SplitpostLogo className="size-[30px]" />
@@ -789,6 +813,7 @@ function MemberLayout() {
                 </span>
               </Link>
               <div className="flex min-w-0 items-center gap-1.5" data-testid="header-end">
+              {v2 && onHome && <HeaderPoints />}
               {/* SP-UX-002 v1.3 (ux13_layout; FA-04): Insights, Help Shape Splitpost and Settings; Create is in the navigation. */}
               {ux.layout ? (
                 <HeaderActions />
@@ -836,7 +861,7 @@ function MemberLayout() {
             >
               {NAV.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.end} title={item.label} data-tour={item.tour} className={({ isActive }) => railItemClass(lit(item, isActive))}>
-                  <item.icon />
+                  <NavIcon item={item} v2={v2} />
                   <span>{item.label}</span>
                 </NavLink>
               ))}
@@ -871,12 +896,16 @@ function MemberLayout() {
           <nav
             aria-label="Main"
             data-testid="member-bar"
-            className="fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden"
+            className={
+              v2
+                ? 'fixed inset-x-4 bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 mx-auto grid h-[68px] max-w-[420px] grid-cols-5 items-center rounded-[34px] bg-card/88 px-2 shadow-nav backdrop-blur-xl backdrop-saturate-[1.8] desk:hidden'
+                : 'fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 rounded-[22px] border border-hairline bg-card px-1.5 pb-[calc(10px+env(safe-area-inset-bottom))] pt-1.5 shadow-nav desk:hidden'
+            }
           >
             {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => barItemClass(lit(item, isActive))}>
-                <item.icon />
-                <span>{item.label}</span>
+              <NavLink key={item.to} to={item.to} end={item.end} data-tour={item.tour} className={({ isActive }) => (v2 ? v2BarItemClass(lit(item, isActive)) : barItemClass(lit(item, isActive)))}>
+                {v2 && item.tour === 'create' ? <SplitCreateMark /> : <NavIcon item={item} v2={v2} />}
+                <span className={v2 && item.tour === 'create' ? 'sr-only' : undefined}>{item.label}</span>
               </NavLink>
             ))}
           </nav>

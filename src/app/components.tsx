@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Repeat2, Sparkles, Trash2 } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -26,7 +26,8 @@ import { PostTags, usePostLayout, usePostTopics } from './postTopics'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
-import { PostReactionLines, takePath, usePostReaction, useReactionsOn } from './reactions'
+import { PostReactionLines, ReactionInset, takePath, takesPath, usePostReaction, useReactionsOn } from './reactions'
+import { V2Icons } from './designV2Icons'
 import { useDesignV2On } from './designV2'
 import { formatTextPost } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
@@ -273,6 +274,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const [likes, setLikes] = useState(post.likeCount)
   const [comments, setComments] = useState(post.commentCount)
   const [busy, setBusy] = useState(false)
+  // design_v2: the heart pops once each time the member likes (never on load, never with reduced motion).
+  const [pop, setPop] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const ownMenuButton = useRef<HTMLButtonElement>(null)
   const [editing, setEditing] = useState(false)
@@ -309,6 +312,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     setError(null)
     setLiked(next)
     setLikes((n) => n + (next ? 1 : -1))
+    if (next) setPop((n) => n + 1)
     try {
       await (next ? api.like(post.id) : api.unlike(post.id))
     } catch (e) {
@@ -375,40 +379,48 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       testId="delete-post"
     />
   )
-  const likeButton = (
+  /**
+   * Design v6: Like, Comment and React. On a photo they stand in a column over the picture (white, count under the
+   * heart); on a text card they lead the action row.
+   */
+  const over = 'grid min-h-11 w-11 content-center justify-items-center gap-0.5 rounded-xl text-caption font-semibold leading-none text-white [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.45))] focus-visible:outline-2 focus-visible:outline-white disabled:opacity-100'
+  const likeButton = (onMedia: boolean) => (
     <button
       type="button"
       onClick={toggleLike}
       disabled={busy}
       aria-pressed={liked}
       title={liked ? 'Unlike' : 'Like'}
-      className={clsx(actionClass, liked && 'text-danger')}
+      className={onMedia ? over : clsx(actionClass, 'disabled:opacity-100', liked && 'text-danger!')}
       data-testid="like-action"
     >
-      <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
+      <span key={pop} className={clsx('block', pop > 0 && liked && 'motion-safe:animate-pop')}>
+        <V2Icons.heart filled={liked} className={onMedia ? 'size-[26px]' : 'size-[23px]'} />
+      </span>
       <span className="sr-only">{`${liked ? 'Unlike' : 'Like'}${likes > 0 ? ', ' : ''}`}</span>
       {likes > 0 && (
-        <>
-          <span className="tabular-nums">{likes}</span>
+        <span className="tabular-nums">
+          {likes}
           <span className="sr-only">{likes === 1 ? ' like' : ' likes'}</span>
-        </>
+        </span>
       )}
     </button>
   )
-  const commentButton = (
+  const commentButton = (onMedia: boolean) => (
     <button
       type="button"
       onClick={toggleComments}
       aria-expanded={commentsOpen}
       aria-controls={commentsOpen ? commentsId : undefined}
       title="Comment"
-      className={clsx(actionClass, commentsOpen && 'text-brand-600')}
+      className={onMedia ? over : clsx(actionClass, commentsOpen && 'text-brand-600!')}
       data-testid="comment-toggle"
     >
-      <MessageSquare className="size-5" aria-hidden="true" />
+      <V2Icons.comment className={onMedia ? 'size-[26px]' : 'size-[23px]'} />
       {comments > 0 ? (
         <>
-          <span className="tabular-nums">{comments}</span>
+          {/* Under a photo the count is written out just below the picture. */}
+          <span className={onMedia ? 'sr-only' : 'tabular-nums'}>{comments}</span>
           <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
         </>
       ) : (
@@ -419,48 +431,59 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
 
   // Add your take only where the repost menu would offer it (the switch on, the server allowing it, not your own).
   const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
+  const reactLink = (onMedia: boolean) =>
+    takeAllowed && (
+      <Link to={takePath(post.id)} title="Add your take" className={onMedia ? over : actionClass} data-testid="add-take">
+        <V2Icons.react className={onMedia ? 'size-[26px]' : 'size-[23px]'} />
+        <span className="sr-only">Add your take</span>
+      </Link>
+    )
+  // The rest of what a card can do, kept but quiet; Repost is one tap here, because React has its own place.
+  const quietActions = (
+    <>
+      <RepostButton post={post} takeInMenu={false} />
+      <ShareAction post={post} />
+      <SaveButton post={post} />
+      {post.isMine && <PostViewsButton post={post} />}
+    </>
+  )
+  const takes = reaction?.takes ?? 0
+  const takesLink = takes > 0 && (
+    <Link to={takesPath(post.id)} className="inline-flex min-h-10 items-center text-meta font-medium text-sp-muted hover:underline" data-testid="post-takes-link">
+      {takes === 1 ? '1 take' : `${takes} takes`}
+    </Link>
+  )
   // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
   const creatorStyle = usePostStyle(post.id, body, editorial)
 
   if (editorial) {
     const f = formatTextPost(body)
-    const soft = f.kind !== 'statement'
     const cs = creatorStyle
     // Text in a segment, with the creator's emphasis when they chose some.
     const words = (text: string, from = 0) =>
       cs && cs.marks.length > 0 ? <StyledText text={text} offset={charOffset(body, text, from)} marks={cs.marks} /> : <LinkedText text={text} />
     const headlineAt = f.kind === 'headline' ? body.indexOf(f.headline) + f.headline.length : 0
+    const reading = 'whitespace-pre-wrap break-words text-subhead leading-[1.55] text-pretty text-sp-ink'
     return (
       <div
-        className={clsx('relative overflow-hidden rounded-card px-4 pb-3 pt-3.5 shadow-card', cs ? SURFACE[cs.background] : soft ? 'bg-sp-secondary-tint' : 'bg-card')}
+        className={clsx('relative rounded-card px-5 pb-2.5 pt-4 shadow-card', cs ? SURFACE[cs.background] : 'bg-card')}
         data-testid="post-editorial"
         data-format={f.kind}
         data-surface={cs ? cs.background : undefined}
         data-align={cs ? cs.align : undefined}
       >
-        {!cs && f.kind === 'headline' && (
-          <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-10 size-44 rounded-full bg-sp-secondary/25" />
-        )}
-        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial" className="relative">
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="editorial">
           {repostLine}
           {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
-          <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
-            <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'none'} />
-            <div className="min-w-0">
-              <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-subhead font-extrabold leading-tight text-sp-ink [&>a]:font-extrabold">
+          <header className="flex items-center gap-2.5">
+            <MemberAvatarLink member={post.author} size={36} />
+            {/* 24px lines: the name and the time are links, one above the other (WCAG 2.5.8). */}
+            <div className="-my-1 min-w-0 flex-1 [&_a]:inline-block [&_a]:min-w-6">
+              <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-body font-semibold leading-6 text-sp-ink">
                 <MemberLink member={post.author} />
-                {post.authorInMyClique && (
-                  <Chip tone="clique" className="h-5 px-1.5">
-                    Clique
-                  </Chip>
-                )}
               </p>
-              <p className="truncate text-meta leading-normal text-sp-muted">
-                {profilePath(post.author) && (
-                  <>
-                    <MemberUsername member={post.author} /> ·{' '}
-                  </>
-                )}
+              <p className="truncate text-meta leading-6 text-sp-muted">
+                {post.authorInMyClique && 'Clique · '}
                 <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
                   <When iso={post.createdAt} />
                 </Link>
@@ -469,57 +492,37 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             </div>
             {menus('below')}
           </header>
-          <div className={clsx('mt-4', cs?.align === 'center' && 'text-center')} data-testid="post-caption">
-            {/* A seafoam accent, decoration only. */}
-            <span aria-hidden="true" className={clsx('mb-3 flex items-center gap-2', cs?.align === 'center' && 'justify-center')}>
-              {f.kind === 'statement' && <span className="size-4 rounded-full bg-[linear-gradient(90deg,var(--color-sp-secondary)_50%,var(--color-sp-secondary-text)_50%)]" />}
-              <span className="h-1 w-14 rounded-full bg-sp-secondary" />
-            </span>
+          <div className={clsx('mt-3.5', cs?.align === 'center' && 'text-center')} data-testid="post-caption">
             {f.kind === 'statement' && (
               <p
-                className={clsx(
-                  'whitespace-pre-wrap break-words font-display font-extrabold leading-[1.08] tracking-[-0.025em] text-pretty text-sp-ink',
-                  f.size === 'xl' ? 'text-display' : 'text-title-lg',
-                )}
+                data-statement={f.size}
+                className="whitespace-pre-wrap break-words font-display font-bold tracking-[-0.025em] text-pretty text-sp-ink"
               >
                 {words(f.text)}
               </p>
             )}
             {f.kind === 'headline' && (
               <>
-                <p className="whitespace-pre-wrap break-words font-display text-display font-extrabold leading-[1.05] tracking-[-0.03em] text-pretty text-brand-600">
+                <p className="whitespace-pre-wrap break-words font-display text-title-lg font-bold leading-[1.2] tracking-[-0.025em] text-pretty text-sp-ink">
                   {words(f.headline)}
                 </p>
-                <p className="mt-3 whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
-                  {words(f.rest, headlineAt)}
-                </p>
+                <p className={clsx('mt-2.5', reading)}>{words(f.rest, headlineAt)}</p>
               </>
             )}
-            {f.kind === 'reading' && (
-              <p className="whitespace-pre-wrap break-words text-subhead leading-[1.6] text-pretty text-sp-ink">
-                {words(f.text)}
-              </p>
-            )}
+            {f.kind === 'reading' && <p className={reading}>{words(f.text)}</p>}
           </div>
+          <PostReactionLines post={post} look="v2" />
           {tags.length > 0 && <PostTags tags={tags} className="mt-3" />}
-          <footer className="-mx-2 mt-3 flex items-center justify-between gap-0.5" data-testid="post-actions">
-            {likeButton}
-            {commentButton}
-            <RepostButton post={post} />
-            <ShareAction post={post} />
-            <SaveButton post={post} />
+          <footer className="-mx-2 mt-2.5 flex flex-wrap items-center justify-between" data-testid="post-actions">
+            <span className="flex items-center">
+              {likeButton(false)}
+              {commentButton(false)}
+              {reactLink(false)}
+            </span>
+            <span className="flex items-center">{quietActions}</span>
           </footer>
-          {takeAllowed && (
-            <Link
-              to={takePath(post.id)}
-              className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-brand-600 bg-card/60 text-subhead font-bold text-brand-600 transition-colors hover:bg-brand-50"
-              data-testid="add-take"
-            >
-              <Plus className="size-5" aria-hidden="true" /> Add your take
-            </Link>
-          )}
+          {takesLink && <div className="-mt-1">{takesLink}</div>}
           <LoyaltyCardLine post={post} />
-          <PostReactionLines post={post} />
           {error !== null && (
             <div className="mt-2">
               <ErrorNote error={error} />
@@ -535,73 +538,74 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
 
   if (immersive) {
     return (
-      <div className="-mx-3 overflow-hidden bg-ink-900 text-paper shadow-card sm:mx-0 sm:rounded-card" data-testid="post-immersive">
+      <div data-testid="post-immersive">
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="immersive">
           {(repostLine || post.suggestion) && (
-            <div className="px-4 pt-3" data-testid="immersive-context">
+            <div className="px-1 pb-0.5" data-testid="immersive-context">
               {repostLine}
               {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
             </div>
           )}
           <div className="relative">
-            <PostPhoto post={post} bleed />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3.5 [&_a]:pointer-events-auto">
-              <header className="flex min-w-0 items-center gap-2.5">
-                <MemberAvatarLink member={post.author} size={44} ring={post.authorInMyClique ? 'clique' : 'surface'} />
-                <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-1.5 text-subhead font-extrabold leading-tight [&_a]:text-paper">
+            <PostPhoto post={post} bleed maxRatio={4 / 3} />
+            <ReactionInset post={post} />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-2 rounded-b-card bg-[linear-gradient(rgb(10_10_14/0),rgb(10_10_14/0.55)_40%,rgb(10_10_14/0.82))] pb-4 pl-5 pr-3 pt-[72px]">
+              <div className="min-w-0 flex-1 text-white [&_a]:pointer-events-auto">
+                <header className="flex min-w-0 items-center gap-2">
+                  <MemberAvatarLink member={post.author} size={28} />
+                  {/* A long name keeps its line; the time then goes under it. */}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-body font-bold leading-6 [&_a]:truncate [&_a]:font-bold [&_a]:text-white [&_span]:text-white">
                     <MemberLink member={post.author} />
-                    {post.authorInMyClique && (
-                      <Chip tone="clique" className="h-5 px-1.5">
-                        Clique
-                      </Chip>
-                    )}
                   </p>
-                  <p className="truncate text-meta leading-normal text-white/85 [&_a]:text-white/85">
-                    {profilePath(post.author) && (
-                      <>
-                        <MemberUsername member={post.author} /> ·{' '}
-                      </>
-                    )}
+                  <p className="shrink-0 text-meta leading-6 text-white/85 [&_a]:inline-block [&_a]:min-w-6">
+                    {post.authorInMyClique && 'Clique · '}
                     <Link to={`/app/post/${post.id}`} state={linkState} className="hover:underline" data-testid="post-permalink">
                       <When iso={post.createdAt} />
                     </Link>
                   </p>
-                </div>
-                <div className="pointer-events-auto ml-auto self-start" data-testid="immersive-menu">
-                  {menus('above')}
-                </div>
-              </header>
-              {body !== '' && (
-                <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words font-display text-title font-extrabold leading-[1.25] tracking-[-0.01em] text-paper [&_a]:text-paper [&_a]:underline" data-testid="post-caption">
-                  <LinkedText text={body} />
-                </p>
-              )}
+                  </div>
+                </header>
+                {body !== '' && (
+                  <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-subhead font-semibold leading-[23px] tracking-[-0.01em] text-white [&_a]:text-white [&_a]:underline" data-testid="post-caption">
+                    <LinkedText text={body} />
+                  </p>
+                )}
+              </div>
+              <div className="pointer-events-auto -mb-1 grid shrink-0 gap-0.5" data-testid="post-actions">
+                {likeButton(true)}
+                {commentButton(true)}
+                {reactLink(true)}
+              </div>
             </div>
           </div>
-          <div className="px-2 pb-3 pt-1">
-            <footer className="flex items-center justify-between gap-0.5" data-testid="post-actions">
-              {likeButton}
-              {commentButton}
-              <RepostButton post={post} />
-              <ShareAction post={post} />
-              <SaveButton post={post} />
-            </footer>
-            {takeAllowed && (
-              <Link
-                to={takePath(post.id)}
-                className="mx-2 mt-2 flex h-12 items-center justify-center gap-2 rounded-full border-2 border-white/90 text-subhead font-bold text-paper transition-colors hover:bg-white/10 focus-visible:outline-white"
-                data-testid="add-take"
-              >
-                <Plus className="size-5" aria-hidden="true" /> Add your take
-              </Link>
-            )}
+          <div className="flex items-start gap-2 pl-1" data-testid="post-below">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+              {comments > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleComments}
+                  aria-expanded={commentsOpen}
+                  aria-controls={commentsOpen ? commentsId : undefined}
+                  className="inline-flex min-h-10 items-center text-meta font-medium text-sp-muted hover:underline"
+                  data-testid="view-comments"
+                >
+                  {comments === 1 ? '1 comment' : `${comments} comments`}
+                </button>
+              )}
+              {takesLink}
+            </div>
+            <div className="-mr-2 flex shrink-0 items-center [&_[aria-expanded]>svg]:text-sp-muted">
+              {quietActions}
+              <div data-testid="immersive-menu" className="[&>div]:m-0">
+                {menus('above')}
+              </div>
+            </div>
           </div>
-          <div className="space-y-2 bg-card px-4 py-3 text-ink-900 empty:hidden" data-testid="immersive-below">
+          <div className="space-y-2 px-1 pb-1 empty:hidden" data-testid="immersive-below">
             {tags.length > 0 && <PostTags tags={tags} />}
             <LoyaltyCardLine post={post} />
-            <PostReactionLines post={post} />
+            <PostReactionLines post={post} look="v2" />
             {error !== null && <ErrorNote error={error} />}
             {commentsOpen && <InlineComments post={post} id={commentsId} onCount={setComments} />}
           </div>
@@ -748,7 +752,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             disabled={busy}
             aria-pressed={liked}
             title={liked ? 'Unlike' : 'Like'}
-            className={clsx(actionClass, liked && 'text-danger')}
+            className={clsx(actionClass, liked && 'text-danger!')}
             data-testid="like-action"
           >
             <Heart className={clsx('size-5', liked && 'fill-current')} aria-hidden="true" />
@@ -767,7 +771,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               aria-expanded={commentsOpen}
               aria-controls={commentsOpen ? commentsId : undefined}
               title="Comment"
-              className={clsx(actionClass, commentsOpen && 'text-brand-600')}
+              className={clsx(actionClass, commentsOpen && 'text-brand-600!')}
               data-testid="comment-toggle"
             >
               <MessageSquare className="size-5" aria-hidden="true" />

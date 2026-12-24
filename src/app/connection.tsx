@@ -7,6 +7,7 @@ import { SplitpostLogo } from '../logo/SplitpostLogo'
 import type { ConnectionProgress, LatestAward, MemberConnection, PointsEntry, PointsScheduleItem, Post, ReferralJourney } from './api'
 import { useAppApi, useMaybeMyProfile } from './AppApiContext'
 import { initialPoints, pointsReducer, postKey, type AwardTarget, type Float, type Milestone, type Pending, type PointsAction, type PointsState } from './pointsStore'
+import { PointsGlyph } from './designV2Icons'
 import { PausedNote, PausedTag, PendingPill, PointsLiveRegion, SessionPill, useCountUp, useGain } from './points'
 import { POINTS_COPY } from './pointsCopy'
 import { BoostButton } from './boost'
@@ -694,6 +695,54 @@ export function HowPointsWork({ compact = false, onNavigate }: { compact?: boole
         <ArrowUpRight className="size-4" aria-hidden="true" />
       </a>
     </div>
+  )
+}
+
+/**
+ * SP-PRODUCT-004 design v6 (design_v2): Home's points, in the header. The same confirmed figure as the card it replaces,
+ * counting up as it did, and a tap opens the same sheet (progress, today's points and, with clique_loyalty on, the
+ * simulated line). Its name says in full what "CP" is, and that the figure is simulated where it is.
+ */
+export function HeaderPoints() {
+  const ctx = useConnection()
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  const account = ctx?.loyalty ?? null
+  const p = ctx?.progress ?? null
+  const figure = account ? (account.lifetime ?? account.balance) : p?.score
+  const shown = useCountUp(figure ?? undefined)
+  if (!ctx || figure === undefined || figure === null) return null
+  const consolidated = ctx.rewardsConsolidated === true
+  const name = account ? 'Connection Points, simulated' : consolidated ? 'Connection Points' : 'Connection Score'
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 transition-colors duration-150 ease-out"
+        data-testid="header-points"
+        data-tour="score"
+        data-paused={ctx.paused ? 'true' : undefined}
+      >
+        {ctx.paused ? <Pause className="size-3" aria-hidden="true" /> : <PointsGlyph />}
+        <span className="text-body font-semibold leading-none tabular-nums" data-testid="header-points-figure" data-value={figure}>
+          {fmt(shown)}
+        </span>
+        <span aria-hidden="true" className="text-caption font-medium leading-none text-sp-muted">
+          CP
+        </span>
+        <span className="sr-only">
+          {` ${name}`}
+          {ctx.paused ? `. ${POINTS_COPY.pausedScore}` : ''}
+        </span>
+      </button>
+      {account ? (
+        <LoyaltySheet account={account} open={open} onClose={close} />
+      ) : (
+        p && <ConnectionSheet p={p} paused={ctx.paused} pending={ctx.pending} session={ctx.session} boost={ctx.boost} consolidated={consolidated} open={open} onClose={close} />
+      )}
+    </>
   )
 }
 
