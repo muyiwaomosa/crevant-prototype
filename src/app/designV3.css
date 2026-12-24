@@ -1773,7 +1773,9 @@
   .sp3-more-chevron {
     transition: none;
   }
+}
 
+/* ===========================================================================
  * Discover concept (founder, Dec 24; design_v3 only). Interest-led: the large title, the sunken search, the member's
  * interests as pills (the chosen one seafoam with a seafoam edge), the interest's hero card (28px, a soft scrim, the
  * name large in white, Follow top right), Creators as large picture tiles (24px), the interest's posts in two columns
