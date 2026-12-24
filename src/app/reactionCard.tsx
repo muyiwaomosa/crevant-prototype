@@ -299,8 +299,84 @@ export function ReactionSplitCard({ post, reaction, body, editing, menu, when, v
   )
 }
 
+const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name
+
+/** A name in the design_v3 reaction line: the first name shown (cut short with an ellipsis), the full name read out. */
+function ShortName({ member, className }: { member: MemberSummary; className?: string }) {
+  const to = profilePath(member)
+  const short = firstNameOf(member.displayName)
+  return (
+    <span className={clsx('sp3-rxh-name', className)} data-testid="reaction-name">
+      {to ? (
+        <Link to={to} aria-label={member.displayName} className="sp3-focus">
+          {short}
+        </Link>
+      ) : (
+        <>
+          <span aria-hidden="true">{short}</span>
+          <span className="sr-only">{member.displayName}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Premium redesign (design_v3, concept round 6): the reaction-led header. One avatar (the reactor's), one compact line
+ * "Priya reacted to Lena's video" (names cut short with an ellipsis; the whole sentence with full names is the group's
+ * accessible name and its tooltip), the time with the quiet 50/50 label (live_points only), and the menu. The 50/50
+ * explanation, the menu and both profile links work as in the Floating header.
+ */
+function ReactionAttributionV3({ post, reaction, when, menu, inClique }: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
+  const split = useReactionSplit(post, reaction)
+  const perm = usePermanenceDisplay(reaction)
+  const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (reaction.original?.author ?? reaction.originalCreator ?? null)
+  const kind = perm ? null : reaction.original?.media?.kind
+  const noun = kind === 'video' ? 'video' : kind === 'photo' ? 'photo' : 'post'
+  const full = creator ? `${post.author.displayName} reacted to ${creator.displayName}’s ${noun}` : `${post.author.displayName} reacted to a post`
+  return (
+    <>
+      <header role="group" aria-label={full} title={full} className="sp3-rxh" data-testid="reaction-attribution-header" data-style="v3">
+        <MemberAvatarLink member={post.author} size={36} ring={inClique ? 'clique' : 'none'} />
+        <div className="sp3-rxh-text">
+          <p className="sp3-rxh-line" data-testid="reaction-identity">
+            <ShortName member={post.author} />
+            <span className="sp3-rxh-to" data-testid="reaction-reacted-to">
+              reacted to
+            </span>
+            {creator ? (
+              <>
+                <ShortName member={creator} />
+                <span className="sp3-rxh-noun" data-testid="reaction-noun">
+                  ’s {noun}
+                </span>
+              </>
+            ) : (
+              <span className="sp3-rxh-to">a post</span>
+            )}
+          </p>
+          <div className="sp3-rxh-meta" data-testid="reaction-byline-row">
+            <span className="sp3-rxh-when">{when}</span>
+            {split && (
+              <span className="sp3-rxh-aside" data-testid="reaction-byline-aside">
+                {split.chip}
+              </span>
+            )}
+          </div>
+        </div>
+        {menu}
+      </header>
+      {split?.panel}
+    </>
+  )
+}
+
 /** "Jordan Lee [reacted to] Mia Chen", with the two avatars overlapping (the reaction creator over the original's). */
-export function ReactionAttribution({ post, reaction, when, menu, inClique }: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
+export function ReactionAttribution(props: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
+  return useDesignV3On() ? <ReactionAttributionV3 {...props} /> : <ReactionAttributionFloating {...props} />
+}
+
+function ReactionAttributionFloating({ post, reaction, when, menu, inClique }: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
   const split = useReactionSplit(post, reaction)
   const perm = usePermanenceDisplay(reaction)
   const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (reaction.original?.author ?? reaction.originalCreator ?? null)

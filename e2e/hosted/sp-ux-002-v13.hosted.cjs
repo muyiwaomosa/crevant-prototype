@@ -657,8 +657,11 @@ async function established(browser, vp) {
       const today = page.getByRole('heading', { level: 1, name: 'Today' })
       const eyebrow = flat(await page.getByTestId('today-eyebrow').innerText().catch(() => ''))
       const todayOk = (await today.isVisible()) && /^[A-Z][a-z]+day/.test(eyebrow)
-      notes.push(`Today ${todayOk} ("${eyebrow}")`)
+      // The concept's large title: bold (700) with tight tracking.
+      const weight = await today.evaluate((el) => ({ w: Number(getComputedStyle(el).fontWeight), ls: parseFloat(getComputedStyle(el).letterSpacing) || 0 }))
+      notes.push(`Today ${todayOk} ("${eyebrow}"), weight ${weight.w}, tracking ${weight.ls}px`)
       if (!todayOk) problems.push('Home does not open on the date and Today')
+      if (weight.w < 700 || weight.ls >= 0) problems.push(`Today is not the bold large title (weight ${weight.w}, tracking ${weight.ls}px)`)
       // Your Clique: one capsule (the established member has Acceptance Grace), opening to the strip and closing again.
       const capsule = page.getByTestId('clique-capsule')
       await capsule.waitFor({ timeout: TIMEOUT })
@@ -701,6 +704,25 @@ async function established(browser, vp) {
         await page.getByTestId('reactions-rail').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         await step(page, vp, 'V3', 'reactions-rail')
       }
+      // A single reaction (where Home has one): the reaction-led header, one avatar and one line naming both, the full
+      // sentence as its accessible name.
+      const rx = await page.locator('[data-testid="home-feed"]').evaluate((feed) =>
+        [...feed.querySelectorAll('[data-testid="reaction-immersive"] [data-testid="reaction-attribution-header"]')].map((h) => {
+          const line = h.querySelector('[data-testid="reaction-identity"]')
+          return {
+            style: h.getAttribute('data-style'),
+            avatars: h.querySelectorAll('[data-testid="member-avatar-link"]').length,
+            oneLine: !!line && line.getBoundingClientRect().height <= 24.5 && getComputedStyle(line).whiteSpace === 'nowrap',
+            label: h.getAttribute('aria-label') || '',
+            symbol: !!h.querySelector('[data-testid="reaction-symbol"]'),
+          }
+        }),
+      )
+      if (rx.length) {
+        const bad = rx.filter((r) => r.style !== 'v3' || r.avatars !== 1 || !r.oneLine || !/ reacted to /.test(r.label) || r.symbol)
+        notes.push(`${rx.length} single reaction headers, reaction-led (one avatar, one line, named in full) ${bad.length === 0}`)
+        if (bad.length) problems.push(`a single reaction's header is not the reaction-led one: ${JSON.stringify(bad[0])}`)
+      } else notes.push('no single reaction on Home to check its header')
       // The floating tab bar (phones): five destinations in order, Create is the split, 44px targets, inside the screen.
       if (vp === 'mobile') {
         const bar = await page.getByTestId('member-bar').evaluate((el) => {
@@ -710,13 +732,15 @@ async function established(browser, vp) {
             design: el.getAttribute('data-design'),
             names: links.map((a) => (a.textContent || '').trim() || a.getAttribute('title') || ''),
             split: links.filter((a) => a.querySelector('[data-testid="split-shape"]')).map((a) => a.getAttribute('href')),
+            ring: links.filter((a) => a.querySelector('[data-testid="tab-split-ring"]')).map((a) => a.getAttribute('href')),
             targets: links.every((a) => a.getBoundingClientRect().height >= 43.5 && a.getBoundingClientRect().width >= 43.5),
             fixed: getComputedStyle(el).position === 'fixed',
             inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
           }
         })
-        notes.push(`tab bar ${bar.design}: ${bar.names.join(', ')}; the split on ${bar.split.join(', ')}; 44px ${bar.targets}; floating ${bar.fixed} and inside the screen ${bar.inside}`)
+        notes.push(`tab bar ${bar.design}: ${bar.names.join(', ')}; the split on ${bar.split.join(', ')}; the split ring on ${bar.ring.join(', ')}; 44px ${bar.targets}; floating ${bar.fixed} and inside the screen ${bar.inside}`)
         if (bar.design !== 'v3' || bar.names.join('|') !== 'Home|Discover|Create|My Split|Profile' || bar.split.join('|') !== '/app/new' || !bar.targets || !bar.fixed || !bar.inside) problems.push('the tab bar is not the floating one with the split + Create')
+        if (bar.ring.join('|') !== '/app/split') problems.push('My Split in the tab bar is not the split ring')
         await step(page, vp, 'V3', 'home-top')
         // Scrolled: the large title hands over to the compact one in the header.
         await page.evaluate(() => window.scrollTo(0, 400))
@@ -727,6 +751,24 @@ async function established(browser, vp) {
         }
         notes.push(`compact title on scroll ${compact}`)
         if (!compact) problems.push('the header shows no compact title once Today has scrolled away')
+        if (compact) {
+          // Compact: a solid surface (nothing shows through), one title (the badge and Today, no wordmark), no overlap.
+          const ch = await header.evaluate((el) => {
+            const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0
+            const word = el.querySelector('[data-testid="member-brand"] span')
+            const title = el.querySelector('[data-testid="header-compact-title"]')
+            const end = el.querySelector('[data-testid="header-end"]')
+            const bg = getComputedStyle(el).backgroundColor
+            const alpha = /rgba?\(([^)]+)\)/.exec(bg)?.[1].split(/[ ,/]+/).filter(Boolean)[3]
+            const t = title && title.getBoundingClientRect()
+            const e = end && end.getBoundingClientRect()
+            return { bg, opaque: alpha === undefined || Number(alpha) >= 0.99, word: shown(word), title: shown(title), overlap: !!t && !!e && t.right > e.left + 0.5 }
+          })
+          notes.push(`compact header ${ch.bg} (opaque ${ch.opaque}), wordmark ${ch.word}, Today ${ch.title}, overlap ${ch.overlap}`)
+          if (!ch.opaque) problems.push(`the compact header is see-through (${ch.bg})`)
+          if (ch.word || !ch.title) problems.push('the compact header does not show one title (the badge and Today)')
+          if (ch.overlap) problems.push('the compact title overlaps the header’s end')
+        }
         await step(page, vp, 'V3', 'home-scrolled')
         await page.evaluate(() => window.scrollTo(0, 0))
       }
