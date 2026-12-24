@@ -25,12 +25,18 @@
 //                              founder's sample media upload workflow stage
 //                              sample creator images (20270125000000). Without
 //                              it the sample action refuses.
+//   PRODUCTION_POSTER_BACKFILL_KEY  member Production only, temporary: at least 32
+//                              characters, unlike every other key; opens only
+//                              the founder-authorised one-off poster run
+//                              (docs/sp-product-007/PRODUCTION-POSTER-BACKFILL.md).
+//                              Unset straight after it. Without it the route refuses.
 //
 // Routes (POST): /post-media/photo, /links, /cleanup, /deletions, /mod-photo, /mod-take, /mod-drain,
 // /check, /video-begin, /video-verify, /video-poster, /video-links, /video-segment-links,
 // /video-test-link (signed-in members; the database decides), /drain (the schedule),
-// /sample (the founder's sample media upload workflow).
-import { handle, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
+// /sample (the founder's sample media upload workflow), /poster-backfill (the founder's Staging poster workflow,
+// 20270130700000: Staging and local only, with the sample media key).
+import { handle, posterBackfillAllowedFor, productionPosterBackfillFor, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 
 // Which projects this function may serve, and which browser origins may call
@@ -44,6 +50,9 @@ const anon = env('SUPABASE_ANON_KEY')
 const service = env('SUPABASE_SERVICE_ROLE_KEY')
 const drainKey = env('MEDIA_DRAIN_KEY')
 const sampleKey = env('SAMPLE_MEDIA_KEY')
+// The founder-authorised one-off poster run on member Production only; set just for that run, then unset.
+const productionPosterKey = env('PRODUCTION_POSTER_BACKFILL_KEY')
+const projectRef = /^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(url)?.[1] ?? ''
 const role = memberFunctionRole(url)
 const configured = role !== null && anon !== '' && service !== ''
 const log = (event: string, detail: Record<string, string | number | boolean> = {}) => console.log(JSON.stringify({ fn: 'post-media', event, ...detail }))
@@ -195,6 +204,10 @@ const deps: Deps = {
   },
   drainKeyMatches: (presented) => keyMatches(drainKey, presented),
   sampleKeyMatches: (presented) => keyMatches(sampleKey, presented),
+  // Posters for existing videos (20270130700000): Staging and local Supabase only, never member Production.
+  posterBackfillAllowed: posterBackfillAllowedFor(role),
+  // Member Production: closed unless the founder's temporary key is set (and differs from every other key).
+  productionPosterBackfill: productionPosterBackfillFor(role, projectRef, productionPosterKey, [sampleKey, drainKey], keyMatches),
   async uploadIdentity(bucket, path, bytes) {
     try {
       // Only the two identity buckets, spelled out; never overwriting (every file has a new path).

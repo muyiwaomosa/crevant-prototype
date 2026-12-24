@@ -11,7 +11,6 @@ import { MemberAvatar, When, profilePath } from './components'
 import { commentPath, useConversationsOn } from './conversations'
 import { useDesignV2On } from './designV2'
 import { useBack } from './navigation'
-import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './activityFeed.css'
 import { PhotoThumb } from './media'
 import { VideoThumb } from './video'
@@ -23,6 +22,9 @@ import { VideoThumb } from './video'
  * narrows what is loaded. SP-PRODUCT-006A: Conversations are one of the filters (?filter=conversations; /app/messages
  * opens it), no longer a page of their own; the member's own history stays one quiet link away (/app/activity?view=mine). Read from app_activity_feed; when the server doesn't have it
  * (null), `legacy` (the tabbed Activity Centre) is shown instead.
+ *
+ * SP-PRODUCT-007H (Porcelain): two views only, All and Conversations; a conversation row shows its title, reply count,
+ * last reply, thumbnail and newest replies where the server sends them, and opens at the newest unread comment.
  */
 
 const PAGE = 30
@@ -38,15 +40,14 @@ const KIND: Record<ActivityKind, { icon: LucideIcon; text: string; many: string 
   repost: { icon: Repeat2, text: 'reposted your post', many: 'reposted your post' },
 }
 
-export type FeedFilter = 'all' | 'mentions' | 'comments' | 'reactions' | 'follows'
-/** The kinds of notification each filter keeps (All first; Conversations, shown after All, is not a kind). */
-export const FILTERS: Array<{ key: FeedFilter; label: string; kinds: ActivityKind[] | null }> = [
-  { key: 'all', label: 'All', kinds: null },
-  { key: 'mentions', label: 'Mentions', kinds: ['mention'] },
-  { key: 'reactions', label: 'Reactions', kinds: ['take'] },
-  { key: 'comments', label: 'Comments and replies', kinds: ['comment', 'reply'] },
-  { key: 'follows', label: 'Follows', kinds: ['follow'] },
-]
+/**
+ * SP-PRODUCT-007H (Porcelain): Activity is one destination with two views, All and Conversations. The kind filters of
+ * 006A (Mentions, Reactions, Comments and replies, Follows) are retired: their old addresses (?filter=mentions, ...)
+ * open All, where every one of those notifications still shows.
+ */
+export type FeedFilter = 'all'
+/** The kinds of notification each filter keeps (All only; Conversations, shown after All, is not a kind). */
+export const FILTERS: Array<{ key: FeedFilter; label: string; kinds: ActivityKind[] | null }> = [{ key: 'all', label: 'All', kinds: null }]
 /** What the page shows: a kind filter, or the conversations the member follows. */
 export type ViewFilter = FeedFilter | 'conversations'
 
@@ -125,10 +126,22 @@ export function filterFrom(value: string | null, conversations: boolean): ViewFi
   return FILTERS.some((f) => f.key === value) ? (value as FeedFilter) : 'all'
 }
 
-/** The conversations the member follows, newest activity first (a conversation without activity last). */
+/** The conversations the member follows, newest activity first (a conversation without activity last), each post once. */
 export function sortConversations(list: MyConversation[]): MyConversation[] {
   const t = (c: MyConversation) => (c.lastActivity ? new Date(c.lastActivity).getTime() : Number.NEGATIVE_INFINITY)
-  return [...list].sort((a, b) => t(b) - t(a))
+  const seen = new Set<string>()
+  return [...list].sort((a, b) => t(b) - t(a)).filter((c) => (seen.has(c.postId) ? false : (seen.add(c.postId), true)))
+}
+
+/** Where a conversation row opens: its newest unread comment where the server names one, else the post's conversation. */
+export function conversationPath(c: MyConversation): string {
+  return c.newestUnreadId ? commentPath(c.postId, c.newestUnreadId) : postPath(c.postId)
+}
+
+/** A conversation's title: the first line of its post's text, else whose post it is. */
+export function conversationTitle(c: MyConversation): string {
+  const line = c.excerpt.split(/\r?\n/).find((l) => l.trim())?.trim()
+  return line || `${c.author.displayName}'s post`
 }
 
 /** Every unread comment in the conversations shown (the Conversations chip's count). */
@@ -149,7 +162,6 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   const signature = useDesignV2On()
   const conversationsOn = useConversationsOn()
   const back = useBack('/app')
-  const lead = useHeaderLead()
   const [params, setParams] = useSearchParams()
   const filter = filterFrom(params.get('filter'), conversationsOn)
   const setFilter = (f: ViewFilter) =>
@@ -230,13 +242,8 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   }
 
   if (items === null) return <>{legacy}</>
-  const choices: Array<{ key: ViewFilter; label: string }> = [
-    FILTERS[0],
-    ...(conversationsOn ? [{ key: 'conversations' as const, label: 'Conversations' }] : []),
-    ...FILTERS.slice(1),
-  ]
-  const kinds = FILTERS.find((f) => f.key === filter)?.kinds ?? null
-  const shown = items ? (kinds ? items.filter((x) => kinds.includes(x.kind)) : items) : []
+  const choices: Array<{ key: ViewFilter; label: string }> = [FILTERS[0], ...(conversationsOn ? [{ key: 'conversations' as const, label: 'Conversations' }] : [])]
+  const shown = items ?? []
   const anyUnread = !!items && items.some((x) => x.unread)
   const days = feedDays(shown)
   const convUnread = conversationsUnread(convs)
@@ -249,7 +256,7 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
       data-testid="activity-mark-all"
       className={
         signature
-          ? 'min-h-11 shrink-0 rounded-full px-3 text-meta font-bold text-white transition-colors hover:bg-white/15 disabled:opacity-60 disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none'
+          ? 'min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 text-meta font-bold text-on-header transition-colors hover:bg-header-hover disabled:text-header-muted disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-header-focus motion-reduce:transition-none'
           : 'min-h-9 rounded-full px-3 text-meta font-semibold text-brand-700 hover:bg-brand-50 disabled:text-sp-muted disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500'
       }
     >
@@ -268,12 +275,8 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
           {items && shown.length === 0 && error === null && (
             <EmptyState
               icon={<Bell className="h-7 w-7" />}
-              title={filter === 'all' ? 'Nothing new yet' : 'Nothing here yet'}
-              body={
-                filter === 'all'
-                  ? "When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here."
-                  : 'Nothing of this kind in what has loaded so far.'
-              }
+              title="Nothing new yet"
+              body="When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here." 
             />
           )}
           {days.map((d) => (
@@ -344,22 +347,26 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
 
   return (
     <div data-testid="activity-feed" data-filter={filter} data-look="signature">
-      <div data-sig-band="" className={clsx('sp-act-band -mx-3 -mt-3 px-3 pb-[30px] sm:rounded-t-[24px]', lead ? 'pt-0' : 'pt-2')} data-testid="activity-band">
-        <div className={clsx('flex items-center gap-1', lead ? 'min-h-11 justify-end' : 'min-h-14')}>
-          {/* On phones Back and the title stand in the header's row (one compact header); Mark all as read stays here. */}
-          <HeaderLead slot={lead} replacesBrand>
+      {/* SP-PRODUCT-007 Porcelain (founder amendment, Dec 23, second review: the approved Activity mockup): the app's own
+          header stays as the first row (badge, points and bar, the bell); this second row is Back, the full Activity
+          title and Mark all as read; the filters follow on the sheet. SP-PRODUCT-007 Cobalt (Dec 23, final): the band
+          continues the cobalt header, so Back, the title and Mark all as read are the header's white (7.9:1, the
+          disabled action white at 80%, 5.3:1) with a white focus ring, in both themes; the title never truncates. */}
+      <div data-sig-band="" className="sp-act-band -mx-3 -mt-3 px-3 pb-[30px] pt-2 sm:rounded-t-[24px]" data-testid="activity-band">
+        <div className="flex min-h-14 items-center gap-1" data-testid="activity-title-row">
           <button
             type="button"
             onClick={back}
             aria-label="Back"
             title="Back"
             data-testid="activity-back"
-            className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none"
+            className="-ml-1 grid size-11 shrink-0 place-items-center rounded-full text-on-header transition-colors hover:bg-header-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-header-focus motion-reduce:transition-none"
           >
             <ArrowLeft className="size-[22px]" strokeWidth={2} aria-hidden="true" />
           </button>
-          <h1 className={lead ? HEADER_TITLE_CLASS : 'min-w-0 flex-1 truncate font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em] text-white'}>Activity</h1>
-          </HeaderLead>
+          <h1 className="m-0 min-w-0 flex-1 font-display text-title-lg font-extrabold leading-tight tracking-[-0.02em] text-on-header" data-testid="activity-title">
+            Activity
+          </h1>
           {markAllButton}
         </div>
       </div>
@@ -397,7 +404,13 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   )
 }
 
-/** The Conversations view: every conversation the member follows, newest first, each a link to the post and its replies. */
+/**
+ * The Conversations view: every conversation the member follows, newest first. SP-PRODUCT-007H (Porcelain): each row
+ * shows the post's title (the first line of its text), how many replies and when the last one came, the post's
+ * thumbnail, and its newest one or two replies, and opens at the newest unread comment. Those fields come from
+ * app_my_conversations' additive v2 answer; a server without them (member Production today) gives the title, the time
+ * and the unread count, and the row opens the post, as before.
+ */
 function ConversationList({ list, error, signature }: { list: MyConversation[] | null | undefined; error: unknown; signature: boolean }) {
   if (error !== null) return <Message tone="error">{messageFor(error)}</Message>
   if (list === undefined) return <Spinner label="Loading conversations…" />
@@ -411,44 +424,79 @@ function ConversationList({ list, error, signature }: { list: MyConversation[] |
     )
   const rows = (
     <ul aria-label="Your conversations" data-testid="activity-conversations" className={clsx('divide-y divide-hairline', signature && '-mx-3')}>
-      {list.map((c) => (
-        <li key={c.postId} data-testid="activity-conversation" data-unread={c.unread > 0 ? 'true' : 'false'}>
-          <Link
-            to={postPath(c.postId)}
-            data-testid="activity-conversation-link"
-            className={clsx(
-              'flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-ink-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 motion-reduce:transition-none',
-              c.unread > 0 && (signature ? 'sp-act-unread' : 'bg-brand-50/60'),
-            )}
-          >
-            <span aria-hidden="true" className="shrink-0">
-              <MemberAvatar member={c.author} size={40} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-body text-ink-900">
-                <b className="font-bold">{c.author.displayName}</b>
-                <span className="font-normal text-ink-600">'s post</span>
+      {list.map((c) => {
+        const media = c.media && (c.media.kind === 'photo' || c.media.kind === 'video') ? c.media : null
+        const replies = c.latestReplies ?? []
+        return (
+          <li key={c.postId} data-testid="activity-conversation" data-unread={c.unread > 0 ? 'true' : 'false'}>
+            <Link
+              to={conversationPath(c)}
+              data-testid="activity-conversation-link"
+              className={clsx(
+                'grid w-full gap-2 px-4 py-3 text-left transition-colors hover:bg-ink-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 motion-reduce:transition-none',
+                c.unread > 0 && (signature ? 'sp-act-unread' : 'bg-brand-50/60'),
+              )}
+            >
+              <span className="flex items-start gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block font-display text-body font-extrabold leading-snug text-ink-900" data-testid="activity-conversation-title">
+                    {conversationTitle(c)}
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-caption text-sp-muted" data-testid="activity-conversation-meta">
+                    <span className="truncate">{c.author.displayName}</span>
+                    {c.replyCount !== undefined && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1" data-testid="activity-conversation-replies">
+                          <MessageCircle className="size-3.5" aria-hidden="true" />
+                          {c.replyCount === 1 ? '1 reply' : `${countLabel(c.replyCount)} replies`}
+                        </span>
+                      </>
+                    )}
+                    {c.lastActivity && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span data-testid="activity-conversation-last">
+                          Last reply <When iso={c.lastActivity} />
+                        </span>
+                      </>
+                    )}
+                  </span>
+                </span>
+                {media && (
+                  <span className="relative block size-14 shrink-0 overflow-hidden rounded-lg bg-ink-100" aria-hidden="true" data-testid="activity-conversation-thumb">
+                    {media.kind === 'photo' ? <PhotoThumb post={{ id: c.postId, media } as Post} /> : <VideoThumb post={{ id: c.postId, media } as Post} />}
+                  </span>
+                )}
+                {c.unread > 0 ? (
+                  <>
+                    <span aria-hidden="true" data-testid="activity-conversation-unread" className={clsx('shrink-0 rounded-full px-2 text-center text-caption font-bold leading-6', signature ? 'sp-act-count min-w-6' : 'min-w-6 bg-brand-600 text-white')}>
+                      {countLabel(c.unread)}
+                    </span>
+                    <span className="sr-only">, {c.unread === 1 ? '1 unread reply' : `${countLabel(c.unread)} unread replies`}</span>
+                  </>
+                ) : (
+                  <span aria-hidden="true" className="w-6 shrink-0" />
+                )}
               </span>
-              <span className="mt-0.5 line-clamp-2 block text-meta text-ink-600">{c.excerpt}</span>
-              {c.lastActivity && (
-                <span className="mt-0.5 block text-caption text-sp-muted">
-                  <When iso={c.lastActivity} />
+              {replies.length > 0 && (
+                <span className="grid gap-1" data-testid="activity-conversation-latest">
+                  {replies.map((r) => (
+                    <span key={r.id} className="flex items-start gap-2 text-meta text-ink-700" data-testid="activity-conversation-reply">
+                      <span aria-hidden="true" className="shrink-0">
+                        <MemberAvatar member={r.author} size={20} />
+                      </span>
+                      <span className="line-clamp-2 min-w-0 break-words">
+                        <b className="font-semibold text-ink-900">{r.author.displayName}:</b> {r.body}
+                      </span>
+                    </span>
+                  ))}
                 </span>
               )}
-            </span>
-            {c.unread > 0 ? (
-              <>
-                <span aria-hidden="true" data-testid="activity-conversation-unread" className={clsx('shrink-0 rounded-full px-2 text-center text-caption font-bold leading-6', signature ? 'sp-act-count min-w-6' : 'min-w-6 bg-brand-600 text-white')}>
-                  {countLabel(c.unread)}
-                </span>
-                <span className="sr-only">, {c.unread === 1 ? '1 unread reply' : `${countLabel(c.unread)} unread replies`}</span>
-              </>
-            ) : (
-              <span aria-hidden="true" className="w-6 shrink-0" />
-            )}
-          </Link>
-        </li>
-      ))}
+            </Link>
+          </li>
+        )
+      })}
     </ul>
   )
   return signature ? rows : <Card className="overflow-hidden">{rows}</Card>

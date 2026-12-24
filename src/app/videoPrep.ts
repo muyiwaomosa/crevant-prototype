@@ -23,7 +23,32 @@ import { AppApiError, type AppApi, type VideoPurpose, type VideoVerified } from 
  * main bundle doesn't grow.
  */
 
+/**
+ * The longest original video the server accepts today (app_video_status max_seconds, app_video_upload_begin,
+ * svc_video_upload_stored and the post-media Edge Function all say 300 s). SP-PRODUCT-007 Extended video support asks
+ * for 15 minutes for original posts; that needs the server changes in docs/sp-product-007/EXTENDED-VIDEO.md first,
+ * so the app never promises more than the server takes.
+ */
 export const MAX_SECONDS = 300
+/** Reactions (single takes and sequenced clips, in all): the existing limit, unchanged by the 15-minute amendment. */
+export const REACTION_MAX_SECONDS = 300
+/** The most an original video may ever run once the server allows it (SP-PRODUCT-007: 15 minutes). */
+export const ORIGINAL_MAX_SECONDS_CEILING = 900
+
+/**
+ * The limit for an original video: what the server reports (app_video_status max_seconds), never more than the
+ * 15-minute ceiling and never less than the existing limit. A missing or unreadable answer means the existing limit,
+ * so the app only offers longer videos once the server says it takes them.
+ */
+export function originalMaxSeconds(serverMaxSeconds: number | null | undefined): number {
+  if (typeof serverMaxSeconds !== 'number' || !Number.isFinite(serverMaxSeconds)) return MAX_SECONDS
+  return Math.min(ORIGINAL_MAX_SECONDS_CEILING, Math.max(MAX_SECONDS, Math.floor(serverMaxSeconds)))
+}
+
+/** Whether a video of this length fits a limit (the half-second allowance the header check has always given). */
+export function withinLimit(seconds: number, maxSeconds: number): boolean {
+  return Number.isFinite(seconds) && seconds > 0 && seconds <= maxSeconds + 0.5
+}
 export const MAX_SOURCE_BYTES = 2 * 1024 * 1024 * 1024
 export const MAX_OUTPUT_BYTES = 115_343_360
 export const TARGET_VIDEO_BPS = 2_500_000
@@ -124,7 +149,7 @@ export async function isFragmentedMp4(file: Blob): Promise<boolean> {
 }
 
 /** Step 1: reads the header only. Throws an AppApiError with the member's message. */
-export async function checkVideo(file: Blob): Promise<VideoCheck> {
+export async function checkVideo(file: Blob, maxSeconds: number = MAX_SECONDS): Promise<VideoCheck> {
   if (file.size > MAX_SOURCE_BYTES) throw new AppApiError('video_source_too_large')
   if (typeof VideoDecoder === 'undefined' || typeof VideoEncoder === 'undefined') throw new AppApiError('video_not_supported')
   const mb = await load()
@@ -141,7 +166,7 @@ export async function checkVideo(file: Blob): Promise<VideoCheck> {
     const audio = await input.getPrimaryAudioTrack()
     const seconds = await input.computeDuration()
     if (!Number.isFinite(seconds) || seconds <= 0) throw new AppApiError('video_not_readable')
-    if (seconds > MAX_SECONDS + 0.5) throw new AppApiError('video_too_long')
+    if (!withinLimit(seconds, maxSeconds)) throw new AppApiError('video_too_long')
     return {
       container: format === mb.MP4 ? 'mp4' : format === mb.QTFF ? 'mov' : format.name.toLowerCase(),
       codec: video.codec,
@@ -209,34 +234,71 @@ export async function convertVideo(file: Blob, check: VideoCheck, onProgress: (f
   return { file: blob, check, converted: true, output: { width: size.width, height: size.height, bytes: blob.size }, dropped }
 }
 
-/** Step 5: one frame (about a second in) as a JPEG of at most 1280 px, or null if the browser can't. */
-export async function posterFrom(file: Blob): Promise<Blob | null> {
+/**
+ * Step 5: one frame (about a second in, or `at` seconds) as a JPEG of at most 1280 px, or null if the browser can't.
+ * SP-PRODUCT-007: where the browser offers requestVideoFrameCallback, it waits for the frame to be presented before
+ * drawing it, so a slow decoder (iPhone Safari) no longer gives a blank or missing poster.
+ */
+export async function posterFrom(file: Blob, at?: number): Promise<Blob | null> {
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return null
   const url = URL.createObjectURL(file)
+  try {
+    return await captureFrame(url, { at, remote: false })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/**
+ * SP-PRODUCT-007 (poster backfill): one frame of the member's own published video from its signed link, as a JPEG of
+ * at most 1280 px, or null. Only the metadata and the bytes around the frame are fetched (preload="metadata" and one
+ * seek, never the whole file), it never plays, and a link the browser can't read into a canvas gives null.
+ */
+export async function posterFromLink(src: string, at?: number): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null
+  return captureFrame(src, { at, remote: true })
+}
+
+async function captureFrame(src: string, { at, remote }: { at?: number; remote: boolean }): Promise<Blob | null> {
   const video = document.createElement('video')
   video.muted = true
   video.playsInline = true
-  video.preload = 'auto'
-  video.src = url
+  // A signed link: anonymous CORS so the frame can be read back, and only the metadata until the one seek.
+  if (remote) video.crossOrigin = 'anonymous'
+  video.preload = remote ? 'metadata' : 'auto'
+  video.src = src
   try {
     await new Promise<void>((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('timeout')), 15_000)
-      video.onloadeddata = () => (clearTimeout(t), clearTimeout(kick), resolve())
+      const ready = () => (clearTimeout(t), clearTimeout(kick), resolve())
+      if (remote) video.onloadedmetadata = ready
+      else video.onloadeddata = ready
       video.onerror = () => (clearTimeout(t), clearTimeout(kick), reject(new Error('error')))
       // Some browsers (iPhone Safari) load no frame for a video that never plays, so the poster used
-      // to be skipped there. A muted, inline, offscreen play (always allowed) makes it load one.
-      const kick = setTimeout(() => {
-        const p = video.play()
-        if (p) p.then(() => video.pause(), () => undefined)
-      }, 1_500)
+      // to be skipped there. A muted, inline, offscreen play (always allowed) makes it load one. A signed
+      // link never plays: its frame comes from the seek below.
+      const kick = remote
+        ? undefined
+        : setTimeout(() => {
+            const p = video.play()
+            if (p) p.then(() => video.pause(), () => undefined)
+          }, 1_500)
       video.load()
     })
     video.pause()
     await new Promise<void>((resolve) => {
       const t = setTimeout(resolve, 5_000)
       video.onseeked = () => (clearTimeout(t), resolve())
-      video.currentTime = Math.min(1, (video.duration || 2) / 2)
+      const d = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 2
+      video.currentTime = Math.min(at ?? 1, d / 2)
     })
+    const rvfc = (video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback
+    if (typeof rvfc === 'function') {
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, 1_500)
+        rvfc.call(video, () => (clearTimeout(t), resolve()))
+      })
+    }
     const w = video.videoWidth
     const h = video.videoHeight
     if (!w || !h) return null
@@ -253,7 +315,6 @@ export async function posterFrom(file: Blob): Promise<Blob | null> {
   } finally {
     video.removeAttribute('src')
     video.load()
-    URL.revokeObjectURL(url)
   }
 }
 
@@ -312,16 +373,21 @@ export async function prepareAndUpload(
     t = now()
     const verified = await api.verifyVideo(ticket.uploadId)
     const verifyMs = now() - t
-    // The poster is a nicety: a post without one still plays.
+    // A post without a poster still plays, but its tiles then show only the placeholder (SP-PRODUCT-007), so the poster
+    // gets a second try: the first frame near the start, from the original file when it was converted (some browsers
+    // decode the device's own file more readily), and the upload is sent again if it failed.
     let poster = false
-    try {
-      const jpeg = await steps.poster(prepared.file)
-      if (jpeg) {
-        await api.uploadVideoPoster(ticket.uploadId, jpeg)
-        poster = true
+    for (const [source, at] of [[prepared.file, undefined], [prepared.converted ? file : prepared.file, 0.1]] as const) {
+      if (poster || signal?.aborted) break
+      try {
+        const jpeg = await steps.poster(source, at)
+        if (jpeg) {
+          await api.uploadVideoPoster(ticket.uploadId, jpeg)
+          poster = true
+        }
+      } catch {
+        poster = false
       }
-    } catch {
-      poster = false
     }
     on.stage('done')
     return { uploadId: ticket.uploadId, prepared, verified, poster, ms: { check: checkMs, convert: convertMs, upload: uploadMs, verify: verifyMs } }

@@ -81,10 +81,12 @@ function renderBoth(api: AppApi) {
   )
 }
 
-const ring = () => screen.getByTestId('header-points-ring')
+// SP-PRODUCT-007 Porcelain: a horizontal bar replaces the ring (same goal, same percentage). Cobalt (Dec 23, final): a
+// 5px rounded mint bar on a translucent white track, 33vw wide on phones.
+const ring = () => screen.getByTestId('header-points-bar')
 
-describe('SP-PRODUCT-006A header Connection Points', () => {
-  it('live_points off: the balance, today and the next level, the same goal and percentage as My Split, linking to My Split', async () => {
+describe('SP-PRODUCT-006A and 007 header Connection Points', () => {
+  it('live_points off: the balance and the next level, the same goal and percentage as My Split, linking to My Split; today stays in My Split, not the header', async () => {
     renderBoth(fakeApi())
     const link = await screen.findByTestId('header-points')
     await waitFor(() => expect(link.getAttribute('data-goal')).toBe('level'))
@@ -92,29 +94,53 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     expect(link.getAttribute('data-tour')).toBe('score')
     expect(screen.getByTestId('header-points-balance').textContent).toBe('1,200 CP')
     expect(screen.getByTestId('header-points-balance').getAttribute('data-value')).toBe('1200')
-    expect(screen.getByTestId('header-points-today').textContent).toBe('+8 today')
-    // My Split's ring and the header's agree.
-    const split = await screen.findByTestId('split-ring')
+    // SP-PRODUCT-007 Cobalt: no "+N today" in the header (not drawn, not in its name); My Split keeps today's points.
+    expect(screen.queryByTestId('header-points-today')).toBeNull()
+    expect(screen.getByTestId('header-points').textContent).not.toMatch(/today/)
+    // (My Split's own daily figures are checked where they are drawn: splitJourney.test.tsx's "+8 today" and
+    // splitSnapshot.test.tsx's Today's breakdown, both unchanged.)
+    // The bar: 5px, rounded, the whole track 33vw on phones, mint progress on a translucent white track (tokens only).
+    expect(ring().className).toMatch(/\bh-\[5px\]/)
+    expect(ring().className).toMatch(/\brounded-full\b/)
+    expect(ring().className).toMatch(/\bw-\[33vw\]/)
+    expect(ring().className).toMatch(/\bbg-header-track\b/)
+    expect((ring().firstElementChild as HTMLElement).className).toMatch(/\bbg-header-progress\b/)
+    expect((ring().firstElementChild as HTMLElement).className).toMatch(/\brounded-full\b/)
+    // The balance: the larger serif in the header's white.
+    expect(screen.getByTestId('header-points-balance').className).toMatch(/\bfont-display\b/)
+    expect(screen.getByTestId('header-points-balance').className).toMatch(/\btext-title-lg\b/)
+    expect(link.className).toMatch(/\btext-on-header\b/)
+    // My Split's milestone bar (SP-PRODUCT-007G snapshot, design_v2) and the header's ring agree.
+    const split = await screen.findByTestId('split-snapshot-bar')
     await waitFor(() => expect(ring().getAttribute('data-progress')).toBe(split.getAttribute('data-pct')))
-    expect(screen.getByTestId('header-ring').getAttribute('data-pct')).toBe(split.getAttribute('data-pct'))
+    expect(screen.getByTestId('split-snapshot').getAttribute('data-goal')).toBe(link.getAttribute('data-goal'))
+    // The balance shows once, in the header: the snapshot and the page do not repeat it.
+    expect(screen.queryByTestId('split-snapshot-balance')).toBeNull()
+    expect(screen.queryByTestId('split-journey-balance')).toBeNull()
+    expect(ring().getAttribute('data-pct')).toBe(split.getAttribute('data-pct'))
+    expect((ring().firstElementChild as HTMLElement).style.width).toBe(`${split.getAttribute('data-pct')}%`)
+    // No ring in the header any more.
+    expect(screen.queryByTestId('header-ring')).toBeNull()
+    expect(screen.queryByTestId('header-points-ring')).toBeNull()
     // Its name says it all in words, simulated and not money.
     const name = link.getAttribute('aria-label')!
     // WCAG 2.5.3: the name starts with the visible text.
-    expect(name.startsWith(`${screen.getByTestId('header-points-balance').textContent} ${screen.getByTestId('header-points-today').textContent},`)).toBe(true)
+    expect(name.startsWith(`${screen.getByTestId('header-points-balance').textContent},`)).toBe(true)
     expect(name).toContain('1,200 Connection Points.')
     expect(name).toContain('to Influencer')
-    expect(name).toContain('+8 today.')
+    expect(name).not.toContain('today')
     expect(name).toContain('Simulated points, no cash value. Open My Split')
     expect(name).not.toMatch(/\$|cents|worth/)
   })
 
-  it('live_points on: the server’s provisional qualification threshold drives the ring, exactly as My Split; no number is invented without one', async () => {
+  it('live_points on: the server’s provisional qualification threshold drives the bar, exactly as My Split; no number is invented without one', async () => {
     renderBoth(fakeApi({ features: { livePoints: true }, qualification: qualification() }))
     const link = await screen.findByTestId('header-points')
     await waitFor(() => expect(link.getAttribute('data-goal')).toBe('qualify'))
-    const split = await screen.findByTestId('split-ring')
+    const split = await screen.findByTestId('split-snapshot-bar')
     await waitFor(() => expect(ring().getAttribute('data-progress')).toBe('24'))
     expect(split.getAttribute('data-pct')).toBe('24')
+    expect(screen.getByTestId('split-journey-goal').textContent).toContain('to qualify')
     expect(link.getAttribute('aria-label')).toContain('of 500 Connection Points toward qualifying, 24%')
     cleanup()
     clearSessionCaches()
@@ -124,11 +150,15 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     const pending = await screen.findByTestId('header-points')
     await waitFor(() => expect(pending.getAttribute('data-goal')).toBe('qualify-pending'))
     expect(ring().hasAttribute('data-progress')).toBe(false)
-    expect(screen.getByTestId('header-ring').getAttribute('data-pct')).toBe('0')
+    expect(ring().getAttribute('data-pct')).toBe('0')
+    expect((ring().firstElementChild as HTMLElement).style.width).toBe('0%')
+    // My Split invents no number either: no bar, the pending goal line.
+    await screen.findByTestId('split-journey-goal-pending')
+    expect(screen.queryByTestId('split-snapshot-bar')).toBeNull()
     expect(screen.getByTestId('header-points-balance').textContent).toBe('1,200 CP')
   })
 
-  it('with no level ahead (kind none) or while points are paused, no ring fill; paused hides today', async () => {
+  it('with no level ahead (kind none) or while points are paused, no bar fill; paused says so beside the balance', async () => {
     const top = progress({ score: 999999, nextLevel: null, nextName: null, nextThreshold: null, remaining: null })
     renderBoth(fakeApi({ p: top }))
     const link = await screen.findByTestId('header-points')
@@ -140,8 +170,13 @@ describe('SP-PRODUCT-006A header Connection Points', () => {
     const paused = await screen.findByTestId('header-points')
     await waitFor(() => expect(paused.getAttribute('data-paused')).toBe('true'))
     expect(ring().hasAttribute('data-progress')).toBe(false)
-    expect(screen.getByTestId('header-points-today').textContent).toBe('Points paused')
+    expect(screen.getByTestId('header-points-paused').textContent).toBe('Points paused')
+    expect(paused.getAttribute('aria-label')!.startsWith('1,200 CP Points paused,')).toBe(true)
     expect(paused.getAttribute('aria-label')).toContain('Points are paused right now.')
+    // My Split's snapshot agrees: paused, no bar, no next action.
+    expect(await screen.findByTestId('split-snapshot-paused')).toBeTruthy()
+    expect(screen.queryByTestId('split-snapshot-bar')).toBeNull()
+    expect(screen.queryByTestId('split-snapshot-action')).toBeNull()
   })
 
   it('shows nothing while the points are unavailable', async () => {

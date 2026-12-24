@@ -403,9 +403,9 @@ guard "member deploy: apply-foundation pushes only the foundation set, apply ref
 guard "member activation: only the activation workflow runs the member activation SQL" \
   "[ \"\$(grep -l 'members-activate-member-access.sql' .github/workflows/*.yml | paste -sd,)\" = '.github/workflows/members-activate-member-access.yml' ]"
 guard "member workflows: never name the staging or waitlist secrets, environments or target checks" \
-  "! grep -qE 'STAGING_DATABASE_URL|(^|[^A-Z_])PRODUCTION_DATABASE_URL|WAITLIST_ADMIN_DATABASE_URL|environment: (staging|production)\$|verify-(staging|production)-target' $mw .github/workflows/members-activate-member-access.yml .github/workflows/members-photo-cleanup.yml .github/workflows/deploy-db-members-production-out-of-order.yml .github/workflows/members-sample-media-upload.yml .github/workflows/release-db-members-production.yml"
+  "! grep -qE 'STAGING_DATABASE_URL|(^|[^A-Z_])PRODUCTION_DATABASE_URL|WAITLIST_ADMIN_DATABASE_URL|environment: (staging|production)\$|verify-(staging|production)-target' $mw .github/workflows/members-activate-member-access.yml .github/workflows/members-photo-cleanup.yml .github/workflows/deploy-db-members-production-out-of-order.yml .github/workflows/members-sample-media-upload.yml .github/workflows/members-poster-backfill.yml .github/workflows/release-db-members-production.yml"
 guard "staging and waitlist workflows: never name a member Production secret, environment or script" \
-  "! grep -lE 'MEMBERS_|members-production|verify-members-|members-subset|members-lock' \$(ls .github/workflows/*.yml | grep -v -e deploy-db-members-production.yml -e deploy-db-members-production-out-of-order.yml -e members-activate-member-access.yml -e members-photo-cleanup.yml -e members-sample-media-upload.yml -e release-db-members-production.yml)"
+  "! grep -lE 'MEMBERS_|members-production|verify-members-|members-subset|members-lock' \$(ls .github/workflows/*.yml | grep -v -e deploy-db-members-production.yml -e deploy-db-members-production-out-of-order.yml -e members-activate-member-access.yml -e members-photo-cleanup.yml -e members-sample-media-upload.yml -e members-poster-backfill.yml -e release-db-members-production.yml)"
 
 # The activation installs membership and the launch gate in one transaction:
 # the sets check refuses an activation without the gate, or with the gate
@@ -453,8 +453,8 @@ sa_gate_pinned() {
   awk '/create function pg_temp.sa_gate/{g=1} /create function pg_temp.sa_grant/{g=0} g && /set_external_access/{n++} END{exit n!=2}' $f || return 1
   # Its only callers, each checking before its end that the gate is as it began and its switches came in pairs.
   [ "$(grep -rlE 'accounts-lib\.sql' scripts .github --include='*.sql' --include='*.sh' --include='*.yml' | grep -vxE "$f|scripts/db/test-guards\.sh" | sort | tr '\n' ' ')" \
-    = 'scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance-ux13-accounts.sql scripts/db/staging-acceptance/referral-auto-confirm.sql scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-acceptance/sp-product-003-bf.sql ' ] || return 1
-  for c in scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance-ux13-accounts.sql scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-acceptance/referral-auto-confirm.sql scripts/db/staging-acceptance/sp-product-003-bf.sql; do
+    = 'scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance-ux13-accounts.sql scripts/db/staging-acceptance/referral-auto-confirm.sql scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-acceptance/sp-product-003-bf.sql scripts/db/staging-acceptance/sp007-visual-first.sql ' ] || return 1
+  for c in scripts/db/staging-acceptance-accounts.sql scripts/db/staging-acceptance-ux13-accounts.sql scripts/db/staging-acceptance/sp-act-001.sql scripts/db/staging-acceptance/referral-auto-confirm.sql scripts/db/staging-acceptance/sp-product-003-bf.sql scripts/db/staging-acceptance/sp007-visual-first.sql; do
     grep -qF "is distinct from current_setting('sa.gate_open')" $c || return 1
     grep -qF "count(*) filter (where e.action = 'external_access_opened')" $c || return 1
   done
@@ -465,7 +465,7 @@ sa_gate_pinned() {
 # inside its uncommitted transaction, and it refuses to commit unless the gate is as it began.
 guard "the v1.3 Staging review seed opens the gate once, closes it at once, and checks it before commit" \
   "f=docs/sp-ux-002/v1.3/staging/02-staging-v13-review-seed.sql; [ \"\$(grep -c \"set_external_access('staging-review-fixture', tru[e]\" \$f)\" = 1 ] && [ \"\$(grep -c \"set_external_access('staging-review-fixture', false)\" \$f)\" = 1 ] && [ \"\$(grep -cF \"set_external_access('\" \$f)\" = 2 ] && grep -q 'the launch gate is not as it began' \$f && [ -z \"\$(grep -rlE \"set_external_access\\([^)]*true\" docs/sp-ux-002/v1.3/staging | grep -vx \$f)\" ]"
-guard "the staging acceptance opens the gate only in sa_gate, closes it there, and its five callers check it before their end" sa_gate_pinned
+guard "the staging acceptance opens the gate only in sa_gate, closes it there, and its six callers check it before their end" sa_gate_pinned
 
 guard "the member deploy refuses membership recorded without the launch gate" \
   "grep -q 'Membership (20261122000000) is recorded without the launch gate (20261129000000)' $mw"

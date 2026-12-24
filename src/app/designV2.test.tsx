@@ -29,28 +29,37 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     for (const s of selectors.filter((x) => !x.startsWith('@media'))) for (const part of s.split(',')) expect(part.trim().startsWith(":root[data-design='v2']"), part).toBe(true)
   })
 
-  it('use the approved Signature roles (SP-PRODUCT-006A): cobalt identity, mint connection, a cool white reading ground', () => {
-    expect(token('sp-primary')).toBe('#0b2fdf')
+  it('use the approved Porcelain palette (SP-PRODUCT-007) in the Signature roles: cobalt identity, seafoam connection, ivory ground, midnight ink', () => {
+    expect(token('sp-primary')).toBe('#2447a6')
     expect(token('brand-600')).toBe(token('sp-primary'))
-    expect(token('brand-700')).toBe('#0822a8')
+    expect(token('brand-700')).toBe('#1b3784')
+    expect(token('brand-900')).toBe('#0b123f')
     expect(token('sp-link')).toBe(token('sp-primary'))
     expect(token('accent')).toBe(token('sp-primary'))
-    expect(token('surface-header')).toBe(token('sp-primary'))
-    expect(token('sp-secondary')).toBe('#4cf2c0')
+    // SP-PRODUCT-007 Cobalt (Dec 23, final; superseding the ivory header): the header is Splitpost brand blue, and inside
+    // it and the bands that continue it, on-header is pure white (on-accent).
+    expect(token('surface-header')).toBe('#2448ab')
+    expect(token('header-edge')).toBe(token('surface-header'))
+    expect(css).toMatch(/\[data-testid='member-header'\],\s*:root\[data-design='v2'\] \[data-sig-band\]\s*\{\s*--color-on-header:\s*var\(--color-on-accent\)/)
+    expect(token('sp-secondary')).toBe('#a8d9cf')
     expect(token('accent-2')).toBe(token('sp-secondary'))
     expect(token('mint')).toBe(token('sp-secondary'))
-    expect(token('paper')).toBe('#f5f7fc')
+    expect(token('paper')).toBe('#faf7f1')
     expect(token('sp-bg')).toBe(token('paper'))
     expect(token('card')).toBe('#ffffff')
-    expect(token('sp-topic-chip')).toBe('#eef2f8')
-    expect(token('border')).toBe('#e7ebf3')
-    expect(token('sp-ink')).toBe('#0e1630')
-    expect(token('text-secondary')).toBe('#5a6478')
-    // Mint is only ever behind ink text, never white text.
+    expect(token('sp-topic-chip')).toBe('#f2ede3')
+    expect(token('border')).toBe('#e7e0d2')
+    expect(token('sp-ink')).toBe('#0b123f')
+    expect(token('text-primary')).toBe(token('sp-ink'))
+    expect(token('text-secondary')).toBe('#4d5470')
+    // Editorial type: DM Serif Display headings, DM Sans text, both self-hosted (boot.tsx).
+    expect(css).toMatch(/--font-display:\s*'DM Serif Display'/)
+    expect(css).toMatch(/--font-sans:\s*'DM Sans Variable'/)
+    // Seafoam is only ever behind midnight text, never white text.
     expect(token('on-accent-2')).toBe(token('sp-ink'))
     expect(token('on-original-badge')).toBe(token('sp-ink'))
-    expect(contrast('#ffffff', token('accent-2')), 'white on mint must not be used').toBeLessThan(4.5)
-    // With design_v2 off the app keeps the earlier palette (index.css is not part of the Signature change).
+    expect(contrast('#ffffff', token('accent-2')), 'white on seafoam must not be used').toBeLessThan(4.5)
+    // With design_v2 off the app keeps the earlier palette (index.css is not part of the Porcelain change).
     const brand = readFileSync(join(__dirname, '../index.css'), 'utf8')
     const legacy = (name: string) => new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(brand)![1].toLowerCase()
     expect(legacy('sp-primary')).toBe('#2447a6')
@@ -73,7 +82,9 @@ describe('SP-PRODUCT-004 Phase 2.1: design_v2 tokens', () => {
     expect(contrast(token('sp-ink'), token('sp-secondary')), 'ink on mint').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('on-original-badge'), token('original-badge')), 'ORIGINAL label').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('on-accent'), token('accent-fill')), 'REACTION label').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(token('on-header'), token('surface-header')), 'white on the cobalt header').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('on-accent'), token('surface-header')), 'white text and icons on the cobalt header').toBeGreaterThanOrEqual(7)
+    expect(contrast(token('on-header'), token('sp-primary')), 'light text on cobalt bands and heroes').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token('on-header'), token('surface-inverse')), 'light text on inverse chips').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('accent-2-text'), token('chip-bg')), 'Clique chip').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('toast-accent'), token('surface-toast')), 'toast action').toBeGreaterThanOrEqual(4.5)
     expect(contrast(token('sp-identity-ink'), token('sp-topic-chip')), 'topic chip').toBeGreaterThanOrEqual(4.5)

@@ -1,52 +1,40 @@
 /*
- * SP-PRODUCT-006A, Option C "Signature" profile (workstream D). Rendered only while design_v2 is on, so these rules
- * never touch the legacy profile. The values are the approved Signature tokens; dark values follow the
- * designV2Dark.css pattern (the root's data-theme). Mint is only ever behind ink text, never white text.
+ * SP-PRODUCT-006A "Signature" profile, now SP-PRODUCT-007 "Porcelain" (one profile layout, 007E). Rendered only while
+ * design_v2 is on, so these rules never touch the legacy profile. Porcelain replaces Signature in place: every --sig-*
+ * variable points at a shared design_v2 token (designV2.css for light, designV2Dark.css for dark), so the profile and
+ * its sheets follow the one palette in both themes and hold no colour of their own. The profile sits on the page's
+ * own ground (the portrait centred on it, no coloured band). Mint (accent-2) only ever carries ink, never white text.
+ * profileSignature.test.tsx resolves each pair through the shared tokens and checks WCAG AA in light and dark.
  */
 .sig-profile {
-  --sig-cobalt: #0b2fdf;
-  --sig-cobalt-pressed: #0822a8;
-  --sig-band: #0b2fdf;
-  --sig-on-band: #ffffff;
-  --sig-mint: #4cf2c0;
-  --sig-on-mint: #0e1630;
-  --sig-ink: #0e1630;
-  --sig-muted: #5a6478;
-  --sig-surface: #ffffff;
-  --sig-soft: #eef2f8;
-  --sig-line: #e7ebf3;
-  --sig-accent: #0b2fdf;
-  --sig-scrim: rgb(14 22 48 / 0.72);
+  --sig-cobalt: var(--color-accent-fill);
+  --sig-cobalt-pressed: var(--color-accent-fill-hover);
+  --sig-on-cobalt: var(--color-on-accent);
+  --sig-band: var(--color-surface-page);
+  --sig-on-band: var(--color-text-primary);
+  --sig-mint: var(--color-accent-2);
+  --sig-on-mint: var(--color-on-accent-2);
+  --sig-ink: var(--color-text-primary);
+  --sig-muted: var(--color-text-secondary);
+  --sig-surface: var(--color-surface-page);
+  --sig-soft: var(--color-sp-topic-chip);
+  --sig-line: var(--color-border);
+  --sig-accent: var(--color-accent-edge);
+  --sig-scrim: var(--color-scrim);
 }
 
-:root[data-theme='dark'] .sig-profile {
-  --sig-band: var(--color-surface-header, #141e33);
-  --sig-ink: #f5f7fc;
-  --sig-muted: #aebbd0;
-  --sig-surface: #141e33;
-  --sig-soft: #1e2b45;
-  --sig-line: #293750;
-  --sig-accent: #7c93ff;
-}
-
-/* The sheets (Support prototype, menus) are portalled out of .sig-profile, so they carry the tokens themselves. */
+/* The sheets (Support, menus) are portalled out of .sig-profile, so they carry the tokens themselves. */
 .sig-tokens {
-  --sig-cobalt: #0b2fdf;
-  --sig-cobalt-pressed: #0822a8;
-  --sig-mint: #4cf2c0;
-  --sig-on-mint: #0e1630;
-  --sig-ink: #0e1630;
-  --sig-muted: #5a6478;
-  --sig-soft: #eef2f8;
-  --sig-line: #e7ebf3;
-  --sig-accent: #0b2fdf;
-}
-:root[data-theme='dark'] .sig-tokens {
-  --sig-ink: #f5f7fc;
-  --sig-muted: #aebbd0;
-  --sig-soft: #1e2b45;
-  --sig-line: #293750;
-  --sig-accent: #7c93ff;
+  --sig-cobalt: var(--color-accent-fill);
+  --sig-cobalt-pressed: var(--color-accent-fill-hover);
+  --sig-on-cobalt: var(--color-on-accent);
+  --sig-mint: var(--color-accent-2);
+  --sig-on-mint: var(--color-on-accent-2);
+  --sig-ink: var(--color-text-primary);
+  --sig-muted: var(--color-text-secondary);
+  --sig-soft: var(--color-sp-topic-chip);
+  --sig-line: var(--color-border);
+  --sig-accent: var(--color-accent-edge);
 }
 
 .sig-band {
@@ -100,7 +88,7 @@
 }
 .sig-btn-primary {
   background-color: var(--sig-cobalt);
-  color: #ffffff;
+  color: var(--sig-on-cobalt);
 }
 .sig-btn-primary:hover {
   background-color: var(--sig-cobalt-pressed);
@@ -129,28 +117,29 @@
   filter: brightness(0.95);
 }
 
-/* The circular picture's mint ring. */
+/* The circular picture's ring: seafoam, with a gap of the page's ground. */
 .sig-ring {
   border-radius: 999px;
   padding: 3px;
   background-color: var(--sig-mint);
-  box-shadow: 0 0 0 3px var(--sig-band);
+  box-shadow: 0 0 0 3px var(--sig-surface);
 }
 
-/* Icon buttons on the band: white outline icons, a soft hover. */
+/* Icon buttons at the top of the profile (Share, the menu): ink outline icons, a soft hover. */
 .sig-band-icon {
   display: grid;
   width: 44px;
   height: 44px;
   place-items: center;
   border-radius: 999px;
-  color: #ffffff;
+  background-color: var(--sig-surface);
+  color: var(--sig-ink);
 }
 .sig-band-icon:hover {
-  background-color: rgb(255 255 255 / 0.14);
+  background-color: var(--sig-soft);
 }
 .sig-band-icon:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--sig-accent);
   outline-offset: 1px;
 }
 
@@ -178,7 +167,7 @@
   outline-offset: 2px;
 }
 .sig-tile-text {
-  background-image: linear-gradient(150deg, var(--sig-soft) 0%, var(--sig-surface, #ffffff) 100%);
+  background-image: linear-gradient(150deg, var(--sig-soft) 0%, var(--sig-surface) 100%);
   box-shadow: inset 0 0 0 1px var(--sig-line);
 }
 .sig-mark-mint {
@@ -187,29 +176,22 @@
 }
 .sig-mark-scrim {
   background-color: var(--sig-scrim);
-  color: #ffffff;
+  color: var(--color-on-media);
 }
 
-/* Owner actions keep each label on one line: Edit Profile and Share Profile side by side with Creator Insights full
-   width under them on phones, three across from 480 px. */
+/* Owner actions (Edit profile, Share, Insights): three across in one row where their labels fit, each label on one
+   line; where they cannot (narrow screens with large text), the row wraps and the last button takes the full width. */
 .sig-btn-wrap {
   white-space: nowrap;
 }
 .sig-owner-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
-.sig-owner-actions > :last-child {
-  grid-column: 1 / -1;
-}
-@media (min-width: 480px) {
-  .sig-owner-actions {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .sig-owner-actions > :last-child {
-    grid-column: auto;
-  }
+.sig-owner-actions > * {
+  flex: 1 1 0;
+  min-width: max-content;
 }
 @media (min-width: 400px) {
   .sig-btn {
@@ -217,10 +199,14 @@
     font-size: 0.9375rem;
   }
 }
-/* Below 360px the three buttons drop their icons so every label fits. */
+/* Below 360px the buttons drop their icons and tighten so three labels fit across 320 px. */
 @media (max-width: 359.98px) {
   .sig-btn > svg {
     display: none;
+  }
+  .sig-btn {
+    padding: 0 6px;
+    font-size: 0.8125rem;
   }
 }
 

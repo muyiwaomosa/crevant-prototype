@@ -1,0 +1,240 @@
+name: Video poster backfill on member Production
+run-name: video posters on member Production (${{ inputs.mode }}) at ${{ inputs.expected_commit }}
+
+# The founder-authorised one-off run that gives existing member Production videos a real poster (SP-PRODUCT-007, Dec 23;
+# docs/sp-product-007/PRODUCTION-POSTER-BACKFILL.md). The same steps as the Staging run (posters-run, run 51444598565),
+# reaching member Production only through the temporary poster key and the exact phrase.
+#
+# GitHub required reviewers are OFF for the members-production environment (founder decision), so nothing here relies
+# on a pause: starting a run authorises all of it. The workflow itself enforces every stop:
+#   count         read only. Live post videos with and without a poster, and the fingerprint of every view, session,
+#                 qualification, award, points, loyalty and money table (scripts/db/members-poster-counts.sql).
+#                 Needs no key. Always run this first and read "without".
+#   run           only with the exact phrase BACKFILL POSTERS ON <member Production ref>, a limit of 1 to 25, and
+#                 expected_without equal to the "without" the database reports at the start of THIS run (so the run
+#                 refuses, doing nothing, if anything changed since the founder read the count). Then at most `limit`
+#                 posters, then the counts again: the run fails if the fingerprint moved at all, if a poster disappeared
+#                 or if a video was lost.
+#   closed-check  after the founder has revoked the key (both places): proves the GitHub secret is gone and the route
+#                 refuses every call without it (no key, a random key, a Staging-style call). Changes nothing.
+#
+# Safety, none depending on the others:
+#   * Owner only (github.actor and github.triggering_actor), main only, expected_commit must equal the commit run.
+#   * The temporary key lives only in the members-production environment (MEMBERS_POSTER_BACKFILL_KEY); a first job with
+#     no environment refuses if it, or the database URL, is visible at repository or organization level.
+#   * The typed project reference must match member Production (scripts/db/verify-members-target.sh), and the database
+#     identity marker must match (scripts/db/verify-members-identity.sh) before any count.
+#   * The database URL (counts, read only) and the key (posters) are never given to the same step. Nothing is played.
+#   * post-media refuses the route on member Production unless its own temporary PRODUCTION_POSTER_BACKFILL_KEY is set,
+#     the request names the project in the phrase and presents that key in its own header; it never replaces a poster
+#     and never touches the original video.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "count (read only, first), run (adds posters), or closed-check (after the key is revoked)"
+        type: choice
+        options: [count, run, closed-check]
+        required: true
+      expected_commit:
+        description: "The full commit SHA you reviewed (must equal the commit this run uses)"
+        type: string
+        required: true
+      confirm_project_ref:
+        description: "Type the member Production project reference to confirm"
+        type: string
+        required: true
+      limit:
+        description: "run only: at most this many posters (1 to 25)"
+        type: string
+        required: false
+        default: ''
+      expected_without:
+        description: "run only: the number of videos without a poster that the count run reported"
+        type: string
+        required: false
+        default: ''
+      confirm_phrase:
+        description: "run only: type BACKFILL POSTERS ON brfdqkondnnzsguailcc"
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poster-backfill-members-production
+  cancel-in-progress: false
+
+jobs:
+  # No environment on purpose: this job sees only repository and organization secrets.
+  secret-scope:
+    name: Refuse member Production secrets stored outside their environment, and check the inputs
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - name: Refuse if the key or the database URL exists at repository or organization level
+        env:
+          OUTSIDE_KEY: ${{ secrets.MEMBERS_POSTER_BACKFILL_KEY }}
+          OUTSIDE_URL: ${{ secrets.MEMBERS_PRODUCTION_DATABASE_URL }}
+          OUTSIDE_MARKER: ${{ secrets.MEMBERS_DB_IDENTITY_MARKER }}
+        run: |
+          if [ -n "$OUTSIDE_KEY$OUTSIDE_URL$OUTSIDE_MARKER" ]; then
+            echo "::error::A member Production secret is set at repository or organization level. Only the members-production environment may hold it. Delete that secret. Nothing was done."
+            exit 1
+          fi
+
+      - name: The run is at the reviewed commit, and a run has its phrase, limit and expected count
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          RUN_COMMIT: ${{ github.sha }}
+          MODE: ${{ inputs.mode }}
+          LIMIT: ${{ inputs.limit }}
+          EXPECTED_WITHOUT: ${{ inputs.expected_without }}
+          PHRASE: ${{ inputs.confirm_phrase }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::expected_commit must be a full 40 character commit SHA. Nothing was done."; exit 1; }
+          [ "$EXPECTED_COMMIT" = "$RUN_COMMIT" ] || { echo "::error::This run uses $RUN_COMMIT, not the reviewed commit $EXPECTED_COMMIT. Nothing was done."; exit 1; }
+          case "$MODE" in
+            count|closed-check) ;;
+            run)
+              [ "$PHRASE" = "BACKFILL POSTERS ON brfdqkondnnzsguailcc" ] || { echo "::error::run needs the phrase BACKFILL POSTERS ON brfdqkondnnzsguailcc. Nothing was done."; exit 1; }
+              [[ "$LIMIT" =~ ^[0-9]{1,2}$ ]] && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 25 ] || { echo "::error::run needs a limit of 1 to 25. Nothing was done."; exit 1; }
+              [[ "$EXPECTED_WITHOUT" =~ ^[0-9]{1,5}$ ]] && [ "$EXPECTED_WITHOUT" -ge 1 ] || { echo "::error::run needs expected_without: the number the count run reported (1 or more). Nothing was done."; exit 1; }
+              ;;
+            *) echo "::error::Unknown mode. Nothing was done."; exit 1 ;;
+          esac
+
+  posters:
+    name: ${{ inputs.mode == 'run' && 'Add video posters on member Production' || inputs.mode == 'closed-check' && 'Check the poster route is closed on member Production' || 'Count video posters on member Production (read only)' }}
+    needs: secret-scope
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: members-production
+    env:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: ${{ github.workspace }}/config/certs/supabase-root-2021-ca.crt
+      REQUIRE_VERIFY_FULL: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify the target is the approved member Production project (connects to nothing)
+        env:
+          MEMBERS_PRODUCTION_DATABASE_URL: ${{ secrets.MEMBERS_PRODUCTION_DATABASE_URL }}
+          MEMBERS_PROJECT_REF: ${{ vars.MEMBERS_PROJECT_REF }}
+          CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+        run: scripts/db/verify-members-target.sh
+
+      - name: The phrase names the member Production project in config (run only)
+        if: inputs.mode == 'run'
+        env:
+          PHRASE: ${{ inputs.confirm_phrase }}
+        run: |
+          set -euo pipefail
+          ref=$(node -e "process.stdout.write(require('./config/supabase-projects.json').memberProduction.ref)")
+          [ "$PHRASE" = "BACKFILL POSTERS ON $ref" ] || { echo "::error::The phrase does not name member Production ($ref). Nothing was done."; exit 1; }
+
+      - name: Verify the database identity marker (the first connection; read only)
+        if: inputs.mode != 'closed-check'
+        env:
+          MEMBERS_PRODUCTION_DATABASE_URL: ${{ secrets.MEMBERS_PRODUCTION_DATABASE_URL }}
+          MEMBERS_DB_IDENTITY_MARKER: ${{ secrets.MEMBERS_DB_IDENTITY_MARKER }}
+          PGCONNECT_TIMEOUT: '15'
+        run: scripts/db/verify-members-identity.sh
+
+      - name: Video poster counts before (read only)
+        id: before
+        if: inputs.mode != 'closed-check'
+        env:
+          MEMBERS_PRODUCTION_DATABASE_URL: ${{ secrets.MEMBERS_PRODUCTION_DATABASE_URL }}
+          MODE: ${{ inputs.mode }}
+          EXPECTED_WITHOUT: ${{ inputs.expected_without }}
+        run: |
+          set -euo pipefail
+          out="$(psql "$MEMBERS_PRODUCTION_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f scripts/db/members-poster-counts.sql)"
+          videos="$(sed -n 1p <<<"$out")"; fingerprint="$(sed -n 2p <<<"$out")"
+          [[ "$videos" =~ ^[0-9]+\|[0-9]+\|[0-9]+$ && -n "$fingerprint" ]] || { echo "::error::unexpected counts"; exit 1; }
+          IFS='|' read -r all with without <<<"$videos"
+          echo "videos=$videos" >> "$GITHUB_OUTPUT"
+          echo "$fingerprint" > "$RUNNER_TEMP/fingerprint-before.txt"
+          {
+            echo "## Live post videos on member Production (before)"
+            echo "| all | with a poster | without |"; echo "|---:|---:|---:|"; echo "| $all | $with | $without |"
+            echo; echo "Watched tables (rows each): \`$(sed -E 's/:[0-9a-f-]+//g' <<<"$fingerprint")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "live post videos: $all, with a poster: $with, without: $without"
+          if [ "$MODE" = run ] && [ "$without" != "$EXPECTED_WITHOUT" ]; then
+            echo "::error::The database reports $without videos without a poster, not the $EXPECTED_WITHOUT you confirmed. Run count again and review. Nothing was done."
+            exit 1
+          fi
+
+      - name: Add video posters (the key only; no database URL)
+        if: inputs.mode == 'run'
+        env:
+          PRODUCTION_POSTER_KEY: ${{ secrets.MEMBERS_POSTER_BACKFILL_KEY }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set -euo pipefail
+          [[ "$LIMIT" =~ ^[0-9]{1,2}$ ]] && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 25 ] || { echo "::error::limit must be 1 to 25. Nothing was done."; exit 1; }
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          mkdir -p poster-report
+          node scripts/media/members-poster-backfill.mjs --limit "$LIMIT" --out poster-report
+
+      - name: Video poster counts after, and nothing else changed
+        if: always() && inputs.mode == 'run' && steps.before.outcome == 'success'
+        env:
+          MEMBERS_PRODUCTION_DATABASE_URL: ${{ secrets.MEMBERS_PRODUCTION_DATABASE_URL }}
+          VIDEOS_BEFORE: ${{ steps.before.outputs.videos }}
+        run: |
+          set -euo pipefail
+          out="$(psql "$MEMBERS_PRODUCTION_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 -f scripts/db/members-poster-counts.sql)"
+          videos="$(sed -n 1p <<<"$out")"; fingerprint="$(sed -n 2p <<<"$out")"
+          IFS='|' read -r all with without <<<"$videos"
+          IFS='|' read -r all0 with0 without0 <<<"$VIDEOS_BEFORE"
+          {
+            echo "## Live post videos on member Production (after)"
+            echo "| all | with a poster | without |"; echo "|---:|---:|---:|"; echo "| $all | $with | $without |"
+            echo; echo "Before: \`$VIDEOS_BEFORE\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "after: live post videos $all, with a poster $with, without $without"
+          fail=0
+          if [ "$fingerprint" != "$(cat "$RUNNER_TEMP/fingerprint-before.txt")" ]; then
+            echo "::error::A view, session, qualification, award, points, loyalty or money table changed during the run. Compare the before and after rows in the summary; revoke the key now."
+            diff <(tr ';' '\n' < "$RUNNER_TEMP/fingerprint-before.txt" | sed -E 's/:[0-9a-f-]+$//') <(tr ';' '\n' <<<"$fingerprint" | sed -E 's/:[0-9a-f-]+$//') || true
+            fail=1
+          fi
+          [ "$with" -ge "$with0" ] || { echo "::error::Fewer videos have a poster than before ($with0 then $with)."; fail=1; }
+          [ "$all" = "$all0" ] || { echo "::error::The number of live post videos changed ($all0 then $all)."; fail=1; }
+          [ "$fail" = 0 ] || exit 1
+          echo "Every watched table is unchanged, row for row. Posters added: $((with - with0))."
+          echo "Revoke the temporary key now (both places), then run closed-check." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The temporary key is gone from this environment
+        if: inputs.mode == 'closed-check'
+        env:
+          LEFT: ${{ secrets.MEMBERS_POSTER_BACKFILL_KEY }}
+        run: |
+          [ -z "$LEFT" ] || { echo "::error::MEMBERS_POSTER_BACKFILL_KEY is still set in the members-production environment. Delete it."; exit 1; }
+          echo "MEMBERS_POSTER_BACKFILL_KEY is not set."
+
+      - name: The poster route refuses every call without the key
+        if: inputs.mode == 'closed-check'
+        run: node scripts/media/members-poster-backfill.mjs --closed-check
+
+      - name: Keep the poster run's report (no links, paths or members)
+        if: always() && inputs.mode == 'run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: poster-backfill-members-${{ github.run_id }}
+          path: poster-report/
+          retention-days: 30
+          if-no-files-found: ignore

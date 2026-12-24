@@ -44,7 +44,11 @@ name: Staging acceptance
 #            the run reports Champions as awaiting the founder's notice version. As the v1.3 test accounts and content
 #            (the same seed, run with -v purpose=sp005, after it has checked that the SP-PRODUCT-005 migrations are
 #            applied; no SP-PRODUCT-005 switch is required), always removed at its end with the others. The browser
-#            run itself writes nothing.
+#            run writes one thing of its own: a real video reaction, made through the app by the run's new members (a
+#            3 second test clip posted through the app's upload path, and a reaction recorded with Chromium's fake
+#            camera), only while every switch it needs is on, then played on Home at 320, 360, 390 and 430 px, light
+#            and dark (real playback, the floating window's lock, handle drag and scroll, the 58vh media cap, and no
+#            points from scrolling past); removed with the accounts.
 # Results go to the run summary; the browser suites' screenshots and results are a short-lived artifact.
 #
 # Safeguards:
@@ -192,6 +196,25 @@ jobs:
           npm install --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
           npx playwright install --with-deps chromium
 
+      # SP-PRODUCT-007 (visual first): J7 makes a two second H.264 test video at run time when photos are not open to
+      # members (nothing is committed). The same bounded install as CI's.
+      - name: Install ffmpeg (J7's run-time test video)
+        if: inputs.suite == 'ux13'
+        timeout-minutes: 13
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            for attempt in 1 2 3; do
+              if sudo timeout 240 sh -c 'apt-get update -qq -o Acquire::http::Timeout=30 -o Acquire::Retries=2 && apt-get install -y -qq --no-install-recommends -o Acquire::http::Timeout=30 -o Acquire::Retries=2 ffmpeg'; then
+                break
+              fi
+              echo "ffmpeg install attempt $attempt did not finish; trying again"
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 10
+            done
+          fi
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264
+
       - name: Make this run's test account password (masked, never printed)
         if: inputs.suite != 'sql'
         run: |
@@ -263,12 +286,21 @@ jobs:
                                      where u.email = 'acceptance-creator@staging-acceptance.invalid' and l.revoked_at is null
                                      order by l.created_at desc limit 1")"
             echo "required_policies=$(q "select coalesce(ops.required_policies()::text, 'null')")"
-            echo "sample=$(q "select p.username || ' ' || x.id from ops.managed_accounts m join public.profiles p on p.id = m.user_id
-                              join lateral (select s.id from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
-                                            order by s.created_at desc limit 1) x on true
-                              where m.kind = 'sample_creator' and m.retired_at is null
-                              order by p.username = 'acceptance_sample' desc, m.topic limit 1")"
+            # Row 19: an active sample creator, the seeded one first, then one with a live photo or video post (SP-PRODUCT-007
+            # visual first), then one with any live post; the creator's newest such post, or none (the profile badge, the
+            # About link and Help are still checked; the post badge only with a post). Read only.
+            echo "sample=$(q "select trim(p.username || ' ' || coalesce(x.id::text, '')) from ops.managed_accounts m join public.profiles p on p.id = m.user_id
+                              left join lateral (select s.id, s.media_kind from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null
+                                            order by (s.media_kind is not null) desc, s.created_at desc limit 1) x on true
+                              where m.kind = 'sample_creator' and m.retired_at is null and p.username is not null
+                              order by p.username = 'acceptance_sample' desc, (x.media_kind is not null) desc, (x.id is not null) desc, m.topic limit 1")"
           } >> "$GITHUB_OUTPUT"
+          # What staging's sample creators have, counted only (read only): so a row 19 without a post is explained by data.
+          echo "::notice::sample creators: $(q "select count(*) || ' active, ' || count(*) filter (where exists (select 1 from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null)) || ' with a live post, '
+                                                || count(*) filter (where exists (select 1 from social.posts s where s.author_id = m.user_id and s.deleted_at is null and s.hidden_at is null and s.media_kind is not null)) || ' with a live photo or video post; their posts: '
+                                                || (select count(*) from social.posts s join ops.managed_accounts a on a.user_id = s.author_id and a.kind = 'sample_creator' and a.retired_at is null) || ' in all, '
+                                                || (select count(*) from social.posts s join ops.managed_accounts a on a.user_id = s.author_id and a.kind = 'sample_creator' and a.retired_at is null where s.deleted_at is not null or s.hidden_at is not null) || ' removed or hidden'
+                                              from ops.managed_accounts m where m.kind = 'sample_creator' and m.retired_at is null")"
 
       - name: Run the hosted browser acceptance
         if: inputs.suite != 'sql'
@@ -295,7 +327,8 @@ jobs:
             node e2e/hosted/sp-product-005.hosted.cjs
           else
             export SAMPLE_CREATOR_USERNAME="${SAMPLE%% *}" SAMPLE_POST_ID=""
-            [ -z "$SAMPLE" ] || SAMPLE_POST_ID="${SAMPLE#* }"
+            # "username post-id", or the username alone when the sample creator has no live post.
+            case "$SAMPLE" in *' '*) SAMPLE_POST_ID="${SAMPLE#* }" ;; esac
             node e2e/hosted/sp-act-001.hosted.cjs
           fi
 

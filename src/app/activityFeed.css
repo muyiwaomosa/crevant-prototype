@@ -1,72 +1,66 @@
 /*
- * SP-PRODUCT-006A (Signature Splitpost; workstream C): the Activity page's own colours, with the approved tokens.
- * Only the Signature markup of activityFeed.tsx (design_v2 on) uses these classes; without design_v2 nothing here
- * applies. Dark values only while the root carries data-theme="dark" (theme.ts sets it only with design_v2).
+ * SP-PRODUCT-006A, retoned for SP-PRODUCT-007 Porcelain: the Activity page's own colours, read from the shared
+ * design tokens (src/index.css, designV2.css, designV2Dark.css), so the page follows whichever palette and theme is in
+ * force with no colour of its own. Only the design_v2 markup of activityFeed.tsx uses these classes.
  *
- *   cobalt #0B2FDF (band, counts, unread dot; white text on it 7.9:1), pressed cobalt #0822A8 (the band in dark),
- *   mint #4CF2C0 (the chosen chip, always with ink #0E1630 text, 13:1), soft #EEF2F8 (other chips, ink text 16:1),
- *   secondary #5A6478 (day headings on white, 6.1:1), cobalt on dark #7C93FF (text and marks on the dark card).
+ * Contrast rules kept from 006A: the band carries the header's white text on the cobalt header surface (Cobalt, Dec 23); counts and the unread dot are
+ * the accent fill with on-accent text (white on cobalt); the chosen chip is accent-2 (seafoam) with on-accent-2 text
+ * (midnight), never white on seafoam; other chips are a soft tint of the text colour under text-primary.
  */
 .sp-act-band {
-  background: #0b2fdf;
-  color: #ffffff;
+  background: var(--color-surface-header);
+  /* SP-PRODUCT-007 Cobalt: the band continues the cobalt header, so it carries the header's white text (7.9:1). */
+  color: var(--color-on-header);
 }
 .sp-act-sheet {
-  background: #ffffff;
+  background: var(--color-surface-card);
 }
 .sp-act-heading {
-  color: #5a6478;
+  color: var(--color-text-secondary);
 }
 .sp-act-chip {
-  background: #eef2f8;
-  color: #0e1630;
+  background: color-mix(in srgb, var(--color-text-primary) 6%, var(--color-surface-card));
+  color: var(--color-text-primary);
 }
 .sp-act-chip:hover {
-  background: #e7ebf3;
+  background: color-mix(in srgb, var(--color-text-primary) 10%, var(--color-surface-card));
 }
 .sp-act-chip[aria-pressed='true'] {
-  background: #4cf2c0;
-  color: #0e1630;
+  background: var(--color-accent-2);
+  color: var(--color-on-accent-2);
 }
 .sp-act-count {
-  background: #0b2fdf;
-  color: #ffffff;
+  background: var(--color-accent-fill);
+  color: var(--color-on-accent);
 }
 .sp-act-dot {
-  background: #0b2fdf;
+  background: var(--color-accent-fill);
 }
 .sp-act-unread {
-  background: rgb(11 47 223 / 0.05);
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
 }
 
-:root[data-theme='dark'] .sp-act-band {
-  /* One band with the dark header above it, no seam (SP-PRODUCT-006A review). */
-  background: var(--color-surface-header, #141e33);
-}
-:root[data-theme='dark'] .sp-act-sheet {
-  background: var(--color-surface-card, #141e33);
-}
-:root[data-theme='dark'] .sp-act-heading {
-  color: var(--color-text-secondary, #aebbd0);
-}
+/* Dark: on the dark card the fill cobalt is too dim for a small mark, so counts and dots use the lifted accent edge
+   with midnight text (on-accent-2), as 006A did with its literal values. */
 :root[data-theme='dark'] .sp-act-chip {
-  background: var(--color-surface-elevated, #1e2b45);
-  color: #f5f7fc;
+  background: var(--color-surface-elevated);
 }
 :root[data-theme='dark'] .sp-act-chip:hover {
-  background: #293750;
+  background: color-mix(in srgb, var(--color-text-primary) 8%, var(--color-surface-elevated));
 }
 :root[data-theme='dark'] .sp-act-chip[aria-pressed='true'] {
-  background: #4cf2c0;
-  color: #0e1630;
+  /* The chosen chip stays seafoam with midnight text in dark (the dark chip ground above would otherwise win and leave
+     midnight on midnight). */
+  background: var(--color-accent-2);
+  color: var(--color-on-accent-2);
 }
 :root[data-theme='dark'] .sp-act-count {
-  background: #7c93ff;
-  color: #0e1630;
+  background: var(--color-accent-edge);
+  color: var(--color-on-accent-2);
 }
 :root[data-theme='dark'] .sp-act-dot {
-  background: #7c93ff;
+  background: var(--color-accent-edge);
 }
 :root[data-theme='dark'] .sp-act-unread {
-  background: rgb(124 147 255 / 0.1);
+  background: color-mix(in srgb, var(--color-accent-edge) 10%, transparent);
 }

@@ -54,7 +54,7 @@ test('the entry point serves only the projects the shared policy allows, verifie
   assert.match(index, /corsHeaders\(role, req\.headers\.get\('origin'\)\)/)
   assert.match(index, /if \(!configured\) \{\s*return respond\(new Response\(JSON\.stringify\(\{ error: 'unavailable' \}\), \{ status: 503/)
   const envs = [...index.matchAll(/env\('([A-Z_]+)'\)/g)].map((m) => m[1]).sort()
-  assert.deepEqual(envs, ['MEDIA_DRAIN_KEY', 'SAMPLE_MEDIA_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL'])
+  assert.deepEqual(envs, ['MEDIA_DRAIN_KEY', 'PRODUCTION_POSTER_BACKFILL_KEY', 'SAMPLE_MEDIA_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL'])
   assert.match(read('supabase/config.toml'), /\[functions\.post-media\]\nverify_jwt = false/)
   assert.match(index, /fetch\(`\$\{url\}\/auth\/v1\/user`, \{ headers: \{ apikey: key \?\? anon, Authorization: `Bearer \$\{token\}` \} \}\)/)
   assert.match(index, /user\.aud === 'authenticated' && user\.role === 'authenticated'/)
@@ -125,6 +125,69 @@ test('the database is asked as the caller before every privileged step; no id or
   for (const re of [/export const MAX_EDGE = 1600/, /export const FEED_EDGE = 800/, /export const MAX_INPUT_BYTES = 1_500_000/, /export const MAX_FULL_BYTES = 600 \* 1024/, /export const MAX_FEED_BYTES = 200 \* 1024/, /const QUALITIES = \[80, 70\]/, /maxResolutionInMP: 2\.6, maxMemoryUsageInMB: 64, tolerantDecoding: false/]) {
     assert.match(image, re)
   }
+})
+
+test('SP-PRODUCT-007 poster backfill (20270130600000) needs no change here: the database decides which uploads take a poster', () => {
+  const all = code(read(`${dir}/handler.ts`))
+  const video = all.slice(all.indexOf('async function handleVideo('))
+  const block = (route) => { const b = video.slice(video.indexOf(route)); return b.slice(0, b.indexOf('\n  if (action ===', 10)) }
+  // video-poster: no status of its own; app_video_upload_paths answers (open uploads, and since 20270130600000 the
+  // owner's posterless published video on a live post), the image goes through the photo checks, then only to the
+  // path the database chose, and the service step records it once (it refuses a second poster).
+  const poster = block("action === 'video-poster'")
+  assert.ok(!/own\.status/.test(poster), 'video-poster leaves the status to the database')
+  assert.match(poster, /makeVariants\(bytes\)/)
+  assert.match(poster, /deps\.upload\(own\.poster_path, v\.feed, 'post-videos', 'image\/jpeg', true\)/)
+  assert.match(poster, /deps\.serviceRpc\('svc_video_poster_stored', \{ p_upload: id, p_bytes: v\.feed\.length \}\)/)
+  // The other two callers of app_video_upload_paths stay closed to a published video: video-test-link needs a stored
+  // device test, and video-verify's only write is svc_video_upload_stored, which accepts a pending upload alone.
+  assert.match(block("action === 'video-test-link'"), /own\.purpose !== 'device_test' \|\| own\.status !== 'stored'/)
+  const sql = read('supabase/migrations/20261213000000_video_posts.sql')
+  const stored = sql.slice(sql.indexOf('create function public.svc_video_upload_stored('))
+  assert.match(stored.slice(0, stored.indexOf('$$;')), /u\.status <> 'pending' then\s+raise exception 'not_found'/)
+  const failed = sql.slice(sql.indexOf('create or replace function public.svc_photo_upload_failed('))
+  assert.match(failed.slice(0, failed.indexOf('$$;')), /where id = p_upload and status = 'pending'/)
+})
+
+test('SP-PRODUCT-007 posters for existing videos (20270130700000): Staging and local only, keyed, the database chooses every video and path', () => {
+  const h = code(read(`${dir}/handler.ts`))
+  const index = code(read(`${dir}/index.ts`))
+  // Only staging and local Supabase: never member Production, whatever key it holds.
+  assert.match(index, /posterBackfillAllowed: posterBackfillAllowedFor\(role\),/)
+  assert.match(h, /export const posterBackfillAllowedFor = \(role: string \| null\): boolean => role === 'staging' \|\| role === 'local'/)
+  const start = h.indexOf('export async function handle')
+  const route = h.indexOf("if (action === 'poster-backfill')", start)
+  const verify = h.indexOf('if (!(await deps.verifyUser(token, key))) return json(401', start)
+  assert.ok(route > start && route < verify, 'the route is keyed, before member authentication')
+  // The project check first, then the key, then the steps.
+  // Not allowed (member Production): only the founder-authorised one-off run passes, else 404; the sample key is never read there.
+  assert.match(h.slice(route, verify), /^if \(action === 'poster-backfill'\) \{\s*if \(deps\.posterBackfillAllowed !== true\) \{\s*if \(productionPosterBackfillRefusal\(req, deps\.productionPosterBackfill\)\) return json\(404, \{ error: 'not_found' \}\)\s*return await posterBackfill\(req, deps\)\s*\}\s*if \(!deps\.sampleKeyMatches\(req\.headers\.get\('x-sample-media-key'\) \?\? ''\)\) return json\(401, \{ error: 'not_signed_in' \}\)\s*return await posterBackfill\(req, deps\)/)
+  // The member Production run: closed unless the founder's temporary key is set, only on member Production, a key of its
+  // own (never the sample or drain key), the exact phrase naming this project, and the key in its own header.
+  assert.match(index, /const productionPosterKey = env\('PRODUCTION_POSTER_BACKFILL_KEY'\)/)
+  assert.match(index, /productionPosterBackfill: productionPosterBackfillFor\(role, projectRef, productionPosterKey, \[sampleKey, drainKey\], keyMatches\),/)
+  assert.match(h, /if \(role !== 'member-production' \|\| !\/\^\[a-z0-9\]\{20\}\$\/\.test\(ref\) \|\| key\.length < 32\) return null/)
+  assert.match(h, /if \(otherKeys\.some\(\(k\) => k !== '' && k === key\)\) return null/)
+  assert.match(h, /export const productionPosterPhrase = \(ref: string\): string => `BACKFILL POSTERS ON \$\{ref\}`/)
+  const refusal = h.slice(h.indexOf('export function productionPosterBackfillRefusal('))
+  assert.match(refusal.slice(0, refusal.indexOf('\n}')), /if \(!open\) return true\s*if \(\(req\.headers\.get\('x-poster-backfill-confirm'\) \?\? ''\) !== productionPosterPhrase\(open\.ref\)\) return true\s*return !open\.keyMatches\(req\.headers\.get\(PRODUCTION_POSTER_KEY_HEADER\) \?\? ''\)/)
+  assert.ok(!/sampleKeyMatches|x-sample-media-key/.test(refusal.slice(0, refusal.indexOf('\n}'))), 'the sample key is never read on member Production')
+  // The poster key is read by no other route.
+  assert.equal((index.match(/productionPosterKey/g) ?? []).length, 2)
+  assert.equal((h.match(/deps\.productionPosterBackfill\b/g) ?? []).length, 1, 'read by the poster route only')
+  const fn = h.slice(h.indexOf('export async function posterBackfill('))
+  assert.ok(!/body\??\.|readJson\(/.test(fn), 'no JSON body: the frame only')
+  assert.ok(!/userRpc|verifyUser/.test(fn), 'no member call')
+  const store = fn.slice(fn.indexOf("step === 'store'"))
+  const inOrder = (s, parts) => parts.map((x) => s.indexOf(x)).every((i, k, a) => i >= 0 && (k === 0 || i > a[k - 1]))
+  assert.ok(inOrder(store, ['checkHeader(bytes)', "deps.serviceRpc('svc_videos_without_poster', { p_limit: 1, p_upload: id })", 'makeVariants(bytes)',
+    "deps.upload(target.poster_path, v.feed, 'post-videos', 'image/jpeg', true)", "deps.serviceRpc('svc_video_poster_stored', { p_upload: id, p_bytes: v.feed.length })"]), 'store steps in order')
+  // Only the video itself is signed, for ten minutes, in the post-videos bucket; nothing records a view or a play.
+  assert.match(h, /export const POSTER_BACKFILL_LINK_SECONDS = 600/)
+  assert.match(fn, /deps\.sign\(rows\.map\(\(x\) => x\.video_path\), POSTER_BACKFILL_LINK_SECONDS, 'post-videos'\)/)
+  assert.ok(!/view|session|award|ledger|points/i.test(fn.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), 'no view, session, award or ledger call')
+  // Every path the route writes or signs passed the member file patterns and names the upload.
+  assert.match(h, /\(x as PosterTarget\)\.poster_path\.endsWith\(`\$\{\(x as PosterTarget\)\.upload_id\}-poster\.jpg`\)/)
 })
 
 test('the drain deletes profile covers from their own bucket and never treats an unknown bucket as post-photos (20261231500000)', () => {

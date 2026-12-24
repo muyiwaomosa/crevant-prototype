@@ -20,6 +20,9 @@
 //     review version line;
 //   * a Production build must never contain the Staging-only My Split sample
 //     preview (its marker, scripts/staging-preview.mjs: SP-PRODUCT-005);
+//   * a Production build must never contain the Staging-only Support Creator
+//     prototype (its marker, scripts/staging-preview.mjs: SP-PRODUCT-007),
+//     nor any paid Support prompt (what a member would pay);
 //   * its index.html must carry the member app build marker, proving
 //     member-only routing was compiled in (so its Previews and every other
 //     address it is served from show only member pages, never the public site).
@@ -34,7 +37,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { REF, loadProjectRefs, projectRefProblems } from './supabase-projects.mjs'
-import { STAGING_PREVIEW_MARKER } from './staging-preview.mjs'
+import { STAGING_PREVIEW_MARKER, SUPPORT_PROTOTYPE_MARKER } from './staging-preview.mjs'
 
 /** Written into index.html by vite.config.ts in a member app build. */
 export const MEMBER_APP_MARKER = '<meta name="crevant-build" content="member-app" />'
@@ -42,6 +45,9 @@ export const MEMBER_APP_MARKER = '<meta name="crevant-build" content="member-app
 /** [label, pattern] pairs that must never appear in a member Production build: Staging review policy texts. */
 export const FORBIDDEN_IN_PRODUCTION = [
   ['a Staging review policy text (docs/policies/interim-1.0/review)', /policies\/interim-1\.0\/review\//],
+  // SP-PRODUCT-007 (founder, Dec 23): no paid Support prompt reaches a member in Production: neither the removed
+  // Support Intent and membership interest dialogs nor the Staging-only Support prototype.
+  ['a paid Support prompt (what a member would pay)', /willing to pay|Would you join .{0,60}membership|Record my support intent|Tell me when paid support opens/i],
   ['a Staging review policy version', /Version[*_]*:?[*_]*\s*[1-9][0-9]{0,3}\.[0-9]{1,4}-review[a-z0-9]{0,10}\b/],
 ]
 
@@ -89,6 +95,7 @@ export function checkMemberAppBundle(texts, refs = loadProjectRefs(), target = '
     }
     if (production && text.includes(refs.staging)) problems.push(`${path}: the staging (pilot) project reference, in a Production build`)
     if (production && text.includes(STAGING_PREVIEW_MARKER)) problems.push(`${path}: the Staging-only My Split sample preview, in a Production build`)
+    if (production && text.includes(SUPPORT_PROTOTYPE_MARKER)) problems.push(`${path}: the Staging-only Support Creator prototype, in a Production build`)
     if (!production && refs.memberProduction && text.includes(refs.memberProduction)) {
       problems.push(`${path}: the member Production project reference, in a non-Production build`)
     }

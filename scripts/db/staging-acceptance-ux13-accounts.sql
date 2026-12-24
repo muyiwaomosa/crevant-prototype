@@ -73,6 +73,8 @@
 -- Maya) adds one written reaction to the Clique creator's latest post (app_create_reaction, her own function), so Home
 -- and her profile show a reaction; with conversations on, Grace comments on each established member's latest post as
 -- for pkgbf, so Activity has a conversation row; the Champions opt-in is made only while community_champions is on.
+-- Each established member also follows the new mobile member (Acceptance Nia Mobile), whose video reaction the hosted
+-- run records through the app (SP-PRODUCT-005 real video picture in picture), so it reaches their Home.
 -- All of it is marked as test data and removed with the accounts. Its check also prints, read only, whether the founder
 -- has recorded a notice version covering the leaderboard ("SP005 CHAMPIONS NOTICE: awaiting", "recorded" or
 -- "not-applied"; ops.champions_privacy_versions, never its contents), which the workflow hands to the hosted run.
@@ -278,8 +280,7 @@ create function pg_temp.ux_post(p_author uuid, p_body text, p_hours numeric, p_t
 declare
   v_id uuid;
 begin
-  v_id := (pg_temp.sa_get(p_author, pg_catalog.format('select public.app_create_post(%L, gen_random_uuid())',
-             p_body || ' (Staging acceptance test data, removed after each run.)')) #>> '{}')::uuid;
+  v_id := pg_temp.sa_post(p_author, p_body || ' (Staging acceptance test data, removed after each run.)');
   update social.posts set created_at = pg_catalog.now() - pg_catalog.make_interval(mins => (p_hours * 60)::integer)
   where id = v_id and author_id = p_author;
   if pg_catalog.cardinality(p_topics) > 0 then
@@ -437,6 +438,17 @@ begin
     perform pg_temp.ux_onboarded(m);
     perform pg_temp.sa_get(m, $q$select public.app_set_my_interests(array['top.football'], false, true)$q$);
   end loop;
+  if current_setting('sa.purpose') = 'sp005' then
+    -- SP-PRODUCT-005 real video picture in picture (sp005 only): each established member follows the new mobile member
+    -- (Acceptance Nia Mobile), whose video reaction the hosted run records through the app, so it reaches their Home as
+    -- Maya's does. Through the member's own function, dated as their other follows; removed with the accounts.
+    select u.id into p from auth.users u where u.email = 'acceptance-ux13-new-mobile@staging-acceptance.invalid';
+    foreach vp in array array['mobile', 'desktop'] loop
+      select u.id into m from auth.users u where u.email = 'acceptance-ux13-established-' || vp || '@staging-acceptance.invalid';
+      perform pg_temp.sa_get(m, pg_catalog.format('select public.app_follow(%L, %L)', p, 'search'));
+      update social.follows set followed_at = pg_catalog.now() - interval '3 days' where follower_id = m and creator_id = p;
+    end loop;
+  end if;
   perform pg_temp.sa_gate(false);
 end $$;
 

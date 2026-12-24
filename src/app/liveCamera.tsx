@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Camera, CameraOff, Circle, RefreshCw, RotateCcw, Square, Check, Video, X } from 'lucide-react'
+import { Camera, CameraOff, Circle, Images, RefreshCw, RotateCcw, Square, Check, Video, X } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import type { Post, ReactionOriginal } from './api'
 import { PhotoThumb } from './media'
 import { PostVideo } from './video'
 import { MAX_SECONDS } from './videoPrep'
+import { useFullScreenLayer } from './memberChrome'
 
 /**
  * SP-PRODUCT-004 (founder decision, Dec 14): the one live camera, used by Create Post and React to this alike.
@@ -38,6 +40,19 @@ export const CAMERA_PROBLEM_TEXT: Record<CameraProblem, string> = {
   no_recording: `This browser can't record video. Switch to Photo, or ${OWN.charAt(0).toLowerCase()}${OWN.slice(1)}`,
   failed: `The camera stopped unexpectedly. Try again. ${OWN}`,
 }
+
+/**
+ * SP-PRODUCT-007 (founder decision, Dec 23): on Create, when the camera couldn't be reached and the browser's answer
+ * is uncertain (a refusal, or a vague error the browser pairs with "denied"), a simple, friendly message, with the
+ * device's steps below it and the member's own choices: Try again where it can help, and Choose from library (Quick
+ * Picks, Dec 23: there is no text post choice any more). The
+ * permission logic itself is unchanged; this is wording only. A device with no camera keeps its own message.
+ */
+export const CREATE_CAMERA_UNCERTAIN_TITLE = "We couldn't access your camera."
+export const CREATE_CAMERA_UNCERTAIN_TEXT = 'Check your camera permissions or choose another way to post.'
+const createProblemTitle = (problem: CameraProblem | null) =>
+  problem === 'mic_denied' ? 'Microphone access is off' : problem === 'denied' ? CREATE_CAMERA_UNCERTAIN_TITLE : "The camera isn't available"
+const createProblemText = (problem: CameraProblem) => (problem === 'denied' ? CREATE_CAMERA_UNCERTAIN_TEXT : CAMERA_PROBLEM_TEXT[problem])
 
 /**
  * The first recording format the browser offers that the publishing pipeline can read: H.264 in MP4 first (Safari's
@@ -147,36 +162,27 @@ function stopAll(stream: MediaStream | null) {
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 type Review = { file: File; url: string; kind: CameraKind; durationMs?: number }
+/** What the camera hands over the moment a photo is taken or a recording stops (the camera is already released). */
+export type Captured = { file: File; kind: CameraKind; durationMs?: number }
 
-export function LiveCamera({
-  photos,
-  videos,
-  facing: initialFacing,
-  startKind,
-  original,
-  showOriginal = true,
-  onFile,
-  onClose,
-  name = 'capture',
+/**
+ * The live camera itself, shared by the camera in the composer (LiveCamera) and the full-screen camera on Create
+ * (FullScreenCamera): opening (with the request made in the member's tap), the problems, switching cameras, taking a
+ * photo, recording to the existing limit (MAX_SECONDS) and always releasing the camera.
+ */
+function useLiveCamera({
+  first,
+  initialFacing,
   request,
+  name,
+  onCaptured,
 }: {
-  photos: boolean
-  videos: boolean
-  /** Which camera opens first: the rear one for a post, the front one for a take. The member can switch either way. */
-  facing: Facing
-  startKind?: CameraKind
-  /** On the take screen: the original, shown small while recording (never recorded). */
-  original?: ReactionOriginal
-  showOriginal?: boolean
-  /** The confirmed photo or recording, and for a video how long it ran (the server measures the stored file again). */
-  onFile: (file: File, meta?: { durationMs: number }) => void
-  onClose: () => void
-  /** File name stem: take-photo.jpg, post-video.webm and so on. */
-  name?: string
-  /** The request made in the Capture tap (requestCamera), answered here; without it the camera asks as it opens. */
+  first: CameraKind
+  initialFacing: Facing
   request?: Promise<MediaStream>
+  name: string
+  onCaptured: (c: Captured) => void
 }) {
-  const first: CameraKind = firstKind(photos, videos, startKind)
   const [kind, setKind] = useState<CameraKind>(first)
   const [facing, setFacing] = useState<Facing>(initialFacing)
   const [stream, setStream] = useState<MediaStream | null>(null)
@@ -185,23 +191,25 @@ export function LiveCamera({
   const [canSwitch, setCanSwitch] = useState(false)
   const [recording, setRecording] = useState(false)
   const [seconds, setSeconds] = useState(0)
-  const [review, setReview] = useState<Review | null>(null)
   const preview = useRef<HTMLVideoElement>(null)
   const recorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
   const recordStart = useRef(0)
   const live = useRef<MediaStream | null>(null)
-  const reviewUrl = useRef<string | null>(null)
   const attempt = useRef(0)
+  const captured = useRef(onCaptured)
   live.current = stream
-  reviewUrl.current = review?.url ?? null
+  captured.current = onCaptured
 
-  // The camera is always released, and any review copy freed, when the camera closes or the screen is left.
+  // The camera is always released when the camera closes or the screen is left.
   useEffect(
     () => () => {
       attempt.current++
+      if (recorder.current && recorder.current.state !== 'inactive') {
+        recorder.current.onstop = null
+        recorder.current.stop()
+      }
       stopAll(live.current)
-      if (reviewUrl.current) URL.revokeObjectURL?.(reviewUrl.current)
     },
     [],
   )
@@ -286,21 +294,19 @@ export function LiveCamera({
     setSeconds(0)
   }
 
-  function close() {
+  /** Stops any recording (nothing is handed over) and releases the camera. */
+  function release() {
     attempt.current++
     stopRecorder()
     stopAll(live.current)
     setStream(null)
-    if (review) URL.revokeObjectURL?.(review.url)
-    setReview(null)
-    onClose()
   }
 
-  function toReview(r: Review) {
+  function done(c: Captured) {
     attempt.current++
     stopAll(live.current)
     setStream(null)
-    setReview(r)
+    captured.current(c)
   }
 
   async function snap() {
@@ -314,8 +320,7 @@ export function LiveCamera({
     ctx.drawImage(el, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob((b) => r(b), 'image/jpeg', 0.92))
     if (!blob) return setProblem('failed')
-    const file = new File([blob], `${name}-photo.jpg`, { type: 'image/jpeg' })
-    toReview({ file, url: URL.createObjectURL?.(file) ?? '', kind: 'photo' })
+    done({ file: new File([blob], `${name}-photo.jpg`, { type: 'image/jpeg' }), kind: 'photo' })
   }
 
   function start() {
@@ -336,8 +341,7 @@ export function LiveCamera({
         setRecording(false)
         setSeconds(0)
         if (blob.size === 0) return setProblem('failed')
-        const file = new File([blob], `${name}-video.${type.ext}`, { type: blob.type })
-        toReview({ file, url: URL.createObjectURL?.(file) ?? '', kind: 'video', durationMs })
+        done({ file: new File([blob], `${name}-video.${type.ext}`, { type: blob.type }), kind: 'video', durationMs })
       }
       r.onerror = () => {
         stopRecorder()
@@ -351,6 +355,68 @@ export function LiveCamera({
     } catch {
       setProblem('failed')
     }
+  }
+
+  function stop() {
+    recorder.current?.stop()
+  }
+
+  return { kind, facing, stream, opening, problem, canSwitch, recording, seconds, preview, open, release, snap, start, stop }
+}
+
+export function LiveCamera({
+  photos,
+  videos,
+  facing: initialFacing,
+  startKind,
+  original,
+  showOriginal = true,
+  onFile,
+  onClose,
+  name = 'capture',
+  request,
+}: {
+  photos: boolean
+  videos: boolean
+  /** Which camera opens first: the rear one for a post, the front one for a take. The member can switch either way. */
+  facing: Facing
+  startKind?: CameraKind
+  /** On the take screen: the original, shown small while recording (never recorded). */
+  original?: ReactionOriginal
+  showOriginal?: boolean
+  /** The confirmed photo or recording, and for a video how long it ran (the server measures the stored file again). */
+  onFile: (file: File, meta?: { durationMs: number }) => void
+  onClose: () => void
+  /** File name stem: take-photo.jpg, post-video.webm and so on. */
+  name?: string
+  /** The request made in the Capture tap (requestCamera), answered here; without it the camera asks as it opens. */
+  request?: Promise<MediaStream>
+}) {
+  const first: CameraKind = firstKind(photos, videos, startKind)
+  const [review, setReview] = useState<Review | null>(null)
+  const reviewUrl = useRef<string | null>(null)
+  reviewUrl.current = review?.url ?? null
+  const cam = useLiveCamera({
+    first,
+    initialFacing,
+    request,
+    name,
+    onCaptured: (c) => setReview({ ...c, url: URL.createObjectURL?.(c.file) ?? '' }),
+  })
+  const { kind, facing, stream, opening, problem, canSwitch, recording, seconds, preview, open } = cam
+  // Any review copy is freed when the camera closes or the screen is left.
+  useEffect(
+    () => () => {
+      if (reviewUrl.current) URL.revokeObjectURL?.(reviewUrl.current)
+    },
+    [],
+  )
+
+  function close() {
+    cam.release()
+    if (review) URL.revokeObjectURL?.(review.url)
+    setReview(null)
+    onClose()
   }
 
   function retake() {
@@ -367,7 +433,6 @@ export function LiveCamera({
     onFile(file, durationMs ? { durationMs } : undefined)
     onClose()
   }
-
   const pipPost = original ? ({ id: original.id, media: original.media, author: original.author, body: original.body } as Post) : null
   const front = facing === 'user'
 
@@ -467,17 +532,17 @@ export function LiveCamera({
         ) : (
           <>
             {kind === 'photo' && stream && (
-              <button type="button" onClick={() => void snap()} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="capture-snap">
+              <button type="button" onClick={() => void cam.snap()} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="capture-snap">
                 <Camera className="size-4" aria-hidden="true" /> Take photo
               </button>
             )}
             {kind === 'video' && stream && !recording && (
-              <button type="button" onClick={start} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="capture-start">
+              <button type="button" onClick={cam.start} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="capture-start">
                 <Video className="size-4" aria-hidden="true" /> Start recording
               </button>
             )}
             {kind === 'video' && recording && (
-              <button type="button" onClick={() => recorder.current?.stop()} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="capture-stop">
+              <button type="button" onClick={cam.stop} className={clsx(buttonClass('primary', 'sm'), 'h-11')} data-testid="capture-stop">
                 <Square className="size-4" aria-hidden="true" /> Stop
               </button>
             )}
@@ -497,6 +562,390 @@ export function LiveCamera({
           Only your camera is recorded. The original stays credited to its creator and is never copied into your reaction.
         </p>
       )}
+    </section>
+  )
+}
+
+/**
+ * SP-PRODUCT-007F (Porcelain Create): the camera on Create, full screen. The header and navigation are hidden while it
+ * is up; Close, the timer against the existing limit (MAX_SECONDS, never a duration choice), Photo and Video,
+ * Choose from library, the shutter (or record and stop) and the camera switch are all on screen at once, at any size.
+ *
+ * There is no review step here: the photo or recording goes straight to Create's preview (Retake, an optional caption,
+ * Publish), which hands it to the same media pipeline, checks and publish as a chosen file. Choose from library is
+ * only ever the member's own tap (founder decisions, Dec 14 and Dec 23): the camera never opens
+ * the file picker by itself, also not when it can't be used; it says why, with the steps for this device.
+ */
+export function FullScreenCamera({
+  photos,
+  videos,
+  startKind,
+  facing: initialFacing = 'environment',
+  request,
+  name = 'post',
+  onFile,
+  onClose,
+  onLibrary,
+  onUnavailable,
+}: {
+  photos: boolean
+  videos: boolean
+  startKind?: CameraKind
+  facing?: Facing
+  /**
+   * Opened straight from a tap on Create: when the camera can't be used as it first opens (refused, no camera), this
+   * is called instead of showing the problem here, and Create shows its choices with the same help and actions.
+   */
+  onUnavailable?: (problem: CameraProblem) => void
+  /** The request made in the member's tap (requestCamera), answered here; without it the camera asks as it opens. */
+  request?: Promise<MediaStream>
+  name?: string
+  /** The photo, or the recording and how long it ran, the moment it is taken; the camera is released by then. */
+  onFile: (file: File, meta?: { durationMs: number }) => void
+  onClose: () => void
+  /** Choose from library: the member's own tap, never automatic. */
+  onLibrary?: () => void
+}) {
+  const layer = useRef<HTMLElement>(null)
+  const cam = useLiveCamera({
+    first: firstKind(photos, videos, startKind),
+    initialFacing,
+    request,
+    name,
+    onCaptured: (c) => onFile(c.file, c.durationMs ? { durationMs: c.durationMs } : undefined),
+  })
+  const { kind, facing, stream, opening, problem, canSwitch, recording, seconds, preview, open } = cam
+  function close() {
+    cam.release()
+    onClose()
+  }
+  const keys = useFullScreenLayer(layer, { onEscape: close })
+  // Only the first opening hands a problem back; later ones (a mode or camera switch, Try again) explain it here.
+  const firstOpen = useRef(true)
+  useEffect(() => {
+    if (!firstOpen.current) return
+    if (stream) firstOpen.current = false
+    else if (problem && onUnavailable) {
+      firstOpen.current = false
+      cam.release()
+      onUnavailable(problem)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream, problem])
+  const front = facing === 'user'
+  const phase = recording ? 'recording' : stream ? 'live' : problem ? 'problem' : 'opening'
+  const canRetry = problem !== null && !stream && problem !== 'insecure' && problem !== 'no_camera'
+  const blocked = problem !== null && !stream
+  const modes: Array<{ id: CameraKind; label: string }> = [
+    ...(photos ? [{ id: 'photo' as const, label: 'Photo' }] : []),
+    ...(videos ? [{ id: 'video' as const, label: 'Video' }] : []),
+  ]
+  // Said once as recording starts (not every second); the timer itself can be read at any time.
+  const said = recording ? `Recording. Videos can be up to ${clock(MAX_SECONDS)}.` : ''
+  return createPortal(
+    <section
+      ref={layer}
+      role="dialog"
+      aria-modal="true"
+      aria-label={kind === 'photo' ? 'Camera, photo' : 'Camera, video'}
+      {...keys}
+      className="fixed inset-0 z-[60] flex h-dvh w-full flex-col overflow-hidden bg-surface-media text-on-media outline-none"
+      data-testid="live-camera"
+      data-layout="fullscreen"
+      data-kind={kind}
+      data-facing={facing}
+      data-phase={phase}
+    >
+      {/* The camera, edge to edge, behind the controls. */}
+      <video
+        ref={preview}
+        muted
+        playsInline
+        autoPlay
+        aria-hidden="true"
+        className={clsx('absolute inset-0 h-full w-full object-cover', front && '-scale-x-100', !stream && 'hidden')}
+        data-testid="capture-preview"
+      />
+      <p className="sr-only" aria-live="polite">
+        {said}
+      </p>
+
+      {/* Top: Close, and in Video the time against the limit. */}
+      <div className="relative z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-scrim to-transparent px-3 pb-6 pt-[max(12px,env(safe-area-inset-top))]">
+        <button type="button" onClick={close} className="grid size-12 place-items-center rounded-full bg-scrim" aria-label="Close camera" data-testid="capture-cancel">
+          <X className="size-6" aria-hidden="true" />
+        </button>
+        {kind === 'video' && stream && (
+          <p
+            role="timer"
+            className={clsx('flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-meta font-bold tabular-nums', recording ? 'bg-danger text-on-media' : 'bg-scrim')}
+            data-testid="capture-timer"
+            aria-label={recording ? `Recording, ${clock(seconds)} of ${clock(MAX_SECONDS)}` : `Videos up to ${clock(MAX_SECONDS)}`}
+          >
+            {recording && <Circle className="size-2.5 fill-on-media text-on-media motion-safe:animate-pulse" aria-hidden="true" />}
+            <span aria-hidden="true">
+              {recording ? `${clock(seconds)} / ${clock(MAX_SECONDS)}` : `Up to ${clock(MAX_SECONDS)}`}
+            </span>
+          </p>
+        )}
+        <span className="size-12" aria-hidden="true" />
+      </div>
+
+      {/* The middle: the camera shows through; until it does (or when it can't), what to do. */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {!stream && (
+          <FullScreenPanel kind={kind} opening={opening} problem={problem} />
+        )}
+        {/* A problem while the camera is on (a browser that can't record, a photo that couldn't be made). */}
+        {stream && problem && (
+          <div className="mx-4 mt-auto grid gap-2 rounded-2xl bg-scrim p-3 text-center">
+            <p role="alert" className="text-meta" data-testid="capture-problem" data-problem={problem}>
+              {CAMERA_PROBLEM_TEXT[problem]}
+            </p>
+            {photos && kind === 'video' && (
+              <button type="button" onClick={() => void open('photo', facing)} className="min-h-11 rounded-full bg-on-media px-4 text-meta font-semibold text-ink-900" data-testid="capture-use-photo">
+                Switch to Photo
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom: the modes, then Choose from library, the shutter and the camera switch, always in reach. */}
+      <div className="relative z-10 grid gap-3 bg-gradient-to-t from-scrim to-transparent px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-6">
+        {/* When the camera can't be used: the member's choices, in reach at the bottom (the steps above may scroll). */}
+        {blocked && (
+          <ProblemActions
+            onRetry={canRetry ? () => void open(kind, facing) : undefined}
+            onPhoto={photos && kind === 'video' && (problem === 'mic_denied' || problem === 'no_recording') ? () => void open('photo', facing) : undefined}
+            onLibrary={
+              onLibrary
+                ? () => {
+                    cam.release()
+                    onLibrary()
+                  }
+                : undefined
+            }
+          />
+        )}
+        {!blocked && modes.length > 1 && (
+          <div role="group" aria-label="What to make" className="flex justify-center gap-1" data-testid="capture-modes">
+            {modes.map((m) => {
+              const on = m.id === kind
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={recording}
+                  onClick={() => {
+                    if (!on) void open(m.id, facing)
+                  }}
+                  className={clsx('min-h-11 min-w-16 rounded-full px-4 text-meta font-semibold disabled:opacity-50', on ? 'bg-on-media text-ink-900' : 'bg-scrim text-on-media')}
+                  data-testid={`capture-mode-${m.id}`}
+                >
+                  {m.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {!blocked && (
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="justify-self-start">
+            {onLibrary && !recording && (
+              <button
+                type="button"
+                onClick={() => {
+                  cam.release()
+                  onLibrary()
+                }}
+                className="flex min-h-12 items-center gap-1.5 rounded-full bg-scrim px-3 text-meta font-semibold"
+                data-testid="capture-library"
+              >
+                <Images className="size-5" aria-hidden="true" />
+                <span>Library</span>
+                <span className="sr-only">: choose a photo or video you already have</span>
+              </button>
+            )}
+          </div>
+          {stream && kind === 'photo' && (
+            <button
+              type="button"
+              onClick={() => void cam.snap()}
+              className="grid size-[76px] place-items-center rounded-full border-4 border-on-media"
+              aria-label="Take photo"
+              data-testid="capture-snap"
+            >
+              <span className="size-[60px] rounded-full bg-on-media" aria-hidden="true" />
+            </button>
+          )}
+          {stream && kind === 'video' && !recording && (
+            <button
+              type="button"
+              onClick={cam.start}
+              className="grid size-[76px] place-items-center rounded-full border-4 border-on-media"
+              aria-label="Start recording"
+              data-testid="capture-start"
+            >
+              <span className="size-[60px] rounded-full bg-danger" aria-hidden="true" />
+            </button>
+          )}
+          {stream && kind === 'video' && recording && (
+            <button
+              type="button"
+              onClick={cam.stop}
+              className="grid size-[76px] place-items-center rounded-full border-4 border-on-media"
+              aria-label="Stop recording"
+              data-testid="capture-stop"
+            >
+              <Square className="size-8 fill-danger text-danger" aria-hidden="true" />
+            </button>
+          )}
+          {!stream && <span className="size-[76px]" aria-hidden="true" />}
+          <div className="justify-self-end">
+            {canSwitch && stream && (
+              <button
+                type="button"
+                onClick={() => void open(kind, front ? 'environment' : 'user')}
+                disabled={recording || opening}
+                className="grid size-12 place-items-center rounded-full bg-scrim disabled:opacity-50"
+                aria-label={front ? 'Switch to the rear camera' : 'Switch to the front camera'}
+                data-testid="capture-switch"
+              >
+                <RefreshCw className="size-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+        )}
+      </div>
+    </section>,
+    document.body,
+  )
+}
+
+/** The full-screen camera's message while it asks, or when it can't be used: why, and the steps for this device. */
+function FullScreenPanel({ kind, opening, problem }: { kind: CameraKind; opening: boolean; problem: CameraProblem | null }) {
+  const mic = kind === 'video'
+  const refused = problem === 'denied' || problem === 'mic_denied'
+  const device = typeof navigator === 'undefined' ? 'desktop' : deviceOf(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+  return (
+    <div
+      className="m-auto grid w-full max-w-sm justify-items-center gap-3 px-6 py-2 text-center"
+      data-testid="capture-permission"
+      data-state={opening ? 'asking' : refused ? 'refused' : 'unavailable'}
+    >
+      <span className="grid size-12 place-items-center rounded-full bg-scrim" aria-hidden="true">
+        {opening ? <Camera className="size-6" /> : <CameraOff className="size-6" />}
+      </span>
+      {opening ? (
+        <>
+          <p className="font-display text-lg font-bold" data-testid="capture-opening">
+            {mic ? 'Allow camera and microphone' : 'Allow camera access'}
+          </p>
+          <p className="text-meta opacity-90">
+            {mic
+              ? 'Choose Allow when your browser asks, so Splitpost can record video with sound.'
+              : 'Choose Allow when your browser asks, so Splitpost can take your photo.'}
+          </p>
+        </>
+      ) : (
+        <>
+          <h2 className="font-display text-lg font-bold">
+            {createProblemTitle(problem)}
+          </h2>
+          {problem && (
+            <p role="alert" className="text-meta opacity-90" data-testid="capture-problem" data-problem={problem}>
+              {createProblemText(problem)}
+            </p>
+          )}
+          {refused && (
+            <ol className="grid list-decimal gap-1 pl-5 text-left text-meta" data-testid="capture-enable-steps" data-device={device}>
+              {enableSteps(device, problem === 'mic_denied' || mic).map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** When the camera can't be used: Try again (where it can help), Photo for a refused microphone, and the library. */
+function ProblemActions({ onRetry, onPhoto, onLibrary }: { onRetry?: () => void; onPhoto?: () => void; onLibrary?: () => void }) {
+  const pill = 'flex min-h-12 items-center justify-center gap-2 rounded-full px-3 text-meta font-semibold'
+  const primary = onRetry ? 'retry' : onPhoto ? 'photo' : 'library'
+  return (
+    <div className="grid gap-2" data-testid="capture-problem-actions">
+      {onRetry && (
+        <button type="button" onClick={onRetry} className={clsx(pill, 'bg-on-media text-ink-900')} data-testid="capture-try-again">
+          <RefreshCw className="size-4" aria-hidden="true" /> Try again
+        </button>
+      )}
+      {onPhoto && (
+        <button type="button" onClick={onPhoto} className={clsx(pill, primary === 'photo' ? 'bg-on-media text-ink-900' : 'bg-scrim')} data-testid="capture-use-photo">
+          <Camera className="size-4" aria-hidden="true" /> Switch to Photo
+        </button>
+      )}
+      {onLibrary && (
+        <button type="button" onClick={onLibrary} className={clsx(pill, primary === 'library' ? 'bg-on-media text-ink-900' : 'bg-scrim')} data-testid="capture-problem-library">
+          <Images className="size-4 shrink-0" aria-hidden="true" /> Choose from library
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * SP-PRODUCT-007F: on Create's choices, when the camera opened from the Create tap couldn't be used (refused, no
+ * camera, an insecure page or a browser without camera support): why, the steps for this device, and the member's own
+ * choices: Try again where it can help, and Choose from library. Nothing opens by itself.
+ */
+export function CameraNotice({
+  problem,
+  kind = 'photo',
+  onRetry,
+  onLibrary,
+}: {
+  problem: CameraProblem
+  kind?: CameraKind
+  onRetry?: () => void
+  onLibrary?: () => void
+}) {
+  const refused = problem === 'denied' || problem === 'mic_denied'
+  const device = typeof navigator === 'undefined' ? 'desktop' : deviceOf(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+  const retry = onRetry && problem !== 'insecure' && problem !== 'no_camera'
+  const pill = 'flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-meta font-semibold'
+  return (
+    <section className="grid gap-2 rounded-2xl border border-hairline bg-ink-50 p-3" aria-labelledby="camera-notice-title" data-testid="camera-notice" data-problem={problem}>
+      <h2 id="camera-notice-title" className="flex items-center gap-2 text-body font-bold text-ink-900">
+        <CameraOff className="size-5 shrink-0" aria-hidden="true" />
+        {createProblemTitle(problem)}
+      </h2>
+      <p role="alert" className="text-meta text-ink-700" data-testid="camera-notice-text">
+        {createProblemText(problem)}
+      </p>
+      {refused && (
+        <ol className="grid list-decimal gap-1 pl-5 text-meta text-ink-700" data-testid="capture-enable-steps" data-device={device}>
+          {enableSteps(device, problem === 'mic_denied' || kind === 'video').map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {retry && (
+          <button type="button" onClick={onRetry} className={clsx(pill, 'bg-brand-600 text-paper')} data-testid="camera-notice-retry">
+            <RefreshCw className="size-4" aria-hidden="true" /> Try again
+          </button>
+        )}
+        {onLibrary && (
+          <button type="button" onClick={onLibrary} className={clsx(pill, retry ? 'border border-brand-200 text-brand-700' : 'bg-brand-600 text-paper')} data-testid="camera-notice-library">
+            <Images className="size-4" aria-hidden="true" /> Choose from library
+          </button>
+        )}
+      </div>
     </section>
   )
 }

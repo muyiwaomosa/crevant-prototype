@@ -4,14 +4,17 @@
 // conversations behind their own header icon. With the switch off (or the server without the feed), Activity is as before.
 // SP-PRODUCT-006A: Conversations become a filter of Activity (/app/messages opens it), and with design_v2 the page takes
 // the Signature look (a cobalt band, filter chips with aria-pressed); the bell keeps one count (unreadTotal).
+// SP-PRODUCT-007H (Porcelain): two views only, All and Conversations (the kind filters are retired and their old
+// addresses open All); conversation rows carry the v2 fields where sent; the one bell adds unread conversations
+// without counting anything twice (bellTotal) where the header has no Conversations icon (design_v2).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { ActivityFeedItem, ActivityFeedPage, AppApi, Features } from './api'
 import { AppApiProvider } from './AppApiContext'
-import { ActivityBell, ActivityPage, MessagesLink, MessagesPage, unreadTotal } from './activity'
-import { conversationsUnread, feedDays, filterFrom, groupRows, sortConversations } from './activityFeed'
+import { ActivityBell, ActivityPage, MessagesLink, MessagesPage, bellTotal, unreadTotal } from './activity'
+import { conversationPath, conversationTitle, conversationsUnread, feedDays, filterFrom, groupRows, sortConversations } from './activityFeed'
 
 const NOW = new Date('2026-12-18T15:00:00')
 beforeEach(() => {
@@ -319,7 +322,7 @@ describe('switch on: one feed', () => {
     expect((screen.getByRole('button', { name: 'Mark all as read' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('the filter narrows what is loaded (default All)', async () => {
+  it('007H: the one filter is All (and Conversations with conversations on): every kind shows, the retired kind filters are gone', async () => {
     show(ON, {
       activityFeed: feed([
         it_({ kind: 'like' }),
@@ -335,14 +338,18 @@ describe('switch on: one feed', () => {
     // The filter draws before the feed has loaded: wait for the rows themselves.
     expect(await screen.findAllByTestId('activity-row')).toHaveLength(6)
     const kinds = () => screen.queryAllByTestId('activity-row').map((r) => r.getAttribute('data-kind'))
-    fireEvent.change(select, { target: { value: 'mentions' } })
-    expect(kinds()).toEqual(['mention'])
-    fireEvent.change(select, { target: { value: 'comments' } })
-    expect(kinds()).toEqual(['comment', 'reply'])
-    fireEvent.change(select, { target: { value: 'reactions' } })
-    expect(kinds()).toEqual(['take'])
-    fireEvent.change(select, { target: { value: 'follows' } })
-    expect(kinds()).toEqual(['follow'])
+    expect(kinds()).toEqual(['like', 'mention', 'comment', 'reply', 'take', 'follow'])
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['all'])
+    expect(Array.from(select.options).map((o) => o.textContent)).not.toContain('Mentions')
+  })
+
+  it('007H: an old kind filter address (?filter=mentions, comments, reactions, follows) opens All with every item', async () => {
+    for (const old of ['mentions', 'comments', 'reactions', 'follows']) {
+      show(ON, { activityFeed: feed([it_({ kind: 'like' }), it_({ kind: 'mention', commentId: 'm1' }), it_({ kind: 'follow', postId: null })]) }, undefined, `/app/activity?filter=${old}`)
+      expect(await screen.findAllByTestId('activity-row')).toHaveLength(3)
+      expect(screen.getByTestId('activity-feed').getAttribute('data-filter')).toBe('all')
+      cleanup()
+    }
   })
 
   it('pages of 30 with Show earlier, before the last item', async () => {
@@ -469,6 +476,28 @@ describe('SP-PRODUCT-006A: the bell has one honest count', () => {
     expect(unreadTotal({ fresh: 0, unreadReplies: 0, conversationsUnread: 5 })).toBe(0)
   })
 
+  it('007H: with design_v2 (no Conversations icon) the bell adds unread conversations once, and reads again when a conversation is read', async () => {
+    let summary = { fresh: 2, unreadReplies: 1, conversationsUnread: 9 }
+    const activitySummary = vi.fn(async () => summary)
+    show({ ...ON, designV2: true, conversations: true, conversationsAvailable: true }, { activitySummary }, <ActivityBell />)
+    await waitFor(() => expect(screen.getByTestId('activity-badge').textContent).toBe('9'))
+    expect(screen.getByTestId('header-activity').getAttribute('aria-label')).toBe('Activity, 9 new')
+    // SP-PRODUCT-007 Cobalt: a white dot with cobalt figures, ringed in the band's cobalt (a cobalt dot would vanish on
+    // the cobalt header); contrast is checked on the resolved tokens in designV2Dark.test.tsx.
+    const dot = screen.getByTestId('activity-badge').className
+    expect(dot).toMatch(/\bbg-on-header\b/)
+    expect(dot).toMatch(/\btext-accent\b/)
+    expect(dot).toMatch(/\bborder-surface-header\b/)
+    expect(dot).not.toMatch(/\bbg-accent-fill\b/)
+    summary = { fresh: 2, unreadReplies: 1, conversationsUnread: 1 }
+    window.dispatchEvent(new Event('splitpost:conversation-read'))
+    await waitFor(() => expect(screen.getByTestId('activity-badge').textContent).toBe('3'))
+    cleanup()
+    // The server's exact count, where it sends it.
+    show({ ...ON, designV2: true, conversations: true, conversationsAvailable: true }, { activitySummary: vi.fn(async () => ({ fresh: 2, unreadReplies: 1, conversationsUnread: 9, conversationsBeyond: 5 })) }, <ActivityBell />)
+    await waitFor(() => expect(screen.getByTestId('activity-badge').textContent).toBe('7'))
+  })
+
   it('the bell shows exactly unreadTotal, with or without conversations_unread', async () => {
     show({ ...ON, conversations: true, conversationsAvailable: true }, { activitySummary: vi.fn(async () => ({ fresh: 2, unreadReplies: 1, conversationsUnread: 9 })) }, <ActivityBell />)
     expect(await screen.findByRole('link', { name: 'Activity, 3 new' })).toBeTruthy()
@@ -480,8 +509,11 @@ describe('SP-PRODUCT-006A: helpers', () => {
   const c = (postId: string, lastActivity: string | null, unread = 0) => ({ postId, author: ben, excerpt: `On ${postId}`, lastActivity, unread })
   it('filterFrom: a known filter, Conversations only while conversations is on, anything else All', () => {
     expect(filterFrom(null, true)).toBe('all')
-    expect(filterFrom('mentions', false)).toBe('mentions')
-    expect(filterFrom('comments', true)).toBe('comments')
+    // 007H: the retired kind filters read as All.
+    expect(filterFrom('mentions', false)).toBe('all')
+    expect(filterFrom('comments', true)).toBe('all')
+    expect(filterFrom('reactions', true)).toBe('all')
+    expect(filterFrom('follows', true)).toBe('all')
     expect(filterFrom('conversations', true)).toBe('conversations')
     expect(filterFrom('conversations', false)).toBe('all')
     expect(filterFrom('nonsense', true)).toBe('all')
@@ -491,6 +523,30 @@ describe('SP-PRODUCT-006A: helpers', () => {
     expect(sortConversations(list).map((x) => x.postId)).toEqual(['d', 'c', 'a', 'b'])
     expect(conversationsUnread(list)).toBe(6)
     expect(conversationsUnread(null)).toBe(0)
+    // 007H dedup: a post listed twice shows once (its newest entry).
+    expect(sortConversations([c('a', local('2026-12-17T10:00:00'), 1), c('a', local('2026-12-18T10:00:00'), 2)]).map((x) => [x.postId, x.unread])).toEqual([['a', 2]])
+  })
+  it('007H conversationPath: the newest unread comment where the server names it, else the post', () => {
+    expect(conversationPath({ ...c('p9', null), newestUnreadId: 'cm7' })).toBe('/app/post/p9?comment=cm7')
+    expect(conversationPath({ ...c('p9', null), newestUnreadId: null })).toBe('/app/post/p9')
+    expect(conversationPath(c('p9', null))).toBe('/app/post/p9')
+  })
+  it('007H conversationTitle: the first line of the post text, else whose post it is', () => {
+    expect(conversationTitle({ ...c('p', null), excerpt: '\n  Sunrise at the lake\nMore words' })).toBe('Sunrise at the lake')
+    expect(conversationTitle({ ...c('p', null), excerpt: '' })).toBe("Ben Ode's post")
+  })
+  it('007H bellTotal: unchanged beside a Conversations icon; merged it adds unread conversations, never counting twice', () => {
+    const s = { fresh: 2, unreadReplies: 1, conversationsUnread: 9 }
+    expect(bellTotal(s, false)).toBe(unreadTotal(s))
+    // Without the v2 field: the larger of the two parts of the same set (never their sum).
+    expect(bellTotal(s, true)).toBe(9)
+    expect(bellTotal({ fresh: 5, unreadReplies: 1, conversationsUnread: 3 }, true)).toBe(6)
+    // A server without conversations_unread: exactly today's bell.
+    expect(bellTotal({ fresh: 2, unreadReplies: 1 }, true)).toBe(3)
+    // With the server's conversations_beyond: the exact union.
+    expect(bellTotal({ fresh: 2, unreadReplies: 1, conversationsUnread: 9, conversationsBeyond: 4 }, true)).toBe(6)
+    expect(bellTotal({ fresh: 0, unreadReplies: 0, conversationsBeyond: 0 }, true)).toBe(0)
+    expect(bellTotal(null, true)).toBe(0)
   })
 })
 
@@ -509,17 +565,30 @@ describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
     expect(within(band).getByRole('heading', { level: 1, name: 'Activity' })).toBeTruthy()
     expect(within(band).getByRole('button', { name: 'Back' })).toBeTruthy()
     expect(within(band).getByRole('button', { name: 'Mark all as read' })).toBeTruthy()
+    // Porcelain (Dec 23, second review, the approved mockup): row two is Back, the full title and Mark all as read; the
+    // title never truncates; nothing here moves into the app header's row. SP-PRODUCT-007 Cobalt (Dec 23, final): the band
+    // continues the cobalt header, so all three are the header's white with a white focus ring (contrast on the resolved
+    // tokens in designV2Dark.test.tsx), never the primary text colour (midnight on cobalt).
+    const row = within(band).getByTestId('activity-title-row')
+    expect([...row.children].map((el) => el.getAttribute('data-testid'))).toEqual(['activity-back', 'activity-title', 'activity-mark-all'])
+    expect(within(band).getByTestId('activity-back').className).toMatch(/\btext-on-header\b/)
+    expect(within(band).getByTestId('activity-back').className).toMatch(/\bfocus-visible:outline-header-focus\b/)
+    expect(within(band).getByTestId('activity-back').className).toMatch(/\bsize-11\b/)
+    expect(within(band).getByTestId('activity-title').className).toMatch(/\btext-on-header\b/)
+    expect(within(band).getByTestId('activity-title').className).not.toMatch(/\btruncate\b/)
+    const markAll = within(band).getByTestId('activity-mark-all')
+    expect(markAll.className).toMatch(/\btext-on-header\b/)
+    expect(markAll.className).toMatch(/\bdisabled:text-header-muted\b/)
+    expect(markAll.className).toMatch(/\bfocus-visible:outline-header-focus\b/)
+    expect(markAll.className).toMatch(/\bmin-h-11\b/)
+    for (const el of band.querySelectorAll('button,h1')) expect(el.className).not.toMatch(/\btext-(white|text-primary|accent-edge)\b/)
     const group = screen.getByRole('group', { name: 'Show' })
+    expect(band.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const chips = within(group).getAllByRole('button')
-    expect(chips.map((b) => b.getAttribute('data-testid'))).toEqual([
-      'activity-filter-all',
-      'activity-filter-conversations',
-      'activity-filter-mentions',
-      'activity-filter-reactions',
-      'activity-filter-comments',
-      'activity-filter-follows',
-    ])
-    expect(chips.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false'])
+    // 007H: All and Conversations only.
+    expect(chips.map((b) => b.getAttribute('data-testid'))).toEqual(['activity-filter-all', 'activity-filter-conversations'])
+    expect(chips.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+    for (const gone of ['Mentions', 'Reactions', 'Comments and replies', 'Follows']) expect(within(group).queryByRole('button', { name: gone })).toBeNull()
     // The select of the earlier look is gone.
     expect(screen.queryByRole('combobox')).toBeNull()
     // The Conversations chip carries every unread reply in the conversations, for screen readers too.
@@ -527,23 +596,25 @@ describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
     expect(screen.getByTestId('activity-filter-conversations').textContent).toContain(', 5 unread')
   })
 
-  it('a chip narrows the feed, is pressed alone, and is kept in the address', async () => {
+  it('a chip is pressed alone and kept in the address; All lists every kind; conversations off: All alone', async () => {
     showRoutes(V2, {
       activityFeed: feed([it_({ kind: 'like' }), it_({ kind: 'mention', commentId: 'm1' }), it_({ kind: 'take', postId: 't7' }), it_({ kind: 'follow', postId: null })]),
     }, '/app/activity')
     expect(await screen.findAllByTestId('activity-row')).toHaveLength(4)
-    // conversations off: no Conversations chip.
+    // conversations off: no Conversations chip, All alone.
     expect(screen.queryByTestId('activity-filter-conversations')).toBeNull()
+    expect(within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['All'])
     const kinds = () => screen.queryAllByTestId('activity-row').map((r) => r.getAttribute('data-kind'))
-    fireEvent.click(screen.getByRole('button', { name: 'Reactions' }))
-    expect(kinds()).toEqual(['take'])
-    expect(screen.getByRole('button', { name: 'Reactions' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('false')
-    expect(screen.getByTestId('location').textContent).toBe('/app/activity?filter=reactions')
-    fireEvent.click(screen.getByRole('button', { name: 'Mentions' }))
-    expect(kinds()).toEqual(['mention'])
-    fireEvent.click(screen.getByRole('button', { name: 'All' }))
     expect(kinds()).toEqual(['like', 'mention', 'take', 'follow'])
+    cleanup()
+    showRoutes({ ...V2, conversations: true, conversationsAvailable: true }, { activityFeed: feed([it_({ kind: 'like' }), it_({ kind: 'follow', postId: null })]) }, '/app/activity')
+    expect(await screen.findAllByTestId('activity-row')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Conversations' }))
+    expect(screen.getByRole('button', { name: 'Conversations' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('location').textContent).toBe('/app/activity?filter=conversations')
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(kinds()).toEqual(['like', 'follow'])
     expect(screen.getByTestId('location').textContent).toBe('/app/activity')
   })
 
@@ -584,6 +655,45 @@ describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/app/post/p3')
   })
 
+  it('007H: conversation rows with the v2 fields: title, reply count, last reply, thumbnail, newest replies, opening at the newest unread comment', async () => {
+    const v2 = [
+      {
+        postId: 'p3', author: cy, excerpt: 'Sunrise at the lake\nThe light was unreal', lastActivity: local('2026-12-18T13:00:00'), unread: 2,
+        replyCount: 12, media: { kind: 'photo', path: 'm/p3.jpg', width: 800, height: 600, posterPath: null } as never,
+        latestReplies: [
+          { id: 'r2', author: ana, body: 'The colour is unreal.', createdAt: local('2026-12-18T13:00:00') },
+          { id: 'r1', author: ben, body: 'Agreed, the best spot.', createdAt: local('2026-12-18T12:00:00') },
+        ],
+        newestUnreadId: 'r2',
+      },
+      { postId: 'p4', author: dee, excerpt: 'Back to this spot', lastActivity: local('2026-12-18T09:00:00'), unread: 0, replyCount: 1, media: null, latestReplies: [], newestUnreadId: null },
+    ]
+    showRoutes(CONV, { activityFeed: feed([it_({})]), myConversations: vi.fn(async () => v2) }, '/app/activity?filter=conversations')
+    const rows = await screen.findAllByTestId('activity-conversation')
+    expect(rows.map((r) => within(r).getByTestId('activity-conversation-title').textContent)).toEqual(['Sunrise at the lake', 'Back to this spot'])
+    expect(within(rows[0]).getByTestId('activity-conversation-replies').textContent).toBe('12 replies')
+    expect(within(rows[1]).getByTestId('activity-conversation-replies').textContent).toBe('1 reply')
+    expect(within(rows[0]).getByTestId('activity-conversation-last').textContent).toMatch(/^Last reply /)
+    expect(within(rows[0]).getByTestId('activity-conversation-thumb')).toBeTruthy()
+    expect(within(rows[1]).queryByTestId('activity-conversation-thumb')).toBeNull()
+    expect(within(rows[0]).getAllByTestId('activity-conversation-reply').map((r) => r.lastElementChild?.textContent)).toEqual(['Ana Ruiz: The colour is unreal.', 'Ben Ode: Agreed, the best spot.'])
+    expect(within(rows[1]).queryByTestId('activity-conversation-latest')).toBeNull()
+    expect(within(rows[0]).getByRole('link').getAttribute('href')).toBe('/app/post/p3?comment=r2')
+    expect(within(rows[1]).getByRole('link').getAttribute('href')).toBe('/app/post/p4')
+  })
+
+  it('007H: today\'s app_my_conversations (no v2 fields) still lists every row, with no reply count, thumbnail or replies invented', async () => {
+    showRoutes(CONV, { activityFeed: feed([it_({})]), myConversations: vi.fn(async () => conversations) }, '/app/activity?filter=conversations')
+    const rows = await screen.findAllByTestId('activity-conversation')
+    expect(rows).toHaveLength(3)
+    expect(rows.map((r) => within(r).getByTestId('activity-conversation-title').textContent)).toEqual(['Busy thread', 'One reply', 'Older thread'])
+    for (const r of rows) {
+      expect(within(r).queryByTestId('activity-conversation-replies')).toBeNull()
+      expect(within(r).queryByTestId('activity-conversation-thumb')).toBeNull()
+      expect(within(r).queryByTestId('activity-conversation-latest')).toBeNull()
+    }
+  })
+
   it('Conversations with none yet: the empty state; with conversations off ?filter=conversations is All', async () => {
     showRoutes(CONV, { activityFeed: feed([it_({})]) }, '/app/activity?filter=conversations')
     expect(await screen.findByText('No conversations yet')).toBeTruthy()
@@ -607,8 +717,8 @@ describe('SP-PRODUCT-006A: Signature Activity (design_v2 on)', () => {
     expect(screen.queryByTestId('activity-band')).toBeNull()
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
     // Conversations joins the options once the switches are read (they load after the first paint).
-    await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toEqual(['all', 'conversations', 'mentions', 'reactions', 'comments', 'follows']))
-    expect(Array.from(select.options).map((o) => o.textContent)).toContain('Comments and replies')
+    await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toEqual(['all', 'conversations']))
+    expect(Array.from(select.options).map((o) => o.textContent)).not.toContain('Comments and replies')
     // Still the old look once the switches are known.
     expect(screen.queryByTestId('activity-band')).toBeNull()
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()

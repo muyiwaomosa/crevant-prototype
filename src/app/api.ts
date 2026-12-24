@@ -956,6 +956,8 @@ export interface EarningRules {
   loyalty: {
     version: string
     basePoints: number
+    /** The loyalty engine's points day time zone (sim.day_start); absent from older answers. SP-PRODUCT-007G. */
+    timeZone?: string | null
     periodicBonusIntro: number | null
     periodicBonusBoosted: number | null
     memberBonusBudget: number | null
@@ -1211,6 +1213,11 @@ export type Features = {
   founderIntelligence?: boolean
   /** SP-PRODUCT-005 B3.5 (sequenced_mentions, 20270129800000): @mentions in the lines of text of sequenced reactions. */
   sequencedMentions?: boolean
+  /**
+   * SP-PRODUCT-007 (visual_first, 20270130500000): new original posts need a photo or video. Absent where the migration
+   * isn't applied (Production today), which reads as off: members post exactly as before.
+   */
+  visualFirst?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1241,7 +1248,24 @@ export type Conversation = {
   comments: ConversationComment[]
 }
 /** A conversation the member follows (app_my_conversations), for the Activity Centre. */
-export type MyConversation = { postId: string; author: MemberSummary; excerpt: string; lastActivity: string | null; unread: number }
+export type MyConversation = {
+  postId: string
+  author: MemberSummary
+  excerpt: string
+  lastActivity: string | null
+  unread: number
+  /**
+   * SP-PRODUCT-007H (conversations v2, additive fields of app_my_conversations): each absent (undefined) where the
+   * server does not send it (member Production today), and the row then shows what it always did.
+   *   replyCount: every visible comment in the conversation; media: the post's photo or video for a thumbnail;
+   *   latestReplies: the newest one or two visible comments, newest first; newestUnreadId: the newest comment the member
+   *   has not read, where a row opens (null when nothing is unread).
+   */
+  replyCount?: number
+  media?: PostMedia | null
+  latestReplies?: Array<{ id: string; author: MemberSummary; body: string; createdAt: string }>
+  newestUnreadId?: string | null
+}
 /** SP-PRODUCT-003 v3.1 Package E: what someone else did that concerns the member (app_activity). */
 export type ActivityKind = 'like' | 'comment' | 'reply' | 'mention' | 'take' | 'follow' | 'repost'
 export type ActivityItem = {
@@ -1281,6 +1305,11 @@ export type ActivitySummary = {
    * where the server does not send it (before that migration): the icon then falls back to unreadReplies.
    */
   conversationsUnread?: number
+  /**
+   * SP-PRODUCT-007H (conversations v2): unread comments in followed conversations that no notification since Activity
+   * was last opened lists, so the one bell can add them without counting anything twice. Absent before that migration.
+   */
+  conversationsBeyond?: number
 }
 /** One thing the member did (app_my_activity), on the post it was on. */
 export type MyActivityKind = 'comment' | 'take' | 'repost' | 'like' | 'save'
@@ -1525,6 +1554,8 @@ export type SwitchFeature =
   | 'founder_intelligence'
   /** SP-PRODUCT-005 B3.5 (20270129800000): @mentions in the lines of text of sequenced reactions (created off). */
   | 'sequenced_mentions'
+  /** SP-PRODUCT-007 (20270130500000): new original posts need a photo or video; standalone text posts leave shared lists (created off). */
+  | 'visual_first'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -2098,6 +2129,11 @@ export interface AppApi {
   /** Publishes a post with a checked video (caption optional). requestId as for createPost. */
   createVideoPost(body: string, requestId: string, uploadId: string): Promise<string>
   videoLinks(postIds: string[]): Promise<Record<string, VideoLinks>>
+  /**
+   * SP-PRODUCT-007 (20270130600000): at most three of the signed-in member's own live video posts without a poster,
+   * newest first, for their own profile to add the posters. Empty where the migration isn't applied or playback is off.
+   */
+  myVideosWithoutPoster?(): Promise<Array<{ postId: string; uploadId: string }>>
   /** A link to the member's own device-test upload. */
   videoTestLink(uploadId: string): Promise<VideoLinks>
   /** Moderators: the reported video, while the report keeps it. */
@@ -2643,6 +2679,8 @@ const MESSAGES: Record<string, string> = {
   empty: 'Write something first.',
   too_long: "That's longer than allowed. Please shorten it.",
   posts_body_valid: 'Remove any special control characters and try again.',
+  // SP-PRODUCT-007 (visual_first, 20270130500000): a new original post needs a photo or video.
+  media_required: 'Add a photo or video to post. The caption is optional.',
   comments_body_valid: 'Remove any special control characters and try again.',
   cannot_follow_self: "You can't follow yourself.",
   cannot_add_self: "You can't add yourself to your Clique.",
@@ -3025,6 +3063,40 @@ export function toActivityFeedPage(data: unknown): ActivityFeedPage | null {
     })
   }
   return { readThrough: typeof r.read_through === 'string' ? r.read_through : null, items }
+}
+
+/**
+ * app_my_conversations as the app reads it: the fields every version sends, and SP-PRODUCT-007H's additive ones only
+ * where present (left undefined otherwise, so an older server's rows draw exactly as before).
+ */
+export function toMyConversations(data: unknown): MyConversation[] {
+  const out: MyConversation[] = []
+  for (const raw of Array.isArray(data) ? data : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const author = toMemberSummary(x.author)
+    if (typeof x.post_id !== 'string' || !author) continue
+    const c: MyConversation = {
+      postId: x.post_id,
+      author,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : '',
+      lastActivity: typeof x.last_activity === 'string' ? x.last_activity : null,
+      unread: num(x.unread as number),
+    }
+    if (typeof x.reply_count === 'number' && Number.isFinite(x.reply_count)) c.replyCount = Math.max(0, x.reply_count)
+    if ('media' in x) c.media = toMedia(x.media)
+    if (Array.isArray(x.latest_replies)) {
+      c.latestReplies = []
+      for (const r of x.latest_replies as Array<Record<string, unknown> | null>) {
+        const a = toMemberSummary(r?.author)
+        if (!r || !a || typeof r.id !== 'string' || typeof r.body !== 'string' || typeof r.created_at !== 'string') continue
+        c.latestReplies.push({ id: r.id, author: a, body: r.body, createdAt: r.created_at })
+      }
+      c.latestReplies = c.latestReplies.slice(0, 2)
+    }
+    if ('newest_unread_id' in x) c.newestUnreadId = typeof x.newest_unread_id === 'string' ? x.newest_unread_id : null
+    out.push(c)
+  }
+  return out
 }
 
 /** app_my_activity (20270127300000) as the app reads it. */
@@ -4138,6 +4210,7 @@ export function toEarningRules(r: Record<string, unknown>): EarningRules {
       ? {
           version: String(l.version ?? ''),
           basePoints: num(l.base_points as number),
+          timeZone: typeof l.time_zone === 'string' && l.time_zone ? l.time_zone : null,
           periodicBonusIntro: numOrNull(l.periodic_bonus_intro),
           periodicBonusBoosted: numOrNull(l.periodic_bonus_boosted),
           memberBonusBudget: numOrNull(l.member_bonus_budget),
@@ -5308,6 +5381,17 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       if (error) throw await videoFunctionError(error)
     },
     createVideoPost: (body, requestId, uploadId) => rpc<string>('app_create_post', { p_body: body, p_request_id: requestId, p_media: uploadId, p_media_description: null }),
+    async myVideosWithoutPoster() {
+      const { data, error } = await client.rpc('app_my_videos_without_poster', { p_limit: 3 })
+      if (error) {
+        if (isMissingFunction(error, 'app_my_videos_without_poster')) return []
+        throw toAppError(error)
+      }
+      return ((data ?? []) as Array<{ post_id?: unknown; upload_id?: unknown }>)
+        .filter((r) => typeof r.post_id === 'string' && typeof r.upload_id === 'string')
+        .map((r) => ({ postId: r.post_id as string, uploadId: r.upload_id as string }))
+        .slice(0, 3)
+    },
     async videoLinks(postIds) {
       const ids = [...new Set(postIds)].slice(0, 100)
       if (ids.length === 0) return {}
@@ -5678,6 +5762,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const r = (data ?? {}) as Record<string, unknown>
       const summary: ActivitySummary = { fresh: num(r.new as number), unreadReplies: num(r.unread_replies as number) }
       if ('conversations_unread' in r && r.conversations_unread !== null) summary.conversationsUnread = num(r.conversations_unread as number)
+      if ('conversations_beyond' in r && r.conversations_beyond !== null) summary.conversationsBeyond = num(r.conversations_beyond as number)
       return summary
     },
     async mentionSuggestions(query) {
@@ -5759,14 +5844,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         if (isMissingFunction(error, 'app_my_conversations')) return null
         throw toAppError(error)
       }
-      const out: MyConversation[] = []
-      for (const raw of Array.isArray(data) ? data : []) {
-        const x = (raw ?? {}) as Record<string, unknown>
-        const author = toMemberSummary(x.author)
-        if (typeof x.post_id !== 'string' || !author) continue
-        out.push({ postId: x.post_id, author, excerpt: typeof x.excerpt === 'string' ? x.excerpt : '', lastActivity: typeof x.last_activity === 'string' ? x.last_activity : null, unread: num(x.unread as number) })
-      }
-      return out
+      return toMyConversations(data)
     },
     createCommentReaction: (commentId, body, requestId, media) =>
       rpc<string>('app_create_comment_reaction', {
@@ -6972,7 +7050,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

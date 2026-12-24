@@ -315,6 +315,9 @@ declare
   -- SP-PRODUCT-005H dashboard glance (20270130300000, held from member Production): the founder dashboard's verdicts and
   -- overview figures (founder only, aggregates; checked in 138 and 99990).
   sp005_dashboard_glance text[] := array['app_founder_glance'];
+  -- SP-PRODUCT-007 video poster backfill (20270130600000, held from member Production): the member's own video posts without a
+  -- poster (owner only, read only; checked in 140 and 99991).
+  sp007_poster_backfill text[] := array['app_my_videos_without_poster'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
@@ -538,6 +541,9 @@ begin
   if to_regprocedure('public.app_founder_glance(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_dashboard_glance) x);
   end if;
+  if to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || sp007_poster_backfill) x);
+  end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
   end if;
@@ -698,12 +704,32 @@ begin
   end if;
   -- SP-PRODUCT-004 2.7 (20270128200000) adds the text post style validator (pure, not callable by members).
   -- SP-UX-002 M6b (20261231910000) adds the Post Connection Score calculation (caller's privileges, like the rest).
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- SP-PRODUCT-007H (20270130400000) adds the unread conversation comments as rows (caller's privileges, like the rest).
+  if (to_regprocedure('social.conversation_unread_comments(uuid, uuid)') is null)
+     <> (not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+                     where s.nspname = 'public' and p.proname = 'app_activity_summary' and p.prosrc ~ 'conversations_beyond')) then
+    raise exception 'FAIL: the 20270130400000 social helper must exist exactly when that migration is applied';
+  end if;
+  -- SP-PRODUCT-007 (20270130500000) adds which posts member surfaces list (caller's privileges, like the rest).
+  if (to_regprocedure('social.post_listable(uuid)') is null)
+     <> (to_regclass('ops.feature_switches') is null
+         or not exists (select 1 from pg_catalog.pg_constraint c where c.conrelid = to_regclass('ops.feature_switches')
+                        and pg_catalog.pg_get_constraintdef(c.oid) ~ '''visual_first''')) then
+    raise exception 'FAIL: the 20270130500000 social helper must exist exactly when that migration is applied';
+  end if;
+  -- SP-PRODUCT-007 (20270130900000) adds the stored visual first rule and the triggers that keep it (caller's privileges).
+  if exists (select 1 from unnest(array['social.post_listable_rule(uuid)', 'social.posts_listable_set()', 'social.reactions_listable_set()',
+                                        'social.official_listable_set()']) fn(name) where (to_regprocedure(fn.name) is null) <> (to_regclass('social.posts') is null
+             or not exists (select 1 from pg_attribute a where a.attrelid = to_regclass('social.posts') and a.attname = 'listable' and not a.attisdropped))) then
+    raise exception 'FAIL: the 20270130900000 social helper and triggers must exist exactly when that migration is applied';
+  end if;
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
              'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit'), 'activity_item_key'),
              'reaction_original_state'), 'reaction_permanence_offered'), 'reaction_retention_sweep'), 'retained_original_visible'),
-             'reaction_permanence_on_create'), 'reactions_creator_removed'), 'reaction_permanence_post_changed'), 'reaction_permanence_removed')
+             'reaction_permanence_on_create'), 'reactions_creator_removed'), 'reaction_permanence_post_changed'), 'reaction_permanence_removed'),
+             'conversation_unread_comments'), 'post_listable'), 'post_listable_rule'), 'posts_listable_set'), 'reactions_listable_set'), 'official_listable_set')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

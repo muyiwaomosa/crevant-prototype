@@ -1,4 +1,4 @@
-import { MAX_SECONDS } from './videoPrep'
+import { REACTION_MAX_SECONDS } from './videoPrep'
 
 /**
  * SP-PRODUCT-004 3.3 preparation (take_sequencing): the rules and the playback order for a sequenced take, written
@@ -22,7 +22,7 @@ export type Piece = {
 /** D2: at most this many pieces. */
 export const MAX_PIECES = 10
 /** D2: all recorded clips together, no longer than one video may be. */
-export const MAX_TOTAL_CLIP_MS = MAX_SECONDS * 1000
+export const MAX_TOTAL_CLIP_MS = REACTION_MAX_SECONDS * 1000
 /** Pause points at least this far apart, so the original isn't stopped every moment. */
 export const MIN_PAUSE_GAP_MS = 1000
 /** A text piece stays on screen this long (alongside, or while the original is paused). */

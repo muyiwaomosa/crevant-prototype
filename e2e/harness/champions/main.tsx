@@ -9,6 +9,10 @@
 // exactly as the Supabase data layer does. Synthetic test members only; nothing is sent to any hosted service.
 // ?as=NN chooses the viewer (default 17, "Test Champion 07").
 import '@fontsource-variable/inter'
+// SP-PRODUCT-007 Porcelain: DM Sans for controls and text, DM Serif Display for editorial headings (OFL, self-hosted).
+import '@fontsource-variable/dm-sans'
+import '@fontsource/dm-serif-display/400.css'
+import '@fontsource/dm-serif-display/400-italic.css'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/bricolage-grotesque'
 import './harness.css'

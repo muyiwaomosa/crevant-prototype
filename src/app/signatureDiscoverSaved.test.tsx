@@ -116,12 +116,13 @@ function Probe() {
   go = (n) => navigate(n)
   return null
 }
-function renderAt(path: string, api: AppApi) {
+function renderAt(path: string | string[], api: AppApi) {
   for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`]) window.localStorage.setItem(k, 'seen')
   window.localStorage.setItem(`splitpost.first-steps.${ME.id}`, 'hidden')
+  const entries = Array.isArray(path) ? path : [path]
   return render(
     <AuthProvider client={auth}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
         <Probe />
         <Routes>
           <Route path="/app/*" element={<MemberRoutes api={api} />} />
@@ -185,7 +186,7 @@ describe('Signature Discover (design_v2 with ux13_discover)', () => {
     expect(screen.queryByText('Popular Posts')).toBeNull()
   })
 
-  it('Latest: today\'s For you posts, newest first; the kind filter, topics, interests and creators live in Filters', async () => {
+  it('Latest: today\'s For you posts, newest first; the kind filter and Personalize your feed live in Filters (topics and creators are tabs)', async () => {
     const { api, calls } = makeApi({ ...SIG, ux13MyInterests: true })
     renderAt('/app/discover', api)
     fireEvent.click(await screen.findByRole('button', { name: 'Latest' }))
@@ -199,10 +200,12 @@ describe('Signature Discover (design_v2 with ux13_discover)', () => {
     expect(filters.getAttribute('aria-expanded')).toBe('true')
     const panel = screen.getByTestId('discover-filter-panel')
     expect(filters.getAttribute('aria-controls')).toBe(panel.id)
-    expect(await within(panel).findByTestId('topic-tile')).toBeTruthy()
-    expect(within(panel).getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/app/discover/topics')
     expect(within(panel).getByTestId('personalize-feed').getAttribute('href')).toBe('/app/interests')
-    expect(within(panel).getByRole('link', { name: 'Creators to Discover' }).getAttribute('href')).toBe('/app/discover/creators')
+    // Topics and Creators are no longer hidden in Filters: they are always-visible tabs.
+    expect(within(panel).queryByTestId('topic-tile')).toBeNull()
+    expect(within(panel).queryByRole('link', { name: 'Creators to Discover' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Topics' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Creators' })).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'Photos' }))
     await waitFor(() => expect(here).toBe('/app/discover?feed=latest&kind=photo'))
     await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['new']))
@@ -210,6 +213,124 @@ describe('Signature Discover (design_v2 with ux13_discover)', () => {
     // Popular with a kind asks the server for that kind (its own filter).
     fireEvent.click(screen.getByRole('button', { name: 'Popular' }))
     await waitFor(() => expect(calls).toContain('popular:photo:50'))
+  })
+
+  it('Posts, Topics and Creators: always visible under the search, a real tab list; switching replaces the entry, so Back leaves Discover', async () => {
+    const { api } = makeApi(SIG)
+    renderAt(['/app', '/app/discover?feed=latest'], api)
+    const tabs = await screen.findByRole('tablist', { name: 'Discover' })
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Posts', 'Topics', 'Creators'])
+    // Under the search field, on the sheet: the band holds the search, the tabs come first on the sheet.
+    expect(screen.getByTestId('discover-sheet').firstElementChild).toBe(screen.getByTestId('discover-tabs'))
+    const posts = within(tabs).getByRole('tab', { name: 'Posts' })
+    expect(posts.getAttribute('aria-selected')).toBe('true')
+    expect(posts.tabIndex).toBe(0)
+    const panel = screen.getByRole('tabpanel')
+    expect(posts.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(posts.id)
+    // The keyboard: the right arrow chooses Topics and moves focus to it (one tab stop for the list).
+    fireEvent.keyDown(posts, { key: 'ArrowRight' })
+    await waitFor(() => expect(here).toBe('/app/discover?feed=latest&tab=topics'))
+    const topics = screen.getByRole('tab', { name: 'Topics' })
+    expect(topics.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(topics)
+    expect(posts.tabIndex).toBe(-1)
+    expect(await within(screen.getByTestId('discover-panel-topics')).findByTestId('topic-tile')).toBeTruthy()
+    expect(screen.queryByTestId('discover-grid')).toBeNull()
+    fireEvent.keyDown(topics, { key: 'End' })
+    await waitFor(() => expect(here).toBe('/app/discover?feed=latest&tab=creators'))
+    fireEvent.click(screen.getByRole('tab', { name: 'Posts' }))
+    // Posts keeps its own filter (still in the address) and drops ?tab=.
+    await waitFor(() => expect(here).toBe('/app/discover?feed=latest'))
+    expect((await screen.findByRole('button', { name: 'Latest' })).getAttribute('aria-pressed')).toBe('true')
+    // Every switch replaced the one entry: Back leaves Discover.
+    fireEvent.click(screen.getByRole('tab', { name: 'Creators' }))
+    await waitFor(() => expect(here).toBe('/app/discover?feed=latest&tab=creators'))
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app'))
+    // An unknown ?tab= is Posts. Searching steps the tabs aside for the results, as it does the chips.
+    cleanup()
+    renderAt('/app/discover?tab=nonsense', api)
+    expect((await screen.findByRole('tab', { name: 'Posts' })).getAttribute('aria-selected')).toBe('true')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search Splitpost' }), { target: { value: 'kofi' } })
+    await screen.findByTestId('discover-search-results')
+    expect(screen.queryByTestId('discover-tabs')).toBeNull()
+  })
+
+  it('Creators: the cohort filter, each card with its bio, Follow and Add to Clique (follow first; then the Clique add itself)', async () => {
+    const cohorts: Array<string | null> = []
+    const cliqueAdd = vi.fn(async () => undefined)
+    const follow = vi.fn(async () => undefined)
+    const card = (who: typeof KOFI, statement: string | null, extra = {}) => ({
+      ...who,
+      statement,
+      statementSource: statement ? ('bio' as const) : null,
+      postingTopics: [{ id: 'top.choir', label: 'Choir', legacySlug: null }],
+      reason: 'new_to_explore' as const,
+      followedByMe: false,
+      inMyClique: false,
+      isNewCreator: false,
+      ...extra,
+    })
+    const { api } = makeApi(SIG, {
+      cliqueAdd,
+      follow,
+      ux13Topics: {
+        ...topicsApi([]),
+        discoverCreators: async (cohort) => {
+          cohorts.push(cohort ?? null)
+          return cohort === 'new' ? [card(KOFI, null, { isNewCreator: true })] : [card(KOFI, null, { isNewCreator: true }), card(GRACE, 'Choir director in Accra. Rehearsals every Saturday.')]
+        },
+      },
+    })
+    renderAt('/app/discover?tab=creators', api)
+    const list = await screen.findByRole('list', { name: 'Creators' })
+    const cards = within(list).getAllByTestId('creator-card')
+    expect(cards.map((c) => c.dataset.creator)).toEqual(['kofi', 'grace'])
+    const grace = cards[1]
+    expect(within(grace).getByTestId('creator-bio').textContent).toBe('Choir director in Accra. Rehearsals every Saturday.')
+    expect(within(grace).getByRole('link', { name: /Grace Mensah/ }).getAttribute('href')).toBe('/app/u/grace')
+    expect(within(cards[0]).queryByTestId('creator-bio')).toBeNull()
+    expect(within(cards[0]).getByTestId('new-creator')).toBeTruthy()
+    // Add to Clique before following: says so, sends nothing (the Clique only takes creators you follow).
+    const clique = within(grace).getByRole('button', { name: /Add to Clique/ })
+    expect(clique.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(clique)
+    expect((await within(grace).findByTestId('relationship-notice')).textContent).toBe('Follow Grace Mensah first, then add them to your Clique.')
+    expect(cliqueAdd).not.toHaveBeenCalled()
+    fireEvent.click(within(grace).getByRole('button', { name: 'Follow Grace Mensah' }))
+    await waitFor(() => expect(follow).toHaveBeenCalledWith(GRACE.id, 'discover'))
+    const add = await within(grace).findByRole('button', { name: /Add to Clique/ })
+    await waitFor(() => expect(add.getAttribute('aria-disabled')).toBeNull())
+    fireEvent.click(add)
+    await waitFor(() => expect(cliqueAdd).toHaveBeenCalledWith(GRACE.id))
+    expect(await within(grace).findByRole('button', { name: /In Clique/ })).toBeTruthy()
+    // The cohort filter lives in the address beside the tab.
+    fireEvent.click(screen.getByRole('button', { name: 'New creators' }))
+    await waitFor(() => expect(here).toBe('/app/discover?tab=creators&creators=new'))
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Creators' })).getAllByTestId('creator-card')).toHaveLength(1))
+    expect(cohorts).toEqual([null, 'new'])
+  })
+
+  it('Dec 23 amendment: opened from Add to Clique, the Creators tab shows the Clique count and Manage Clique; full, it says adding means choosing who they replace', async () => {
+    const inClique = (id: string) => ({ id, username: id, displayName: id, avatarUrl: null, inMyClique: true, followedByMe: true }) as never
+    const first = makeApi(SIG, { relationships: async () => [inClique('a'), inClique('b')], cliqueLimit: async () => 25 } as never)
+    renderAt('/app/discover?tab=creators&from=clique', first.api)
+    const note = await screen.findByTestId('clique-capacity')
+    expect(note.dataset.full).toBe('false')
+    expect(note.textContent).toContain('2 of 25 in your Clique')
+    expect(within(note).getByRole('link', { name: 'Manage Clique' }).getAttribute('href')).toBe('/app/clique')
+    cleanup()
+    const full = makeApi(SIG, { relationships: async () => [inClique('a'), inClique('b')], cliqueLimit: async () => 2 } as never)
+    renderAt('/app/discover?tab=creators&from=clique', full.api)
+    const fullNote = await screen.findByTestId('clique-capacity')
+    expect(fullNote.dataset.full).toBe('true')
+    expect(fullNote.textContent).toContain('Your Clique is full (2 of 2). Adding someone lets you choose who they replace.')
+    cleanup()
+    // Not from the Clique: no note.
+    renderAt('/app/discover?tab=creators', makeApi(SIG).api)
+    await screen.findByRole('tablist', { name: 'Discover' })
+    expect(screen.queryByTestId('clique-capacity')).toBeNull()
   })
 
   it('Back from a post restores the chip, the filter and the scroll position (ux13_navigation off: kept here)', async () => {
@@ -230,45 +351,42 @@ describe('Signature Discover (design_v2 with ux13_discover)', () => {
     await waitFor(() => expect(scrolls).toContain(640))
   })
 
-  it('journey 1: Filters, a topic, Back: the panel is open again with Explore Topics where it was', async () => {
-    // jsdom has no layout: a row's scroll is modelled as its scrollLeft.
-    const xs = new WeakMap<Element, number>()
-    const before = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
-    Object.defineProperty(Element.prototype, 'scrollLeft', {
-      configurable: true,
-      get(this: Element) {
-        return xs.get(this) ?? 0
-      },
-      set(this: Element, v: number) {
-        xs.set(this, v)
+  it('journey 1: the Topics tab, a topic, Back: Discover is on Topics again, scrolled where it was', async () => {
+    const { api } = makeApi({ ...SIG, ux13Navigation: true })
+    renderAt('/app/discover', api)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Topics' }))
+    await waitFor(() => expect(here).toBe('/app/discover?tab=topics'))
+    const grid = await screen.findByTestId('topics-grid')
+    scrollPageTo(320)
+    fireEvent.click(within(grid).getByRole('link', { name: /^Food & cooking/ }))
+    await waitFor(() => expect(here).toBe('/app/topics/int.food'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(here).toBe('/app/discover?tab=topics'))
+    // Where you were: the Topics tab chosen, its grid shown at once (kept), the page scrolled as you left it.
+    expect((await screen.findByRole('tab', { name: 'Topics' })).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('topics-grid')).toBeTruthy()
+    await waitFor(() => expect(scrolls).toContain(320))
+  })
+
+  it('Back from a creator\'s profile restores the Creators tab, its filter and the scroll position (ux13_navigation off: kept here)', async () => {
+    const { api } = makeApi(SIG, {
+      ux13Topics: {
+        ...topicsApi([]),
+        discoverCreators: async () => [{ ...GRACE, statement: 'Choir director.', statementSource: 'bio', postingTopics: [], reason: 'new_to_explore', followedByMe: false, inMyClique: false, isNewCreator: true }],
       },
     })
-    try {
-      const { api } = makeApi({ ...SIG, ux13Navigation: true })
-      renderAt('/app/discover', api)
-      const filters = await screen.findByRole('button', { name: 'Filters' })
-      expect(filters.getAttribute('aria-expanded')).toBe('false')
-      fireEvent.click(filters)
-      const panel = screen.getByTestId('discover-filter-panel')
-      const row = await within(panel).findByRole('group', { name: 'Explore Topics' })
-      row.scrollLeft = 180
-      row.dispatchEvent(new Event('scroll'))
-      scrollPageTo(320)
-      fireEvent.click(within(row).getByRole('link', { name: /^Food & cooking/ }))
-      await waitFor(() => expect(here).toBe('/app/topics/int.food'))
-      fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
-      await waitFor(() => expect(here).toBe('/app/discover'))
-      // Where you were: the panel open, the row and the page scrolled as you left them.
-      expect((await screen.findByRole('button', { name: 'Filters' })).getAttribute('aria-expanded')).toBe('true')
-      const back = within(screen.getByTestId('discover-filter-panel')).getByRole('group', { name: 'Explore Topics' })
-      expect(back.scrollLeft).toBe(180)
-      await waitFor(() => expect(scrolls).toContain(320))
-      // The entry the tab opened on has no key of its own in the browser (the router names it "default" in every page
-      // load): its state is kept for this page load only, never in session storage, so a fresh load opens closed.
-      expect(Object.keys(window.sessionStorage).filter((k) => k.includes('nav.open.'))).toEqual([])
-    } finally {
-      if (before) Object.defineProperty(Element.prototype, 'scrollLeft', before)
-    }
+    renderAt('/app/discover?tab=creators&creators=new', api)
+    const list = await screen.findByRole('list', { name: 'Creators' })
+    scrollPageTo(510)
+    fireEvent.click(within(list).getByRole('link', { name: /Grace Mensah/ }))
+    await waitFor(() => expect(here).toBe('/app/u/grace'))
+    scrollPageTo(0)
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app/discover?tab=creators&creators=new'))
+    expect((await screen.findByRole('tab', { name: 'Creators' })).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('button', { name: 'New creators' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(screen.getByRole('list', { name: 'Creators' })).getAllByTestId('creator-card')).toHaveLength(1)
+    await waitFor(() => expect(scrolls).toContain(510))
   })
 
   it('a fresh visit to Discover (a new entry, not Back) opens with Filters closed even after it was left open', async () => {

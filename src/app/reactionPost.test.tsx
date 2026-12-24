@@ -197,18 +197,27 @@ describe('005B: written reactions are the Signature Split Card', () => {
     await waitFor(() => expect(rowIds()).toEqual(['like-action', 'comment-toggle', 'repost-action', 'share-action', 'save-action']))
   })
 
-  it('photo over text: the reaction photo sits in the cobalt section; text over photo: the original photo in the mint section', async () => {
+  // SP-PRODUCT-007 refinements (Floating): words written to a photo or video original now share the Floating identity
+  // (the original as the main picture, the words under it); the Split Card stays for a text original.
+  it('photo over text: the reaction photo sits in the cobalt section; text over photo: the Floating view, the original photo first, the words under it', async () => {
     show(cardApi({ reactionIdentity: true, photos: true }), <PostItem post={post(T, { media: photoMedia })} />)
     const reaction = await screen.findByTestId('reaction-split-reaction')
     expect(within(reaction).getByTestId('post-photo')).toBeTruthy()
     expect(within(screen.getByTestId('reaction-split-original')).queryByTestId('reaction-original-media')).toBeNull()
     cleanup()
     show(cardApi({ reactionIdentity: true, photos: true }, { state: 'available', originalCreator: grace, original: photoOriginal }), <PostItem post={post(T)} />)
-    const original = await screen.findByTestId('reaction-split-original')
-    const media = within(original).getByTestId('reaction-original-media')
+    const view = await screen.findByTestId('reaction-immersive')
+    expect(view.dataset.layout).toBe('written-visual')
+    expect(screen.queryByTestId('reaction-split-card')).toBeNull()
+    const media = within(view).getByTestId('reaction-original-media')
     expect(media.dataset.kind).toBe('photo')
     expect(media.getAttribute('href')).toBe(`/app/post/${O}`)
-    expect(media.textContent).toBe("Open Grace Ade's original photo")
+    expect(within(media).getByText("Open Grace Ade's original photo").className).toBe('sr-only')
+    expect(within(media).getByTestId('reaction-original-credit').textContent).toBe('Original · Grace')
+    expect(within(view).getByTestId('reaction-identity').textContent).toBe('Rosa Diazreacted toGrace Ade')
+    const caption = within(view).getByTestId('post-caption')
+    expect(caption.textContent).toBe('My take on it')
+    expect(media.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('long creator names and long captions: names are cut short with an ellipsis, words wrap, the original is clamped', async () => {
@@ -283,7 +292,9 @@ describe('005B: video, photo, mixed-media and sequenced reactions are immersive'
     ['photo on photo', { photos: true }, { media: photoMedia }, { state: 'available', originalCreator: grace, original: photoOriginal }, undefined, 'photo-pair', 'reaction-photo-pair'],
   ]
   for (const [name, f, over, reaction, pieces, layout, inner] of kinds) {
-    it(`${name}: overlapping avatars, "Rosa Diaz reacted to Grace Ade", the commentary, then the media; off, as before`, async () => {
+    // SP-PRODUCT-007 refinements (Floating, founder approved Dec 23) supersede two 005B details: "reacted to" is now
+    // editorial words in the display face (was a cobalt pill), and the caption sits under the media (was above it).
+    it(`${name}: overlapping avatars, "Rosa Diaz reacted to Grace Ade" with the reaction symbol, the media, then the caption; off, as before`, async () => {
       show(cardApi({ reactionIdentity: true, ...f }, reaction, pieces), <PostItem post={post(T, over)} />)
       const view = await waitFor(() => {
         const v = screen.getByTestId('reaction-immersive')
@@ -299,13 +310,19 @@ describe('005B: video, photo, mixed-media and sequenced reactions are immersive'
       expect((links[1].parentElement as HTMLElement).className).toMatch(/(^| )-ml-2\.5( |$)/)
       const line = within(view).getByTestId('reaction-identity')
       expect(line.textContent).toBe('Rosa Diazreacted toGrace Ade')
-      const pill = within(line).getByTestId('reaction-reacted-to')
-      expect(pill.className.split(/\s+/)).toEqual(expect.arrayContaining(['bg-reaction-pill', 'text-on-reaction-pill']))
+      const words = within(line).getByTestId('reaction-reacted-to')
+      expect(words.className).not.toMatch(/bg-reaction-pill|rounded-full/)
+      expect(line.className.split(/\s+/)).toContain('font-display')
+      for (const n of within(line).getAllByTestId('reaction-name')) expect(n.className.split(/\s+/)).toEqual(expect.arrayContaining(['font-display', 'truncate']))
+      // The Splitpost reaction symbol, decorative, beside the menu.
+      const symbol = within(view).getByTestId('reaction-symbol')
+      expect(within(symbol).getByTestId('splitpost-reaction-icon').getAttribute('aria-hidden')).toBe('true')
+      expect(within(view).getByTestId('reaction-attribution-header').dataset.style).toBe('floating')
       expect(within(line).getByRole('link', { name: 'Rosa Diaz' }).getAttribute('href')).toBe('/app/u/rosa')
       expect(within(line).getByRole('link', { name: 'Grace Ade' }).getAttribute('href')).toBe('/app/u/grace')
-      // Commentary above the media.
+      // The caption under the media.
       const caption = within(view).getByTestId('post-caption')
-      expect(caption.compareDocumentPosition(media) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(media.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(screen.queryByTestId('reaction-split-card')).toBeNull()
       expect(screen.getByRole('article').textContent ?? '').not.toMatch(/50\s*\/\s*50|creator points/i)
       cleanup()
@@ -329,14 +346,32 @@ describe('005B: video, photo, mixed-media and sequenced reactions are immersive'
     expect(within(take).getByRole('button', { name: 'Play reaction: A reaction in 2 parts with the original by Grace Ade' })).toBeTruthy()
   })
 
+  it('SP-PRODUCT-007 Floating: a photo reaction to a video floats over the original video\'s poster, with the same identity', async () => {
+    show(cardApi({ reactionIdentity: true, photos: true }, { state: 'available', originalCreator: grace, original: videoOriginal }), <PostItem post={post(T, { media: photoMedia })} />)
+    const view = await screen.findByTestId('reaction-immersive')
+    expect(view.dataset.layout).toBe('photo-pair')
+    const pair = within(view).getByTestId('reaction-photo-pair')
+    expect(within(pair).getByTestId('reaction-original-credit').textContent).toBe('Original · Grace')
+    expect(within(within(pair).getByTestId('reaction-own')).getByTestId('reaction-own-credit').textContent).toBe('Reaction · Rosa')
+    expect(within(view).getByTestId('reaction-symbol')).toBeTruthy()
+    expect(screen.queryByTestId('reaction-split-card')).toBeNull()
+    cleanup()
+    // An original no longer available keeps the Split Card (its "no longer available" note).
+    show(cardApi({ reactionIdentity: true, photos: true }, { state: 'removed', originalCreator: grace, original: null }), <PostItem post={post(T, { media: photoMedia })} />)
+    expect(await screen.findByTestId('reaction-split-card')).toBeTruthy()
+  })
+
   it('photo on photo: the original is the main picture, the reaction photo floats; the swap is labelled and swaps them', async () => {
     show(cardApi({ reactionIdentity: true, photos: true }, { state: 'available', originalCreator: grace, original: photoOriginal }), <PostItem post={post(T, { media: photoMedia })} />)
     const pair = await screen.findByTestId('reaction-photo-pair')
     expect(pair.dataset.primary).toBe('original')
     expect(within(pair).getByTestId('reaction-original-credit').textContent).toBe('Original · Grace')
     const small = within(pair).getByTestId('reaction-own')
-    expect(small.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-2xl', 'border-2', 'border-on-media']))
-    expect(within(small).getByTestId('reaction-own-credit').textContent).toBe('Rosa')
+    expect(small.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-2xl', 'border-[3px]', 'border-floating-edge']))
+    // The window's label in full, an ivory pill in midnight type (SP-PRODUCT-007 Floating; was "Rosa" on a scrim).
+    const ownCredit = within(small).getByTestId('reaction-own-credit')
+    expect(ownCredit.textContent).toBe('Reaction · Rosa')
+    expect(ownCredit.className.split(/\s+/)).toEqual(expect.arrayContaining(['bg-floating-edge', 'text-on-floating-edge']))
     fireEvent.click(within(pair).getByRole('button', { name: "Show Rosa Diaz's photo larger" }))
     expect(pair.dataset.primary).toBe('reaction')
     expect(within(pair).getByRole('button', { name: "Show Grace Ade's photo larger" })).toBeTruthy()
@@ -441,7 +476,7 @@ describe('005B: one branded reaction icon everywhere', () => {
     const drawing = files.filter((n) => readFileSync(join(dir, n), 'utf8').includes('data-testid="splitpost-reaction-icon"'))
     expect(drawing).toEqual(['reactionIcon.tsx'])
     const users = files.filter((n) => /<SplitpostReactionIcon\b/.test(readFileSync(join(dir, n), 'utf8'))).sort()
-    expect(users).toEqual(['activity.tsx', 'activityFeed.tsx', 'components.tsx', 'guideV2.tsx', 'mosaicGrid.tsx', 'pages.tsx', 'profileGrid.tsx', 'profileSignature.tsx', 'reactionCard.tsx', 'reactionFlow.tsx', 'reactionIcon.tsx'])
+    expect(users).toEqual(['activity.tsx', 'activityFeed.tsx', 'components.tsx', 'guideV2.tsx', 'mosaicGrid.tsx', 'pages.tsx', 'profileGrid.tsx', 'profileSignature.tsx', 'reactionCard.tsx', 'reactionFlow.tsx', 'reactionIcon.tsx', 'supportCreator.tsx'])
   })
 })
 
@@ -687,9 +722,9 @@ describe('005B: the immersive players say who is who and keep their controls dis
     expect(within(bar).getByRole('slider', { name: 'Reaction timeline' })).toBeTruthy()
     expect(within(bar).getByRole('button', { name: 'Full screen' })).toBeTruthy()
     expect(bar.textContent).toContain('0:00 / 0:08')
-    // The floating window: rounded, a thin white border, above the bar.
+    // The floating window: rounded, a refined ivory border (SP-PRODUCT-007 Floating; was a thin white one), above the bar.
     const own = within(player).getByTestId('reaction-own')
-    expect(own.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-2xl', 'border-2', 'border-on-media', 'bottom-16', 'right-3']))
+    expect(own.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-2xl', 'border-[3px]', 'border-floating-edge', 'bottom-16', 'right-3']))
   })
 
   it("on: the frame takes the original's shape, held between 3:4 and 16:9", () => {
@@ -712,21 +747,25 @@ describe('005B: the immersive players say who is who and keep their controls dis
     expect(screen.getByTestId('reaction-frame').style.aspectRatio).toBe(String(16 / 10))
   })
 
-  it('on: translucent labels, "Original · Grace" on the main picture and "Rosa" in the window ("Reaction · Rosa" large), and they follow a swap', () => {
+  // SP-PRODUCT-007 refinements (Floating) supersede the short window label: the window always reads "Reaction · Rosa"
+  // (or "Original · Grace" once swapped) on an ivory pill; the large picture keeps the translucent scrim label.
+  it('on: "Original · Grace" translucent on the main picture, "Reaction · Rosa" on an ivory pill in the window, and they follow a swap', () => {
     const { player } = renderPlayer(true)
     const credit = within(player).getByTestId('reaction-original-credit')
     expect(credit.textContent).toBe('Original · Grace')
     expect(credit.className.split(/\s+/)).toEqual(expect.arrayContaining(['bg-scrim', 'text-on-media', 'backdrop-blur-sm', 'truncate']))
     expect(credit.className).not.toMatch(/bg-accent-2/)
     const own = within(player).getByTestId('reaction-own-credit')
-    expect(own.textContent).toBe('Rosa')
+    expect(own.textContent).toBe('Reaction · Rosa')
     expect(own.dataset.side).toBe('small')
-    expect(own.className.split(/\s+/)).toEqual(expect.arrayContaining(['bg-scrim', 'text-on-media']))
+    expect(own.className.split(/\s+/)).toEqual(expect.arrayContaining(['bg-floating-edge', 'text-on-floating-edge', 'truncate']))
     expect(within(player).getByTestId('reaction-own').contains(own)).toBe(true)
     fireEvent.click(within(player).getByRole('button', { name: "Show Rosa Diaz's reaction larger" }))
     expect(player.dataset.primary).toBe('reaction')
     expect(within(player).getByTestId('reaction-own-credit').textContent).toBe('Reaction · Rosa')
-    expect(within(player).getByTestId('reaction-original-credit').textContent).toBe('Grace')
+    expect(within(player).getByTestId('reaction-original-credit').textContent).toBe('Original · Grace')
+    expect(within(player).getByTestId('reaction-original-credit').className.split(/\s+/)).toContain('bg-floating-edge')
+    expect(within(player).getByTestId('reaction-own-credit').className.split(/\s+/)).toContain('bg-scrim')
     expect(within(player).getByTestId('reaction-own-credit').dataset.side).toBe('left')
     // With the small window on the left, the large label moves right, clear of it (it moves only while playing).
     fireEvent.click(within(player).getByRole('button', { name: `Play ${label}` }))
