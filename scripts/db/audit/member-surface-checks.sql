@@ -657,6 +657,11 @@ begin
   if to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then
     expected := expected || array['public.app_my_videos_without_poster(integer)'];
   end if;
+  -- Premium redesign v8 (20270131200000): Home's Reactions rail and Top reactions (read only, members only; nothing
+  -- unless design_v3 and reactions are on); tested in 99995 and checked in 145.
+  if to_regprocedure('public.app_top_reactions(text,integer)') is not null then
+    expected := expected || array['public.app_reactions_feed(timestamp with time zone,uuid,integer)', 'public.app_top_reactions(text,integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

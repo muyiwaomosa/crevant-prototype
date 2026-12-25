@@ -2,7 +2,9 @@
 --   * design_v3 exists (on or off is the founder's decision: reported, not required) and app_features names it,
 --     keeping every switch it named before (visual_first and design_v2 included);
 --   * app_features is still owner-run, stable, with an empty search path, and members only;
---   * no other function reads the switch: it changes only how the app looks.
+--   * no other function reads the switch: it changes only how the app looks. Since 20270131200000 (v8 reactions data)
+--     the two v8 reads, app_reactions_feed and app_top_reactions, also read it (they answer nothing while it is off);
+--     those two exactly, and no other function.
 -- Catalog reads only. Skipped until 20270131100000 is applied.
 
 \set ON_ERROR_STOP on
@@ -33,13 +35,15 @@ begin
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname not in ('pg_catalog', 'information_schema')
       and p.oid <> f
+      and p.oid is distinct from to_regprocedure('public.app_reactions_feed(timestamptz, uuid, integer)')
+      and p.oid is distinct from to_regprocedure('public.app_top_reactions(text, integer)')
       and p.prosrc ~ '''design_v3''') then
-    bad := bad || 'a function other than app_features reads design_v3'::text;
+    bad := bad || 'a function other than app_features and the v8 reactions reads (20270131200000) reads design_v3'::text;
   end if;
   if cardinality(bad) > 0 then
     raise exception 'FAIL: design_v3: %', array_to_string(bad, '; ');
   end if;
-  raise notice 'PASS: design_v3: the switch is %, named by app_features with every earlier switch; nothing else reads it',
+  raise notice 'PASS: design_v3: the switch is %, named by app_features with every earlier switch; nothing else reads it but the v8 reactions reads',
     case when ops.feature_on('design_v3') then 'on' else 'off' end;
 end $$;
 
