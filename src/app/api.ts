@@ -1296,6 +1296,62 @@ export type ActivityFeedItem = Omit<ActivityItem, 'isNew'> & {
   media: PostMedia | null
 }
 export type ActivityFeedPage = { readThrough: string | null; items: ActivityFeedItem[] }
+/** Premium redesign v8 (20270131300000): an Activity "New posts" item, in the app_activity_feed item shape. */
+export type NewPostActivityItem = Omit<ActivityFeedItem, 'kind'> & { kind: 'post' }
+export type NewPostsActivityPage = { readThrough: string | null; items: NewPostActivityItem[] }
+/** Premium redesign v8 (20270131300000): the member's own Insights totals (counts of others' actions on their posts). */
+export type InsightsCounts = { likes: number; comments: number; saves: number; reactions: number; reposts: number }
+export type InsightsTotals = {
+  /** 7, 28 or 30; null for all time. */
+  days: number | null
+  totals: InsightsCounts
+  /** The period before (null for all time). */
+  previous: InsightsCounts | null
+  /** Reactions received per day (America/Toronto days), oldest first, zero days included. */
+  dailyReactions: { day: string; count: number }[]
+}
+export type InsightsPeriod = 7 | 28 | 30 | null
+/** Premium redesign v8 (20270131300000): the first takes of several posts, by post id. */
+export type PostTakesBatch = Record<string, Post[]>
+/**
+ * Premium redesign v8 (20270131200000): a reaction's own media, for its card. Links are never in the row: sign them
+ * by the reaction's id with photoLinks or videoLinks (source 'post'), or videoSegmentLinks (source 'sequence', a
+ * sequenced take whose clips are its video).
+ */
+export type ReactionMediaInfo = {
+  kind: 'photo' | 'video'
+  source: 'post' | 'sequence'
+  width: number | null
+  height: number | null
+  hasPoster: boolean
+  /** Whole seconds from the stored video (a sequence: its clips' total); null for photos or when unknown. */
+  durationSeconds: number | null
+}
+/**
+ * Premium redesign v8 (20270131200000): one reaction in Home's Reactions rail (app_reactions_feed) or Top reactions
+ * (app_top_reactions). Pictures come from avatarLinks by member id; the original's media from photoLinks or
+ * videoLinks by originalPostId.
+ */
+export type ReactionItem = {
+  id: string
+  createdAt: string
+  /** The reaction's caption or quote ('' when none). */
+  body: string
+  /** Null when the reaction's media could not be read (show the card without a picture). */
+  media: ReactionMediaInfo | null
+  reactor: MemberSummary
+  original: { id: string; creator: MemberSummary; media: PostMedia | null }
+  /** The original creator's handle for "50/50 with @handle". */
+  splitWithUsername: string
+  /** Every like the reaction has (as cards show). */
+  likeCount: number
+  likedByMe: boolean
+}
+/** Top reactions: the rank (1 to 20) and the counted likes received in the window. */
+export type TopReactionItem = ReactionItem & { rank: number; windowLikeCount: number }
+/** today: the last 24 hours; week: the last 7 days; all: all time. */
+export type TopReactionsWindow = 'today' | 'week' | 'all'
+export type ReactionCursor = { createdAt: string; id: string }
 /** SP-PRODUCT-005 (profile_reactions): what a profile's tabs can count (app_member_post_counts). */
 export type MemberPostCounts = { originals: number; reactions: number; reposts: number }
 /** SP-PRODUCT-004 v1.1 B1: a member offered while writing @ (app_mention_suggestions). */
@@ -2094,6 +2150,28 @@ export interface AppApi {
    */
   memberPostsOfKind?(memberId: string, kind: 'originals' | 'reactions', before?: PostCursor): Promise<Post[] | null>
   memberPostCounts?(memberId: string): Promise<MemberPostCounts | null>
+  /**
+   * Premium redesign v8 (20270131200000, held from member Production): Home's Reactions rail, newest first, 20 a page
+   * (pass the last item's cursor for the next). [] means nothing qualifies (or design_v3 or reactions is off: read
+   * app_features to tell); null means the database doesn't have the read (member Production): hide the rail; any
+   * other failure throws AppApiError.
+   */
+  reactionsFeed?(before?: ReactionCursor | null, limit?: number): Promise<ReactionItem[] | null>
+  /** Premium redesign v8: Top reactions for a window, at most 20, best first. [], null and errors as reactionsFeed. */
+  topReactions?(window: TopReactionsWindow, limit?: number): Promise<TopReactionItem[] | null>
+  /**
+   * Premium redesign v8 small reads (20270131300000, held from member Production). Each answers null when the database
+   * doesn't have it (member Production) or when design_v3 (and, for new posts, the Activity switches) is off; any
+   * other failure throws AppApiError.
+   * memberSince: the first day (UTC, ISO timestamp) of the month the member joined; null when not visible or unavailable.
+   */
+  memberSince?(memberId: string): Promise<string | null>
+  /** The member's own Insights totals for 7, 28 or 30 days or all time (null), with the previous period and daily reactions. */
+  insightsTotals?(days: InsightsPeriod): Promise<InsightsTotals | null>
+  /** Activity's "New posts" (originals by people the member follows or has in their Clique), newest first; mark them with markActivityRead. */
+  activityNewPosts?(before?: string | null, limit?: number): Promise<NewPostsActivityPage | null>
+  /** The first takes (at most perPost, 1 to 20) of up to 50 posts in one call, by post id; posts without takes are absent. */
+  postsTakes?(postIds: string[], perPost?: number): Promise<PostTakesBatch | null>
   /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
   myPilotSplit?(): Promise<PilotSplit | null>
   /**
@@ -3049,6 +3127,53 @@ export function toActivityPage(data: unknown): ActivityPage | null {
   return { seenAt: typeof r.seen_at === 'string' ? r.seen_at : null, items }
 }
 
+/** app_activity_new_posts (premium redesign v8, 20270131300000) as the app reads it. */
+export function toNewPostsActivityPage(data: unknown): NewPostsActivityPage | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const items: NewPostActivityItem[] = []
+  for (const raw of Array.isArray(r.items) ? r.items : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const actor = toMemberSummary(x.actor)
+    if (!actor || x.kind !== 'post' || typeof x.at !== 'string' || typeof x.key !== 'string' || typeof x.post_id !== 'string') continue
+    items.push({
+      key: x.key,
+      kind: 'post',
+      at: x.at,
+      actor,
+      postId: x.post_id,
+      commentId: null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      unread: x.unread === true,
+      media: toMedia(x.media),
+    })
+  }
+  return { readThrough: typeof r.read_through === 'string' ? r.read_through : null, items }
+}
+
+function toInsightsCounts(data: unknown): InsightsCounts | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  return { likes: num(r.likes as number), comments: num(r.comments as number), saves: num(r.saves as number), reactions: num(r.reactions as number), reposts: num(r.reposts as number) }
+}
+
+/** app_insights_totals (premium redesign v8, 20270131300000) as the app reads it. */
+export function toInsightsTotals(data: unknown): InsightsTotals | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const totals = toInsightsCounts(r.totals)
+  if (!totals) return null
+  return {
+    days: typeof r.days === 'number' ? r.days : null,
+    totals,
+    previous: toInsightsCounts(r.previous),
+    dailyReactions: (Array.isArray(r.daily_reactions) ? r.daily_reactions : [])
+      .map((d) => (d ?? {}) as Record<string, unknown>)
+      .filter((d) => typeof d.day === 'string')
+      .map((d) => ({ day: d.day as string, count: num(d.count as number) })),
+  }
+}
+
 /** app_activity_feed (SP-PRODUCT-005, 20270129000000) as the app reads it. */
 export function toActivityFeedPage(data: unknown): ActivityFeedPage | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
@@ -3281,6 +3406,66 @@ export function toPost(r: PostRow): Post {
         }
       : {}),
   }
+}
+
+/** Premium redesign v8 (20270131200000): a reaction's media as app_reactions_feed and app_top_reactions return it. */
+export function toReactionMedia(x: unknown): ReactionMediaInfo | null {
+  if (!x || typeof x !== 'object') return null
+  const r = x as Record<string, unknown>
+  if (r.kind !== 'photo' && r.kind !== 'video') return null
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  return {
+    kind: r.kind,
+    source: r.source === 'sequence' ? 'sequence' : 'post',
+    width: n(r.width),
+    height: n(r.height),
+    hasPoster: r.has_poster === true,
+    durationSeconds: n(r.duration_seconds),
+  }
+}
+
+/** Premium redesign v8: rows of app_reactions_feed as the app reads them; rows it can't read are left out. */
+export function toReactionItems(data: unknown): ReactionItem[] {
+  if (!Array.isArray(data)) return []
+  const out: ReactionItem[] = []
+  for (const x of data) {
+    if (!x || typeof x !== 'object') continue
+    const r = x as Record<string, unknown>
+    const str = (v: unknown) => (typeof v === 'string' ? v : null)
+    const id = str(r.reaction_id)
+    const reactorId = str(r.reactor_id)
+    const originalId = str(r.original_post_id)
+    const creatorId = str(r.original_creator_id)
+    const createdAt = str(r.created_at)
+    if (!id || !reactorId || !originalId || !creatorId || !createdAt) continue
+    out.push({
+      id,
+      createdAt,
+      body: str(r.body) ?? '',
+      media: toReactionMedia(r.reaction_media),
+      reactor: { id: reactorId, username: str(r.reactor_username) ?? '', displayName: str(r.reactor_display_name) ?? '' },
+      original: {
+        id: originalId,
+        creator: { id: creatorId, username: str(r.original_creator_username) ?? '', displayName: str(r.original_creator_display_name) ?? '' },
+        media: toMedia(r.original_media),
+      },
+      splitWithUsername: str(r.split_with_username) ?? str(r.original_creator_username) ?? '',
+      likeCount: num(r.like_count as number),
+      likedByMe: r.liked_by_me === true,
+    })
+  }
+  return out
+}
+
+/** Premium redesign v8: rows of app_top_reactions, in rank order. */
+export function toTopReactionItems(data: unknown): TopReactionItem[] {
+  if (!Array.isArray(data)) return []
+  const items = toReactionItems(data)
+  const byId = new Map(data.filter((x) => x && typeof x === 'object').map((x) => [(x as Record<string, unknown>).reaction_id, x as Record<string, unknown>]))
+  return items
+    .map((it) => ({ ...it, rank: num(byId.get(it.id)?.rank as number), windowLikeCount: num(byId.get(it.id)?.window_like_count as number) }))
+    .filter((it) => it.rank > 0)
+    .sort((a, b) => a.rank - b.rank)
 }
 
 /** The founder's Home recommendations status (app_founder_home_recommendations), numbers only. */
@@ -5829,6 +6014,64 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       const r = (data ?? {}) as Record<string, unknown>
       return { originals: num(r.originals as number), reactions: num(r.reactions as number), reposts: num(r.reposts as number) }
+    },
+    async reactionsFeed(before = null, limit = 20) {
+      const { data, error } = await client.rpc('app_reactions_feed', {
+        p_before_at: before?.createdAt ?? null,
+        p_before_id: before?.id ?? null,
+        p_limit: limit,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_reactions_feed')) return null
+        throw toAppError(error)
+      }
+      return toReactionItems(data)
+    },
+    async topReactions(window, limit = 20) {
+      const { data, error } = await client.rpc('app_top_reactions', { p_window: window, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_top_reactions')) return null
+        throw toAppError(error)
+      }
+      return toTopReactionItems(data)
+    },
+    async memberSince(memberId) {
+      const { data, error } = await client.rpc('app_member_since', { p_member: memberId })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_since')) return null
+        throw toAppError(error)
+      }
+      return typeof data === 'string' ? data : null
+    },
+    async insightsTotals(days) {
+      const { data, error } = await client.rpc('app_insights_totals', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_insights_totals')) return null
+        throw toAppError(error)
+      }
+      return toInsightsTotals(data)
+    },
+    async activityNewPosts(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_activity_new_posts', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_activity_new_posts')) return null
+        throw toAppError(error)
+      }
+      return toNewPostsActivityPage(data)
+    },
+    async postsTakes(postIds, perPost = 3) {
+      const ids = [...new Set(postIds)].slice(0, 50)
+      if (ids.length === 0) return {}
+      const { data, error } = await client.rpc('app_posts_takes', { p_posts: ids, p_per_post: perPost })
+      if (error) {
+        if (isMissingFunction(error, 'app_posts_takes')) return null
+        throw toAppError(error)
+      }
+      const out: PostTakesBatch = {}
+      for (const row of (data ?? []) as (PostRow & { post_id: string })[]) {
+        ;(out[row.post_id] ??= []).push(toPost(row))
+      }
+      return out
     },
     async myPilotSplit() {
       const { data, error } = await client.rpc('app_my_pilot_split')
