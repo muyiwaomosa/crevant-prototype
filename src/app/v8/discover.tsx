@@ -29,10 +29,11 @@ import {
   creatorMosaicPosts,
   discoverPills,
   hasPicture,
-  heroLine,
+  creatorsLine,
+  postsInInterest,
   heroPost,
   interestPath,
-  loadCreators,
+  loadCreatorsFrom,
   rememberDiscoverPick,
   keptDiscoverPick,
   useCatalog,
@@ -264,7 +265,7 @@ export function V8DiscoverBlend({ onOwnInterests }: { onOwnInterests?: (own: boo
   const { myInterests } = useUx13Discover()
   const catalog = useCatalog(`${CACHE}:v3:catalog`)
   const mine = useLoad(async () => (myInterests ? ((await api.ux13Topics?.myInterests()) ?? null) : null), [api, myInterests], { cacheKey: `${CACHE}:v3:mine` })
-  const creators = useLoad(() => loadCreators(api, null), [api], { cacheKey: `${CACHE}:v3:creators` })
+  const creators = useLoad(() => loadCreatorsFrom(api, null), [api], { cacheKey: `${CACHE}:v8:creators` })
   const [followed, setFollowed] = useState<Record<string, boolean>>({})
   const isFollowing = (id: string, base: boolean) => followed[id] ?? base
   const onFollow = (id: string) => (f: boolean) => setFollowed((m) => ({ ...m, [id]: f }))
@@ -280,7 +281,7 @@ export function V8DiscoverBlend({ onOwnInterests }: { onOwnInterests?: (own: boo
   }
   const myNow = saved ?? (mine.data?.available ? mine.data : null)
   const myIds = new Set((myNow?.nodes ?? []).map((n) => n.id))
-  const people = (creators.data ?? []).filter((c) => c.id !== me && !c.followedByMe)
+  const people = (creators.data?.rows ?? []).filter((c) => c.id !== me && !c.followedByMe)
   const fresh = people.filter((c) => c.isNewCreator).slice(0, 3)
   const suggestion = myNow ? (interests.find((i) => i.id !== chosen?.id && !myIds.has(i.id) && !i.topics.some((t) => myIds.has(t.id)) && i.sensitivity !== 'high') ?? null) : null
   const colours = V8_PILL_COLOURS[skin]
@@ -323,7 +324,7 @@ export function V8DiscoverBlend({ onOwnInterests }: { onOwnInterests?: (own: boo
           )}
         </ul>
       </nav>
-      {chosen && <V8InterestScope key={chosen.id} pill={chosen} me={me} people={people} mine={myNow} onSaved={setSaved} isFollowing={isFollowing} onFollow={onFollow} skin={skin} />}
+      {chosen && <V8InterestScope key={chosen.id} pill={chosen} me={me} people={people} creatorRows={creators.error ? null : (creators.data?.rows ?? null)} creatorSource={creators.data?.source ?? null} mine={myNow} onSaved={setSaved} isFollowing={isFollowing} onFollow={onFollow} skin={skin} />}
       {suggestion && <V8InterestLike interest={suggestion} me={me} mine={myNow} onSaved={setSaved} skin={skin} />}
       {fresh.length > 0 && (
         <section aria-labelledby="v8d-new" className="v8d-sec" data-testid="discover-new-creators">
@@ -355,6 +356,8 @@ function V8InterestScope({
   pill,
   me,
   people,
+  creatorRows,
+  creatorSource,
   mine,
   onSaved,
   isFollowing,
@@ -364,6 +367,9 @@ function V8InterestScope({
   pill: Pill
   me: string | null
   people: Array<DiscoverPersonCard & { isNewCreator?: boolean }>
+  /** app_discover_creators' rows as returned (null while loading or failed), for the hero's count. */
+  creatorRows: DiscoverPersonCard[] | null
+  creatorSource: 'creators' | 'people' | null
   mine: MyInterests | null
   onSaved: (m: MyInterests) => void
   isFollowing: (id: string, base: boolean) => boolean
@@ -384,8 +390,9 @@ function V8InterestScope({
   const isBroken = useBrokenMedia()
   const list = (posts.data ?? []).filter((p) => p.author.id !== me)
   const hero = heroPost(list, isBroken)
-  const line = interest ? heroLine(list, me) : null
-  const inInterest = (c: DiscoverPersonCard) => !!interest && c.postingTopics.some((t) => t.id === interest.id || interest.topics.some((x) => x.id === t.id) || (!!interest.legacySlug && t.legacySlug === interest.legacySlug))
+  // The count is app_discover_creators' own rows for the interest, exactly; hidden at 0, on failure or the fallback.
+  const line = interest ? creatorsLine(creatorRows, creatorSource, interest, me) : null
+  const inInterest = (c: DiscoverPersonCard) => !!interest && postsInInterest(c, interest)
   const rail: Array<DiscoverPersonCard & { isNewCreator?: boolean }> = []
   const seen = new Set<string>()
   if (interest) {

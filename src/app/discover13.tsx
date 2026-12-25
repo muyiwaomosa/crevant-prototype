@@ -139,10 +139,15 @@ export function FollowButton({ person, source, onChange, wide = false, compact =
 
 /** Creators to Discover: app_discover_creators (with the New creator flag), else the People cards as before. */
 export async function loadCreators(api: ReturnType<typeof useAppApi>, cohort: CreatorCohort | null): Promise<Array<DiscoverPersonCard & { isNewCreator?: boolean }>> {
+  return (await loadCreatorsFrom(api, cohort)).rows
+}
+
+/** As loadCreators, saying where the rows came from: app_discover_creators itself, or the People fallback. */
+export async function loadCreatorsFrom(api: ReturnType<typeof useAppApi>, cohort: CreatorCohort | null): Promise<{ rows: Array<DiscoverPersonCard & { isNewCreator?: boolean }>; source: 'creators' | 'people' }> {
   const withCohort = (await api.ux13Topics?.discoverCreators(cohort)) ?? null
-  if (withCohort) return withCohort
+  if (withCohort) return { rows: withCohort, source: 'creators' }
   // Before the migration there is no cohort: every filter shows everyone, as the People grid does.
-  return discoverPeopleCardsOf(api, '')
+  return { rows: await discoverPeopleCardsOf(api, ''), source: 'people' }
 }
 
 /** "New creator" (baseline m03): only for a creator social.is_new_creator counts as new. No follower counts. */
@@ -812,6 +817,22 @@ export function heroPost(posts: Post[], broken: (postId: string) => boolean = ()
  * The hero's second line, only what the read truthfully says: how many creators (not followed yet) posted in it lately.
  * The read gives at most TOPIC_POSTS_LIMIT posts with each creator's first post first, so a full answer means "or more".
  */
+/** Whether a creator posts in the interest: the interest itself, one of its topics, or its legacy slug. */
+export function postsInInterest(c: Pick<DiscoverPersonCard, 'postingTopics'>, interest: Pick<CatalogInterest, 'id' | 'topics' | 'legacySlug'>): boolean {
+  return c.postingTopics.some((t) => t.id === interest.id || interest.topics.some((x) => x.id === t.id) || (!!interest.legacySlug && t.legacySlug === interest.legacySlug))
+}
+
+/**
+ * v8 hero line: exactly how many creators app_discover_creators returned for the interest (no estimate, no "+").
+ * Nothing when the read failed, fell back to People, or has none in the interest.
+ */
+export function creatorsLine(rows: ReadonlyArray<Pick<DiscoverPersonCard, 'id' | 'postingTopics'>> | null | undefined, source: 'creators' | 'people' | null | undefined, interest: Pick<CatalogInterest, 'id' | 'topics' | 'legacySlug'>, me: string | null): string | null {
+  if (!rows || source !== 'creators') return null
+  const n = new Set(rows.filter((c) => c.id !== me && postsInInterest(c, interest)).map((c) => c.id)).size
+  if (n === 0) return null
+  return `${n} ${n === 1 ? 'creator' : 'creators'} to discover`
+}
+
 export function heroLine(posts: Post[], me: string | null): string | null {
   const authors = new Set(posts.filter((p) => p.author.id !== me).map((p) => p.author.id))
   if (authors.size === 0) return null

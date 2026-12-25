@@ -7,7 +7,7 @@ import { AuthProvider } from '../auth/AuthProvider'
 import MemberRoutes from './MemberRoutes'
 import { clearLoadCache } from './loadCache'
 import { clearSessionCaches } from './sessionCaches'
-import { creatorMosaicPosts, discoverPills, heroLine, heroPost, resetDiscoverPick, V8_DISCOVER_SUB } from './discover13'
+import { creatorMosaicPosts, creatorsLine, discoverPills, heroLine, heroPost, resetDiscoverPick, V8_DISCOVER_SUB } from './discover13'
 import { V8_PILL_COLOURS } from './v8/discover'
 import { resetThemeForTests, setThemeChoice } from './theme'
 import { resetBrokenMedia } from './mosaicGrid'
@@ -542,7 +542,8 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     expect(hero.dataset.image).toBe('post')
     expect(hero.dataset.postId).toBe('f1')
     expect(within(hero).getByTestId('discover-hero-name').textContent).toBe('Food & cooking')
-    expect(within(hero).getByTestId('discover-hero-line').textContent).toBe('2 creators to discover')
+    // Exactly app_discover_creators' rows in the interest (Lior, posting in Baking), not the posters counted from posts.
+    expect(within(hero).getByTestId('discover-hero-line').textContent).toBe('1 creator to discover')
     expect(within(hero).getByTestId('discover-hero-link').getAttribute('href')).toBe('/app/topics/int.food')
     await waitFor(() => expect(within(hero).getByTestId('discover-cover').getAttribute('src')).toBe('/feed/f1.jpg'))
     expect(await within(hero).findByRole('button', { name: /^Following Food & cooking/ })).toBeTruthy()
@@ -579,7 +580,8 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     expect(within(pills).getByRole('button', { name: 'Music' }).getAttribute('aria-pressed')).toBe('true')
     await waitFor(() => expect(screen.getByTestId('discover-hero').dataset.postId).toBe('m1'))
     expect(within(screen.getByTestId('discover-hero')).getByTestId('discover-hero-name').textContent).toBe('Music')
-    expect(within(screen.getByTestId('discover-hero')).getByTestId('discover-hero-line').textContent).toBe('1 creator to discover')
+    // app_discover_creators returned no one posting in Music: no count line.
+    expect(within(screen.getByTestId('discover-hero')).queryByTestId('discover-hero-line')).toBeNull()
     expect(screen.getByTestId('discover-creators-sub').textContent).toBe('Creators in Music')
     // The interests' reads in the order chosen; the suggested interest (Art) is read once for its pictures.
     expect(asked.filter((id) => id !== 'int.art')).toEqual(['int.food', 'int.music'])
@@ -677,7 +679,38 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     renderAt('/app/discover', none.api)
     const empty = await screen.findByTestId('discover-hero')
     expect(empty.dataset.image).toBe('none')
-    expect(within(empty).queryByTestId('discover-hero-line')).toBeNull()
+    // The count comes from app_discover_creators (Lior posts in Baking), whatever the posts read returned.
+    expect(within(empty).getByTestId('discover-hero-line').textContent).toBe('1 creator to discover')
+  })
+
+  it('the hero count: hidden when app_discover_creators fails or is not there (the People fallback)', async () => {
+    const failed = setup({ topics: { discoverCreators: async () => Promise.reject(new Error('down')) } })
+    renderAt('/app/discover', failed.api)
+    const hero = await screen.findByTestId('discover-hero')
+    await waitFor(() => expect(within(hero).getByTestId('discover-hero-name').textContent).toBe('Food & cooking'))
+    await waitFor(() => expect(failed.asked).toContain('int.food'))
+    expect(within(hero).queryByTestId('discover-hero-line')).toBeNull()
+    cleanup()
+    clearLoadCache()
+    clearSessionCaches()
+    resetDiscoverPick()
+    const fallback = setup({ topics: { discoverCreators: async () => null } })
+    renderAt('/app/discover', fallback.api)
+    const hero2 = await screen.findByTestId('discover-hero')
+    await waitFor(() => expect(within(hero2).getByTestId('discover-hero-name').textContent).toBe('Food & cooking'))
+    expect(within(hero2).queryByTestId('discover-hero-line')).toBeNull()
+  })
+
+  it('creatorsLine: the exact count of app_discover_creators rows in the interest, else nothing', () => {
+    const row = (id: string, topic: string, legacySlug: string | null = null) => ({ id, postingTopics: [{ id: topic, label: topic, legacySlug }] })
+    const rows = [row('a', 'int.food'), row('b', 'int.food.bread'), row('c', 't.run'), row('d', 'old', 'food'), row('a', 'int.food')]
+    expect(creatorsLine(rows, 'creators', FOOD, null)).toBe('3 creators to discover')
+    expect(creatorsLine(rows, 'creators', FOOD, 'a')).toBe('2 creators to discover')
+    expect(creatorsLine([row('b', 'int.food.bread')], 'creators', FOOD, null)).toBe('1 creator to discover')
+    expect(creatorsLine(rows, 'creators', MUSIC, null)).toBeNull()
+    expect(creatorsLine(rows, 'people', FOOD, null)).toBeNull()
+    expect(creatorsLine(null, 'creators', FOOD, null)).toBeNull()
+    expect(creatorsLine([], 'creators', FOOD, null)).toBeNull()
   })
 
   it('heroPost, heroLine and discoverPills: the rules on their own', () => {
