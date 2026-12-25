@@ -11,6 +11,7 @@ import { BackButton } from './navigation'
 import { useFeaturesState } from './onboarding'
 import { AppNotFound } from './pages'
 import { useDesignV3On } from './designV2'
+import { useAvatarUrl } from './avatars'
 // v8 redesign (design_v3): the podium, the rows and the controls in the v8 colours (selectors gated on design_v3).
 import './v8/split.css'
 
@@ -244,6 +245,42 @@ function ChampionsHead({ v3 }: { v3: boolean }) {
 function rowLook(i: number, v3: boolean): { className?: string; place?: number } {
   if (!v3) return {}
   return i < 3 ? { className: 'v8c-row v8c-pod', place: i + 1 } : { className: 'v8c-row' }
+}
+
+/**
+ * v8 (design_v3; founder decisions Dec 25, 2026, 20270131400000): a row's picture. The member's public profile photo,
+ * signed through avatarLinks (the shared avatar cache), when the board sent their id (only for members who opted in
+ * under the current wording), else their initials, as today. Decorative: the name says who.
+ */
+function ChampionFace({ v3, memberId, name, tint }: { v3: boolean; memberId?: string; name: string; tint: string }) {
+  const className = clsx('grid size-[34px] shrink-0 place-items-center rounded-full font-display text-xs font-extrabold', tint, v3 && 'v8c-av')
+  if (v3 && memberId) return <ChampionPhoto memberId={memberId} name={name} className={className} />
+  return (
+    <span aria-hidden="true" className={className}>
+      {initials(name)}
+    </span>
+  )
+}
+
+function ChampionPhoto({ memberId, name, className }: { memberId: string; name: string; className: string }) {
+  const url = useAvatarUrl(memberId)
+  const [failed, setFailed] = useState<string | null>(null)
+  const show = url && failed !== url ? url : null
+  return (
+    <span aria-hidden="true" className={clsx(className, show && 'v8c-av-photo')} data-testid="champions-row-face" data-photo={show ? 'true' : 'false'}>
+      {show ? <img src={show} alt="" className="v8c-av-img" loading="lazy" decoding="async" onError={() => setFailed(show)} /> : initials(name)}
+    </span>
+  )
+}
+
+/** v8 (design_v3): the member's public interest, under the name, only when the board sent one. */
+function ChampionInterest({ v3, interest }: { v3: boolean; interest?: string }) {
+  if (!v3 || !interest) return null
+  return (
+    <span className="v8c-interest truncate" data-testid="champions-row-interest">
+      {interest}
+    </span>
+  )
 }
 
 /** The podium's pedestal (decorative: the place is said by the row's own number). */
@@ -559,11 +596,10 @@ function ChampionsPeriodsView() {
                   return (
                     <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge', look.className)} data-place={look.place}>
                       <span className={clsx('w-[26px] font-display text-body font-extrabold', r.position <= 3 ? 'text-brand-600' : 'text-muted', v3 && 'v8c-rank')}>{r.position}</span>
-                      <span aria-hidden="true" className={clsx('grid size-[34px] shrink-0 place-items-center rounded-full font-display text-xs font-extrabold', TINTS[i % 4], v3 && 'v8c-av')}>
-                        {initials(r.displayName)}
-                      </span>
+                      <ChampionFace v3={v3} memberId={r.memberId} name={r.displayName} tint={TINTS[i % 4]} />
                       <span className={clsx('grid min-w-0 flex-1', v3 && 'v8c-name')}>
                         <span className="truncate text-body font-semibold text-ink-900">{r.displayName}</span>
+                        <ChampionInterest v3={v3} interest={r.interest} />
                         {r.rising && (
                           <span className="text-caption font-semibold text-spark-700" data-testid="champions-row-rising">
                             Rising
@@ -690,10 +726,15 @@ function ChampionsView() {
                 return (
                   <li key={r.position} className={clsx('flex min-h-[54px] items-center gap-3 px-3.5', i > 0 && 'border-t border-card-edge', look.className)} data-place={look.place}>
                     <span className={clsx('w-[26px] font-display text-body font-extrabold', r.position <= 3 ? 'text-brand-600' : 'text-muted', v3 && 'v8c-rank')}>{r.position}</span>
-                    <span aria-hidden="true" className={clsx('grid size-[34px] shrink-0 place-items-center rounded-full font-display text-xs font-extrabold', TINTS[i % 4], v3 && 'v8c-av')}>
-                      {initials(r.displayName)}
-                    </span>
-                    <span className={clsx('min-w-0 flex-1 truncate text-body font-semibold text-ink-900', v3 && 'v8c-name')}>{r.displayName}</span>
+                    <ChampionFace v3={v3} memberId={r.memberId} name={r.displayName} tint={TINTS[i % 4]} />
+                    {v3 ? (
+                      <span className="v8c-name grid min-w-0 flex-1">
+                        <span className="truncate text-body font-semibold text-ink-900">{r.displayName}</span>
+                        <ChampionInterest v3={v3} interest={r.interest} />
+                      </span>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink-900">{r.displayName}</span>
+                    )}
                     <RowPoints points={r.points} exact={data.showInChampions && data.me?.position === r.position} className={clsx('text-sm font-semibold text-brand-900', v3 && 'v8c-pts')} />
                     <Pedestal show={look.place !== undefined} position={r.position} />
                   </li>
