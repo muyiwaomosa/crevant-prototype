@@ -944,3 +944,12 @@ test('FA-05 under design_v3 applies to the post page (founder decision, Dec 25 2
   assert.match(card, /const testId = identityOn \? 'react-icon' : 'add-take'/)
   assert.match(card, /if \(f\?\.takeV2 !== true\)\n\s*return \(\n\s*<Link to=\{takePath\(post\.id\)\}/)
 })
+
+test('v8 V3 waits for the interest page Follow and the own profile number tiles, which load from their own reads, and still requires them', () => {
+  const ux = readFileSync(new URL('../e2e/hosted/sp-ux-002-v13.hosted.cjs', import.meta.url), 'utf8')
+  assert.match(ux, /locator\('\[data-testid="v8-topic-hero"\] \[data-testid="topic-interest"\]'\)\.waitFor\(\{ timeout: TIMEOUT \}\)/)
+  assert.match(ux, /for \(const id of \['v8-stat-posts', 'v8-stat-reactions', 'v8-stat-clique'\]\)/)
+  // The pass rules are unchanged: Follow and all three tiles are still required.
+  assert.match(ux, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share/)
+  assert.match(ux, /if \(!own\.caps \|\| !own\.tiles\) problems\.push/)
+})
