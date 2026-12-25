@@ -83,6 +83,8 @@ begin
                         'public.app_activity_feed(timestamptz, integer)'::regprocedure,
                         'public.app_mark_activity_read(text[])'::regprocedure,
                         'public.app_mark_all_activity_read()'::regprocedure)
+      -- Premium redesign v8 (20270131300000): Activity's "New posts" read, gated like app_activity_feed (checked in 146).
+      and p.oid is distinct from to_regprocedure('public.app_activity_new_posts(timestamptz, integer)')
       and p.prosrc ~ '''(reaction_identity|profile_reactions|activity_feed)''') then
     bad := bad || 'another function reads an SP-PRODUCT-005 interface switch'::text;
   end if;
@@ -92,6 +94,9 @@ begin
       and p.oid not in ('public.app_activity_feed(timestamptz, integer)'::regprocedure,
                         'public.app_mark_activity_read(text[])'::regprocedure,
                         'public.app_mark_all_activity_read()'::regprocedure)
+      -- Premium redesign v8 (20270131300000): Activity's "New posts" reads the same read state to mark items unread,
+      -- and writes nothing (checked in 146).
+      and p.oid is distinct from to_regprocedure('public.app_activity_new_posts(timestamptz, integer)')
       and p.prosrc ~ 'social\.activity_(item_reads|read)\M') then
     bad := bad || 'another function uses the Activity read state'::text;
   end if;

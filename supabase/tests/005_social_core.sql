@@ -321,6 +321,9 @@ declare
   -- Premium redesign v8 (20270131200000, held from member Production): Home's Reactions rail and Top reactions (members
   -- only, read only; checked in 145 and 99995).
   v8_reactions text[] := array['app_reactions_feed', 'app_top_reactions'];
+  -- Premium redesign v8 small reads (20270131300000, held from member Production): Member since, Insights totals,
+  -- Activity's new posts and the first takes of several posts (members only, read only; checked in 146 and 99996).
+  v8_small_reads text[] := array['app_activity_new_posts', 'app_insights_totals', 'app_member_since', 'app_posts_takes'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
@@ -549,6 +552,9 @@ begin
   end if;
   if to_regprocedure('public.app_top_reactions(text, integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_reactions) x);
+  end if;
+  if to_regprocedure('public.app_posts_takes(uuid[], integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_small_reads) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);

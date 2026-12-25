@@ -143,9 +143,9 @@ test('entries written after the SP-PRODUCT-005A fixture are exactly the SP-PRODU
   // release leaves the entries in the allowlist until its apply is recorded.
   const held = readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   // Entries of migrations written after the premium redesign PR A (20270131100000) are their own, each held in the
-  // repository's list until its own release: the v8 reactions reads (20270131200000).
+  // repository's list until its own release: the v8 reactions reads (20270131200000) and small reads (20270131300000).
   const afterV3 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([, e]) => e.migration.slice(0, 14) > '20270131100000'))
-  assert.deepEqual(Object.keys(afterV3).sort(), ['app_reactions_feed', 'app_top_reactions'])
+  assert.deepEqual(Object.keys(afterV3).sort(), ['app_activity_new_posts', 'app_insights_totals', 'app_member_since', 'app_posts_takes', 'app_reactions_feed', 'app_top_reactions'])
   const heldNow = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   for (const e of Object.values(afterV3)) assert.ok(heldNow.includes(e.migration.slice(0, 14)), `${e.migration} is held`)
   const sp007 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([k]) => !(k in afterV3)))
