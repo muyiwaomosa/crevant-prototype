@@ -583,6 +583,8 @@ describe.each(['light', 'dark'] as const)('v8.1 Home, %s skin: reaction posts in
     renderApp(api)
     await loaded()
     await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([RX.id, PHOTO.id, TEXT.id]), { timeout: 4000 })
+    // The card is re-rendered once the switches and reads settle (classic, then the v8 card): hold the v8 one, not a stale node.
+    await waitFor(() => expect(feedCards().find((a) => a.dataset.postId === PHOTO.id)?.dataset.variant).toBe('v8'), { timeout: 4000 })
     const photo = feedCards().find((a) => a.dataset.postId === PHOTO.id)!
     fireEvent.click(await within(photo).findByTestId('v8-reaction-strip-toggle', {}, { timeout: 4000 }))
     const rows = within(photo).getAllByTestId('v8-reaction-row')
