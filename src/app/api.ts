@@ -1296,6 +1296,23 @@ export type ActivityFeedItem = Omit<ActivityItem, 'isNew'> & {
   media: PostMedia | null
 }
 export type ActivityFeedPage = { readThrough: string | null; items: ActivityFeedItem[] }
+/** Premium redesign v8 (20270131300000): an Activity "New posts" item, in the app_activity_feed item shape. */
+export type NewPostActivityItem = Omit<ActivityFeedItem, 'kind'> & { kind: 'post' }
+export type NewPostsActivityPage = { readThrough: string | null; items: NewPostActivityItem[] }
+/** Premium redesign v8 (20270131300000): the member's own Insights totals (counts of others' actions on their posts). */
+export type InsightsCounts = { likes: number; comments: number; saves: number; reactions: number; reposts: number }
+export type InsightsTotals = {
+  /** 7, 28 or 30; null for all time. */
+  days: number | null
+  totals: InsightsCounts
+  /** The period before (null for all time). */
+  previous: InsightsCounts | null
+  /** Reactions received per day (America/Toronto days), oldest first, zero days included. */
+  dailyReactions: { day: string; count: number }[]
+}
+export type InsightsPeriod = 7 | 28 | 30 | null
+/** Premium redesign v8 (20270131300000): the first takes of several posts, by post id. */
+export type PostTakesBatch = Record<string, Post[]>
 /**
  * Premium redesign v8 (20270131200000): a reaction's own media, for its card. Links are never in the row: sign them
  * by the reaction's id with photoLinks or videoLinks (source 'post'), or videoSegmentLinks (source 'sequence', a
@@ -2142,6 +2159,19 @@ export interface AppApi {
   reactionsFeed?(before?: ReactionCursor | null, limit?: number): Promise<ReactionItem[] | null>
   /** Premium redesign v8: Top reactions for a window, at most 20, best first. [], null and errors as reactionsFeed. */
   topReactions?(window: TopReactionsWindow, limit?: number): Promise<TopReactionItem[] | null>
+  /**
+   * Premium redesign v8 small reads (20270131300000, held from member Production). Each answers null when the database
+   * doesn't have it (member Production) or when design_v3 (and, for new posts, the Activity switches) is off; any
+   * other failure throws AppApiError.
+   * memberSince: the first day (UTC, ISO timestamp) of the month the member joined; null when not visible or unavailable.
+   */
+  memberSince?(memberId: string): Promise<string | null>
+  /** The member's own Insights totals for 7, 28 or 30 days or all time (null), with the previous period and daily reactions. */
+  insightsTotals?(days: InsightsPeriod): Promise<InsightsTotals | null>
+  /** Activity's "New posts" (originals by people the member follows or has in their Clique), newest first; mark them with markActivityRead. */
+  activityNewPosts?(before?: string | null, limit?: number): Promise<NewPostsActivityPage | null>
+  /** The first takes (at most perPost, 1 to 20) of up to 50 posts in one call, by post id; posts without takes are absent. */
+  postsTakes?(postIds: string[], perPost?: number): Promise<PostTakesBatch | null>
   /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
   myPilotSplit?(): Promise<PilotSplit | null>
   /**
@@ -3095,6 +3125,53 @@ export function toActivityPage(data: unknown): ActivityPage | null {
     })
   }
   return { seenAt: typeof r.seen_at === 'string' ? r.seen_at : null, items }
+}
+
+/** app_activity_new_posts (premium redesign v8, 20270131300000) as the app reads it. */
+export function toNewPostsActivityPage(data: unknown): NewPostsActivityPage | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const items: NewPostActivityItem[] = []
+  for (const raw of Array.isArray(r.items) ? r.items : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const actor = toMemberSummary(x.actor)
+    if (!actor || x.kind !== 'post' || typeof x.at !== 'string' || typeof x.key !== 'string' || typeof x.post_id !== 'string') continue
+    items.push({
+      key: x.key,
+      kind: 'post',
+      at: x.at,
+      actor,
+      postId: x.post_id,
+      commentId: null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      unread: x.unread === true,
+      media: toMedia(x.media),
+    })
+  }
+  return { readThrough: typeof r.read_through === 'string' ? r.read_through : null, items }
+}
+
+function toInsightsCounts(data: unknown): InsightsCounts | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  return { likes: num(r.likes as number), comments: num(r.comments as number), saves: num(r.saves as number), reactions: num(r.reactions as number), reposts: num(r.reposts as number) }
+}
+
+/** app_insights_totals (premium redesign v8, 20270131300000) as the app reads it. */
+export function toInsightsTotals(data: unknown): InsightsTotals | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const totals = toInsightsCounts(r.totals)
+  if (!totals) return null
+  return {
+    days: typeof r.days === 'number' ? r.days : null,
+    totals,
+    previous: toInsightsCounts(r.previous),
+    dailyReactions: (Array.isArray(r.daily_reactions) ? r.daily_reactions : [])
+      .map((d) => (d ?? {}) as Record<string, unknown>)
+      .filter((d) => typeof d.day === 'string')
+      .map((d) => ({ day: d.day as string, count: num(d.count as number) })),
+  }
 }
 
 /** app_activity_feed (SP-PRODUCT-005, 20270129000000) as the app reads it. */
@@ -5957,6 +6034,44 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       return toTopReactionItems(data)
+    },
+    async memberSince(memberId) {
+      const { data, error } = await client.rpc('app_member_since', { p_member: memberId })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_since')) return null
+        throw toAppError(error)
+      }
+      return typeof data === 'string' ? data : null
+    },
+    async insightsTotals(days) {
+      const { data, error } = await client.rpc('app_insights_totals', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_insights_totals')) return null
+        throw toAppError(error)
+      }
+      return toInsightsTotals(data)
+    },
+    async activityNewPosts(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_activity_new_posts', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_activity_new_posts')) return null
+        throw toAppError(error)
+      }
+      return toNewPostsActivityPage(data)
+    },
+    async postsTakes(postIds, perPost = 3) {
+      const ids = [...new Set(postIds)].slice(0, 50)
+      if (ids.length === 0) return {}
+      const { data, error } = await client.rpc('app_posts_takes', { p_posts: ids, p_per_post: perPost })
+      if (error) {
+        if (isMissingFunction(error, 'app_posts_takes')) return null
+        throw toAppError(error)
+      }
+      const out: PostTakesBatch = {}
+      for (const row of (data ?? []) as (PostRow & { post_id: string })[]) {
+        ;(out[row.post_id] ??= []).push(toPost(row))
+      }
+      return out
     },
     async myPilotSplit() {
       const { data, error } = await client.rpc('app_my_pilot_split')

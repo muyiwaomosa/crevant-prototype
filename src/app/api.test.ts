@@ -1048,6 +1048,51 @@ describe('functions ahead of member Production degrade when missing', () => {
     await expect(api.topReactions!('all')).rejects.toMatchObject({ code: 'invalid_request' })
   })
 
+  it('v8 small reads (20270131300000): Member since, Insights totals, Activity new posts and batched takes; null when missing', async () => {
+    const take = { id: 't1', author_id: 'a1', author_username: 'ada', author_display_name: 'Ada', body: 'take', created_at: '2026-12-25T10:00:00Z', like_count: 2, comment_count: 0, liked_by_me: false, author_in_my_clique: true, is_mine: false, media: null }
+    const { api, calls } = fakeClient([
+      { data: '2026-10-01T00:00:00+00:00' },
+      { data: null },
+      { error: missing('app_member_since', 'p_member') },
+      { error: { code: 'P0001', message: 'no_pilot_access' } },
+      { data: { days: 7, totals: { likes: 2, comments: 1, saves: 1, reactions: 2, reposts: 1 }, previous: { likes: 1, comments: 1, saves: 0, reactions: 1, reposts: 1 }, daily_reactions: [{ day: '2026-12-19', count: 0 }, { day: '2026-12-25', count: '2' }, { count: 9 }], time_zone: 'America/Toronto' } },
+      { data: { days: null, totals: { likes: 3, comments: 2, saves: 1, reactions: 3, reposts: 2 }, previous: null, daily_reactions: [] } },
+      { data: null },
+      { error: missing('app_insights_totals', 'p_days') },
+      { data: { read_through: null, items: [{ key: 'k1', kind: 'post', at: '2026-12-25T10:00:00Z', actor: { id: 'a1', username: 'ada', display_name: 'Ada' }, post_id: 'p1', comment_id: null, excerpt: 'Hi', media: null, unread: true }, { key: 'k2', kind: 'like', at: 'x', actor: { id: 'a1', username: 'ada', display_name: 'Ada' }, post_id: 'p2' }] } },
+      { data: null },
+      { error: missing('app_activity_new_posts', 'p_before, p_limit') },
+      { data: [{ ...take, post_id: 'p1' }, { ...take, id: 't2', post_id: 'p1' }, { ...take, id: 't3', post_id: 'p2' }] },
+      { error: missing('app_posts_takes', 'p_per_post, p_posts') },
+    ])
+    expect(await api.memberSince!('m1')).toBe('2026-10-01T00:00:00+00:00')
+    expect(calls[0]).toEqual({ fn: 'app_member_since', args: { p_member: 'm1' } })
+    expect(await api.memberSince!('m2')).toBeNull()
+    expect(await api.memberSince!('m3')).toBeNull()
+    await expect(api.memberSince!('m4')).rejects.toBeInstanceOf(AppApiError)
+    expect(await api.insightsTotals!(7)).toEqual({
+      days: 7, totals: { likes: 2, comments: 1, saves: 1, reactions: 2, reposts: 1 }, previous: { likes: 1, comments: 1, saves: 0, reactions: 1, reposts: 1 },
+      dailyReactions: [{ day: '2026-12-19', count: 0 }, { day: '2026-12-25', count: 2 }],
+    })
+    expect(calls[4]).toEqual({ fn: 'app_insights_totals', args: { p_days: 7 } })
+    expect(await api.insightsTotals!(null)).toMatchObject({ days: null, previous: null, dailyReactions: [] })
+    expect(calls[5].args).toEqual({ p_days: null })
+    // design_v3 off: null, as when missing.
+    expect(await api.insightsTotals!(28)).toBeNull()
+    expect(await api.insightsTotals!(30)).toBeNull()
+    const page = await api.activityNewPosts!()
+    expect(calls[8]).toEqual({ fn: 'app_activity_new_posts', args: { p_before: null, p_limit: 30 } })
+    expect(page).toEqual({ readThrough: null, items: [{ key: 'k1', kind: 'post', at: '2026-12-25T10:00:00Z', actor: { id: 'a1', username: 'ada', displayName: 'Ada' }, postId: 'p1', commentId: null, excerpt: 'Hi', unread: true, media: null }] })
+    expect(await api.activityNewPosts!('2026-12-25T10:00:00Z', 10)).toBeNull()
+    expect(await api.activityNewPosts!()).toBeNull()
+    expect(await api.postsTakes!([])).toEqual({})
+    const batch = await api.postsTakes!(['p1', 'p2', 'p1'], 2)
+    expect(calls[11]).toEqual({ fn: 'app_posts_takes', args: { p_posts: ['p1', 'p2'], p_per_post: 2 } })
+    expect(Object.keys(batch!)).toEqual(['p1', 'p2'])
+    expect(batch!.p1.map((p) => p.id)).toEqual(['t1', 't2'])
+    expect(await api.postsTakes!(['p1'])).toBeNull()
+  })
+
   it('referral visibility (20270123000000): reads names and places, and is null when the function is missing', async () => {
     const { api, calls } = fakeClient([
       { data: { has_link: true, state: 'open', places_left_today: 3, per_link_daily: 25, shared_limit: true, joined: ['Ada', 'Ben', ''], joined_count: 2 } },
