@@ -83,8 +83,9 @@ function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA),
     postTakes: async (id: string) => (id === PHOTO.id ? [TAKE1, TAKE2] : []),
   }
   if (reads !== 'missing') {
-    known.reactionsFeed = feed('rail')
-    known.topReactions = feed('top')
+    // The reads' sample rows (the structural shapes v8/HomeReactions.tsx reads).
+    ;(known as Record<string, unknown>).reactionsFeed = feed('rail')
+    ;(known as Record<string, unknown>).topReactions = feed('top')
   }
   return new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : async () => null) }) as unknown as AppApi
 }
