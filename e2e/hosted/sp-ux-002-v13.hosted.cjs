@@ -897,7 +897,68 @@ async function established(browser, vp) {
       })
       notes.push(`Discover tiles: ${tiles ? `creators ${tiles.cards} (${tiles.layouts || 'none'}; tile ${tiles.sizes || '-'}), empty ${tiles.empty}, broken ${tiles.broken}, failed pictures shown ${tiles.failed}` : 'no blend'}`)
       if (tiles && (tiles.empty || tiles.broken || tiles.failed)) problems.push('Discover shows an empty or broken tile')
+      // v8 Discover (Dec 25): the subtitle says only what the reads use; the interest pills carry their colour; Trending
+      // this week is ranked 1, 2, 3 ... from Popular, each tile with its colour footer; the posts in the chosen interest
+      // are the colour grid. Nothing is followed or opened here.
+      const v8d = await page.evaluate(() => {
+        const q = (s) => document.querySelector(s)
+        const sub = q('[data-testid="discover-sub"]')?.textContent.trim() ?? null
+        const title = q('[data-testid="discover-band"] h1')
+        const pills = [...document.querySelectorAll('[data-testid="discover-pills"] button.sp3-pill')]
+        const tinted = pills.filter((b) => b.getAttribute('aria-pressed') !== 'true' && b.textContent.trim() !== 'For you').every((b) => !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(b).backgroundColor))
+        const trending = q('[data-testid="discover-trending"]')
+        const ranks = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"] [data-testid="v8-rank"]')].map((r) => r.textContent.trim()) : []
+        const tileLabels = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"]')].map((t) => t.getAttribute('aria-label') || '') : []
+        const footless = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"]')].filter((t) => !t.querySelector('.v8d-tile-foot')).length : 0
+        const small = [...document.querySelectorAll('[data-testid="discover-creators-see-all"], [data-testid="discover-trending"] a, [data-testid="discover-interest-follow"], [data-testid="discover-hero-follow"]')]
+          .filter((n) => n.getBoundingClientRect().height > 0 && n.getBoundingClientRect().height < 43.5).length
+        return { sub, upper: title ? getComputedStyle(title).textTransform : null, pills: pills.length, tinted, trending: !!trending, ranks, labelled: tileLabels.every((l, i) => l.startsWith(`Number ${i + 1}. `)), footless,
+          grid: !!q('[data-testid="discover-interest-posts"] [data-testid="mosaic-tile"]'), small }
+      })
+      const subs = ['From your interests and this week’s popular posts', 'Popular interests, creators and posts']
+      const ranked = v8d.ranks.every((r, i) => r === String(i + 1)) && v8d.labelled && v8d.ranks.length <= 4
+      notes.push(`v8 Discover: subtitle "${v8d.sub}", title ${v8d.upper}, ${v8d.pills} pills tinted ${v8d.tinted}, Trending ${v8d.trending ? `ranks ${v8d.ranks.join(',') || 'none'} (labelled ${v8d.labelled}, without a colour footer ${v8d.footless})` : 'not shown (Popular is empty)'}, interest posts as the grid ${v8d.grid}, under 44px ${v8d.small}`)
+      if (!subs.includes(v8d.sub) || v8d.upper !== 'uppercase' || !v8d.tinted || !ranked || v8d.footless || v8d.small)
+        problems.push('Discover is not the v8 design (the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls)')
+      await page.getByTestId('discover-trending').scrollIntoViewIfNeeded().catch(() => {})
+      await sleep(600)
+      await step(page, vp, 'V3', 'discover-trending')
       await ground('Discover')
+      // v8 search: the filter pills (All, Creators, Posts, Topics), one chosen; Back returns to Discover.
+      await page.getByTestId('discover-search-field').fill('foot')
+      await page.waitForURL(/\/app\/discover\?q=foot$/, { timeout: TIMEOUT }).catch(() => {})
+      const filter = page.getByRole('group', { name: 'Show results' })
+      const filtered = await filter.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+      const fp = filtered ? await filter.evaluate((el) => [...el.querySelectorAll('button')].map((b) => ({ t: b.textContent.trim(), on: b.getAttribute('aria-pressed') === 'true', h: b.getBoundingClientRect().height }))) : []
+      const chromeHidden = vp === 'mobile' ? await page.evaluate(() => { const h = document.querySelector('header[data-testid="member-header"]'); return !h || getComputedStyle(h).display === 'none' }) : true
+      notes.push(`v8 search: filters ${fp.map((b) => `${b.t}${b.on ? '*' : ''}`).join(', ') || 'none'}; app header hidden on a phone ${chromeHidden}`)
+      await step(page, vp, 'V3', 'discover-search')
+      if (fp.map((b) => b.t).join('|') !== 'All|Creators|Posts|Topics' || fp.filter((b) => b.on).length !== 1 || !fp[0]?.on || fp.some((b) => b.h < 43.5) || !chromeHidden)
+        problems.push('Discover search is not the v8 results (All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone)')
+      await page.getByTestId('discover-search-back').click().catch(() => {})
+      await page.waitForURL(/\/app\/discover$/, { timeout: TIMEOUT }).catch(() => {})
+      // v8 interest page: the chosen interest's hero (name, Follow, Share), Top and New, the colour grid; full screen on
+      // a phone with a clear Back bar. Follow is not pressed.
+      const chosen = await page.getByTestId('discover-hero-link').getAttribute('href').catch(() => null)
+      if (chosen && /^\/app\/topics\//.test(chosen)) {
+        await page.goto(appUrl(chosen))
+        const thero = page.getByTestId('v8-topic-hero')
+        const shown = await thero.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+        await page.getByTestId('v8-interest-grid').waitFor({ timeout: TIMEOUT }).catch(() => {})
+        const ip = shown ? await page.evaluate(() => {
+          const q = (s) => document.querySelector(s)
+          const tabs = [...document.querySelectorAll('[data-testid="v8-interest-tabs"] [role="tab"]')].map((t) => `${t.textContent.trim()}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`)
+          const h = document.querySelector('header[data-testid="member-header"]')
+          return { name: q('[data-testid="v8-topic-hero"] h1')?.textContent.trim() ?? null, follow: !!q('[data-testid="v8-topic-hero"] [data-testid="topic-interest"]'),
+            share: !!q('[data-testid="v8-topic-hero"] [data-testid="v8-topic-share"]'), back: !!q('[data-testid="v8-topic-bar"] [data-testid="nav-back"]'), tabs,
+            tiles: document.querySelectorAll('[data-testid="v8-interest-grid"] [data-testid="mosaic-tile"]').length, empty: !!q('[data-testid="topic-empty"]'),
+            headerHidden: !h || getComputedStyle(h).display === 'none', videos: document.querySelectorAll('main video').length }
+        }) : null
+        notes.push(`v8 interest page ${chosen}: ${ip ? `${ip.name}, Follow ${ip.follow}, Share ${ip.share}, Back ${ip.back}, tabs ${ip.tabs.join('/')}, ${ip.tiles} tiles${ip.empty ? ' (empty card)' : ''}, app header hidden ${ip.headerHidden}` : 'no v8 hero'}`)
+        await step(page, vp, 'V3', 'interest')
+        if (!ip || !ip.name || !ip.follow || !ip.share || !ip.back || ip.tabs.join('|') !== 'Top*|New' || (!ip.tiles && !ip.empty) || (vp === 'mobile' && !ip.headerHidden) || ip.videos)
+          problems.push('the interest page is not the v8 design (hero with the name, Follow and Share; Back; Top and New; the colour grid)')
+      } else notes.push('no chosen interest to open (For you)')
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-header').waitFor({ timeout: TIMEOUT })
       const helpToggle = page.getByTestId('v3-help-toggle')
@@ -1182,7 +1243,9 @@ async function established(browser, vp) {
       await step(page, vp, 'J1', 'sports')
       await page.getByRole('link', { name: 'Football (Soccer)', exact: true }).first().click()
       await page.waitForURL(/\/app\/topics\/int\.sports\/top\.football$/)
-      const posts = await visible(page.locator('article[data-testid="post"]').filter({ hasText: 'Kofi' }))
+      // v8 (design_v3): a topic's posts are the colour grid's tiles (each names its creator); otherwise the post cards.
+      const v8Topic = (await designV3(page)) && (await page.getByTestId('v8-interest-grid').waitFor({ timeout: TIMEOUT }).then(() => true, () => false))
+      const posts = await visible(page.locator(v8Topic ? '[data-testid="v8-interest-grid"] a[data-testid="mosaic-tile"]' : 'article[data-testid="post"]').filter({ hasText: 'Kofi' }))
       await step(page, vp, 'J1', 'football')
       await backButton(page).click()
       await page.waitForURL(/\/app\/topics\/int\.sports$/)
@@ -1200,7 +1263,7 @@ async function established(browser, vp) {
       }
       const topicsOn = signature ? (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true' : true
       const panel = signature ? `; Topics tab chosen after Back ${topicsOn}` : ''
-      notes.push(`Football (Soccer) lists Kofi's posts ${posts}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
+      notes.push(`Football (Soccer) lists Kofi's posts ${posts}${v8Topic ? ' (v8 grid)' : ''}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
       return posts && near(y1, y0) && near(x1, x0) && topicsOn
     })
 

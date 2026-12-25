@@ -340,6 +340,19 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const v8at = h.indexOf('let v8ok = true')
   assert.ok(v8at > 0 && h.lastIndexOf('await sw.click()', v8at) < h.lastIndexOf("const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })", v8at), 'the v8 Champions check runs before Show me is switched off')
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
+  // v8 Discover (design_v3, Dec 25), inside V3: the subtitle from the reads (two exact lines), the uppercase title, tinted
+  // pills, Trending ranked 1 to 4 with colour footers, 44px controls; search's filter pills (All chosen) full screen on a
+  // phone; the chosen interest's page (hero name, Follow, Share, Back, Top and New, the grid). J1 finds Kofi's posts in
+  // the v8 grid's tiles while design_v3 is on, the post cards otherwise.
+  assert.match(h, /const subs = \['From your interests and this week’s popular posts', 'Popular interests, creators and posts'\]/)
+  assert.match(h, /problems\.push\('Discover is not the v8 design \(the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls\)'\)/)
+  assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| !v8d\.tinted \|\| !ranked \|\| v8d\.footless \|\| v8d\.small\)/)
+  assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone\)'\)/)
+  assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Topics'/)
+  assert.match(h, /problems\.push\('the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\)'\)/)
+  assert.match(h, /ip\.tabs\.join\('\|'\) !== 'Top\*\|New'/)
+  for (const shot of ['discover-trending', 'discover-search', 'interest']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
+  assert.match(h, /const posts = await visible\(page\.locator\(v8Topic \? '\[data-testid="v8-interest-grid"\] a\[data-testid="mosaic-tile"\]' : 'article\[data-testid="post"\]'\)\.filter\(\{ hasText: 'Kofi' \}\)\)/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)
