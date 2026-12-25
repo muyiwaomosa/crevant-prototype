@@ -900,7 +900,8 @@ test('v8 acceptance fixes (Dec 25): the hosted checks read the v8 markup for the
   // The posted caption on the v8 post page: the heading's own text (CSS capitals), visible.
   assert.match(ux, /return \(await el\.isVisible\(\)\) \? flat\(\(await el\.textContent\(\)\) \|\| ''\) : ''/)
   assert.match(ux, /const caption = \(await captionEl\.count\(\)\) > 0 && \(await captionText\(captionEl\.first\(\)\)\)\.includes\(text\)/)
-  // FA-05 is the founder's: the media-before-caption checks on the post page are unchanged (J7, VIDEO).
+  // FA-05 applies to the post page under design_v3 (founder decision, Dec 25 2026, "Hybrid"): the media-before-caption
+  // checks on the post page are unchanged (J7, VIDEO) and must pass against the media-first v8 post page.
   assert.match(ux, /order = !!\(ph && cap && ph\.y \+ ph\.height <= cap\.y \+ 1\)/)
   assert.match(ux, /return !!\(v && c && b && v\.y \+ v\.height <= c\.y \+ 1 && c\.y \+ c\.height <= b\.y \+ 1\)/)
   assert.match(ux, /above2 = !!\(v2 && b2 && v2\.y \+ v2\.height <= b2\.y \+ 1\)/)
@@ -915,4 +916,27 @@ test('v8 acceptance fixes (Dec 25): the hosted checks read the v8 markup for the
   // sp005: the prototype leads every way to support; only the v8 head (portrait and @handle, no controls) comes before it.
   assert.match(sp005, /first: \(head \? kids\[1\] : kids\[0\]\) === el/)
   assert.match(sp005, /if \(!l\.first\) problems\.push\('the Staging prototype does not lead the design_v3 Support sheet'\)/)
+})
+
+test('FA-05 under design_v3 applies to the post page (founder decision, Dec 25 2026, "Hybrid"); the feed keeps the approved v8 look', () => {
+  const ux = read(UX13_HOSTED)
+  const bf = read(PKGBF_HOSTED)
+  // Written down where the checks are.
+  assert.match(ux, /Under\n\s*\/\/ design_v3, FA-05 applies to the post page \(founder decision, Dec 25 2026, "Hybrid"\): the media fully first, the\n\s*\/\/ caption below its bottom edge with no overlap/)
+  assert.match(ux, /\/\/ FA-05 under design_v3 applies to the post page \(founder decision, Dec 25 2026, "Hybrid"; checked by VIDEO, J7 and/)
+  // The post page: the media's bottom at or above the caption's top, the caption above the bar (VIDEO), the photo above
+  // the caption (J7), the run-time video above its caption (J7); unchanged, never loosened.
+  assert.match(ux, /return !!\(v && c && b && v\.y \+ v\.height <= c\.y \+ 1 && c\.y \+ c\.height <= b\.y \+ 1\)/)
+  assert.match(ux, /return shown && onPage && onProfile/)
+  assert.match(ux, /order = !!\(ph && cap && ph\.y \+ ph\.height <= cap\.y \+ 1\)/)
+  assert.match(ux, /above2 = !!\(v2 && b2 && v2\.y \+ v2\.height <= b2\.y \+ 1\)/)
+  // MW: the post page's video fills the page's width (its frame is the column's width) and fills its frame (cover).
+  assert.match(ux, /if \(Math\.abs\(m\.width - m\.col\) > 1\) problems\.push/)
+  assert.match(ux, /else if \(m\.kind === 'video' && m\.fit !== 'cover'\) problems\.push/)
+  // The feed: FA5 keeps the v8 rule (a v8 card's caption on its colour block; the counts pill below the picture).
+  assert.match(ux, /!!a\.querySelector\('\[data-testid="v8-block"\]'\)\?\.contains\(c\)/)
+  assert.match(ux, /if \(b && mr\.bottom > b\.getBoundingClientRect\(\)\.top \+ 1\) out\.bad\+\+/)
+  // bf C1: on a v8 Home card React is the white pill (add-take, or react-icon with reaction_identity), the take link.
+  assert.match(bf, /const react = v8Card \? post\.locator\('a\[data-testid="add-take"\], a\[data-testid="react-icon"\]'\)\.first\(\) : post\.getByTestId\('add-take'\)/)
+  assert.match(bf, /await page\.waitForURL\(\/\\\/app\\\/new\\\?take=\/\)/)
 })

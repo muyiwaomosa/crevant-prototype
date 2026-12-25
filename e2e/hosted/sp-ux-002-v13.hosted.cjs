@@ -1942,6 +1942,7 @@ async function established(browser, vp) {
       const views = post.getByTestId('post-views')
       const count = (await views.count()) ? /\d/.test(flat(await views.first().innerText())) : false
       let order = null
+      // FA-05 on the post page under design_v3 (founder decision, Dec 25 2026): the photo fully above the caption.
       if (photoAbove !== null) {
         const ph = await post.getByTestId('post-photo').boundingBox().catch(() => null)
         const cap = await post.getByTestId('post-caption').boundingBox().catch(() => null)
@@ -2026,7 +2027,9 @@ async function established(browser, vp) {
       const { post, id: postId } = await openedPost(page)
       const postUrl = page.url()
       const shown = await visible(post.getByTestId('post-video'), TIMEOUT)
-      // FA-05: the video above its caption, the caption above the bar (the post page, then your own profile).
+      // FA-05: the video above its caption, the caption above the bar (the post page, then your own profile). Under
+      // design_v3, FA-05 applies to the post page (founder decision, Dec 25 2026, "Hybrid"): the media fully first, the
+      // caption below its bottom edge with no overlap; the feed cards keep the approved v8 look (FA5 below).
       const above = async (card) => {
         const v = await card.getByTestId('post-video').boundingBox().catch(() => null)
         const c = await card.getByTestId('post-caption').boundingBox().catch(() => null)
@@ -2057,6 +2060,8 @@ async function established(browser, vp) {
       return shown && onPage && onProfile
     })
 
+    // FA-05 under design_v3 applies to the post page (founder decision, Dec 25 2026, "Hybrid"; checked by VIDEO, J7 and
+    // MW there): on these feed screens a v8 card keeps the approved look, its caption on its colour block (FA5's v8 rule).
     // FA-05: every full-sized photo or video post on screen shows its media above the caption, the caption above
     // the bar; a post without words has no caption. Home, a Discover topic page and a creator's profile.
     await journey('FA5', vp, page, async (notes) => {

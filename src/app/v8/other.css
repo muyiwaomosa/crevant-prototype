@@ -243,34 +243,56 @@
   overflow: hidden;
   isolation: isolate;
 }
-:root[data-design-v3] .v8o-hero [data-testid='post-photo'],
-:root[data-design-v3] .v8o-hero [data-testid='post-video'] {
+/*
+ * The post page puts its media fully first (FA-05 applies to the post page under design_v3: founder decision, Dec 25
+ * 2026, "Hybrid"): the author line and the caption start below the media's bottom edge (no words over the media),
+ * and a video fills the page's width at its own shape with its controls in the clear. The feed
+ * cards keep the approved v8 look (home.css).
+ */
+:root[data-design-v3] .v8o-hero [data-testid='post-photo'] {
   max-height: none !important;
   min-height: 420px;
   aspect-ratio: auto !important;
   height: min(62vh, 520px);
 }
+/* A video: the full width at its own aspect ratio (the player's frame keeps it), never a strip in an empty block or a
+   column with bands beside it; a tall (portrait) video is capped so the caption below stays within reach, and fills
+   the capped frame (cover, centred). Full screen still shows the whole original (video.tsx). */
+:root[data-design-v3] .v8o-hero [data-testid='post-video'] > [data-ratio] {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: min(70vh, 600px) !important;
+}
 :root[data-design-v3] .v8o-hero video {
   object-fit: cover;
 }
+:root[data-design-v3] .v8o-hero video:fullscreen {
+  object-fit: contain;
+}
+/* A photo eases into the colour field with a short soft edge only; a video has none, so its controls are never covered. */
 :root[data-design-v3] .v8o-hero-fade {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 1;
-  height: 60%;
+  height: 56px;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--v8-f) 60%, transparent) 45%, var(--v8-f));
+  background: linear-gradient(180deg, transparent, var(--v8-f));
+}
+:root[data-design-v3] .v8o-post[data-media='video'] .v8o-hero-fade {
+  display: none;
 }
 :root[data-design-v3] .v8o-post-body {
   /* No z-index: the sheets inside it (delete, edit) must stack over the page, not inside this block. */
   position: relative;
   padding: 0 20px;
 }
+/* Below the media, never over it. */
 :root[data-design-v3] .v8o-post[data-media='photo'] .v8o-post-body,
 :root[data-design-v3] .v8o-post[data-media='video'] .v8o-post-body {
-  margin-top: -150px;
+  margin-top: 0;
+  padding-top: 18px;
 }
 :root[data-design-v3] .v8o-who {
   display: flex;
