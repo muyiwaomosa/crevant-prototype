@@ -88,6 +88,14 @@
     "app_my_qualification": {
       "migration": "20270130000000_sp005_revised_engine.sql",
       "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_reactions_feed": {
+      "migration": "20270131200000_v8_reactions_data.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). reactionsFeed returns null when missing (PGRST202), so Home shows no Reactions rail; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
+    },
+    "app_top_reactions": {
+      "migration": "20270131200000_v8_reactions_data.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). topReactions returns null when missing (PGRST202), so Home shows no Top reactions rail and the page has nothing to open; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
     }
   }
 }

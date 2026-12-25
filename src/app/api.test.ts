@@ -1007,6 +1007,47 @@ describe('Followers / Following (UX-44, 20261231700000)', () => {
 // Production does not have yet (scripts/check-rpc-compat.mjs) degrades on the
 // exact "function not found" answer. Those without their own test elsewhere are here.
 describe('functions ahead of member Production degrade when missing', () => {
+  it('v8 reactions (20270131200000): the rail and Top reactions read rows, [] when nothing qualifies, null when missing', async () => {
+    const row = {
+      reaction_id: 'r1', created_at: '2026-12-25T10:00:00Z', body: 'So good', reaction_media: { kind: 'video', source: 'post', width: 720, height: 1280, has_poster: true, duration_seconds: 14 },
+      reactor_id: 'm1', reactor_username: 'ada', reactor_display_name: 'Ada',
+      original_post_id: 'p1', original_creator_id: 'c1', original_creator_username: 'cy', original_creator_display_name: 'Cy',
+      original_media: { kind: 'photo', width: 1080, height: 1350, description: null }, split_with_username: 'cy', like_count: '3', liked_by_me: true,
+    }
+    const { api, calls } = fakeClient([
+      { data: [row, { reaction_id: null }] },
+      { data: [] },
+      { error: missing('app_reactions_feed', 'p_before_at, p_before_id, p_limit') },
+      { error: missing('app_something_else') },
+      { data: [{ ...row, reaction_id: 'r2', rank: 2, window_like_count: 4 }, { ...row, rank: 1, window_like_count: 5, reaction_media: { kind: 'video', source: 'sequence', has_poster: false, duration_seconds: null } }] },
+      { data: [] },
+      { error: missing('app_top_reactions', 'p_limit, p_window') },
+      { error: { code: 'P0001', message: 'invalid_request' } },
+    ])
+    const items = await api.reactionsFeed!({ createdAt: '2026-12-25T11:00:00Z', id: 'r0' })
+    expect(items).toEqual([{
+      id: 'r1', createdAt: '2026-12-25T10:00:00Z', body: 'So good',
+      media: { kind: 'video', source: 'post', width: 720, height: 1280, hasPoster: true, durationSeconds: 14 },
+      reactor: { id: 'm1', username: 'ada', displayName: 'Ada' },
+      original: { id: 'p1', creator: { id: 'c1', username: 'cy', displayName: 'Cy' }, media: { kind: 'photo', width: 1080, height: 1350, description: null } },
+      splitWithUsername: 'cy', likeCount: 3, likedByMe: true,
+    }])
+    expect(calls[0]).toEqual({ fn: 'app_reactions_feed', args: { p_before_at: '2026-12-25T11:00:00Z', p_before_id: 'r0', p_limit: 20 } })
+    // Nothing qualifies: an empty list (the screen's empty state), not null.
+    expect(await api.reactionsFeed!()).toEqual([])
+    expect(calls[1].args).toEqual({ p_before_at: null, p_before_id: null, p_limit: 20 })
+    // member Production (no migration): null, so the rail is hidden.
+    expect(await api.reactionsFeed!()).toBeNull()
+    await expect(api.reactionsFeed!()).rejects.toBeInstanceOf(AppApiError)
+    const top = await api.topReactions!('week')
+    expect(calls[4]).toEqual({ fn: 'app_top_reactions', args: { p_window: 'week', p_limit: 20 } })
+    expect(top?.map((t) => [t.id, t.rank, t.windowLikeCount])).toEqual([['r1', 1, 5], ['r2', 2, 4]])
+    expect(top?.[0].media).toEqual({ kind: 'video', source: 'sequence', width: null, height: null, hasPoster: false, durationSeconds: null })
+    expect(await api.topReactions!('today')).toEqual([])
+    expect(await api.topReactions!('all')).toBeNull()
+    await expect(api.topReactions!('all')).rejects.toMatchObject({ code: 'invalid_request' })
+  })
+
   it('referral visibility (20270123000000): reads names and places, and is null when the function is missing', async () => {
     const { api, calls } = fakeClient([
       { data: { has_link: true, state: 'open', places_left_today: 3, per_link_daily: 25, shared_limit: true, joined: ['Ada', 'Ben', ''], joined_count: 2 } },
