@@ -1602,8 +1602,14 @@ test('the SP-PRODUCT-007 visual first member Production release: visual first, t
   // Newer than held migrations, so each is a reviewed independent migration, appended in order.
   assert.deepEqual(lines(`${BEFORE_SP007_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP007_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-SP007_RELEASE.length).map((l) => l.slice(0, 14)), SP007_RELEASE)
-  // The release leaves the allowlist as it was (the apply records PR removes the released entries).
-  assert.deepEqual(JSON.parse(read('config/rpc-ahead-of-production.json')), JSON.parse(read(`${BEFORE_SP007_RELEASE}/rpc-ahead-of-production.json`)))
+  // The release leaves the allowlist as it was (the apply records PR removes the released entries). Entries of
+  // migrations written after the fixture belong to those migrations, each held above until its own release.
+  const allow = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  const laterHeld = new Set(heldLater.map((l) => l.slice(0, 14)))
+  const laterEntries = Object.entries(allow.rpcs).filter(([, e]) => e.migration.slice(0, 14) > NEWEST_SP007_FIXTURE_MIGRATION)
+  for (const [k, e] of laterEntries) assert.ok(laterHeld.has(e.migration.slice(0, 14)), `${k}: ${e.migration} is held`)
+  allow.rpcs = Object.fromEntries(Object.entries(allow.rpcs).filter(([, e]) => e.migration.slice(0, 14) <= NEWEST_SP007_FIXTURE_MIGRATION))
+  assert.deepEqual(allow, JSON.parse(read(`${BEFORE_SP007_RELEASE}/rpc-ahead-of-production.json`)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value uses: without them the guard raises exactly those two pairs (the switch name
   // feedback_recognition in app_features, which both rebuild from its newest definition), nothing else.

@@ -142,8 +142,15 @@ test('entries written after the SP-PRODUCT-005A fixture are exactly the SP-PRODU
   // As the hold stood before the SP-PRODUCT-007 visual first release (scripts/fixtures/members-before-sp007-release); the
   // release leaves the entries in the allowlist until its apply is recorded.
   const held = readFileSync(join(ROOT, 'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
-  assert.deepEqual(Object.keys(AFTER_SP005A).sort(), ['app_my_videos_without_poster'])
-  for (const e of Object.values(AFTER_SP005A)) {
+  // Entries of migrations written after the premium redesign PR A (20270131100000) are their own, each held in the
+  // repository's list until its own release: the v8 reactions reads (20270131200000).
+  const afterV3 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([, e]) => e.migration.slice(0, 14) > '20270131100000'))
+  assert.deepEqual(Object.keys(afterV3).sort(), ['app_reactions_feed', 'app_top_reactions'])
+  const heldNow = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  for (const e of Object.values(afterV3)) assert.ok(heldNow.includes(e.migration.slice(0, 14)), `${e.migration} is held`)
+  const sp007 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([k]) => !(k in afterV3)))
+  assert.deepEqual(Object.keys(sp007).sort(), ['app_my_videos_without_poster'])
+  for (const e of Object.values(sp007)) {
     assert.ok(e.migration.slice(0, 14) > '20270130300000', `${e.migration} is newer than the fixture`)
     assert.ok(held.includes(e.migration.slice(0, 14)), `${e.migration} is held`)
   }
