@@ -257,8 +257,9 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
       expect(block.getAttribute('style') ?? '').toMatch(/--v8-f:\s*#/i)
       expect(within(c).getByTestId('v8-card-chip').getAttribute('href')).toMatch(/^\/app\/u\//)
       const counts = within(c).getByTestId('post-actions')
-      for (const id of ['like-action', 'comment-toggle', 'repost-action', 'save-action', 'share-action']) expect(within(counts).getByTestId(id), id).toBeTruthy()
-      expect(within(c).getByTestId('add-take').textContent).toContain('React')
+      // Save and Repost wait for the batched post read, React for the reactions read.
+      for (const id of ['like-action', 'comment-toggle', 'repost-action', 'save-action', 'share-action']) expect(await within(counts).findByTestId(id), id).toBeTruthy()
+      expect((await within(c).findByTestId('add-take')).textContent).toContain('React')
       expect(block.contains(within(c).getByTestId('post-caption'))).toBe(true)
     }
     // Light: the caption on the colour above the inset picture; Dark: the picture first, the caption below.

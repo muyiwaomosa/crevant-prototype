@@ -121,9 +121,9 @@ export function premiumOverrides(o: {
     ...discoverAndProfiles(o, { post, photo, original, lead, later, reactions, empty: q.get('empty') === '1' }),
   } as Partial<AppApi>
   // v8 Home (design_v3): the reactions rails and strips (v8home.ts).
-  const home = withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya })
+  const v8 = withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya })
   // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
-  return { ...home, ...premiumSplitOverrides(home) }
+  return { ...v8, ...premiumSplitOverrides(v8) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */
