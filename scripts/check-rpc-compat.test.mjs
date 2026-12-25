@@ -32,8 +32,10 @@ const laterHeld = (root) => [
     'scripts/fixtures/members-before-champions-release/members-held-migrations.txt',
     'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
-    // The v8.1 Champions migration (20270131700000) was released without ever being held: older copies keep it held.
-    .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)'])
+    // The v8.1 Champions and reactions migrations (20270131700000, 20270131800000) were released without ever being held:
+    // older copies keep them held.
+    .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)',
+      '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')
@@ -153,13 +155,14 @@ test('entries written after the SP-PRODUCT-005A fixture are exactly the SP-PRODU
   // reactions reads (20270131200000), small reads (20270131300000) and Champions photos (20270131400000). That release
   // takes the small reads out of the hold and leaves their entries until its apply is recorded; the other two stay held.
   // Read as the allowlist stood then (scripts/fixtures/members-before-champions-release): the v8.1 Champions release
-  // later points app_champions, app_champions_set_show and app_champions_opt_in at its own migration (20270131700000,
-  // never held; checked below).
+  // later points app_champions, app_champions_set_show and app_champions_opt_in at 20270131700000, and app_reactions_feed
+  // and app_top_reactions at 20270131800000 (both never held; checked below).
   const atChampions = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/members-before-champions-release/rpc-ahead-of-production.json'), 'utf8')).rpcs
   const afterSp005aThen = Object.fromEntries(Object.entries(atChampions).filter(([k]) => !(k in BEFORE_SP005A_ALLOWLIST)))
   assert.deepEqual(Object.keys(afterSp005aThen).sort(), Object.keys(AFTER_SP005A).sort())
   for (const [k, e] of Object.entries(realAllowlist)) {
     if (['app_champions', 'app_champions_set_show', 'app_champions_opt_in'].includes(k)) assert.equal(e.migration, '20270131700000_v81_champions_member.sql', k)
+    else if (['app_reactions_feed', 'app_top_reactions'].includes(k)) assert.equal(e.migration, '20270131800000_v81_reactions_member.sql', k)
     else assert.deepEqual(e, atChampions[k], k)
   }
   // Splitpost v8.1 (20270131600000, post skins and stories) has its own two entries, held until its own release, then

@@ -39,7 +39,9 @@ const BEFORE_V81_RELEASE = 'scripts/fixtures/members-before-v81-release'
 // Champions migrations (20270126500000, and parts of 20270129550000, 20270130100000 and 20270131400000), which cannot
 // be released as they are (out of order, or needing the held, economic 20270129300000); they stay held, superseded on
 // member Production for exactly the objects REVIEWED_SUPERSEDING_MIGRATIONS names (R5). community_champions stays off.
-const CHAMPIONS_RELEASE = ['20270131700000']
+// Released with it: 20270131800000, the v8 Reactions rail and Top reactions (20270131200000 word for word, superseding it
+// the same way; it needs ops.champions_excluded, which 20270131700000 provides).
+const CHAMPIONS_RELEASE = ['20270131700000', '20270131800000']
 const BEFORE_CHAMPIONS_RELEASE = 'scripts/fixtures/members-before-champions-release'
 // Never held, so every older copy (which predates it) keeps it held, as a held line of its own.
 const championsHeldInCopies = () => CHAMPIONS_RELEASE.map((v) => `${v} released later without ever being held (CHAMPIONS_RELEASE; older test copies only)`)
@@ -481,7 +483,10 @@ test('an independent migration redefines nothing and uses nothing that only a he
   const supersededBy = (v) => new Set(REVIEWED_SUPERSEDING_MIGRATIONS.filter(([sv]) => sv === v).flatMap(([, , objs]) => objs))
   for (const v of independent.filter((x) => !releaseUnit.has(x))) {
     const heldNames = new Set([...heldNamesBefore(v)].filter((n) => !supersededBy(v).has(n)))
-    const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n))
+    // What an earlier released superseding migration provides counts as released (20270131800000 reads
+    // ops.champions_excluded from 20270131700000).
+    const providedBefore = new Set(REVIEWED_SUPERSEDING_MIGRATIONS.filter(([sv]) => sv < v && independent.includes(sv)).flatMap(([, , objs]) => objs))
+    const heldOnly = [...heldNames].filter((n) => !unheldCreated.has(n) && !providedBefore.has(n))
     const sql = read(`supabase/migrations/${file(v)}`)
     const mine = definedObjects(sql)
     assert.ok(mine.length > 0, `${v}: no objects found`)
@@ -1912,10 +1917,12 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
   // null or not_available while absent); every other entry is as it was.
   const allow = JSON.parse(read('config/rpc-ahead-of-production.json'))
   const was = JSON.parse(read(`${BEFORE_CHAMPIONS_RELEASE}/rpc-ahead-of-production.json`))
-  const moved = ['app_champions', 'app_champions_opt_in', 'app_champions_set_show']
+  const moved = { app_champions: '20270131700000_v81_champions_member.sql', app_champions_opt_in: '20270131700000_v81_champions_member.sql',
+    app_champions_set_show: '20270131700000_v81_champions_member.sql', app_reactions_feed: '20270131800000_v81_reactions_member.sql',
+    app_top_reactions: '20270131800000_v81_reactions_member.sql' }
   assert.deepEqual(Object.keys(allow.rpcs).sort(), Object.keys(was.rpcs).sort())
   for (const k of Object.keys(allow.rpcs)) {
-    if (moved.includes(k)) assert.equal(allow.rpcs[k].migration, '20270131700000_v81_champions_member.sql', k)
+    if (k in moved) assert.equal(allow.rpcs[k].migration, moved[k], k)
     else assert.deepEqual(allow.rpcs[k], was.rpcs[k], k)
   }
   assert.deepEqual({ ...allow, rpcs: {} }, { ...was, rpcs: {} })
@@ -1928,14 +1935,16 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
   assert.deepEqual(heldGuardProblems('.', { reviewedValues: REVIEWED_VALUE_USES.filter(([, uv]) => !CHAMPIONS_RELEASE.includes(uv)) }),
     ["R2 20270131700000 uses the value 'feedback_recognition', which only the held 20270126400000 adds (a feature switch or a widened check constraint value)"])
   const entries = REVIEWED_SUPERSEDING_MIGRATIONS.filter(([sv]) => CHAMPIONS_RELEASE.includes(sv))
-  assert.deepEqual(entries.map(([, hv]) => hv), ['20270126500000', '20270129400000', '20270129550000', '20270130000000', '20270130100000', '20270131400000'])
+  assert.deepEqual(entries.map(([sv, hv]) => `${sv} ${hv}`), ['20270126500000', '20270129400000', '20270129550000', '20270130000000', '20270130100000', '20270131400000'].map((h) => `20270131700000 ${h}`).concat(['20270131800000 20270131200000']))
   const raw = heldGuardProblems('.', { reviewedSuperseding: [] })
   const pairs = raw.map((p) => {
-    const m = p.match(/^R1 20270131700000 redefines (\S+), which the older held (\d{14}) /) ?? p.match(/^R2 20270131700000 uses (\S+) with no existence guard, which only the held (\d{14}) /)
-    assert.ok(m, `only R1 and R2 findings of 20270131700000: ${p}`)
-    return `${m[2]} ${m[1]}`
+    const m = p.match(/^R1 (2027013[17]800000|20270131700000) redefines (\S+), which the older held (\d{14}) /) ?? p.match(/^R2 (20270131[78]00000) uses (\S+) with no existence guard, which only the held (\d{14}) /)
+    assert.ok(m, `only R1 and R2 findings of this release: ${p}`)
+    return `${m[1]} ${m[3]} ${m[2]}`
   })
-  assert.deepEqual([...new Set(pairs)].sort(), entries.flatMap(([, hv, objs]) => objs.map((n) => `${hv} ${n}`)).sort())
+  // Without the entries, 20270131800000 also reads ops.champions_excluded as held-only (20270126500000): what
+  // 20270131700000 provides under its own entry counts as released once those entries hold.
+  assert.deepEqual([...new Set(pairs)].sort(), [...entries.flatMap(([sv, hv, objs]) => objs.map((n) => `${sv} ${hv} ${n}`)), '20270131800000 20270126500000 ops.champions_excluded'].sort())
   // Every held migration it supersedes stays held (R5), so none of them can be released after it as it is.
   const unheld = execFileSync('bash', ['scripts/db/members-subset.sh', 'unheld'], { encoding: 'utf8' }).trim().split('\n')
   for (const v of CHAMPIONS_RELEASE) assert.ok(unheld.includes(v), `${v} is released`)
@@ -1953,12 +1962,12 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
     const heldNow = read(join(dir, 'supabase/members-held-migrations.txt'))
     const indepNow = read(join(dir, 'supabase/members-independent-migrations.txt'))
     // Releasing a superseded migration after it is refused (R5), whatever else would hold.
-    for (const [, hv] of entries) {
+    for (const hv of [...new Set(entries.map(([, h]) => h))]) {
       writeFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldNow.split('\n').filter((l) => l.slice(0, 14) !== hv).join('\n'))
       writeFileSync(join(dir, 'supabase/members-independent-migrations.txt'), `${indepNow}${hv} probe\n`)
       let problems
       try { problems = heldGuardProblems(dir) } catch (e) { problems = [`refused by members-subset.sh: ${e.message}`] }
-      assert.ok(problems.some((p) => p.startsWith(`R5 20270131700000 supersedes ${hv} `)) || problems.some((p) => p.startsWith('refused by members-subset.sh')), `releasing ${hv} after 20270131700000 is refused: ${problems.join('; ')}`)
+      assert.ok(problems.some((p) => /^R5 20270131[78]00000 supersedes (\d{14}) /.exec(p)?.[1] === hv) || problems.some((p) => p.startsWith('refused by members-subset.sh')), `releasing ${hv} after this release is refused: ${problems.join('; ')}`)
     }
     writeFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldNow)
     writeFileSync(join(dir, 'supabase/members-independent-migrations.txt'), indepNow)
@@ -1969,7 +1978,7 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
     // Before it (the fixture's lists, this migration not yet written): the board migrations cannot be released, the
     // economic ones they need included.
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_CHAMPIONS_RELEASE, f), join(dir, 'supabase', f))
-    rmSync(join(dir, 'supabase/migrations/20270131700000_v81_champions_member.sql'))
+    for (const v of CHAMPIONS_RELEASE) rmSync(join(dir, 'supabase/migrations', readdirSync(join(dir, 'supabase/migrations')).find((f) => f.startsWith(`${v}_`))))
     for (const v of heldLater.map((l) => l.slice(0, 14)).filter((v) => !existsSync(join(dir, 'supabase/migrations')) || readdirSync(join(dir, 'supabase/migrations')).some((f) => f.startsWith(v)))) {
       appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), `${heldLater.find((l) => l.startsWith(v))}\n`)
     }
@@ -2005,6 +2014,14 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
     const newest = older.flatMap((f) => defs(read(`supabase/migrations/${f}`)).filter((h) => h.key === d.key)).at(-1)
     assert.equal(text, newest?.text, `${d.key} replaces the newest definition with identical text`)
   }
+  // 20270131800000 is 20270131200000 word for word: the same five functions (create became create or replace), the same
+  // comments and grants, nothing else.
+  const rxSql = read(`supabase/migrations/${file('20270131800000')}`)
+  const rxBody = (sql) => stripComments(sql).replace(/^create or replace function /gm, 'create function ').trim()
+  assert.equal(rxBody(rxSql), stripComments(read(`supabase/migrations/${file('20270131200000')}`)).trim())
+  assert.deepEqual(defs(rxSql).map((d) => d.key).sort(), defs(read(`supabase/migrations/${file('20270131200000')}`)).map((d) => d.key).sort())
+  assert.equal(defs(rxSql).length, 5)
+  for (const d of defs(rxSql)) assert.ok(d.replace, `${d.key}: create or replace, so Staging keeps it`)
   // The daily refresh (founder decision Dec 25, 2026): pg_cron at 05:53 UTC as on Staging, only where pg_cron is installed
   // and no job of that name exists (Staging keeps its own); the refresh returns at once while community_champions is off.
   const raw31700 = read(`supabase/migrations/${file('20270131700000')}`)

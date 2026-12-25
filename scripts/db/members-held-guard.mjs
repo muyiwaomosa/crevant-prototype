@@ -35,7 +35,8 @@
 //   R5  a reviewed superseding migration (REVIEWED_SUPERSEDING_MIGRATIONS) is the one exception to R1 and R2 for
 //       the objects its entry names: while it is released, every held migration it supersedes must stay held
 //       (released after it on member Production, the held one would fail on an object that exists or replace a
-//       definition), and every object an entry names must be one R1 or R2 would otherwise report.
+//       definition), and every object an entry names must be one R1 or R2 would otherwise report. An object a released
+//       superseding migration defines under its entries counts as released for later independent migrations (R2).
 //
 // A held migration released before another held one it depends on is a pushed
 // migration newer than a held one, so members-subset.sh requires it to be listed
@@ -176,6 +177,8 @@ export const REVIEWED_SUPERSEDING_MIGRATIONS = [
     'ops.set_champions_board_fields', 'public.app_champions_opt_in', 'public.app_champions_set_show', 'sim.champions_board', 'sim.champions_opt_in_wording', 'sim.champions_row_extras',
     'social.champion_preferences.opt_in_wording'],
   'v8.1 Champions: photos, interests and the recorded opt-in wording (founder decisions Dec 25, 2026) for the Weekly, Monthly and All-time board, copied exactly; the rest of 20270131400000 rebuilds the period and category boards of held migrations'],
+  ['20270131800000', '20270131200000', ['public.app_reactions_feed', 'public.app_top_reactions', 'social.reaction_media_json', 'social.reaction_rank_counted', 'social.reaction_visible_to'],
+  'v8.1 reactions for member Production (v8.1 Home, released with the Champions release): 20270131200000 word for word (create became create or replace); 20270131200000 cannot be released as it is: its language sql social.reaction_rank_counted needs ops.champions_excluded when created (only the held 20270126500000 creates it; on member Production 20270131700000 does), and once 20270131700000 is applied it would be older than an applied migration'],
 ]
 
 // The code without the body of one function (every "create [or replace] function <fn>(" and the dollar-quoted body after it).
@@ -263,6 +266,13 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES,
   const superseding = reviewedSuperseding.filter(([sv]) => independent.includes(sv))
   const covered = (v, h, n) => superseding.some(([sv, hv, objs]) => sv === v && hv === h && objs.includes(n))
   const usedCover = new Set()
+  // What a released superseding migration provides on member Production: each object its entries name that it defines
+  // itself. A later independent migration may use those (R2) as it may use any released object.
+  const provided = new Map()
+  for (const [sv, , objs] of superseding) {
+    const sf = fp.get(sv)
+    for (const n of objs) if (sf && (sf.creates.has(n) || sf.replaces.has(n)) && !(provided.get(n) < sv)) provided.set(n, sv)
+  }
   for (const v of independent) {
     const sql = sqlOf.get(v)
     const code = usesCode(sql)
@@ -281,6 +291,7 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES,
       // R2: using what only a held migration (any age) creates.
       for (const n of hf.creates) {
         if (!n.includes('.') || baseNames.has(n) || mine.creates.has(n)) continue
+        if (provided.has(n) && provided.get(n) < v) continue
         const u = unguardedUse(code, n)
         if (!u) continue
         // A superseding migration's use of an object it defines itself (create or replace), reviewed (R5).
