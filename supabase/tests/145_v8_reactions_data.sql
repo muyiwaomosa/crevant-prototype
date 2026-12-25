@@ -86,6 +86,46 @@ begin
   raise notice 'v8 reactions: before the cap of 20: today %, week %, all time %; reactions stored %', n_today, n_week, n_all, (select count(*) from social.reactions);
 end $$;
 
+-- Diagnosis of Top reactions (counts only: no names, ids or content; reads only). For each window (likes in the last
+-- 24 hours, 7 days, all time): reactions with any like, and with a like not their reactor's own; likes on reactions,
+-- the reactor's own, and those dropped because the liker, the reactor, or both are excluded (ops.champions_excluded,
+-- through social.reaction_rank_counted); and how many distinct reactors and likers are excluded.
+do $$
+declare
+  w record;
+  m text := '';
+begin
+  for w in
+    with lk as materialized (
+           select l.user_id as liker, s.author_id as reactor, x.post_id, l.created_at,
+                  not social.reaction_rank_counted(l.user_id) as liker_x, not social.reaction_rank_counted(s.author_id) as reactor_x
+           from social.likes l join social.reactions x on x.post_id = l.post_id join social.posts s on s.id = x.post_id),
+         win(name, since) as (values ('today', now() - interval '24 hours'), ('week', now() - interval '7 days'), ('all', null::timestamptz))
+    select win.name,
+           count(distinct lk.post_id) as with_any,
+           count(distinct lk.post_id) filter (where lk.liker <> lk.reactor) as with_other,
+           count(lk.post_id) as likes,
+           count(lk.post_id) filter (where lk.liker = lk.reactor) as own,
+           count(lk.post_id) filter (where lk.liker <> lk.reactor and lk.liker_x and not lk.reactor_x) as liker_only,
+           count(lk.post_id) filter (where lk.liker <> lk.reactor and lk.reactor_x and not lk.liker_x) as reactor_only,
+           count(lk.post_id) filter (where lk.liker <> lk.reactor and lk.liker_x and lk.reactor_x) as both_x,
+           count(lk.post_id) filter (where lk.liker <> lk.reactor and not lk.liker_x and not lk.reactor_x) as counted
+    from win left join lk on win.since is null or lk.created_at >= win.since
+    group by win.name order by min(case win.name when 'today' then 1 when 'week' then 2 else 3 end)
+  loop
+    m := m || format('; %s: reactions with any like %s (with a like not the reactor''s own %s), likes %s = reactor''s own %s + dropped liker excluded only %s + reactor excluded only %s + both excluded %s + counted %s',
+                     w.name, w.with_any, w.with_other, w.likes, w.own, w.liker_only, w.reactor_only, w.both_x, w.counted);
+  end loop;
+  raise notice 'v8 reactions diagnosis: reactions stored %, with no like at all % %', (select count(*) from social.reactions),
+    (select count(*) from social.reactions x where not exists (select 1 from social.likes l where l.post_id = x.post_id)), m;
+  raise notice 'v8 reactions diagnosis: distinct reactors % (excluded %), distinct likers of reactions % (excluded %), excluded members in all %',
+    (select count(distinct s.author_id) from social.reactions x join social.posts s on s.id = x.post_id),
+    (select count(*) from (select distinct s.author_id from social.reactions x join social.posts s on s.id = x.post_id) r where not social.reaction_rank_counted(r.author_id)),
+    (select count(distinct l.user_id) from social.likes l join social.reactions x on x.post_id = l.post_id),
+    (select count(*) from (select distinct l.user_id from social.likes l join social.reactions x on x.post_id = l.post_id) k where not social.reaction_rank_counted(k.user_id)),
+    (select count(*) from public.profiles p where not social.reaction_rank_counted(p.id));
+end $$;
+
 \else
 \echo 'SKIP: 145_v8_reactions_data.sql (20270131200000 not applied)'
 \endif
