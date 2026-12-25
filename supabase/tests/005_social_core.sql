@@ -318,6 +318,9 @@ declare
   -- SP-PRODUCT-007 video poster backfill (20270130600000, held from member Production): the member's own video posts without a
   -- poster (owner only, read only; checked in 140 and 99991).
   sp007_poster_backfill text[] := array['app_my_videos_without_poster'];
+  -- Premium redesign v8 (20270131200000, held from member Production): Home's Reactions rail and Top reactions (members
+  -- only, read only; checked in 145 and 99995).
+  v8_reactions text[] := array['app_reactions_feed', 'app_top_reactions'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
@@ -544,6 +547,9 @@ begin
   if to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp007_poster_backfill) x);
   end if;
+  if to_regprocedure('public.app_top_reactions(text, integer)') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_reactions) x);
+  end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
   end if;
@@ -723,13 +729,18 @@ begin
              or not exists (select 1 from pg_attribute a where a.attrelid = to_regclass('social.posts') and a.attname = 'listable' and not a.attisdropped))) then
     raise exception 'FAIL: the 20270130900000 social helper and triggers must exist exactly when that migration is applied';
   end if;
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- Premium redesign v8 (20270131200000) adds the reactions eligibility, ranking and media helpers (caller's privileges).
+  if exists (select 1 from unnest(array['social.reaction_visible_to(uuid, uuid)', 'social.reaction_rank_counted(uuid)', 'social.reaction_media_json(uuid)']) fn(name)
+             where (to_regprocedure(fn.name) is null) <> (to_regprocedure('public.app_top_reactions(text, integer)') is null)) then
+    raise exception 'FAIL: the 20270131200000 social helpers must exist exactly when that migration is applied';
+  end if;
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
              'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit'), 'activity_item_key'),
              'reaction_original_state'), 'reaction_permanence_offered'), 'reaction_retention_sweep'), 'retained_original_visible'),
              'reaction_permanence_on_create'), 'reactions_creator_removed'), 'reaction_permanence_post_changed'), 'reaction_permanence_removed'),
-             'conversation_unread_comments'), 'post_listable'), 'post_listable_rule'), 'posts_listable_set'), 'reactions_listable_set'), 'official_listable_set')
+             'conversation_unread_comments'), 'post_listable'), 'post_listable_rule'), 'posts_listable_set'), 'reactions_listable_set'), 'official_listable_set'), 'reaction_visible_to'), 'reaction_rank_counted'), 'reaction_media_json')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']
@@ -907,8 +918,16 @@ begin
                -- passed in names a file (it reads no table), used by the drain and the moderators' storage panel (check 118).
                -- And (20270129700000, SP-PRODUCT-005A) the founder's invitation waves, only through ops.waitlist_waves_report and
                -- ops.waitlist_wave_act, which only app_founder_waitlist_waves and app_founder_waitlist_wave may call (check 133).
+               -- And (20270131200000, premium redesign v8, each pinned to one helper): Top reactions' ranking exclusion is
+               -- exactly the Champions exclusion, ops.champions_excluded, read only by social.reaction_rank_counted; and
+               -- the reactions eligibility reads creator topic labels only through Home suggestions' own reader,
+               -- ops.home_topic_labels (gated by ux13_home_suggestions), read only by social.reaction_visible_to (check 145).
                and regexp_replace(case when n.nspname = 'public' and p.proname = 'app_champions'
                                        then regexp_replace(p.prosrc, '\m(ops\.champions_excluded|sim\.champions_(totals|settings|week_of|month_of))\M', '', 'g')
+                                       when n.nspname = 'social' and p.proname = 'reaction_rank_counted'
+                                       then regexp_replace(p.prosrc, '\mops\.champions_excluded\M', '', 'g')
+                                       when n.nspname = 'social' and p.proname = 'reaction_visible_to'
+                                       then regexp_replace(p.prosrc, '\mops\.home_topic_labels\M', '', 'g')
                                        else p.prosrc end,
                                   'ops\.(is_managed|sample_overview_figures|synthetic_isolation_figures|sample_activation_figures|reporting_classes_report|sample_creators_report|activation_measures_report|creator_insights(_thresholded)?|registration_funnel_record|registration_funnel_report|managed_accounts|follow_source_minimum|pilot_starts_at|acquisition_cohort_at|program_period|age_attestations|adult_attested|registration_settings|registration_links|registrations|registration_check|set_registration_settings|create_invitation_link|new_link_code|member_launch_settings|member_access(_active)?|content_reports|moderation_actions|moderator_active|purge_expired_report_data|clean_note|storage_cleanup_plans|storage_cleanup_candidates|storage_orphans|history_append_only|feedback|feedback_notes|feedback_actions|media_settings|media_deletions|media_drain_runs|media_admin_events|photos_open|photo_storage_used|queue_media_deletion|public_preview_settings|enforcements|enforcement_lifts|member_standing|member_notices|notify_member|appeals|moderators|other_moderator_available|connections|week_start|feature_switches|feature_switch_events|feature_on|member_requests|member_request_events|video_device_tests|video_device_passed|video_ready|videos_open|video_tester|video_storage_used|video_member_bytes|video_delivery_daily|forget_member_invitations|waitlist_founder_overview|waitlist_decide|waitlist_forget_applicant|waitlist_accepted_members|official_actions|required_policies|policy_requirements|policy_acceptances|policies_outstanding|home_record|home_measurement_report|topic_page_record|home_suggest|home_coverage_check|home_recommendations_report|home_mix_record|name_looks_like_password|support_interest_record|membership_interest_report|repost_mute_record|shadow_integrity_report|snapshot_holds_path|waitlist_waves_report|waitlist_wave_act)\M', '', 'g')
                   -- Relationships (20261201000000): the member's own non-binding Support Intent.
