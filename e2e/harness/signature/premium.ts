@@ -6,6 +6,7 @@
 import type { AppApi, Features, Post, PostReactionInfo, ReactionOriginal } from '../../../src/app/api'
 import { sp005uiOverrides } from './sp005ui'
 import { v8OtherOverrides } from './v8other'
+import { premiumSplitOverrides } from './premiumSplit'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -87,7 +88,7 @@ export function premiumOverrides(o: {
   const reactionIds = new Set(reactions.map((p) => p.id))
   const info = (reaction: PostReactionInfo['reaction']): PostReactionInfo => ({ takes: 0, takeAllowed: false, reaction })
   const all = async () => [...(await home()), original]
-  return {
+  const api = {
     ...base,
     // The switches on Staging next to design_v3 (Dec 24), so the screens look as they do there; &stg=0 leaves them out.
     features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true, followLists: true, followListsPublic: true, ...(staging ? STAGING_SWITCHES : {}), ...(q.get('af') === '1' ? { activityFeed: true } : {}) }),
@@ -121,6 +122,8 @@ export function premiumOverrides(o: {
     // v8 "Other" screens (v8other.ts): Top reactions and the reactions on a post.
     ...v8OtherOverrides({ original, reactions, lead, later, people: [o.priya, o.lena, o.theo, o.noor], base }),
   } as Partial<AppApi>
+  // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
+  return { ...api, ...premiumSplitOverrides(api) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */

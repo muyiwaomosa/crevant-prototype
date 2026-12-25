@@ -176,7 +176,13 @@ export function SplitJourneyPage({
         <HeroSkeleton />
       ) : v3 ? (
         <div className="grid gap-3" data-testid="split-journey" data-live-points={livePoints ? 'on' : 'off'} data-revised={inForce ? 'in-force' : 'off'} data-design="v3">
-          <SplitRingV3 balance={balance} goal={goal} entries={v3Entries} paused={paused} />
+          <SplitRingV3
+            balance={balance}
+            goal={goal}
+            entries={v3Entries}
+            paused={paused}
+            status={milestoneStatus(goal)}
+          />
           <HowYouEarnV3
             cards={cards}
             paused={paused}
