@@ -936,7 +936,11 @@ test('FA-05 under design_v3 applies to the post page (founder decision, Dec 25 2
   // The feed: FA5 keeps the v8 rule (a v8 card's caption on its colour block; the counts pill below the picture).
   assert.match(ux, /!!a\.querySelector\('\[data-testid="v8-block"\]'\)\?\.contains\(c\)/)
   assert.match(ux, /if \(b && mr\.bottom > b\.getBoundingClientRect\(\)\.top \+ 1\) out\.bad\+\+/)
-  // bf C1: on a v8 Home card React is the white pill (add-take, or react-icon with reaction_identity), the take link.
-  assert.match(bf, /const react = v8Card \? post\.locator\('a\[data-testid="add-take"\], a\[data-testid="react-icon"\]'\)\.first\(\) : post\.getByTestId\('add-take'\)/)
-  assert.match(bf, /await page\.waitForURL\(\/\\\/app\\\/new\\\?take=\/\)/)
+  // bf C1 is unchanged: it taps React on Grace's Home card, and the v8 Home card's white React pill keeps add-take
+  // (reaction_identity off) and the link to the take composer (take_v2 off), as before v8 (HomeCard.tsx V8HomeReact).
+  assert.match(bf, /const offered = await visible\(post\.getByTestId\('add-take'\)\)/)
+  assert.match(bf, /await post\.getByTestId\('add-take'\)\.click\(\)\n\s*await page\.waitForURL\(\/\\\/app\\\/new\\\?take=\/\)/)
+  const card = read('src/app/v8/HomeCard.tsx')
+  assert.match(card, /const testId = identityOn \? 'react-icon' : 'add-take'/)
+  assert.match(card, /if \(f\?\.takeV2 !== true\)\n\s*return \(\n\s*<Link to=\{takePath\(post\.id\)\}/)
 })

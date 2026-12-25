@@ -254,13 +254,9 @@ async function member(browser, vp) {
       await openHome(page)
       const post = page.locator(`[data-testid="home-feed"] article[data-testid="post"][aria-label="Post by ${CREATOR.name}"]`).first()
       await post.scrollIntoViewIfNeeded()
-      // v8 Home (design_v3, Dec 25): React is the card's white React pill, which keeps add-take, or react-icon while
-      // reaction_identity is on; with take_v2 off it is the same link to the take composer. Before v8: Add your take.
-      const v8Card = (await post.getAttribute('data-variant').catch(() => null)) === 'v8'
-      const react = v8Card ? post.locator('a[data-testid="add-take"], a[data-testid="react-icon"]').first() : post.getByTestId('add-take')
-      const offered = await visible(react)
+      const offered = await visible(post.getByTestId('add-take'))
       await step(page, vp, 'take-menu')
-      await react.click()
+      await post.getByTestId('add-take').click()
       await page.waitForURL(/\/app\/new\?take=/)
       const original = page.getByTestId('take-original')
       const shown = await visible(original)
