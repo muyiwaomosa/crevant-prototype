@@ -123,7 +123,7 @@ export function premiumOverrides(o: {
     ...v8OtherOverrides({ original, reactions, lead, later, people: [o.priya, o.lena, o.theo, o.noor], base }),
   } as Partial<AppApi>
   // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
-  return { ...api, ...premiumSplitOverrides(api) }
+  return { ...api, ...premiumSplitOverrides(api, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */
