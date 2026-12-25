@@ -569,7 +569,11 @@ async function phaseB(browser, vp) {
       await box.fill(`Acceptance draft ${RUN}`)
       // SP-PRODUCT-007 (visual first): text alone waits for a photo or video; the only thing holding Publish is that
       // hint, never a question.
-      const publish = (await page.getByRole('button', { name: 'Publish', exact: true }).isEnabled())
+      // v8 (design_v3, bucket profile-create): the same submit says Post at the top right (composer-publish).
+      const publishButton = (await page.locator('[data-testid="post-composer"][data-design="v8"]').count())
+        ? page.getByTestId('composer-publish').first()
+        : page.getByRole('button', { name: 'Publish', exact: true })
+      const publish = (await publishButton.isEnabled())
         || (await page.getByTestId('composer-needs-media').count()) === 1
       await box.fill('')
       // The question this member should be asked, and put off with Not now.
@@ -625,7 +629,9 @@ async function phaseB(browser, vp) {
         const input = cpage.getByTestId('media-input').first()
         if (!(await input.count()) || !/image\//.test((await input.getAttribute('accept')) ?? '')) return ['skip', 'visual first: the creator is offered no photo on this environment, so no new post can be published']
         await attachPhoto(cpage, 'clique-post.jpg')
-        await cpage.getByRole('button', { name: 'Publish', exact: true }).click()
+        // v8: the review layer's Post (composer-publish); before it, Publish.
+        const v8Post = (await cpage.locator('[data-testid="review-layer"][data-design="v8"]').count()) > 0
+        await (v8Post ? cpage.getByTestId('review-layer').getByTestId('composer-publish') : cpage.getByRole('button', { name: 'Publish', exact: true })).click()
         await cpage.waitForURL(`${APP}/app`)
         await cpage.getByRole('button', { name: 'View post' }).click()
         await cpage.waitForURL(/\/app\/post\//)
