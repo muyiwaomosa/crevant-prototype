@@ -157,6 +157,7 @@ describe('v8 Home wording helpers', () => {
     expect(capsuleLabel([{ unseenCount: 3 }])).toBe('Your Clique, 3 new posts. Show Clique')
     expect(capsuleLabel([{ unseenCount: 10 }])).toBe('Your Clique, more than 9 new posts. Show Clique')
     expect(capsuleLabel([{ unseenCount: 0 }])).toBe('Your Clique, all caught up. Show Clique')
+    expect(capsuleLabel([{ unseenCount: 3 }], true)).toBe('Your Clique, 3 new posts. Hide Clique')
   })
   it('counts, clocks and the strip line', () => {
     expect([compactCount(41), compactCount(2140), compactCount(27_400), compactCount(1_200_000)]).toEqual(['41', '2.1k', '27k', '1.2M'])
@@ -207,7 +208,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(r.violations.map((v) => v.id)).toEqual([])
   })
 
-  it('Your Clique folds into the capsule once scrolled under the header (the header lifts) and unfolds from it', async () => {
+  it('Your Clique folds into the capsule once scrolled under the header (the header lifts); the capsule drops the tiles open in place', async () => {
     renderApp(makeApi())
     await loaded()
     const card = await screen.findByTestId('clique-card')
@@ -225,12 +226,82 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(capsule.tabIndex).toBe(0)
     expect(capsule.getAttribute('aria-label')).toBe('Your Clique, 2 new posts. Show Clique')
     expect(screen.getByTestId('member-header').dataset.compact).toBe('true')
+    // v8.1: closed, the panel is hidden and named by the capsule.
+    const panel = within(fold).getByTestId('clique-panel')
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    expect(capsule.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.hidden).toBe(true)
+    // Tapping the capsule drops the portrait tiles open IN PLACE under it: no jump to the top, the chevron turns up.
     fireEvent.click(capsule)
-    expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    expect(capsule.getAttribute('aria-expanded')).toBe('true')
+    expect(capsule.getAttribute('aria-label')).toBe('Your Clique, 2 new posts. Hide Clique')
+    expect(fold.dataset.open).toBe('true')
+    expect(panel.hidden).toBe(false)
+    expect(within(panel).getAllByTestId('clique-panel-portrait').map((t) => t.getAttribute('href'))).toEqual(expect.arrayContaining(['/app/catch-up/priya', '/app/catch-up/lena', '/app/catch-up/marcus']))
+    expect(within(panel).getByTestId('clique-panel-manage').getAttribute('href')).toBe('/app/clique')
+    expect(within(within(panel).getAllByTestId('clique-panel-portrait').find((t) => t.getAttribute('href') === '/app/catch-up/priya')!).getByTestId('unseen-badge').textContent).toBe('2')
+    const a = await axe.run(fold, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(a.violations.map((v) => v.id)).toEqual([])
+    // Tapping again folds it.
+    fireEvent.click(capsule)
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    expect(panel.hidden).toBe(true)
+    // Escape folds it and focus goes back to the capsule (from a tile inside the panel).
+    fireEvent.click(capsule)
+    within(panel).getAllByTestId('clique-panel-portrait')[0].focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(capsule)
+    // A tap outside folds it.
+    fireEvent.click(capsule)
+    fireEvent.pointerDown(document.body)
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    // Scrolling folds it (a finger's jitter does not).
+    fireEvent.click(capsule)
+    await scrollTo(610)
+    expect(capsule.getAttribute('aria-expanded')).toBe('true')
+    await scrollTo(700)
+    await waitFor(() => expect(capsule.getAttribute('aria-expanded')).toBe('false'))
     // Back at the top: open again, the header settled.
     await scrollTo(0)
     await waitFor(() => expect(fold.dataset.folded).toBe('false'))
     expect(screen.getByTestId('member-header').dataset.compact).toBe('false')
+    expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('Your Clique can be folded at the top by the member (faces stay in the header) and the choice lasts the session', async () => {
+    const first = renderApp(makeApi())
+    await loaded()
+    const card = await screen.findByTestId('clique-card')
+    const toggle = await within(card).findByTestId('clique-collapse')
+    const row = within(card).getByTestId('clique-row')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(toggle.getAttribute('aria-controls')).toBe(row.id)
+    expect(toggle.getAttribute('aria-label')).toBe('Fold Your Clique')
+    expect(row.hidden).toBe(false)
+    expect(within(card).queryByTestId('clique-folded-faces')).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.getAttribute('aria-label')).toBe('Show Your Clique')
+    expect(row.hidden).toBe(true)
+    expect(card.dataset.collapsed).toBe('true')
+    expect(within(card).getByTestId('clique-folded-faces').children.length).toBe(3)
+    // The section still says what is new (shortened on screen, in full for screen readers).
+    expect(within(card).getByTestId('clique-card-summary').textContent).toBe('2 new2 new posts')
+    expect(within(card).getByTestId('clique-card-summary').querySelector('.sr-only')?.textContent).toBe('2 new posts')
+    const r = await axe.run(card, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+    // Kept for the session: Home again in this tab opens folded.
+    first.unmount()
+    clearLoadCache()
+    renderApp(makeApi())
+    await loaded()
+    const again = await screen.findByTestId('clique-card')
+    await waitFor(() => expect(again.dataset.collapsed).toBe('true'))
+    fireEvent.click(within(again).getByTestId('clique-collapse'))
+    expect(within(again).getByTestId('clique-row').hidden).toBe(false)
+    expect(window.sessionStorage.getItem('splitpost.v8.clique-folded')).toBeNull()
   })
 
   it('an empty Clique keeps the section with its hint and Add to Clique (no capsule)', async () => {

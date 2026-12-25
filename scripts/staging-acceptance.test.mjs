@@ -280,7 +280,9 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('the Clique pictures are not the tall ringed portrait tiles with a name chip'\)/)
   assert.match(h, /problems\.push\('a Clique tile does not open that person’s new posts \(catch-up\)'\)/)
   assert.match(h, /problems\.push\('Your Clique does not fold into the named capsule under the header on scroll'\)/)
-  assert.match(h, /problems\.push\('tapping the Clique capsule does not unfold Your Clique at the top'\)/)
+  // v8.1: the capsule drops Your Clique open in place (no jump) and Escape folds it.
+  assert.match(h, /problems\.push\('tapping the Clique capsule does not drop Your Clique open in place'\)/)
+  assert.match(h, /problems\.push\('Escape does not fold the dropped-open Clique'\)/)
   assert.match(h, /problems\.push\('the scrolled header is not the lifted one with the wordmark \(and no Today\)'\)/)
   assert.match(h, /problems\.push\('a card is not the colour block with the 44px counts pill \(Like and Share\)'\)/)
   assert.match(h, /problems\.push\('a caption is not on the colour \(above the picture in light\)'\)/)

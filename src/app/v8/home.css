@@ -165,6 +165,75 @@
   white-space: normal;
 }
 
+:root[data-design-v3] .v8h-cq-head .v8-sh-title {
+  flex: none;
+  white-space: nowrap;
+}
+:root[data-design-v3] .v8h-cq-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-right: -10px;
+}
+/* v8.1: the fold control at the top (a 44px target, a 32px circle); the chevron points up while the row is open. */
+:root[data-design-v3] .v8h-cq-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--v8-ink);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8h-cq-toggle svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--v8-btn);
+  transform: rotate(180deg);
+  transition: transform var(--v8-dur-l) var(--v8-spring);
+}
+:root[data-design-v3] .v8h-cq[data-collapsed='true'] .v8h-cq-toggle svg {
+  transform: none;
+}
+:root[data-design-v3] .v8h-cq-toggle:hover svg {
+  background: var(--v8-btn-hover);
+}
+:root[data-design-v3] .v8h-cq-toggle:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: -2px;
+  border-radius: 50%;
+}
+/* Folded by the member: the faces stay in the header. */
+:root[data-design-v3] .v8h-cq-face {
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--v8-bg);
+  animation: v8h-face-in var(--v8-dur-l) var(--v8-spring) both;
+  animation-delay: calc(var(--i) * 40ms);
+}
+:root[data-design-v3] .v8h-cq-face + .v8h-cq-face {
+  margin-left: -10px;
+}
+:root[data-design-v3] .v8h-cq[data-collapsed='true'] {
+  padding-bottom: 4px;
+}
+:root[data-design-v3] .v8h-cq-row[hidden],
+:root[data-design-v3] [data-testid='clique-row'][hidden] {
+  display: none;
+}
+@keyframes v8h-face-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px) scale(0.6);
+  }
+}
+
 /* The folded capsule under the header, and the glass band that makes the header grow to hold it (phones). */
 :root[data-design-v3] .v8h-cap-layer {
   position: fixed;
@@ -280,6 +349,47 @@
   height: 30px;
   border-radius: 50%;
   background: #f3f4f8;
+}
+/* v8.1: the capsule's chevron turns up while its panel is open. */
+:root[data-design-v3] .v8h-cap-chev svg {
+  transition: transform var(--v8-dur-l) var(--v8-spring);
+}
+:root[data-design-v3] .v8h-cap-layer[data-open='true'] .v8h-cap-chev svg {
+  transform: rotate(180deg);
+}
+/* v8.1: the portrait tiles dropped open in place under the capsule (a glass panel joined to the band). */
+:root[data-design-v3] .v8h-cap-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 64px;
+  padding: 2px 0 14px;
+  border-radius: 0 0 var(--v8-r-l) var(--v8-r-l);
+  background: color-mix(in srgb, var(--v8-bg) 96%, transparent);
+  -webkit-backdrop-filter: var(--v8-glass-blur);
+  backdrop-filter: var(--v8-glass-blur);
+  box-shadow: 0 22px 36px -22px rgb(16 26 54 / 0.5), 0 1px 0 var(--v8-line);
+  pointer-events: auto;
+  transform-origin: 50% 0;
+  animation: v8h-drop var(--v8-dur-l) var(--v8-spring) both;
+}
+:root[data-design-v3] .v8h-cap-panel[hidden] {
+  display: none;
+}
+:root[data-design-v3] .v8h-cap-layer[data-open='true'] .v8h-cap-band {
+  box-shadow: none;
+}
+@keyframes v8h-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scaleY(0.9);
+  }
+}
+@media (min-width: 700px) {
+  :root[data-design-v3] .v8h-cap-panel {
+    top: 60px;
+    border-radius: var(--v8-r-l);
+  }
 }
 /* No "Today" in the v8 header: the wordmark stays while the header is lifted. */
 :root[data-design-v3] .sp3-header .sp3-compact-title {
@@ -945,6 +1055,10 @@
   :root[data-design-v3] .v8h-cap,
   :root[data-design-v3] .v8h-cap-face,
   :root[data-design-v3] .v8h-cap-band,
+  :root[data-design-v3] .v8h-cap-chev svg,
+  :root[data-design-v3] .v8h-cap-panel,
+  :root[data-design-v3] .v8h-cq-toggle svg,
+  :root[data-design-v3] .v8h-cq-face,
   :root[data-design-v3] .v8h-rs-c,
   :root[data-design-v3] .v8h-rs-body:not([hidden]) {
     transition: none !important;

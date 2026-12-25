@@ -813,7 +813,7 @@ async function established(browser, vp) {
         if (bar.ring.length !== 0 || bar.splitIcon !== 1) problems.push('My Split in the tab bar is not the shell’s own icon')
         await step(page, vp, 'V3', 'home-top')
         // Scrolled (H6): the header lifts (the wordmark stays: no "Today"), Your Clique folds into the capsule under
-        // it, and tapping the capsule brings the page back to the top with Your Clique open.
+        // it. v8.1: tapping the capsule drops Your Clique open in place under it (no jump), and Escape folds it again.
         await page.evaluate(() => window.scrollTo(0, 900))
         let folded = false
         for (let i = 0; i < 15 && !folded; i++) {
@@ -833,14 +833,21 @@ async function established(browser, vp) {
         if (!folded || !cap || !/^Your Clique/.test(cap.name) || cap.h < 43.5) problems.push('Your Clique does not fold into the named capsule under the header on scroll')
         await step(page, vp, 'V3', 'home-scrolled')
         if (folded) {
+          const y = await page.evaluate(() => window.scrollY)
           await capsule.click()
-          let back = false
-          for (let i = 0; i < 25 && !back; i++) {
+          const dropped = (await visible(page.getByTestId('clique-panel'), TIMEOUT / 2)) && (await capsule.getAttribute('aria-expanded')) === 'true'
+          const tiles = dropped ? await page.getByTestId('clique-panel-portrait').count() : 0
+          const stayed = Math.abs((await page.evaluate(() => window.scrollY)) - y) <= 2
+          await step(page, vp, 'V3', 'home-clique-dropped')
+          await page.keyboard.press('Escape')
+          let shut = false
+          for (let i = 0; i < 15 && !shut; i++) {
             await sleep(100)
-            back = (await page.evaluate(() => window.scrollY)) <= 1 && (await page.getByTestId('clique-fold').getAttribute('data-folded')) === 'false'
+            shut = (await capsule.getAttribute('aria-expanded')) === 'false' && !(await page.getByTestId('clique-panel').isVisible())
           }
-          notes.push(`capsule tap: back at the top with Your Clique open ${back}`)
-          if (!back) problems.push('tapping the Clique capsule does not unfold Your Clique at the top')
+          notes.push(`capsule tap: Your Clique drops open in place ${dropped} (${tiles} portraits, no jump ${stayed}), Escape folds it ${shut}`)
+          if (!dropped || !tiles || !stayed) problems.push('tapping the Clique capsule does not drop Your Clique open in place')
+          if (!shut) problems.push('Escape does not fold the dropped-open Clique')
         }
         await step(page, vp, 'V3', 'home-scrolled')
         await page.evaluate(() => window.scrollTo(0, 0))
