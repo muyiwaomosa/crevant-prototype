@@ -421,6 +421,21 @@ async function toTop(loc) {
   })
   await sleep(400)
 }
+// Premium redesign (design_v3): the app marks the root while the switch is on, as it reads it (never changed here).
+const designV3 = (page) => page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on').catch(() => false)
+// My Split restructure (design_v3): every section below How you earn is one row of More, its exact content kept in the
+// page but hidden until its row is opened. Opens the row (as a member taps it) and answers its panel, or null when the
+// page has no such row; with design_v3 off this is never called, so My Split is read exactly as before.
+async function openSplitMore(page, key) {
+  const item = page.locator(`[data-testid="v3-split-more-item"][data-key="${key}"]`)
+  if (!(await item.count())) return null
+  const row = page.locator(`[data-testid="v3-split-more-row"][data-key="${key}"]`).first()
+  if (!(await visible(row, TIMEOUT / 2))) return null
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+  const panel = page.locator(`[data-testid="v3-split-more-panel"][data-key="${key}"]`).first()
+  await visible(panel, TIMEOUT / 2)
+  return panel
+}
 
 // ---------------------------------------------------------------------------
 // SP-PRODUCT-005 real video picture in picture: one video reaction made through the app, then played on Home.
@@ -1346,6 +1361,10 @@ async function run(browser, w, theme) {
       else {
         const notes = []
         const problems = []
+        // design_v3: the snapshot is the first row of More (its milestone) and Today's breakdown is its own row; each is
+        // opened before it is read. Off: read in place, as before.
+        const v3 = await designV3(page)
+        if (v3) await openSplitMore(page, 'connection')
         const snap = page.getByTestId('split-snapshot').first()
         if (!(await visible(snap, TIMEOUT / 2))) problems.push('design_v2 is on but My Split shows no snapshot')
         else {
@@ -1371,12 +1390,13 @@ async function run(browser, w, theme) {
             if (!(views > 0) || !m || each * views !== total) problems.push(`"N more qualified views" does not multiply out ("${views}", "${detail}")`)
             if (sw.live_points) problems.push('"N more qualified views" shows while live_points is on (multipliers or the progression decide what a view earns)')
           }
-          const rows = await snap.getByTestId('split-snapshot-today-row').evaluateAll((els) => els.map((e) => [e.getAttribute('data-member'), e.getAttribute('data-confirmed'), e.getAttribute('data-pending')]))
+          const todayZone = v3 ? ((await openSplitMore(page, 'today')) ?? page.locator('[data-testid="v3-split-more-panel"][data-key="today"]')) : snap
+          const rows = await todayZone.getByTestId('split-snapshot-today-row').evaluateAll((els) => els.map((e) => [e.getAttribute('data-member'), e.getAttribute('data-confirmed'), e.getAttribute('data-pending')]))
           for (const [member, confirmed, pending] of rows) {
             if (!member || !Number.isInteger(Number(confirmed)) || !Number.isInteger(Number(pending))) problems.push(`a breakdown row reads "${member}", ${confirmed}, ${pending}`)
           }
-          const day = flat(await snap.getByTestId('split-snapshot-day').innerText().catch(() => ''))
-          notes.push(`goal ${goal} (header ${headerGoal}); bar ${barPct === null ? 'none' : `${barPct}%`} (header ring ${ring ?? 'none'}); action ${kind ?? 'none'}; today's rows ${rows.length}; day "${day.slice(0, 60)}"; balance in header ${headerBalance > 0}, repeated ${repeated > 0}`)
+          const day = flat(await todayZone.getByTestId('split-snapshot-day').innerText().catch(() => ''))
+          notes.push(`${v3 ? 'design_v3: read from its More rows; ' : ''}goal ${goal} (header ${headerGoal}); bar ${barPct === null ? 'none' : `${barPct}%`} (header ring ${ring ?? 'none'}); action ${kind ?? 'none'}; today's rows ${rows.length}; day "${day.slice(0, 60)}"; balance in header ${headerBalance > 0}, repeated ${repeated > 0}`)
         }
         record('my-split-snapshot', vp, problems.length ? 'fail' : 'pass', [...notes, ...problems.map((x) => `FAIL: ${x}`)].join('; '))
       }
@@ -1447,7 +1467,13 @@ async function run(browser, w, theme) {
       }
       return { hasConn, c, inForce }
     }
+    // design_v3: the goal is in the first row of More (the milestone), opened before it is read.
+    const openGoal = async (notes) => {
+      if (!(await designV3(page))) return
+      notes.push(`design_v3: My Split's milestone row ${(await openSplitMore(page, 'connection')) ? 'opened' : 'not found'}`)
+    }
     await screen('my-split-qualification', openSplit, async (notes, problems) => {
+      await openGoal(notes)
       await splitRevised(notes, problems)
       const hero = page.getByTestId('split-journey-hero').first()
       if (await hero.count()) await toTop(hero)
@@ -1455,8 +1481,11 @@ async function run(browser, w, theme) {
     })
     let multipliersCovered = null
     await screen('my-split-connections', openSplit, async (notes, problems) => {
+      await openGoal(notes)
       const r = await splitRevised(notes, problems)
       if (revisedOn) multipliersCovered = r.inForce
+      // design_v3: Your connections is its own row of More (Your Clique), opened for the screenshot.
+      if (r.hasConn && (await designV3(page))) notes.push(`design_v3: the Your Clique row ${(await openSplitMore(page, 'connections')) ? 'opened' : 'not found'}`)
       const conn = page.getByTestId('split-connections').first()
       if (r.hasConn) await toTop(conn)
       return null
@@ -1464,7 +1493,12 @@ async function run(browser, w, theme) {
     // SP-PRODUCT-005 UI corrections: Earn more points, as the member's own My Split shows it.
     await screen('my-split-earn', openSplit, async (notes, problems) => {
       if (!sw.split_journey) return 'not covered: split_journey is off, so My Split shows no Earn more points section (today\'s My Split)'
-      const earn = page.getByTestId('split-earn-more').first()
+      // design_v3: Earn more points is How you earn, the same cards as compact rows (title and the card's own words),
+      // each opening its full card in a sheet. The section is the rows' list (absent, as before, when paused or with no
+      // card); the text read is the section's and every sheet's, each opened in turn as a member taps it.
+      const v3 = await designV3(page)
+      if (v3) await page.getByTestId('v3-split-earn').first().waitFor({ timeout: TIMEOUT / 2 }).catch(() => {})
+      const earn = page.getByTestId(v3 ? 'v3-split-earn-list' : 'split-earn-more').first()
       const paused = await page.getByTestId('split-next-paused').count()
       if (!(await visible(earn, TIMEOUT / 2))) {
         if (paused) {
@@ -1475,9 +1509,32 @@ async function run(browser, w, theme) {
         return null
       }
       await toTop(earn)
-      const keys = await earn.getByTestId('split-earn-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-card')))
-      const text = flat(await earn.innerText().catch(() => ''))
-      notes.push(`cards ${keys.join(', ')}`)
+      let keys
+      let text
+      if (v3) {
+        const rows = earn.getByTestId('v3-split-earn-row')
+        keys = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-card')))
+        const sheets = []
+        for (let i = 0; i < keys.length; i++) {
+          await rows.nth(i).click()
+          const sheet = page.getByTestId('v3-split-earn-sheet').first()
+          if (!(await visible(sheet, TIMEOUT / 2))) {
+            problems.push(`the ${keys[i]} row does not open its card`)
+            continue
+          }
+          const card = await sheet.getByTestId('split-earn-card').first().getAttribute('data-card').catch(() => null)
+          if (card !== keys[i]) problems.push(`the ${keys[i]} row opens the ${card} card`)
+          sheets.push(flat(await sheet.innerText().catch(() => '')))
+          await sheet.getByRole('button', { name: 'Close' }).first().click()
+          await sheet.waitFor({ state: 'detached', timeout: TIMEOUT / 2 }).catch(() => {})
+        }
+        text = flat([await page.getByTestId('v3-split-earn').first().innerText().catch(() => ''), ...sheets].join(' '))
+        await toTop(earn)
+      } else {
+        keys = await earn.getByTestId('split-earn-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-card')))
+        text = flat(await earn.innerText().catch(() => ''))
+      }
+      notes.push(`${v3 ? 'design_v3 rows, each sheet opened: ' : ''}cards ${keys.join(', ')}`)
       for (const k of ['connect', 'engage', 'invite']) if (!keys.includes(k)) problems.push(`no ${k} card`)
       if (!/\b10 CP per qualified referral\b/.test(text)) problems.push('the Invite card does not say 10 CP per qualified referral')
       const revised = await page.getByTestId('split-journey').first().getAttribute('data-revised').catch(() => null)
