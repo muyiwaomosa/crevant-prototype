@@ -112,6 +112,10 @@
     "app_posts_takes": {
       "migration": "20270131300000_v8_small_reads.sql",
       "note": "Held migration (premium redesign v8, behind design_v3). postsTakes returns null when missing (PGRST202), so cards fall back to postTakes per post. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_champions_opt_in": {
+      "migration": "20270131400000_v8_champions_avatars.sql",
+      "note": "Held migration (premium redesign v8, behind community_champions). championsOptIn returns null when missing (PGRST202) or not_available, so Champions keeps today's opt-in text, records no wording and offers no re-opt-in prompt. Tests: src/app/championsWording.test.tsx."
     }
   }
 }
