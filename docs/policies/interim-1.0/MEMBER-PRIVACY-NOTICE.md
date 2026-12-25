@@ -1,17 +1,16 @@
-> **Interim Early Access Policy v1.4. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.5. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.4-interim | Effective date: December 17, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.5-interim | Effective date: December 25, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.4
+## What changed in version 1.5
 
-* **Mentions:** when someone mentions you with @ in a post or comment, we keep a record of it so we can tell you in Notifications. When you type @, we suggest people you might mean (sections 2, 3, 5, 7, 8 and 10).
-* **Camera and microphone:** when the app uses them, and when what you capture is sent to us (section 2).
+* **Community Champions:** if you choose to appear in Community Champions, other members see your display name, profile photo, main interest, ranking position and approximate Connection Points. If you don't, nothing changes (sections 2, 5, 8 and 10).
 
-The changes made in versions 1.1, 1.2 and 1.3 are listed in section 11; the earlier texts are kept on file.
+The changes made in versions 1.1 to 1.4 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -45,7 +44,7 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Connection Points and simulated earnings:** a ledger of points, reversals, simulated amounts, goals, qualification decisions and any holds.
 
-**Optional:** Support Intent (no payment details), commercial preferences (not used while advertising is off), and feedback you choose to send.
+**Optional:** Support Intent (no payment details), commercial preferences (not used while advertising is off), feedback you choose to send, and whether you choose to appear in Community Champions (with the date of the wording you agreed to).
 
 **Privacy requests and moderation:** your requests and their steps; reports, notices, enforcement and appeals involving you.
 
@@ -80,7 +79,8 @@ We never collect payment details. We don't sell personal information.
 * The posts you repost are listed on your profile, under Reposts, for signed-in members who can see your profile.
 * Who you follow and who follows you are listed on your profile for signed-in members who can see your profile. People you've blocked (and people who blocked you) aren't listed and can't see your lists, and accounts hidden after a report aren't listed.
 * Members who can see a post see how many different people viewed it, once at least 5 have. Nobody sees who viewed a post. Creators see where new followers came from only in groups of at least 5.
-* **Your viewing signals, Clique points, Boost and slots** are visible to you and to authorized Splitpost staff, not to other members. Creators don't see who gave them Boost.
+* **Your viewing signals, Clique points, Boost and slots** are visible to you and to authorized Splitpost staff, not to other members, except the approximate points total shown in Community Champions if you choose to appear there (below). Creators don't see who gave them Boost.
+* **Community Champions** is off unless you turn it on. If you choose to appear, other signed-in members who accepted this notice can see your display name, your profile photo, your main interest (the first topic you post about, as on your profile), your ranking position and your approximate Connection Points that count toward the ranking (rounded to the nearest 10; you see your own exactly), for this week, this month and all time. Rankings use the exact points. Referral points never count toward the ranking. Other members never see your earnings or any simulated financial amount, your referral activity, your viewing signals, your private interests or your private relationship information, such as who you follow or who is in your Clique. You can turn it off at any time in Community Champions (from My Split). **Turning it off, blocking and deleting your account take effect straight away:** from the moment you turn it off, no other member sees you there; from the moment you block someone, or someone blocks you, neither of you sees the other there; and if you delete your account, you're removed at once. Our daily ranking calculation never overrides these choices. Splitpost's own, sample, test and team accounts, and accounts under review or restricted, never appear, and only members who confirmed they are 18 or older appear or can see it. If you turned Community Champions on before December 25, 2026, your photo and interest are shown only after you turn it on again with this wording.
 * **What matters to you** is private to you. Nobody else sees it, including creators.
 * **Creator profile:** what you post about and why you share are private until you choose to show them. Your background, description and how your posts help people stay private. Anything shown is labelled as self-described.
 * **The official Splitpost account** is run by Splitpost. New members who finish setup follow it automatically (we tell you on screen) and see its welcome post and announcements. You can unfollow it at any time; announcements then stop. It never earns or gives points.
@@ -88,7 +88,7 @@ We never collect payment details. We don't sell personal information.
 * **Public previews are off.** People without an account can't see your posts, even through a shared link.
 * Photos, videos, profile pictures and cover images are stored privately and shown only through short-lived links.
 * Someone you report isn't told who reported them. If someone joins through your link, you see counts, not who they are. A creator sees totals of Support Intent, never who.
-* Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members.
+* Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members. The only exception is the approximate points total shown in Community Champions if you choose to appear there.
 * **Mentions** are part of the post or comment, so anyone who can see it sees the mention. The record we keep is read only by Splitpost's own functions, to show the mentioned member a notification, and by authorized Splitpost staff. You're told about a mention only while the post or comment is live and not hidden, and only if neither of you has blocked the other. Mentions in the comments of a conversation you muted aren't shown. Notifications show mentions from the last 90 days. Members who have blocked you, or whom you blocked, are never suggested when you type @.
 
 ## 6. Service providers and where your information is processed
@@ -116,6 +116,7 @@ If a breach of security safeguards involving your information creates a real ris
 * **Official account:** unfollow it.
 * **Mentions:** to stop someone mentioning you, block them. After that they can't mention you, and their earlier mentions of you stop appearing in your Notifications. Muting a conversation stops mentions in its comments from appearing. To remove a mention you made, edit your post or comment; this deletes the record. Deleting the post or comment deletes the record too, unless the post or comment has been reported: then we keep the record with the report for as long as we keep the report (section 10). Your copy of your data includes mentions you made and mentions of you.
 * **Optional information:** change or remove Support Intent, commercial preferences, interests and your cover image at any time.
+* **Community Champions:** turn it on or off at any time in Community Champions (from My Split).
 * **Delete your account:** Profile, privacy requests, **Delete my account**, or by email from your account address. See section 10.
 * When you withdraw a consent, turn something off or delete data, we note it (your member id only) so that restoring a backup can't bring it back.
 * **Complain:** if you aren't satisfied with our answer, you can contact the Office of the Privacy Commissioner of Canada.
@@ -136,6 +137,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Your cover image; the record of cover changes (no image) | Until replaced, removed or your account is deleted; the change record 30 days. If your profile was reported, the cover shown then stays with the report until the report's period ends |
 | Viewing sessions, qualified views and refusal codes | While your account exists. Deleted with your account, and with the post when the post is deleted |
 | Clique points, awards, progress and reviews | While your account exists; deleted with your account. If a creator deletes their account, the link to them is removed |
+| Community Champions choice, the wording you agreed to, and ranking totals | Your choice and the wording date: until you change it or delete your account. Ranking totals for the current week, month and all time: recalculated every day and replaced. Weeks unusually far above your normal activity may be held for review before they count. Totals never decide who is shown, because turning it off, blocks and account deletion apply straight away. On account deletion your ranking records are deleted with your account |
 | What matters to you, your consents, your introduction | Until you remove or clear them, withdraw the consent for that area, or delete your account. Consent history is kept until your account is deleted |
 | Creator profile | Until you clear it or delete your account |
 | Discover settings | Until you change them (settings) or delete your account |
@@ -161,6 +163,8 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.3-interim (December 8, 2026):** adds Splitpost's sample creators (section 5), the registration steps we record and how long we keep them (sections 2, 3, 7 and 10), and separate measurement of engagement with sample creators (section 3).
 
 **Version 1.4-interim (December 17, 2026):** adds mention records and suggestions while you type @, and when the app uses your camera and microphone and sends what you capture.
+
+**Version 1.5-interim (December 25, 2026):** adds Community Champions: what other members see if you choose to appear, and how long we keep your choice and ranking totals (sections 2, 5, 8 and 10).
 
 ## 12. Contact
 

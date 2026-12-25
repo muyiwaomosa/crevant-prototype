@@ -31,6 +31,9 @@ const fixturePolicies = () => approvedPolicies(FIXTURE_TEXTS)
 // While the texts say "[to be set on publication]" they are not publishable, so this build publishes nothing and the
 // tests below fail on purpose: such a build must never merge.
 const SP004A_EFFECTIVE_DATE = 'December 17, 2026'
+// Member Privacy Notice 1.5-interim (Community Champions), approved by the founder on December 25, 2026 and effective
+// that day; Rewards Rules stay at 1.5-interim.
+const PRIVACY_15_EFFECTIVE_DATE = 'December 25, 2026'
 // The real files, read the way the app reads them once published.
 const REAL_TEXTS = import.meta.glob(
   ['/docs/policies/interim-1.0/TERMS-OF-SERVICE.md', '/docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md', '/docs/policies/interim-1.0/COMMUNITY-STANDARDS.md', '/docs/policies/interim-1.0/REWARDS-RULES.md'],
@@ -81,12 +84,12 @@ function fill(accept: boolean | null) {
 }
 
 describe('member policies: published by a reviewed PR once the founder approved the interim texts', () => {
-  it('this build publishes the four interim texts: Terms 1.1-interim, Privacy Notice 1.4-interim, Community Standards 1.0-interim and Rewards Rules 1.5-interim (SP-PRODUCT-004A)', () => {
+  it('this build publishes the four interim texts: Terms 1.1-interim, Privacy Notice 1.5-interim, Community Standards 1.0-interim and Rewards Rules 1.5-interim (Privacy 1.5: Community Champions)', () => {
     expect(POLICIES_PUBLISHED).toBe(true)
     expect(registrationPolicies()?.map((p) => p.key)).toEqual(['terms', 'privacy', 'standards', 'rewards'])
     expect(APPROVED_MEMBER_POLICIES.map((p) => [p.key, p.version, p.effectiveDate])).toEqual([
       ['terms', '1.1-interim', 'December 8, 2026'],
-      ['privacy', '1.4-interim', SP004A_EFFECTIVE_DATE],
+      ['privacy', '1.5-interim', PRIVACY_15_EFFECTIVE_DATE],
       ['standards', '1.0-interim', 'November 29, 2026'],
       ['rewards', '1.5-interim', SP004A_EFFECTIVE_DATE],
     ])
@@ -113,7 +116,7 @@ describe('member policies: published by a reviewed PR once the founder approved 
       Object.entries(REAL_TEXTS).map(([k, t]) => [k, t.replace(/\[FOUNDER TO CONFIRM: effective date\]/gi, '2026-12-15').replace(/\[FOUNDER TO CONFIRM:[^\]]*\]/gi, 'Confirmed').replace(/\[to be set on publication\]/gi, 'December 31, 2026')]),
     )
     for (const d of MEMBER_POLICY_DOCUMENTS)
-      if (filled[`/${d.file}`] !== undefined) expect(approvedPolicy(d, filled)?.version, d.file).toMatch(d.key === 'rewards' ? /^1\.5/ : d.key === 'privacy' ? /^1\.4/ : d.key === 'terms' ? /^1\.1/ : /^1\.0/)
+      if (filled[`/${d.file}`] !== undefined) expect(approvedPolicy(d, filled)?.version, d.file).toMatch(d.key === 'rewards' ? /^1\.5/ : d.key === 'privacy' ? /^1\.5/ : d.key === 'terms' ? /^1\.1/ : /^1\.0/)
     // And the app itself never shows a text with one, even with the switch on.
     for (const d of unconfirmed) expect(approvedPolicy(d, REAL_TEXTS), d.file).toBeNull()
     expect(publishable(`${text('Terms')}\nOperator: [FOUNDER TO CONFIRM: legal entity name]\n`)).toBe(false)
@@ -177,7 +180,7 @@ describe('what publishing changes', () => {
       registration_code: CODE,
       adult_attested: true,
       display_name: 'New Member',
-      policies_accepted: { wording: 'policies-v1', terms: '1.1-interim', privacy: '1.4-interim', standards: '1.0-interim', rewards: '1.5-interim' },
+      policies_accepted: { wording: 'policies-v1', terms: '1.1-interim', privacy: '1.5-interim', standards: '1.0-interim', rewards: '1.5-interim' },
     })
   })
 
