@@ -47,8 +47,12 @@ const laterHeld = (root) => [
     'scripts/fixtures/members-before-sp007-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-design-v3-release/members-held-migrations.txt',
     'scripts/fixtures/members-before-v81-release/members-held-migrations.txt',
+    'scripts/fixtures/members-before-champions-release/members-held-migrations.txt',
     'supabase/members-held-migrations.txt']
     .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
+    // The v8.1 Champions migration (20270131700000) was released without ever being held: older copies keep it held.
+    .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)'])
+    .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')
 function copy() {

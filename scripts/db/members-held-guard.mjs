@@ -32,6 +32,11 @@
 //       migration only dynamically (read with pg_get_constraintdef and widened):
 //       released later, a static list would drop its values on member Production.
 //
+//   R5  a reviewed superseding migration (REVIEWED_SUPERSEDING_MIGRATIONS) is the one exception to R1 and R2 for
+//       the objects its entry names: while it is released, every held migration it supersedes must stay held
+//       (released after it on member Production, the held one would fail on an object that exists or replace a
+//       definition), and every object an entry names must be one R1 or R2 would otherwise report.
+//
 // A held migration released before another held one it depends on is a pushed
 // migration newer than a held one, so members-subset.sh requires it to be listed
 // as independent and R1 to R4 apply to it: releasing 20270104100000 without
@@ -128,6 +133,7 @@ export const REVIEWED_VALUE_USES = [
   ['feedback_recognition', '20270129200000', '20270126400000', 'in 20270129200000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270129200000 never reads or writes'],
   ['feedback_recognition', '20270129800000', '20270126400000', 'in 20270129800000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270129800000 never reads or writes'],
   ['feedback_recognition', '20270130500000', '20270126400000', 'in 20270130500000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270130500000 never reads or writes'],
+  ['feedback_recognition', '20270131700000', '20270126400000', 'in 20270131700000 the word is read only: as a sim.points_ledger action counted when present in the counted entries of 20270126500000 (created only where they never existed), and as the name of a source category (overall) seeded as 20270130100000 seeds it; 20270126400000 adds the same word as a point action to sim.point_rules, and without it no released function writes a ledger entry with that action, so nothing is counted. 20270131700000 never reads or writes a point rule'],
   ['feedback_recognition', '20270131100000', '20270126400000', 'in 20270131100000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270131100000 never reads or writes'],
 ]
 
@@ -140,6 +146,36 @@ export const REVIEWED_VALUE_USES = [
 // change, like the lists above.
 export const REVIEWED_SUPERSEDED_USES = [
   ['sim.video_attention_policy', '20270126900000', '20270126800000', 'public.app_earning_rules', '20270127600000', 'Package A reads the PTS-2 video playback limit in app_earning_rules; 20270127600000, released with it, replaces the function to read the limit only when PTS-2 exists (null without it) and leaves every other value the same'],
+]
+
+// Forward migrations that supersede held migrations on member Production (R1, R2), each reviewed. A superseding
+// migration carries, copied exactly, the parts of older held migrations that member Production needs when those held
+// migrations cannot be released as they are (they depend on held migrations that must not be released). Every object
+// it shares with them is created only where absent, or replaced by its identical text, so on any database where the
+// held migrations ran (Staging) it changes nothing; on member Production it creates them. A held migration it
+// supersedes can then never be released there after it as it is: R5 refuses any release of it while the superseding
+// migration is released, so releasing it later is its own reviewed change (a new forward migration, and this entry
+// changed). Each entry: [superseding version, held version, the objects R1 or R2 would report, reason]. Adding an
+// entry is a reviewed change, like the lists above.
+export const REVIEWED_SUPERSEDING_MIGRATIONS = [
+  ['20270131700000', '20270126500000', ['ops.champions_excluded', 'public.app_champions', 'public.app_champions_set_show', 'sim.champions_configure', 'sim.champions_counted_entries',
+    'sim.champions_month_of', 'sim.champions_refresh', 'sim.champions_review_week', 'sim.champions_settings', 'sim.champions_totals', 'sim.champions_week_holds',
+    'sim.champions_week_of', 'social.champion_preferences'],
+  'v8.1 Champions for member Production (founder: "Prepare Champions", Dec 25, 2026): 20270126500000 is older than migrations member Production has, so it could only be pushed out of order, which the release workflow does not do; 20270131700000 carries it exactly (tables, and the counted entries and refresh, only where they never existed; the other functions in their identical text)'],
+  ['20270131700000', '20270129400000', ['sim.champions_refresh'],
+  'v8.1 Champions: 20270131700000 creates the refresh of 20270126500000 only where no refresh exists; it never replaces the one 20270129400000 writes (Staging). 20270129400000 itself needs the held, economic 20270129300000 (sim.split_journey_entries reads sim.loyalty_live_settings and sim.loyalty_live_shares), so it cannot reach member Production'],
+  ['20270131700000', '20270129550000', ['champions_privacy_version_events_no_truncate', 'champions_privacy_version_events_no_update', 'ops.champions_privacy_version_events',
+    'ops.champions_privacy_versions', 'ops.set_champions_privacy_versions', 'public.app_champions', 'sim.champions_board', 'sim.champions_privacy_approved'],
+  'v8.1 Champions: the approved privacy notice gate and rounding (founder decisions Dec 18, 2026) for the Weekly, Monthly and All-time board, copied exactly; 20270129550000 cannot be applied without 20270129400000 (it drops two of its functions and comments on app_champions_period)'],
+  ['20270131700000', '20270130000000', ['sim.champions_counted_entries', 'sim.champions_refresh'],
+  'v8.1 Champions: 20270131700000 creates the counted entries and refresh of 20270126500000 only where they never existed and wraps the counted entries as 20270130100000 does; it never replaces the economic 20270130000000 definitions (Staging). Releasing 20270130000000 on member Production after it would replace the referral filter: its own reviewed change'],
+  ['20270131700000', '20270130100000', ['champions_source_category_events_no_truncate', 'champions_source_category_events_no_update', 'ops.set_champions_source_category',
+    'sim.champions_counted_entries', 'sim.champions_source_categories', 'sim.champions_source_category_events'],
+  'v8.1 Champions: referral points on no board (founder decision Dec 18, 2026), 20270130100000 sections 1 to 3 copied exactly (tables and the rename only where absent); the rest of 20270130100000 needs 20270129400000 and 20270129550000'],
+  ['20270131700000', '20270131400000', ['champions_board_fields_events_no_truncate', 'champions_board_fields_events_no_update', 'ops.champions_board_fields', 'ops.champions_board_fields_events',
+    'ops.set_champions_board_fields', 'public.app_champions_opt_in', 'public.app_champions_set_show', 'sim.champions_board', 'sim.champions_opt_in_wording', 'sim.champions_row_extras',
+    'social.champion_preferences.opt_in_wording'],
+  'v8.1 Champions: photos, interests and the recorded opt-in wording (founder decisions Dec 25, 2026) for the Weekly, Monthly and All-time board, copied exactly; the rest of 20270131400000 rebuilds the period and category boards of held migrations'],
 ]
 
 // The code without the body of one function (every "create [or replace] function <fn>(" and the dollar-quoted body after it).
@@ -213,7 +249,7 @@ function supersededProblem({ code, n, v, fn, sv, independent, sqlOf, fp, files }
  * Every hold rule problem in the repository (or copy) at root, as strings; [] when none.
  * Uses root/scripts/db/members-subset.sh for the validated held and independent lists.
  */
-export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES, reviewedValues = REVIEWED_VALUE_USES, reviewedSuperseded = REVIEWED_SUPERSEDED_USES } = {}) {
+export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES, reviewedValues = REVIEWED_VALUE_USES, reviewedSuperseded = REVIEWED_SUPERSEDED_USES, reviewedSuperseding = REVIEWED_SUPERSEDING_MIGRATIONS } = {}) {
   const { held, independent } = lists(root)
   const files = readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()
   const sqlOf = new Map(files.map((f) => [f.slice(0, 14), readFileSync(join(root, 'supabase/migrations', f), 'utf8')]))
@@ -223,6 +259,10 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES,
   const baseNames = new Set(base.flatMap((v) => [...fp.get(v).creates, ...fp.get(v).replaces, ...fp.get(v).schemas, ...fp.get(v).columns.map((c) => `${c.table}.${c.column}`)]))
   const baseText = base.map((v) => stripComments(sqlOf.get(v)).toLowerCase()).join('\n')
   const problems = []
+  // R5: the reviewed superseding entries that apply (the superseding migration released) and the objects they cover.
+  const superseding = reviewedSuperseding.filter(([sv]) => independent.includes(sv))
+  const covered = (v, h, n) => superseding.some(([sv, hv, objs]) => sv === v && hv === h && objs.includes(n))
+  const usedCover = new Set()
   for (const v of independent) {
     const sql = sqlOf.get(v)
     const code = usesCode(sql)
@@ -233,12 +273,18 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES,
       const older = h < v
       const hDefined = new Set([...hf.creates, ...hf.replaces, ...hf.altered, ...hf.dropped, ...hf.columns.map((c) => `${c.table}.${c.column}`)])
       // R1: redefining what an older held migration defines.
-      if (older) for (const n of mineDefined) if (hDefined.has(n)) problems.push(`R1 ${v} redefines ${n}, which the older held ${h} defines or replaces`)
+      if (older) for (const n of mineDefined) {
+        if (!hDefined.has(n)) continue
+        if (covered(v, h, n)) { usedCover.add(`${v} ${h} ${n}`); continue }
+        problems.push(`R1 ${v} redefines ${n}, which the older held ${h} defines or replaces`)
+      }
       // R2: using what only a held migration (any age) creates.
       for (const n of hf.creates) {
         if (!n.includes('.') || baseNames.has(n) || mine.creates.has(n)) continue
         const u = unguardedUse(code, n)
         if (!u) continue
+        // A superseding migration's use of an object it defines itself (create or replace), reviewed (R5).
+        if (covered(v, h, n) && mineDefined.has(n)) { usedCover.add(`${v} ${h} ${n}`); continue }
         const sup = reviewedSuperseded.find(([obj, uv, hv]) => obj === n && uv === v && hv === h)
         if (sup) {
           const [, , , fn, sv] = sup
@@ -280,6 +326,12 @@ export function heldGuardProblems(root, { reviewed = REVIEWED_REDEFINITION_USES,
       // R4: a shared check constraint an older held migration rewrites with a static list.
       for (const [c] of mine.constraints) if (hf.constraints.has(c) && !hf.constraints.get(c)) problems.push(`R4 ${v} rewrites the constraint ${c}, which the older held ${h} rewrites statically: released later, it would drop ${v}'s values on member Production`)
     }
+  }
+  // R5: while a superseding migration is released, each held migration it supersedes stays held; each entry names
+  // only objects R1 or R2 would report.
+  for (const [sv, hv, objs] of superseding) {
+    if (!held.includes(hv)) problems.push(`R5 ${sv} supersedes ${hv} on member Production, so ${hv} must stay held while ${sv} is released (releasing it is its own reviewed change)`)
+    for (const n of objs) if (!usedCover.has(`${sv} ${hv} ${n}`)) problems.push(`R5 the reviewed superseding entry ${sv} ${hv} names ${n}, which R1 and R2 do not report`)
   }
   return problems
 }
