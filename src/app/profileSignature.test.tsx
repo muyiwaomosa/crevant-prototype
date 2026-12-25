@@ -565,12 +565,13 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     const support = within(row).getByTestId('support-creator-button')
     expect(within(row).getAllByRole('button').map((b) => b.dataset.testid)).toEqual(['profile-follow', 'profile-clique', 'support-creator-button'])
     expect(support).toBe(within(row).getByRole('button', { name: 'Support Grace Mensah' }))
-    expect(support.className.split(/\s+/)).toContain('sp3-support-btn')
+    // v8: the outline Support button beside Follow and Add to Clique.
+    expect(support.className.split(/\s+/)).toContain('v8p-support')
     expect(row.textContent).not.toMatch(MONEY)
     // Nothing about support is read or written.
     expect(log.filter((k) => /support/i.test(k))).toEqual([])
-    // Posts and Reactions, as the segmented control.
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions']))
+    // Posts and Reactions, as the segmented control (v8: with the member's counts).
+    await waitFor(() => expect(tabNames()).toEqual(['Posts · 120', 'Reactions · 8']))
   })
 
   it('Staging (gate open): the Support sheet leads with one-time support and monthly membership, both "Coming later", then the free ways', async () => {
@@ -586,7 +587,11 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     const before = log.length
     // The prototype's financial ideas first, then Follow / Clique, then share and browse.
     const body = lead.parentElement!
-    expect([...body.children].map((c) => c.getAttribute('data-testid') ?? c.tagName)).toEqual(['support-prototype-lead', 'support-connect', 'UL'])
+    // v8: the creator's portrait and @handle first, under the sheet's title.
+    expect([...body.children].map((c) => c.getAttribute('data-testid') ?? c.tagName)).toEqual(['v8-support-head', 'support-prototype-lead', 'support-connect', 'UL'])
+    expect(within(within(sheet).getByTestId('v8-support-head')).getByText('@grace')).toBeTruthy()
+    // The saffron Preview tag, inside the Staging-only prototype.
+    expect(within(lead).getByTestId('support-preview-tag').textContent).toBe('Preview')
     expect(within(lead).getByRole('heading', { level: 3, name: 'Support Grace directly' })).toBeTruthy()
     expect([...lead.querySelectorAll('[data-available]')].map((n) => [n.getAttribute('data-testid'), n.getAttribute('data-available')])).toEqual([
       ['support-option-one-time', 'later'],
@@ -637,7 +642,10 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     expect(screen.queryByTestId('v3-support-card')).toBeNull()
     expect(screen.queryByTestId('support-creator-button')).toBeNull()
     expect(screen.queryByTestId('profile-followed-by')).toBeNull()
-    expect(toggle.textContent).toBe('Help & support')
+    // v8: one row named Help & support, its line under the name as the description.
+    expect(toggle).toBe(screen.getByRole('button', { name: 'Help & support' }))
+    expect(toggle.textContent).toBe('Help & supportGuides, contact and reporting')
+    expect(document.getElementById(toggle.getAttribute('aria-describedby')!)!.textContent).toBe('Guides, contact and reporting')
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect((screen.getByTestId('v3-help-list') as HTMLElement).hidden).toBe(true)
     fireEvent.click(toggle)
