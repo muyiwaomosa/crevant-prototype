@@ -101,17 +101,22 @@
  * 2. Tokens, light skin ("light but loud").
  */
 :root[data-design-v3] {
-  /* v8.1: a softly tinted ground (a cool porcelain) instead of plain white, with a fixed wash of cobalt and seafoam
-     over it (--v8-mesh, section 4). White cards and surfaces lift off it. Every text token keeps AA on the deepest
-     point of the wash (designV8.test.tsx). */
+  /* v8.1: a softly tinted ground (a cool porcelain) instead of plain white. v8.2 (founder: the light ground was still
+     too plain, "right now i prefer the other theme"): a visible brand mesh over it (--v8-mesh, section 4), fixed to the
+     screen: cobalt from the top left, seafoam from the top right with a touch of saffron between them, strongest under
+     the header and fading down the screen, then a breath of coral and seafoam lower down. White cards lift off it.
+     Every text token keeps AA on the deepest point of the mesh, all its layers stacked (designV8.test.tsx); ink3 and
+     the kicker were deepened a step for it. */
   --v8-bg: #f3f6fc;
   --v8-mesh:
-    radial-gradient(130% 62% at -8% -6%, rgb(36 71 166 / 0.045), rgb(36 71 166 / 0) 62%),
-    radial-gradient(95% 52% at 108% 14%, rgb(168 217 207 / 0.22), rgb(168 217 207 / 0) 64%),
-    radial-gradient(120% 60% at 50% 112%, rgb(36 71 166 / 0.03), rgb(36 71 166 / 0) 60%);
+    radial-gradient(64% 30% at 10% 6%, rgb(36 71 166 / 0.14), rgb(36 71 166 / 0) 100%),
+    radial-gradient(70% 36% at 96% 9%, rgb(168 217 207 / 0.6), rgb(168 217 207 / 0) 100%),
+    radial-gradient(42% 18% at 56% 3%, rgb(255 194 51 / 0.22), rgb(255 194 51 / 0) 100%),
+    radial-gradient(52% 26% at 102% 58%, rgb(255 107 74 / 0.12), rgb(255 107 74 / 0) 100%),
+    radial-gradient(64% 30% at -4% 84%, rgb(168 217 207 / 0.3), rgb(168 217 207 / 0) 100%);
   --v8-ink: #101a36;
   --v8-ink2: #4a5270;
-  --v8-ink3: #5c6480;
+  --v8-ink3: #485070;
   --v8-btn: #f3f4f8;
   --v8-btn-hover: #e9ebf2;
   --v8-btn-on: #e3e7f4;
@@ -120,7 +125,7 @@
   --v8-sunken: #eceef3;
   --v8-line: #e3e5ec;
   --v8-link: #2447a6;
-  --v8-kick: #b1361c;
+  --v8-kick: #982d16;
   --v8-dot: #ff6b4a;
   --v8-dot-text: #101a36;
   --v8-dotring: #ffffff;
@@ -340,6 +345,14 @@
   background: var(--v8-mesh);
 }
 :root[data-design-v3]:not([data-theme='dark']) [data-testid='member-shell'] {
+  background: transparent;
+}
+/* v8.2: the body lets the mesh through too (the root carries the ground). A painted body sits above a negative layer of
+   the root, which hid the wash in v8.1. */
+:root[data-design-v3]:not([data-theme='dark']) {
+  background: var(--v8-bg);
+}
+:root[data-design-v3]:not([data-theme='dark']) body {
   background: transparent;
 }
 /* Room under the content for the taller floating bar (phones only; the rail takes over from 700px). */
