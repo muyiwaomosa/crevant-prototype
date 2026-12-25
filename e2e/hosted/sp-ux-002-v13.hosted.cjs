@@ -953,6 +953,8 @@ async function established(browser, vp) {
         const thero = page.getByTestId('v8-topic-hero')
         const shown = await thero.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
         await page.getByTestId('v8-interest-grid').waitFor({ timeout: TIMEOUT }).catch(() => {})
+        // Follow comes from its own My Interests read, which can answer after the hero and grid: wait for it (still required below).
+        await page.locator('[data-testid="v8-topic-hero"] [data-testid="topic-interest"]').waitFor({ timeout: TIMEOUT }).catch(() => {})
         const ip = shown ? await page.evaluate(() => {
           const q = (s) => document.querySelector(s)
           const tabs = [...document.querySelectorAll('[data-testid="v8-interest-tabs"] [role="tab"]')].map((t) => `${t.textContent.trim()}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`)
@@ -974,6 +976,8 @@ async function established(browser, vp) {
       } else notes.push('no chosen interest to open (For you)')
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-header').waitFor({ timeout: TIMEOUT })
+      // v8: the number tiles load from their own reads (post counts, relationships): wait for all three (still required below).
+      if (await designV3(page)) for (const id of ['v8-stat-posts', 'v8-stat-reactions', 'v8-stat-clique']) await page.locator(`[data-testid="profile-header"] [data-testid="${id}"]`).waitFor({ timeout: TIMEOUT }).catch(() => {})
       const helpToggle = page.getByTestId('v3-help-toggle')
       await helpToggle.waitFor({ timeout: TIMEOUT }).catch(() => {})
       const own = await page.getByTestId('profile-header').evaluate((el) => {
