@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -1445,6 +1445,8 @@ export function RelationshipButtons({
   // The official Splitpost account (server designation, officialContext): Follow or Unfollow only.
   // It can't be in a Clique; the server refuses it too (ops.official_not_a_creator).
   const official = useIsOfficial(member.id)
+  // v8 redesign (design_v3): the profile's row says "Add to Clique" in full, with the people icon (same action).
+  const v8 = useDesignV3On()
 
   async function run(action: () => Promise<void>, next: { followedByMe: boolean; inMyClique: boolean }, message: string | null, followed = false) {
     if (inFlight.current) return
@@ -1570,10 +1572,17 @@ export function RelationshipButtons({
           ) : state.followedByMe ? (
             addToClique(
               clsx(sig, 'sig-btn-outline'),
-              <>
-                <Plus className="size-4 shrink-0" aria-hidden="true" />
-                <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
-              </>,
+              v8 ? (
+                <>
+                  <Users className="size-4 shrink-0" aria-hidden="true" />
+                  Add to Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ),
               'profile-clique',
             )
           ) : (
@@ -1586,8 +1595,13 @@ export function RelationshipButtons({
               className={clsx(sig, 'sig-btn-outline')}
               data-testid="profile-clique"
             >
-              <Plus className="size-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name}, follow first)`}</span>
+              {v8 ? <Users className="size-4 shrink-0" aria-hidden="true" /> : <Plus className="size-4 shrink-0" aria-hidden="true" />}
+              {v8 ? 'Add to Clique' : (
+                <>
+                  <span className="sr-only">Add to </span>Clique
+                </>
+              )}
+              <span className="sr-only">{` (${name}, follow first)`}</span>
             </button>
           )}
           {extra}
