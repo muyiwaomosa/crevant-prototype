@@ -668,6 +668,11 @@ begin
     expected := expected || array['public.app_member_since(uuid)', 'public.app_insights_totals(integer)',
                                   'public.app_activity_new_posts(timestamp with time zone,integer)', 'public.app_posts_takes(uuid[],integer)'];
   end if;
+  -- Premium redesign v8 Champions photos (20270131400000): the member's own opt-in, recording the wording they accepted,
+  -- and their own wording read (both need community_champions); tested in 99997, checked in 147.
+  if to_regprocedure('public.app_champions_set_show(boolean,text)') is not null then
+    expected := expected || array['public.app_champions_set_show(boolean,text)', 'public.app_champions_opt_in()'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

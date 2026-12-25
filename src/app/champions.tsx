@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, HeartHandshake, Sparkles, Star, Trophy, Users } from 'lucide-react'
 import { Spinner, Message } from '../public/auth/AuthUi'
-import type { AppApi, ChampionsBoard, ChampionsCategory, ChampionsPeriod, ChampionsPeriodBoard, ChampionsScope } from './api'
+import type { AppApi, ChampionsBoard, ChampionsCategory, ChampionsPeriod, ChampionsPeriodBoard, ChampionsScope, ChampionsWording } from './api'
 import { useAppApi } from './AppApiContext'
 import { useLoad } from './components'
 import { clearLoadCache } from './loadCache'
@@ -88,6 +88,45 @@ export function RowPoints({ points, exact, className }: { points: number; exact:
 export const SHOW_ME_LABEL = 'Show me on the Splitpost leaderboard'
 export const SHOW_ME_DETAIL =
   'Let other members see your display name, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime.'
+/**
+ * The founder-approved opt-in wording of Dec 25, 2026 (premium redesign v8, 20270131400000), shown only when the server
+ * reports it as current (so member Production keeps SHOW_ME_DETAIL until its release); turning it on then records it.
+ */
+export const CURRENT_OPT_IN_WORDING = '2026-12-25'
+export const SHOW_ME_DETAIL_V8 =
+  'Let other members see your display name, profile photo, main interest, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime.'
+/** The founder-approved prompt for a member shown under the earlier wording (Dec 25, 2026). */
+export const REOPT_IN_PROMPT = 'Turn on again to show your photo'
+
+/** The opt-in wording the server reports (app_champions_opt_in), read again after each choice; null on member Production. */
+export function useOptInWording(api: AppApi): { wording: ChampionsWording | null; refresh: () => Promise<void> } {
+  const [wording, setWording] = useState<ChampionsWording | null>(null)
+  const refresh = useCallback(async () => {
+    if (!api.championsOptIn) return
+    try {
+      setWording(await api.championsOptIn())
+    } catch {
+      setWording(null)
+    }
+  }, [api])
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+  return { wording, refresh }
+}
+
+/** The opt-in text for what the server reports: the new wording only when it is current there. */
+export function showMeDetail(w: ChampionsWording | null | undefined): string {
+  return w?.optInWording === CURRENT_OPT_IN_WORDING ? SHOW_ME_DETAIL_V8 : SHOW_ME_DETAIL
+}
+/** The wording to record when turning it on: the current one when the server reports it, else none (the earlier call). */
+export function optInWordingToRecord(w: ChampionsWording | null | undefined): string | undefined {
+  return w?.optInWording === CURRENT_OPT_IN_WORDING ? CURRENT_OPT_IN_WORDING : undefined
+}
+/** Whether to offer REOPT_IN_PROMPT: shown, the new wording current on the server, and the member accepted an earlier one. */
+export function needsReOptIn(w: (ChampionsWording & { showInChampions: boolean }) | null | undefined): boolean {
+  return !!w && w.showInChampions && w.optInWording === CURRENT_OPT_IN_WORDING && w.myOptInWording !== CURRENT_OPT_IN_WORDING
+}
 
 /**
  * The empty board (gate not met, too few members, or My Clique under its minimum). Only the caller's own choice decides
@@ -381,6 +420,7 @@ function ChampionsPeriodsView() {
   const v3 = useDesignV3On()
   const panelId = useId()
   const [busy, setBusy] = useState(false)
+  const optIn = useOptInWording(api)
   const [saveError, setSaveError] = useState<unknown>(null)
   // My Clique is offered once the period board answered (never on the fallback).
   const [periodsLive, setPeriodsLive] = useState(false)
@@ -413,10 +453,26 @@ function ChampionsPeriodsView() {
     setBusy(true)
     setSaveError(null)
     try {
-      await api.setShowInChampions(next)
+      const wording = next ? optInWordingToRecord(optIn.wording) : undefined
+      await (wording ? api.setShowInChampions(next, wording) : api.setShowInChampions(next))
       clearChampionsCache()
       if (!next) setData({ ...data, board: { ...data.board, showInChampions: false, me: null } })
-      await reload()
+      await Promise.all([reload(), optIn.refresh()])
+    } catch (e) {
+      setSaveError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function reOptIn() {
+    if (!data || !api.setShowInChampions) return
+    setBusy(true)
+    setSaveError(null)
+    try {
+      await api.setShowInChampions(true, CURRENT_OPT_IN_WORDING)
+      clearChampionsCache()
+      await Promise.all([reload(), optIn.refresh()])
     } catch (e) {
       setSaveError(e)
     } finally {
@@ -528,7 +584,7 @@ function ChampionsPeriodsView() {
             ) : (
               <EmptyBoard joined={board.showInChampions} clique={scope === 'clique'} when={p.when} category={category} />
             )}
-            <ShowToggle show={board.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} />
+            <ShowToggle show={board.showInChampions} wording={optIn.wording} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} onReOptIn={() => void reOptIn()} />
             {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
           </>
         ) : category !== 'overall' ? (
@@ -548,6 +604,7 @@ function ChampionsView() {
   const { data, error, loading, reload, setData } = useBoard(period)
   const v3 = useDesignV3On()
   const [busy, setBusy] = useState(false)
+  const optIn = useOptInWording(api)
   const [saveError, setSaveError] = useState<unknown>(null)
   const p = PERIODS.find((x) => x.id === period)!
 
@@ -557,11 +614,27 @@ function ChampionsView() {
     setBusy(true)
     setSaveError(null)
     try {
-      await api.setShowInChampions(next)
+      const wording = next ? optInWordingToRecord(optIn.wording) : undefined
+      await (wording ? api.setShowInChampions(next, wording) : api.setShowInChampions(next))
       // The choice is committed: nothing kept from before may show, and the next read reflects it.
       clearChampionsCache()
       if (!next) setData({ ...data, showInChampions: false, me: null })
-      await reload()
+      await Promise.all([reload(), optIn.refresh()])
+    } catch (e) {
+      setSaveError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function reOptIn() {
+    if (!data || !api.setShowInChampions) return
+    setBusy(true)
+    setSaveError(null)
+    try {
+      await api.setShowInChampions(true, CURRENT_OPT_IN_WORDING)
+      clearChampionsCache()
+      await Promise.all([reload(), optIn.refresh()])
     } catch (e) {
       setSaveError(e)
     } finally {
@@ -630,7 +703,7 @@ function ChampionsView() {
           ) : (
             <EmptyBoard joined={data.showInChampions} clique={false} when={p.when} />
           )}
-          <ShowToggle show={data.showInChampions} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} />
+          <ShowToggle show={data.showInChampions} wording={optIn.wording} disabled={busy || !api.setShowInChampions} onToggle={() => void toggle()} onReOptIn={() => void reOptIn()} />
           {saveError ? <Message tone="error">Your choice wasn’t saved. Please try again.</Message> : null}
         </>
       ) : (
@@ -641,9 +714,26 @@ function ChampionsView() {
   )
 }
 
-/** The member's own choice to appear (the same switch and the founder-approved copy in both boards). */
-function ShowToggle({ show, disabled, onToggle }: { show: boolean; disabled: boolean; onToggle: () => void }) {
+/**
+ * The member's own choice to appear (the same switch and the founder-approved copy in both boards). The copy is the
+ * wording the server reports as current (showMeDetail); a member shown under an earlier wording is offered
+ * REOPT_IN_PROMPT, which records the current one.
+ */
+function ShowToggle({
+  show,
+  wording,
+  disabled,
+  onToggle,
+  onReOptIn,
+}: {
+  show: boolean
+  wording?: ChampionsWording | null
+  disabled: boolean
+  onToggle: () => void
+  onReOptIn?: () => void
+}) {
   const labelId = useId()
+  const reOpt = !!onReOptIn && needsReOptIn(wording ? { ...wording, showInChampions: show } : null)
   return (
     <div className="v8c-show flex items-center gap-3 rounded-[18px] border border-card-edge bg-card px-3.5 py-3">
       <span className="grid flex-1 gap-0.5">
@@ -651,8 +741,19 @@ function ShowToggle({ show, disabled, onToggle }: { show: boolean; disabled: boo
           {SHOW_ME_LABEL}
         </span>
         <span className="text-meta leading-snug text-muted" data-testid="champions-show-detail">
-          {SHOW_ME_DETAIL}
+          {showMeDetail(wording)}
         </span>
+        {reOpt && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onReOptIn}
+            className="justify-self-start text-meta font-semibold text-brand-600 underline-offset-2 hover:underline disabled:opacity-60"
+            data-testid="champions-reoptin"
+          >
+            {REOPT_IN_PROMPT}
+          </button>
+        )}
       </span>
       <button
         type="button"
