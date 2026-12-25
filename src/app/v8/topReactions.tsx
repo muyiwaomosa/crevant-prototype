@@ -141,7 +141,8 @@ function Thumb({ post }: { post: Post | null }) {
 const first = (m: MemberSummary) => m.displayName.trim().split(/\s+/)[0] || m.displayName
 const likesLabel = (n: number) => (n === 1 ? '1 like' : `${n.toLocaleString('en')} likes`)
 
-function TopList({ items, kicker }: { items: TopReaction[]; kicker: string }) {
+/** The ranked list (the number one card, then rows); Discover's Reactions view shows it too (v8.2). */
+export function TopList({ items, kicker }: { items: TopReaction[]; kicker: string }) {
   const skin = useV8Skin()
   const split = useSplitLabelShown()
   const [hero, ...rest] = items

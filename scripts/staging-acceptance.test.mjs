@@ -295,7 +295,7 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   // FA5: a v8 Home card's caption sits on its colour block (inside it); the counts pill still below the picture.
   assert.match(h, /!!a\.querySelector\('\[data-testid="v8-block"\]'\)\?\.contains\(c\)/)
   // Premium redesign PR B (design_v3), inside V3: the Clique card (open, circles, folds), one ground on every screen,
-  // Discover blended, your own profile (the username once, Help & support; Posts, Reactions and Saved only), another's
+  // Discover simplified (For you | Interests | Reactions), your own profile (the username once, Help & support; Posts, Reactions and Saved only), another's
   // (Support beside Follow and Clique, no coming-soon card; founder, Dec 24) and My Split (the ring, no tick); the old
   // capsule is a failure. The header: Insights, Settings and the bell at the top, named, never overlapping.
   assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
@@ -314,17 +314,23 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
   // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
   assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)
-  // v8.1 Discover (founder, Dec 25, the approved prototype): For you always first, one pill chosen; For you's hero is
-  // Picked for you (possibly none), an interest pill's hero names it (28px corners); no Picked for you strip; no tabs:
-  // Browse interests (its See all opens every interest) and More to explore. Each creator tile shows a picture or the
-  // creator's portrait, and the hero is never empty.
-  assert.match(h, /problems\.push\('Discover is not the v8\.1 design \(the large title and search on the ground, For you first, one chosen pill, the hero naming an interest, no Picked for you strip, Browse interests and More to explore in place of the tabs\)'\)/)
-  assert.match(h, /const forYouOk = d\.pills\[0\] === 'For you'/)
-  assert.match(h, /const heroOk = d\.pressed\.length === 1 && \(d\.pressed\[0\] === 'For you' \? d\.heroName === null \|\| d\.heroRadius >= 27\.5 : d\.heroName === d\.pressed\[0\] && d\.heroRadius >= 27\.5\)/)
-  assert.match(h, /browse: !!q\('\[data-testid="discover-browse-interests"\] a\[href="\/app\/discover\?tab=topics"\]'\) && !!q\('\[data-testid="discover-more-posts"\]'\)/)
-  assert.match(h, /d\.titleSize < 33 \|\| !forYouOk \|\| !heroOk \|\| d\.picked \|\| d\.tabs \|\| !d\.browse \|\| !d\.pillTargets/)
-  assert.match(h, /!c\.querySelector\('\[data-testid="discover-creator-picture"\] img'\) && !c\.querySelector\('\[data-testid="discover-creator-portrait"\] \[data-avatar\]'\)/)
-  assert.match(h, /empty: empty \+ heroEmpty/)
+  // v8.2 Discover (founder, Dec 25: "simplify; make it intentional"): the large title and search, then For you |
+  // Interests (| Reactions) as one segmented control (a v8-seg tab list, 44px), For you chosen; For you one stream with
+  // each post once and at most one Creators you may like row; none of the old sections (hero, pills, Trending, Browse,
+  // More to explore). Each creator card shows a picture; no tile is empty or broken.
+  assert.match(h, /problems\.push\('Discover is not the v8\.2 design \(the large title and search on the ground, For you \| Interests as one segmented control with For you chosen, one stream with each post once and at most one Creators you may like row, none of the old sections\)'\)/)
+  assert.match(h, /const viewsOk = \(d\.views\.join\('\|'\) === 'For you\*\|Interests' \|\| d\.views\.join\('\|'\) === 'For you\*\|Interests\|Reactions'\)/)
+  assert.match(h, /const old = \['discover-hero', 'discover-pills', 'discover-trending', 'discover-browse-interests', 'discover-more-posts', 'discover-interest', 'discover-new-creators', 'discover-creators-rail'\]/)
+  assert.match(h, /d\.titleSize < 33 \|\| !d\.seg \|\| !viewsOk \|\| !d\.segTargets \|\| d\.old\.length \|\| d\.tabs \|\| !d\.unique \|\| d\.rows > 1/)
+  assert.match(h, /seg: !!seg && seg\.classList\.contains\('v8-seg'\) && seg\.getAttribute\('role'\) === 'tablist'/)
+  // Interests: every interest a colour tile, the member's own first and marked, chosen in the views, not pushed; Reactions
+  // (moved from Home) where Staging has the reads: Top reactions (See all opens its page), the latest, or the empty state.
+  assert.match(h, /problems\.push\('Discover Interests is not the v8\.2 view \(every interest as a colour tile, the member’s own first and marked, chosen in the views, not a pushed screen\)'\)/)
+  assert.match(h, /if \(!it\.tiles \|\| !it\.ordered \|\| !it\.marked \|\| it\.pushed \|\| !it\.selected \|\| it\.small\)/)
+  assert.match(h, /problems\.push\('Discover Reactions shows neither Top reactions, the latest reactions nor its empty state'\)/)
+  assert.match(h, /if \(rx\.top && rx\.seeAll !== '\/app\/top-reactions'\) problems\.push/)
+  for (const shot of ['discover-top', 'discover-scrolled', 'discover-interests', 'discover-reactions']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
+  assert.match(h, /const empty = cards\.filter\(\(c\) => !c\.querySelector\('\[data-avatar\]'\)\)\.length/)
   assert.match(h, /problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
   // My Split restructure (founder concept v6): the title, this week, How you earn rows opening their card word for word,
   // the disclaimer verbatim and More, inside V3.
@@ -348,22 +354,26 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const v8at = h.indexOf('let v8ok = true')
   assert.ok(v8at > 0 && h.lastIndexOf('await sw.click()', v8at) < h.lastIndexOf("const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })", v8at), 'the v8 Champions check runs before Show me is switched off')
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
-  // v8 Discover (design_v3, Dec 25), inside V3: the subtitle from the reads (two exact lines), the uppercase title, tinted
-  // pills, Trending ranked 1 to 4 with colour footers, 44px controls; search's filter pills (All chosen) full screen on a
-  // phone; the chosen interest's page (hero name, Follow, Share, Back, Top and New, the grid). J1 finds Kofi's posts in
+  // v8 Discover (design_v3, Dec 25; v8.2), inside V3: the subtitle from the reads (two exact lines), the uppercase title,
+  // named tiles with colour footers, 44px controls; search's filter pills (All chosen) full screen on a phone; an
+  // interest's page opened from the Interests view (hero name, Follow, Share, Back, Top and New, the grid). J1 finds Kofi's posts in
   // the v8 grid's tiles while design_v3 is on, the post cards otherwise.
   assert.match(h, /const subs = \['From your interests and this week’s popular posts', 'Popular interests, creators and posts'\]/)
-  assert.match(h, /problems\.push\('Discover is not the v8 design \(the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls\)'\)/)
-  assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| !v8d\.tinted \|\| !ranked \|\| v8d\.footless \|\| v8d\.small\)/)
+  assert.match(h, /problems\.push\('Discover is not the v8 design \(the subtitle from the reads, the uppercase title, named tiles with colour footers, 44px controls\)'\)/)
+  assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| v8d\.footless \|\| v8d\.unlabelled \|\| v8d\.small\)/)
+  assert.match(h, /const chosen = it\.href/)
   assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Interests filters, All chosen, 44px; full screen on a phone\)'\)/)
   assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Interests'/)
-  // v8.1: no tabs while design_v3 is on; every interest opens from Browse interests' See all (the keyboard too).
-  assert.match(h, /if \(!\/\[\?&\]tab=topics\\b\/\.test\(page\.url\(\)\)\) await page\.getByTestId\('discover-interests-see-all'\)\.click\(\)/)
-  assert.match(h, /await page\.getByTestId\('discover-interests-see-all'\)\.focus\(\)\n\s*await page\.keyboard\.press\('Enter'\)/)
+  // v8.2: every interest opens from Interests in Discover's views (?tab=topics, the Topics tab's test id), and the
+  // keyboard moves from For you to Interests with the arrow keys, replacing the entry; the views count as a row (FA-03).
+  assert.match(h, /const tab = page\.getByTestId\('discover-tab-topics'\)\n\s*await tab\.waitFor\(\)\n\s*if \(\(await tab\.getAttribute\('aria-selected'\)\) !== 'true'\) await tab\.click\(\)/)
+  assert.match(h, /await page\.getByTestId\('discover-tab-posts'\)\.focus\(\)\n\s*await page\.keyboard\.press\('ArrowRight'\)/)
+  assert.match(h, /moved = chosen && focused && replaced/)
+  assert.match(h, /\[data-testid="discover-tabs"\], \[data-testid="discover-seg"\], \[data-testid="discover-sheet"\] \[role="group"\]/)
   assert.match(h, /problems\.push\(`the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\): \$\{chosen\}/)
   assert.match(h, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share \|\| !ip\.back \|\| ip\.tabs\.join\('\|'\) !== 'Top\*\|New' \|\| \(!ip\.tiles && !ip\.empty\) \|\| \(vp === 'mobile' && !ip\.headerHidden\) \|\| ip\.videos\)/)
   assert.match(h, /ip\.tabs\.join\('\|'\) !== 'Top\*\|New'/)
-  for (const shot of ['discover-trending', 'discover-search', 'interest']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
+  for (const shot of ['discover-search', 'interest']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
   assert.match(h, /const posts = await visible\(page\.locator\(v8Topic \? '\[data-testid="v8-interest-grid"\] a\[data-testid="mosaic-tile"\]' : 'article\[data-testid="post"\]'\)\.filter\(\{ hasText: 'Kofi' \}\)\)/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()

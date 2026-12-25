@@ -141,9 +141,6 @@
  * Pills: interests (and the search filters, sub-topics): a 22% tint of the pill's colour with its dot; chosen is ink
  * with the ground's colour (white with navy in the dark skin).
  */
-:root[data-design-v3] .v8d-pills-nav {
-  margin: 0 -12px;
-}
 :root[data-design-v3] .v8d-pills {
   display: flex;
   gap: 8px;
@@ -278,10 +275,6 @@
   padding: 0 14px;
   font-size: 13.5px;
 }
-:root[data-design-v3] .v8d-cc .v8d-follow[data-look='v8-white'] {
-  padding: 0 14px;
-  font-size: 13.5px;
-}
 :root[data-design-v3] .v8d-follow[data-look='v8-row'] {
   padding: 0 16px;
   font-size: 14px;
@@ -323,42 +316,8 @@
 }
 
 /* ---------------------------------------------------------------------------
- * The interest hero.
+ * A cover picture: fills its box (tiles, the interest page's hero).
  */
-:root[data-design-v3] .v8d-hero-sec {
-  padding-top: 14px;
-}
-:root[data-design-v3] .v8d-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--v8-r-xl);
-  background: var(--v8-f, var(--v8-cobalt));
-  color: var(--v8-t, #ffffff);
-  box-shadow: var(--v8-pcsh);
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
-}
-:root[data-design-v3] .v8d-hero[data-image='loading'] {
-  height: 360px;
-  background: var(--v8-surf);
-  box-shadow: none;
-}
-:root[data-design-v3] .v8d-hero-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-:root[data-design-v3] .v8d-hero-link:focus-visible {
-  outline: 3px solid var(--v8-t);
-  outline-offset: -6px;
-  border-radius: var(--v8-r-xl);
-}
-:root[data-design-v3] .v8d-hero-media {
-  position: relative;
-  display: block;
-  height: 230px;
-  overflow: hidden;
-  background: var(--v8-fs, #0d1426);
-}
 :root[data-design-v3] .v8d-cover {
   position: absolute;
   inset: 0;
@@ -366,212 +325,15 @@
   height: 100%;
   object-fit: cover;
 }
-:root[data-design-v3] .v8d-hero-fade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0) 35%, color-mix(in srgb, var(--v8-f) 70%, transparent) 75%, var(--v8-f));
-}
-:root[data-design-v3] .v8d-hero-text {
-  position: relative;
-  z-index: 2;
-  display: block;
-  margin-top: -64px;
-  padding: 0 18px;
-}
-:root[data-design-v3] .v8d-hero[data-image='none'] .v8d-hero-text {
-  margin-top: 0;
-  padding-top: 64px;
-}
-:root[data-design-v3] .v8d-hero-name {
-  display: block;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 46px;
-  line-height: 0.92;
-  font-stretch: 118%;
-  font-variation-settings: 'wdth' 118;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-:root[data-design-v3] .v8d-hero-line {
-  display: block;
-  margin-top: 8px;
-  font: 500 14px/20px var(--v8-font-body);
-}
-:root[data-design-v3] .v8d-hero-foot {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 18px 18px;
-}
-:root[data-design-v3] .v8d-hero > .v8d-hero-link:last-child .v8d-hero-text {
-  padding-bottom: 18px;
-}
-:root[data-design-v3] .v8d-kick {
-  position: absolute;
-  left: 14px;
-  top: 14px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100% - 28px);
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 16px;
-  background: var(--v8-on-media);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #ffffff;
-  font: 700 12px var(--v8-font-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-:root[data-design-v3] .v8d-hero[data-image='none'] .v8d-kick {
-  background: var(--v8-pill);
-  color: var(--v8-t);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-:root[data-design-v3] .v8d-stack {
-  display: inline-flex;
-  align-items: center;
-  padding-left: 10px;
-}
-:root[data-design-v3] .v8d-stack > * {
-  margin-left: -10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--v8-f);
-}
-
-/* Light skin: the picture inset at 24px corners in the solid card, the name beneath it. */
-:root[data-design-v3] .v8d-hero[data-layout='light'] {
-  padding: 12px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-media {
-  height: 190px;
-  border-radius: 24px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-fade {
-  display: none;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-text {
-  margin-top: 0;
-  padding: 14px 6px 0;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'][data-image='none'] .v8d-hero-text {
-  padding-top: 56px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-hero-foot {
-  padding: 14px 6px 6px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] > .v8d-hero-link:last-child .v8d-hero-text {
-  padding-bottom: 6px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'] .v8d-kick {
-  left: 24px;
-  top: 24px;
-}
-:root[data-design-v3] .v8d-hero[data-layout='light'][data-image='none'] .v8d-kick {
-  left: 18px;
-  top: 18px;
-}
 
 /* ---------------------------------------------------------------------------
- * Rails: the creators to follow, the interest page's faces.
+ * Rails: Creators you may like, the interest page's faces.
  */
 :root[data-design-v3] .v8d-rail.v8d-rail {
   gap: 12px;
   margin: 0 -12px;
   padding: 14px 12px 20px;
   scroll-padding: 0 12px;
-}
-:root[data-design-v3] .v8d-cc {
-  position: relative;
-  flex: none;
-  width: 204px;
-  overflow: hidden;
-  border-radius: 30px;
-  background: var(--v8-f);
-  color: var(--v8-t);
-  box-shadow: var(--v8-pcsh);
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
-}
-:root[data-design-v3] .v8d-cc-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-:root[data-design-v3] .v8d-cc-link:focus-visible {
-  outline: 3px solid var(--v8-t);
-  outline-offset: -5px;
-  border-radius: 30px;
-}
-:root[data-design-v3] .v8d-cc-pic {
-  position: relative;
-  display: block;
-  height: 196px;
-  overflow: hidden;
-  background: var(--v8-fs);
-}
-:root[data-design-v3] .v8d-cc-pic[data-portrait] {
-  display: grid;
-  place-items: center;
-  background: var(--v8-fs, var(--v8-f));
-}
-:root[data-design-v3] .v8d-cc-pic[data-portrait] [data-avatar] {
-  box-shadow: 0 0 0 4px var(--v8-f);
-}
-:root[data-design-v3] .v8d-cc-foot {
-  display: block;
-  padding: 12px 14px 14px;
-}
-:root[data-design-v3] .v8d-cc-name {
-  display: block;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 26px;
-  line-height: 1;
-  font-stretch: 112%;
-  font-variation-settings: 'wdth' 112;
-  text-transform: uppercase;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-design-v3] .v8d-cc-label {
-  display: block;
-  margin-top: 4px;
-  font: 600 13px/18px var(--v8-font-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-design-v3] .v8d-cc-works {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  height: 52px;
-  margin: -4px 14px 14px;
-}
-:root[data-design-v3] .v8d-cc-work {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 10px;
-}
-:root[data-design-v3] .v8d-cc-follow {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  z-index: 2;
 }
 
 /* ---------------------------------------------------------------------------
@@ -734,8 +496,7 @@
   height: 250px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-design-v3] .v8d-skel-tile,
-  :root[data-design-v3] .v8d-hero[data-image='loading'] {
+  :root[data-design-v3] .v8d-skel-tile {
     animation: v8d-pulse 1.4s ease-in-out infinite;
   }
 }
@@ -746,65 +507,8 @@
 }
 
 /* ---------------------------------------------------------------------------
- * An interest you might like; new creators to watch.
+ * Creators to follow (Interests): one row each, Follow at the end.
  */
-:root[data-design-v3] .v8d-like {
-  margin-top: 14px;
-  padding: 4px;
-  overflow: hidden;
-  border-radius: var(--v8-r-xl);
-  background: var(--v8-f);
-  color: var(--v8-t);
-  box-shadow: var(--v8-pcsh);
-  transition: background-color var(--v8-dur-l) var(--v8-ease);
-}
-:root[data-design-v3] .v8d-like-pics {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  height: 150px;
-}
-:root[data-design-v3] .v8d-like-pic {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  border-radius: 30px 30px 22px 22px;
-  background: #0d1426;
-}
-:root[data-design-v3] .v8d-like-lab {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px 14px;
-}
-:root[data-design-v3] .v8d-like[data-photos='0'] .v8d-like-lab {
-  padding: 22px 18px;
-}
-:root[data-design-v3] .v8d-like-name {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: inherit;
-  text-decoration: none;
-  font-family: var(--v8-font-display);
-  font-weight: 900;
-  font-size: 32px;
-  line-height: 0.95;
-  font-stretch: 115%;
-  font-variation-settings: 'wdth' 115;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-:root[data-design-v3] .v8d-like-name:focus-visible {
-  outline: 3px solid var(--v8-t);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-:root[data-design-v3] .v8d-like-desc {
-  margin: 2px 0 0;
-  font: 600 13px/18px var(--v8-font-body);
-}
 :root[data-design-v3] .v8d-new {
   display: flex;
   flex-direction: column;
@@ -857,17 +561,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-:root[data-design-v3] .v8d-row-thumbs {
-  display: flex;
-  flex: none;
-  gap: 4px;
-}
-:root[data-design-v3] .v8d-row-thumb {
-  width: 40px;
-  height: 52px;
-  object-fit: cover;
-  border-radius: 10px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1221,18 +914,11 @@
  * word (no "SPIRITUALI / TY"), wraps only between words, and is never hyphenated. Archivo 900 capitals at 115-120% width
  * average under 0.8em a letter; useFitWords corrects any title the estimate misses.
  */
-:root[data-design-v3] .v8d-hero-text,
 :root[data-design-v3] .v8d-thero-body,
-:root[data-design-v3] .v8d-like-lab > .min-w-0,
 :root[data-design-v3] .v8d-it {
   container-type: inline-size;
 }
-:root[data-design-v3] .v8d-like-lab > .min-w-0 {
-  flex: 1;
-}
-:root[data-design-v3] .v8d-hero-name.v8d-hero-name,
 :root[data-design-v3] main h1.v8d-thero-name.v8d-thero-name,
-:root[data-design-v3] .v8d-like-fit,
 :root[data-design-v3] .v8d-it-name {
   display: block;
   max-width: 100%;
@@ -1242,48 +928,20 @@
   hyphens: manual;
   text-wrap: balance;
 }
-:root[data-design-v3] .v8d-hero-name.v8d-hero-name {
-  font-size: min(46px, calc(100cqw / (var(--v8d-fit, 8) * 0.8)));
-}
 :root[data-design-v3] main h1.v8d-thero-name.v8d-thero-name {
   font-size: min(56px, calc(100cqw / (var(--v8d-fit, 8) * 0.82)));
 }
-:root[data-design-v3] .v8d-like-fit {
-  font-size: min(32px, calc(100cqw / (var(--v8d-fit, 8) * 0.8)));
-}
 
-/*
- * Follow sits in the hero's foot, inside the card with the same padding as the faces (it was absolutely placed and
- * overflowed the card's bottom edge). A long interest name shortens with an ellipsis; the button's name stays whole.
- */
-:root[data-design-v3] .v8d-hero-follow {
-  display: flex;
-  justify-content: flex-end;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-:root[data-design-v3] .v8d-hero-follow > .v8d-follow {
-  max-width: 100%;
-  min-width: 0;
-  flex: 0 1 auto;
-}
+/* A long interest name in Follow shortens with an ellipsis; the button's name stays whole. */
 :root[data-design-v3] .v8d-follow-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:root[data-design-v3] .v8d-hero-foot > .v8d-stack {
-  flex: none;
-}
-
-/* The hero with no picture still has room for its title under the kicker, and its foot inside the card. */
-:root[data-design-v3] .v8d-hero[data-image='none'] {
-  min-height: 0;
-}
 
 /* ---------------------------------------------------------------------------
- * Browse interests: colour tiles, a tag, the interest's name in Archivo capitals (fitted) and its description.
+ * Interests: colour tiles, a tag, the interest's name in Archivo capitals (fitted) and its description.
  */
 :root[data-design-v3] .v8d-it {
   position: relative;
@@ -1377,11 +1035,8 @@
 }
 
 /* ---------------------------------------------------------------------------
- * More to explore: Popular and Latest as v8 pills with Filters, then the grid (the posts Browse used to hold).
+ * For you's Filters button (beside the views) and its panel.
  */
-:root[data-design-v3] .v8d-more-controls {
-  padding: 12px 0 2px;
-}
 :root[data-design-v3] .v8d-feed-chips {
   display: flex;
   flex: 1;
@@ -1405,16 +1060,13 @@
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
 }
-:root[data-design-v3] [data-testid='discover-more-posts'] [data-testid='discover-grid'] [data-testid='mosaic-tile'] {
-  border-radius: 22px;
-}
 
-/* All interests and Creators, opened from See all: their own screen under the Back bar. */
+/* Creators, opened from See all (and Add to Clique): its own screen under the Back bar. */
 :root[data-design-v3] .v8d-section-view {
   padding-top: 4px;
 }
 
-/* All interests: the colour tiles in two columns. */
+/* Interests (and See all interests): the colour tiles in two columns. */
 :root[data-design-v3] .v8d-it-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1425,3 +1077,177 @@
   width: auto;
   height: 168px;
 }
+
+/* ===========================================================================
+ * v8.2 (founder review, Dec 25: "simplify; make it intentional"): the views control (For you | Interests | Reactions,
+ * the foundation's .v8-seg) with For you's Filters beside it; For you as one stream with one Creators you may like row;
+ * Interests (the member's own marked); Reactions (Top reactions, then the latest).
+ */
+:root[data-design-v3] .v8d-views {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+:root[data-design-v3] .v8d-views-seg {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-design-v3] .v8d-filters-on {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--v8-link);
+  box-shadow: 0 0 0 2px var(--v8-bg);
+}
+:root[data-design-v3] .v8d-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--v8-surf);
+}
+:root[data-design-v3]:not([data-theme='dark']) .v8d-filter-panel {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--v8-line);
+}
+:root[data-design-v3] .v8d-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-design-v3] .v8d-view {
+  padding-top: 16px;
+}
+:root[data-design-v3] .v8d-sec-first {
+  margin-top: 4px;
+}
+
+/* For you: the stream, Creators you may like between its first tiles and the rest, then Show more or the end line. */
+:root[data-design-v3] .v8d-fy .v8d-grid + .v8d-cyml,
+:root[data-design-v3] .v8d-cyml + .v8d-grid {
+  margin-top: 22px;
+}
+:root[data-design-v3] .v8d-cyml-rail.v8d-cyml-rail {
+  padding-bottom: 6px;
+}
+:root[data-design-v3] .v8d-cy {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 124px;
+  padding: 12px 8px;
+  border-radius: 24px;
+  background: var(--v8-surf);
+}
+:root[data-design-v3]:not([data-theme='dark']) .v8d-cy {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--v8-line);
+}
+:root[data-design-v3] .v8d-cy-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-height: 44px;
+  color: var(--v8-ink);
+  text-decoration: none;
+  border-radius: 16px;
+}
+:root[data-design-v3] .v8d-cy-link:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8d-cy .v8d-ring-big {
+  margin: 6px 6px 4px;
+}
+:root[data-design-v3] .v8d-face-about {
+  max-width: 108px;
+  font: 500 12px/16px var(--v8-font-body);
+  color: var(--v8-ink2);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8d-cy .v8d-follow {
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+:root[data-design-v3] .v8d-end {
+  margin: 0;
+  padding: 22px 16px 6px;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+  text-align: center;
+}
+:root[data-design-v3] .v8d-end-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--v8-link);
+}
+
+/* Interests: the member's own first, each marked "Yours"; then the rest. */
+:root[data-design-v3] .v8d-cats-head {
+  padding: 14px 8px 0;
+}
+:root[data-design-v3] .v8d-it-mine {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: var(--v8-pill);
+  color: var(--v8-t);
+  font: 800 11.5px/1 var(--v8-font-body);
+  letter-spacing: 0.02em;
+}
+
+/* Creators to follow: the person (a link) and Follow side by side in the row. */
+:root[data-design-v3] .v8d-row-who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 16px;
+}
+:root[data-design-v3] .v8d-row-who:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+
+/* Reactions: the window control under Top reactions' head, the ranked list, the latest as colour tiles. */
+:root[data-design-v3] .v8d-rx-seg {
+  margin-top: 14px;
+}
+:root[data-design-v3] .v8d-rx-panel {
+  padding-top: 14px;
+}
+:root[data-design-v3] .v8d-rx-panel .v8o-top-list {
+  margin: 0;
+}
+:root[data-design-v3] .v8d-rx-none {
+  margin: 0;
+  padding: 18px 8px;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+
