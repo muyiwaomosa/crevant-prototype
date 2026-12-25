@@ -1456,7 +1456,25 @@ export type PostTopicTag = { id: string; label: string; interest: string; intere
  * accepted a privacy notice version the founder approved for the leaderboard.
  */
 export type ChampionsPeriod = 'week' | 'month' | 'all'
-export type ChampionRow = { position: number; displayName: string; points: number }
+export type ChampionRow = {
+  position: number
+  displayName: string
+  points: number
+  /**
+   * Premium redesign v8 (20270131400000, founder decisions Dec 25, 2026): the member's id, only to sign their public
+   * profile photo (avatarLinks), and their public interest label, for members who opted in under the current wording.
+   * Absent otherwise (earlier opt-ins, a moderator-hidden profile, member Production): show initials then.
+   */
+  memberId?: string
+  interest?: string
+}
+/**
+ * Premium redesign v8 (20270131400000): the opt-in wording, from app_champions_opt_in. optInWording is the current
+ * approved wording version the server reports ('2026-12-25' for the new text); myOptInWording is the wording the
+ * member accepted when they turned it on (null for the earlier wording or when not shown).
+ */
+export type ChampionsWording = { optInWording?: string | null; myOptInWording?: string | null }
+export type ChampionsOptIn = ChampionsWording & { showInChampions: boolean }
 export type ChampionsBoard = {
   period: ChampionsPeriod
   showInChampions: boolean
@@ -2485,7 +2503,16 @@ export interface AppApi {
    */
   champions?(period: ChampionsPeriod): Promise<ChampionsBoard | null>
   /** SP-UX-002 v1.3 S7: the member's own choice to appear in Community Champions (app_champions_set_show). */
-  setShowInChampions?(show: boolean): Promise<boolean>
+  /**
+   * The member's own choice to appear. With wording (premium redesign v8, 20270131400000), turning it on records the
+   * opt-in wording the member accepted (app_champions_set_show(p_show, p_wording)); without, the earlier call.
+   */
+  setShowInChampions?(show: boolean, wording?: string): Promise<boolean>
+  /**
+   * Premium redesign v8 (20270131400000): the current opt-in wording and the member's own. Null where the database
+   * doesn't have it (member Production) or Champions is off: keep today's text then.
+   */
+  championsOptIn?(): Promise<ChampionsOptIn | null>
   /**
    * SP-PRODUCT-005 005D (champions_periods): one view of the Champions board with movement and rising members
    * (app_champions_period, migration 20270129400000_sp005_split_journey.sql), read fresh on every call. Expected JSON:
@@ -4065,7 +4092,14 @@ export const POST_TOPIC_LIMIT = 3
  * app_post_topics' answer ({ [postId]: [{ id, label, interest, interest_label }] }) as tags. Anything malformed is
  * dropped rather than shown; at most POST_TOPIC_LIMIT per post, in the server's order, each topic once.
  */
-/** The Champions answer, keeping only display name, position and points of each row (anything else is dropped). */
+/** A Champions row's extras (20270131400000): a well-formed member id and an interest label, else nothing. */
+function championExtras(x: Record<string, unknown>): { memberId?: string; interest?: string } {
+  const out: { memberId?: string; interest?: string } = {}
+  if (typeof x.member_id === 'string' && UUID_RE.test(x.member_id)) out.memberId = x.member_id
+  if (typeof x.interest === 'string' && x.interest.trim() !== '') out.interest = x.interest
+  return out
+}
+/** The Champions answer, keeping only display name, position and points of each row, and their approved extras (memberId, interest); anything else is dropped. */
 export function toChampionsBoard(data: unknown, period: ChampionsPeriod): ChampionsBoard {
   const r = data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v))
@@ -4075,7 +4109,7 @@ export function toChampionsBoard(data: unknown, period: ChampionsPeriod): Champi
     const position = num(x.position)
     const points = num(x.points)
     if (!Number.isInteger(position) || position < 1 || !Number.isFinite(points) || typeof x.display_name !== 'string') continue
-    rows.push({ position, displayName: x.display_name, points })
+    rows.push({ position, displayName: x.display_name, points, ...championExtras(x) })
   }
   rows.sort((a, b) => a.position - b.position)
   const m = r.me && typeof r.me === 'object' ? (r.me as Record<string, unknown>) : null
@@ -4105,7 +4139,14 @@ export function toChampionsPeriodBoard(data: unknown, scope: ChampionsScope): Ch
     const points = finiteNum(x.points)
     if (position === null || !Number.isInteger(position) || position < 1 || points === null || typeof x.display_name !== 'string') continue
     const movement = finiteNum(x.movement)
-    rows.push({ position, displayName: x.display_name, points, movement: movement !== null && Number.isInteger(movement) ? movement : null, rising: x.rising === true })
+    rows.push({
+      position,
+      displayName: x.display_name,
+      points,
+      movement: movement !== null && Number.isInteger(movement) ? movement : null,
+      rising: x.rising === true,
+      ...championExtras(x),
+    })
   }
   rows.sort((a, b) => a.position - b.position)
   const m = record(r.me)
@@ -6529,8 +6570,24 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toChampionsBoard(data, period)
     },
-    async setShowInChampions(show) {
-      const { data, error } = await client.rpc('app_champions_set_show', { p_show: show })
+    async championsOptIn() {
+      const { data, error } = await client.rpc('app_champions_opt_in')
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_opt_in')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      const r = record(data)
+      if (!r) return null
+      return {
+        showInChampions: r.show_in_champions === true,
+        optInWording: typeof r.opt_in_wording === 'string' ? r.opt_in_wording : null,
+        myOptInWording: typeof r.my_opt_in_wording === 'string' ? r.my_opt_in_wording : null,
+      }
+    },
+    async setShowInChampions(show, wording) {
+      const { data, error } = await client.rpc('app_champions_set_show', wording ? { p_show: show, p_wording: wording } : { p_show: show })
       if (error) {
         if (isMissingFunction(error, 'app_champions_set_show')) throw new AppApiError('not_available')
         throw toAppError(error)
