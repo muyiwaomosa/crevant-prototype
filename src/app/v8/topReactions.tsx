@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Flame, Heart, Play } from 'lucide-react'
-import type { AppApi, MemberSummary, Post, PostMedia } from '../api'
+import type { AppApi, MemberSummary, Post, PostMedia, TopReactionItem, TopReactionsWindow } from '../api'
 import { useAppApi } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, useLoad } from '../components'
 import { useFeaturesState } from '../onboarding'
@@ -24,28 +24,14 @@ import { V8BackBar, V8BigTitle, clock, shortCount, useV8Skin } from './otherShar
  * Points text: none but today's plain "50/50" label, and only while live_points and reaction_identity are on.
  */
 
-// The read's shapes (src/app/api.ts, branch claude/v8-reactions-data: ReactionItem, TopReactionItem).
-export type TopReactionsWindow = 'today' | 'week' | 'all'
-type ReactionMediaInfo = { kind: 'photo' | 'video'; source: 'post' | 'sequence'; width: number | null; height: number | null; hasPoster: boolean; durationSeconds: number | null }
-export type TopReaction = {
-  id: string
-  createdAt: string
-  body: string
-  media: ReactionMediaInfo | null
-  reactor: MemberSummary
-  original: { id: string; creator: MemberSummary; media: PostMedia | null }
-  splitWithUsername: string
-  likeCount: number
-  likedByMe: boolean
-  rank: number
-  windowLikeCount: number
-}
-type TopReactionsRead = { topReactions?: (window: TopReactionsWindow, limit?: number) => Promise<TopReaction[] | null> }
+// The read's shapes (src/app/api.ts: TopReactionItem, TopReactionsWindow).
+export type { TopReactionsWindow } from '../api'
+/** One ranked reaction (app_top_reactions, api.ts TopReactionItem). */
+export type TopReaction = TopReactionItem
 
 /** The read, when this build's data layer has it (absent: the page says it isn't available). */
-export function topReactionsRead(api: AppApi): TopReactionsRead['topReactions'] {
-  const read = (api as AppApi & TopReactionsRead).topReactions
-  return read ? read.bind(api) : undefined
+export function topReactionsRead(api: AppApi): AppApi['topReactions'] {
+  return api.topReactions?.bind(api)
 }
 
 const TABS: Array<{ id: TopReactionsWindow; label: string; kicker: string; empty: string }> = [
