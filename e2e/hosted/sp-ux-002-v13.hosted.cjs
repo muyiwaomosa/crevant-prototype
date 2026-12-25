@@ -998,6 +998,32 @@ async function established(browser, vp) {
       })
       notes.push(`My Split below the ring: in the redesign ${!!lower}${lower ? `, mint panels ${lower.mint}, cobalt slabs ${lower.slabs}, sections ${lower.sections}` : ''}`)
       if (!lower || lower.mint || lower.slabs) problems.push('My Split below the ring is not the redesign (mint panels or a cobalt slab)')
+      // v8 redesign (design_v3, Dec 25): the balance as a colour card (two blobs, a saffron ring on a white track), the big
+      // Archivo title, How you earn as colour rows (one colour per card), More's rows with icon tiles. Words unchanged.
+      const v8 = await page.evaluate(() => {
+        const cs = (n) => (n ? getComputedStyle(n) : null)
+        const hero = document.querySelector('[data-testid="v3-split-hero"]')
+        const h1 = document.querySelector('[data-testid="v3-split-head"] h1')
+        const arc = hero?.querySelector('[data-testid="v3-split-ring-svg"] circle:nth-of-type(2)')
+        const rows = [...document.querySelectorAll('[data-testid="v3-split-earn-row"]')]
+        const more = [...document.querySelectorAll('[data-testid="v3-split-more-item"]')].filter((n) => !n.hidden)
+        const bg = (n) => cs(n)?.backgroundColor || ''
+        const clear = (c) => !c || c === 'rgba(0, 0, 0, 0)' || c === 'transparent'
+        return {
+          card: !!hero && (!clear(bg(hero)) || cs(hero).backgroundImage !== 'none'),
+          blobs: hero ? hero.querySelectorAll('.v8s-blob[aria-hidden="true"]').length : 0,
+          arc: cs(arc)?.stroke || null,
+          title: h1 ? /Archivo/.test(cs(h1).fontFamily) && cs(h1).textTransform === 'uppercase' : false,
+          rows: rows.length,
+          cards: rows.filter((r) => r.dataset.card && !clear(bg(r))).length,
+          colours: new Set(rows.map(bg)).size,
+          tiles: more.filter((n) => n.querySelector('.v8s-tile svg')).length,
+          more: more.length,
+        }
+      })
+      notes.push(`v8 My Split: colour card ${v8.card}, blobs ${v8.blobs}, ring ${v8.arc}, Archivo title ${v8.title}, colour rows ${v8.cards}/${v8.rows} in ${v8.colours} colours, tiles ${v8.tiles}/${v8.more}`)
+      if (!v8.card || v8.blobs !== 2 || v8.arc !== 'rgb(255, 194, 51)' || !v8.title || v8.cards !== v8.rows || (v8.rows > 1 && v8.colours < 2) || v8.tiles !== v8.more)
+        problems.push('My Split is not the v8 look (colour card, saffron ring, Archivo title, colour rows, More tiles)')
       await page.mouse.wheel(0, 1600)
       await sleep(400)
       await step(page, vp, 'V3', 'split-lower')
@@ -2134,6 +2160,29 @@ async function established(browser, vp) {
         await page.getByRole('tab', { name: tab }).click()
         reads.push(`${tab} ${(await read) && (await page.getByRole('tab', { name: tab }).getAttribute('aria-selected')) === 'true'}`)
       }
+      // v8 redesign (design_v3, Dec 25): the big Archivo title, the v8 tabs, the first three on a podium (one pedestal
+      // each) in the one list, other members' points still rounded ("≈", "Under 10 CP") and only the member's own exact.
+      let v8ok = true
+      if (await designV3(page)) {
+        const c = await page.evaluate(() => {
+          const pageEl = document.querySelector('[data-testid="champions-page"]')
+          const h1 = pageEl?.querySelector('h1')
+          const items = [...document.querySelectorAll('[data-testid="champions-list"] > li')]
+          const pts = items.map((li) => li.querySelector('[data-testid="champions-row-points"]'))
+          return {
+            v8: !!pageEl?.classList.contains('v8-champs'),
+            title: h1 ? /Archivo/.test(getComputedStyle(h1).fontFamily) && getComputedStyle(h1).textTransform === 'uppercase' : false,
+            seg: !!document.querySelector('[role="tablist"][aria-label="Ranking period"].v8-seg'),
+            rows: items.length,
+            places: items.map((li) => li.dataset.place || '').join(','),
+            peds: document.querySelectorAll('[data-testid="champions-list"] [data-testid="v8-champions-pedestal"]').length,
+            loose: pts.filter((p) => p && p.dataset.exact !== 'true' && !/^(≈ [\d,]+ CP|Under 10 CP)$/.test((p.querySelector('[aria-hidden]')?.textContent || '').trim())).length,
+          }
+        })
+        const want = ['1', '2', '3'].slice(0, Math.min(3, c.rows))
+        v8ok = c.v8 && c.title && c.seg && c.peds === want.length && c.places.split(',').slice(0, want.length).join(',') === want.join(',') && !c.loose
+        notes.push(`v8 Champions: page ${c.v8}, Archivo title ${c.title}, v8 tabs ${c.seg}, ${c.rows} row(s), podium ${c.peds} (${c.places || 'none'}), unrounded others ${c.loose}`)
+      }
       await page.getByRole('button', { name: 'How rankings work' }).click()
       const how = await visible(page.getByTestId('champions-how'), 3000)
       const optedIn = (await sw.getAttribute('aria-checked')) === 'true'
@@ -2149,7 +2198,7 @@ async function established(browser, vp) {
       await page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).waitFor()
       const kept = (await page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }).getAttribute('aria-checked')) === 'false'
       notes.push(`periods read fresh: ${reads.join(', ')}; How rankings work ${how}; opted in at start ${optedIn}; off: hidden at once without a reload ${hidden}, still off after a reload ${kept}; test accounts are never ranked, by design, so "you" never appears in the list`)
-      return reads.every((r) => r.endsWith('true')) && how && optedIn && hidden && kept
+      return reads.every((r) => r.endsWith('true')) && how && optedIn && hidden && kept && v8ok
     })
     return true
   } finally {
