@@ -151,3 +151,5 @@
 146_v8_small_reads.sql 20270131300000
 147_v8_champions_avatars.sql 20270131400000
 148_v81_post_extras.sql 20270131600000
+150_v81_champions_member.sql 20270131700000
+151_v81_reactions_member.sql 20270131800000

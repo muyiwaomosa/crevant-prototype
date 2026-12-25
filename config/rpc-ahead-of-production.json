@@ -2,12 +2,12 @@
   "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
   "rpcs": {
     "app_champions": {
-      "migration": "20270126500000_ux13_champions.sql",
-      "note": "SP-UX-002 v1.3 S7, behind community_champions (off). champions returns null when missing (or not_available), so My Split shows no Champions entry and /app/split/champions is not found. Tests: src/app/champions.test.tsx."
+      "migration": "20270131700000_v81_champions_member.sql",
+      "note": "Splitpost v8.1 Champions for member Production (carries SP-UX-002 v1.3 S7, 20270126500000), behind community_champions (off). champions returns null when missing (or not_available), so My Split shows no Champions entry and /app/split/champions is not found. Tests: src/app/champions.test.tsx."
     },
     "app_champions_set_show": {
-      "migration": "20270126500000_ux13_champions.sql",
-      "note": "SP-UX-002 v1.3 S7, behind community_champions (off); only called from the Champions page, which needs app_champions. setShowInChampions throws not_available when missing. Tests: src/app/champions.test.tsx."
+      "migration": "20270131700000_v81_champions_member.sql",
+      "note": "Splitpost v8.1 Champions for member Production (carries SP-UX-002 v1.3 S7, 20270126500000), behind community_champions (off); only called from the Champions page, which needs app_champions. setShowInChampions throws not_available when missing. Tests: src/app/champions.test.tsx."
     },
     "app_founder_waitlist_overview": {
       "migration": "20261224000000_waitlist_invitations.sql",
@@ -90,12 +90,12 @@
       "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
     },
     "app_reactions_feed": {
-      "migration": "20270131200000_v8_reactions_data.sql",
-      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). reactionsFeed returns null when missing (PGRST202), so Home shows no Reactions rail; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
+      "migration": "20270131800000_v81_reactions_member.sql",
+      "note": "Splitpost v8.1 reactions for member Production (20270131200000 word for word, behind design_v3 and reactions). reactionsFeed returns null when missing (PGRST202), so Home shows no Reactions rail; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
     },
     "app_top_reactions": {
-      "migration": "20270131200000_v8_reactions_data.sql",
-      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). topReactions returns null when missing (PGRST202), so Home shows no Top reactions rail and the page has nothing to open; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
+      "migration": "20270131800000_v81_reactions_member.sql",
+      "note": "Splitpost v8.1 reactions for member Production (20270131200000 word for word, behind design_v3 and reactions). topReactions returns null when missing (PGRST202), so Home shows no Top reactions rail and the page has nothing to open; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
     },
     "app_member_since": {
       "migration": "20270131300000_v8_small_reads.sql",
@@ -114,8 +114,8 @@
       "note": "Held migration (premium redesign v8, behind design_v3). postsTakes returns null when missing (PGRST202), so cards fall back to postTakes per post. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
     },
     "app_champions_opt_in": {
-      "migration": "20270131400000_v8_champions_avatars.sql",
-      "note": "Held migration (premium redesign v8, behind community_champions). championsOptIn returns null when missing (PGRST202) or not_available, so Champions keeps today's opt-in text, records no wording and offers no re-opt-in prompt. Tests: src/app/championsWording.test.tsx."
+      "migration": "20270131700000_v81_champions_member.sql",
+      "note": "Splitpost v8.1 Champions for member Production (carries 20270131400000's opt-in wording), behind community_champions (off). championsOptIn returns null when missing (PGRST202) or not_available, so Champions keeps today's opt-in text, records no wording and offers no re-opt-in prompt. Tests: src/app/championsWording.test.tsx."
     },
     "app_post_extras": {
       "migration": "20270131600000_v81_post_extras.sql",

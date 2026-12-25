@@ -3,7 +3,8 @@
 # (docs/sp-ux-002/v1.3/production/01-production-v13-activate-ab.sql), run exactly as the founder runs it in the SQL
 # editor (the whole file, one psql -f), on a database shaped like member Production: only the member subset of
 # migrations (supabase/members-held-migrations.txt left out, so the Group D migrations 20270126400000 and
-# 20270126500000 are absent), the identity marker present, one launch founder, tx-0.2 active, the launch gate closed,
+# 20270126500000 are absent; the Champions objects come only from 20270131700000), the identity marker present, one
+# launch founder, tx-0.2 active, the launch gate closed,
 # pg_cron stood in for, genuine members with points, a qualification and accepted policies who must never be touched,
 # and the sample publishing queue's subjects. Run by scripts/db/test.sh.
 #
@@ -63,8 +64,13 @@ for v in $UNHELD; do
   f=$(ls supabase/migrations/${v}_*.sql)
   "${P[@]}" -f "$f" >/dev/null 2>&1 || fail "migration $f"
 done
-[ "$(q "select to_regclass('sim.recognition_settings') is null and to_regclass('sim.champions_totals') is null")" = t ] \
-  || fail "test setup: a held Group D object exists"
+# Group D stays held: feedback recognition (20270126400000) is absent. The Champions objects exist only because the
+# v8.1 Champions release (20270131700000, never held) carries them; 20270126500000 itself stays held. Its daily
+# refresh job is not scheduled here: pg_cron is stood in for only after the migrations (so the Home jobs checked
+# below are the only ux13- jobs).
+grep -qx 20270131700000 <<<"$UNHELD" || fail "test setup: 20270131700000 is not in the member subset"
+[ "$(q "select to_regclass('sim.recognition_settings') is null")" = t ] || fail "test setup: a held Group D object exists (feedback recognition)"
+[ "$(q "select to_regclass('sim.champions_totals') is not null")" = t ] || fail "test setup: the v8.1 Champions objects (20270131700000) are missing"
 F=00000000-0000-4000-8000-00000000f13f
 "${P[@]}" >/dev/null <<SQL
 create schema supabase_migrations;
