@@ -6,7 +6,7 @@ import './designV2Dark.css'
 import './designV3.css'
 // v8 redesign (design_v3): its tokens and shell, after designV3.css so they replace that look. Gated the same way.
 import './designV8.css'
-import { THEME_ATTRIBUTE, resolvesDark, useDeviceDark, useThemeChoice } from './theme'
+import { THEME_ATTRIBUTE, effectiveThemeChoice, resolvesDark, useDeviceDark, useThemeChoice, useThemeChosen } from './theme'
 
 /** The root element's attribute that switches on the new visual system's tokens (designV2.css). */
 export const DESIGN_ATTRIBUTE = 'data-design'
@@ -37,8 +37,10 @@ export function useDesignV2(features: Features | null | undefined): void {
   }, [v3])
   // Dark mode (theme.ts, designV2Dark.css): only with the new visual system; the device's setting unless the member chose.
   const choice = useThemeChoice()
+  const chosen = useThemeChosen()
   const deviceDark = useDeviceDark()
-  const dark = on && resolvesDark(choice, deviceDark)
+  // v8 redesign (design_v3): Light is the default skin when nothing is chosen on this device (theme.ts).
+  const dark = on && resolvesDark(effectiveThemeChoice(choice, chosen, features?.designV3 === true), deviceDark)
   useEffect(() => {
     const root = document.documentElement
     if (dark) root.setAttribute(THEME_ATTRIBUTE, 'dark')
