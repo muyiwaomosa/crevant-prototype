@@ -673,6 +673,11 @@ begin
   if to_regprocedure('public.app_champions_set_show(boolean,text)') is not null then
     expected := expected || array['public.app_champions_set_show(boolean,text)', 'public.app_champions_opt_in()'];
   end if;
+  -- Splitpost v8.1 (20270131600000): a post's colour skin and story, saved by its author on their own live original post
+  -- and read for live posts of visible members; tested in 99998, checked in 148.
+  if to_regprocedure('public.app_post_extras(uuid[])') is not null then
+    expected := expected || array['public.app_post_extras(uuid[])', 'public.app_set_post_extras(uuid,text,text)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

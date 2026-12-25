@@ -1898,3 +1898,103 @@
   font: 700 12px/1 var(--v8-font-body);
   color: var(--v8-ink2);
 }
+
+/* ---------------------------------------------------------------------------
+   Splitpost v8.1: the reading page. A post with a long-form story: after the headline on the post's colour, the story
+   on the page's own ground (the reading surface), set to a ~65 character measure with generous leading, in Inter
+   with Archivo headings and pull quotes; then the actions, the reactions and the comments. story.tsx explains the
+   plain-text conventions and the hidden future ad slots ([data-ad-slot]: display none, nothing loaded). */
+:root[data-design-v3] .v8o-kicker {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 18px 0 0;
+  padding: 0 12px;
+  border-radius: var(--v8-r-pill);
+  background: var(--v8-pill);
+  color: var(--v8-t);
+  font: 800 12px/1 var(--v8-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+:root[data-design-v3] .v8o-post[data-story] .v8o-head {
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+  display: block;
+}
+:root[data-design-v3] .v8o-post[data-story] .v8o-text {
+  font: 500 18px/1.5 var(--v8-font-body);
+}
+:root[data-design-v3] .v8o-read {
+  margin-top: 28px;
+  margin-bottom: -30px;
+  padding: 32px 20px 30px;
+  border-radius: 32px 32px 0 0;
+  background: var(--v8-bg);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8o-read-end {
+  max-width: 65ch;
+  margin: 28px auto 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--v8-line);
+}
+:root[data-design-v3] .v8o-read-end .v8o-acts {
+  margin-top: 0;
+}
+:root[data-design-v3] .v8o-post[data-story] .v8o-rxrail {
+  margin-top: 30px;
+  border-radius: 0;
+  border-top: 1px solid var(--v8-line);
+}
+:root[data-design-v3] .v8s-story {
+  max-width: 65ch;
+  margin: 0 auto;
+  font: 400 18px/1.72 var(--v8-font-body);
+  color: var(--v8-ink);
+  overflow-wrap: break-word;
+}
+:root[data-design-v3] .v8s-p {
+  margin: 0 0 1.15em;
+  white-space: pre-line;
+}
+/* The first paragraph opens with a drop of weight, as an article's lede. */
+:root[data-design-v3] .v8s-story > .v8s-p:first-child::first-line {
+  font-weight: 700;
+}
+:root[data-design-v3] .v8s-p a,
+:root[data-design-v3] .v8s-quote a {
+  color: var(--v8-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:root[data-design-v3] .v8s-h {
+  margin: 1.6em 0 0.5em;
+  font: 800 23px/1.2 var(--v8-font-display);
+  font-stretch: var(--v8-title-stretch);
+  letter-spacing: -0.01em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8s-quote {
+  margin: 1.5em 0;
+  padding: 4px 0 4px 18px;
+  border-left: 5px solid var(--v8-f);
+}
+:root[data-design-v3] .v8s-quote p {
+  margin: 0;
+  font: 900 24px/1.12 var(--v8-font-display);
+  font-stretch: var(--v8-caption-stretch);
+  text-transform: uppercase;
+  white-space: pre-line;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8s-break {
+  height: 8px;
+  margin: 2em auto;
+  border: 0;
+  background: radial-gradient(circle, var(--v8-ink3) 3px, transparent 3.5px) center / 24px 8px repeat-x;
+  width: 72px;
+}
+:root[data-design-v3] [data-ad-slot] {
+  display: none !important;
+}

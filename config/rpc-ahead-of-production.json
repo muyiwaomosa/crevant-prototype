@@ -116,6 +116,14 @@
     "app_champions_opt_in": {
       "migration": "20270131400000_v8_champions_avatars.sql",
       "note": "Held migration (premium redesign v8, behind community_champions). championsOptIn returns null when missing (PGRST202) or not_available, so Champions keeps today's opt-in text, records no wording and offers no re-opt-in prompt. Tests: src/app/championsWording.test.tsx."
+    },
+    "app_post_extras": {
+      "migration": "20270131600000_v81_post_extras.sql",
+      "note": "Splitpost v8.1 migration (behind design_v3 in the app; held from member Production until its own release). postExtras returns null when missing (PGRST202), so every card and post page is Auto with no story, and Create and Edit post offer neither the skin picker nor the story field (usePostExtrasAvailable). Tests: src/app/api.test.ts 'v8.1 post extras'; src/app/postExtras.test.tsx."
+    },
+    "app_set_post_extras": {
+      "migration": "20270131600000_v81_post_extras.sql",
+      "note": "Splitpost v8.1 migration (held from member Production until its own release). Called only once app_post_extras has answered (usePostExtrasAvailable), so never while the migration is missing; a failure after publishing leaves the post as published (Auto, no story). Tests: src/app/postExtras.test.tsx; src/app/v8/profileCreate.test.tsx."
     }
   }
 }

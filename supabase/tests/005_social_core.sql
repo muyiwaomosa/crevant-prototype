@@ -95,7 +95,9 @@ begin
                             'activity_read', 'activity_item_reads',
                             -- SP-PRODUCT-005C (20270129580000), once applied: reaction permanence (the creator's opt-in, the
                             -- author's acceptance, retained originals and permanent reactions)
-                            'reaction_persistence_settings', 'reaction_permanence_acceptances', 'retained_originals', 'reaction_permanence')
+                            'reaction_persistence_settings', 'reaction_permanence_acceptances', 'retained_originals', 'reaction_permanence',
+                            -- Splitpost v8.1 (20270131600000), once applied: a post's colour skin and story, and their history
+                            'post_extras', 'post_extra_edits')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -327,6 +329,9 @@ declare
   -- Premium redesign v8 Champions photos (20270131400000, held from member Production): the opt-in that records its
   -- wording (a second app_champions_set_show) and the member's own wording read (checked in 147 and 99997).
   v8_champions text[] := array['app_champions_opt_in', 'app_champions_set_show'];
+  -- Splitpost v8.1 (20270131600000): a post's colour skin and story (the author's own live original post; members only;
+  -- checked in 148 and 99998).
+  v81_post_extras text[] := array['app_post_extras', 'app_set_post_extras'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
@@ -561,6 +566,9 @@ begin
   end if;
   if to_regprocedure('public.app_champions_opt_in()') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_champions) x);
+  end if;
+  if to_regprocedure('public.app_post_extras(uuid[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v81_post_extras) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);

@@ -10,6 +10,7 @@ import { usePublishedRecognition } from './recognition'
 import { PublishJob, isActive, publishingCopy, type NewPost, type PublishDeps, type PublishInput, type PublishSnapshot, type VideoTask } from './publishing'
 import { forgetPostLists } from './loadCache'
 import { rememberPostStyle } from './postStyle'
+import { rememberPostExtras } from './postExtras'
 import { isPlain, type TextStyle } from './textStyle'
 import { rememberPublished } from './recentPosts'
 import { UploadBadge } from './uploadBadge'
@@ -44,7 +45,23 @@ export async function createMemberPost(api: AppApi, post: NewPost): Promise<stri
       : api.createPost(post.text, post.requestId))
   await categorize(api, id, post.topic, post.labels)
   if (post.style && !post.video && !post.photo) await saveStyle(api, id, post.style)
+  if (post.extras) await saveExtras(api, id, post.extras)
   return id
+}
+
+/**
+ * Splitpost v8.1: the post's skin and story are saved once the post exists (app_set_post_extras), like the style. If
+ * that call fails, the post stands as published: Auto, without its story.
+ */
+async function saveExtras(api: AppApi, postId: string, extras: { skin: string | null; story: string | null }) {
+  const story = extras.story?.trim() || null
+  if ((!extras.skin && !story) || !api.setPostExtras) return
+  try {
+    await api.setPostExtras(postId, extras.skin, story)
+    rememberPostExtras(api, postId, { skin: extras.skin, story })
+  } catch {
+    // Auto with no story is always a correct way to show a post.
+  }
 }
 
 /**

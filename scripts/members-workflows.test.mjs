@@ -1668,7 +1668,8 @@ test('the SP-PRODUCT-007 visual first member Production release: visual first, t
       cpSync(f, join(dir, f))
     }
     for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_SP007_RELEASE, f), join(dir, 'supabase', f))
-    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldLater.map((l) => `${l}\n`).join(''))
+    // Held then as well: everything newer than the design_v3 release's fixture.
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), [...heldLater, ...heldSinceFixtures().filter((l) => l.slice(0, 14) > NEWEST_DESIGN_V3_FIXTURE_MIGRATION)].map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
     for (const v of SP007_RELEASE) assert.deepEqual(deps[v].filter((w) => !SP007_RELEASE.includes(w)), [], `${v} needs no held migration outside the release (the reviewed switch name excepted)`)
@@ -1711,7 +1712,10 @@ test('the premium redesign (design_v3, v8) member Production release: first-run 
   assert.deepEqual(lines(`${BEFORE_DESIGN_V3_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-DESIGN_V3_RELEASE.length).map((l) => l.slice(0, 14)), DESIGN_V3_RELEASE)
   // The release leaves the allowlist as it was (the apply records PR removes the four entries of 20270131300000).
-  assert.deepEqual(JSON.parse(read('config/rpc-ahead-of-production.json')), JSON.parse(read(`${BEFORE_DESIGN_V3_RELEASE}/rpc-ahead-of-production.json`)))
+  // Calls of migrations written after the release (held until their own) may join the allowlist meanwhile.
+  const allowNow = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  allowNow.rpcs = Object.fromEntries(Object.entries(allowNow.rpcs).filter(([, e]) => e.migration.slice(0, 14) <= NEWEST_DESIGN_V3_FIXTURE_MIGRATION))
+  assert.deepEqual(allowNow, JSON.parse(read(`${BEFORE_DESIGN_V3_RELEASE}/rpc-ahead-of-production.json`)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value use: without it the guard raises exactly that pair (the switch name feedback_recognition
   // in app_features), nothing else.

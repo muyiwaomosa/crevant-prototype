@@ -269,6 +269,41 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(within(rail).getByRole('heading').textContent).toBe('1 reaction')
     await waitFor(() => expect(meta.content).toBe(V8_ON_MEDIA_BAR))
   })
+  it('v8.1 blog reading page: a story under the hero and headline, set for reading, with hidden ad slots; then the counts and reactions', async () => {
+    setSkin(skin)
+    const story = ['The furnace was heated seven times hotter.', '## Into the fire', '> We will not serve your gods.', 'They walked in the flames, unbound.', 'A fourth figure walked with them.', 'Not a hair of their heads was singed.', '---', 'They came out without even the smell of smoke.'].join('\n\n')
+    const extras = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { skin: 'saffron', story }])))
+    renderApp(makeApi({ ...V3, reactions: true, reactionsAvailable: true }, { ...(api() as unknown as Record<string, unknown>), postExtras: extras } as never), `/app/post/${ORIGINAL.id}`)
+    const read = await screen.findByTestId('v8-post-story')
+    const article = screen.getByTestId('post')
+    expect(article.hasAttribute('data-story')).toBe(true)
+    expect(screen.getByTestId('v8-post-readtime').textContent).toContain('1 min read')
+    // Hero, headline, then the story, then the counts.
+    const hero = within(article).getByTestId('v8-post-hero')
+    const cap = within(article).getByTestId('post-caption')
+    const actions = within(article).getByTestId('post-actions')
+    expect(hero.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(cap.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(read.contains(actions)).toBe(true)
+    expect(within(read).getByRole('heading', { name: 'Into the fire' })).toBeTruthy()
+    expect(read.querySelector('blockquote')?.textContent).toContain('We will not serve your gods.')
+    expect(read.querySelectorAll('hr')).toHaveLength(1)
+    const slots = read.querySelectorAll('[data-ad-slot]')
+    expect(slots.length).toBe(1)
+    for (const sl of slots) expect((sl as HTMLElement).hidden && sl.childNodes.length === 0).toBe(true)
+    expect(extras).toHaveBeenCalledWith([ORIGINAL.id])
+  })
+
+  it('without a story (or without the read) the post page is as before: no reading section', async () => {
+    setSkin(skin)
+    renderApp(api(), `/app/post/${ORIGINAL.id}`)
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    await act(async () => new Promise((r) => setTimeout(r, 40)))
+    expect(screen.queryByTestId('v8-post-story')).toBeNull()
+    expect(screen.queryByTestId('v8-post-readtime')).toBeNull()
+    expect(document.querySelector('[data-ad-slot]')).toBeNull()
+  })
+
   it('React opens the sheet with the real ways (no points text); Escape closes it', async () => {
     setSkin(skin)
     renderApp(api(), `/app/post/${ORIGINAL.id}`)
@@ -331,6 +366,14 @@ describe('the post page’s media first (FA-05 on the post page, founder decisio
   it('nothing covers a video’s controls; a photo keeps only a short soft edge', () => {
     expect(rule(":root[data-design-v3] .v8o-post[data-media='video'] .v8o-hero-fade")).toMatch(/display: none;/)
     expect(rule(':root[data-design-v3] .v8o-hero-fade')).toMatch(/height: 56px;/)
+  })
+})
+
+describe('the reading page: other.css', () => {
+  it('the story is set at about 65 characters with generous leading; ad slots never show', () => {
+    expect(css).toMatch(/\.v8s-story\s*\{[^}]*max-width:\s*65ch/)
+    expect(css).toMatch(/\.v8s-story\s*\{[^}]*font:\s*400 18px\/1\.72/)
+    expect(css).toMatch(/\[data-ad-slot\]\s*\{[^}]*display:\s*none\s*!important/)
   })
 })
 

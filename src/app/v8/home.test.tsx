@@ -52,8 +52,8 @@ const item = (p: Post, likes: number) => ({
   likedByMe: false,
 })
 
-type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[] }
-function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)] }: Opts = {}): AppApi {
+type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }> }
+function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras }: Opts = {}): AppApi {
   const never = new Promise<never>(() => {})
   const feed = (kind: 'rail' | 'top') => {
     if (reads === 'empty') return async () => []
@@ -89,6 +89,8 @@ function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA),
     ;(known as Record<string, unknown>).reactionsFeed = feed('rail')
     ;(known as Record<string, unknown>).topReactions = feed('top')
   }
+  // Splitpost v8.1 (20270131600000): skins and stories; without it the read answers null (missing), as the Proxy does.
+  if (extras) known.postExtras = async (ids: string[]) => Object.fromEntries(ids.filter((id) => extras[id]).map((id) => [id, extras[id]]))
   return new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : async () => null) }) as unknown as AppApi
 }
 const SESSION = { access_token: 't', refresh_token: 'r', user: { id: ME.id, email: 'ada@example.test' } }
@@ -336,13 +338,17 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
       expect((await within(c).findByTestId('add-take')).textContent).toContain('React')
       expect(block.contains(within(c).getByTestId('post-caption'))).toBe(true)
     }
-    // Light: the caption on the colour above the inset picture; Dark: the picture first, the caption below.
+    // v8.1: a picture post is immersive in both skins (the founder's reference, the dark Production card): the picture
+    // full width first, fading into its colour, the caption at the bottom on that colour, linking to the post page.
     const block = within(photo).getByTestId('v8-block')
-    expect(block.dataset.layout).toBe(skin)
+    expect(block.dataset.layout).toBe('dark')
     const cap = within(photo).getByTestId('post-caption')
     const media = within(photo).getByTestId('v8-card-media')
-    const capFirst = !!(cap.compareDocumentPosition(media) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(capFirst).toBe(skin === 'light')
+    expect(!!(media.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    const capLink = cap.closest('a')!
+    expect(capLink.getAttribute('href')).toBe(`/app/post/${PHOTO.id}`)
+    // No story, no read-time kicker (and no skin read: Auto, today's colour).
+    expect(within(photo).queryByTestId('v8-card-story')).toBeNull()
     // A text post is the light layout in both skins (no picture to fade).
     expect(within(text).getByTestId('v8-block').dataset.layout).toBe('light')
     const r = await axe.run(photo, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
@@ -606,6 +612,42 @@ describe.each(['light', 'dark'] as const)('v8.1 Home, %s skin: reaction posts in
     // Closing the strip closes it.
     fireEvent.click(within(photo).getByTestId('v8-reaction-strip-close'))
     expect(within(photo).queryAllByTestId('v8-reaction-inline').length).toBe(0)
+  })
+})
+
+describe.each(['light', 'dark'] as const)('v8.1 post skins and stories on Home, %s skin', (skin) => {
+  beforeEach(() => {
+    window.localStorage.setItem(THEME_KEY, skin)
+    resetThemeForTests()
+  })
+  afterEach(() => {
+    window.localStorage.clear()
+    resetThemeForTests()
+    clearLoadCache()
+    clearSessionCaches()
+  })
+
+  it("a creator's skin colours the card (the picture fades into it), and a story adds the read time to the caption's link", async () => {
+    const story = Array(700).fill('word').join(' ')
+    renderApp(makeApi({ extras: { [PHOTO.id]: { skin: 'berry', story }, [TEXT.id]: { skin: 'midnight', story: null } } }))
+    await loaded()
+    const card = (id: string) => screen.getAllByTestId('post').find((c) => c.dataset.postId === id)!
+    const { POST_SKINS } = await import('../postSkins')
+    await waitFor(() => expect(within(card(PHOTO.id)).getByTestId('v8-block').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.berry[skin].field}`))
+    expect(within(card(TEXT.id)).getByTestId('v8-block').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.midnight[skin].field}`)
+    const kicker = within(card(PHOTO.id)).getByTestId('v8-card-story')
+    expect(kicker.textContent).toBe('Story · 3 min read')
+    expect(kicker.closest('a')?.getAttribute('href')).toBe(`/app/post/${PHOTO.id}`)
+    expect(within(card(TEXT.id)).queryByTestId('v8-card-story')).toBeNull()
+  })
+
+  it('without the read (before 20270131600000) every card is Auto with no story', async () => {
+    renderApp(makeApi())
+    await loaded()
+    await settle()
+    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
+    expect(within(photo).queryByTestId('v8-card-story')).toBeNull()
+    expect(within(photo).getByTestId('v8-block').dataset.layout).toBe('dark')
   })
 })
 

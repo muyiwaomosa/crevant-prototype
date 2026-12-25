@@ -37,6 +37,8 @@ export type NewPost = {
   reactionComment?: string
   /** SP-PRODUCT-004 2.7 (creator_styling): how a text post looks; saved after the post, never blocks it. */
   style?: TextStyle
+  /** Splitpost v8.1 (20270131600000): the post's colour skin (null: Auto) and long-form story; saved after the post. */
+  extras?: { skin: string | null; story: string | null }
 }
 
 export type PublishKind = 'text' | 'photo' | 'video'
@@ -247,6 +249,8 @@ export type PublishInput = {
   reactionComment?: string
   /** SP-PRODUCT-004 2.7: the creator's style for a text post. */
   style?: TextStyle
+  /** Splitpost v8.1: the post's colour skin and long-form story (an original post only). */
+  extras?: { skin: string | null; story: string | null }
 }
 export type PublishDeps = {
   uploadPhoto(jpeg: Blob): Promise<{ uploadId: string }>
@@ -357,7 +361,7 @@ export class PublishJob extends Emitter {
         if (!mine()) return
       }
       this.set({ phase: 'posting', progress: null })
-      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}), ...(input.reactionTo && input.reactionComment ? { reactionComment: input.reactionComment } : {}), ...(input.style && !photo && !video ? { style: input.style } : {}) })
+      const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}), ...(input.reactionTo && input.reactionComment ? { reactionComment: input.reactionComment } : {}), ...(input.style && !photo && !video ? { style: input.style } : {}), ...(input.extras && !input.reactionTo ? { extras: input.extras } : {}) })
       if (!mine()) return
       this.settle()
       this.set({ phase: 'live', progress: 1, postId: typeof id === 'string' ? id : null, slow: false, offline: false })

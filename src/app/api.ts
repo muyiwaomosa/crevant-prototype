@@ -2114,6 +2114,14 @@ export interface AppApi {
   postStyles?(postIds: string[]): Promise<Record<string, unknown>>
   setPostStyle?(postId: string, style: object | null): Promise<void>
   /**
+   * Splitpost v8.1 (20270131600000): a post's colour skin and long-form story. postExtras: by post id, for live, visible
+   * posts that have either ({} when none has); null when the function is missing (the migration is not applied: Create
+   * then offers neither and every card is Auto). An empty list only asks whether the read exists ({} or null).
+   * setPostExtras: the author's own live original post; a null skin is Auto, a null or blank story removes it.
+   */
+  postExtras?(postIds: string[]): Promise<Record<string, PostExtras> | null>
+  setPostExtras?(postId: string, skin: string | null, story: string | null): Promise<void>
+  /**
    * SP-PRODUCT-004 3.3 (take_sequencing). createSequencedReaction: a take with its pieces, in one step, once per request
    * id. takeSegments: the pieces of live, visible takes by take id ({} when missing or off). takeClipLinks: signed links
    * for their clips, keyed "takeId:position" ({} when missing, off or playback is stopped).
@@ -3383,6 +3391,23 @@ export function toPilotSplit(data: unknown): PilotSplit | null {
       .filter((x) => typeof x.name === 'string')
       .map((x) => ({ points: n(x.points), name: x.name as string, reached: x.reached === true })),
   }
+}
+
+/** Splitpost v8.1 (20270131600000): a post's colour skin (a curated id, or null for Auto) and long-form story. */
+export type PostExtras = { skin: string | null; story: string | null }
+
+/** app_post_extras as the app reads it: unknown skins read as Auto, an empty story as none; entries with neither are left out. */
+export function toPostExtras(data: unknown): Record<string, PostExtras> {
+  const out: Record<string, PostExtras> = {}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return out
+  for (const [id, raw] of Object.entries(data as Record<string, unknown>)) {
+    if (!UUID_RE.test(id) || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue
+    const x = raw as Record<string, unknown>
+    const skin = typeof x.skin === 'string' && /^[a-z]{1,20}$/.test(x.skin) ? x.skin : null
+    const story = typeof x.story === 'string' && x.story.trim() !== '' ? x.story : null
+    if (skin || story) out[id] = { skin, story }
+  }
+  return out
 }
 
 /** app_take_comments (20270127200000) as the app reads it. */
@@ -5887,6 +5912,23 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       return out
     },
     setPostStyle: (postId, style) => rpc<void>('app_set_post_style', { p_post: postId, p_style: style }),
+    async postExtras(postIds) {
+      const ids = [...new Set(postIds)].filter((id) => UUID_RE.test(id))
+      const out: Record<string, PostExtras> = {}
+      // Asked with no post: one call, to learn whether the read exists.
+      const chunks = ids.length === 0 ? [[]] : Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100))
+      for (const chunk of chunks) {
+        const { data, error } = await client.rpc('app_post_extras', { p_posts: chunk })
+        if (error) {
+          // Before 20270131600000: no skins and no stories (every post is Auto).
+          if (isMissingFunction(error, 'app_post_extras')) return null
+          throw toAppError(error)
+        }
+        Object.assign(out, toPostExtras(data))
+      }
+      return out
+    },
+    setPostExtras: (postId, skin, story) => rpc<void>('app_set_post_extras', { p_post: postId, p_skin: skin, p_story: story }),
     createSequencedReaction: (originalId, body, requestId, pieces) =>
       rpc<string>('app_create_sequenced_reaction', { p_original: originalId, p_body: body, p_request_id: requestId, p_segments: pieces }),
     async takeSegments(takeIds) {

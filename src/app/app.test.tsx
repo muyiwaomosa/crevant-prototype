@@ -2987,6 +2987,30 @@ describe('reporting and moderation (20261124000000)', () => {
     expect(await screen.findByText("This page isn't available")).toBeTruthy()
   })
 
+  it('v8.1 (20270131600000): a reported post\'s story is kept with the report and shown to the moderator under its caption', async () => {
+    const f = fakeApi('me', { moderator: true })
+    const p1 = f.seedPost('c1', 'Into the fire')
+    const r = f.seedReport({
+      reporter: 'c3',
+      targetType: 'post',
+      targetId: p1,
+      owner: 'c1',
+      reason: 'harassment',
+      details: null,
+      snapshot: { body: 'Into the fire', author_username: 'creator_1', author_display_name: 'Creator 1', story: 'A long story with something rude in paragraph nine.' },
+    })
+    renderApp(`/app/moderation/${r}`, f.api)
+    const story = await screen.findByTestId('mod-report-story')
+    expect(story.textContent).toBe('StoryA long story with something rude in paragraph nine.')
+    expect(screen.getByText('Into the fire')).toBeTruthy()
+    cleanup()
+    // A post with no story: no Story section.
+    const r2 = f.seedReport({ reporter: 'c3', targetType: 'post', targetId: p1, owner: 'c1', reason: 'spam', details: null, snapshot: { body: 'Into the fire', author_username: 'creator_1', author_display_name: 'Creator 1' } })
+    renderApp(`/app/moderation/${r2}`, f.api)
+    await screen.findByText('Into the fire')
+    expect(screen.queryByTestId('mod-report-story')).toBeNull()
+  })
+
   it('a moderator reviews the queue (safety first), hides a post everywhere, restores it, and dismisses another', async () => {
     const f = fakeApi('me', { moderator: true })
     const p1 = f.seedPost('c1', 'A rude post')
@@ -3597,6 +3621,62 @@ describe('feed and posting', () => {
     await new Promise((r) => setTimeout(r, 250))
     expect(suggest).not.toHaveBeenCalled()
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
+  })
+
+  it('v8.1 (design_v3, 20270131600000): editing your own post edits its colour skin and story too; without the read, neither is offered', async () => {
+    const fake = fakeApi()
+    const { api } = fake
+    const features = api.features.bind(api)
+    api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
+    const id = fake.seedPost('me', 'Into the fire')
+    const saved: Record<string, { skin: string | null; story: string | null }> = { [id]: { skin: 'coral', story: 'It was hot.' } }
+    api.postExtras = vi.fn(async (ids: string[]) => Object.fromEntries(ids.filter((i) => saved[i]).map((i) => [i, saved[i]])))
+    const setExtras = vi.fn(async (postId: string, skin: string | null, story: string | null) => {
+      saved[postId] = { skin, story }
+    })
+    api.setPostExtras = setExtras
+    renderApp(`/app/post/${id}`, api)
+    await screen.findByTestId('v8-post-story')
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const extras = within(await screen.findByTestId('post-editor-extras'))
+    expect(extras.getByTestId('v8-skin-coral').getAttribute('aria-checked')).toBe('true')
+    expect((extras.getByTestId('v8-story-text') as HTMLTextAreaElement).value).toBe('It was hot.')
+    fireEvent.click(extras.getByTestId('v8-skin-midnight'))
+    fireEvent.change(extras.getByTestId('v8-story-text'), { target: { value: 'It was seven times hotter.\n\n> Not a hair singed.' } })
+    fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByTestId('post-editor')).toBeNull())
+    expect(setExtras).toHaveBeenCalledWith(id, 'midnight', 'It was seven times hotter.\n\n> Not a hair singed.')
+    // The page shows the new story at once.
+    await waitFor(() => expect(screen.getByTestId('v8-post-story').textContent).toContain('Not a hair singed.'))
+    // Removing the story and going back to Auto saves nulls.
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    const again = within(await screen.findByTestId('post-editor-extras'))
+    fireEvent.click(again.getByTestId('v8-skin-auto'))
+    fireEvent.change(again.getByTestId('v8-story-text'), { target: { value: '   ' } })
+    fireEvent.click(within(screen.getByTestId('post-editor')).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(setExtras).toHaveBeenLastCalledWith(id, null, null))
+    cleanup()
+    // Without the read (null, before the migration): no skin picker or story field; nothing saved.
+    const fake2 = fakeApi()
+    const api2 = fake2.api
+    const features2 = api2.features.bind(api2)
+    api2.features = async () => ({ ...(await features2())!, designV2: true, designV3: true })
+    const id2 = fake2.seedPost('me', 'Into the fire')
+    api2.postExtras = vi.fn(async () => null)
+    api2.setPostExtras = setExtras
+    setExtras.mockClear()
+    renderApp(`/app/post/${id2}`, api2)
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    await new Promise((r) => setTimeout(r, 40))
+    fireEvent.click(await screen.findByRole('button', { name: 'More options for your post' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post' }))
+    await screen.findByTestId('post-editor')
+    await new Promise((r) => setTimeout(r, 40))
+    expect(screen.queryByTestId('post-editor-extras')).toBeNull()
+    expect(screen.queryByTestId('v8-post-story')).toBeNull()
+    expect(setExtras).not.toHaveBeenCalled()
   })
 
   it('SP-PRODUCT-004 3.1 (take_v2 on): the take screen shows the original credited at the top, then "Your reaction" and Share reaction; off, the same Share reaction wording', async () => {

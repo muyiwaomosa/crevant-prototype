@@ -42,7 +42,10 @@ import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, t
 import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
 import { QuickPickTiles } from "./quickPicks";
 // v8 redesign (design_v3 only): Create's Quick Picks in colour and the feed preview (bucket profile-create).
-import { V8ComposePreview, V8QuickPicks } from "./v8/createV8";
+import { V8ComposePreview, V8QuickPicks, V8SkinPicker, V8StoryField } from "./v8/createV8";
+// Splitpost v8.1 (design_v3, 20270131600000): the post's colour skin and long-form story, where the server keeps them.
+import { STORY_LIMIT, usePostExtrasAvailable } from "./postExtras";
+import type { PostSkinChoice } from "./postSkins";
 import { createPortal, flushSync } from "react-dom";
 import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
@@ -539,6 +542,11 @@ function PhotoComposer({
   // Visual first: styling was for standalone text posts only, so it is offered only where text alone can still post.
   const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired;
   const [style, setStyle] = useState<TextStyle>(PLAIN);
+  // Splitpost v8.1: the colour skin (null: Auto) and the story, on v8 Create only, and only once the server keeps them.
+  const extrasReady = usePostExtrasAvailable();
+  const [postSkin, setPostSkin] = useState<PostSkinChoice>(null);
+  const [story, setStory] = useState("");
+  const extrasOn = extrasReady && porcelain && features?.designV3 === true;
   // SP-PRODUCT-004 B1 (mentions): suggestions for the handle being written, in this composer too.
   const textBox = useRef<HTMLTextAreaElement>(null);
   // Founder decision (Dec 14): Camera opens the live camera here (rear first for a post, front for a take); Library is separate.
@@ -578,7 +586,8 @@ function PhotoComposer({
   const request = useRef<{ key: string; id: string } | null>(null);
   const length = [...text.trim()].length;
   // SP-PRODUCT-004: leaving Create asks first only when there is work to lose.
-  const dirty = length > 0 || photo !== null || video !== null;
+  const storyLength = [...story.trim()].length;
+  const dirty = length > 0 || photo !== null || video !== null || storyLength > 0;
   const over = length > LIMITS.post;
   const busy = reading || publishing;
   const createSignal = useCreateCameraSignal();
@@ -617,7 +626,8 @@ function PhotoComposer({
     // In place, a video must be ready first (as before); on Create it can still be on its way.
     (withVideo && (held ? videoFailed : !videoReady)) ||
     (length === 0 && !photo && !withVideo) ||
-    (mediaRequired && !photo && !withVideo);
+    (mediaRequired && !photo && !withVideo) ||
+    storyLength > STORY_LIMIT;
 
   useEffect(
     () => () => {
@@ -663,6 +673,8 @@ function PhotoComposer({
     uploaded.current = null;
     setText("");
     setStyle(PLAIN);
+    setPostSkin(null);
+    setStory("");
     setCategory(NO_CATEGORY);
     setPhoto(null);
     setVideo(null);
@@ -748,6 +760,7 @@ function PhotoComposer({
       ...(reactionTo ? { reactionTo } : {}),
       ...(reactionTo && reactionComment ? { reactionComment } : {}),
       ...(stylingOn && !photo && !video && !isPlain(style) ? { style: fitMarks(style, text) } : {}),
+      ...(extrasOn && (postSkin || story.trim()) ? { extras: { skin: postSkin, story: story.trim() || null } } : {}),
     };
     if (job && store) store.dismiss(job);
     if (held) {
@@ -883,6 +896,7 @@ function PhotoComposer({
           if (failed) dropJob();
         }}
         styling={stylingOn && photo === null && !withVideo ? { style, setStyle } : null}
+        extras={extrasOn ? { skin: postSkin, setSkin: setPostSkin, story, setStory } : null}
         length={length}
         over={over}
         dirty={dirty}
@@ -1203,6 +1217,8 @@ function SimpleComposer(p: {
   topicLabel: string | null;
   status: React.ReactNode;
   styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
+  /** Splitpost v8.1: the colour skin and the story (v8 Create, the migration applied); null hides both. */
+  extras?: { skin: PostSkinChoice; setSkin: (s: PostSkinChoice) => void; story: string; setStory: (s: string) => void } | null;
   /** SP-PRODUCT-007F: Porcelain Create (design_v2, not a reaction); null keeps the composer as it was. */
   porcelain?: PorcelainCreate | null;
   /** v8 (design_v3): the server's video limit for the Video tile's line (app_video_status max_seconds). */
@@ -1450,6 +1466,13 @@ function SimpleComposer(p: {
       {textField}
       {/* The chosen topic shows as a small chip beneath the text (a tap changes it); Topic in the row opens the picker. */}
       {topicSection}
+      {/* Splitpost v8.1: the post's colour and its story (v8 Create, once the server keeps them). */}
+      {v8 && p.extras && (
+        <>
+          <V8SkinPicker value={p.extras.skin} onChange={p.extras.setSkin} caption={p.text} disabled={p.publishing} />
+          <V8StoryField value={p.extras.story} onChange={p.extras.setStory} disabled={p.publishing} />
+        </>
+      )}
       {p.styling && styleOpen && (
         <StylePanel text={p.text} style={p.styling.style} onChange={p.styling.setStyle} textRef={textRef} disabled={p.publishing} />
       )}
@@ -1772,6 +1795,12 @@ function ReviewLayer({
                 </button>
               </div>
             )}
+            {p.extras && (
+              <>
+                <V8SkinPicker value={p.extras.skin} onChange={p.extras.setSkin} caption={p.text} photoSrc={pc.previewSrc ?? null} disabled={p.publishing} />
+                <V8StoryField value={p.extras.story} onChange={p.extras.setStory} disabled={p.publishing} />
+              </>
+            )}
             <div className="v8c-list">
               <button type="button" onClick={() => setPreview(true)} disabled={p.reading} className="v8c-row" data-testid="v8-preview-open">
                 <span className="v8c-row-ic" aria-hidden="true">
@@ -1804,6 +1833,7 @@ function ReviewLayer({
             videoFile={pc.videoFile ?? null}
             postWord={publishWord}
             cannotPost={p.cannotPost}
+            postSkin={p.extras?.skin ?? null}
           />
         </form>
       </div>,

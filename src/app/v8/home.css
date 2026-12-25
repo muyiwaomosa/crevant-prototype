@@ -705,6 +705,48 @@
   -webkit-line-clamp: 6;
   line-clamp: 6;
 }
+/* v8.1: "Story · 4 min read" over the caption of a post with a long-form story (on the colour, the block's pill). */
+:root[data-design-v3] .v8h-kicker {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: 10px;
+  padding: 0 12px;
+  border-radius: var(--v8-r-pill);
+  background: var(--v8-pill);
+  color: var(--v8-t);
+  font: 800 12px/1 var(--v8-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* v8.1, the immersive card in both skins: the caption at the picture's foot is the way into the reading page, so its
+   link fills the caption's whole width (a large target), and the cut "…" sits inside it. */
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8h-cap-link {
+  padding: 6px 2px 2px;
+  min-height: 44px;
+}
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8h-caption {
+  font-size: 32px;
+  line-height: 0.96;
+}
+/* The photo's own expand mark would sit under the fade: the reading page and the lightbox there show it whole. */
+:root[data-design-v3] .v8-block[data-layout='dark'] [data-testid='photo-expand-hint'] {
+  display: none;
+}
+/* A soft scrim along the top edge keeps the chip and More legible on a bright picture. */
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-media::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 96px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(6 10 24 / 0.38), transparent);
+}
+/* Light keeps its own ground around the card: a lifted, softer shadow. */
+:root[data-design-v3]:not([data-theme='dark']) .v8-block[data-layout='dark'].v8h-card {
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--v8-f) 70%, #101a36), 0 2px 6px rgb(16 26 54 / 0.08);
+}
 /* The media: the app's own photo or video frame, filling the block's media slot at the card's shape. */
 :root[data-design-v3] .v8h-card .v8-block-media {
   height: auto !important;
