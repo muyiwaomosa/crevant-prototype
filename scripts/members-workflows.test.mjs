@@ -2031,6 +2031,14 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
   const refresh = mine.find((d) => d.key === 'sim.champions_refresh()')
   assert.match(refresh.text, /if not ops\.feature_on\('community_champions'\) then\n\s*return pg_catalog\.jsonb_build_object\('refreshed', false/)
   assert.match(read('scripts/db/rollback-v81-champions-member.sql'), /perform cron\.unschedule\(j\.jobname\) from cron\.job j where j\.jobname = 'ux13-champions-refresh';/)
+  // Both rollbacks sit first in every newest-first rollback chain of the whole-chain local databases (each removes there
+  // only what it changed), reactions before Champions, both before the v8.1 post extras.
+  for (const [f, key] of [['src/app/api.local-supabase.test.ts', 'version: '], ['scripts/db/rollback-test.sh', '"'], ['scripts/db/staging-acceptance-test.sh', "where version = '"]]) {
+    const text = read(f)
+    const [rx, ch, px] = ['20270131800000', '20270131700000', '20270131600000'].map((v) => text.indexOf(key === 'version: ' ? `version: '${v}'` : `${key}${v}`))
+    assert.ok(rx >= 0 && rx < ch && ch < px, `${f}: 20270131800000, then 20270131700000, then 20270131600000`)
+  }
+  for (const v of CHAMPIONS_RELEASE) assert.ok(existsSync(`scripts/db/rollback-v81-${v === '20270131700000' ? 'champions' : 'reactions'}-member-test.sh`), `${v}: its rollback test`)
   // Nothing economic, no switch, no policy, no schedule.
   const code = stripComments(read(`supabase/migrations/${file('20270131700000')}`))
   assert.ok(!/(insert\s+into|update|delete\s+from|truncate)\s+sim\.(points_ledger|loyalty_ledger|loyalty_awards|point_rules|loyalty_live)/i.test(code), 'writes no point, ledger, award or rule')
