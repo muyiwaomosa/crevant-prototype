@@ -229,8 +229,10 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
         setPostsMore(page.items.length === PAGE)
         setPostsError(null)
       } catch (e) {
+        // The view is offered only once the read has answered: a failed first read leaves it out (as null does); a
+        // failed "more" keeps what was read and says so in the view.
+        if (!before) return setPosts(null)
         setPostsError(e)
-        setPosts((prev) => prev ?? [])
       }
     },
     [api],

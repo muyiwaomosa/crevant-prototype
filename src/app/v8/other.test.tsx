@@ -222,7 +222,10 @@ describe.each(['light', 'dark'] as const)('Top reactions, %s skin', (skin) => {
   it('the read missing (null) or reactions off: unavailable, quietly', async () => {
     setSkin(skin)
     renderApp(makeApi({ ...V3, reactions: true }, { topReactions: async () => null } as never), TOP_REACTIONS_PATH)
-    expect((await screen.findByTestId('v8-top-unavailable')).textContent).toContain('isn’t available right now')
+    const unavailable = await screen.findByTestId('v8-top-unavailable')
+    // One plain, truthful line: nothing about Home (on member Production the Home rails are hidden too).
+    expect(unavailable.textContent).toBe('Top reactions isn’t available right now.')
+    expect(unavailable.textContent).not.toMatch(/Home/)
     cleanup()
     clearLoadCache()
     renderApp(makeApi({ ...V3, reactions: false }, { topReactions: async () => [item(1)] } as never), TOP_REACTIONS_PATH)
@@ -442,6 +445,13 @@ describe.each(['light', 'dark'] as const)('Activity, New posts, %s skin', (skin)
     expect(rows[0].getAttribute('data-unread')).toBe('true')
     fireEvent.click(within(rows[0]).getByRole('link'))
     await waitFor(() => expect(marked).toEqual([['n1']]))
+  })
+  it('the read fails: no New posts view (it shows only when the read answers)', async () => {
+    setSkin(skin)
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null, { activityNewPosts: async () => { throw new Error('boom') } } as never), '/app/activity')
+    await screen.findByTestId('activity-filter')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
   })
   it('null: no New posts view', async () => {
     setSkin(skin)

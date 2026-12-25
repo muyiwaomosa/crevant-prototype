@@ -276,6 +276,14 @@ const visible = (loc, timeout = TIMEOUT / 2) => loc.first().waitFor({ timeout })
 // Premium redesign (design_v3): the app marks the root while the switch is on, as it reads it (never changed here).
 const designV3 = (page) => page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on').catch(() => false)
 const backButton = (page) => page.locator('[data-testid="nav-back"]:visible').first()
+// A posted caption as the member reads it. v8 post page (design_v3): the headline is set in capitals by CSS (innerText
+// reports the capitals) and the whole caption is in the heading's text for screen readers; the heading must be visible.
+// Elsewhere: the caption's text as shown.
+async function captionText(el) {
+  const v8 = await el.evaluate((n) => !!n.closest('article[data-variant="v8-detail"], article[data-variant="reaction"][data-v8="reaction"]')).catch(() => false)
+  if (!v8) return flat(await el.innerText())
+  return (await el.isVisible()) ? flat((await el.textContent()) || '') : ''
+}
 async function signIn(page, email) {
   await page.goto(appUrl('/sign-in?next=%2Fapp'))
   await page.getByLabel('Email address', { exact: true }).fill(email)
@@ -952,12 +960,17 @@ async function established(browser, vp) {
           return { name: q('[data-testid="v8-topic-hero"] h1')?.textContent.trim() ?? null, follow: !!q('[data-testid="v8-topic-hero"] [data-testid="topic-interest"]'),
             share: !!q('[data-testid="v8-topic-hero"] [data-testid="v8-topic-share"]'), back: !!q('[data-testid="v8-topic-bar"] [data-testid="nav-back"]'), tabs,
             tiles: document.querySelectorAll('[data-testid="v8-interest-grid"] [data-testid="mosaic-tile"]').length, empty: !!q('[data-testid="topic-empty"]'),
-            headerHidden: !h || getComputedStyle(h).display === 'none', videos: document.querySelectorAll('main video').length }
+            headerHidden: !h || getComputedStyle(h).display === 'none', videos: document.querySelectorAll('main video').length,
+            // Diagnostics only (what the page shows instead of the grid): an error note, or the loading grid.
+            error: q('[data-testid="topic-page"] [data-testid="error-note"]') ? (q('[data-testid="topic-page"] [data-testid="error-note"]').getAttribute('data-error-code') || 'shown') : false,
+            loading: !!q('[data-testid="topic-page"] [data-testid="v8-grid-skeleton"]'),
+            // Posts read but every picture marked as failed (the list closes up around them): no grid and no empty card.
+            failedPictures: document.querySelectorAll('[data-testid="topic-page"] [data-testid="mosaic-tile"]').length === 0 && !q('[data-testid="topic-empty"]') && !q('[data-testid="v8-grid-skeleton"]') }
         }) : null
         notes.push(`v8 interest page ${chosen}: ${ip ? `${ip.name}, Follow ${ip.follow}, Share ${ip.share}, Back ${ip.back}, tabs ${ip.tabs.join('/')}, ${ip.tiles} tiles${ip.empty ? ' (empty card)' : ''}, app header hidden ${ip.headerHidden}` : 'no v8 hero'}`)
         await step(page, vp, 'V3', 'interest')
         if (!ip || !ip.name || !ip.follow || !ip.share || !ip.back || ip.tabs.join('|') !== 'Top*|New' || (!ip.tiles && !ip.empty) || (vp === 'mobile' && !ip.headerHidden) || ip.videos)
-          problems.push('the interest page is not the v8 design (hero with the name, Follow and Share; Back; Top and New; the colour grid)')
+          problems.push(`the interest page is not the v8 design (hero with the name, Follow and Share; Back; Top and New; the colour grid): ${chosen} ${ip ? `name ${ip.name ? 'shown' : 'missing'}, Follow ${ip.follow}, Share ${ip.share}, Back ${ip.back}, tabs ${ip.tabs.join('/') || 'none'}, ${ip.tiles} tiles, empty card ${ip.empty}, error ${ip.error}, loading ${ip.loading}, neither grid nor empty card ${ip.failedPictures}, app header hidden ${ip.headerHidden}, <video> ${ip.videos}` : `no v8 hero (${await page.evaluate(() => document.querySelector('main')?.innerText.replace(/\s+/g, ' ').slice(0, 80) || 'no main').catch(() => 'unreadable')})`}`)
       } else notes.push('no chosen interest to open (For you)')
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-header').waitFor({ timeout: TIMEOUT })
@@ -1083,7 +1096,18 @@ async function established(browser, vp) {
         const root = document.querySelector('.sp3-split-page')
         if (!root) return null
         const cs = (n) => getComputedStyle(n)
-        const mint = [...root.querySelectorAll('.bg-sp-secondary-tint:not(.rounded-full)')].filter((n) => n.getBoundingClientRect().height > 0 && !['rgb(246, 246, 244)', 'rgb(19, 32, 74)', 'rgba(0, 0, 0, 0)'].includes(cs(n).backgroundColor)).length
+        // The redesign's card colour, as the page resolves it (--sp3-card: #f6f6f4 / #13204a before v8; v8's surface,
+        // --v8-surf, since the v8 foundation, Dec 25): a former mint panel must be that card colour (or open, transparent).
+        const probe = document.createElement('div')
+        probe.style.background = 'var(--sp3-card)'
+        root.appendChild(probe)
+        const card = cs(probe).backgroundColor
+        // The mint itself (the token the panels were painted with): the card colour must never be it.
+        probe.style.background = 'var(--color-sp-secondary-tint)'
+        const mintTone = cs(probe).backgroundColor
+        probe.remove()
+        const allowed = card === mintTone ? ['rgba(0, 0, 0, 0)'] : [card, 'rgba(0, 0, 0, 0)']
+        const mint = [...root.querySelectorAll('.bg-sp-secondary-tint:not(.rounded-full)')].filter((n) => n.getBoundingClientRect().height > 0 && !allowed.includes(cs(n).backgroundColor)).length
         const slabs = [...root.querySelectorAll('[data-testid="split-earn-card"], section.bg-brand-600')].filter((n) => cs(n).backgroundColor === 'rgb(36, 72, 171)').length
         const sections = ['split-earn-more', 'split-journey', 'split-disclosure'].filter((id) => root.querySelector(`[data-testid="${id}"]`)).length
         return { mint, slabs, sections }
@@ -1246,6 +1270,14 @@ async function established(browser, vp) {
       // v8 (design_v3): a topic's posts are the colour grid's tiles (each names its creator); otherwise the post cards.
       const v8Topic = (await designV3(page)) && (await page.getByTestId('v8-interest-grid').waitFor({ timeout: TIMEOUT }).then(() => true, () => false))
       const posts = await visible(page.locator(v8Topic ? '[data-testid="v8-interest-grid"] a[data-testid="mosaic-tile"]' : 'article[data-testid="post"]').filter({ hasText: 'Kofi' }))
+      // Diagnostics only: with design_v3 on and no v8 grid, what the topic page shows instead.
+      const topicState = !v8Topic && (await designV3(page))
+        ? await page.evaluate(() => {
+          const q = (sel) => document.querySelector(sel)
+          const note = q('[data-testid="topic-page"] [data-testid="error-note"]')
+          return `; no v8 grid: hero ${!!q('[data-testid="v8-topic-hero"]')}, tiles ${document.querySelectorAll('[data-testid="topic-page"] [data-testid="mosaic-tile"]').length}, empty card ${!!q('[data-testid="topic-empty"]')}, loading ${!!q('[data-testid="v8-grid-skeleton"]')}, error ${note ? note.getAttribute('data-error-code') || 'shown' : 'none'}, page "${(q('main')?.innerText || '').replace(/\s+/g, ' ').slice(0, 60)}"`
+        }).catch(() => '; no v8 grid (page unreadable)')
+        : ''
       await step(page, vp, 'J1', 'football')
       await backButton(page).click()
       await page.waitForURL(/\/app\/topics\/int\.sports$/)
@@ -1263,7 +1295,7 @@ async function established(browser, vp) {
       }
       const topicsOn = signature ? (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true' : true
       const panel = signature ? `; Topics tab chosen after Back ${topicsOn}` : ''
-      notes.push(`Football (Soccer) lists Kofi's posts ${posts}${v8Topic ? ' (v8 grid)' : ''}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
+      notes.push(`Football (Soccer) lists Kofi's posts ${posts}${v8Topic ? ' (v8 grid)' : ''}${topicState}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
       return posts && near(y1, y0) && near(x1, x0) && topicsOn
     })
 
@@ -1442,15 +1474,29 @@ async function established(browser, vp) {
       if (v3Header) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('href')))
         const moved = ['/app/feedback', '/app/messages', '/app/saved', '/app/discover', '/app/discover/search'].filter((x) => hrefs.includes(x))
-        const insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
-        await page.getByTestId('profile-owner-menu').click()
-        const settingsLink = page.getByTestId('profile-menu-settings')
-        const settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
-        await page.keyboard.press('Escape')
+        // v8 Profile (bucket profile-create, Dec 25; the approved prototype's own profile): no owner menu and no Insights
+        // button on the Profile; Creator Insights is the Profile page's header action (the chart, /app/insights) and
+        // Settings is the Profile's own Settings row. Before v8: the Insights action and the Profile menu's Settings.
+        const v8Profile = (await page.locator('[data-testid="profile-header"][data-design="v8"]').count()) > 0
+        let insights
+        let settings
+        if (v8Profile) {
+          const chart = header.getByTestId('header-insights')
+          insights = (await chart.isVisible()) && (await chart.getAttribute('href')) === '/app/insights'
+          const row = page.getByTestId('v8-profile-settings')
+          await row.waitFor({ timeout: TIMEOUT }).catch(() => {})
+          settings = (await row.isVisible()) && (await row.getAttribute('href')) === '/app/settings'
+        } else {
+          insights = (await page.getByTestId('profile-insights').getAttribute('href')) === '/app/insights'
+          await page.getByTestId('profile-owner-menu').click()
+          const settingsLink = page.getByTestId('profile-menu-settings')
+          settings = (await settingsLink.isVisible()) && (await settingsLink.getAttribute('href')) === '/app/settings'
+          await page.keyboard.press('Escape')
+        }
         const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
         const atTop = hrefs.includes('/app/insights') && hrefs.includes('/app/settings')
         headerOk = moved.length === 0 && insights && settings && fits && atTop
-        notes.push(`premium header (design_v3, checked on Home by V3): links ${hrefs.join(', ')}; Insights and Settings at the top ${atTop}; nothing moved in ${moved.length === 0}; Creator Insights on the Profile ${insights}; Settings in the Profile menu ${settings}; no sideways scroll ${fits}`)
+        notes.push(`premium header (design_v3, checked on Home by V3): links ${hrefs.join(', ')}; Insights and Settings at the top ${atTop}; nothing moved in ${moved.length === 0}; Creator Insights on the Profile${v8Profile ? ' (v8: its header chart)' : ''} ${insights}; Settings ${v8Profile ? 'as the Profile’s Settings row (v8)' : 'in the Profile menu'} ${settings}; no sideways scroll ${fits}`)
       } else if (signature) {
         const hrefs = await header.getByRole('link').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
         // Header Option A (Dec 23 second review, superseding section 2): Activity, Insights and Settings, in that order after
@@ -1777,7 +1823,16 @@ async function established(browser, vp) {
         await composer.accepts('video', TIMEOUT)
         const library = page.getByTestId('create-modes').getByTestId('quick-pick-library')
         await library.waitFor({ timeout: TIMEOUT }).catch(() => {})
-        const offered = (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
+        // v8 (bucket profile-create): each colour tile names its pick in bold over a short line ("Library" over "Photos,
+        // videos"), and Text is a "Text post" link under the tiles (outside the group): the names are read from the bold
+        // line, Text from that link, as on the Create sheet.
+        const v8Modes = (await page.getByTestId('create-modes-v8').count()) > 0
+        const offered = v8Modes
+          ? [
+              ...(await page.getByTestId('create-modes').locator('[data-testid^="quick-pick-"]').evaluateAll((els) => els.map((e) => (e.querySelector('b') || e).textContent || ''))).map(flat),
+              ...((await page.getByTestId('create-modes-v8').getByTestId('quick-pick-text').count()) ? ['Text'] : []),
+            ]
+          : (await page.getByTestId('create-modes').getByRole('button').allInnerTexts()).map(flat)
         // Founder decision B1 (Dec 23): Text (last) only while visual_first is off.
         const vfCreate = appSwitches.visual_first === true
         const textRight = vfCreate ? !offered.includes('Text') : offered[offered.length - 1] === 'Text'
@@ -1894,7 +1949,7 @@ async function established(browser, vp) {
       }
       // The caption shows on the posted card, under its picture or video.
       const captionEl = post.getByTestId('post-caption')
-      const caption = (await captionEl.count()) > 0 && flat(await captionEl.first().innerText()).includes(text)
+      const caption = (await captionEl.count()) > 0 && (await captionText(captionEl.first())).includes(text)
       if (videoAbove !== null) {
         const v = await post.getByTestId('post-video').boundingBox().catch(() => null)
         const cap = await captionEl.boundingBox().catch(() => null)
@@ -1927,7 +1982,7 @@ async function established(browser, vp) {
             const { post: p2 } = await openedPost(page)
             const cap2 = p2.getByTestId('post-caption')
             await cap2.first().waitFor({ timeout: TIMEOUT }).catch(() => {})
-            caption2 = (await cap2.count()) > 0 && flat(await cap2.first().innerText()).includes(text2)
+            caption2 = (await cap2.count()) > 0 && (await captionText(cap2.first())).includes(text2)
             const v2 = await p2.getByTestId('post-video').boundingBox().catch(() => null)
             const b2 = await cap2.first().boundingBox().catch(() => null)
             above2 = !!(v2 && b2 && v2.y + v2.height <= b2.y + 1)
@@ -2062,7 +2117,9 @@ async function established(browser, vp) {
         page.evaluate(() => {
           const out = []
           for (const a of document.querySelectorAll('article[data-testid="post"]')) {
-            const f = a.querySelector('[data-media-frame]')
+            // v8 post page (design_v3): the media is the full-bleed hero, whose video frame is the player's own frame
+            // (no data-media-frame, which marks feed frames): it is measured as a video frame too.
+            const f = a.querySelector('[data-media-frame]') ?? a.querySelector('[data-testid="v8-post-hero"] [data-testid="post-video"] > [data-ratio]')
             if (!f) continue
             const r = f.getBoundingClientRect()
             if (r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3) continue
@@ -2075,7 +2132,7 @@ async function established(browser, vp) {
             const sr = shown ? shown.getBoundingClientRect() : null
             const dur = a.querySelector('[data-testid="post-video-duration"]')
             out.push({
-              kind: f.getAttribute('data-media-frame'),
+              kind: f.getAttribute('data-media-frame') ?? 'video',
               state,
               left: Math.round(r.left),
               width: Math.round(r.width),
@@ -2096,7 +2153,7 @@ async function established(browser, vp) {
       // measured as the member sees it once the link has arrived, never mid-load. A frame still loading after 15 s is
       // reported as a problem below, not skipped.
       const settle = () =>
-        page.waitForFunction(() => [...document.querySelectorAll('[data-media-frame="video"]')].every((f) => {
+        page.waitForFunction(() => [...document.querySelectorAll('[data-media-frame="video"], [data-testid="v8-post-hero"] [data-testid="post-video"] > [data-ratio]')].every((f) => {
           const r = f.getBoundingClientRect()
           return r.width === 0 || r.bottom < 0 || r.top > window.innerHeight * 3 || !!f.querySelector('video') || !f.querySelector('.animate-pulse')
         }), null, { timeout: 15_000 }).catch(() => {})
@@ -2183,7 +2240,7 @@ async function established(browser, vp) {
         for (const [, url] of screens) {
           await page.goto(appUrl(url))
           await page.locator('article[data-testid="post"]').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
-          const frames = page.locator('[data-media-frame="video"]')
+          const frames = page.locator('[data-media-frame="video"], [data-testid="v8-post-hero"] [data-testid="post-video"] > [data-ratio]')
           const n = Math.min(await frames.count(), 3)
           for (let i = 0; i < n; i++) {
             const f = frames.nth(i)
