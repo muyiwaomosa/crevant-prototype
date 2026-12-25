@@ -35,6 +35,8 @@ import { ReactToThis } from './reactionChooser'
 import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { ReactionPostView } from './reactionCard'
 import { useDesignV2On, useDesignV3On } from './designV2'
+import { V8HomeCard } from './v8/HomeCard'
+import { useHomeCards } from './v8/homeShared'
 import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
 import type { Mark } from './textStyle'
@@ -298,6 +300,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // Premium redesign, PR A (design_v3): in a list, a photo post is a full-width 28px card with the name and caption over
   // a soft scrim and the main actions on the picture; top comments as quiet lines under it.
   const v3 = useDesignV3On()
+  // v8 redesign (design_v3), Home only: the card is a colour block (v8/HomeCard.tsx). Null anywhere but Home's feed.
+  const homeCards = useHomeCards()
   // SP-PRODUCT-006A: action counts grouped as the reference ("2,148"); as before ("2148") with design_v2 off.
   const count = (n: number) => (v2 ? fmtCount(n) : String(n))
   const reactionsOn = useReactionsOn()
@@ -613,6 +617,53 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         </article>
       </div>
+    )
+  }
+
+  if (homeCards && v3 && linkToPost && !officialWelcome && !editing) {
+    return (
+      <V8HomeCard
+        post={post}
+        body={body}
+        watch={watch}
+        tags={tags}
+        like={likeButton}
+        comment={commentButton}
+        actions={
+          <>
+            <RepostButton post={post} />
+            <SaveButton post={post} />
+            <ShareAction post={post} />
+          </>
+        }
+        menu={menus('below')}
+        takeAllowed={takeAllowed}
+        identityOn={identityOn}
+        onReactUse={markTipSeen}
+        above={
+          (repostLine || post.suggestion) && (
+            <>
+              {repostLine}
+              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+            </>
+          )
+        }
+        below={
+          <>
+            {identityOn && takeAllowed && <ReactionIconTip />}
+            <LoyaltyCardLine post={post} subtle />
+            {error !== null && (
+              <div className="mt-2">
+                <ErrorNote error={error} />
+              </div>
+            )}
+            {topComments}
+            {commentsOpen && commentsView}
+            {deleteSheet}
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+          </>
+        }
+      />
     )
   }
 
