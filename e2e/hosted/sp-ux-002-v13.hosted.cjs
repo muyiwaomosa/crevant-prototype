@@ -863,7 +863,7 @@ async function established(browser, vp) {
       // v8 Discover (Dec 25): the subtitle says only what the reads use; the interest pills carry their colour; Trending
       // this week is ranked 1, 2, 3 ... from Popular, each tile with its colour footer; the posts in the chosen interest
       // are the colour grid. Nothing is followed or opened here.
-      const v8 = await page.evaluate(() => {
+      const v8d = await page.evaluate(() => {
         const q = (s) => document.querySelector(s)
         const sub = q('[data-testid="discover-sub"]')?.textContent.trim() ?? null
         const title = q('[data-testid="discover-band"] h1')
@@ -879,9 +879,9 @@ async function established(browser, vp) {
           grid: !!q('[data-testid="discover-interest-posts"] [data-testid="mosaic-tile"]'), small }
       })
       const subs = ['From your interests and this week’s popular posts', 'Popular interests, creators and posts']
-      const ranked = v8.ranks.every((r, i) => r === String(i + 1)) && v8.labelled && v8.ranks.length <= 4
-      notes.push(`v8 Discover: subtitle "${v8.sub}", title ${v8.upper}, ${v8.pills} pills tinted ${v8.tinted}, Trending ${v8.trending ? `ranks ${v8.ranks.join(',') || 'none'} (labelled ${v8.labelled}, without a colour footer ${v8.footless})` : 'not shown (Popular is empty)'}, interest posts as the grid ${v8.grid}, under 44px ${v8.small}`)
-      if (!subs.includes(v8.sub) || v8.upper !== 'uppercase' || !v8.tinted || !ranked || v8.footless || v8.small)
+      const ranked = v8d.ranks.every((r, i) => r === String(i + 1)) && v8d.labelled && v8d.ranks.length <= 4
+      notes.push(`v8 Discover: subtitle "${v8d.sub}", title ${v8d.upper}, ${v8d.pills} pills tinted ${v8d.tinted}, Trending ${v8d.trending ? `ranks ${v8d.ranks.join(',') || 'none'} (labelled ${v8d.labelled}, without a colour footer ${v8d.footless})` : 'not shown (Popular is empty)'}, interest posts as the grid ${v8d.grid}, under 44px ${v8d.small}`)
+      if (!subs.includes(v8d.sub) || v8d.upper !== 'uppercase' || !v8d.tinted || !ranked || v8d.footless || v8d.small)
         problems.push('Discover is not the v8 design (the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls)')
       await page.getByTestId('discover-trending').scrollIntoViewIfNeeded().catch(() => {})
       await sleep(600)

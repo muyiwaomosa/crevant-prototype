@@ -330,7 +330,7 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   // the v8 grid's tiles while design_v3 is on, the post cards otherwise.
   assert.match(h, /const subs = \['From your interests and this week’s popular posts', 'Popular interests, creators and posts'\]/)
   assert.match(h, /problems\.push\('Discover is not the v8 design \(the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls\)'\)/)
-  assert.match(h, /if \(!subs\.includes\(v8\.sub\) \|\| v8\.upper !== 'uppercase' \|\| !v8\.tinted \|\| !ranked \|\| v8\.footless \|\| v8\.small\)/)
+  assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| !v8d\.tinted \|\| !ranked \|\| v8d\.footless \|\| v8d\.small\)/)
   assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone\)'\)/)
   assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Topics'/)
   assert.match(h, /problems\.push\('the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\)'\)/)

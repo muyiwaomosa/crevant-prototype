@@ -903,8 +903,10 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(screen.getByTestId('topic-page').hasAttribute('data-v8-push')).toBe(true)
       expect(within(hero).getByRole('heading', { level: 1, name: 'Food & cooking' })).toBeTruthy()
       expect(hero.textContent).toContain('Recipes and markets.')
-      // Food & cooking is one of the member's interests (through Baking): Following.
-      expect(within(hero).getByTestId('topic-interest').textContent).toMatch(/Following|Follow/)
+      // The member chose Baking, not the whole interest: Follow adds Food & cooking itself.
+      const follow = await within(hero).findByTestId('topic-interest')
+      await waitFor(() => expect(follow.getAttribute('aria-label')).toBe('Follow Food & cooking, add it to My Interests'))
+      expect(follow.textContent).toBe('Follow')
       expect(within(hero).getByTestId('v8-topic-share')).toBeTruthy()
       expect(within(screen.getByTestId('v8-topic-bar')).getByTestId('nav-back')).toBeTruthy()
       expect(within(screen.getByTestId('v8-subtopics')).getByRole('link', { name: 'Baking' }).getAttribute('href')).toBe('/app/topics/int.food/int.food.bread')
