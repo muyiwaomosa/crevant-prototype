@@ -268,6 +268,7 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /if \(!state \|\| state === 'v8-top-error'\) problems\.push/)
   assert.match(h, /problems\.push\('Settings does not lead with Appearance \(Light, Dark and Match device\)'\)/)
   assert.match(h, /problems\.push\('Your Clique is not under the v8 back bar with Add to Clique'\)/)
+  assert.match(h, /if \(trends && trendTiles !== 4\) problems\.push\(`Insights trends show \$\{trendTiles\} totals, not Likes, Comments, Reactions and Saves`\)/)
   assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: Home as before \(P7 and J12 check it\)'\]/)
   assert.match(h, /if \(await designV3\(page\)\) return \['skip', 'design_v3 is on on Staging: /)
   assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
