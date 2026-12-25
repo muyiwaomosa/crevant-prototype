@@ -24,9 +24,28 @@ export function readThemeChoice(): ThemeChoice {
   }
 }
 
-export function setThemeChoice(choice: ThemeChoice): void {
+/**
+ * v8 redesign (design_v3): Light is the default skin. Whether the member has made a choice on this device at all
+ * (`splitpost.theme` present): with design_v3 on and no choice, the app is Light; Match device is then an explicit
+ * choice, kept as "system" (setThemeChoice(…, { explicit: true })). With design_v3 off nothing reads this.
+ */
+export function themeChosen(): boolean {
   try {
-    if (choice === 'system') window.localStorage.removeItem(THEME_KEY)
+    const v = window.localStorage.getItem(THEME_KEY)
+    return v === 'light' || v === 'dark' || v === 'system'
+  } catch {
+    return false
+  }
+}
+
+/** The choice that applies: with design_v3 on and nothing chosen on this device, Light (v8's default skin). */
+export function effectiveThemeChoice(choice: ThemeChoice, chosen: boolean, v3: boolean): ThemeChoice {
+  return v3 && !chosen ? 'light' : choice
+}
+
+export function setThemeChoice(choice: ThemeChoice, opts: { explicit?: boolean } = {}): void {
+  try {
+    if (choice === 'system' && !opts.explicit) window.localStorage.removeItem(THEME_KEY)
     else window.localStorage.setItem(THEME_KEY, choice)
   } catch {
     // Private browsing without storage: the choice lasts until the page closes.
@@ -57,6 +76,11 @@ export function useThemeChoice(): ThemeChoice {
     () => (current ??= readThemeChoice()),
     () => 'system',
   )
+}
+
+/** Whether a choice is stored on this device (see themeChosen), kept current. */
+export function useThemeChosen(): boolean {
+  return useSyncExternalStore(subscribe, themeChosen, () => false)
 }
 
 /** Whether the device asks for dark, kept current. */

@@ -129,6 +129,7 @@ const JOURNEYS = {
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
   V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, Insights, Settings and the bell), the date eyebrow and a large Today handing over to a compact title on scroll, Your Clique as one open card of circles that folds, one ground on every screen and every picture a circle, Discover blended (For you pills, Picked for you, Creators to follow), your own profile (the username once, Help & support), another profile (Follow, Clique and Support; the sheet leads with the Staging prototype’s financial ideas, checked by sp005), My Split (the ring, no tick), full-width media cards, reactions from the Clique to one original as a rail (View opens its reactions), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
+  V8O: 'v8 redesign, the other screens (design_v3): a post’s own page in the v8 layout (its picture, the headline, the counts pill), Top reactions (the large title, Today, This week and All-time, a list, the designed empty state or not available, never an error), Settings with Appearance first (Light, Dark and Match device kept), Insights and Your Clique under the v8 back bar (Add to Clique to Discover creators); read-only; skipped while design_v3 is off',
   P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
@@ -993,6 +994,58 @@ async function established(browser, vp) {
       await ground('My Split')
       await openHome(page)
       // The problems lead the row's detail (a row is cut at 400 characters), the notes follow.
+      return problems.length ? ['fail', problems.join('; ')] : true
+    })
+
+    // v8 redesign, the other screens (design_v3): read-only. A post's own page, Top reactions, Settings (Appearance),
+    // Insights and Your Clique. Skipped, with the reason, while design_v3 is off: then every page is as before.
+    await journey('V8O', vp, page, async (notes) => {
+      await openHome(page)
+      if (!(await designV3(page))) return ['skip', 'design_v3 is off on Staging: the post page, Settings, Insights and Your Clique as before']
+      const problems = []
+      // A post's own page: the first post on Home, opened by its address.
+      const href = await page.locator('main a[href^="/app/post/"]').first().getAttribute('href', { timeout: TIMEOUT }).catch(() => null)
+      if (href) {
+        await page.goto(appUrl(href.split('?')[0]))
+        const post = page.getByTestId('post').first()
+        await post.waitFor({ timeout: TIMEOUT })
+        const pp = await post.evaluate((el) => ({ variant: el.getAttribute('data-variant'), wrapped: !!el.closest('[data-v8-page="post"]'), back: !!document.querySelector('[data-testid="nav-back"][aria-label]') }))
+        notes.push(`post page ${pp.variant}, in the v8 page ${pp.wrapped}, named Back ${pp.back}`)
+        if (!['v8-detail', 'reaction'].includes(pp.variant) || !pp.wrapped || !pp.back) problems.push('a post’s own page is not the v8 layout (picture, headline, counts pill, named Back)')
+        await step(page, vp, 'V8O', 'post')
+      } else notes.push('no post on Home to open')
+      // Top reactions: the large title, the three windows, and a list, the empty state or not available; never an error.
+      await page.goto(appUrl('/app/top-reactions'))
+      await page.getByRole('heading', { level: 1, name: 'Top reactions' }).waitFor({ timeout: TIMEOUT })
+      const tabs = (await page.getByRole('tab').allTextContents()).map(flat)
+      const state = await page.locator('[data-testid="v8-top-list"], [data-testid="v8-top-empty"], [data-testid="v8-top-unavailable"], [data-testid="v8-top-error"]').first().getAttribute('data-testid', { timeout: TIMEOUT }).catch(() => null)
+      notes.push(`Top reactions tabs ${tabs.join('|')}, ${state}`)
+      if (tabs.join('|') !== 'Today|This week|All-time') problems.push(`Top reactions tabs are ${tabs.join('|')}, not Today, This week and All-time`)
+      if (!state || state === 'v8-top-error') problems.push(`Top reactions shows ${state || 'nothing'}, not a list, the empty state or not available`)
+      await step(page, vp, 'V8O', 'top-reactions')
+      // Settings: the v8 back bar, Appearance first with Light, Dark and Match device.
+      await page.goto(appUrl('/app/settings'))
+      await page.getByTestId('v8-settings-bar').waitFor({ timeout: TIMEOUT })
+      const st = await page.evaluate(() => {
+        const a = document.querySelector('[data-testid="settings-appearance"]')
+        const list = document.querySelector('[data-testid="settings-list"]')
+        return { themes: ['light', 'dark', 'system'].filter((k) => document.querySelector(`[data-testid="theme-${k}"]`)).length, first: !!a && !!list && !!(a.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING) }
+      })
+      notes.push(`Settings: ${st.themes} theme choices, Appearance first ${st.first}`)
+      if (st.themes !== 3 || !st.first) problems.push('Settings does not lead with Appearance (Light, Dark and Match device)')
+      await step(page, vp, 'V8O', 'settings')
+      // Insights and Your Clique under the v8 back bar.
+      await page.goto(appUrl('/app/insights'))
+      const insights = await visible(page.getByTestId('v8-insights-bar'), TIMEOUT)
+      await step(page, vp, 'V8O', 'insights')
+      await page.goto(appUrl('/app/clique'))
+      const clique = await visible(page.getByTestId('v8-clique-bar'), TIMEOUT)
+      const add = clique ? await page.getByTestId('v8-clique-add').getAttribute('href', { timeout: TIMEOUT }).catch(() => null) : null
+      notes.push(`Insights bar ${insights}, Clique bar ${clique}, Add to Clique ${add}`)
+      if (!insights) problems.push('Insights is not under the v8 back bar')
+      if (!clique || add !== '/app/discover?tab=creators&from=clique') problems.push('Your Clique is not under the v8 back bar with Add to Clique')
+      await step(page, vp, 'V8O', 'clique')
+      await openHome(page)
       return problems.length ? ['fail', problems.join('; ')] : true
     })
 
