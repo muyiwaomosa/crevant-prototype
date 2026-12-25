@@ -1914,8 +1914,13 @@ test('the v8.1 Champions member Production release: 20270131700000, never held, 
   assert.deepEqual(lines(`${BEFORE_CHAMPIONS_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !CHAMPIONS_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => CHAMPIONS_RELEASE.includes(l.slice(0, 14))).map((l) => l.slice(0, 14)), CHAMPIONS_RELEASE)
   // The allowlist: the three Board functions the v8 Champions page calls now come from 20270131700000 (each still answers
-  // null or not_available while absent); every other entry is as it was.
-  const allow = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  // null or not_available while absent); every other entry is as it was. Read as the release left the allowlist, until
+  // its apply was recorded (scripts/fixtures/members-before-v81-ledger; release run 51841397146): that record removed the
+  // entries of the applied migrations, these five included (scripts/check-rpc-compat.test.mjs).
+  const allow = JSON.parse(read('scripts/fixtures/members-before-v81-ledger/rpc-ahead-of-production.json'))
+  const now = JSON.parse(read('config/rpc-ahead-of-production.json'))
+  for (const k of Object.keys(now.rpcs)) assert.deepEqual(now.rpcs[k], allow.rpcs[k], k)
+  for (const k of ['app_champions', 'app_champions_opt_in', 'app_champions_set_show', 'app_reactions_feed', 'app_top_reactions']) assert.ok(!(k in now.rpcs), `${k}: its apply is recorded`)
   const was = JSON.parse(read(`${BEFORE_CHAMPIONS_RELEASE}/rpc-ahead-of-production.json`))
   const moved = { app_champions: '20270131700000_v81_champions_member.sql', app_champions_opt_in: '20270131700000_v81_champions_member.sql',
     app_champions_set_show: '20270131700000_v81_champions_member.sql', app_reactions_feed: '20270131800000_v81_reactions_member.sql',
