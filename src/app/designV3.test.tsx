@@ -11,7 +11,7 @@ import axe from 'axe-core'
 import type { AppApi, Post, PostMeta, PostReactionInfo, ReactionOriginal } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { AuthProvider } from '../auth/AuthProvider'
-import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE, V3_GROUND, useDesignV2 } from './designV2'
+import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE, V3_GROUND, V8_GROUND, useDesignV2 } from './designV2'
 import { SplitRingV3, ringPct, weekSummary } from './designV3Split'
 import type { DayEntry } from './splitJourneyModel'
 import { ReactionsRail, SplitShape, TabBar, TodayTitle, clockOf, groupReactions, railSubtitle, railTitle, todayEyebrow, useCompactTitle } from './designV3'
@@ -711,7 +711,8 @@ describe('PR B: one ground, pure white', () => {
     document.head.appendChild(meta)
     try {
       const h = renderHook(({ v3 }) => useDesignV2({ designV2: true, designV3: v3 } as never), { initialProps: { v3: true } })
-      expect(meta.content).toBe(V3_GROUND.light)
+      // v8 (design_v3 on is the v8 design): the bar takes the v8 ground, since v8.1 the tinted porcelain (designV8.test.tsx).
+      expect(meta.content).toBe(V8_GROUND.light)
       expect(V3_GROUND.light).toBe(token(LIGHT, '--sp3-ground'))
       expect(V3_GROUND.dark).toBe(token(DARK, '--sp3-ground'))
       h.rerender({ v3: false })

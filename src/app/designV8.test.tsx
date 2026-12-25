@@ -90,7 +90,7 @@ describe('the v8 token layer', () => {
 
   it('carries the approved palette in both skins', () => {
     const want: Record<string, [string, string]> = {
-      '--v8-bg': ['#ffffff', '#123566'],
+      '--v8-bg': ['#f3f6fc', '#123566'],
       '--v8-ink': ['#101a36', '#ffffff'],
       '--v8-ink2': ['#4a5270', '#c3d2ec'],
       '--v8-surf': ['#f3f4f8', '#1c4680'],
@@ -267,6 +267,21 @@ describe('AA for every token text/background pair (prototype contrast8.py)', () 
       // The design_v2 text tokens, re-pointed, on the re-pointed card.
       for (const t of ['--color-muted', '--color-text-secondary', '--color-ink-400', '--color-ink-500']) expect(contrastRatio(token(skin, t), token(skin, '--color-card')), `${skin}: ${t} on the card`).toBeGreaterThanOrEqual(4.5)
     }
+    // v8.1, the light skin's tinted ground: every text token keeps AA on the deepest point of the fixed wash (each of its
+    // colour layers laid over the ground at its strongest, all at once: the worst case wherever they overlap).
+    const mesh = token('light', '--v8-mesh')
+    const layers = [...mesh.matchAll(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/g)].filter((m) => Number(m[4]) > 0)
+    expect(layers.length).toBeGreaterThanOrEqual(2)
+    for (const m of layers) expect(Number(m[4]), 'a subtle wash').toBeLessThanOrEqual(0.3)
+    const deepest = layers.reduce((g, m) => solid(`rgb(${m[1]} ${m[2]} ${m[3]} / ${m[4]})`, g), token('light', '--v8-bg'))
+    expect(deepest).not.toBe(token('light', '--v8-bg'))
+    for (const t of ['--v8-ink', '--v8-ink2', '--v8-ink3', '--v8-link', '--v8-kick', '--color-muted', '--color-text-secondary'])
+      expect(contrastRatio(token('light', t), deepest), `light: ${t} on the deepest point of the wash ${deepest}`).toBeGreaterThanOrEqual(4.5)
+    // The bar and the focus ring over it too.
+    expect(contrastRatio(token('light', '--v8-focus'), deepest)).toBeGreaterThanOrEqual(3)
+    // Dark keeps its flat navy; the wash is fixed (never scrolls, never bands) and only in the light skin.
+    expect(token('dark', '--v8-mesh')).toBe('none')
+    expect(bare).toMatch(/:root\[data-design-v3\] body::before \{[^}]*position: fixed;[^}]*z-index: -1;[^}]*pointer-events: none;[^}]*background: var\(--v8-mesh\);/)
     // Dark: the elevated surface and the hairline-coloured fields keep ink3 readable.
     expect(contrastRatio(token('dark', '--v8-ink3'), token('dark', '--v8-elevated'))).toBeGreaterThanOrEqual(4.5)
     expect(contrastRatio(token('dark', '--color-ink-400'), token('dark', '--color-surface-elevated'))).toBeGreaterThanOrEqual(4.5)

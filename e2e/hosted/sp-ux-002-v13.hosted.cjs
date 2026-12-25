@@ -847,7 +847,7 @@ async function established(browser, vp) {
       }
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
       if (!fits) problems.push('Home scrolls sideways')
-      // PR B (design_v3): one ground on every screen (pure white, or navy in dark mode), every profile picture a circle,
+      // PR B (design_v3): one ground on every screen (v8.1: the tinted porcelain, or navy in dark mode), every profile picture a circle,
       // then Discover's blend, your own profile (the username once, Help & support), someone else's (Followed by where
       // shown, the Support card with no button) and My Split (the ring with no tick). Read-only: Help & support is
       // opened and closed; nothing is followed, posted or sent.
@@ -855,8 +855,8 @@ async function established(browser, vp) {
         const g = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, dark: document.documentElement.getAttribute('data-theme') === 'dark',
           round: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).every((a) => parseFloat(getComputedStyle(a).borderTopLeftRadius) >= a.getBoundingClientRect().width / 2 - 1),
           avatars: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).length }))
-        // v8 (Dec 25): the dark ground is the v8 navy (#123566).
-        const want = g.dark ? 'rgb(18, 53, 102)' : 'rgb(255, 255, 255)'
+        // v8 (Dec 25): the dark ground is the v8 navy (#123566). v8.1: the light ground is the tinted porcelain (#f3f6fc).
+        const want = g.dark ? 'rgb(18, 53, 102)' : 'rgb(243, 246, 252)'
         notes.push(`${where}: ground ${g.body} (${g.dark ? 'dark' : 'light'}), ${g.avatars} pictures, all circles ${g.round}`)
         if (g.body !== want) problems.push(`${where}: the ground is ${g.body}, not ${want}`)
         if (!g.round) problems.push(`${where}: a profile picture is not a circle`)

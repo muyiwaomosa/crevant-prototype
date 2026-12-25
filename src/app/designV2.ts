@@ -47,8 +47,8 @@ export function useDesignV2(features: Features | null | undefined): void {
     else root.removeAttribute(THEME_ATTRIBUTE)
     return () => root.removeAttribute(THEME_ATTRIBUTE)
   }, [dark])
-  // Premium redesign, PR B: the browser's own bar (Android Chrome, installed app) takes the design_v3 ground, the pure
-  // white page or the navy of dark mode, instead of index.html's ivory; put back as it was when design_v3 is off.
+  // Premium redesign, PR B: the browser's own bar (Android Chrome, installed app) takes the design_v3 ground, the v8.1
+  // tinted porcelain page or the navy of dark mode, instead of index.html's ivory; put back as it was when design_v3 is off.
   useEffect(() => {
     if (!v3) return
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
@@ -64,7 +64,7 @@ export function useDesignV2(features: Features | null | undefined): void {
 /** The design_v3 ground (designV3.css --sp3-ground), for the browser's theme colour. */
 export const V3_GROUND = { light: '#ffffff', dark: '#0c1631' } as const
 /** The v8 ground (designV8.css --v8-bg), which replaces it while design_v3 is on: the browser's theme colour. */
-export const V8_GROUND = { light: '#ffffff', dark: '#123566' } as const
+export const V8_GROUND = { light: '#f3f6fc', dark: '#123566' } as const
 
 /** Whether the new visual system is on, for the few screens whose markup (not only colours) changes with it. */
 export function useDesignV2On(): boolean {

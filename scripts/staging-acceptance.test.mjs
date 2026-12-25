@@ -297,7 +297,8 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
   assert.match(h, /if \(await page\.getByTestId\('clique-capsule'\)\.count\(\)\) problems\.push\('the old Clique capsule still shows'\)/)
   for (const where of ['Home', 'Discover', 'Profile', 'Another profile', 'My Split']) assert.match(h, new RegExp(`await ground\\('${where}'\\)`), `the ground is read on ${where}`)
-  assert.match(h, /const want = g\.dark \? 'rgb\(18, 53, 102\)' : 'rgb\(255, 255, 255\)'/)
+  // v8.1: the light ground is the tinted porcelain (#f3f6fc).
+  assert.match(h, /const want = g\.dark \? 'rgb\(18, 53, 102\)' : 'rgb\(243, 246, 252\)'/)
   assert.match(h, /d\.placeholder !== 'Interests, creators, posts'/)
   assert.match(h, /problems\.push\('your own profile has no Help & support row/)
   assert.match(h, /problems\.push\('someone else’s profile has no Support button beside Follow and Clique in the new look'\)/)

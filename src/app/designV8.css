@@ -9,7 +9,7 @@
  *
  * Two skins, following the app's own theme setting (theme.ts: Settings, Appearance, System, Light or Dark; dark sets
  * data-theme="dark" on the root):
- *   LIGHT (default), "light but loud": white ground, navy ink #101A36, secondary #4A5270, cobalt #2447A6, coral
+ *   LIGHT (default), "light but loud": a softly tinted porcelain ground (v8.1; white before), navy ink #101A36, secondary #4A5270, cobalt #2447A6, coral
  *     #FF6B4A (navy text only), saffron #FFC233, seafoam #A8D9CF, violet #6D5BD0. Post blocks rotate a fixed palette.
  *   DARK, "full colour": ground #123566, surface #1C4680, secondary #C3D2EC, links #FFD166. Each post, Clique tile and
  *     card takes a saturated field sampled from its own picture (v8Colour.ts).
@@ -101,7 +101,14 @@
  * 2. Tokens, light skin ("light but loud").
  */
 :root[data-design-v3] {
-  --v8-bg: #ffffff;
+  /* v8.1: a softly tinted ground (a cool porcelain) instead of plain white, with a fixed wash of cobalt and seafoam
+     over it (--v8-mesh, section 4). White cards and surfaces lift off it. Every text token keeps AA on the deepest
+     point of the wash (designV8.test.tsx). */
+  --v8-bg: #f3f6fc;
+  --v8-mesh:
+    radial-gradient(130% 62% at -8% -6%, rgb(36 71 166 / 0.045), rgb(36 71 166 / 0) 62%),
+    radial-gradient(95% 52% at 108% 14%, rgb(168 217 207 / 0.22), rgb(168 217 207 / 0) 64%),
+    radial-gradient(120% 60% at 50% 112%, rgb(36 71 166 / 0.03), rgb(36 71 166 / 0) 60%);
   --v8-ink: #101a36;
   --v8-ink2: #4a5270;
   --v8-ink3: #5c6480;
@@ -184,6 +191,7 @@
  */
 :root[data-design-v3][data-theme='dark'] {
   --v8-bg: #123566;
+  --v8-mesh: none;
   --v8-ink: #ffffff;
   --v8-ink2: #c3d2ec;
   --v8-ink3: #b4c4e2;
@@ -320,6 +328,19 @@
 :root[data-design-v3] [data-testid='member-shell'] {
   background: var(--v8-bg);
   color: var(--v8-ink);
+}
+/* v8.1: the light skin's wash, fixed to the screen (one layer under everything, so it never bands or repaints while
+   the page scrolls); the shell lets it through. Dark keeps its flat navy. */
+:root[data-design-v3] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--v8-mesh);
+}
+:root[data-design-v3]:not([data-theme='dark']) [data-testid='member-shell'] {
+  background: transparent;
 }
 /* Room under the content for the taller floating bar (phones only; the rail takes over from 700px). */
 @media (max-width: 699.98px) {
