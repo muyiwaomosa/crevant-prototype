@@ -8,6 +8,7 @@ import { sp005uiOverrides } from './sp005ui'
 import { v8OtherOverrides } from './v8other'
 import { premiumSplitOverrides } from './premiumSplit'
 import { withV8Home } from './v8home'
+import { withV8Discover } from './v8discover'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -126,7 +127,9 @@ export function premiumOverrides(o: {
   // v8 Home (design_v3): the reactions rails and strips (v8home.ts).
   const v8 = withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya })
   // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
-  return { ...v8, ...premiumSplitOverrides(v8, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
+  // v8.1 Discover (&disc=long) and the Clique member screen's catch-up read (v8discover.ts).
+  const v81 = withV8Discover(v8, { post, photo, priya: o.priya, marcus: o.marcus, noor: o.noor, lena: o.lena })
+  return { ...v81, ...premiumSplitOverrides(v81, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */

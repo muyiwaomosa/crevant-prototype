@@ -309,12 +309,15 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
   // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
   assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)
-  // The founder's Discover concept (Dec 24): one chosen interest pill naming the 28px hero, For you only first, no Picked
-  // for you, the large title; each creator tile shows a picture or the creator's portrait, and the hero is never empty.
-  assert.match(h, /problems\.push\('Discover is not the founder’s concept \(the large title and search on the ground, one chosen interest pill naming the hero card, no Picked for you, the tabs kept\)'\)/)
-  assert.match(h, /const forYouOk = !d\.pills\.includes\('For you'\) \|\| d\.pills\[0\] === 'For you'/)
-  assert.match(h, /const heroOk = d\.pressed\.length === 1 && \(d\.heroName === d\.pressed\[0\] \? d\.heroRadius >= 27\.5 : d\.pressed\[0\] === 'For you' && d\.heroName === null\)/)
-  assert.match(h, /d\.titleSize < 33 \|\| !forYouOk \|\| !heroOk \|\| d\.picked \|\| !d\.tabs \|\| !d\.pillTargets/)
+  // v8.1 Discover (founder, Dec 25, the approved prototype): For you always first, one pill chosen; For you's hero is
+  // Picked for you (possibly none), an interest pill's hero names it (28px corners); no Picked for you strip; no tabs:
+  // Browse interests (its See all opens every interest) and More to explore. Each creator tile shows a picture or the
+  // creator's portrait, and the hero is never empty.
+  assert.match(h, /problems\.push\('Discover is not the v8\.1 design \(the large title and search on the ground, For you first, one chosen pill, the hero naming an interest, no Picked for you strip, Browse interests and More to explore in place of the tabs\)'\)/)
+  assert.match(h, /const forYouOk = d\.pills\[0\] === 'For you'/)
+  assert.match(h, /const heroOk = d\.pressed\.length === 1 && \(d\.pressed\[0\] === 'For you' \? d\.heroName === null \|\| d\.heroRadius >= 27\.5 : d\.heroName === d\.pressed\[0\] && d\.heroRadius >= 27\.5\)/)
+  assert.match(h, /browse: !!q\('\[data-testid="discover-browse-interests"\] a\[href="\/app\/discover\?tab=topics"\]'\) && !!q\('\[data-testid="discover-more-posts"\]'\)/)
+  assert.match(h, /d\.titleSize < 33 \|\| !forYouOk \|\| !heroOk \|\| d\.picked \|\| d\.tabs \|\| !d\.browse \|\| !d\.pillTargets/)
   assert.match(h, /!c\.querySelector\('\[data-testid="discover-creator-picture"\] img'\) && !c\.querySelector\('\[data-testid="discover-creator-portrait"\] \[data-avatar\]'\)/)
   assert.match(h, /empty: empty \+ heroEmpty/)
   assert.match(h, /problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
@@ -347,8 +350,11 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /const subs = \['From your interests and this week’s popular posts', 'Popular interests, creators and posts'\]/)
   assert.match(h, /problems\.push\('Discover is not the v8 design \(the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls\)'\)/)
   assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| !v8d\.tinted \|\| !ranked \|\| v8d\.footless \|\| v8d\.small\)/)
-  assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone\)'\)/)
-  assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Topics'/)
+  assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Interests filters, All chosen, 44px; full screen on a phone\)'\)/)
+  assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Interests'/)
+  // v8.1: no tabs while design_v3 is on; every interest opens from Browse interests' See all (the keyboard too).
+  assert.match(h, /if \(!\/\[\?&\]tab=topics\\b\/\.test\(page\.url\(\)\)\) await page\.getByTestId\('discover-interests-see-all'\)\.click\(\)/)
+  assert.match(h, /await page\.getByTestId\('discover-interests-see-all'\)\.focus\(\)\n\s*await page\.keyboard\.press\('Enter'\)/)
   assert.match(h, /problems\.push\(`the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\): \$\{chosen\}/)
   assert.match(h, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share \|\| !ip\.back \|\| ip\.tabs\.join\('\|'\) !== 'Top\*\|New' \|\| \(!ip\.tiles && !ip\.empty\) \|\| \(vp === 'mobile' && !ip\.headerHidden\) \|\| ip\.videos\)/)
   assert.match(h, /ip\.tabs\.join\('\|'\) !== 'Top\*\|New'/)
