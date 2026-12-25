@@ -96,6 +96,7 @@ import { replaceDisclosure } from './cliqueLimit'
 import { MemberArea, joiningCode } from './MemberArea'
 import { PostItem } from './components'
 import MemberRoutes from './MemberRoutes'
+import { CatchUpRoute, newPostsLabel, relationshipLine } from './v8/catchUpV8'
 import { POLICY_REACCEPTANCE_WORDING, whatChanged } from './policyUpdate'
 import { POLICY_UPDATED_MESSAGE } from '../public/policies/served'
 import { APPROVED_MEMBER_POLICIES } from '../public/policies/approved'
@@ -148,7 +149,7 @@ vi.mock('./videoPrep', async (importOriginal) => {
   }
 })
 import { clampOffset, coverScale, sourceRect } from './avatars'
-import { AppNotFound, CatchUpPage, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed, notByMember } from './pages'
+import { AppNotFound, CliquePage, ComposePage, POSTED_TOAST, DiscoverPage, FeedPage, MemberPage, PostPage, PrivacySettingsPage, ProfilePage, SavedPage, SettingsPage, WelcomePage, mergeFeed, notByMember } from './pages'
 import { GuideReplays, HelpPage } from './guide'
 import { AccountPage } from '../public/auth/AccountPage'
 import { Achievements, MySplitPage, NextActions, RewardsReviewPage } from './split'
@@ -2222,7 +2223,8 @@ function renderApp(path: string, api: AppApi) {
             <Route path="welcome" element={<WelcomePage />} />
             <Route path="split" element={<MySplitPage />} />
             <Route path="split/review" element={<RewardsReviewPage />} />
-            <Route path="catch-up/:username" element={<CatchUpPage />} />
+            {/* As in MemberRoutes: v8.1's Clique member screen while design_v3 is on, today's catch-up otherwise. */}
+            <Route path="catch-up/:username" element={<CatchUpRoute />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="insights" element={<InsightsPage />} />
             <Route path="help" element={<HelpPage />} />
@@ -5735,6 +5737,96 @@ describe('Unseen-first Home', () => {
     cleanup()
     renderApp('/app/catch-up/creator_5', fake.api)
     expect(await screen.findByText('Follow Creator 5 to catch up on their new posts.')).toBeTruthy()
+  })
+
+  // v8.1 (design_v3): the screen a Clique member's picture opens, in the v8 look; the same reads, order and rules.
+  const v3 = (fake: ReturnType<typeof unseenSetup>) => {
+    const features = fake.api.features.bind(fake.api)
+    fake.api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
+    return fake
+  }
+  it('v8.1 Clique member: the header (picture, name, @handle, In your Clique, the new count), Follow and Clique as on their profile, then the new posts oldest first as v8 cards', async () => {
+    const fake = v3(unseenSetup())
+    for (let i = 1; i <= 3; i++) fake.seedPost('c1', `Unseen ${i}`, T + i * 1000)
+    renderApp('/app/catch-up/creator_1', fake.api)
+    const page = await screen.findByTestId('v8-catch-up')
+    expect(page.hasAttribute('data-v8-push')).toBe(true)
+    // The heading still names the screen for a screen reader; the name shows in Archivo capitals.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Catching up with Creator 1' })).toBeTruthy()
+    const header = screen.getByTestId('v8-catch-up-header')
+    expect(header.textContent).toContain('@creator_1')
+    expect(within(header).getByTestId('v8-catch-up-relationship').textContent).toMatch(/^In your Clique/)
+    await waitFor(() => expect(within(header).getByTestId('v8-catch-up-count').textContent).toBe('3 new posts'))
+    expect(within(header).getByRole('button', { name: /Following/ })).toBeTruthy()
+    expect(within(header).getByRole('button', { name: /In Clique/ })).toBeTruthy()
+    expect(within(header).getByTestId('v8-catch-up-see-profile').getAttribute('href')).toBe('/app/u/creator_1')
+    expect(screen.getByRole('link', { name: 'See Creator 1\'s profile' }).getAttribute('href')).toBe('/app/u/creator_1')
+    const fresh = screen.getByTestId('v8-catch-up-new')
+    expect(within(fresh).getByRole('heading', { level: 2, name: 'New from Creator' })).toBeTruthy()
+    await within(fresh).findByText('Unseen 3')
+    await waitFor(() => expect(within(fresh).getAllByTestId('v8-block')).toHaveLength(3))
+    expect(within(fresh).getAllByTestId('post-caption').map((c) => c.textContent)).toEqual(['Unseen 1', 'Unseen 2', 'Unseen 3'])
+    // Everything unseen is shown and they follow: their earlier posts follow (none here), then Back to Home and See profile.
+    expect(await screen.findByRole('heading', { name: 'Earlier from Creator 1' })).toBeTruthy()
+    expect(screen.getByText('No earlier posts.')).toBeTruthy()
+  })
+
+  it('v8.1 Clique member: more than 20 new posts shows 20+, Show earlier unseen posts reads the 20 before, without repeats', async () => {
+    const fake = v3(unseenSetup())
+    for (let i = 1; i <= 25; i++) fake.seedPost('c4', `Unseen ${String(i).padStart(2, '0')}`, T + i * 1000)
+    renderApp('/app/catch-up/creator_4', fake.api)
+    await screen.findByText('Unseen 25')
+    // The cards become v8 colour blocks once the switches are read.
+    await waitFor(() => expect(within(screen.getByTestId('v8-catch-up-new')).getAllByTestId('v8-block')).toHaveLength(20))
+    expect(screen.getByTestId('v8-catch-up-count').textContent).toBe('20+ new posts')
+    expect(screen.getByTestId('v8-catch-up-relationship').textContent).toBe('Following')
+    const captions = () => within(screen.getByTestId('v8-catch-up-new')).getAllByTestId('post-caption').map((c) => c.textContent)
+    expect(captions()).toEqual([...Array(20)].map((_, i) => `Unseen ${String(i + 6).padStart(2, '0')}`))
+    expect(screen.queryByRole('heading', { name: 'Earlier from Creator 4' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier unseen posts' }))
+    await screen.findByText('Unseen 01')
+    await waitFor(() => expect(captions()).toEqual([...Array(25)].map((_, i) => `Unseen ${String(i + 1).padStart(2, '0')}`)))
+    expect(await screen.findByRole('heading', { name: 'Earlier from Creator 4' })).toBeTruthy()
+  })
+
+  it('v8.1 Clique member: nothing new says so and shows earlier posts; someone not followed is asked to be followed first', async () => {
+    const fake = v3(unseenSetup())
+    fake.seedPost('c5', 'From someone I do not follow')
+    fake.seedPost('c1', 'An earlier post', T - 3_600_000)
+    for (const id of fake.posts.filter((p) => p.author === 'c1').map((p) => p.id)) fake.views.add(fake.key('me', id))
+    renderApp('/app/catch-up/creator_1', fake.api)
+    expect(await screen.findByText('Nothing new from Creator 1. Here are their earlier posts.')).toBeTruthy()
+    expect(screen.getByTestId('v8-catch-up-count').textContent).toBe('All caught up')
+    const earlier = await screen.findByTestId('v8-catch-up-earlier')
+    expect(await within(earlier).findByText('An earlier post')).toBeTruthy()
+    expect(within(earlier).getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/app')
+    cleanup()
+    renderApp('/app/catch-up/creator_5', fake.api)
+    const empty = await screen.findByTestId('v8-catch-up-empty')
+    expect(empty.textContent).toContain('Follow Creator 5 to catch up on their new posts.')
+    expect(within(empty).getByText('Not following yet')).toBeTruthy()
+    expect(screen.getByTestId('v8-catch-up-relationship').textContent).toBe('Not following yet')
+  })
+
+  it('v8.1 Clique member: the relationship line and the count, on their own', () => {
+    expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, 'In your Clique since March')).toBe('In your Clique · since March')
+    expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, 'Added this week')).toBe('In your Clique · Added this week')
+    expect(relationshipLine({ isMe: false, inMyClique: true, followedByMe: true }, null)).toBe('In your Clique')
+    expect(relationshipLine({ isMe: false, inMyClique: false, followedByMe: true }, null)).toBe('Following')
+    expect(relationshipLine({ isMe: false, inMyClique: false, followedByMe: false }, null)).toBe('Not following yet')
+    expect(relationshipLine({ isMe: true, inMyClique: false, followedByMe: false }, null)).toBe('You')
+    expect(newPostsLabel(0, false)).toBe('All caught up')
+    expect(newPostsLabel(1, false)).toBe('1 new post')
+    expect(newPostsLabel(3, false)).toBe('3 new posts')
+    expect(newPostsLabel(20, true)).toBe('20+ new posts')
+  })
+
+  it('design_v3 off: catch-up is today’s page (no v8 screen)', async () => {
+    const fake = unseenSetup()
+    fake.seedPost('c1', 'Unseen 1', T + 1000)
+    renderApp('/app/catch-up/creator_1', fake.api)
+    expect(await screen.findByRole('heading', { name: 'Catching up with Creator 1' })).toBeTruthy()
+    expect(screen.queryByTestId('v8-catch-up')).toBeNull()
   })
 
   describe('marking posts viewed', () => {
