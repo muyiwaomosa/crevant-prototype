@@ -400,6 +400,10 @@ test('the pkgbf hosted script checks C to F at both viewports, reads the switche
   // Top comments (founder request, Dec 24): one or two shown, "View all N comments" naming the post's count, a 44px
   // target, and it opens the comments view in place of the preview.
   assert.match(h, /return items\.length >= 1 && items\.length <= 2 && label === wantLabel && !!ab && ab\.height >= 43\.5 && opened && hidden/)
+  // Top comments are part of the premium redesign: TC1 is a skip, with its reason, while design_v3 is off.
+  assert.match(h, /designV3 = !!f && f\.design_v3 === true/)
+  assert.match(h, /check\('TC1', vp, page, async \(notes\) => \{\n\s*if \(!designV3\) return \['skip', 'design_v3 is off on Staging: /)
+  assert.match(h, /if \(Array\.isArray\(ok\) && ok\[0\] === 'skip'\) record\(n, vp, 'skip', ok\[1\]\)/)
   assert.deepEqual(Object.keys(plan.steps), Object.keys(plan.checks))
   for (const n of Object.keys(plan.checks)) assert.match(h, new RegExp(`check\\('${n}', vp, page,`), `${n} is run`)
   for (const name of Object.values(plan.steps).flat()) assert.match(h, new RegExp(`step\\(page, vp, '${name}'\\)`), `${name} is captured`)
