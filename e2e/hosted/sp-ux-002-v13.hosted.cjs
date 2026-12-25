@@ -2071,6 +2071,14 @@ async function established(browser, vp) {
       const journeyOn = page.getByTestId('split-journey')
       await journeyOn.or(page.getByTestId('split-champions-entry')).first().waitFor()
       const open = (await journeyOn.count()) > 0 ? page.getByTestId('split-alongside-link') : page.getByTestId('split-champions-entry')
+      // My Split restructure (design_v3): "Progressing alongside you" is a row of More, its exact content (the link to
+      // Community Champions) hidden until the row is opened, as a member taps it. Off: the card is on the page, as before.
+      if ((await journeyOn.count()) > 0 && (await designV3(page))) {
+        const row = page.locator('[data-testid="v3-split-more-row"][data-key="alongside"]').first()
+        await row.waitFor()
+        if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+        notes.push('design_v3: the Progressing alongside you row of More opened')
+      }
       await open.first().waitFor()
       await sleep(800)
       await page.evaluate(() => window.scrollTo(0, 0))

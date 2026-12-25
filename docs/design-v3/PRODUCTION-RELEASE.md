@@ -8,17 +8,18 @@ Prepared under docs/RELEASE-GOVERNANCE.md and docs/MEMBER-PRODUCTION.md, followi
 carrying the Staging work, as a draft pull request into `main`, with the member Production release lists changed for
 exactly the migrations below.
 
-**Snapshot:** the `staging` tree at e2bf49c9 (#436) on top of `main` at 1a8980bf (#418 + #427), minus the staging-only
+**Snapshot:** the `staging` tree at ed085d7d (#436, then #438 and #439) on top of `main` at 1a8980bf (#418 + #427), minus the staging-only
 switch workflow (#407, kept out of `main` by the founder's Dec 23 decision, as in #418), with `main`'s
 docs/sp-product-007/PRODUCTION-RELEASE.md and #427's Home Clique spacing (main only) kept. The branch is cut from
-`main` at 1a8980bf. Anything merged into `staging` after e2bf49c9 is not in this candidate.
+`main` at 1a8980bf. Anything merged into `staging` after ed085d7d is not in this candidate.
 
 ## 1. What the release is
 
 1. **Frontend.** Merging into `main` deploys the member app with the premium redesign to app.splitpost.ca. Every
    redesign screen is behind `design_v3`. Until the database step creates the switch, `app_features` does not name it
    and the app reads it as off (`designV3: r.design_v3 === true`); after it, the switch is created **off**. With it off,
-   members see the app as today, except the two changes listed in section 6 (R1, R2) that are not behind `design_v3`.
+   members see the app as today, except the one change listed in section 6 (R2) that is not behind `design_v3` (top
+   comments, R1, are behind it since #439).
 2. **Database.** Two migrations leave the hold and reach member Production through
    `release-db-members-production.yml`, in this order: **20270131000000_ux13_first_run_interests** (#426, founder
    decision Dec 24, 2026: "Include 426"; section 3) and **20270131100000_design_v3**.
@@ -32,7 +33,7 @@ ledger, award, balance, policy, identifier or secret changes.
 Member Production has applied, through the SP-PRODUCT-007 release run 51474235758 (success, Dec 24, 2026, at
 6b6e589c): the member subset through 20270130900000 (20270129800000, 20270130500000, 20270130600000, 20270130700000,
 20270130900000 were its last five). The ledger (`config/member-production-schema.json` `appliedThrough`) still reads
-20270129200000: that run's step 14 ledger PR has not been made (see section 7, item D4). Pending on `main` after this
+20270129200000: that run's step 14 ledger PR has not been made (see the note in section 7). Pending on `main` after this
 merge, exactly:
 
 | Version | What | Rollback |
@@ -137,8 +138,7 @@ The release workflow runs only from `main`, so this PR merges first; with `desig
 
 1. **Device review on Staging** with `design_v3` on (Home, Discover, Create, Profile, My Split at 320, 360, 390, 430 px
    and desktop, light and dark), knowing section 4's table (My Split and Discover on Production depend on other
-   switches). Decide D2 and D3 (section 7). **Release readiness also needs the Staging acceptance rerun to pass**
-   (section 6).
+   switches). Decide D2 (section 7). Staging acceptance passed on ed085d7d (section 6).
 2. **Approve and squash merge this PR into `main`.** Vercel deploys app.splitpost.ca. Smoke check part 1 (section 6).
 3. **Database dry run and backup.** `deploy-db-members-production.yml`, mode `plan`, on `main`, `expected_commit` = the
    full merge commit SHA of step 2 (`git rev-parse origin/main` after `git fetch origin main`; 40 hex characters, never a
@@ -163,24 +163,24 @@ The release workflow runs only from `main`, so this PR merges first; with `desig
    app looks as today (design_v3 off). Smoke check part 1 again.
 7. **When ready, turn `design_v3` on** in Control Center on Production ("Premium redesign (shell, Home and cards)", switch `design_v3`). Smoke check part 2.
 8. **Ledger PR** (Claude can prepare it after the run): `config/member-production-schema.json` `appliedThrough` to
-   `20270131100000` (with the SP-PRODUCT-007 run recorded too, D4), the evidence log entries for both release runs.
+   `20270131100000` (with the SP-PRODUCT-007 run recorded too, see the note in section 7), the evidence log entries for both release runs.
 
 ## 6. Verification and smoke checks
 
-**Staging acceptance is not passed.** The final hosted runs failed (ux13, run 51686512030; sp005, run 51686522840),
-only on My Split sections the suites expect to see directly. A separate fix is being merged into `staging` and both
-suites will be rerun; release readiness depends on that rerun passing (and this branch then refreshed if the fix
-changes product code).
+**Staging acceptance passed on ed085d7d** (the tree this branch carries): ux13, run 51700190723 (46 pass, 0 fail, 3
+skip; V1.3 hosted PASS), and sp005, run 51700202978 (126 pass, 0 fail, 31 skip). The earlier failures (runs
+51686512030 and 51686522840, My Split sections the suites expected to see directly) were fixed in the hosted suites by
+#438 (test files only).
 
 Before merge (on this branch): `npx tsc -b`, `npx vitest run`, `node --test scripts/*.test.mjs`, `npm run build`,
 `node scripts/check-rpc-compat.mjs`; CI on this PR (all required checks, including the Production compatibility job and
 the real member Production bundle check).
 
 Part 1 (after merge, design_v3 off; phone and desktop, light and dark, no console errors): Home, Discover, Create,
-Activity, Profile, My Split, Saved open with data exactly as before, with two known differences not behind design_v3:
+Activity, Profile, My Split, Saved open with data exactly as before, with one known difference not behind design_v3:
 
-* **R1, top comments in feeds**: a feed card with comments shows up to two comments and "View all N comments" (one
-  read per card as it nears the screen, `app_conversation`, else `app_comments`). Visible to every member on merge.
+* **R1, top comments in feeds: resolved by #439.** They show only with `design_v3` on (no extra read with it off), as
+  Control Center's design_v3 text says.
 * **R2, floating reaction window** (while `reaction_identity` is on): its videos fill the small window (cover), the
   original's sound button (full, lowered, muted), a clip without a poster shows its first frame.
 
@@ -196,9 +196,9 @@ the redesign's tokens unless `split_journey` is on); dark mode; no text-only reg
   on Production for now; or a separate frontend change (Staging first) that renders the ring, How you earn and More on
   the classic page from data Production already has. No migration is needed for the second option, and none is
   proposed here.
-* **D3**: R1 (top comments) ships to every member on merge, not behind `design_v3` (Control Center's design_v3 text lists top comments as part of the switch and says "Off: the app looks exactly as before", which is not exact). Accept, or gate it on `design_v3`
-  in a small Staging PR first and refresh this branch.
-* **D4**: the SP-PRODUCT-007 release apply (run 51474235758) is not yet recorded in `main`'s ledger
+* **D3 (resolved by #439)**: top comments are behind `design_v3`.
+
+Note (ledger lag, formerly D4): the SP-PRODUCT-007 release apply (run 51474235758) is not yet recorded in `main`'s ledger
   (`appliedThrough` 20270129200000; the stale `config/rpc-ahead-of-production.json` entry for
   `app_my_videos_without_poster`). Record it in the step 8 ledger PR or a separate one first. The checks here are
   stricter for it (they assume less is applied), so it does not block this release.
@@ -218,8 +218,8 @@ the redesign's tokens unless `split_journey` is on); dark mode; no text-only reg
 
 ## 9. Checklist
 
-- [ ] Staging acceptance rerun (ux13 and sp005 hosted suites) passed after the My Split fix
-- [ ] Founder device review on Staging; D2 to D4 decided
+- [x] Staging acceptance passed on ed085d7d (ux13 run 51700190723, sp005 run 51700202978)
+- [ ] Founder device review on Staging; D2 decided
 - [ ] Founder approves this PR; squash merge; smoke check part 1
 - [ ] Plan mode lists exactly 20270131000000 20270131100000; backup confirmed
 - [ ] Release workflow succeeded (no reviewer pause)

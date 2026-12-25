@@ -298,6 +298,10 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('My Split is not the restructured page \(title, this week, How you earn rows, the disclaimer, More\)'\)/)
   assert.match(h, /problems\.push\('a How you earn row does not open its full card word for word'\)/)
   assert.match(h, /rs\.disclaimer !== 'Simulated points\. No cash value\.'/)
+  // My Split restructure (design_v3): J9 opens the Progressing alongside you row of More, only while design_v3 is on,
+  // before it waits for the link to Community Champions; the screens are captured after it.
+  assert.match(h, /if \(\(await journeyOn\.count\(\)\) > 0 && \(await designV3\(page\)\)\) \{\n\s*const row = page\.locator\('\[data-testid="v3-split-more-row"\]\[data-key="alongside"\]'\)\.first\(\)/)
+  assert.ok(h.indexOf('[data-key="alongside"]') < h.indexOf("await screen(page, vp, 'split')"))
   assert.match(h, /await step\(page, vp, 'V3', 'split-earn-sheet'\)/)
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
@@ -396,6 +400,10 @@ test('the pkgbf hosted script checks C to F at both viewports, reads the switche
   // Top comments (founder request, Dec 24): one or two shown, "View all N comments" naming the post's count, a 44px
   // target, and it opens the comments view in place of the preview.
   assert.match(h, /return items\.length >= 1 && items\.length <= 2 && label === wantLabel && !!ab && ab\.height >= 43\.5 && opened && hidden/)
+  // Top comments are part of the premium redesign: TC1 is a skip, with its reason, while design_v3 is off.
+  assert.match(h, /designV3 = !!f && f\.design_v3 === true/)
+  assert.match(h, /check\('TC1', vp, page, async \(notes\) => \{\n\s*if \(!designV3\) return \['skip', 'design_v3 is off on Staging: /)
+  assert.match(h, /if \(Array\.isArray\(ok\) && ok\[0\] === 'skip'\) record\(n, vp, 'skip', ok\[1\]\)/)
   assert.deepEqual(Object.keys(plan.steps), Object.keys(plan.checks))
   for (const n of Object.keys(plan.checks)) assert.match(h, new RegExp(`check\\('${n}', vp, page,`), `${n} is run`)
   for (const name of Object.values(plan.steps).flat()) assert.match(h, new RegExp(`step\\(page, vp, '${name}'\\)`), `${name} is captured`)
@@ -651,6 +659,21 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.match(h, /problems\.push\(`live_points is off but My Split shows \$\{shown\.join\(', '\)\}`\)/)
   assert.match(h, /if \(!sw\.split_journey && \(hasJourney \|\| hasConn\)\) problems\.push/)
   assert.match(h, /record\('split-multipliers', vp, 'skip', `not covered: /)
+  // My Split restructure (design_v3): only while the app marks the root design_v3, each section is read after its row
+  // of More is opened (the snapshot and the goal in the milestone row, Today's breakdown in its own, Your Clique for the
+  // screenshot) and Earn more points as How you earn's rows, every sheet opened in turn; the assertions are the same.
+  assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
+  assert.match(h, /async function openSplitMore\(page, key\) \{/)
+  assert.match(h, /if \(v3\) await openSplitMore\(page, 'connection'\)\n\s*const snap = page\.getByTestId\('split-snapshot'\)\.first\(\)/)
+  assert.match(h, /const todayZone = v3 \? \(\(await openSplitMore\(page, 'today'\)\) \?\? /)
+  assert.match(h, /await openGoal\(notes\)\n\s*await splitRevised\(notes, problems\)/)
+  assert.match(h, /await openGoal\(notes\)\n\s*const r = await splitRevised\(notes, problems\)/)
+  assert.match(h, /const earn = page\.getByTestId\(v3 \? 'v3-split-earn-list' : 'split-earn-more'\)\.first\(\)/)
+  assert.match(h, /problems\.push\(`the \$\{keys\[i\]\} row does not open its card`\)/)
+  for (const fail of ["split_journey is on but My Split shows no Earn more points section", "the Invite card does not say 10 CP per qualified referral", "Earn more points names money", "design_v2 is on but My Split shows no snapshot"]) {
+    assert.ok(h.includes(`problems.push('${fail}')`), `kept: ${fail}`)
+  }
+  assert.match(h, /for \(const k of \['connect', 'engage', 'invite'\]\) if \(!keys\.includes\(k\)\) problems\.push/)
   // Champions by category: exactly the three, each board or its empty state, never referral points, and the notice state
   // as its own row (awaiting is neither a pass nor a failure).
   assert.match(h, /const CHAMPIONS_CATEGORIES = \{ overall: 'Overall', creators: 'Top Creators', supporters: 'Top Supporters' \}/)

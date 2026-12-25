@@ -305,8 +305,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const conversationsOn = useConversationsOn()
   const commentSheet = v2 && conversationsOn && linkToPost
   // Founder request (Dec 24): in a feed, up to two top comments under the card and "View all N comments", which opens
-  // the comments view above. Hidden while that view is open (it shows them all).
-  const topComments = linkToPost && !commentsOpen && comments > 0 && (
+  // the comments view above. Hidden while that view is open (it shows them all). Only with design_v3 on: with it off
+  // the card is exactly as before (no top comments and no comments read for them).
+  const topComments = v3 && linkToPost && !commentsOpen && comments > 0 && (
     <TopComments postId={post.id} count={comments} onViewAll={toggleComments} opensSheet={commentSheet} quiet={v3} />
   )
   const commentsView = commentSheet ? (
