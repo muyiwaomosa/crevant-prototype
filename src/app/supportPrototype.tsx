@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { CalendarHeart, Gift, Info, MessageCircleHeart, Share2 } from 'lucide-react'
+import { CalendarHeart, Eye, Gift, Info, MessageCircleHeart, Share2 } from 'lucide-react'
 import { Sheet } from '../components/ui'
 import { STAGING_SUPABASE_URL } from '../auth/config'
 import { STAGING_PREVIEW_BUILD } from '../build-flags'
 import { useIsOfficial } from './officialContext'
+import { useDesignV3On } from './designV2'
 import './profileSignature.css'
 
 /**
@@ -102,10 +103,18 @@ export function SupportPrototypeEntry({ creator, onShare, onEngage }: SupportPro
  */
 export function SupportPrototypeLead({ creator }: Pick<SupportPrototypeEntryProps, 'creator'>) {
   const official = useIsOfficial(creator.id)
+  // v8 (design_v3 is on wherever this lead shows): the saffron Preview tag over the ideas, so they read as a preview.
+  const v8 = useDesignV3On()
   if (official || !isSupportPrototypeEnabled()) return null
   const first = creator.displayName.split(/\s+/)[0] || creator.displayName
   return (
     <section className="grid gap-2" aria-labelledby="support-prototype-lead-title" data-testid="support-prototype-lead" data-preview={SUPPORT_PROTOTYPE_MARKER}>
+      {v8 && (
+        <span className="v8s-prevtag" data-testid="support-preview-tag">
+          <Eye aria-hidden="true" strokeWidth={2.4} />
+          Preview
+        </span>
+      )}
       <h3 id="support-prototype-lead-title" className="text-body font-bold sig-ink">
         Support {first} directly
       </h3>

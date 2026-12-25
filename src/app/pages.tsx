@@ -68,6 +68,8 @@ import { CliqueStrip, latestPostTime } from './ux13Layout'
 import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
+// v8 redesign (design_v3 only): the Profile screens (bucket profile-create).
+import { V8Masonry, V8ProfileFoot, V8ProfileHeader, V8ReactionRows, v8TabLabel } from './v8/profileV8'
 import { usePosterBackfill } from './posterBackfill'
 
 function Loading({ label }: { label: string }) {
@@ -1168,8 +1170,18 @@ function MemberProfile({ username }: { username: string }) {
       }
     : undefined
   return (
-    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'} className={clsx(signature && 'sig-profile')}>
-      {signature ? (
+    <div data-testid="profile" data-context={m.isMe ? 'owner' : 'visitor'} className={clsx(signature && 'sig-profile')} data-v8-profile={v3 ? '' : undefined}>
+      {v3 ? (
+        <V8ProfileHeader
+          member={m}
+          onChange={member.reload}
+          details={details.data}
+          website={website.data}
+          postCounts={kinds ? (postCounts.data ?? null) : undefined}
+          onSeePosts={seePosts}
+          onSeeReactions={seeReactions}
+        />
+      ) : signature ? (
         <SignatureProfileHeader
           member={m}
           onChange={member.reload}
@@ -1192,7 +1204,14 @@ function MemberProfile({ username }: { username: string }) {
       <div className={clsx(signature && 'sig-sheet -mx-3 min-h-[50vh] px-3 pb-6 pt-1')}>
       {profileTabs.length > 1 ? (
         <div className="mt-2">
-          <ProfileTabs tabs={profileTabs} value={tab} onChange={setTab} label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`} signature={signature} />
+          <ProfileTabs
+            tabs={profileTabs}
+            value={tab}
+            onChange={setTab}
+            label={m.isMe ? 'Your profile' : `${m.displayName}'s profile`}
+            signature={signature}
+            v8={v3 ? { counts: kinds ? (postCounts.data ?? null) : null, own: m.isMe } : undefined}
+          />
           <section
             id="posts"
             role="tabpanel"
@@ -1214,6 +1233,7 @@ function MemberProfile({ username }: { username: string }) {
             >
               {tab === 'reactions' && (
                 <ReactionsList
+                  v8={v3}
                   memberId={m.id}
                   first={reactionPosts.data ?? []}
                   owner={m.isMe ? null : m.displayName}
@@ -1259,6 +1279,8 @@ function MemberProfile({ username }: { username: string }) {
           <div className="mt-3">{postsBody}</div>
         </section>
       )}
+      {/* v8 (design_v3): your own profile ends with Settings and Help & support. */}
+      {v3 && m.isMe && <V8ProfileFoot />}
       </div>
     </div>
   )
@@ -1282,6 +1304,7 @@ function ProfileTabs({
   onChange,
   label,
   signature = false,
+  v8,
 }: {
   tabs: ProfileTab[]
   value: ProfileTab
@@ -1289,10 +1312,12 @@ function ProfileTabs({
   label: string
   /** SP-PRODUCT-006A: equal tabs, each with its icon, a cobalt underline on the active one. */
   signature?: boolean
+  /** v8 (design_v3): the segmented control, with counts on someone else's profile where the server has them. */
+  v8?: { counts: MemberPostCounts | null; own: boolean }
 }) {
-  const tabs = ids.map((id) => [id, PROFILE_TAB_LABELS[id]] as const)
+  const tabs = ids.map((id) => [id, v8 ? v8TabLabel(id, PROFILE_TAB_LABELS[id], v8.counts, v8.own) : PROFILE_TAB_LABELS[id]] as const)
   return (
-    <div role="tablist" aria-label={label} className={clsx('flex border-b', signature ? 'sig-line' : 'border-hairline')} data-testid="profile-tabs">
+    <div role="tablist" aria-label={label} className={v8 ? 'v8-seg v8p-tabs' : clsx('flex border-b', signature ? 'sig-line' : 'border-hairline')} data-testid="profile-tabs" data-design={v8 ? 'v8' : undefined}>
       {tabs.map(([id, label], i) => (
         <button
           key={id}
@@ -1311,15 +1336,17 @@ function ProfileTabs({
             document.getElementById(`profile-tab-${next}`)?.focus()
           }}
           className={
-            signature
+            v8
+              ? undefined
+              : signature
               ? // Porcelain (007E): equal tabs, each icon over its label, so all four fit at 320px with no scrolling.
                 'sig-tab relative -mb-px inline-flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-b-[3px] px-0.5 pb-1.5 pt-2 text-caption font-semibold leading-tight transition-colors duration-150 ease-out motion-reduce:transition-none min-[400px]:text-meta'
               : clsx(TAB, value === id ? TAB_ACTIVE : 'text-sp-identity-muted hover:text-sp-identity-ink')
           }
           data-testid={signature ? `profile-tab-${id}` : undefined}
         >
-          {signature && SIGNATURE_TAB_ICONS[id]}
-          <span className={clsx(signature && 'max-w-full truncate')}>{label}</span>
+          {signature && !v8 && SIGNATURE_TAB_ICONS[id]}
+          <span className={clsx(signature && !v8 && 'max-w-full truncate')}>{label}</span>
         </button>
       ))}
     </div>
@@ -1393,6 +1420,7 @@ function SharedList({ memberId, first, owner, visible, grid = false }: { memberI
  * member's own post reacting to another; the server leaves out what the viewer may not see (blocked, hidden, deleted).
  */
 function ReactionsList({
+  v8 = false,
   memberId,
   first,
   owner,
@@ -1400,6 +1428,8 @@ function ReactionsList({
   loadOlder,
   onDeleted,
 }: {
+  /** v8 (design_v3): one colour row per reaction. */
+  v8?: boolean
   memberId: string
   first: Post[]
   owner: string | null
@@ -1425,6 +1455,7 @@ function ReactionsList({
         )}
       </div>
     )
+  if (v8) return <V8ReactionRows first={first} owner={owner} loadOlder={loadOlder} />
   return grid ? (
     <ProfileGrid posts={first} loadOlder={loadOlder} listKey={`reactions:${memberId}`} />
   ) : (
@@ -2121,6 +2152,7 @@ function SavedGridBody({ saved, where }: { saved: ReturnType<typeof useLoad<Post
   const toast = useToast()
   const { key: entry } = useLocation()
   const keepKey = `${entry}:${where}`
+  const v8 = useDesignV3On() && where === 'profile'
   const [older, setOlder] = useState<Post[]>(() => keptSaved.get(keepKey)?.older ?? [])
   const first = saved.data ?? null
   const [done, setDone] = useState(() => keptSaved.get(keepKey)?.done ?? (first ? first.length < SAVED_PAGE : false))
@@ -2192,13 +2224,24 @@ function SavedGridBody({ saved, where }: { saved: ReturnType<typeof useLoad<Post
   }
   return (
     <div data-testid="saved-grid-wrap">
-      <MosaicGrid
-        posts={all}
-        label="Saved posts"
-        testId="saved-grid"
-        unavailable={(p) => !p.media && !p.body.trim()}
-        action={(p) => <UnsaveTileButton post={p} onRemoved={onRemoved} />}
-      />
+      {v8 ? (
+        // v8 (design_v3): the Saved tab on your profile as the profile's masonry; the Saved page keeps its grid.
+        <V8Masonry
+          posts={all}
+          label="Saved posts"
+          testId="saved-grid"
+          unavailable={(p) => !p.media && !p.body.trim()}
+          action={(p) => <UnsaveTileButton post={p} onRemoved={onRemoved} />}
+        />
+      ) : (
+        <MosaicGrid
+          posts={all}
+          label="Saved posts"
+          testId="saved-grid"
+          unavailable={(p) => !p.media && !p.body.trim()}
+          action={(p) => <UnsaveTileButton post={p} onRemoved={onRemoved} />}
+        />
+      )}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-4">

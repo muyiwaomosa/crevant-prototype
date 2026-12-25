@@ -8,6 +8,7 @@ import { useDesignV3On } from './designV2'
 import { SplitpostReactionIcon } from './reactionIcon'
 import type { SupportPrototypeEntryProps } from './supportPrototype'
 import './profileSignature.css'
+import { V8SupportHead } from './v8/supportV8'
 
 /**
  * SP-PRODUCT-007 (Porcelain, 007E): Support Creator, for every build, Production included.
@@ -121,6 +122,8 @@ export function SupportCreatorSheet({
   return (
     <Sheet open={open} onClose={onClose} title={`Support ${first}`} description={Lead ? `Ways to support ${first} on Splitpost.` : `Free ways to help ${first} grow on Splitpost.`} testId="support-creator-sheet">
       <div className="sig-tokens grid gap-4" data-design={v3 ? 'v3' : undefined}>
+        {/* v8 (design_v3): who the sheet is about, the portrait and @handle under the title. */}
+        {v3 && <V8SupportHead creator={creator} />}
         {Lead && (
           <Suspense fallback={null}>
             <Lead creator={creator} />

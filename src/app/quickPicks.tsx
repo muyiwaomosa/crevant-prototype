@@ -5,7 +5,9 @@ import { Camera, Images, PenLine, Video } from 'lucide-react'
 import { Sheet } from '../components/ui'
 import { handCreateFile, startCreateCamera } from './createCamera'
 import { PHOTO_ACCEPT } from './media'
-import { VIDEO_ACCEPT } from './video'
+import { VIDEO_ACCEPT, useVideoStatus } from './video'
+import { useDesignV3On } from './designV2'
+import { V8QuickPicks } from './v8/createV8'
 
 /**
  * SP-PRODUCT-007 Porcelain refinements (founder amendment, Dec 23), Create Post Option B, Quick Picks: three equal
@@ -88,6 +90,9 @@ export function CreateSheet({
 }) {
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
+  // v8 redesign (design_v3): the tiles in colour with their short lines, and Text as a link (createV8.tsx).
+  const v8 = useDesignV3On()
+  const maxSeconds = useVideoStatus()?.maxSeconds ?? null
   const accept = [photos ? PHOTO_ACCEPT : '', videos ? VIDEO_ACCEPT : ''].filter(Boolean).join(',')
   const go = () => {
     onClose()
@@ -108,7 +113,11 @@ export function CreateSheet({
   }
   return (
     <Sheet open={open} onClose={onClose} title="Create a post" testId="create-sheet">
-      <QuickPickTiles offered={{ library: photos || videos, photo: camera && photos, video: camera && videos, text }} onPick={onPick} />
+      {v8 ? (
+        <V8QuickPicks offered={{ library: photos || videos, photo: camera && photos, video: camera && videos, text }} onPick={onPick} maxSeconds={maxSeconds} />
+      ) : (
+        <QuickPickTiles offered={{ library: photos || videos, photo: camera && photos, video: camera && videos, text }} onPick={onPick} />
+      )}
       <input
         ref={input}
         type="file"
