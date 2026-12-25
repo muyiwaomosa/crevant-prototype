@@ -30,7 +30,9 @@
 --
 -- Indexes: none added, so nothing to build. On a Staging-sized set (1,000 reactions, 20,000 likes; the EXPLAIN check
 -- in supabase/tests-local/99995_v8_reactions_data.sql) the rail uses posts_live_by_created, follows_by_creator and the
--- reactions primary key, and Top hash-joins the window's likes with social.reactions; each read answers in about 60 ms.
+-- reactions primary key, and Top hash-joins the window's likes with social.reactions; each read answers in under
+-- 100 ms, also on the full local test database (about 460 members). Both reads check candidates one at a time
+-- against social.reaction_visible_to, newest or most-liked first, and stop when the page is full.
 -- The ranking exclusion runs once per distinct liker, never once per like. An index on social.likes (created_at)
 -- would only matter at far larger volumes.
 --
@@ -42,57 +44,69 @@
 
 create function social.reaction_visible_to(p_reaction uuid, p_viewer uuid)
 returns boolean
-language sql
+language plpgsql
 stable
 security invoker
 set search_path = ''
 as $$
-  select p_viewer is not null and exists (
-    select 1
-    from social.reactions x
-    join social.posts s on s.id = x.post_id
-    join social.posts o on o.id = x.original_post_id
-    where x.post_id = p_reaction
-      -- R1 The reaction is live: not deleted by its author, not hidden by a moderator (hiding also sets deleted_at),
-      --    and listable under visual_first (social.post_listable is always true while visual_first is off).
-      and s.deleted_at is null and s.hidden_at is null
-      and social.post_listable(s.id)
-      -- R2 It is a photo or video reaction: its own photo or video, or a sequenced take with at least one recorded
-      --    clip while take_sequencing is on. Text-only takes are left out.
-      and (s.media_kind in ('photo', 'video')
+declare
+  v record;
+begin
+  if p_viewer is null then
+    return false;
+  end if;
+  -- The reaction and its original, read once by key, with the rules on their own rows (R1 to R3 and R9); then the
+  -- rules on the two members and the viewer (R1's listing rule, R4 to R8), each a keyed lookup.
+  select s.id as reaction, s.author_id as reactor, o.id as original, o.author_id as creator into v
+  from social.reactions x
+  join social.posts s on s.id = x.post_id
+  join social.posts o on o.id = x.original_post_id
+  where x.post_id = p_reaction
+    -- R1 The reaction is live: not deleted by its author, not hidden by a moderator (hiding also sets deleted_at),
+    --    and listable under visual_first (social.post_listable is always true while visual_first is off).
+    and s.deleted_at is null and s.hidden_at is null
+    -- R2 It is a photo or video reaction: its own photo or video, or a sequenced take with at least one recorded
+    --    clip while take_sequencing is on. Text-only takes are left out.
+    and (s.media_kind in ('photo', 'video')
            or (ops.feature_on('take_sequencing')
                and exists (select 1 from social.take_segments t where t.take_id = s.id and t.upload_id is not null)))
-      -- R3 The original post is still live and visible: not erased (original_post_id null fails the join above), not
-      --    deleted, not hidden by a moderator. A retained original of a permanent reaction does not qualify.
-      and o.deleted_at is null and o.hidden_at is null
-      -- R4 Both members are visible to the viewer, exactly as every member read decides (social.visible_members:
-      --    a complete profile, active membership, no block either way, not suspended), with the block re-checked
-      --    against p_viewer explicitly.
-      and exists (select 1 from social.visible_members vm where vm.id = s.author_id)
-      and exists (select 1 from social.visible_members vm where vm.id = o.author_id)
-      and not exists (select 1 from social.blocks b
-                      where (b.blocker_id = p_viewer and b.blocked_id in (s.author_id, o.author_id))
-                         or (b.blocked_id = p_viewer and b.blocker_id in (s.author_id, o.author_id)))
-      -- R5 Neither profile is hidden by a moderator.
-      and not exists (select 1 from social.profile_details d
-                      where d.user_id in (s.author_id, o.author_id) and d.hidden_at is not null)
-      -- R6 The viewer has muted neither member (as Home leaves muted creators out).
-      and not exists (select 1 from social.mutes mu
-                      where mu.member_id = p_viewer and mu.creator_id in (s.author_id, o.author_id))
-      -- R7 Never the official account's posts (they have their own slot, as in Home).
-      and not social.is_official(s.author_id)
-      -- R8 Sensitive topics, exactly as Home suggestions decide them, through the same reader (ops.home_topic_labels:
-      --    the creator's own topic and interest labels, accepted or confirmed, and only while ux13_home_suggestions is
-      --    on, so labels reach no member surface otherwise): a high-sensitivity topic (the node or its interest) on the
-      --    reaction or on its original is shown only when the viewer chose that area in My Interests with consent; and
-      --    nothing carrying a topic the viewer snoozed ("Show fewer"), or any topic of a snoozed interest.
-      and not exists (
+    -- R3 The original post is still live and visible: not erased (original_post_id null fails the join above), not
+    --    deleted, not hidden by a moderator. A retained original of a permanent reaction does not qualify.
+    and o.deleted_at is null and o.hidden_at is null
+    -- R9 The reaction's recorded original creator is the original's author (attribution intact).
+    and x.original_creator_id = o.author_id;
+  if not found then
+    return false;
+  end if;
+  return social.post_listable(v.reaction)
+    -- R4 Both members are visible to the viewer, exactly as every member read decides (social.visible_members:
+    --    a complete profile, active membership, no block either way, not suspended), with the block re-checked
+    --    against p_viewer explicitly.
+    and exists (select 1 from social.visible_members vm where vm.id = v.reactor)
+    and exists (select 1 from social.visible_members vm where vm.id = v.creator)
+    and not exists (select 1 from social.blocks b
+                      where (b.blocker_id = p_viewer and b.blocked_id in (v.reactor, v.creator))
+                         or (b.blocked_id = p_viewer and b.blocker_id in (v.reactor, v.creator)))
+    -- R5 Neither profile is hidden by a moderator.
+    and not exists (select 1 from social.profile_details d
+                      where d.user_id in (v.reactor, v.creator) and d.hidden_at is not null)
+    -- R6 The viewer has muted neither member (as Home leaves muted creators out).
+    and not exists (select 1 from social.mutes mu
+                      where mu.member_id = p_viewer and mu.creator_id in (v.reactor, v.creator))
+    -- R7 Never the official account's posts (they have their own slot, as in Home).
+    and not social.is_official(v.reactor)
+    -- R8 Sensitive topics, exactly as Home suggestions decide them, through the same reader (ops.home_topic_labels:
+    --    the creator's own topic and interest labels, accepted or confirmed, and only while ux13_home_suggestions is
+    --    on, so labels reach no member surface otherwise): a high-sensitivity topic (the node or its interest) on the
+    --    reaction or on its original is shown only when the viewer chose that area in My Interests with consent; and
+    --    nothing carrying a topic the viewer snoozed ("Show fewer"), or any topic of a snoozed interest.
+    and not exists (
         select 1
-        from ops.home_topic_labels(array[s.id, o.id]) l
+        from ops.home_topic_labels(array[v.reaction, v.original]) l
         join taxonomy.nodes n on n.version_id = taxonomy.active_version() and n.id = l.node_id and n.kind in ('topic', 'interest')
         left join taxonomy.nodes par on par.version_id = n.version_id and par.id = n.parent_id
         where ((n.sensitivity = 'high' or coalesce(par.sensitivity, '') = 'high')
-               and not exists (
+             and not exists (
                  select 1
                  from social.member_interest_nodes mi
                  join taxonomy.nodes mn on mn.version_id = n.version_id and mn.id = mi.node_id and mn.kind in ('topic', 'interest')
@@ -102,10 +116,8 @@ as $$
            or exists (
              select 1 from social.member_topic_snoozes z
              where z.member_id = p_viewer and z.snoozed_until > pg_catalog.now()
-               and (z.node_id = n.id or z.node_id = (case when n.kind = 'topic' then n.parent_id end))))
-      -- R9 The reaction's recorded original creator is the original's author (attribution intact).
-      and x.original_creator_id = o.author_id
-  );
+               and (z.node_id = n.id or z.node_id = (case when n.kind = 'topic' then n.parent_id end))));
+end;
 $$;
 comment on function social.reaction_visible_to(uuid, uuid) is 'Premium redesign v8 (20270131200000): whether a reaction may be shown to the viewer in the Reactions rail and Top reactions. R1 live (not deleted, not moderator hidden, listable under visual_first); R2 a photo or video reaction (its own media, or a sequenced take with a clip while take_sequencing is on); R3 the original is live and visible (not erased, deleted or hidden; retained originals do not qualify); R4 both members visible to the viewer (social.visible_members: complete profile, active membership, no block either way, not suspended; blocks re-checked against the viewer); R5 neither profile moderator hidden; R6 the viewer muted neither; R7 never the official account; R8 (while ux13_home_suggestions is on, through ops.home_topic_labels, as Home suggestions) high-sensitivity creator topics only with the viewer''s consent in that area, and nothing on a topic the viewer snoozed; R9 attribution intact. Top reactions also applies social.reaction_rank_counted. Caller''s privileges (called by the owner-run reads). Read only. Server use only.';
 revoke all on function social.reaction_visible_to(uuid, uuid) from public, anon, authenticated, service_role;
@@ -173,6 +185,9 @@ set search_path = ''
 as $$
 declare
   v_uid uuid := social.current_member();
+  v_lim integer;
+  v_ids uuid[] := '{}';
+  c record;
 begin
   perform pg_catalog.set_config('response.headers', '[{"Cache-Control": "no-store"}]', true);
   if (p_before_at is null) <> (p_before_id is null) then
@@ -182,29 +197,34 @@ begin
   if not (ops.feature_on('design_v3') and ops.feature_on('reactions')) then
     return;
   end if;
-  return query
-  with reactors as (
-    select f.creator_id as id from social.follows f where f.follower_id = v_uid and f.creator_id <> v_uid
-    union
-    select m.creator_id from social.clique_members m where m.fan_id = v_uid and m.removed_at is null and m.creator_id <> v_uid
-  ),
-  page as (
-    select s.id, s.created_at
-    from reactors r
-    join social.posts s on s.author_id = r.id and s.deleted_at is null
+  v_lim := least(greatest(coalesce(p_limit, 20), 1), 50);
+  -- The relationship's reactions, newest first, each checked against the rules one at a time until the page is full
+  -- (the rules are evaluated per candidate, never planned into the scan).
+  for c in
+    select s.id
+    from social.posts s
     join social.reactions x on x.post_id = s.id
-    where (p_before_at is null or (s.created_at, s.id) < (p_before_at, p_before_id))
-      and social.reaction_visible_to(s.id, v_uid)
+    where s.author_id in (select f.creator_id from social.follows f where f.follower_id = v_uid
+                          union
+                          select m.creator_id from social.clique_members m where m.fan_id = v_uid and m.removed_at is null)
+      and s.author_id <> v_uid
+      and s.deleted_at is null
+      and (p_before_at is null or (s.created_at, s.id) < (p_before_at, p_before_id))
     order by s.created_at desc, s.id desc
-    limit least(greatest(coalesce(p_limit, 20), 1), 50)
-  )
+  loop
+    if social.reaction_visible_to(c.id, v_uid) then
+      v_ids := v_ids || c.id;
+      exit when pg_catalog.cardinality(v_ids) >= v_lim;
+    end if;
+  end loop;
+  return query
   select s.id, s.created_at, s.body, social.reaction_media_json(s.id),
          s.author_id, rp.username, rp.display_name,
          o.id, o.author_id, op.username, op.display_name,
          social.post_media_json(o.id), op.username,
          (select pg_catalog.count(*) from social.likes l where l.post_id = s.id),
          exists (select 1 from social.likes l where l.post_id = s.id and l.user_id = v_uid)
-  from page pg
+  from pg_catalog.unnest(v_ids) with ordinality pg(id, n)
   join social.posts s on s.id = pg.id
   join social.reactions x on x.post_id = s.id
   join social.posts o on o.id = x.original_post_id
@@ -212,7 +232,7 @@ begin
   -- social.visible_members could repeat a row for an account it lists twice, such as a sample creator with access).
   join public.profiles rp on rp.id = s.author_id
   join public.profiles op on op.id = o.author_id
-  order by pg.created_at desc, pg.id desc;
+  order by pg.n;
 end;
 $$;
 comment on function public.app_reactions_feed(timestamptz, uuid, integer) is 'Premium redesign v8 (20270131200000): Home''s Reactions rail: photo and video reactions by people the member follows or has in their Clique (never the member''s own), newest first, paged on (created_at, reaction_id), 20 a page (1 to 50), each eligible under social.reaction_visible_to (no cohort exclusion: a relationship feed, as Home). Each row: the reaction (id, time, caption, media kind, source, poster, duration_seconds), the reactor, the original (id, creator, media) and its creator''s handle for "50/50 with", the like count and whether the member liked it. Links come from the post-media and avatar functions by id. Nothing (no rows) unless design_v3 and reactions are on. Read only; reads no points, awards or ledgers. Cache-Control: no-store.';
