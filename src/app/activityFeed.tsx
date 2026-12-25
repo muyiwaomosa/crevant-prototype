@@ -2,14 +2,14 @@ import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, useSearchParams } from 'react-router-dom'
 import { SplitpostReactionIcon } from './reactionIcon'
-import { ArrowLeft, AtSign, Bell, Heart, MessageCircle, MessageSquareQuote, Repeat2, Reply, UserPlus, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, AtSign, Bell, Heart, ImagePlus, MessageCircle, MessageSquareQuote, Repeat2, Reply, UserPlus, type LucideIcon } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
-import { messageFor, type ActivityFeedItem, type ActivityKind, type MemberSummary, type MyConversation, type Post } from './api'
+import { messageFor, type ActivityFeedItem, type ActivityKind, type MemberSummary, type MyConversation, type NewPostActivityItem, type Post } from './api'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatar, When, profilePath } from './components'
 import { commentPath, useConversationsOn } from './conversations'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
 import { useBack } from './navigation'
 import './activityFeed.css'
 import { PhotoThumb } from './media'
@@ -30,7 +30,12 @@ import { VideoThumb } from './video'
 const PAGE = 30
 const postPath = (postId: string) => `/app/post/${encodeURIComponent(postId)}`
 
-const KIND: Record<ActivityKind, { icon: LucideIcon; text: string; many: string }> = {
+/** A row's kind: a notification, or (v8, design_v3) a new post from someone the member follows. */
+export type FeedKind = ActivityKind | 'post'
+/** An item of the feed: a notification, or a new post (app_activity_new_posts). */
+export type FeedItem = ActivityFeedItem | NewPostActivityItem
+
+const KIND: Record<FeedKind, { icon: LucideIcon; text: string; many: string }> = {
   like: { icon: Heart, text: 'liked your post', many: 'liked your post' },
   comment: { icon: MessageCircle, text: 'commented on your post', many: 'commented on your post' },
   reply: { icon: Reply, text: 'replied to your comment', many: 'replied to your comment' },
@@ -38,6 +43,7 @@ const KIND: Record<ActivityKind, { icon: LucideIcon; text: string; many: string 
   take: { icon: MessageSquareQuote, text: 'reacted to your post', many: 'reacted to your post' },
   follow: { icon: UserPlus, text: 'started following you', many: 'followed you' },
   repost: { icon: Repeat2, text: 'reposted your post', many: 'reposted your post' },
+  post: { icon: ImagePlus, text: 'posted', many: 'posted' },
 }
 
 /**
@@ -49,23 +55,23 @@ export type FeedFilter = 'all'
 /** The kinds of notification each filter keeps (All only; Conversations, shown after All, is not a kind). */
 export const FILTERS: Array<{ key: FeedFilter; label: string; kinds: ActivityKind[] | null }> = [{ key: 'all', label: 'All', kinds: null }]
 /** What the page shows: a kind filter, or the conversations the member follows. */
-export type ViewFilter = FeedFilter | 'conversations'
+export type ViewFilter = FeedFilter | 'conversations' | 'posts'
 
 /** One row of the feed: one item, or similar items collapsed together (newest first). */
-export type FeedRow = { id: string; kind: ActivityKind; items: ActivityFeedItem[]; actors: MemberSummary[]; unread: boolean }
+export type FeedRow = { id: string; kind: FeedKind; items: FeedItem[]; actors: MemberSummary[]; unread: boolean }
 export type FeedDay = { key: 'today' | 'yesterday' | 'earlier'; label: string; rows: FeedRow[] }
 
 /**
  * Likes, comments and reposts of the same post collapse into one row within a day group, and so do follows; mentions,
  * replies and reactions (each its own post) stay one row each, so each still opens exactly where it happened.
  */
-function groupKey(i: ActivityFeedItem): string | null {
+function groupKey(i: FeedItem): string | null {
   if (i.kind === 'follow') return 'follow'
   if ((i.kind === 'like' || i.kind === 'comment' || i.kind === 'repost') && i.postId) return `${i.kind}:${i.postId}`
   return null
 }
 
-export function groupRows(items: ActivityFeedItem[]): FeedRow[] {
+export function groupRows(items: FeedItem[]): FeedRow[] {
   const rows: FeedRow[] = []
   const byKey = new Map<string, FeedRow>()
   for (const i of items) {
@@ -85,10 +91,10 @@ export function groupRows(items: ActivityFeedItem[]): FeedRow[] {
 }
 
 /** Today (since local midnight), Yesterday, then Earlier, keeping the server's order; an empty group is left out. */
-export function feedDays(items: ActivityFeedItem[], now: Date = new Date()): FeedDay[] {
+export function feedDays(items: FeedItem[], now: Date = new Date()): FeedDay[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()
-  const days: Array<{ key: FeedDay['key']; label: string; items: ActivityFeedItem[] }> = [
+  const days: Array<{ key: FeedDay['key']; label: string; items: FeedItem[] }> = [
     { key: 'today', label: 'Today', items: [] },
     { key: 'yesterday', label: 'Yesterday', items: [] },
     { key: 'earlier', label: 'Earlier', items: [] },
@@ -121,8 +127,9 @@ export function rowPath(row: FeedRow): string | null {
 const countLabel = (n: number) => (n > 99 ? '99+' : String(n))
 
 /** The filter in the address (?filter=), so Back and old links (/app/messages) land on the same view; unknown is All. */
-export function filterFrom(value: string | null, conversations: boolean): ViewFilter {
+export function filterFrom(value: string | null, conversations: boolean, posts = false): ViewFilter {
   if (value === 'conversations') return conversations ? 'conversations' : 'all'
+  if (value === 'posts') return posts ? 'posts' : 'all'
   return FILTERS.some((f) => f.key === value) ? (value as FeedFilter) : 'all'
 }
 
@@ -163,7 +170,14 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   const conversationsOn = useConversationsOn()
   const back = useBack('/app')
   const [params, setParams] = useSearchParams()
-  const filter = filterFrom(params.get('filter'), conversationsOn)
+  // v8 redesign (design_v3): a "New posts" view (originals by people the member follows or has in their Clique), read
+  // from app_activity_new_posts; left out entirely while the read answers null (not on this database, or switched off).
+  const v3 = useDesignV3On()
+  const [posts, setPosts] = useState<NewPostActivityItem[] | null | undefined>(undefined)
+  const [postsMore, setPostsMore] = useState(false)
+  const [postsError, setPostsError] = useState<unknown>(null)
+  const postsOn = v3 && Array.isArray(posts)
+  const filter = filterFrom(params.get('filter'), conversationsOn, postsOn || (v3 && posts === undefined && params.get('filter') === 'posts'))
   const setFilter = (f: ViewFilter) =>
     setParams(
       (prev) => {
@@ -205,6 +219,25 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   useEffect(() => {
     void load(null)
   }, [load])
+  const loadPosts = useCallback(
+    async (before: string | null) => {
+      if (!api.activityNewPosts) return setPosts(null)
+      try {
+        const page = await api.activityNewPosts(before, PAGE)
+        if (!page) return setPosts((prev) => (before ? prev : null))
+        setPosts((prev) => (before && prev ? [...prev, ...page.items.filter((x) => !prev.some((p) => p.key === x.key))] : page.items))
+        setPostsMore(page.items.length === PAGE)
+        setPostsError(null)
+      } catch (e) {
+        setPostsError(e)
+        setPosts((prev) => prev ?? [])
+      }
+    },
+    [api],
+  )
+  useEffect(() => {
+    if (v3) void loadPosts(null)
+  }, [v3, loadPosts])
   // The conversations are read once with the page (their count shows on the chip); at most 50, as the server allows.
   useEffect(() => {
     if (!conversationsOn) return
@@ -219,8 +252,10 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
     }
   }, [api, conversationsOn])
 
-  const setRead = (keys: Set<string> | null) =>
+  const setRead = (keys: Set<string> | null) => {
     setItems((prev) => prev && prev.map((x) => (x.unread && (keys === null || keys.has(x.key)) ? { ...x, unread: false } : x)))
+    setPosts((prev) => prev && prev.map((x) => (x.unread && (keys === null || keys.has(x.key)) ? { ...x, unread: false } : x)))
+  }
 
   const open = (row: FeedRow) => {
     const keys = row.items.filter((x) => x.unread).map((x) => x.key)
@@ -232,7 +267,10 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   const markAll = async () => {
     if (!api.markAllActivityRead || !items) return
     const before = items
+    // New posts are marked one by one (app_activity_new_posts items take markActivityRead).
+    const postKeys = (posts ?? []).filter((x) => x.unread).map((x) => x.key)
     setRead(null)
+    if (api.markActivityRead) for (let n = 0; n < postKeys.length; n += 50) void api.markActivityRead(postKeys.slice(n, n + 50)).catch(() => undefined)
     try {
       await api.markAllActivityRead()
     } catch (e) {
@@ -242,9 +280,13 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
   }
 
   if (items === null) return <>{legacy}</>
-  const choices: Array<{ key: ViewFilter; label: string }> = [FILTERS[0], ...(conversationsOn ? [{ key: 'conversations' as const, label: 'Conversations' }] : [])]
-  const shown = items ?? []
-  const anyUnread = !!items && items.some((x) => x.unread)
+  const choices: Array<{ key: ViewFilter; label: string }> = [
+    FILTERS[0],
+    ...(postsOn ? [{ key: 'posts' as const, label: 'New posts' }] : []),
+    ...(conversationsOn ? [{ key: 'conversations' as const, label: 'Conversations' }] : []),
+  ]
+  const shown: FeedItem[] = filter === 'posts' ? (posts ?? []) : (items ?? [])
+  const anyUnread = (!!items && items.some((x) => x.unread)) || (postsOn && posts.some((x) => x.unread))
   const days = feedDays(shown)
   const convUnread = conversationsUnread(convs)
 
@@ -270,6 +312,15 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
         <ConversationList list={convs} error={convError} signature={signature} />
       ) : (
         <>
+          {filter === 'posts' ? (
+            <>
+              {postsError !== null && <Message tone="error">{messageFor(postsError)}</Message>}
+              {shown.length === 0 && postsError === null && (
+                <EmptyState icon={<Bell className="h-7 w-7" />} title="No new posts" body="When someone you follow posts, you'll see it here." />
+              )}
+            </>
+          ) : (
+            <>
           {error !== null && <Message tone="error">{messageFor(error)}</Message>}
           {items === undefined && <Spinner label="Loading notifications…" />}
           {items && shown.length === 0 && error === null && (
@@ -278,6 +329,8 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
               title="Nothing new yet"
               body="When someone likes, comments on, reposts or reacts to your posts, follows you or mentions you, you'll see it here." 
             />
+          )}
+            </>
           )}
           {days.map((d) => (
             <section key={d.key} aria-labelledby={`${id}-${d.key}`} data-testid={`activity-day-${d.key}`}>
@@ -301,7 +354,12 @@ export function ActivityFeed({ legacy, onOpened, mineLink, reactionMark = false 
               )}
             </section>
           ))}
-          {items && more && (
+          {filter === 'posts' && postsMore && posts && posts.length > 0 && (
+            <button type="button" onClick={() => void loadPosts(posts[posts.length - 1].at)} className={buttonClass('secondary', 'sm')} data-testid="activity-posts-more">
+              Show earlier
+            </button>
+          )}
+          {filter !== 'posts' && items && more && (
             <button type="button" disabled={busy} onClick={() => void load(items[items.length - 1].at)} className={buttonClass('secondary', 'sm')} data-testid="activity-load-more">
               {busy ? 'Loading…' : 'Show earlier'}
             </button>

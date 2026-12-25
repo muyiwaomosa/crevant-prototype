@@ -1067,6 +1067,11 @@ async function established(browser, vp) {
       // Insights and Your Clique under the v8 back bar.
       await page.goto(appUrl('/app/insights'))
       const insights = await visible(page.getByTestId('v8-insights-bar'), TIMEOUT)
+      // Insights trends (v8 small reads): where Staging answers, the four totals (Likes, Comments, Reactions, Saves).
+      const trends = await page.getByTestId('v8-insights-trends').count()
+      const trendTiles = trends ? await page.locator('[data-testid="v8-insights-trends"] [data-testid^="v8-trend-"]').count() : 0
+      notes.push(`Insights trends ${trends ? `${trendTiles} totals` : 'not shown'}`)
+      if (trends && trendTiles !== 4) problems.push(`Insights trends show ${trendTiles} totals, not Likes, Comments, Reactions and Saves`)
       await step(page, vp, 'V8O', 'insights')
       await page.goto(appUrl('/app/clique'))
       const clique = await visible(page.getByTestId('v8-clique-bar'), TIMEOUT)

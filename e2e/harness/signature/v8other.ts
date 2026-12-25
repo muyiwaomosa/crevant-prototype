@@ -58,6 +58,27 @@ export function v8OtherOverrides(o: { original: Post; reactions: Post[]; lead: P
         ],
       }
     },
+    // v8 small reads (PR 447): Insights totals (&it=missing hides them) and Activity new posts (&np=missing).
+    insightsTotals: async (days: number | null) => {
+      if (q.get('it') === 'missing') return null
+      const n = days ?? 7
+      const series = Array.from({ length: Math.min(n, 28) }, (_, i) => ({ day: new Date(Date.now() - (Math.min(n, 28) - 1 - i) * 864e5).toISOString().slice(0, 10), count: [5, 12, 3, 9, 14, 3, 3][i % 7] }))
+      return { days, totals: { likes: 312 * (n / 7), comments: 48, saves: 64, reactions: 17, reposts: 21 }, previous: days ? { likes: 264 * (n / 7), comments: 48, saves: 55, reactions: 20, reposts: 18 } : null, dailyReactions: series }
+    },
+    activityNewPosts: async (before?: string | null) => {
+      if (q.get('np') === 'missing') return null
+      if (before) return { readThrough: null, items: [] }
+      const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+      const [a, , c] = o.people
+      return {
+        readThrough: null,
+        items: [
+          { key: 'n1', kind: 'post' as const, at: ago(0.2), actor: noor, postId: o.reactions[0].id, commentId: null, excerpt: o.reactions[0].body, unread: true, media: o.reactions[0].media ?? null },
+          { key: 'n2', kind: 'post' as const, at: ago(2), actor: a, postId: o.lead.id, commentId: null, excerpt: o.lead.body, unread: false, media: o.lead.media ?? null },
+          { key: 'n3', kind: 'post' as const, at: ago(28), actor: c, postId: o.later.id, commentId: null, excerpt: o.later.body, unread: false, media: o.later.media ?? null },
+        ],
+      }
+    },
     postTakes: async (pid: string) => (pid === o.original.id ? o.reactions : []),
     // React is open on Marcus's photo and Priya's market post (so the React pill and sheet show); the reactions as before.
     postReactions: async (ids: string[]) => {
