@@ -1,10 +1,33 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Handshake, Megaphone, MessageCircleHeart, PenLine, UserPlus } from 'lucide-react'
+import {
+  Activity,
+  Award,
+  BarChart3,
+  CalendarDays,
+  ChevronRight,
+  CircleHelp,
+  Gift,
+  Handshake,
+  Megaphone,
+  MessageCircleHeart,
+  PenLine,
+  PieChart,
+  Sparkles,
+  Star,
+  Trophy,
+  UserPlus,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { Sheet } from '../components/ui'
 import { ProgressRing } from './splitJourney'
 import { fmt } from './connection'
 import type { DayEntry, EarnCard, EarnCardKey, JourneyGoal } from './splitJourneyModel'
+// v8 redesign (design_v3): My Split and Community Champions in the v8 colours. Every selector in it starts with
+// :root[data-design-v3], so with the switch off nothing there matches.
+import './v8/split.css'
 
 /**
  * Premium redesign, PR B (design_v3): the top of My Split. The ring (cobalt on its track, never a tick), the balance in
@@ -62,14 +85,41 @@ export function SplitTitleV3() {
   )
 }
 
-export function SplitRingV3({ balance, goal, entries, paused }: { balance: number | null; goal: JourneyGoal | null; entries: readonly DayEntry[] | null | undefined; paused: boolean }) {
+export function SplitRingV3({
+  balance,
+  goal,
+  entries,
+  paused,
+  status = null,
+}: {
+  balance: number | null
+  goal: JourneyGoal | null
+  entries: readonly DayEntry[] | null | undefined
+  paused: boolean
+  /** v8: the milestone's own status line (the More row's: "186.5 of 500 to qualify", "1,260 CP to Influencer"). */
+  status?: string | null
+}) {
   const week = weekSummary(entries)
   const pct = ringPct(goal)
   const pill = weekPill(week)
   return (
     <section aria-labelledby="sp3-split-title" className="sp3-split-hero" data-testid="v3-split-hero">
+      {/* v8: two soft colour blobs behind the card's content (decorative). */}
+      <span aria-hidden="true" className="v8s-blob v8s-blob-a" />
+      <span aria-hidden="true" className="v8s-blob v8s-blob-b" />
+      <div className="sp3-split-pills">
+        <span className="sp3-split-chip" data-testid="v3-split-simulated">
+          Simulated
+        </span>
+        {pill && (
+          <span className="sp3-split-week-pill" data-testid="v3-split-week-pill">
+            <Sparkles aria-hidden="true" className="v8s-pill-icon" />
+            {pill}
+          </span>
+        )}
+      </div>
       <div className="sp3-split-ring" data-testid="v3-split-ring" data-pct={pct}>
-        <ProgressRing pct={pct} size={208} stroke={12} testId="v3-split-ring-svg" />
+        <ProgressRing pct={pct} size={216} stroke={20} testId="v3-split-ring-svg" />
         <span className="sp3-split-centre">
           <span className="sp3-split-figure" data-testid="v3-split-balance" aria-hidden="true">
             {balance === null ? '–' : fmt(balance)}
@@ -80,16 +130,11 @@ export function SplitRingV3({ balance, goal, entries, paused }: { balance: numbe
         </span>
       </div>
       <p className="sr-only">{balance === null ? 'Your Connection Points will show here.' : `${fmt(balance)} Connection Points, simulated.`}</p>
-      <div className="sp3-split-pills">
-        {pill && (
-          <span className="sp3-split-week-pill" data-testid="v3-split-week-pill">
-            {pill}
-          </span>
-        )}
-        <span className="sp3-split-chip" data-testid="v3-split-simulated">
-          Simulated
-        </span>
-      </div>
+      {status && !paused && (
+        <p className="v8s-card-status" data-testid="v3-split-hero-status">
+          {status}
+        </p>
+      )}
       {week && week.pending > 0 && <p className="sp3-split-week-note">{fmt(week.pending)} CP being checked, not counted yet.</p>}
       {paused && <p className="sp3-split-week-note">Earning is paused right now.</p>}
     </section>
@@ -194,6 +239,25 @@ export function HowYouEarnV3({ cards, paused, onRules, disclaimer }: { cards: Ea
   )
 }
 
+/**
+ * v8: each More row's icon tile, by the row's key (the prototype's coloured tiles). The colour is set in v8/split.css
+ * from data-key, so both skins read it from one place.
+ */
+const MORE_ICON: Record<string, LucideIcon> = {
+  connection: Star,
+  today: BarChart3,
+  week: CalendarDays,
+  connections: Users,
+  levels: Sparkles,
+  alongside: Trophy,
+  sources: PieChart,
+  creators: UserRound,
+  achievements: Award,
+  activity: Activity,
+  referrals: Gift,
+  'how-points-work': CircleHelp,
+}
+
 export type MoreItem = {
   /** The row's key, and the anchors inside it that open it (#connection, #activity, …). */
   key: string
@@ -228,9 +292,13 @@ function MoreRow({ item, open, onToggle }: { item: MoreItem; open: boolean; onTo
   const panelId = useId()
   const panel = useRef<HTMLDivElement>(null)
   const empty = useEmpty(panel)
+  const Icon = MORE_ICON[item.key] ?? ChevronRight
   return (
     <li className="sp3-more-item" hidden={empty} data-testid="v3-split-more-item" data-key={item.key} data-open={open ? 'true' : undefined}>
       <button type="button" className="sp3-more-row" aria-expanded={open} aria-controls={panelId} onClick={onToggle} data-testid="v3-split-more-row" data-key={item.key}>
+        <span className="v8s-tile" aria-hidden="true">
+          <Icon className="size-[19px]" />
+        </span>
         <span className="sp3-more-text">
           <span className="sp3-more-row-title">{item.title}</span>
           {item.status && <span className="sp3-more-status">{item.status}</span>}

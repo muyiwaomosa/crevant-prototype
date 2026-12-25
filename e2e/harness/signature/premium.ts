@@ -5,6 +5,7 @@
 // photos only; nothing is sent anywhere.
 import type { AppApi, Features, Post, PostReactionInfo, ReactionOriginal } from '../../../src/app/api'
 import { sp005uiOverrides } from './sp005ui'
+import { premiumSplitOverrides } from './premiumSplit'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -86,7 +87,7 @@ export function premiumOverrides(o: {
   const reactionIds = new Set(reactions.map((p) => p.id))
   const info = (reaction: PostReactionInfo['reaction']): PostReactionInfo => ({ takes: 0, takeAllowed: false, reaction })
   const all = async () => [...(await home()), original]
-  return {
+  const api = {
     ...base,
     // The switches on Staging next to design_v3 (Dec 24), so the screens look as they do there; &stg=0 leaves them out.
     features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true, followLists: true, followListsPublic: true, ...(staging ? STAGING_SWITCHES : {}) }),
@@ -118,6 +119,8 @@ export function premiumOverrides(o: {
     // PR B: Discover's blended For you and the profiles (&empty=1: every Discover read answers nothing).
     ...discoverAndProfiles(o, { post, photo, original, lead, later, reactions, empty: q.get('empty') === '1' }),
   } as Partial<AppApi>
+  // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
+  return { ...api, ...premiumSplitOverrides(api) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */
