@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, CircleHelp, Heart, Link2, Pencil, Play, Settings, Share, Users } from 'lucide-react'
 import { formatCompact, formatNumber } from '../../lib/format'
-import { cursorOf, websiteLabel, type AppApi, type Member, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails } from '../api'
+import { cursorOf, websiteLabel, type Member, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails } from '../api'
 import { useAppApi } from '../AppApiContext'
 import { ErrorNote, RelationshipButtons, useLoad } from '../components'
 import { OfficialProfileActions } from '../official'
@@ -43,11 +43,10 @@ import './profile-create.css'
  * as rows at the foot of the page (V8ProfileFoot).
  */
 
-type SinceApi = AppApi & { memberSince?: (memberId: string) => Promise<string | null> }
-
 /** "Member since March 2026" from the server's Member since read; null (no line) without it, on null or on an error. */
 export function useMemberSince(memberId: string): string | null {
-  const api = useAppApi() as SinceApi
+  // api.memberSince (app_member_since): optional on the interface; a missing function reads as null there.
+  const api = useAppApi()
   const [since, setSince] = useState<string | null>(null)
   useEffect(() => {
     let live = true
