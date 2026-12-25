@@ -1122,6 +1122,20 @@ async function run(browser, w, theme) {
       const ours = page.locator('[data-testid="home-feed"] article[data-testid="post"]').filter({ hasText: VIDEO_REACTOR.name })
         .locator('[data-testid="reaction-immersive"]').first()
       const created = videoReaction.state === 'created'
+      // v8.1 (design_v3): a reaction whose original is on Home too is not repeated as its own card: it is in the
+      // original's reactions strip, and opens inline from its row (as a member taps it; nothing is played here).
+      if (created && videoReaction.originalId && !(await visible(ours, TIMEOUT / 3))) {
+        const strip = page.locator(`[data-testid="home-feed"] article[data-testid="post"][data-post-id="${videoReaction.originalId}"] [data-testid="v8-reaction-strip"]`).first()
+        if (await visible(strip, TIMEOUT / 3)) {
+          const opener = strip.getByTestId('v8-reaction-strip-toggle')
+          if (await opener.count()) await opener.click()
+          const row = strip.getByTestId('v8-reaction-row').filter({ hasText: VIDEO_REACTOR.name }).first()
+          if (await visible(row, TIMEOUT / 3)) {
+            if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+            notes.push(`the run's video reaction is in its original's reactions strip on Home (v8.1), opened inline from its row`)
+          }
+        }
+      }
       const immersive = created ? ours : page.locator('[data-testid="home-feed"] [data-testid="reaction-immersive"]').first()
       if (!(await visible(immersive, created ? TIMEOUT : TIMEOUT / 4))) {
         if (created) {
@@ -1148,7 +1162,11 @@ async function run(browser, w, theme) {
           floating: head?.getAttribute('data-style') === 'floating',
           // Premium redesign (design_v3 on): the reaction-led header instead, one avatar and one line naming both.
           v3: head?.getAttribute('data-style') === 'v3' && document.documentElement.getAttribute('data-design-v3') === 'on',
-          v3ok: !!head && head.querySelectorAll('[data-testid="member-avatar-link"]').length === 1 && !!line && line.getBoundingClientRect().height <= 24.5 && / reacted to /.test(head.getAttribute('aria-label') || ''),
+          // v8.1: on Home's colour blocks the line wraps rather than cutting a name short (at most two lines, whole names).
+          v3ok: !!head && head.querySelectorAll('[data-testid="member-avatar-link"]').length === 1 && !!line && / reacted to /.test(head.getAttribute('aria-label') || '') &&
+            (el.closest('[data-v8="home"]')
+              ? line.getBoundingClientRect().height <= 48.5 && [...line.querySelectorAll('.sp3-rxh-name')].every((n) => n.scrollWidth <= n.clientWidth + 1)
+              : line.getBoundingClientRect().height <= 24.5),
           symbol: !!el.querySelector('[data-testid="reaction-symbol"] [data-testid="splitpost-reaction-icon"]'),
           label: own ? own.textContent : null,
           captionBelow: cap && frame ? cap.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom - 1 : null,

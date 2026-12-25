@@ -1005,6 +1005,97 @@
   font-size: 14px;
 }
 
+/* v8.1: a reaction post on Home as a colour block (HomeReactionCard.tsx). The reaction view is the app's own; on the
+   colour its text, links, quiet labels and quoted original take the field's own text colour (AA on the field by
+   construction, v8Colour.ts), and its small surfaces (the 50/50 chip and note, the quote) the field's pill. */
+:root[data-design-v3] .v8h-rxv,
+:root[data-design-v3] .v8h-rxi {
+  --sp3-ink: var(--v8-t);
+  --sp3-ink2: var(--v8-t);
+  --sp3-ink3: var(--v8-t);
+  --sp3-surface: var(--v8-pill);
+  --sp3-line: transparent;
+  --sp3-ring: var(--v8-t);
+  --color-text-primary: var(--v8-t);
+  --color-text-secondary: var(--v8-t);
+  --color-muted: var(--v8-t);
+  --color-sp-muted: var(--v8-t);
+  --color-sp-ink: var(--v8-t);
+  --color-sp-link: var(--v8-t);
+  --color-ink-500: var(--v8-t);
+  --color-ink-600: var(--v8-t);
+  --color-ink-700: var(--v8-t);
+  --color-ink-900: var(--v8-t);
+  --color-surface-card: var(--v8-pill);
+  --color-border: color-mix(in srgb, var(--v8-t) 28%, transparent);
+  --color-accent-edge: var(--v8-t);
+  color: var(--v8-t);
+}
+:root[data-design-v3] .v8h-rxv [data-testid='reaction-split-card'] {
+  margin-top: 0;
+}
+:root[data-design-v3] .v8h-rxv [data-testid='watch-original'] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Names are never cut short on the colour: the line wraps instead ("Hana reacted to / Marcus's photo"). */
+:root[data-design-v3] .v8h-rxv .sp3-rxh-line,
+:root[data-design-v3] .v8h-rxi .sp3-rxh-line {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+:root[data-design-v3] .v8h-rxv .sp3-rxh-name,
+:root[data-design-v3] .v8h-rxi .sp3-rxh-name {
+  max-width: 100%;
+}
+:root[data-design-v3] .v8h-rxv .sp3-quote {
+  box-shadow: none;
+}
+:root[data-design-v3] .v8h-rxcard .v8-block-actions {
+  margin-top: 12px;
+}
+/* Inline in an original's strip: on the strip's colour, a soft panel of its own. */
+:root[data-design-v3] .v8h-rxi {
+  margin: 2px 6px 12px;
+  padding: 12px 10px 14px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--v8-t) 9%, transparent);
+}
+:root[data-design-v3] .v8h-rxi .v8-block-actions {
+  margin-top: 12px;
+}
+/* The strip's rows open their reaction inline (v8.1). */
+:root[data-design-v3] button.v8h-rr {
+  width: calc(100% - 30px);
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-design-v3] .v8h-rr-c {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--v8-pill);
+  transition: transform var(--v8-dur-l) var(--v8-spring);
+}
+:root[data-design-v3] .v8h-rr-list > li[data-open='true'] .v8h-rr-c {
+  transform: rotate(180deg);
+}
+:root[data-design-v3] .v8h-rr-open:not([hidden]) {
+  display: block;
+  animation: v8h-open var(--v8-dur-l) var(--v8-spring) both;
+}
+:root[data-design-v3] .v8h-rr-open[hidden] {
+  display: none;
+}
+
 /* Below a card on the ground: top comments, the loyalty line, the reaction tip. */
 :root[data-design-v3] .v8h-pw article > [data-testid='top-comments'],
 :root[data-design-v3] .v8h-pw article > [data-testid='loyalty-card-line'] {
@@ -1060,6 +1151,8 @@
   :root[data-design-v3] .v8h-cq-toggle svg,
   :root[data-design-v3] .v8h-cq-face,
   :root[data-design-v3] .v8h-rs-c,
+  :root[data-design-v3] .v8h-rr-c,
+  :root[data-design-v3] .v8h-rr-open:not([hidden]),
   :root[data-design-v3] .v8h-rs-body:not([hidden]) {
     transition: none !important;
     animation: none !important;

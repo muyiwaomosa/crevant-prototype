@@ -768,20 +768,34 @@ async function established(browser, vp) {
         const opened = await visible(body.getByTestId('v8-reaction-strip-close'), TIMEOUT / 2)
         const rows = await body.getByTestId('v8-reaction-row').count()
         await step(page, vp, 'V3', 'reactions-strip')
+        // v8.1: a row opens its reaction inline, under it, as the ordinary card (read-only: nothing is played or liked).
+        let inline = true
+        if (opened && rows) {
+          const row = body.getByTestId('v8-reaction-row').first()
+          const id = await row.getAttribute('data-post-id')
+          await row.click()
+          inline = (await row.getAttribute('aria-expanded')) === 'true' && (await visible(body.locator(`[data-testid="v8-reaction-inline"] [data-testid="post"][data-post-id="${id}"]`), TIMEOUT / 2))
+          await step(page, vp, 'V3', 'reactions-strip-inline')
+          await row.click()
+        }
         if (opened) await body.getByTestId('v8-reaction-strip-close').click()
         const closed = await visible(body.getByTestId('v8-reaction-strip-toggle'), TIMEOUT / 2)
-        notes.push(`reactions strip "${line}": opens ${opened} (${rows} rows), closes ${closed}`)
+        notes.push(`reactions strip "${line}": opens ${opened} (${rows} rows), a row opens its reaction inline ${inline}, closes ${closed}`)
         if (!/reacted|reactions?$/.test(line) || !opened || !closed) problems.push('a card’s reactions strip does not name who reacted, open into the list and close')
+        if (!inline) problems.push('a row of a card’s reactions strip does not open its reaction inline')
       } else notes.push('no post on Home has reactions to open in a strip')
-      // A single reaction (where Home has one): the reaction-led header, one avatar and one line naming both, the full
-      // sentence as its accessible name.
+      // A single reaction (where Home has one): the reaction-led header, one avatar and a line naming both, the full
+      // sentence as its accessible name. v8.1: on Home's colour blocks the line wraps rather than cutting a name short,
+      // so it is checked for whole names (at most two lines) instead of one line.
       const rx = await page.locator('[data-testid="home-feed"]').evaluate((feed) =>
         [...feed.querySelectorAll('[data-testid="reaction-immersive"] [data-testid="reaction-attribution-header"]')].map((h) => {
           const line = h.querySelector('[data-testid="reaction-identity"]')
           return {
             style: h.getAttribute('data-style'),
             avatars: h.querySelectorAll('[data-testid="member-avatar-link"]').length,
-            oneLine: !!line && line.getBoundingClientRect().height <= 24.5 && getComputedStyle(line).whiteSpace === 'nowrap',
+            oneLine: !!line && (h.closest('[data-v8="home"]')
+              ? line.getBoundingClientRect().height <= 48.5 && [...line.querySelectorAll('.sp3-rxh-name')].every((n) => n.scrollWidth <= n.clientWidth + 1)
+              : line.getBoundingClientRect().height <= 24.5 && getComputedStyle(line).whiteSpace === 'nowrap'),
             label: h.getAttribute('aria-label') || '',
             symbol: !!h.querySelector('[data-testid="reaction-symbol"]'),
           }

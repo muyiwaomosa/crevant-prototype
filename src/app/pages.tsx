@@ -38,7 +38,7 @@ import { POST_LIVE } from './publishing'
 import { AvatarEditor, PictureAvatar, PictureCameraButton, ProfilePictureField, useHasPicture } from './avatars'
 import { RepostMuteButton } from './relationships'
 import { JoinedForPrompt, PublicPreviewsSetting, categorize, usePostMeta } from './content'
-import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, useTakeOriginal } from './reactions'
+import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction, usePostReactions, useTakeOriginal } from './reactions'
 import { PermanenceSettingPanel } from './reactionPermanence'
 import { TakeSequenceEditor } from './takeSequenceEditor'
 import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
@@ -59,6 +59,7 @@ import { ReactionsRail, type ReactionGroup } from './designV3'
 import { V8HomeClique } from './v8/HomeClique'
 import { V8ReactionsRail, V8TopReactionsRail } from './v8/HomeReactions'
 import { HomeCardsProvider } from './v8/homeShared'
+import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldOn, useIsFoldedSet, useReportFoldList } from './v8/homeFold'
 import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
 import './v8/home.css'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
@@ -175,6 +176,13 @@ function PostList({
   const merged = mergeFeed(all, resurfaced ?? [], hide, done)
   const kept = skip ? merged.filter((p) => !skip(p)) : merged
   const shown = fewer.size === 0 ? kept : kept.filter((p) => !(p.suggestion?.topic && fewer.has(p.suggestion.topic)))
+  // v8.1 Home (design_v3): reactions whose original is also in the feed fold into its strip (v8/homeFold.tsx); off, or
+  // anywhere but Home, nothing is reported and every item renders as before.
+  const foldOn = useFoldOn()
+  useReportFoldList('list', foldOn ? shown : NO_POSTS)
+  const foldedSet = useIsFoldedSet()
+  // The insert (the Top reactions rail) still lands after the same number of VISIBLE cards.
+  const insertAt = insert && foldOn ? visibleIndex(shown, insert.at, foldedSet) : insert?.at
   useEffect(() => {
     setOlder([])
     setDone(pageOf(posts).length < 20)
@@ -204,45 +212,9 @@ function PostList({
   return (
     <div className="space-y-3">
       {withInsert(shown.map((p) => {
-        const rail = reactionGroups?.at.get(p.id)
-        if (rail) return <ReactionsRail key={`rail-${p.id}`} group={rail} />
-        if (reactionGroups?.grouped.has(p.id)) return null
-        const item = (
-            <PostItem
-              key={p.id}
-              post={p}
-              onDeleted={(id) => {
-                setOlder((o) => o.filter((x) => x.id !== id))
-                onDeleted?.(id)
-              }}
-              onShowFewer={p.suggestion ? (topic) => setFewer((f) => new Set(f).add(topic)) : undefined}
-              onFollowed={p.suggestion ? onFollowed : undefined}
-            />
-          )
-          if (p.suggestion?.divider)
-            return (
-              <div key={p.id} data-testid="suggestions-divider-group">
-                <p role="separator" className="mb-3 flex items-center gap-3 px-1 text-meta font-semibold text-sp-muted">
-                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
-                  <span>{p.suggestion.divider}</span>
-                  <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
-                </p>
-                {item}
-              </div>
-            )
-          if (!sharedAt || !p.activityAt) return item
-          return (
-            <div key={p.id} data-testid="shared-item">
-              <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
-                <Repeat2 className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {sharer ?? 'You'} reposted this · <When iso={p.activityAt} />
-                </span>
-              </p>
-              {item}
-            </div>
-          )
-      }), insert)}
+        if (foldOn) return <FoldGate key={p.id} id={p.id}>{listItem(p)}</FoldGate>
+        return listItem(p)
+      }), insert && insertAt !== undefined ? { at: insertAt, node: insert.node } : undefined)}
       {error !== null && <ErrorNote error={error} />}
       {!done && all.length > 0 && (
         <div className="flex justify-center pt-2">
@@ -253,6 +225,59 @@ function PostList({
       )}
     </div>
   )
+
+  function listItem(p: Post) {
+    const rail = reactionGroups?.at.get(p.id)
+    if (rail) return <ReactionsRail key={`rail-${p.id}`} group={rail} />
+    if (reactionGroups?.grouped.has(p.id)) return null
+    const item = (
+        <PostItem
+          key={p.id}
+          post={p}
+          onDeleted={(id) => {
+            setOlder((o) => o.filter((x) => x.id !== id))
+            onDeleted?.(id)
+          }}
+          onShowFewer={p.suggestion ? (topic) => setFewer((f) => new Set(f).add(topic)) : undefined}
+          onFollowed={p.suggestion ? onFollowed : undefined}
+        />
+      )
+      if (p.suggestion?.divider)
+        return (
+          <div key={p.id} data-testid="suggestions-divider-group">
+            <p role="separator" className="mb-3 flex items-center gap-3 px-1 text-meta font-semibold text-sp-muted">
+              <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+              <span>{p.suggestion.divider}</span>
+              <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
+            </p>
+            {item}
+          </div>
+        )
+      if (!sharedAt || !p.activityAt) return item
+      return (
+        <div key={p.id} data-testid="shared-item">
+          <p className="mb-1.5 flex items-center gap-1.5 px-1 text-meta font-medium text-ink-600">
+            <Repeat2 className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {sharer ?? 'You'} reposted this · <When iso={p.activityAt} />
+            </span>
+          </p>
+          {item}
+        </div>
+      )
+  }
+}
+
+const NO_POSTS: Post[] = []
+
+/** Where to place something after `at` visible items, when some items of the list are folded away (v8.1 Home). */
+export function visibleIndex(items: readonly Post[], at: number, folded: ReadonlySet<string>): number {
+  let seen = 0
+  for (let i = 0; i < items.length; i++) {
+    if (seen >= at) return i
+    if (!folded.has(items[i].id)) seen++
+  }
+  return items.length
 }
 
 // ---------------------------------------------------------------------------
@@ -366,12 +391,23 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   }, [newPost, shown, location.key])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
-  // v8 redesign (design_v3): every reaction keeps its own card, and an original's reactions open from the strip under it
-  // (v8/HomeReactions.tsx), so nothing is gathered into a rail and the page never waits for the reaction read. The Top
-  // reactions rail sits after the second card.
+  // v8 redesign (design_v3): an original's reactions open from the strip under it (v8/HomeReactions.tsx); nothing is
+  // gathered into the old per-original rail. The Top reactions rail sits after the second card.
+  // v8.1: reactions whose original is also in the feed fold into that original's strip (v8/homeFold.tsx). So that none
+  // flashes up as a card and folds away, the first page waits for the cards' own batched reactions read (the same read
+  // the cards make, nothing extra), at most HOLD_MS, showing the loading shapes meanwhile.
   const v3 = useDesignV3On()
   const reactionGroups = null
-  const holding = false
+  const firstIds = v3 ? [...(group.data ?? []), ...(visible ?? [])].map((p) => p.id) : []
+  const firstKnown = usePostReactions(firstIds, v3 && !!feed.data).settled
+  const [waited, setWaited] = useState(false)
+  const waiting = v3 && !!feed.data && !firstKnown && !waited
+  useEffect(() => {
+    if (!waiting) return
+    const t = setTimeout(() => setWaited(true), HOLD_MS)
+    return () => clearTimeout(t)
+  }, [waiting])
+  const holding = waiting
   const cliqueCards = group.data?.length ?? 0
   const top = v3 ? <V8TopReactionsRail key="v8-home-top" /> : null
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
@@ -446,17 +482,11 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
       )}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
       <HomeCardsProvider on={v3}>
+      <ReactionFoldProvider on={v3}>
       <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data && !holding ? 'true' : 'false'} data-design={v3 ? 'v3' : undefined} hidden={holding || undefined}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
-      {group.data && group.data.length > 0 && (
-        <div className="mb-3 space-y-3" data-testid="clique-first-group">
-          {group.data.map((p, i) => {
-            const item = <PostItem key={p.id} post={p} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />
-            return i === 1 && top ? [item, top] : item
-          })}
-        </div>
-      )}
+      {group.data && group.data.length > 0 && <CliqueFirstGroup posts={group.data} top={top} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
       {(withComposer || withAd) && feed.data && rest.length > 0 && <AdSlot surface="feed" />}
       {/* SP-UX-002 v1.3 S5: one line when Home starts filling with labelled suggestions (few or no follows). */}
@@ -490,8 +520,33 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         />
       )}
       </div>
+      </ReactionFoldProvider>
       </HomeCardsProvider>
     </>
+  )
+}
+
+/** Unseen posts from the member's Clique, first, with no label (and the Top reactions rail after the second). */
+function CliqueFirstGroup({ posts, top, onDeleted }: { posts: Post[]; top: ReactNode; onDeleted: (id: string) => void }) {
+  // v8.1 Home (design_v3): a reaction here folds into its original's strip too, when the original is in the feed.
+  const foldOn = useFoldOn()
+  useReportFoldList('clique-first', foldOn ? posts : NO_POSTS)
+  const folded = useIsFoldedSet()
+  const topAt = foldOn ? visibleIndex(posts, 2, folded) - 1 : 1
+  return (
+    <div className="mb-3 space-y-3" data-testid="clique-first-group">
+      {posts.map((p, i) => {
+        const card = <PostItem key={p.id} post={p} onDeleted={onDeleted} />
+        const item = foldOn ? (
+          <FoldGate key={p.id} id={p.id}>
+            {card}
+          </FoldGate>
+        ) : (
+          card
+        )
+        return i === topAt && top ? [item, top] : item
+      })}
+    </div>
   )
 }
 

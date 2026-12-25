@@ -16661,17 +16661,24 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.queryByTestId('header-lead')).toBeNull()
   })
 
-  it('on (v8): reactions from the Clique keep their own cards and are not folded into a rail; a photo post is the colour block with the counts pill', async () => {
+  it('on (v8.1): reactions from the Clique whose original is on Home fold into its strip (no old rail, nothing repeated); a photo post is the colour block with the counts pill', async () => {
     const { f, r1, r2, photo } = setup(true)
     renderApp('/app', f.api)
     await screen.findByText('Sunday jollof')
     await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
     await settle()
-    // v8: no per-original rail; each reaction is its own card (the original's reactions open from its strip, below).
+    // v8: no per-original rail. v8.1: the original once, its reactions in its strip (rows open them inline), not
+    // repeated as cards of their own.
     expect(screen.queryByTestId('reactions-rail')).toBeNull()
-    expect(screen.getByText('Reaction one')).toBeTruthy()
-    expect(screen.getByText('Reaction two')).toBeTruthy()
-    expect(screen.getAllByTestId('post').filter((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByTestId('post').filter((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toHaveLength(0))
+    const strip = await screen.findByTestId('v8-reaction-strip')
+    await waitFor(() => expect(strip.dataset.folded).toBe('2'))
+    fireEvent.click(within(strip).getByTestId('v8-reaction-strip-toggle'))
+    const rows = within(strip).getAllByTestId('v8-reaction-row')
+    expect(rows.map((r) => r.dataset.postId).sort()).toEqual([r1, r2].sort())
+    fireEvent.click(rows.find((r) => r.dataset.postId === r1)!)
+    await waitFor(() => expect(within(strip).getAllByTestId('post').map((p) => p.dataset.postId)).toEqual([r1]))
+    expect(within(within(strip).getByTestId('post')).getByText('Reaction one')).toBeTruthy()
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
     expect(card.dataset.variant).toBe('v8')
     expect(within(card).getByTestId('v8-block')).toBeTruthy()
@@ -16764,7 +16771,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.queryByTestId('header-compact-title')).toBeNull()
   })
 
-  it('on: a single reaction stays a card', async () => {
+  it('on: a single reaction is never lost (a card, or in its original’s strip when the original is on Home)', async () => {
     const { f, r1, r2 } = setup(true)
     f.posts.splice(
       f.posts.findIndex((p) => p.id === r2),
@@ -16775,7 +16782,14 @@ describe('design_v3 (premium redesign, PR A)', () => {
     await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
     await settle()
     expect(screen.queryByTestId('reactions-rail')).toBeNull()
-    expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true)
+    // v8.1: its original is on Home, so it is in the original's strip, one row, opening the card inline.
+    const strip = await screen.findByTestId('v8-reaction-strip')
+    await waitFor(() => expect(strip.dataset.folded).toBe('1'))
+    fireEvent.click(within(strip).getByTestId('v8-reaction-strip-toggle'))
+    const rows = within(strip).getAllByTestId('v8-reaction-row')
+    expect(rows.map((r) => r.dataset.postId)).toEqual([r1])
+    fireEvent.click(rows[0])
+    await waitFor(() => expect(within(strip).getAllByTestId('post').some((p) => p.dataset.postId === r1)).toBe(true))
   })
 
   // PR B (design_v3): Create, My Split and the written reaction.
