@@ -5,6 +5,7 @@
 // photos only; nothing is sent anywhere.
 import type { AppApi, Features, Post, PostReactionInfo, ReactionOriginal } from '../../../src/app/api'
 import { sp005uiOverrides } from './sp005ui'
+import { v8OtherOverrides } from './v8other'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -89,7 +90,7 @@ export function premiumOverrides(o: {
   return {
     ...base,
     // The switches on Staging next to design_v3 (Dec 24), so the screens look as they do there; &stg=0 leaves them out.
-    features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true, followLists: true, followListsPublic: true, ...(staging ? STAGING_SWITCHES : {}) }),
+    features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true, followLists: true, followListsPublic: true, ...(staging ? STAGING_SWITCHES : {}), ...(q.get('af') === '1' ? { activityFeed: true } : {}) }),
     activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
     // The header's Connection Points, as on the ordinary Home scenario.
     connectionProgress: async () => o.progress,
@@ -117,6 +118,8 @@ export function premiumOverrides(o: {
     photoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => o.photos[i]).map((i) => [i, { feed: o.photos[i], full: o.photos[i] }])),
     // PR B: Discover's blended For you and the profiles (&empty=1: every Discover read answers nothing).
     ...discoverAndProfiles(o, { post, photo, original, lead, later, reactions, empty: q.get('empty') === '1' }),
+    // v8 "Other" screens (v8other.ts): Top reactions and the reactions on a post.
+    ...v8OtherOverrides({ original, reactions, lead, later, people: [o.priya, o.lena, o.theo, o.noor], base }),
   } as Partial<AppApi>
 }
 

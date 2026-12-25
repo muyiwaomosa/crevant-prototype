@@ -257,7 +257,8 @@ export function ConversationSection({
       {writeBox}
     </div>
   ) : (
-    <Card className="mb-3 p-4">{writeBox}</Card>
+    // v8o-composer: v8 (design_v3) pins it at the foot of the post page (v8/other.css); no style while off.
+    <Card className="mb-3 p-4 v8o-composer">{writeBox}</Card>
   )
 
   return (

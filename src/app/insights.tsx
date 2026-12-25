@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useDesignV3On } from './designV2'
+import { V8BackBar, V8BigTitle } from './v8/otherShared'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Download, Eye, Info, Lightbulb, Lock } from 'lucide-react'
@@ -402,11 +404,21 @@ export function InsightsPage() {
   const top = useValue(() => api.myTopPosts(days), [api, days])
   const topics = useValue(() => api.topics(), [api])
   const d: HubData = { days, i, error, audience, summary, top, topics }
-  return (
+  // v8 redesign (design_v3): the v8 back bar and big title (same words), the period as a segmented control and the
+  // figures as coloured tiles (v8/other.css). Every view, figure, threshold and note stays as it is.
+  const v8 = useDesignV3On()
+  const page = (
     <>
       {/* SP-UX-001 r2: the one Insights hub, opened from the chart in the header. Content, audience and performance
           only: points, contributions, qualification and earnings are in My Split (UX-20), linked from Overview. */}
-      <PageHeader title="Insights" subtitle="How your posts are doing. Only you see this." />
+      {v8 ? (
+        <>
+          <V8BackBar parent="/app/profile" title="Insights" titleHidden testId="v8-insights-bar" />
+          <V8BigTitle title="Insights" sub="How your posts are doing. Only you see this." />
+        </>
+      ) : (
+        <PageHeader title="Insights" subtitle="How your posts are doing. Only you see this." />
+      )}
       <p className="-mt-2 mb-3 flex items-center gap-1.5 text-meta text-ink-600" data-testid="insights-post-hint">
         <Eye className="size-4 shrink-0" aria-hidden="true" />
         For one post, tap the eye on it.
@@ -427,6 +439,13 @@ export function InsightsPage() {
         {NO_IDENTITIES}
       </p>
     </>
+  )
+  return v8 ? (
+    <div className="v8o-insights" data-v8-page="insights">
+      {page}
+    </div>
+  ) : (
+    page
   )
 }
 
