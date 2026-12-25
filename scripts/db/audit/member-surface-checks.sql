@@ -662,6 +662,12 @@ begin
   if to_regprocedure('public.app_top_reactions(text,integer)') is not null then
     expected := expected || array['public.app_reactions_feed(timestamp with time zone,uuid,integer)', 'public.app_top_reactions(text,integer)'];
   end if;
+  -- Premium redesign v8 small reads (20270131300000): Member since, Insights totals (own), Activity's new posts and the
+  -- first takes of several posts (read only, members only; nothing unless design_v3 is on); tested in 99996, checked in 146.
+  if to_regprocedure('public.app_posts_takes(uuid[],integer)') is not null then
+    expected := expected || array['public.app_member_since(uuid)', 'public.app_insights_totals(integer)',
+                                  'public.app_activity_new_posts(timestamp with time zone,integer)', 'public.app_posts_takes(uuid[],integer)'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];

@@ -37,13 +37,18 @@ begin
       and p.oid <> f
       and p.oid is distinct from to_regprocedure('public.app_reactions_feed(timestamptz, uuid, integer)')
       and p.oid is distinct from to_regprocedure('public.app_top_reactions(text, integer)')
+      -- And the v8 small reads (20270131300000; checked in 146).
+      and p.oid is distinct from to_regprocedure('public.app_member_since(uuid)')
+      and p.oid is distinct from to_regprocedure('public.app_insights_totals(integer)')
+      and p.oid is distinct from to_regprocedure('public.app_activity_new_posts(timestamptz, integer)')
+      and p.oid is distinct from to_regprocedure('public.app_posts_takes(uuid[], integer)')
       and p.prosrc ~ '''design_v3''') then
-    bad := bad || 'a function other than app_features and the v8 reactions reads (20270131200000) reads design_v3'::text;
+    bad := bad || 'a function other than app_features and the v8 reads (20270131200000, 20270131300000) reads design_v3'::text;
   end if;
   if cardinality(bad) > 0 then
     raise exception 'FAIL: design_v3: %', array_to_string(bad, '; ');
   end if;
-  raise notice 'PASS: design_v3: the switch is %, named by app_features with every earlier switch; nothing else reads it but the v8 reactions reads',
+  raise notice 'PASS: design_v3: the switch is %, named by app_features with every earlier switch; nothing else reads it but the v8 reads',
     case when ops.feature_on('design_v3') then 'on' else 'off' end;
 end $$;
 
