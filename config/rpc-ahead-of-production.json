@@ -88,6 +88,34 @@
     "app_my_qualification": {
       "migration": "20270130000000_sp005_revised_engine.sql",
       "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_reactions_feed": {
+      "migration": "20270131200000_v8_reactions_data.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). reactionsFeed returns null when missing (PGRST202), so Home shows no Reactions rail; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
+    },
+    "app_top_reactions": {
+      "migration": "20270131200000_v8_reactions_data.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). topReactions returns null when missing (PGRST202), so Home shows no Top reactions rail and the page has nothing to open; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
+    },
+    "app_member_since": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3). memberSince returns null when missing (PGRST202), so the profile shows no Member since line. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_insights_totals": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3). insightsTotals returns null when missing (PGRST202), so Insights keeps today's Overview without the v8 tiles and chart. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_activity_new_posts": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and the Activity switches). activityNewPosts returns null when missing (PGRST202), so Activity shows no New posts filter. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_posts_takes": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3). postsTakes returns null when missing (PGRST202), so cards fall back to postTakes per post. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_champions_opt_in": {
+      "migration": "20270131400000_v8_champions_avatars.sql",
+      "note": "Held migration (premium redesign v8, behind community_champions). championsOptIn returns null when missing (PGRST202) or not_available, so Champions keeps today's opt-in text, records no wording and offers no re-opt-in prompt. Tests: src/app/championsWording.test.tsx."
     }
   }
 }

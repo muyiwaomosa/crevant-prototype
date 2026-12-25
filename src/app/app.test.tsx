@@ -16526,7 +16526,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.getByText('Reaction two')).toBeTruthy()
   })
 
-  it('on: the white header (wordmark, quiet points, bell), Today, the Clique card, the floating tab bar with the split + Create', async () => {
+  it('on: the white header (wordmark, quiet points, bell), no Today (v8), Your Clique, the floating tab bar with the split + Create', async () => {
     const { f } = setup(true)
     renderApp('/app', f.api)
     await screen.findByText('Sunday jollof')
@@ -16540,22 +16540,22 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(points.getAttribute('href')).toBe('/app/split')
     expect(points.getAttribute('aria-label')).toBeTruthy()
     expect(within(header).getByTestId('header-actions').dataset.design).toBe('v3')
-    // Home's heading is the large Today; the compact title in the header is decorative.
-    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    // v8 (Dec 25, H1): no Today title; Home's one heading is "Home" for screen readers; the compact title in the header
+    // stays decorative (and hidden by the v8 styles).
+    expect(screen.queryByRole('heading', { level: 1, name: 'Today' })).toBeNull()
+    expect(screen.queryByTestId('today-title')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' }).className).toContain('sr-only')
     expect(screen.getByTestId('header-compact-title').getAttribute('aria-hidden')).toBe('true')
     expect(header.dataset.compact).toBe('false')
-    // Your Clique (PR B, the founder concept): one card, open, folded by its header.
+    // Your Clique (v8): the section open at the top (it folds into the capsule on scroll, v8/home.test.tsx), its row
+    // and Add or Manage last; the old capsule is gone.
     const card = await screen.findByTestId('clique-card')
-    const toggle = within(card).getByTestId('clique-card-toggle')
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(card.dataset.design).toBe('v8')
+    expect(card.dataset.folded).toBe('false')
+    expect(within(card).getByRole('heading', { level: 2, name: 'Your Clique' })).toBeTruthy()
     expect(within(card).getByTestId('clique-row')).toBeTruthy()
     expect(within(card).getByTestId('clique-manage')).toBeTruthy()
     expect(screen.queryByTestId('clique-capsule')).toBeNull()
-    fireEvent.click(toggle)
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(within(card).queryByTestId('clique-row')).toBeNull()
-    fireEvent.click(toggle)
-    expect(await within(card).findByTestId('clique-row')).toBeTruthy()
     // The tab bar: five destinations, Create is the split.
     const bar = screen.getByTestId('member-bar')
     expect(bar.dataset.design).toBe('v3')
@@ -16569,38 +16569,23 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.queryByTestId('header-lead')).toBeNull()
   })
 
-  it('on: two people from the Clique reacting to one original are one rail (View opens its reactions); a photo post is the full-width card', async () => {
-    const { f, orig, r1, r2, photo } = setup(true)
+  it('on (v8): reactions from the Clique keep their own cards and are not folded into a rail; a photo post is the colour block with the counts pill', async () => {
+    const { f, r1, r2, photo } = setup(true)
     renderApp('/app', f.api)
     await screen.findByText('Sunday jollof')
     await waitFor(() => expect(screen.getByTestId('home-feed').dataset.loaded).toBe('true'))
-    const rail = await screen.findByTestId('reactions-rail')
-    expect(
-      within(rail).getByRole('heading', {
-        level: 2,
-        name: 'Reactions to Creator’s photo',
-      }),
-    ).toBeTruthy()
-    expect(within(rail).getByText('2 people from your Clique')).toBeTruthy()
-    expect(
-      within(rail)
-        .getByRole('link', { name: /^View reactions to/ })
-        .getAttribute('href'),
-    ).toBe(`/app/post/${orig}/takes`)
-    expect(
-      within(rail)
-        .getAllByTestId('reactions-rail-tile')
-        .map((t) => t.dataset.postId)
-        .sort(),
-    ).toEqual([r1, r2].sort())
-    // The two reactions are not repeated as cards.
-    expect(screen.getAllByTestId('post').some((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toBe(false)
+    await settle()
+    // v8: no per-original rail; each reaction is its own card (the original's reactions open from its strip, below).
+    expect(screen.queryByTestId('reactions-rail')).toBeNull()
+    expect(screen.getByText('Reaction one')).toBeTruthy()
+    expect(screen.getByText('Reaction two')).toBeTruthy()
+    expect(screen.getAllByTestId('post').filter((p) => p.dataset.postId === r1 || p.dataset.postId === r2)).toHaveLength(2)
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
-    expect(card.dataset.variant).toBe('v3-media')
-    const acts = within(card).getByTestId('v3-media-actions')
+    expect(card.dataset.variant).toBe('v8')
+    expect(within(card).getByTestId('v8-block')).toBeTruthy()
+    const acts = within(card).getByTestId('post-actions')
     expect(within(acts).getByRole('button', { name: /like/i })).toBeTruthy()
-    expect(within(card).getByTestId('post-actions')).toBeTruthy()
-    expect(within(card).getByTestId('share-action')).toBeTruthy()
+    expect(within(acts).getByTestId('share-action')).toBeTruthy()
   })
 
   it('on: Insights, Settings and the bell beside the points at the top, on phones too (44px, named, same destinations)', async () => {
@@ -16630,55 +16615,36 @@ describe('design_v3 (premium redesign, PR A)', () => {
     }
   })
 
-  it('on: scrolled, the header is the solid compact header with one title (the badge and Today); the wordmark is back at the top', async () => {
-    const callbacks: IntersectionObserverCallback[] = []
-    class IO {
-      constructor(cb: IntersectionObserverCallback) {
-        callbacks.push(cb)
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-      takeRecords() {
-        return []
-      }
-    }
-    vi.stubGlobal('IntersectionObserver', IO)
-    try {
-      const { f } = setup(true)
-      renderApp('/app', f.api)
-      await screen.findByText('Sunday jollof')
-      await settle()
-      const header = screen.getByTestId('member-header')
-      expect(header.className.split(/\s+/)).toEqual(expect.arrayContaining(['sp3-header']))
-      expect(header.className.split(/\s+/)).not.toContain('is-compact')
-      expect(header.dataset.compact).toBe('false')
-      const wordmark = within(header).getByTestId('member-wordmark')
-      expect(wordmark.className).toBe('sp3-wordmark')
-      expect(wordmark.textContent).toBe('splitpost')
-      // The compact title sits beside the badge (not centred over the header's end), decorative.
-      const lead = within(header).getByTestId('header-lead-v3')
-      const title = within(lead).getByTestId('header-compact-title')
-      expect(title.getAttribute('aria-hidden')).toBe('true')
-      expect(title.className).toContain('sp3-compact-title')
-      expect(title.className).not.toMatch(/absolute|left-1\/2/)
-      expect(within(header).getByTestId('member-brand').compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      // Today scrolls under the header.
-      const today = callbacks.length
-      expect(today).toBeGreaterThan(0)
+  it('on (v8): scrolled, the header lifts (is-compact) with the wordmark kept and no Today; back at the top it settles', async () => {
+    const { f } = setup(true)
+    renderApp('/app', f.api)
+    await screen.findByText('Sunday jollof')
+    await settle()
+    const header = screen.getByTestId('member-header')
+    expect(header.className.split(/\s+/)).toEqual(expect.arrayContaining(['sp3-header']))
+    expect(header.className.split(/\s+/)).not.toContain('is-compact')
+    expect(header.dataset.compact).toBe('false')
+    const wordmark = within(header).getByTestId('member-wordmark')
+    expect(wordmark.className).toBe('sp3-wordmark')
+    expect(wordmark.textContent).toBe('splitpost')
+    // The compact title is still in the header (decorative); v8 hides it, so the wordmark is the one title.
+    const title = within(within(header).getByTestId('header-lead-v3')).getByTestId('header-compact-title')
+    expect(title.getAttribute('aria-hidden')).toBe('true')
+    const scrollTo = (y: number) =>
       act(() => {
-        for (const cb of callbacks) cb([{ isIntersecting: false, boundingClientRect: { top: -60 } } as IntersectionObserverEntry], {} as IntersectionObserver)
+        Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
+        window.dispatchEvent(new Event('scroll'))
       })
+    try {
+      scrollTo(400)
       await waitFor(() => expect(header.dataset.compact).toBe('true'))
       expect(header.className.split(/\s+/)).toEqual(expect.arrayContaining(['sp3-header', 'is-compact']))
-      // Back at the top: the wordmark again.
-      act(() => {
-        for (const cb of callbacks) cb([{ isIntersecting: true, boundingClientRect: { top: 80 } } as IntersectionObserverEntry], {} as IntersectionObserver)
-      })
+      expect(within(header).getByTestId('member-wordmark').textContent).toBe('splitpost')
+      scrollTo(0)
       await waitFor(() => expect(header.dataset.compact).toBe('false'))
       expect(header.className.split(/\s+/)).not.toContain('is-compact')
     } finally {
-      vi.unstubAllGlobals()
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
     }
   })
 

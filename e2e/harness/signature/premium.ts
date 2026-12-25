@@ -5,6 +5,9 @@
 // photos only; nothing is sent anywhere.
 import type { AppApi, Features, Post, PostReactionInfo, ReactionOriginal } from '../../../src/app/api'
 import { sp005uiOverrides } from './sp005ui'
+import { v8OtherOverrides } from './v8other'
+import { premiumSplitOverrides } from './premiumSplit'
+import { withV8Home } from './v8home'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -86,10 +89,10 @@ export function premiumOverrides(o: {
   const reactionIds = new Set(reactions.map((p) => p.id))
   const info = (reaction: PostReactionInfo['reaction']): PostReactionInfo => ({ takes: 0, takeAllowed: false, reaction })
   const all = async () => [...(await home()), original]
-  return {
+  const api = {
     ...base,
     // The switches on Staging next to design_v3 (Dec 24), so the screens look as they do there; &stg=0 leaves them out.
-    features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true, followLists: true, followListsPublic: true, ...(staging ? STAGING_SWITCHES : {}) }),
+    features: async () => ({ ...((await base.features!()) as Features), designV2: true, designV3: on, activityCentre: true, activityCentreAvailable: true, followLists: true, followListsPublic: true, ...(staging ? STAGING_SWITCHES : {}), ...(q.get('af') === '1' ? { activityFeed: true } : {}) }),
     activitySummary: async () => ({ fresh: 3, unreadReplies: 0 }),
     // The header's Connection Points, as on the ordinary Home scenario.
     connectionProgress: async () => o.progress,
@@ -117,7 +120,13 @@ export function premiumOverrides(o: {
     photoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => o.photos[i]).map((i) => [i, { feed: o.photos[i], full: o.photos[i] }])),
     // PR B: Discover's blended For you and the profiles (&empty=1: every Discover read answers nothing).
     ...discoverAndProfiles(o, { post, photo, original, lead, later, reactions, empty: q.get('empty') === '1' }),
+    // v8 "Other" screens (v8other.ts): Top reactions and the reactions on a post.
+    ...v8OtherOverrides({ original, reactions, lead, later, people: [o.priya, o.lena, o.theo, o.noor], base }),
   } as Partial<AppApi>
+  // v8 Home (design_v3): the reactions rails and strips (v8home.ts).
+  const v8 = withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya })
+  // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
+  return { ...v8, ...premiumSplitOverrides(v8, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */
@@ -176,7 +185,15 @@ function discoverAndProfiles(
       setMyInterests: async (nodes: string[]) => ({ available: true, nodes: nodes.map((id) => ({ id, consented: true })), suggestionsOn: true }),
       topicPosts: async () => popular.slice(0, 6),
       popularPosts: async () => popular,
-      searchAll: async () => ({ creators: [], topics: [], posts: popular.slice(0, 4) }),
+      // v8 search results: a creator to follow and one followed, an interest and one of its topics, then posts.
+      searchAll: async () => ({
+        creators: [{ ...o.marcus, followedByMe: false, inMyClique: false }, { ...sam, followedByMe: true, inMyClique: false }],
+        topics: [
+          { id: 'int.food', kind: 'interest' as const, label: 'Food & cooking', interest: 'int.food', interestLabel: 'Food & cooking' },
+          { id: 'int.food.bread', kind: 'topic' as const, label: 'Baking', interest: 'int.food', interestLabel: 'Food & cooking' },
+        ],
+        posts: popular.slice(0, 4),
+      }),
       // The rail covers every mosaic: three pictures (Marcus), two (Sam), one (Theo), none (Hana: a video with no poster).
       discoverCreators: async () => [card(o.marcus, 0, false), card(sam, 1, false), card(o.theo, 3, false), card(o.hana, 2, false), card(jordan, 2, true), card({ id: '00000000-0000-4000-8000-000000000010', username: 'ines', displayName: 'Inès Moreau' }, 3, true)],
     },

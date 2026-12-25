@@ -81,9 +81,13 @@ const SP005A_RELEASE = ['20270129000000', '20270129200000']
 const SP007_RELEASE = ['20270129800000', '20270130500000', '20270130600000', '20270130700000', '20270130900000']
 // The premium redesign (design_v3) member Production release (founder-approved concepts, round 6, Dec 24, 2026; Production
 // release authorization pending): SP-UX-002 v1.3 first-run interests reach My Interests (20270131000000, founder decision
-// Dec 24: "Include 426") and the design_v3 interface switch, created off, with app_features naming it. Nothing economic,
-// no leaderboard, no policy (docs/design-v3/PRODUCTION-RELEASE.md).
-const DESIGN_V3_RELEASE = ['20270131000000', '20270131100000']
+// Dec 24: "Include 426"), the design_v3 interface switch, created off, with app_features naming it, and the v8 small reads
+// (20270131300000, founder-approved v8 concepts, Dec 25, 2026; read only, behind design_v3). Nothing economic, no
+// leaderboard, no policy (docs/design-v3/PRODUCTION-RELEASE.md). The v8 reactions reads (20270131200000) and Champions
+// photos (20270131400000) stay held: they use objects only held SP-UX-002 v1.3 Group D and SP-PRODUCT-005 migrations create.
+const DESIGN_V3_RELEASE = ['20270131000000', '20270131100000', '20270131300000']
+// Held at the design_v3 release because they depend on held migrations (heldDependencies, checked in its test).
+const DESIGN_V3_STAYS_HELD = { '20270131200000': ['20270126500000'], '20270131400000': ['20270126500000', '20270129400000', '20270129550000', '20270130100000'] }
 // The newest migration the newest release fixture (the hold before SP-PRODUCT-005A) knows. Migrations written after it are
 // held in the repository's list until their own release: the SP-PRODUCT-005A test checks they are exactly those and all
 // held. The older release tests reason about the fixtures, so they set the later ones aside: they count only migrations up
@@ -96,7 +100,7 @@ const NEWEST_SP007_FIXTURE_MIGRATION = '20270130900000'
 // NEWEST_SP007_FIXTURE_MIGRATION), as the hold before the design_v3 release had the next ones (up to
 // NEWEST_DESIGN_V3_FIXTURE_MIGRATION), then the repository's list for migrations written after it.
 // The newest migration the hold before the premium redesign (design_v3) release knows.
-const NEWEST_DESIGN_V3_FIXTURE_MIGRATION = '20270131100000'
+const NEWEST_DESIGN_V3_FIXTURE_MIGRATION = '20270131400000'
 const heldSinceFixtures = () => [
   ...read(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`).split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > NEWEST_FIXTURE_MIGRATION),
   ...read(`${BEFORE_DESIGN_V3_RELEASE}/members-held-migrations.txt`).split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > NEWEST_SP007_FIXTURE_MIGRATION && l.slice(0, 14) <= NEWEST_DESIGN_V3_FIXTURE_MIGRATION),
@@ -1614,8 +1618,14 @@ test('the SP-PRODUCT-007 visual first member Production release: visual first, t
   // Newer than held migrations, so each is a reviewed independent migration, appended in order.
   assert.deepEqual(lines(`${BEFORE_SP007_RELEASE}/members-independent-migrations.txt`), lines(`${AFTER}/members-independent-migrations.txt`).filter((l) => !SP007_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines(`${AFTER}/members-independent-migrations.txt`).slice(-SP007_RELEASE.length).map((l) => l.slice(0, 14)), SP007_RELEASE)
-  // The release leaves the allowlist as it was (the apply records PR removes the released entries).
-  assert.deepEqual(JSON.parse(read(`${AFTER}/rpc-ahead-of-production.json`)), JSON.parse(read(`${BEFORE_SP007_RELEASE}/rpc-ahead-of-production.json`)))
+  // The release leaves the allowlist as it was (the apply records PR removes the released entries). Entries of
+  // migrations written after the fixture belong to those migrations, each held in the hold right after it until its own release.
+  const allow = JSON.parse(read(`${AFTER}/rpc-ahead-of-production.json`))
+  const laterHeld = new Set(heldLater.map((l) => l.slice(0, 14)))
+  const laterEntries = Object.entries(allow.rpcs).filter(([, e]) => e.migration.slice(0, 14) > NEWEST_SP007_FIXTURE_MIGRATION)
+  for (const [k, e] of laterEntries) assert.ok(laterHeld.has(e.migration.slice(0, 14)), `${k}: ${e.migration} is held`)
+  allow.rpcs = Object.fromEntries(Object.entries(allow.rpcs).filter(([, e]) => e.migration.slice(0, 14) <= NEWEST_SP007_FIXTURE_MIGRATION))
+  assert.deepEqual(allow, JSON.parse(read(`${BEFORE_SP007_RELEASE}/rpc-ahead-of-production.json`)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value uses: without them the guard raises exactly those two pairs (the switch name
   // feedback_recognition in app_features, which both rebuild from its newest definition), nothing else.
@@ -1682,7 +1692,7 @@ test('the SP-PRODUCT-007 visual first member Production release: visual first, t
   }
 })
 
-test('the premium redesign (design_v3) member Production release: first-run interests (20270131000000) and the design_v3 switch migration released, the switch created off; every SP-PRODUCT-005, PTS-2, Group D and Conversations v2 migration stays held, and the fixture is the hold before it', () => {
+test('the premium redesign (design_v3, v8) member Production release: first-run interests (20270131000000), the design_v3 switch migration and the v8 small reads (20270131300000) released, the switch created off; the v8 reactions reads and Champions photos, every SP-PRODUCT-005, PTS-2, Group D and Conversations v2 migration stay held, and the fixture is the hold before it', () => {
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const before = lines(`${BEFORE_DESIGN_V3_RELEASE}/members-held-migrations.txt`)
   assert.equal(before.map((l) => l.slice(0, 14)).sort().at(-1), NEWEST_DESIGN_V3_FIXTURE_MIGRATION, 'the bound is the newest migration this fixture knows')
@@ -1690,16 +1700,17 @@ test('the premium redesign (design_v3) member Production release: first-run inte
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > NEWEST_DESIGN_V3_FIXTURE_MIGRATION)
   assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > NEWEST_DESIGN_V3_FIXTURE_MIGRATION))
   const heldNow = lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l))
-  // Exactly the two leave the hold; every other line stays, word for word.
+  // Exactly the three leave the hold; every other line stays, word for word.
   assert.deepEqual(before.filter((l) => !DESIGN_V3_RELEASE.includes(l.slice(0, 14))), heldNow)
   for (const v of DESIGN_V3_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
-  // What stays held: everything held after the SP-PRODUCT-007 release.
+  // What stays held: everything held after the SP-PRODUCT-007 release, and the two v8 migrations with held dependencies.
   assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000', '20270126800000',
-    '20270129100000', '20270129300000', '20270129400000', '20270129550000', '20270129580000', '20270129600000', '20270129700000', '20270130000000', '20270130100000', '20270130200000', '20270130300000', '20270130400000'])
+    '20270129100000', '20270129300000', '20270129400000', '20270129550000', '20270129580000', '20270129600000', '20270129700000', '20270130000000', '20270130100000', '20270130200000', '20270130300000', '20270130400000',
+    ...Object.keys(DESIGN_V3_STAYS_HELD)])
   // Newer than held migrations, so each is a reviewed independent migration, appended in order.
   assert.deepEqual(lines(`${BEFORE_DESIGN_V3_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-DESIGN_V3_RELEASE.length).map((l) => l.slice(0, 14)), DESIGN_V3_RELEASE)
-  // The release leaves the allowlist as it was.
+  // The release leaves the allowlist as it was (the apply records PR removes the four entries of 20270131300000).
   assert.deepEqual(JSON.parse(read('config/rpc-ahead-of-production.json')), JSON.parse(read(`${BEFORE_DESIGN_V3_RELEASE}/rpc-ahead-of-production.json`)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value use: without it the guard raises exactly that pair (the switch name feedback_recognition
@@ -1728,7 +1739,7 @@ test('the premium redesign (design_v3) member Production release: first-run inte
     assert.ok(!/sim\.point_rules|sim\.ledger|sim\.awards|sim\.loyalty|ops\.set_policy_requirements|\bads\./.test(code), `${v} touches no point rule, ledger, award, loyalty setting, policy requirement or advertising`)
     assert.ok(!/update\s+ops\.feature_switches/i.test(code), `${v} changes no switch`)
   }
-  // The one switch the release adds (design_v3) is created off, only if absent; 20270131000000 adds none.
+  // The one switch the release adds (design_v3) is created off, only if absent; 20270131000000 and 20270131300000 add none.
   const added = []
   for (const v of DESIGN_V3_RELEASE) {
     const code = stripComments(read(`supabase/migrations/${file(v)}`))
@@ -1741,8 +1752,10 @@ test('the premium redesign (design_v3) member Production release: first-run inte
     assert.equal((code.match(/insert\s+into\s+ops\.feature_switches/gi) ?? []).length, (code.match(/insert\s+into\s+ops\.feature_switches\s*\(feature,\s*enabled\)\s*values[^;]*?on\s+conflict\s*\(feature\)\s*do\s+nothing\s*;/gi) ?? []).length, `${v}: every switch insert checked`)
   }
   assert.deepEqual(added, ['design_v3'])
-  // Before the release (a copy with the fixture's lists): neither needs a held migration (design_v3 only the reviewed switch
-  // name), and each would be accepted released alone.
+  // Before the release (a copy with the fixture's lists): none needs a held migration (design_v3 only the reviewed switch
+  // name), and each would be accepted released alone (20270131300000 reads the design_v3 switch by name only, which reads
+  // as off while absent). The two v8 migrations that stay held need held Champions and SP-PRODUCT-005 migrations, so
+  // neither may be released.
   const dir = mkdtempSync(join(tmpdir(), 'design-v3-release-'))
   try {
     cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
@@ -1755,12 +1768,21 @@ test('the premium redesign (design_v3) member Production release: first-run inte
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
     for (const v of DESIGN_V3_RELEASE) assert.deepEqual(deps[v], [], `${v} needs no held migration (the reviewed switch name excepted)`)
+    for (const [v, needs] of Object.entries(DESIGN_V3_STAYS_HELD)) assert.deepEqual(deps[v], needs, `${v} needs held migrations, so it stays held`)
     const heldBefore = read(join(dir, 'supabase/members-held-migrations.txt'))
     const indepBefore = read(join(dir, 'supabase/members-independent-migrations.txt'))
-    for (const alone of DESIGN_V3_RELEASE) {
-      writeFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldBefore.split('\n').filter((l) => l.slice(0, 14) !== alone).join('\n'))
-      writeFileSync(join(dir, 'supabase/members-independent-migrations.txt'), `${indepBefore}${alone} probe\n`)
-      assert.deepEqual(heldGuardProblems(dir), [], `${alone} released alone`)
+    for (const alone of DESIGN_V3_RELEASE.map((v) => [v])) {
+      writeFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldBefore.split('\n').filter((l) => !alone.includes(l.slice(0, 14))).join('\n'))
+      writeFileSync(join(dir, 'supabase/members-independent-migrations.txt'), `${indepBefore}${alone.map((v) => `${v} probe\n`).join('')}`)
+      assert.deepEqual(heldGuardProblems(dir), [], `${alone.join(' and ')} released alone`)
+    }
+    // Releasing either v8 migration that stays held would be refused by the guard (R1 or R2 on a held Champions object).
+    for (const v of Object.keys(DESIGN_V3_STAYS_HELD)) {
+      writeFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldBefore.split('\n').filter((l) => !DESIGN_V3_RELEASE.includes(l.slice(0, 14)) && l.slice(0, 14) !== v).join('\n'))
+      writeFileSync(join(dir, 'supabase/members-independent-migrations.txt'), `${indepBefore}${[...DESIGN_V3_RELEASE, v].map((w) => `${w} probe\n`).join('')}`)
+      const problems = heldGuardProblems(dir)
+      assert.ok(problems.length > 0 && problems.every((p) => p.includes(` ${v} `)), `${v} released with the others is refused: ${problems.join('; ')}`)
+      assert.ok(problems.some((p) => p.includes('ops.champions_excluded')), `${v} uses the held Champions exclusion`)
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -1768,7 +1790,7 @@ test('the premium redesign (design_v3) member Production release: first-run inte
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
   const unheld = run('unheld').trim().split('\n')
   for (const v of DESIGN_V3_RELEASE) assert.ok(unheld.includes(v), `${v} is released`)
-  for (const v of ['20270126400000', '20270126500000', '20270126800000', '20270129300000', '20270129400000', '20270129600000', '20270130000000', '20270130300000', '20270130400000']) assert.ok(!unheld.includes(v), `${v} stays held`)
+  for (const v of ['20270126400000', '20270126500000', '20270126800000', '20270129300000', '20270129400000', '20270129600000', '20270130000000', '20270130300000', '20270130400000', ...Object.keys(DESIGN_V3_STAYS_HELD)]) assert.ok(!unheld.includes(v), `${v} stays held`)
   const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
   for (const v of DESIGN_V3_RELEASE) {
     const c = checks.find((l) => l.endsWith(` ${v}`))

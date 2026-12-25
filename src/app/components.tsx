@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -35,11 +35,14 @@ import { ReactToThis } from './reactionChooser'
 import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { ReactionPostView } from './reactionCard'
 import { useDesignV2On, useDesignV3On } from './designV2'
+import { V8HomeCard } from './v8/HomeCard'
+import { useHomeCards } from './v8/homeShared'
 import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
 import type { Mark } from './textStyle'
 import { MentionSuggestions, activeMention, insertMention } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
+import { V8PostPage } from './v8/otherPost'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -297,6 +300,8 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // Premium redesign, PR A (design_v3): in a list, a photo post is a full-width 28px card with the name and caption over
   // a soft scrim and the main actions on the picture; top comments as quiet lines under it.
   const v3 = useDesignV3On()
+  // v8 redesign (design_v3), Home only: the card is a colour block (v8/HomeCard.tsx). Null anywhere but Home's feed.
+  const homeCards = useHomeCards()
   // SP-PRODUCT-006A: action counts grouped as the reference ("2,148"); as before ("2148") with design_v2 off.
   const count = (n: number) => (v2 ? fmtCount(n) : String(n))
   const reactionsOn = useReactionsOn()
@@ -496,6 +501,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     </span>
   )
 
+  // v8 redesign (design_v3): a post's or a reaction's own page in the v8 layout (v8/otherPost.tsx), with the same
+  // controls, menus, sheets and tracking as below. Editorial (creator-styled) posts and the official welcome keep theirs.
+  if (v3 && !linkToPost && !editorial && !officialWelcome) {
+    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+  }
+
   if (identityReaction) {
     return (
       <PostFrame flat={flat} v3={v3}>
@@ -606,6 +617,53 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
         </article>
       </div>
+    )
+  }
+
+  if (homeCards && v3 && linkToPost && !officialWelcome && !editing) {
+    return (
+      <V8HomeCard
+        post={post}
+        body={body}
+        watch={watch}
+        tags={tags}
+        like={likeButton}
+        comment={commentButton}
+        actions={
+          <>
+            <RepostButton post={post} />
+            <SaveButton post={post} />
+            <ShareAction post={post} />
+          </>
+        }
+        menu={menus('below')}
+        takeAllowed={takeAllowed}
+        identityOn={identityOn}
+        onReactUse={markTipSeen}
+        above={
+          (repostLine || post.suggestion) && (
+            <>
+              {repostLine}
+              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+            </>
+          )
+        }
+        below={
+          <>
+            {identityOn && takeAllowed && <ReactionIconTip />}
+            <LoyaltyCardLine post={post} subtle />
+            {error !== null && (
+              <div className="mt-2">
+                <ErrorNote error={error} />
+              </div>
+            )}
+            {topComments}
+            {commentsOpen && commentsView}
+            {deleteSheet}
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+          </>
+        }
+      />
     )
   }
 
@@ -1438,6 +1496,8 @@ export function RelationshipButtons({
   // The official Splitpost account (server designation, officialContext): Follow or Unfollow only.
   // It can't be in a Clique; the server refuses it too (ops.official_not_a_creator).
   const official = useIsOfficial(member.id)
+  // v8 redesign (design_v3): the profile's row says "Add to Clique" in full, with the people icon (same action).
+  const v8 = useDesignV3On()
 
   async function run(action: () => Promise<void>, next: { followedByMe: boolean; inMyClique: boolean }, message: string | null, followed = false) {
     if (inFlight.current) return
@@ -1563,10 +1623,17 @@ export function RelationshipButtons({
           ) : state.followedByMe ? (
             addToClique(
               clsx(sig, 'sig-btn-outline'),
-              <>
-                <Plus className="size-4 shrink-0" aria-hidden="true" />
-                <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
-              </>,
+              v8 ? (
+                <>
+                  <Users className="size-4 shrink-0" aria-hidden="true" />
+                  Add to Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ),
               'profile-clique',
             )
           ) : (
@@ -1579,8 +1646,13 @@ export function RelationshipButtons({
               className={clsx(sig, 'sig-btn-outline')}
               data-testid="profile-clique"
             >
-              <Plus className="size-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name}, follow first)`}</span>
+              {v8 ? <Users className="size-4 shrink-0" aria-hidden="true" /> : <Plus className="size-4 shrink-0" aria-hidden="true" />}
+              {v8 ? 'Add to Clique' : (
+                <>
+                  <span className="sr-only">Add to </span>Clique
+                </>
+              )}
+              <span className="sr-only">{` (${name}, follow first)`}</span>
             </button>
           )}
           {extra}

@@ -4,7 +4,9 @@ import { useFeaturesState } from './onboarding'
 import './designV2.css'
 import './designV2Dark.css'
 import './designV3.css'
-import { THEME_ATTRIBUTE, resolvesDark, useDeviceDark, useThemeChoice } from './theme'
+// v8 redesign (design_v3): its tokens and shell, after designV3.css so they replace that look. Gated the same way.
+import './designV8.css'
+import { THEME_ATTRIBUTE, effectiveThemeChoice, resolvesDark, useDeviceDark, useThemeChoice, useThemeChosen } from './theme'
 
 /** The root element's attribute that switches on the new visual system's tokens (designV2.css). */
 export const DESIGN_ATTRIBUTE = 'data-design'
@@ -35,8 +37,10 @@ export function useDesignV2(features: Features | null | undefined): void {
   }, [v3])
   // Dark mode (theme.ts, designV2Dark.css): only with the new visual system; the device's setting unless the member chose.
   const choice = useThemeChoice()
+  const chosen = useThemeChosen()
   const deviceDark = useDeviceDark()
-  const dark = on && resolvesDark(choice, deviceDark)
+  // v8 redesign (design_v3): Light is the default skin when nothing is chosen on this device (theme.ts).
+  const dark = on && resolvesDark(effectiveThemeChoice(choice, chosen, features?.designV3 === true), deviceDark)
   useEffect(() => {
     const root = document.documentElement
     if (dark) root.setAttribute(THEME_ATTRIBUTE, 'dark')
@@ -50,7 +54,7 @@ export function useDesignV2(features: Features | null | undefined): void {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (!meta) return
     const before = meta.content
-    meta.content = dark ? V3_GROUND.dark : V3_GROUND.light
+    meta.content = dark ? V8_GROUND.dark : V8_GROUND.light
     return () => {
       meta.content = before
     }
@@ -59,6 +63,8 @@ export function useDesignV2(features: Features | null | undefined): void {
 
 /** The design_v3 ground (designV3.css --sp3-ground), for the browser's theme colour. */
 export const V3_GROUND = { light: '#ffffff', dark: '#0c1631' } as const
+/** The v8 ground (designV8.css --v8-bg), which replaces it while design_v3 is on: the browser's theme colour. */
+export const V8_GROUND = { light: '#ffffff', dark: '#123566' } as const
 
 /** Whether the new visual system is on, for the few screens whose markup (not only colours) changes with it. */
 export function useDesignV2On(): boolean {

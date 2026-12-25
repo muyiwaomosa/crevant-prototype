@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { BadgeCheck, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react'
 import type { Creator } from '../types'
 import { useSwipeToDismiss } from './swipeDismiss'
+import './sheet-v8.css'
 
 // ---------------------------------------------------------------------------
 // Avatar (SP-UX-001 UX-08): the one avatar in the app. A fixed square box
@@ -477,6 +478,7 @@ export function Sheet({
     >
       <div
         ref={scrimRef}
+        data-sheet-part="scrim"
         className={clsx('absolute inset-0 bg-[rgb(15_20_27/0.42)] motion-safe:animate-fade', side && 'desk:bg-[rgb(15_20_27/0.12)]')}
         onClick={close}
         aria-hidden="true"
@@ -489,6 +491,7 @@ export function Sheet({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         data-testid={testId}
+        data-sheet-part="panel"
         className={clsx(
           'relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[26px] bg-surface-elevated outline-none motion-safe:animate-sheet',
           side ? 'desk:max-h-none desk:w-[420px] desk:rounded-none desk:border-l desk:border-hairline desk:shadow-sheet' : 'desk:w-[440px] desk:rounded-card',
@@ -496,19 +499,19 @@ export function Sheet({
       >
         {/* The handle area: the grabber and the title row drag the sheet down on phones (no page scroll while dragging). */}
         <div {...swipe} data-testid="sheet-handle" className="shrink-0 touch-none select-none desk:touch-auto desk:select-auto">
-        <span aria-hidden="true" data-testid="sheet-grabber" className="mx-auto mb-1 mt-2.5 block h-[5px] w-10 shrink-0 rounded-full bg-ink-200 desk:hidden" />
+        <span aria-hidden="true" data-testid="sheet-grabber" data-sheet-part="grabber" className="mx-auto mb-1 mt-2.5 block h-[5px] w-10 shrink-0 rounded-full bg-ink-200 desk:hidden" />
         <div className="flex shrink-0 items-start justify-between gap-4 px-[18px] pb-3 pt-2">
           <div className="min-w-0">
-            <h2 id={titleId} className="font-display text-title font-bold leading-tight text-ink-900">
+            <h2 id={titleId} data-sheet-part="title" className="font-display text-title font-bold leading-tight text-ink-900">
               {title}
             </h2>
             {description && (
-              <p id={descriptionId} className="mt-1 text-sm leading-snug text-ink-600">
+              <p id={descriptionId} data-sheet-part="description" className="mt-1 text-sm leading-snug text-ink-600">
                 {description}
               </p>
             )}
           </div>
-          <button type="button" onClick={close} className={clsx(iconButtonClass(), '-mr-2 -mt-1.5 text-ink-500')} aria-label="Close">
+          <button type="button" onClick={close} className={clsx(iconButtonClass(), '-mr-2 -mt-1.5 text-ink-500')} aria-label="Close" data-sheet-part="close">
             <X className={ICON_ACTION} aria-hidden="true" />
           </button>
         </div>
