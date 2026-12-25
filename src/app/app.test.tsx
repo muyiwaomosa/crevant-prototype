@@ -13832,6 +13832,9 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
   it('Founder request (Dec 24): two top comments show under a card in Home with "View all N comments", which opens the comments; none on a post without comments or on the post page', async () => {
     const f = fakeApi()
     f.follows.add(f.key('me', 'c1'))
+    // Top comments are part of the premium redesign: only with design_v3 on.
+    const features = f.api.features.bind(f.api)
+    f.api.features = async () => ({ ...(await features())!, designV2: true, designV3: true })
     const first = f.seedPost('c1', 'First post')
     f.seedPost('c1', 'Quiet post')
     for (let i = 1; i <= 4; i++) f.commentStore.push({ id: `cm${i}`, post: first, author: 'c2', body: `Earlier comment ${i}`, at: i, deleted: false })
@@ -13855,6 +13858,40 @@ describe('SP-UX-001 Home (packages C and E): resurfaced shares, inline comments,
     expect(await screen.findByText('Earlier comment 1')).toBeTruthy()
     await settle()
     expect(screen.queryByTestId('top-comments')).toBeNull()
+  })
+
+  it('Top comments are only with design_v3 on: with it off (or absent) a card in Home has none, and no comments are read for them', async () => {
+    for (const designV3 of [undefined, false, true]) {
+      const f = fakeApi()
+      f.follows.add(f.key('me', 'c1'))
+      const first = f.seedPost('c1', 'First post')
+      for (let i = 1; i <= 3; i++) f.commentStore.push({ id: `cm${i}`, post: first, author: 'c2', body: `Earlier comment ${i}`, at: i, deleted: false })
+      const features = f.api.features.bind(f.api)
+      if (designV3 !== undefined) f.api.features = async () => ({ ...(await features())!, designV2: designV3, designV3 })
+      const reads: string[] = []
+      const comments = f.api.comments.bind(f.api)
+      f.api.comments = async (postId: string) => (reads.push(`comments:${postId}`), comments(postId))
+      if (f.api.conversation) {
+        const conversation = f.api.conversation.bind(f.api)
+        f.api.conversation = async (postId: string) => (reads.push(`conversation:${postId}`), conversation(postId))
+      }
+      renderApp('/app', f.api)
+      await screen.findByText('First post')
+      await waitFor(() => expect(screen.getByTestId('home-feed').getAttribute('data-loaded')).toBe('true'))
+      await settle()
+      const card = within(screen.getAllByTestId('post').find((p) => p.textContent?.includes('First post'))!)
+      expect(await card.findByRole('button', { name: '3 comments' })).toBeTruthy()
+      if (designV3) {
+        await waitFor(() => expect(card.getAllByTestId('top-comment')).toHaveLength(2))
+        expect(reads).toEqual([`comments:${first}`])
+      } else {
+        await settle()
+        expect(card.queryByTestId('top-comments')).toBeNull()
+        expect(card.queryByRole('button', { name: 'View all 3 comments' })).toBeNull()
+        expect(reads).toEqual([])
+      }
+      cleanup()
+    }
   })
 
   it('UX-07: a retry after a lost answer is stored once, and a restricted member sees the restriction message', async () => {
