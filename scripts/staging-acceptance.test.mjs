@@ -303,6 +303,17 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /if \(\(await journeyOn\.count\(\)\) > 0 && \(await designV3\(page\)\)\) \{\n\s*const row = page\.locator\('\[data-testid="v3-split-more-row"\]\[data-key="alongside"\]'\)\.first\(\)/)
   assert.ok(h.indexOf('[data-key="alongside"]') < h.indexOf("await screen(page, vp, 'split')"))
   assert.match(h, /await step\(page, vp, 'V3', 'split-earn-sheet'\)/)
+  // v8 redesign (design_v3, Dec 25): My Split's colour card, saffron ring, Archivo title, colour rows and More tiles inside
+  // V3; Champions' title, tabs, podium and rounded points inside J9, which fails without them while design_v3 is on.
+  assert.match(h, /problems\.push\('My Split is not the v8 look \(colour card, saffron ring, Archivo title, colour rows, More tiles\)'\)/)
+  assert.match(h, /v8\.arc !== 'rgb\(255, 194, 51\)'/)
+  assert.match(h, /v8\.cards !== v8\.rows/)
+  assert.match(h, /v8\.tiles !== v8\.more/)
+  assert.match(h, /let v8ok = true\n\s*if \(await designV3\(page\)\) \{/)
+  assert.match(h, /v8ok = c\.v8 && c\.title && c\.seg && c\.peds === want\.length && .* && !c\.loose/)
+  assert.match(h, /return reads\.every\(\(r\) => r\.endsWith\('true'\)\) && how && optedIn && hidden && kept && v8ok/)
+  const v8at = h.indexOf('let v8ok = true')
+  assert.ok(v8at > 0 && h.lastIndexOf('await sw.click()', v8at) < h.lastIndexOf("const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })", v8at), 'the v8 Champions check runs before Show me is switched off')
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
