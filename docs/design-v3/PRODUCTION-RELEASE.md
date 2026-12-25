@@ -10,8 +10,8 @@ exactly the migrations below.
 
 **Snapshot:** the `staging` tree at e2bf49c9 (#436) on top of `main` at 1a8980bf (#418 + #427), minus the staging-only
 switch workflow (#407, kept out of `main` by the founder's Dec 23 decision, as in #418), with `main`'s
-docs/sp-product-007/PRODUCTION-RELEASE.md and #427's Home Clique spacing (main only) kept. The branch is one commit on
-top of `main`. Anything merged into `staging` after e2bf49c9 is not in this candidate.
+docs/sp-product-007/PRODUCTION-RELEASE.md and #427's Home Clique spacing (main only) kept. The branch is cut from
+`main` at 1a8980bf. Anything merged into `staging` after e2bf49c9 is not in this candidate.
 
 ## 1. What the release is
 
