@@ -389,10 +389,13 @@ async function signatureDiscover(page) {
   await page.getByTestId('discover13').waitFor()
   return (await page.locator('[data-testid="discover13"][data-design="signature"]').count()) > 0
 }
-// SP-PRODUCT-007: the Topics tab (the topics grid, in place); choosing it replaces the history entry.
+// SP-PRODUCT-007: the Topics tab (the topics grid, in place); choosing it replaces the history entry. v8.1 (design_v3):
+// no tabs; Browse interests' See all opens the same view (?tab=topics) under a Back bar.
 async function openDiscoverTopics(page) {
   const tab = page.getByTestId('discover-tab-topics')
-  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+  if (!(await tab.count())) {
+    if (!/[?&]tab=topics\b/.test(page.url())) await page.getByTestId('discover-interests-see-all').click()
+  } else if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
   await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/)
   await page.getByTestId('topics-grid').getByTestId('topic-tile').first().waitFor()
 }
@@ -877,16 +880,18 @@ async function established(browser, vp) {
           placeholder: q('[data-testid="discover-search-field"]')?.getAttribute('placeholder'), pills: [...document.querySelectorAll('[data-testid="discover-pills"] li')].map((li) => li.textContent.trim()),
           pressed, heroName: hero?.querySelector('[data-testid="discover-hero-name"]')?.textContent.trim() ?? null, heroImage: hero?.getAttribute('data-image') ?? null,
           heroRadius: hero ? parseFloat(getComputedStyle(hero).borderTopLeftRadius) : 0, picked: !!q('[data-testid="discover-picked"]'),
-          tabs: !!q('[data-testid="discover-tabs"]'), sections, videos: document.querySelectorAll('main video').length,
+          tabs: !!q('[data-testid="discover-tabs"]'), browse: !!q('[data-testid="discover-browse-interests"] a[href="/app/discover?tab=topics"]') && !!q('[data-testid="discover-more-posts"]'), sections, videos: document.querySelectorAll('main video').length,
           pillTargets: [...document.querySelectorAll('[data-testid="discover-pills"] .sp3-pill')].every((n) => n.getBoundingClientRect().height >= 43.5) }
       })
-      notes.push(`Discover ${d.design}: band ${d.band}, title colour ${d.title} at ${d.titleSize}px, search "${d.placeholder}", pills ${d.pills.join(', ')} (chosen ${d.pressed.join(', ') || 'none'}; 44px ${d.pillTargets}), hero ${d.heroName ?? 'none'} (${d.heroImage ?? '-'}, ${d.heroRadius}px corners), tabs ${d.tabs}, sections ${d.sections.join(', ') || 'none (the reads had nothing)'}; <video> ${d.videos}`)
-      // The founder's Discover concept (Dec 24): one chosen interest pill (For you only for a member with no interests,
-      // and then first); the hero names the chosen interest (For you's hero only when it has a picture); no Picked for you.
-      const forYouOk = !d.pills.includes('For you') || d.pills[0] === 'For you'
-      const heroOk = d.pressed.length === 1 && (d.heroName === d.pressed[0] ? d.heroRadius >= 27.5 : d.pressed[0] === 'For you' && d.heroName === null)
-      if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.titleSize < 33 || !forYouOk || !heroOk || d.picked || !d.tabs || !d.pillTargets)
-        problems.push('Discover is not the founder’s concept (the large title and search on the ground, one chosen interest pill naming the hero card, no Picked for you, the tabs kept)')
+      notes.push(`Discover ${d.design}: band ${d.band}, title colour ${d.title} at ${d.titleSize}px, search "${d.placeholder}", pills ${d.pills.join(', ')} (chosen ${d.pressed.join(', ') || 'none'}; 44px ${d.pillTargets}), hero ${d.heroName ?? 'none'} (${d.heroImage ?? '-'}, ${d.heroRadius}px corners), tabs ${d.tabs}, Browse interests and More to explore ${d.browse}, sections ${d.sections.join(', ') || 'none (the reads had nothing)'}; <video> ${d.videos}`)
+      // v8.1 (founder, Dec 25, the approved prototype): For you always first and chosen on arrival (Back keeps another
+      // pill chosen); one pill chosen. For you's hero is Picked for you (one of the member's interests, or the For you
+      // feed's post when it has a picture: possibly none); an interest pill's hero names that interest. No Posts / Topics /
+      // Creators control: Browse interests (See all opens every interest) and More to explore take its place.
+      const forYouOk = d.pills[0] === 'For you'
+      const heroOk = d.pressed.length === 1 && (d.pressed[0] === 'For you' ? d.heroName === null || d.heroRadius >= 27.5 : d.heroName === d.pressed[0] && d.heroRadius >= 27.5)
+      if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.titleSize < 33 || !forYouOk || !heroOk || d.picked || d.tabs || !d.browse || !d.pillTargets)
+        problems.push('Discover is not the v8.1 design (the large title and search on the ground, For you first, one chosen pill, the hero naming an interest, no Picked for you strip, Browse interests and More to explore in place of the tabs)')
       if (d.videos) problems.push('Discover loads a video')
       await step(page, vp, 'V3', 'discover-top')
       // PR B follow-up (founder, Dec 24: grey tiles and broken pictures): no creator tile, hero or post tile is empty or broken.
@@ -932,7 +937,7 @@ async function established(browser, vp) {
       await sleep(600)
       await step(page, vp, 'V3', 'discover-trending')
       await ground('Discover')
-      // v8 search: the filter pills (All, Creators, Posts, Topics), one chosen; Back returns to Discover.
+      // v8 search: the filter pills (All, Creators, Posts, Interests: the prototype's names), one chosen; Back returns to Discover.
       await page.getByTestId('discover-search-field').fill('foot')
       await page.waitForURL(/\/app\/discover\?q=foot$/, { timeout: TIMEOUT }).catch(() => {})
       const filter = page.getByRole('group', { name: 'Show results' })
@@ -941,8 +946,8 @@ async function established(browser, vp) {
       const chromeHidden = vp === 'mobile' ? await page.evaluate(() => { const h = document.querySelector('header[data-testid="member-header"]'); return !h || getComputedStyle(h).display === 'none' }) : true
       notes.push(`v8 search: filters ${fp.map((b) => `${b.t}${b.on ? '*' : ''}`).join(', ') || 'none'}; app header hidden on a phone ${chromeHidden}`)
       await step(page, vp, 'V3', 'discover-search')
-      if (fp.map((b) => b.t).join('|') !== 'All|Creators|Posts|Topics' || fp.filter((b) => b.on).length !== 1 || !fp[0]?.on || fp.some((b) => b.h < 43.5) || !chromeHidden)
-        problems.push('Discover search is not the v8 results (All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone)')
+      if (fp.map((b) => b.t).join('|') !== 'All|Creators|Posts|Interests' || fp.filter((b) => b.on).length !== 1 || !fp[0]?.on || fp.some((b) => b.h < 43.5) || !chromeHidden)
+        problems.push('Discover search is not the v8 results (All, Creators, Posts and Interests filters, All chosen, 44px; full screen on a phone)')
       await page.getByTestId('discover-search-back').click().catch(() => {})
       await page.waitForURL(/\/app\/discover$/, { timeout: TIMEOUT }).catch(() => {})
       // v8 interest page: the chosen interest's hero (name, Follow, Share), Top and New, the colour grid; full screen on
@@ -1297,8 +1302,10 @@ async function established(browser, vp) {
         if (near(y1, y0) && near(x1, x0)) break
         await sleep(250)
       }
-      const topicsOn = signature ? (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true' : true
-      const panel = signature ? `; Topics tab chosen after Back ${topicsOn}` : ''
+      // v8.1 (design_v3): no tabs; the All interests view (?tab=topics) is shown again.
+      const tabbed = signature && (await page.getByTestId('discover-tab-topics').count()) > 0
+      const topicsOn = !signature ? true : tabbed ? (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true' : await page.getByTestId('discover-panel-topics').isVisible()
+      const panel = signature ? `; ${tabbed ? 'Topics tab chosen' : 'All interests shown'} after Back ${topicsOn}` : ''
       notes.push(`Football (Soccer) lists Kofi's posts ${posts}${v8Topic ? ' (v8 grid)' : ''}${topicState}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
       return posts && near(y1, y0) && near(x1, x0) && topicsOn
     })
@@ -1652,7 +1659,7 @@ async function established(browser, vp) {
         // SP-PRODUCT-007 (thumbnails): every video tile shows its poster or the branded placeholder, never an empty tile,
         // and no grid tile holds a <video> element (nothing is downloaded to make a thumbnail).
         const vids = await page.getByTestId('discover-grid').locator('[data-testid="mosaic-tile"][data-kind="video"]').evaluateAll((els) =>
-          els.map((e) => !!e.querySelector('[data-testid="mosaic-poster"], [data-testid="mosaic-video-neutral"]')))
+          els.map((e) => !!e.querySelector('[data-testid="mosaic-poster"], [data-testid="mosaic-video-neutral"], [data-testid="v8-tile-picture"], [data-testid="v8-video-neutral"]')))
         const gridVideos = await page.getByTestId('discover-grid').locator('video').count()
         const thumbsOk = vids.every(Boolean) && gridVideos === 0
         notes.push(`video tiles ${vids.length}, each with a poster or the branded placeholder ${vids.every(Boolean)}, <video> elements in the grid ${gridVideos}`)
@@ -1670,7 +1677,20 @@ async function established(browser, vp) {
       const noBars = bars.length > 0 && bars.every((b) => b === 0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       let moved
-      if (signatureD) {
+      if (signatureD && !(await page.getByTestId('discover-tab-posts').count())) {
+        // v8.1 (design_v3): no tabs. The keyboard reaches Browse interests' See all; Enter opens every interest in place
+        // (?tab=topics), replacing the entry, under a Back bar.
+        const entries = await page.evaluate(() => window.history.length)
+        await page.getByTestId('discover-interests-see-all').focus()
+        await page.keyboard.press('Enter')
+        await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/).catch(() => {})
+        await sleep(400)
+        const shown = await page.getByTestId('discover-panel-topics').isVisible().catch(() => false)
+        const back = await page.getByTestId('discover-section-back').isVisible().catch(() => false)
+        const replaced = (await page.evaluate(() => window.history.length)) === entries
+        moved = shown && back && replaced
+        notes.push(`keyboard: See all interests opened All interests ${shown} (Back bar ${back}), the entry replaced (no new history entry) ${replaced}`)
+      } else if (signatureD) {
         // The keyboard moves between the tabs: focus Posts, press the right arrow; Topics is chosen, focused, in the address.
         const entries = await page.evaluate(() => window.history.length)
         await page.getByTestId('discover-tab-posts').focus()

@@ -250,13 +250,6 @@
   text-transform: uppercase;
   color: var(--v8-ink2);
 }
-:root[data-design-v3] .v8d-browse-title.v8d-browse-title {
-  margin: 0;
-  padding: 34px 8px 12px;
-  font: 800 22px/28px var(--v8-font-body);
-  letter-spacing: -0.025em;
-  color: var(--v8-ink);
-}
 
 /* ---------------------------------------------------------------------------
  * Buttons: Follow (white on a colour, or a row's primary and secondary) and the page buttons.
@@ -1208,24 +1201,227 @@
   inset: 0;
 }
 
-/* Browse (the real parts the prototype leaves out): Popular and Latest as v8 pills, the grid's tiles at v8 corners. */
-:root[data-design-v3] [data-testid='discover13'] [data-testid='discover-panel-posts'] [role='group'] > button {
-  min-height: 44px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--v8-btn);
-  color: var(--v8-ink);
-  font: 700 14px var(--v8-font-body);
-}
-:root[data-design-v3] [data-testid='discover13'] [data-testid='discover-panel-posts'] [role='group'] > button[aria-pressed='true'] {
-  background: var(--v8-ink);
-  color: var(--v8-bg);
-}
-:root[data-design-v3][data-theme='dark'] [data-testid='discover13'] [data-testid='discover-panel-posts'] [role='group'] > button[aria-pressed='true'] {
-  background: #ffffff;
-  color: #101a36;
-}
-:root[data-design-v3] [data-testid='discover13'] [data-testid='discover-grid'] [data-testid='mosaic-tile'],
+/* The See all grids (Popular) at v8 corners. */
 :root[data-design-v3] [data-testid^='see-all-'] [data-testid='mosaic-tile'] {
   border-radius: 22px;
+}
+
+/* ===========================================================================
+ * v8.1 (founder review of Production, Dec 25): For you first, titles that never break inside a word, Follow inside the
+ * hero, Browse as Discover's own sections, the words tile in the v8 look, the interest page's Reactions tab.
+ */
+
+/* For you: the sparkle before the label. */
+:root[data-design-v3] .v8d-pill[data-testid='discover-pill-for-you'] svg {
+  flex: none;
+}
+
+/*
+ * Titles sized to their longest word (FitTitle sets --v8d-fit, the letters in that word): the type never breaks inside a
+ * word (no "SPIRITUALI / TY"), wraps only between words, and is never hyphenated. Archivo 900 capitals at 115-120% width
+ * average under 0.8em a letter; useFitWords corrects any title the estimate misses.
+ */
+:root[data-design-v3] .v8d-hero-text,
+:root[data-design-v3] .v8d-thero-body,
+:root[data-design-v3] .v8d-like-lab > .min-w-0,
+:root[data-design-v3] .v8d-it {
+  container-type: inline-size;
+}
+:root[data-design-v3] .v8d-like-lab > .min-w-0 {
+  flex: 1;
+}
+:root[data-design-v3] .v8d-hero-name.v8d-hero-name,
+:root[data-design-v3] main h1.v8d-thero-name.v8d-thero-name,
+:root[data-design-v3] .v8d-like-fit,
+:root[data-design-v3] .v8d-it-name {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: normal;
+  word-break: normal;
+  -webkit-hyphens: manual;
+  hyphens: manual;
+  text-wrap: balance;
+}
+:root[data-design-v3] .v8d-hero-name.v8d-hero-name {
+  font-size: min(46px, calc(100cqw / (var(--v8d-fit, 8) * 0.8)));
+}
+:root[data-design-v3] main h1.v8d-thero-name.v8d-thero-name {
+  font-size: min(56px, calc(100cqw / (var(--v8d-fit, 8) * 0.82)));
+}
+:root[data-design-v3] .v8d-like-fit {
+  font-size: min(32px, calc(100cqw / (var(--v8d-fit, 8) * 0.8)));
+}
+
+/*
+ * Follow sits in the hero's foot, inside the card with the same padding as the faces (it was absolutely placed and
+ * overflowed the card's bottom edge). A long interest name shortens with an ellipsis; the button's name stays whole.
+ */
+:root[data-design-v3] .v8d-hero-follow {
+  display: flex;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+:root[data-design-v3] .v8d-hero-follow > .v8d-follow {
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+:root[data-design-v3] .v8d-follow-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-design-v3] .v8d-hero-foot > .v8d-stack {
+  flex: none;
+}
+
+/* The hero with no picture still has room for its title under the kicker, and its foot inside the card. */
+:root[data-design-v3] .v8d-hero[data-image='none'] {
+  min-height: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * Browse interests: colour tiles, a tag, the interest's name in Archivo capitals (fitted) and its description.
+ */
+:root[data-design-v3] .v8d-it {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 168px;
+  height: 184px;
+  padding: 16px 16px 16px;
+  overflow: hidden;
+  border-radius: 26px;
+  background:
+    radial-gradient(130% 90% at 100% 100%, color-mix(in srgb, var(--v8-fs) 85%, transparent), transparent 62%),
+    var(--v8-f);
+  color: var(--v8-t);
+  text-decoration: none;
+  box-shadow: var(--v8-pcsh);
+}
+:root[data-design-v3] .v8d-it:focus-visible {
+  outline: 3px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8d-it-tag {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 22px;
+  height: 22px;
+}
+:root[data-design-v3] .v8d-it-name {
+  font-family: var(--v8-font-display);
+  font-weight: 900;
+  font-size: min(26px, calc(100cqw / (var(--v8d-fit, 8) * 0.8)));
+  line-height: 0.95;
+  font-stretch: 115%;
+  font-variation-settings: 'wdth' 115;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+:root[data-design-v3] .v8d-it-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 6px;
+  font: 600 12.5px/17px var(--v8-font-body);
+}
+
+/* ---------------------------------------------------------------------------
+ * A words post as a tile (no picture): the words in Archivo capitals on the colour, a soft deeper corner (the field's
+ * strip colour, which only raises the text's contrast) and a large open quote, as on Home's words cards.
+ */
+:root[data-design-v3] .v8d-tile[data-kind='text'] {
+  background:
+    radial-gradient(120% 80% at 100% 100%, color-mix(in srgb, var(--v8-fs) 90%, transparent), transparent 65%),
+    var(--v8-f);
+}
+:root[data-design-v3] .v8d-tile[data-kind='text']::after {
+  content: '\201C';
+  position: absolute;
+  right: 10px;
+  bottom: -18px;
+  z-index: 0;
+  font-family: var(--v8-font-display);
+  font-weight: 900;
+  font-size: 150px;
+  line-height: 1;
+  color: var(--v8-t);
+  opacity: 0.16;
+  pointer-events: none;
+}
+:root[data-design-v3] .v8d-tile[data-kind='text'] .v8d-tile-foot {
+  position: relative;
+  z-index: 1;
+}
+:root[data-design-v3] .v8d-tile-words.v8d-tile-words {
+  font-family: var(--v8-font-display);
+  font-weight: 900;
+  font-size: 21px;
+  line-height: 1.02;
+  font-stretch: var(--v8-caption-stretch, 112%);
+  font-variation-settings: 'wdth' 112;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+  -webkit-line-clamp: 5;
+}
+:root[data-design-v3] .v8d-tile:not([data-tall])[data-kind='text'] .v8d-tile-words {
+  -webkit-line-clamp: 4;
+}
+
+/* ---------------------------------------------------------------------------
+ * More to explore: Popular and Latest as v8 pills with Filters, then the grid (the posts Browse used to hold).
+ */
+:root[data-design-v3] .v8d-more-controls {
+  padding: 12px 0 2px;
+}
+:root[data-design-v3] .v8d-feed-chips {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+}
+:root[data-design-v3] .v8d-filters {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8d-filters:hover {
+  background: var(--v8-btn-hover);
+}
+:root[data-design-v3] .v8d-filters:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] [data-testid='discover-more-posts'] [data-testid='discover-grid'] [data-testid='mosaic-tile'] {
+  border-radius: 22px;
+}
+
+/* All interests and Creators, opened from See all: their own screen under the Back bar. */
+:root[data-design-v3] .v8d-section-view {
+  padding-top: 4px;
+}
+
+/* All interests: the colour tiles in two columns. */
+:root[data-design-v3] .v8d-it-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 8px 0 12px;
+}
+:root[data-design-v3] .v8d-it-grid > .v8d-it {
+  width: auto;
+  height: 168px;
 }

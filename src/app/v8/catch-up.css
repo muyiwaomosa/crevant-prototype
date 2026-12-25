@@ -1,0 +1,326 @@
+/*
+ * v8.1 (design_v3): a Clique member's new posts (src/app/v8/catchUpV8.tsx). Every selector starts with
+ * :root[data-design-v3], so with the switch off nothing here matches. The foundation's tokens (designV8.css): --v8-* for
+ * the skin, --v8-f / --v8-t / --v8-fs / --v8-pill for the colour block (v8FieldStyle). The main column has 12px sides.
+ */
+
+/* A pushed screen on phones: the tab screens' header and the tab bar step aside, its own Back bar takes their place. */
+@media (max-width: 699.98px) {
+  :root[data-design-v3] [data-testid='member-shell']:has(.v8c[data-v8-push]) > header[data-testid='member-header'],
+  :root[data-design-v3] [data-testid='member-shell']:has(.v8c[data-v8-push]) nav[data-testid='member-bar'] {
+    display: none;
+  }
+}
+
+:root[data-design-v3] .v8c {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 32px;
+  color: var(--v8-ink);
+}
+
+/* The Back bar: Back, the screen's name, a glass button to their profile. */
+:root[data-design-v3] .v8c-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 58px;
+  margin: -4px -4px 0;
+}
+:root[data-design-v3] .v8c-back.v8c-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8c-back.v8c-back:hover {
+  background: var(--v8-btn-hover);
+}
+:root[data-design-v3] .v8c-back:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8c-bar-title {
+  flex: 1;
+  text-align: center;
+  font: 800 17px var(--v8-font-body);
+  letter-spacing: -0.01em;
+}
+
+/* The member on a colour block. */
+:root[data-design-v3] .v8c-head {
+  position: relative;
+  overflow: hidden;
+  margin-top: 6px;
+  padding: 18px 18px 18px;
+  border-radius: var(--v8-r-xl, 30px);
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--v8-fs) 90%, transparent), transparent 60%),
+    var(--v8-f);
+  color: var(--v8-t);
+  box-shadow: var(--v8-pcsh);
+}
+:root[data-design-v3] .v8c-head.v8-skel {
+  min-height: 260px;
+  background: var(--v8-surf);
+  box-shadow: none;
+}
+:root[data-design-v3] .v8c-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+:root[data-design-v3] .v8c-ring {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.55);
+}
+:root[data-design-v3] .v8c-ring > * {
+  box-shadow: 0 0 0 3px var(--v8-f);
+  border-radius: 50%;
+}
+:root[data-design-v3] .v8c-who {
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+}
+:root[data-design-v3] .v8c-rel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--v8-pill);
+  color: var(--v8-t);
+  font: 700 12px/1 var(--v8-font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8c-rel-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--v8-t);
+}
+:root[data-design-v3] main h1.v8c-name-h {
+  margin: 8px 0 0;
+  color: inherit;
+}
+:root[data-design-v3] .v8c-name {
+  display: block;
+  max-width: 100%;
+  font-family: var(--v8-font-display);
+  font-weight: 900;
+  font-size: min(34px, calc(100cqw / (var(--v8d-fit, 8) * 0.8)));
+  line-height: 0.95;
+  font-stretch: var(--v8-title-stretch, 115%);
+  font-variation-settings: 'wdth' 115;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  overflow-wrap: normal;
+  word-break: normal;
+  -webkit-hyphens: manual;
+  hyphens: manual;
+  text-wrap: balance;
+}
+:root[data-design-v3] .v8c-hdl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 6px 0 0;
+  font: 600 13.5px/18px var(--v8-font-body);
+}
+:root[data-design-v3] .v8c-hdl > i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+:root[data-design-v3] .v8c-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: 16px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #101a36;
+  font: 800 14px/1 var(--v8-font-body);
+}
+:root[data-design-v3] .v8c-count[data-none] {
+  background: var(--v8-pill);
+  color: var(--v8-t);
+}
+
+/* Follow and Clique (the profile's own buttons) and See profile, on the colour. */
+:root[data-design-v3] .v8c-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+:root[data-design-v3] .v8c-acts [data-testid='signature-relationship-row'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-design-v3] .v8c-acts .sig-btn {
+  display: inline-flex;
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  font: 800 15px/1 var(--v8-font-body);
+  white-space: nowrap;
+}
+:root[data-design-v3] .v8c-acts .sig-btn-primary {
+  background: #ffffff;
+  color: #101a36;
+}
+:root[data-design-v3] .v8c-acts .sig-btn-outline {
+  background: var(--v8-pill);
+  color: var(--v8-t);
+}
+:root[data-design-v3] .v8c-acts .sig-btn:focus-visible,
+:root[data-design-v3] .v8c-acts .v8-pill:focus-visible {
+  outline: 2px solid var(--v8-t);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8c-acts .v8-pill {
+  align-self: stretch;
+  justify-content: center;
+}
+:root[data-design-v3] .v8c-acts [data-testid='relationship-notice'],
+:root[data-design-v3] .v8c-acts [data-testid='follow-confirmation'] {
+  color: inherit;
+}
+
+/* Sections: the new posts, then the earlier ones, as v8 cards. */
+:root[data-design-v3] .v8c-sec {
+  margin-top: 26px;
+}
+:root[data-design-v3] .v8c-sh {
+  padding: 0 8px 12px;
+}
+:root[data-design-v3] .v8c-sh-title {
+  margin: 0;
+  font: 800 22px/28px var(--v8-font-body);
+  letter-spacing: -0.025em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8c-sub {
+  margin: 2px 0 0;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8c-none {
+  padding: 0 8px;
+}
+:root[data-design-v3] .v8c-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .v8c-skel {
+  display: block;
+  height: 320px;
+  margin-top: 22px;
+  border-radius: 28px;
+  background: var(--v8-surf);
+}
+:root[data-design-v3] .v8c-earlier {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 12px;
+}
+:root[data-design-v3] .v8c-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  font: 800 15px var(--v8-font-body);
+  background: var(--v8-sec);
+  color: var(--v8-sect);
+}
+:root[data-design-v3] .v8c-btn:disabled {
+  opacity: 0.6;
+}
+:root[data-design-v3] .v8c-btn:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8c-caught {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 8px 0;
+  font: 700 14.5px/20px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8c-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding: 28px 22px;
+  border-radius: 28px;
+  background: var(--v8-surf);
+  text-align: center;
+}
+:root[data-design-v3] .v8c-empty > b {
+  font: 800 19px/24px var(--v8-font-body);
+}
+:root[data-design-v3] .v8c-empty > span:not(.v8c-empty-icon) {
+  font: 500 14.5px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8c-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+}
+:root[data-design-v3] .v8c-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* Reduced motion: the loading blocks hold still. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design-v3] .v8c .v8-skel {
+    animation: none;
+  }
+}
