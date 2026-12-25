@@ -1,0 +1,1180 @@
+/*
+ * v8 redesign, foundation (design_v3; the founder-approved "v8" prototype, Dec 25, 2026).
+ *
+ * Only while the design_v3 switch is on: every selector here starts with :root[data-design-v3] (useDesignV2 in
+ * designV2.ts sets data-design-v3="on"), so with the switch off nothing matches and the app is exactly as before. This
+ * file is imported after designV3.css and replaces its look: it re-points the design_v3 (--sp3-*) and design_v2
+ * (--color-*) tokens to the v8 palette, so every screen follows, and restyles the shared shell (header, floating tab
+ * bar, page ground). Screens are restyled in later PRs with the primitives below (v8Primitives.tsx).
+ *
+ * Two skins, following the app's own theme setting (theme.ts: Settings, Appearance, System, Light or Dark; dark sets
+ * data-theme="dark" on the root):
+ *   LIGHT (default), "light but loud": white ground, navy ink #101A36, secondary #4A5270, cobalt #2447A6, coral
+ *     #FF6B4A (navy text only), saffron #FFC233, seafoam #A8D9CF, violet #6D5BD0. Post blocks rotate a fixed palette.
+ *   DARK, "full colour": ground #123566, surface #1C4680, secondary #C3D2EC, links #FFD166. Each post, Clique tile and
+ *     card takes a saturated field sampled from its own picture (v8Colour.ts).
+ *
+ * Type: Inter for text; Archivo (variable, wdth axis; @fontsource-variable/archivo, already bundled by boot.tsx and only
+ * downloaded once a glyph uses it) for the wordmark and the 900-weight uppercase captions. Contrast pairs:
+ * designV8.test.tsx (the prototype's contrast8.py list).
+ */
+
+/* ---------------------------------------------------------------------------
+ * 1. Tokens, both skins: the palette, radii, spacing, type, motion.
+ */
+:root[data-design-v3] {
+  --v8-cobalt: #2447a6;
+  --v8-coral: #ff6b4a;
+  --v8-saffron: #ffc233;
+  --v8-seafoam: #a8d9cf;
+  --v8-violet: #6d5bd0;
+  --v8-navy: #101a36;
+  --v8-apricot: #f6b888;
+  --v8-white: #ffffff;
+
+  /* The light skin's post blocks, in the feed's rotation (v8Colour.ts V8_LIGHT_BLOCKS): field, text, strip, pill. */
+  --v8-block-1: #2447a6;
+  --v8-block-1-text: #ffffff;
+  --v8-block-1-strip: #1e3a88;
+  --v8-block-1-pill: #1d3985;
+  --v8-block-2: #ff6b4a;
+  --v8-block-2-text: #101a36;
+  --v8-block-2-strip: #ffa997;
+  --v8-block-2-pill: #ffae9b;
+  --v8-block-3: #ffc233;
+  --v8-block-3-text: #101a36;
+  --v8-block-3-strip: #ffdc8c;
+  --v8-block-3-pill: #ffdd8f;
+  --v8-block-4: #a8d9cf;
+  --v8-block-4-text: #101a36;
+  --v8-block-4-strip: #cde9e3;
+  --v8-block-4-pill: #d4ece7;
+  --v8-block-5: #6d5bd0;
+  --v8-block-5-text: #ffffff;
+  --v8-block-5-strip: #594bab;
+  --v8-block-5-pill: #5749a6;
+  /* The dark skin's fixed fields (before or instead of a sample; V8_DARK_BLOCKS), all with white text. */
+  --v8-dark-field-1: #2160c0;
+  --v8-dark-field-2: #d34022;
+  --v8-dark-field-3: #15845a;
+  --v8-dark-field-4: #6d4acb;
+  --v8-dark-field-5: #b0481c;
+  --v8-dark-field-6: #2373d9;
+
+  /* Radii. */
+  --v8-r-xs: 10px;
+  --v8-r-s: 14px;
+  --v8-r-m: 20px;
+  --v8-r-l: 28px;
+  --v8-r-xl: 34px;
+  --v8-r-pill: 999px;
+  /* Spacing (4px steps). */
+  --v8-s1: 4px;
+  --v8-s2: 8px;
+  --v8-s3: 12px;
+  --v8-s4: 16px;
+  --v8-s5: 20px;
+  --v8-s6: 24px;
+  --v8-s8: 32px;
+  /* Type. */
+  --v8-font-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --v8-font-display: 'Archivo Variable', 'Archivo', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --v8-caption-stretch: 112%;
+  --v8-title-stretch: 115%;
+  /* Motion: a spring for things that arrive, an ease for the rest. All durations are 0 with reduced motion (below). */
+  --v8-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 20.6%, 1.043 24.6%, 1.035 29.2%, 1.004 40.7%, 0.997 51%, 1);
+  --v8-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --v8-dur-xs: 0.2s;
+  --v8-dur-s: 0.28s;
+  --v8-dur-m: 0.35s;
+  --v8-dur-l: 0.55s;
+  --v8-dur-xl: 0.62s;
+  /* Glass. */
+  --v8-glass-blur: blur(18px) saturate(1.5);
+  --v8-glass-blur-bar: blur(22px) saturate(1.6);
+  /* Text on pictures (both skins): a dark glass chip, white text. */
+  --v8-on-media: rgb(10 14 30 / 0.58);
+  --v8-on-media-strong: rgb(10 14 30 / 0.7);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Tokens, light skin ("light but loud").
+ */
+:root[data-design-v3] {
+  --v8-bg: #ffffff;
+  --v8-ink: #101a36;
+  --v8-ink2: #4a5270;
+  --v8-ink3: #5c6480;
+  --v8-btn: #f3f4f8;
+  --v8-btn-hover: #e9ebf2;
+  --v8-btn-on: #e3e7f4;
+  --v8-surf: #f3f4f8;
+  --v8-surf2: #ffffff;
+  --v8-sunken: #eceef3;
+  --v8-line: #e3e5ec;
+  --v8-link: #2447a6;
+  --v8-kick: #b1361c;
+  --v8-dot: #ff6b4a;
+  --v8-dot-text: #101a36;
+  --v8-dotring: #ffffff;
+  --v8-cnt: #101a36;
+  --v8-cntt: #ffffff;
+  --v8-focus: #2447a6;
+  --v8-topbg: rgb(255 255 255 / 0.86);
+  --v8-tbbg: rgb(255 255 255 / 0.84);
+  --v8-tbsh: 0 16px 36px -14px rgb(16 26 54 / 0.35), inset 0 0 0 1px rgb(16 26 54 / 0.07);
+  --v8-tbi: #4a5270;
+  --v8-tba: #2447a6;
+  --v8-tcring: #ffffff;
+  --v8-create-shadow: 0 10px 22px -8px rgb(36 71 166 / 0.75), 0 0 0 2px var(--v8-tcring);
+  --v8-cqsh: 0 10px 22px -14px rgb(16 26 54 / 0.45);
+  --v8-pcsh: 0 22px 40px -26px rgb(16 26 54 / 0.55);
+  --v8-sheet: #ffffff;
+  --v8-scrim: rgb(16 26 54 / 0.42);
+  --v8-primary: #2447a6;
+  --v8-primaryt: #ffffff;
+  --v8-sec: #f3f4f8;
+  --v8-sect: #101a36;
+  --v8-seg: #f3f4f8;
+  --v8-segon: #ffffff;
+  --v8-segont: #101a36;
+  --v8-input: #f3f4f8;
+  --v8-chipbg: rgb(255 255 255 / 0.92);
+  --v8-card: #ffffff;
+  --v8-cardline: inset 0 0 0 1px #e3e5ec;
+
+  /* The design_v3 and design_v2 tokens, re-pointed to v8 (light). */
+  --sp3-ground: var(--v8-bg);
+  --sp3-card: var(--v8-surf);
+  --sp3-surface: var(--v8-surf);
+  --sp3-sunken: var(--v8-sunken);
+  --sp3-ink: var(--v8-ink);
+  --sp3-ink2: var(--v8-ink2);
+  --sp3-ink3: var(--v8-ink3);
+  --sp3-line: var(--v8-line);
+  --sp3-link: var(--v8-link);
+  --sp3-ring: var(--v8-focus);
+  --sp3-glass: var(--v8-tbbg);
+  --sp3-glass-edge: rgb(16 26 54 / 0.07);
+  --sp3-create-shadow: var(--v8-create-shadow);
+  --color-card: var(--v8-surf);
+  --color-ink-50: var(--v8-surf);
+  --color-ink-100: var(--v8-sunken);
+  --color-ink-200: var(--v8-line);
+  --color-ink-400: #5c6480;
+  --color-ink-500: #4a5270;
+  --color-hairline: var(--v8-line);
+  --color-card-edge: var(--v8-line);
+  --color-muted: #4a5270;
+  --color-sp-muted: #4a5270;
+  --color-sp-identity-muted: #4a5270;
+  --color-sp-topic-chip: var(--v8-sunken);
+  --color-surface-inset: var(--v8-sunken);
+  --color-text-secondary: #4a5270;
+  --color-border: var(--v8-line);
+  --color-header-edge: var(--v8-line);
+  --color-header-muted: #4a5270;
+  --color-header-track: var(--v8-line);
+  --color-header-focus: var(--v8-focus);
+  --shadow-nav: 0 16px 36px -14px rgb(16 26 54 / 0.35);
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. Tokens, dark skin ("full colour"), with data-theme="dark" (theme.ts).
+ */
+:root[data-design-v3][data-theme='dark'] {
+  --v8-bg: #123566;
+  --v8-ink: #ffffff;
+  --v8-ink2: #c3d2ec;
+  --v8-ink3: #b4c4e2;
+  --v8-btn: rgb(255 255 255 / 0.12);
+  --v8-btn-hover: rgb(255 255 255 / 0.18);
+  --v8-btn-on: rgb(255 255 255 / 0.24);
+  --v8-surf: #1c4680;
+  --v8-surf2: #1a4178;
+  --v8-sunken: #1a4178;
+  --v8-elevated: #1f4a86;
+  --v8-line: rgb(255 255 255 / 0.14);
+  --v8-line-solid: #33517b;
+  --v8-link: #ffd166;
+  --v8-kick: #ffd166;
+  --v8-dot: #ffc233;
+  --v8-dot-text: #101a36;
+  --v8-dotring: #123566;
+  --v8-cnt: #101a36;
+  --v8-cntt: #ffffff;
+  --v8-focus: #ffd166;
+  --v8-topbg: rgb(18 53 102 / 0.84);
+  --v8-tbbg: rgb(8 16 36 / 0.82);
+  --v8-tbsh: 0 18px 40px -12px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --v8-tbi: #b3bdd6;
+  --v8-tba: #ffffff;
+  --v8-tcring: #0b1530;
+  --v8-cqsh: 0 10px 24px -14px rgb(0 0 0 / 0.6);
+  --v8-pcsh: 0 24px 50px -26px rgb(0 0 0 / 0.6);
+  --v8-sheet: #163e75;
+  --v8-scrim: rgb(4 10 26 / 0.6);
+  --v8-primary: #ffffff;
+  --v8-primaryt: #101a36;
+  --v8-sec: rgb(255 255 255 / 0.12);
+  --v8-sect: #ffffff;
+  --v8-seg: rgb(0 0 0 / 0.22);
+  --v8-segon: #ffffff;
+  --v8-segont: #101a36;
+  --v8-input: rgb(255 255 255 / 0.1);
+  --v8-chipbg: rgb(255 255 255 / 0.94);
+  --v8-card: #1c4680;
+  --v8-cardline: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+
+  /* The design_v3 and design_v2 tokens, re-pointed to v8 (dark). */
+  --sp3-ground: var(--v8-bg);
+  --sp3-card: var(--v8-surf);
+  --sp3-surface: var(--v8-surf);
+  --sp3-sunken: var(--v8-sunken);
+  --sp3-ink: var(--v8-ink);
+  --sp3-ink2: var(--v8-ink2);
+  --sp3-ink3: var(--v8-ink3);
+  --sp3-line: var(--v8-line-solid);
+  --sp3-link: var(--v8-link);
+  --sp3-ring: var(--v8-focus);
+  --sp3-glass: var(--v8-tbbg);
+  --sp3-glass-edge: rgb(255 255 255 / 0.08);
+  --sp3-create-shadow: var(--v8-create-shadow);
+  /* White buttons with navy type (the prototype's primary in dark). */
+  --sp3-share: #ffffff;
+  --sp3-share-hover: #e6ecf7;
+  --sp3-on-share: #101a36;
+  --color-card: var(--v8-surf);
+  --color-ink-50: var(--v8-surf);
+  --color-ink-100: var(--v8-sunken);
+  --color-ink-200: var(--v8-line-solid);
+  --color-ink-400: #b4c4e2;
+  --color-ink-500: #c3d2ec;
+  --color-ink-600: #d3def1;
+  --color-ink-700: #e4ebf7;
+  --color-ink-800: #f1f5fb;
+  --color-ink-900: #ffffff;
+  --color-hairline: var(--v8-line-solid);
+  --color-card-edge: var(--v8-line-solid);
+  --color-muted: #c3d2ec;
+  --color-sp-ink: #ffffff;
+  --color-sp-muted: #c3d2ec;
+  --color-sp-identity-ink: #ffffff;
+  --color-sp-identity-muted: #c3d2ec;
+  --color-sp-topic-chip: var(--v8-sunken);
+  --color-surface-card: var(--v8-surf);
+  --color-surface-elevated: var(--v8-elevated);
+  --color-surface-inset: var(--v8-sunken);
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #c3d2ec;
+  --color-border: var(--v8-line-solid);
+  --color-toast-text: #ffffff;
+  --color-surface-toast: var(--v8-surf);
+  --color-surface-inverse: var(--v8-surf);
+  --color-inverse-edge: var(--v8-link);
+  --color-surface-media: #0b1f40;
+  --color-accent-edge: var(--v8-focus);
+  --color-nav-active-fg: #ffffff;
+  --color-nav-active-bg: var(--v8-surf);
+  --color-sp-link: var(--v8-link);
+  --color-header-edge: var(--v8-line-solid);
+  --color-on-header: #ffffff;
+  --color-header-hover: rgb(255 255 255 / 0.08);
+  --color-header-muted: #c3d2ec;
+  --color-header-focus: var(--v8-focus);
+  --color-header-track: var(--v8-line-solid);
+  --color-header-progress: var(--v8-link);
+  --shadow-nav: 0 18px 40px -12px rgb(0 0 0 / 0.55);
+}
+
+/* Reduced motion: no motion at all in the v8 look. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design-v3] {
+    --v8-dur-xs: 0s;
+    --v8-dur-s: 0s;
+    --v8-dur-m: 0s;
+    --v8-dur-l: 0s;
+    --v8-dur-xl: 0s;
+  }
+  :root[data-design-v3] .sp3-header,
+  :root[data-design-v3] .sp3-tabbar,
+  :root[data-design-v3] .sp3-tabbar *,
+  :root[data-design-v3] [data-testid='header-actions'] > a::before,
+  :root[data-design-v3] [class*='v8-'],
+  :root[data-design-v3] [class*='v8-']::before,
+  :root[data-design-v3] [class*='v8-']::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  :root[data-design-v3] [class*='v8-']:active,
+  :root[data-design-v3] .sp3-tabbar a:active,
+  :root[data-design-v3] .sp3-tabbar a:active .sp3-split {
+    transform: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. The page ground.
+ */
+:root[data-design-v3] body,
+:root[data-design-v3] [data-testid='member-shell'] {
+  background: var(--v8-bg);
+  color: var(--v8-ink);
+}
+/* Room under the content for the taller floating bar (phones only; the rail takes over from 700px). */
+@media (max-width: 699.98px) {
+  :root[data-design-v3] [data-testid='member-shell'] main#main {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 124px);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. The header: the badge and the "splitpost" wordmark, the Connection Points chip, then Insights, Settings and the
+ *    bell as round glass buttons. A glass surface (the ground at 86% with a blur) that lifts with a hairline once Home's
+ *    large title has scrolled away. Each control keeps a 44px target; the visible circle or chip is 36px inside it.
+ */
+:root[data-design-v3] .sp3-header {
+  background: var(--v8-topbg);
+  -webkit-backdrop-filter: var(--v8-glass-blur);
+  backdrop-filter: var(--v8-glass-blur);
+  border-bottom: 0;
+  box-shadow: 0 1px 0 transparent;
+  transition: box-shadow var(--v8-dur-m) var(--v8-ease);
+}
+:root[data-design-v3] .sp3-header.is-compact {
+  box-shadow: 0 1px 0 var(--v8-line);
+}
+:root[data-design-v3] .sp3-header > div {
+  min-height: 56px;
+  padding: 0 8px 0 16px;
+}
+:root[data-design-v3][data-design='v2'] .sp3-header [data-testid='member-brand'] {
+  gap: 7px;
+}
+:root[data-design-v3][data-design='v2'] .sp3-header [data-testid='member-brand'] .sp3-wordmark {
+  font: 800 20px/1 var(--v8-font-display);
+  font-stretch: 100%;
+  letter-spacing: -0.02em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .sp3-header .sp3-compact-title {
+  font: 800 17px/22px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .sp3-header [data-testid='header-end'] {
+  gap: 0;
+}
+
+/* The Connection Points chip: the split glyph, the number and "CP" on a 36px pill. */
+:root[data-design-v3] .sp3-header .sp3-cp {
+  position: relative;
+  isolation: isolate;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 11px;
+  margin-right: 2px;
+  border-radius: 18px;
+  background: none;
+  font: 700 14px/1 var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .sp3-header .sp3-cp::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: 18px;
+  background: var(--v8-btn);
+  transition: background-color var(--v8-dur-xs) var(--v8-ease);
+}
+:root[data-design-v3] .sp3-header .sp3-cp:hover {
+  background: none;
+}
+:root[data-design-v3] .sp3-header .sp3-cp:hover::before {
+  background: var(--v8-btn-hover);
+}
+:root[data-design-v3] .sp3-header .sp3-cp small {
+  font: 600 11px/1 var(--v8-font-body);
+  color: var(--v8-ink2);
+  margin-left: -1px;
+}
+:root[data-design-v3] .sp3-header .sp3-cp .sp3-glyph {
+  width: 9px;
+  height: 9px;
+}
+
+/* Insights, Settings and the bell: 36px glass circles inside 44px targets. */
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] {
+  gap: 0;
+}
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] > a {
+  position: relative;
+  isolation: isolate;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: none;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] > a::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--v8-btn);
+  transition: background-color var(--v8-dur-xs) var(--v8-ease);
+}
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] > a:hover::before {
+  background: var(--v8-btn-hover);
+}
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] > a[aria-current='page']::before {
+  background: var(--v8-btn-on);
+}
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] > a svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.9;
+}
+:root[data-design-v3] .sp3-header [data-testid='header-actions'] > a:focus-visible,
+:root[data-design-v3] .sp3-header .sp3-cp:focus-visible,
+:root[data-design-v3] .sp3-header [data-testid='member-brand']:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 0;
+}
+/* The bell's count: coral with navy figures (light), saffron with navy figures (dark), ringed in the ground. */
+:root[data-design-v3] .sp3-header [data-testid='activity-badge'] {
+  top: -7px;
+  right: -9px;
+  background: var(--v8-dot);
+  color: var(--v8-dot-text);
+  border-color: var(--v8-dotring);
+}
+/* Below 375px the badge stands alone (designV3.css); below 360px the chip shows the number only. */
+@media (max-width: 399.98px) {
+  :root[data-design-v3] .sp3-header .sp3-cp {
+    padding: 0 9px;
+  }
+  :root[data-design-v3] .sp3-header > div {
+    padding-left: 14px;
+    padding-right: 6px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. The floating glass tab bar: Home, Discover, + Create (the cobalt and seafoam split, only here), My Split, Profile.
+ */
+:root[data-design-v3] .sp3-tabbar {
+  left: 14px;
+  right: 14px;
+  bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
+  height: 70px;
+  border-radius: 35px;
+  padding: 0 6px;
+  justify-content: space-around;
+  background: var(--v8-tbbg);
+  -webkit-backdrop-filter: var(--v8-glass-blur-bar);
+  backdrop-filter: var(--v8-glass-blur-bar);
+  box-shadow: var(--v8-tbsh);
+  transition:
+    transform var(--v8-dur-l) var(--v8-spring),
+    opacity var(--v8-dur-m) var(--v8-ease);
+}
+:root[data-design-v3] .sp3-tabbar .sp3-tab {
+  min-height: 56px;
+  gap: 3px;
+  border-radius: 22px;
+  font: 500 11px/14px var(--v8-font-body);
+  color: var(--v8-tbi);
+  transition:
+    color var(--v8-dur-s) var(--v8-ease),
+    transform var(--v8-dur-s) var(--v8-spring);
+}
+:root[data-design-v3] .sp3-tabbar .sp3-tab svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.8;
+}
+:root[data-design-v3] .sp3-tabbar .sp3-tab.is-lit {
+  color: var(--v8-tba);
+  font-weight: 700;
+}
+:root[data-design-v3] .sp3-tabbar .sp3-tab.is-lit svg {
+  stroke-width: 2;
+}
+:root[data-design-v3] .sp3-tabbar .sp3-tab:active {
+  transform: scale(0.95);
+}
+:root[data-design-v3] .sp3-tabbar .sp3-tab:focus-visible,
+:root[data-design-v3] .sp3-tabbar .sp3-create:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 1px;
+}
+:root[data-design-v3] .sp3-tabbar .sp3-create {
+  width: 60px;
+  height: 60px;
+  margin: 0 2px;
+}
+:root[data-design-v3] nav.sp3-tabbar > a:nth-child(3) svg.sp3-split {
+  width: 56px;
+  height: 56px;
+  box-shadow: var(--v8-create-shadow);
+  transition: transform var(--v8-dur-s) var(--v8-spring);
+}
+:root[data-design-v3] .sp3-tabbar .sp3-create:active .sp3-split {
+  transform: scale(0.95);
+}
+:root[data-design-v3] .sp3-tabbar .sp3-create-plus {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  background: #ffffff;
+  color: #101a36;
+}
+:root[data-design-v3] nav.sp3-tabbar > a:nth-child(3) .sp3-create-plus svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.6;
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. Shared primitives (v8Primitives.tsx), for the screen PRs. Not used by any screen yet.
+ */
+
+/* Glass button: a 36px circle (or larger) inside a 44px target. */
+:root[data-design-v3] .v8-glass-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: max(44px, var(--v8-size, 36px));
+  height: max(44px, var(--v8-size, 36px));
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--v8-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--v8-dur-s) var(--v8-spring);
+}
+:root[data-design-v3] .v8-glass-btn::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--v8-size, 36px);
+  height: var(--v8-size, 36px);
+  margin: calc(var(--v8-size, 36px) / -2) 0 0 calc(var(--v8-size, 36px) / -2);
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--v8-btn);
+  transition: background-color var(--v8-dur-xs) var(--v8-ease);
+}
+:root[data-design-v3] .v8-glass-btn:hover::before {
+  background: var(--v8-btn-hover);
+}
+:root[data-design-v3] .v8-glass-btn:active {
+  transform: scale(0.95);
+}
+:root[data-design-v3] .v8-glass-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.9;
+}
+/* On a picture: the dark glass with white icons. */
+:root[data-design-v3] .v8-glass-btn[data-on='media'] {
+  color: #ffffff;
+}
+:root[data-design-v3] .v8-glass-btn[data-on='media']::before {
+  background: var(--v8-on-media-strong);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+/* On a colour block: the block's pill with the block's text. */
+:root[data-design-v3] .v8-glass-btn[data-on='block'] {
+  color: var(--v8-t);
+}
+:root[data-design-v3] .v8-glass-btn[data-on='block']::before {
+  background: var(--v8-pill);
+}
+:root[data-design-v3] .v8-glass-btn-dot {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--v8-dot);
+  box-shadow: 0 0 0 2px var(--v8-dotring);
+}
+
+/* Chip: the author chip (avatar, name, a small line). On a picture: dark glass, white text. On a block: its pill. */
+:root[data-design-v3] .v8-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 75%;
+  padding: 0 14px 0 6px;
+  border-radius: 22px;
+  background: var(--v8-on-media);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  text-decoration: none;
+}
+:root[data-design-v3] .v8-chip[data-on='block'] {
+  background: var(--v8-pill);
+  color: var(--v8-t);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-design-v3] .v8-chip[data-on='ground'] {
+  background: var(--v8-btn);
+  color: var(--v8-ink);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-design-v3] .v8-chip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+:root[data-design-v3] .v8-chip-name {
+  font: 700 14px/16px var(--v8-font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8-chip-meta {
+  font: 500 12px/14px var(--v8-font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8-chip-avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+:root[data-design-v3] .v8-chip-avatar > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Pill: a 44px (or 38px, compact) rounded control or label. */
+:root[data-design-v3] .v8-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--v8-r-pill);
+  font: 700 14px/1 var(--v8-font-body);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--v8-dur-s) var(--v8-spring),
+    background-color var(--v8-dur-s) var(--v8-ease),
+    color var(--v8-dur-s) var(--v8-ease);
+}
+:root[data-design-v3] .v8-pill:active {
+  transform: scale(0.95);
+}
+:root[data-design-v3] .v8-pill svg {
+  width: 18px;
+  height: 18px;
+}
+:root[data-design-v3] .v8-pill[data-size='compact'] {
+  min-height: 38px;
+  padding: 0 14px;
+}
+/* White with navy type, in both skins (React, Follow, the 50/50 chip). */
+:root[data-design-v3] .v8-pill[data-tone='white'] {
+  background: #ffffff;
+  color: #101a36;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.45);
+}
+/* The block's pill (counts, chips on a colour block). */
+:root[data-design-v3] .v8-pill[data-tone='block'] {
+  background: var(--v8-pill);
+  color: var(--v8-t);
+}
+/* Primary (cobalt with white, light; white with navy, dark) and secondary. */
+:root[data-design-v3] .v8-pill[data-tone='primary'] {
+  background: var(--v8-primary);
+  color: var(--v8-primaryt);
+  font-weight: 800;
+}
+:root[data-design-v3] .v8-pill[data-tone='secondary'] {
+  background: var(--v8-sec);
+  color: var(--v8-sect);
+}
+/* An interest pill: a 22% tint of its colour with a dot; selected, ink on the ground. */
+:root[data-design-v3] .v8-pill[data-tone='tint'] {
+  background: color-mix(in srgb, var(--v8-pc, var(--v8-cobalt)) 22%, var(--v8-bg));
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8-pill[data-tone='tint']::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--v8-pc, var(--v8-cobalt));
+}
+:root[data-design-v3] .v8-pill[data-tone='tint'][aria-pressed='true'],
+:root[data-design-v3] .v8-pill[data-tone='tint'][aria-current='page'] {
+  background: var(--v8-ink);
+  color: var(--v8-bg);
+}
+:root[data-design-v3] .v8-pill:focus-visible,
+:root[data-design-v3] .v8-chip:focus-visible,
+:root[data-design-v3] .v8-glass-btn:focus-visible,
+:root[data-design-v3] .v8-capsule:focus-visible,
+:root[data-design-v3] .v8-count:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+/* On a block, the ring takes the block's text colour (always AA on it). */
+:root[data-design-v3] .v8-block .v8-pill:focus-visible,
+:root[data-design-v3] .v8-block .v8-chip:focus-visible,
+:root[data-design-v3] .v8-block .v8-glass-btn:focus-visible,
+:root[data-design-v3] .v8-block .v8-count:focus-visible {
+  outline-color: var(--v8-t);
+}
+
+/* The counts pill: likes, comments, reposts, save, on the block's pill. */
+:root[data-design-v3] .v8-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 0 6px;
+  border-radius: 23px;
+  background: var(--v8-pill);
+  color: var(--v8-t);
+  font: 700 14px/1 var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .v8-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+:root[data-design-v3] .v8-count svg {
+  width: 18px;
+  height: 18px;
+}
+:root[data-design-v3] .v8-count[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* The colour block: the post card shell. --v8-f (field), --v8-t (text), --v8-fs (strip), --v8-pill come from the item
+   (V8ColourBlock sets them). Light: header, caption, rounded media, actions on the block. Dark: the picture full
+   width, fading into the field, the caption and actions on it. */
+:root[data-design-v3] .v8-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--v8-r-xl);
+  background-color: var(--v8-f);
+  color: var(--v8-t);
+  box-shadow: var(--v8-pcsh);
+  transition:
+    background-color var(--v8-dur-l) var(--v8-ease),
+    color var(--v8-dur-l) var(--v8-ease);
+}
+:root[data-design-v3] .v8-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+:root[data-design-v3] .v8-cap {
+  margin: 0;
+  font: 900 30px/0.98 var(--v8-font-display);
+  font-stretch: var(--v8-caption-stretch);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: var(--v8-t);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+:root[data-design-v3] .v8-block-media {
+  position: relative;
+  overflow: hidden;
+  background: #0d1426;
+}
+:root[data-design-v3] .v8-block-media > img,
+:root[data-design-v3] .v8-block-media > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:root[data-design-v3] .v8-block-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+:root[data-design-v3] .v8-block[data-layout='light'] {
+  padding: 12px 12px 14px;
+}
+:root[data-design-v3] .v8-block[data-layout='light'] .v8-cap {
+  font-size: 29px;
+  padding: 14px 8px 12px;
+}
+:root[data-design-v3] .v8-block[data-layout='light'] .v8-block-media {
+  height: 214px;
+  border-radius: 24px;
+}
+:root[data-design-v3] .v8-block[data-layout='light'] .v8-block-actions {
+  margin-top: 12px;
+}
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-media {
+  height: 300px;
+  background: var(--v8-f);
+}
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 70%;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    transparent 0,
+    color-mix(in srgb, var(--v8-f) 40%, transparent) 30%,
+    color-mix(in srgb, var(--v8-f) 88%, transparent) 62%,
+    var(--v8-f) 80%
+  );
+  transition: background var(--v8-dur-l) var(--v8-ease);
+}
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-head {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 12px;
+  z-index: 3;
+}
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-body {
+  position: relative;
+  z-index: 2;
+  margin-top: -86px;
+  padding: 0 18px 16px;
+}
+:root[data-design-v3] .v8-block[data-layout='dark'] .v8-block-actions {
+  margin-top: 16px;
+}
+:root[data-design-v3] .v8-block[data-text] .v8-block-body {
+  margin-top: 0;
+  padding: 14px;
+}
+
+/* The reaction capsule: two overlapping circles (the reactor, then the original or the reaction), a 3px coloured ring
+   and a corner badge (a duration or a count) in the ring's colour. */
+:root[data-design-v3] .v8-capsule-wrap {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  text-decoration: none;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8-capsule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 68px;
+  padding: 5px;
+  border-radius: 34px;
+  background: var(--v8-card);
+  box-shadow:
+    0 0 0 3px var(--v8-ring),
+    0 10px 22px -14px rgb(16 26 54 / 0.5);
+  transition: transform var(--v8-dur-s) var(--v8-spring);
+}
+:root[data-design-v3] .v8-capsule-wrap:active .v8-capsule {
+  transform: scale(0.95);
+}
+:root[data-design-v3] .v8-capsule-face {
+  display: block;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  object-fit: cover;
+  overflow: hidden;
+  background: var(--v8-surf);
+}
+:root[data-design-v3] .v8-capsule-face + .v8-capsule-face {
+  margin-left: -16px;
+  box-shadow: 0 0 0 3px var(--v8-card);
+}
+:root[data-design-v3] .v8-capsule-badge {
+  position: absolute;
+  right: -8px;
+  top: -9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--v8-ring);
+  color: var(--v8-ringt, #101a36);
+  font: 800 11px/1 var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--v8-bg);
+}
+:root[data-design-v3] .v8-capsule-badge svg {
+  width: 10px;
+  height: 10px;
+}
+:root[data-design-v3] .v8-capsule[data-size='big'] {
+  height: 84px;
+  border-radius: 42px;
+  padding: 6px;
+}
+:root[data-design-v3] .v8-capsule[data-size='big'] .v8-capsule-face {
+  width: 72px;
+  height: 72px;
+}
+:root[data-design-v3] .v8-capsule-name {
+  max-width: 120px;
+  font: 700 12.5px/1.2 var(--v8-font-body);
+  color: var(--v8-ink);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-design-v3] .v8-capsule-sub {
+  display: block;
+  font: 500 11.5px/1.3 var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+
+/* The sheet: a bottom sheet over a scrim, 34px top corners, a grab handle, the Archivo title. */
+:root[data-design-v3] .v8-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--v8-scrim);
+  animation: v8-fade-in var(--v8-dur-m) var(--v8-ease) both;
+}
+:root[data-design-v3] .v8-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 101;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 auto;
+  max-width: 600px;
+  padding: 10px 0 calc(28px + env(safe-area-inset-bottom));
+  border-radius: var(--v8-r-xl) var(--v8-r-xl) 0 0;
+  background: var(--v8-sheet);
+  color: var(--v8-ink);
+  box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.4);
+  animation: v8-sheet-in var(--v8-dur-xl) var(--v8-spring) both;
+}
+:root[data-design-v3] .v8-sheet:focus {
+  outline: none;
+}
+:root[data-design-v3] .v8-sheet-grab {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 10px;
+  border-radius: 3px;
+  background: var(--v8-line);
+}
+:root[data-design-v3] .v8-sheet-title {
+  margin: 0;
+  padding: 6px 20px 4px;
+  font: 900 26px/1 var(--v8-font-display);
+  font-stretch: var(--v8-caption-stretch);
+  text-transform: uppercase;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8-sheet-sub {
+  margin: 0;
+  padding: 4px 20px 0;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+@keyframes v8-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes v8-sheet-in {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+/* The large Archivo page title (Discover, My Split, Top reactions). */
+:root[data-design-v3] .v8-title {
+  margin: 0;
+  font: 900 38px/0.98 var(--v8-font-display);
+  font-stretch: var(--v8-title-stretch);
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--v8-ink);
+}
+
+/* A caption cut to three lines (long real captions in the 900-weight capitals). */
+:root[data-design-v3] .v8-cap[data-clamp] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Pressed state for any tappable card or tile: a spring to 0.965. */
+:root[data-design-v3] .v8-press {
+  transition: transform var(--v8-dur-s) var(--v8-spring);
+}
+:root[data-design-v3] .v8-press:active {
+  transform: scale(0.965);
+}
+
+/* An outline pill (the quiet alternative to secondary). */
+:root[data-design-v3] .v8-pill[data-tone='outline'] {
+  background: none;
+  color: var(--v8-ink);
+  box-shadow: inset 0 0 0 1.5px var(--v8-line);
+}
+
+/* The segmented control (Top reactions, Champions, Insights, Activity, Search; the profile tabs too): a pill track
+   with a white "on" segment. Each segment is a 44px target. */
+:root[data-design-v3] .v8-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 25px;
+  background: var(--v8-seg);
+}
+:root[data-design-v3] .v8-seg > button,
+:root[data-design-v3] .v8-seg > a {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  font: 700 14px/1 var(--v8-font-body);
+  color: var(--v8-ink2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--v8-dur-s) var(--v8-ease),
+    color var(--v8-dur-s) var(--v8-ease);
+}
+:root[data-design-v3] .v8-seg > [aria-selected='true'],
+:root[data-design-v3] .v8-seg > [aria-pressed='true'],
+:root[data-design-v3] .v8-seg > [aria-current='page'] {
+  background: var(--v8-segon);
+  color: var(--v8-segont);
+  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.3);
+}
+:root[data-design-v3] .v8-seg > button:focus-visible,
+:root[data-design-v3] .v8-seg > a:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 1px;
+}
+
+/* The section header: a 22px title (optional icon), a right link, a sub line. */
+:root[data-design-v3] .v8-sh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+}
+:root[data-design-v3] .v8-sh-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 800 22px/28px var(--v8-font-body);
+  letter-spacing: -0.025em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8-sh-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 700 15px/1 var(--v8-font-body);
+  color: var(--v8-link);
+  white-space: nowrap;
+  text-decoration: none;
+}
+:root[data-design-v3] .v8-sh-link:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8-sh-kick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 14px/1 var(--v8-font-body);
+  color: var(--v8-kick);
+  white-space: nowrap;
+}
+:root[data-design-v3] .v8-sub {
+  margin: 0;
+  padding: 2px 20px 0;
+  font: 500 14px/20px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+
+/* The video badge on a picture: play icon and duration on dark glass. */
+:root[data-design-v3] .v8-vid {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--v8-on-media-strong);
+  color: #ffffff;
+  font: 700 12px/1 var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .v8-vid svg {
+  width: 11px;
+  height: 11px;
+}
