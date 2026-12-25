@@ -273,7 +273,23 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /if \(await designV3\(page\)\) return \['skip', 'design_v3 is on on Staging: /)
   assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
   assert.match(h, /bar\.names\.join\('\|'\) !== 'Home\|Discover\|Create\|My Split\|Profile'/)
-  assert.match(h, /railsOk: rails\.every\(/)
+  // v8 Home (Dec 25), inside V3: no Today title, the v8 Clique (portrait tiles opening catch-up, folding into the capsule
+  // on scroll and unfolding from it), colour-block cards with the counts pill, the Reactions and Top reactions rails
+  // (to /app/top-reactions, where shown) and a card's reactions strip opening and closing; the old rail is a failure.
+  assert.match(h, /problems\.push\(`Home's heading is not the one "Home" with no Today title/)
+  assert.match(h, /problems\.push\('the Clique pictures are not the tall ringed portrait tiles with a name chip'\)/)
+  assert.match(h, /problems\.push\('a Clique tile does not open that person’s new posts \(catch-up\)'\)/)
+  assert.match(h, /problems\.push\('Your Clique does not fold into the named capsule under the header on scroll'\)/)
+  assert.match(h, /problems\.push\('tapping the Clique capsule does not unfold Your Clique at the top'\)/)
+  assert.match(h, /problems\.push\('the scrolled header is not the lifted one with the wordmark \(and no Today\)'\)/)
+  assert.match(h, /problems\.push\('a card is not the colour block with the 44px counts pill \(Like and Share\)'\)/)
+  assert.match(h, /problems\.push\('a caption is not on the colour \(above the picture in light\)'\)/)
+  assert.match(h, /rails\.rx\.all !== '\/app\/top-reactions'/)
+  assert.match(h, /rails\.top\.all !== '\/app\/top-reactions'/)
+  assert.match(h, /problems\.push\('the old per-original reactions rail still shows'\)/)
+  assert.match(h, /problems\.push\('a card’s reactions strip does not name who reacted, open into the list and close'\)/)
+  // FA5: a v8 Home card's caption sits on its colour block (inside it); the counts pill still below the picture.
+  assert.match(h, /!!a\.querySelector\('\[data-testid="v8-block"\]'\)\?\.contains\(c\)/)
   // Premium redesign PR B (design_v3), inside V3: the Clique card (open, circles, folds), one ground on every screen,
   // Discover blended, your own profile (the username once, Help & support; Posts, Reactions and Saved only), another's
   // (Support beside Follow and Clique, no coming-soon card; founder, Dec 24) and My Split (the ring, no tick); the old
@@ -281,7 +297,7 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
   assert.match(h, /if \(await page\.getByTestId\('clique-capsule'\)\.count\(\)\) problems\.push\('the old Clique capsule still shows'\)/)
   for (const where of ['Home', 'Discover', 'Profile', 'Another profile', 'My Split']) assert.match(h, new RegExp(`await ground\\('${where}'\\)`), `the ground is read on ${where}`)
-  assert.match(h, /const want = g\.dark \? 'rgb\(12, 22, 49\)' : 'rgb\(255, 255, 255\)'/)
+  assert.match(h, /const want = g\.dark \? 'rgb\(18, 53, 102\)' : 'rgb\(255, 255, 255\)'/)
   assert.match(h, /d\.placeholder !== 'Interests, creators, posts'/)
   assert.match(h, /problems\.push\('your own profile has no Help & support row/)
   assert.match(h, /problems\.push\('someone else’s profile has no Support button beside Follow and Clique in the new look'\)/)
@@ -324,6 +340,19 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const v8at = h.indexOf('let v8ok = true')
   assert.ok(v8at > 0 && h.lastIndexOf('await sw.click()', v8at) < h.lastIndexOf("const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })", v8at), 'the v8 Champions check runs before Show me is switched off')
   assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
+  // v8 Discover (design_v3, Dec 25), inside V3: the subtitle from the reads (two exact lines), the uppercase title, tinted
+  // pills, Trending ranked 1 to 4 with colour footers, 44px controls; search's filter pills (All chosen) full screen on a
+  // phone; the chosen interest's page (hero name, Follow, Share, Back, Top and New, the grid). J1 finds Kofi's posts in
+  // the v8 grid's tiles while design_v3 is on, the post cards otherwise.
+  assert.match(h, /const subs = \['From your interests and this week’s popular posts', 'Popular interests, creators and posts'\]/)
+  assert.match(h, /problems\.push\('Discover is not the v8 design \(the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls\)'\)/)
+  assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| !v8d\.tinted \|\| !ranked \|\| v8d\.footless \|\| v8d\.small\)/)
+  assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone\)'\)/)
+  assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Topics'/)
+  assert.match(h, /problems\.push\('the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\)'\)/)
+  assert.match(h, /ip\.tabs\.join\('\|'\) !== 'Top\*\|New'/)
+  for (const shot of ['discover-trending', 'discover-search', 'interest']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
+  assert.match(h, /const posts = await visible\(page\.locator\(v8Topic \? '\[data-testid="v8-interest-grid"\] a\[data-testid="mosaic-tile"\]' : 'article\[data-testid="post"\]'\)\.filter\(\{ hasText: 'Kofi' \}\)\)/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)

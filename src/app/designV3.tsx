@@ -60,7 +60,7 @@ export function SplitGlyph({ size = 8 }: { size?: number }) {
 
 let compact = false
 const compactListeners = new Set<() => void>()
-function setCompact(next: boolean) {
+export function setCompact(next: boolean) {
   if (compact === next) return
   compact = next
   for (const l of compactListeners) l()

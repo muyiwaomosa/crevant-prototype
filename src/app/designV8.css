@@ -1178,3 +1178,28 @@
   width: 11px;
   height: 11px;
 }
+
+/* ---------------------------------------------------------------------------
+ * F30 skeleton and loading states (shared by every v8 screen; added by the Home bucket). A `.v8-skel` is a quiet
+ * placeholder shape on the ground: a soft pulse (off with reduced motion, by the rule above). Size and shape it where it is used.
+ */
+:root[data-design-v3] .v8-skel {
+  display: block;
+  background: color-mix(in srgb, var(--v8-ink) 8%, transparent);
+  border-radius: 14px;
+  animation: v8-skel-pulse var(--v8-dur-xl) ease-in-out infinite alternate;
+}
+:root[data-design-v3][data-theme='dark'] .v8-skel {
+  background: color-mix(in srgb, #ffffff 9%, transparent);
+}
+:root[data-design-v3] .v8-skel[data-round] {
+  border-radius: 50%;
+}
+@keyframes v8-skel-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}

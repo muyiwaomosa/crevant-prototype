@@ -128,7 +128,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
-  V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, Insights, Settings and the bell), the date eyebrow and a large Today handing over to a compact title on scroll, Your Clique as one open card of circles that folds, one ground on every screen and every picture a circle, Discover blended (For you pills, Picked for you, Creators to follow), your own profile (the username once, Help & support), another profile (Follow, Clique and Support; the sheet leads with the Staging prototype’s financial ideas, checked by sp005), My Split (the ring, no tick), full-width media cards, reactions from the Clique to one original as a rail (View opens its reactions), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
+  V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, Insights, Settings and the bell; v8 Dec 25: no Today title, the header lifts on scroll), Your Clique as v8 portrait tiles that fold into a capsule on scroll and unfold from it, colour-block cards with the counts pill and React, the Reactions and Top reactions rails and each card’s reactions strip where Staging has them, one ground on every screen and every picture a circle, Discover blended (For you pills, Picked for you, Creators to follow), your own profile (the username once, Help & support), another profile (Follow, Clique and Support; the sheet leads with the Staging prototype’s financial ideas, checked by sp005), My Split (the ring, no tick), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
   V8O: 'v8 redesign, the other screens (design_v3): a post’s own page in the v8 layout (its picture, the headline, the counts pill), Top reactions (the large title, Today, This week and All-time, a list, the designed empty state or not available, never an error), Settings with Appearance first (Light, Dark and Match device kept), Insights and Your Clique under the v8 back bar (Add to Clique to Discover creators); read-only; skipped while design_v3 is off',
   P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
@@ -662,73 +662,106 @@ async function established(browser, vp) {
       if (h.overlap) problems.push('header controls overlap')
       if (h.points !== null && (h.points !== 'v3' || h.pointsHref !== '/app/split')) problems.push('the points are not the quiet link to My Split')
       if (await header.getByTestId('header-lead').count()) problems.push('a band shows under the header on Home')
-      // Today: the date eyebrow over the page's one heading.
-      const today = page.getByRole('heading', { level: 1, name: 'Today' })
-      const eyebrow = flat(await page.getByTestId('today-eyebrow').textContent().catch(() => ''))
-      const todayOk = (await today.isVisible()) && /^[A-Z][a-z]+day/.test(eyebrow)
-      // The concept's large title: bold (700) with tight tracking.
-      const weight = await today.evaluate((el) => ({ w: Number(getComputedStyle(el).fontWeight), ls: parseFloat(getComputedStyle(el).letterSpacing) || 0 }))
-      notes.push(`Today ${todayOk} ("${eyebrow}"), weight ${weight.w}, tracking ${weight.ls}px`)
-      if (!todayOk) problems.push('Home does not open on the date and Today')
-      if (weight.w < 700 || weight.ls >= 0) problems.push(`Today is not the bold large title (weight ${weight.w}, tracking ${weight.ls}px)`)
-      // Your Clique (PR B, the founder concept): one rounded card, open by default: the header (Your Clique, what is
-      // new, a chevron that folds it), a row of large circles with names (the established member has Acceptance
-      // Grace), Manage Clique last; it folds and opens again.
+      // v8 (Dec 25, H1): no "Today" title; Home opens on Your Clique under the v8 header, the page's one heading for
+      // screen readers ("Home").
+      const h1 = await page.evaluate(() => [...document.querySelectorAll('main h1')].map((n) => n.textContent.trim()))
+      const noToday = (await page.getByTestId('today-eyebrow').count()) === 0 && !h1.includes('Today')
+      notes.push(`headings ${h1.join(', ')}; no Today title ${noToday}`)
+      if (!noToday || !h1.includes('Home')) problems.push(`Home's heading is not the one "Home" with no Today title (${h1.join(', ')})`)
+      // Your Clique (v8, H2 to H7): the section header ("Your Clique", what is new), tall portrait tiles with a coloured
+      // ring, the first name on a chip and the unseen count, each opening that person's new posts (catch-up); Add or
+      // Manage last. The established member has Acceptance Grace.
       const card = page.getByTestId('clique-card')
       await card.waitFor({ timeout: TIMEOUT })
-      const toggle = card.getByTestId('clique-card-toggle')
       const cc = await card.evaluate((el) => {
-        const t = el.querySelector('[data-testid="clique-card-toggle"]')
-        const pics = [...el.querySelectorAll('[data-testid="clique-portrait"] [data-avatar]')]
         const tiles = [...el.querySelectorAll('[data-testid="clique-strip"] > li')]
-        const cs = getComputedStyle(el)
-        return { expanded: t && t.getAttribute('aria-expanded'), label: (t && t.getAttribute('aria-label')) || '', h: t ? t.getBoundingClientRect().height : 0,
-          radius: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor,
-          circles: pics.length > 0 && pics.every((p) => { const r = p.getBoundingClientRect(); return r.width >= 64 && Math.abs(r.width - r.height) < 1 && parseFloat(getComputedStyle(p).borderTopLeftRadius) >= r.width / 2 - 1 }),
-          manageLast: tiles.length > 0 && !!tiles[tiles.length - 1].querySelector('[data-testid="clique-manage"]') }
+        const portraits = [...el.querySelectorAll('a[data-testid="clique-portrait"]')]
+        return {
+          design: el.getAttribute('data-design'),
+          title: (el.querySelector('h2')?.textContent || '').trim(),
+          summary: (el.querySelector('[data-testid="clique-card-summary"]')?.textContent || '').trim(),
+          portraits: portraits.length,
+          tall: portraits.every((a) => { const r = a.getBoundingClientRect(); return r.width >= 96 && r.height > r.width && parseFloat(getComputedStyle(a).borderTopLeftRadius) >= 20 }),
+          ringed: portraits.every((a) => getComputedStyle(a, '::after').boxShadow.includes('inset')),
+          catchUp: portraits.every((a) => /^\/app\/catch-up\/[^/]+$/.test(a.getAttribute('href') || '')),
+          named: portraits.every((a) => (a.querySelector('.v8h-cq-n b')?.textContent || '').trim().length > 0),
+          manageLast: tiles.length > 0 && !!tiles[tiles.length - 1].querySelector('a[data-testid="clique-manage"][href="/app/clique"]'),
+          targets: [...el.querySelectorAll('[data-testid="clique-strip"] a')].every((a) => a.getBoundingClientRect().height >= 43.5 && a.getBoundingClientRect().width >= 43.5),
+        }
       })
       const grace = (await card.locator(`[data-testid="clique-strip"] a[title^="${CLIQUE_NAME}"]`).count()) > 0
       await step(page, vp, 'V3', 'clique-open')
-      await toggle.click()
-      const folded = (await toggle.getAttribute('aria-expanded')) === 'false' && (await card.getByTestId('clique-strip').count()) === 0
-      await step(page, vp, 'V3', 'clique-closed')
-      await toggle.click()
-      const reopened = (await toggle.getAttribute('aria-expanded')) === 'true' && (await visible(card.getByTestId('clique-strip'), TIMEOUT / 2))
-      notes.push(`Clique card "${cc.label}", ${Math.round(cc.radius)}px corners on ${cc.bg}, header ${Math.round(cc.h)}px; open at first ${cc.expanded === 'true'}, circles of 64px or more ${cc.circles}, Manage Clique last ${cc.manageLast}, Acceptance Grace ${grace}; folds ${folded}, opens again ${reopened}`)
-      if (cc.expanded !== 'true') problems.push('the Clique card is not open at first')
-      if (!grace) problems.push('the Clique card does not show Acceptance Grace')
-      if (!cc.circles) problems.push('the Clique pictures are not large circles')
-      if (!cc.manageLast) problems.push('Manage Clique is not the last tile of the Clique card')
-      if (cc.radius < 24) problems.push(`the Clique card's corners are ${cc.radius}px, not the rounded card`)
-      if (cc.h < 43.5) problems.push('the Clique card header is under 44px tall')
-      if (!folded || !reopened) problems.push('the Clique card does not fold and open from its header')
+      notes.push(`Clique ${cc.design}: "${cc.title}" (${cc.summary}), ${cc.portraits} portrait tiles (tall and rounded ${cc.tall}, ringed ${cc.ringed}, named ${cc.named}, open catch-up ${cc.catchUp}), Add or Manage last ${cc.manageLast}, 44px ${cc.targets}, Acceptance Grace ${grace}`)
+      if (cc.design !== 'v8' || cc.title !== 'Your Clique') problems.push('Your Clique is not the v8 section')
+      if (!/^(\d+\+? new posts?|You’re all caught up)$/.test(cc.summary)) problems.push(`the Clique's summary is not "N new posts" or "You’re all caught up" (${cc.summary})`)
+      if (!grace) problems.push('Your Clique does not show Acceptance Grace')
+      if (!cc.portraits || !cc.tall || !cc.ringed || !cc.named) problems.push('the Clique pictures are not the tall ringed portrait tiles with a name chip')
+      if (!cc.catchUp) problems.push('a Clique tile does not open that person’s new posts (catch-up)')
+      if (!cc.manageLast) problems.push('Add or Manage Clique is not the last tile')
+      if (!cc.targets) problems.push('a Clique tile is under 44px')
       if (await page.getByTestId('clique-capsule').count()) problems.push('the old Clique capsule still shows')
-      // Cards: photo posts as the full-width card with the actions on the picture; the share row below.
+      // Cards (v8, H10 to H13): each feed post a colour block, the caption on the colour and the picture inset (light),
+      // the counts pill (Like, Comment, Repost, Save, Share) and the React pill where the member may react.
       const c = await page.locator('[data-testid="home-feed"]').evaluate((feed) => {
-        const cards = [...feed.querySelectorAll('[data-variant="v3-media"]')]
-        const acts = cards.flatMap((a) => [...a.querySelectorAll('[data-testid="v3-media-actions"] a, [data-testid="v3-media-actions"] button')])
-        const rails = [...feed.querySelectorAll('[data-testid="reactions-rail"]')]
+        const cards = [...feed.querySelectorAll('[data-variant="v8"]')]
+        const pills = cards.map((a) => a.querySelector('[data-testid="post-actions"]'))
+        const acts = pills.flatMap((p) => (p ? [...p.querySelectorAll('a, button')] : []))
         const comments = [...feed.querySelectorAll('[data-testid="top-comments"]')]
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark'
         return {
           cards: cards.length,
-          radius: cards.every((a) => parseFloat(getComputedStyle(a.querySelector('[data-testid="v3-media-card"]')).borderTopLeftRadius) >= 24),
-          acts: acts.length,
-          actsOk: acts.every((n) => n.getBoundingClientRect().height >= 43.5 && n.getBoundingClientRect().width >= 43.5),
-          shareRow: cards.every((a) => !!a.querySelector('[data-testid="post-actions"] [data-testid="share-action"]')),
-          rails: rails.length,
-          railsOk: rails.every((r) => /\/takes$/.test(r.querySelector('[data-testid="reactions-rail-view"]')?.getAttribute('href') || '') && r.querySelectorAll('[data-testid="reactions-rail-tile"]').length >= 2 && !!r.querySelector('h2')),
+          blocks: cards.every((a) => { const b = a.querySelector('[data-testid="v8-block"]'); return !!b && parseFloat(getComputedStyle(b).borderTopLeftRadius) >= 24 && getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)' }),
+          pills: pills.every((p) => !!p && !!p.querySelector('[data-testid="like-action"]') && !!p.querySelector('[data-testid="share-action"]')),
+          actsOk: acts.every((n) => n.getBoundingClientRect().height >= 43.5),
+          react: cards.filter((a) => a.querySelector('[data-testid="react-icon"], [data-testid="add-take"]')).length,
+          captions: cards.every((a) => { const cap = a.querySelector('[data-testid="post-caption"]'); return !cap || cap.closest('[data-testid="v8-block"]') !== null }),
+          lightOrder: dark || cards.every((a) => { const cap = a.querySelector('[data-testid="post-caption"]'); const m = a.querySelector('[data-media-frame]'); return !cap || !m || cap.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1 }),
           comments: comments.length,
           commentsQuiet: comments.every((n) => n.getAttribute('data-design') === 'v3'),
         }
       })
-      notes.push(`${c.cards} media cards (28px corners ${c.radius}, ${c.acts} actions on the picture at 44px ${c.actsOk}, Share below ${c.shareRow}); ${c.rails} reactions rails (View to the reactions, 2+ tiles, a heading ${c.railsOk}); ${c.comments} top comments, quiet ${c.commentsQuiet}`)
-      if (!c.radius || !c.actsOk || !c.shareRow) problems.push('a media card is not the full-width card with 44px actions and Share below')
-      if (!c.railsOk) problems.push('a reactions rail has no View to its reactions, fewer than two tiles or no heading')
+      notes.push(`${c.cards} colour-block cards (rounded colour ${c.blocks}, counts pill with Like and Share ${c.pills}, 44px ${c.actsOk}, React on ${c.react}, caption on the colour ${c.captions}, light caption above the picture ${c.lightOrder}); ${c.comments} top comments, quiet ${c.commentsQuiet}`)
+      if (c.cards === 0) problems.push('Home shows no v8 colour-block card')
+      if (!c.blocks || !c.pills || !c.actsOk) problems.push('a card is not the colour block with the 44px counts pill (Like and Share)')
+      if (!c.captions || !c.lightOrder) problems.push('a caption is not on the colour (above the picture in light)')
       if (!c.commentsQuiet) problems.push('top comments are not the quiet ones')
-      if (c.rails) {
-        await page.getByTestId('reactions-rail').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      // The reactions rails (H8, H9, H17, H18), where Staging has reactions to show (each hides with nothing to show).
+      const rails = await page.evaluate(() => {
+        const rx = document.querySelector('[data-testid="v8-reactions-rail"]')
+        const top = document.querySelector('[data-testid="v8-home-top"]')
+        return {
+          rx: rx ? { h2: (rx.querySelector('h2')?.textContent || '').trim(), all: rx.querySelector('[data-testid="v8-reactions-see-all"]')?.getAttribute('href'), items: rx.querySelectorAll('[data-testid="v8-reactions-list"] > li a[href^="/app/post/"]').length } : null,
+          top: top ? { h2: (top.querySelector('h2')?.textContent || '').trim(), all: top.querySelector('[data-testid="v8-home-top-see-all"]')?.getAttribute('href'), cards: top.querySelectorAll('[data-testid="v8-home-top-card"]').length } : null,
+          old: document.querySelectorAll('[data-testid="reactions-rail"]').length,
+        }
+      })
+      notes.push(`Reactions rail ${rails.rx ? `"${rails.rx.h2}", ${rails.rx.items} capsules, See all ${rails.rx.all}` : 'not shown (nothing to show)'}; Top reactions ${rails.top ? `"${rails.top.h2}", ${rails.top.cards} cards, See all ${rails.top.all}` : 'not shown (nothing to show)'}`)
+      if (rails.rx && (rails.rx.h2 !== 'Reactions' || rails.rx.all !== '/app/top-reactions' || rails.rx.items === 0)) problems.push('the Reactions rail is not titled, has no capsules or no See all to Top reactions')
+      if (rails.top && (rails.top.h2 !== 'Top reactions' || rails.top.all !== '/app/top-reactions' || rails.top.cards === 0)) problems.push('the Top reactions rail is not titled, has no cards or no See all')
+      if (rails.old) problems.push('the old per-original reactions rail still shows')
+      if (rails.rx) {
+        await page.getByTestId('v8-reactions-rail').evaluate((el) => el.scrollIntoView({ block: 'center' }))
         await step(page, vp, 'V3', 'reactions-rail')
       }
+      if (rails.top) {
+        await page.getByTestId('v8-home-top').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await step(page, vp, 'V3', 'top-reactions')
+      }
+      // A card's reactions strip (H15, H16), where a post on Home has reactions: it opens into the list and closes.
+      const strip = page.getByTestId('v8-reaction-strip-toggle').first()
+      if (await strip.count()) {
+        await strip.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        const line = flat(await strip.textContent())
+        await strip.click()
+        const body = page.getByTestId('v8-reaction-strip').first()
+        const opened = await visible(body.getByTestId('v8-reaction-strip-close'), TIMEOUT / 2)
+        const rows = await body.getByTestId('v8-reaction-row').count()
+        await step(page, vp, 'V3', 'reactions-strip')
+        if (opened) await body.getByTestId('v8-reaction-strip-close').click()
+        const closed = await visible(body.getByTestId('v8-reaction-strip-toggle'), TIMEOUT / 2)
+        notes.push(`reactions strip "${line}": opens ${opened} (${rows} rows), closes ${closed}`)
+        if (!/reacted|reactions?$/.test(line) || !opened || !closed) problems.push('a card’s reactions strip does not name who reacted, open into the list and close')
+      } else notes.push('no post on Home has reactions to open in a strip')
       // A single reaction (where Home has one): the reaction-led header, one avatar and one line naming both, the full
       // sentence as its accessible name.
       const rx = await page.locator('[data-testid="home-feed"]').evaluate((feed) =>
@@ -768,32 +801,35 @@ async function established(browser, vp) {
         if (bar.design !== 'v3' || bar.names.join('|') !== 'Home|Discover|Create|My Split|Profile' || bar.split.join('|') !== '/app/new' || !bar.targets || !bar.fixed || !bar.inside) problems.push('the tab bar is not the floating one with the split + Create')
         if (bar.ring.length !== 0 || bar.splitIcon !== 1) problems.push('My Split in the tab bar is not the shell’s own icon')
         await step(page, vp, 'V3', 'home-top')
-        // Scrolled: the large title hands over to the compact one in the header.
-        await page.evaluate(() => window.scrollTo(0, 400))
-        let compact = false
-        for (let i = 0; i < 10 && !compact; i++) {
+        // Scrolled (H6): the header lifts (the wordmark stays: no "Today"), Your Clique folds into the capsule under
+        // it, and tapping the capsule brings the page back to the top with Your Clique open.
+        await page.evaluate(() => window.scrollTo(0, 900))
+        let folded = false
+        for (let i = 0; i < 15 && !folded; i++) {
           await sleep(100)
-          compact = (await header.getAttribute('data-compact')) === 'true'
+          folded = (await page.getByTestId('clique-fold').getAttribute('data-folded').catch(() => null)) === 'true'
         }
-        notes.push(`compact title on scroll ${compact}`)
-        if (!compact) problems.push('the header shows no compact title once Today has scrolled away')
-        if (compact) {
-          // Compact: a solid surface (nothing shows through), one title (the badge and Today, no wordmark), no overlap.
-          const ch = await header.evaluate((el) => {
-            const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0
-            const word = el.querySelector('[data-testid="member-brand"] span')
-            const title = el.querySelector('[data-testid="header-compact-title"]')
-            const end = el.querySelector('[data-testid="header-end"]')
-            const bg = getComputedStyle(el).backgroundColor
-            const alpha = /rgba?\(([^)]+)\)/.exec(bg)?.[1].split(/[ ,/]+/).filter(Boolean)[3]
-            const t = title && title.getBoundingClientRect()
-            const e = end && end.getBoundingClientRect()
-            return { bg, opaque: alpha === undefined || Number(alpha) >= 0.99, word: shown(word), title: shown(title), overlap: !!t && !!e && t.right > e.left + 0.5 }
-          })
-          notes.push(`compact header ${ch.bg} (opaque ${ch.opaque}), wordmark ${ch.word}, Today ${ch.title}, overlap ${ch.overlap}`)
-          if (!ch.opaque) problems.push(`the compact header is see-through (${ch.bg})`)
-          if (ch.word || !ch.title) problems.push('the compact header does not show one title (the badge and Today)')
-          if (ch.overlap) problems.push('the compact title overlaps the header’s end')
+        const capsule = page.getByTestId('clique-capsule-v8')
+        const lifted = await header.evaluate((el) => {
+          const word = el.querySelector('[data-testid="member-brand"] span')
+          const title = el.querySelector('[data-testid="header-compact-title"]')
+          const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0
+          return { compact: el.getAttribute('data-compact') === 'true', word: shown(word), today: shown(title) }
+        })
+        const cap = folded ? await capsule.evaluate((b) => ({ name: b.getAttribute('aria-label') || '', h: b.getBoundingClientRect().height, top: b.getBoundingClientRect().top, faces: b.querySelectorAll('[data-avatar]').length })) : null
+        notes.push(`scrolled: header lifted ${lifted.compact}, wordmark ${lifted.word}, Today ${lifted.today}; Clique folded ${folded}${cap ? ` into "${cap.name}" (${cap.faces} faces, ${Math.round(cap.h)}px at ${Math.round(cap.top)}px)` : ''}`)
+        if (!lifted.compact || !lifted.word || lifted.today) problems.push('the scrolled header is not the lifted one with the wordmark (and no Today)')
+        if (!folded || !cap || !/^Your Clique/.test(cap.name) || cap.h < 43.5) problems.push('Your Clique does not fold into the named capsule under the header on scroll')
+        await step(page, vp, 'V3', 'home-scrolled')
+        if (folded) {
+          await capsule.click()
+          let back = false
+          for (let i = 0; i < 25 && !back; i++) {
+            await sleep(100)
+            back = (await page.evaluate(() => window.scrollY)) <= 1 && (await page.getByTestId('clique-fold').getAttribute('data-folded')) === 'false'
+          }
+          notes.push(`capsule tap: back at the top with Your Clique open ${back}`)
+          if (!back) problems.push('tapping the Clique capsule does not unfold Your Clique at the top')
         }
         await step(page, vp, 'V3', 'home-scrolled')
         await page.evaluate(() => window.scrollTo(0, 0))
@@ -808,7 +844,8 @@ async function established(browser, vp) {
         const g = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, dark: document.documentElement.getAttribute('data-theme') === 'dark',
           round: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).every((a) => parseFloat(getComputedStyle(a).borderTopLeftRadius) >= a.getBoundingClientRect().width / 2 - 1),
           avatars: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).length }))
-        const want = g.dark ? 'rgb(12, 22, 49)' : 'rgb(255, 255, 255)'
+        // v8 (Dec 25): the dark ground is the v8 navy (#123566).
+        const want = g.dark ? 'rgb(18, 53, 102)' : 'rgb(255, 255, 255)'
         notes.push(`${where}: ground ${g.body} (${g.dark ? 'dark' : 'light'}), ${g.avatars} pictures, all circles ${g.round}`)
         if (g.body !== want) problems.push(`${where}: the ground is ${g.body}, not ${want}`)
         if (!g.round) problems.push(`${where}: a profile picture is not a circle`)
@@ -860,7 +897,68 @@ async function established(browser, vp) {
       })
       notes.push(`Discover tiles: ${tiles ? `creators ${tiles.cards} (${tiles.layouts || 'none'}; tile ${tiles.sizes || '-'}), empty ${tiles.empty}, broken ${tiles.broken}, failed pictures shown ${tiles.failed}` : 'no blend'}`)
       if (tiles && (tiles.empty || tiles.broken || tiles.failed)) problems.push('Discover shows an empty or broken tile')
+      // v8 Discover (Dec 25): the subtitle says only what the reads use; the interest pills carry their colour; Trending
+      // this week is ranked 1, 2, 3 ... from Popular, each tile with its colour footer; the posts in the chosen interest
+      // are the colour grid. Nothing is followed or opened here.
+      const v8d = await page.evaluate(() => {
+        const q = (s) => document.querySelector(s)
+        const sub = q('[data-testid="discover-sub"]')?.textContent.trim() ?? null
+        const title = q('[data-testid="discover-band"] h1')
+        const pills = [...document.querySelectorAll('[data-testid="discover-pills"] button.sp3-pill')]
+        const tinted = pills.filter((b) => b.getAttribute('aria-pressed') !== 'true' && b.textContent.trim() !== 'For you').every((b) => !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(b).backgroundColor))
+        const trending = q('[data-testid="discover-trending"]')
+        const ranks = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"] [data-testid="v8-rank"]')].map((r) => r.textContent.trim()) : []
+        const tileLabels = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"]')].map((t) => t.getAttribute('aria-label') || '') : []
+        const footless = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"]')].filter((t) => !t.querySelector('.v8d-tile-foot')).length : 0
+        const small = [...document.querySelectorAll('[data-testid="discover-creators-see-all"], [data-testid="discover-trending"] a, [data-testid="discover-interest-follow"], [data-testid="discover-hero-follow"]')]
+          .filter((n) => n.getBoundingClientRect().height > 0 && n.getBoundingClientRect().height < 43.5).length
+        return { sub, upper: title ? getComputedStyle(title).textTransform : null, pills: pills.length, tinted, trending: !!trending, ranks, labelled: tileLabels.every((l, i) => l.startsWith(`Number ${i + 1}. `)), footless,
+          grid: !!q('[data-testid="discover-interest-posts"] [data-testid="mosaic-tile"]'), small }
+      })
+      const subs = ['From your interests and this week’s popular posts', 'Popular interests, creators and posts']
+      const ranked = v8d.ranks.every((r, i) => r === String(i + 1)) && v8d.labelled && v8d.ranks.length <= 4
+      notes.push(`v8 Discover: subtitle "${v8d.sub}", title ${v8d.upper}, ${v8d.pills} pills tinted ${v8d.tinted}, Trending ${v8d.trending ? `ranks ${v8d.ranks.join(',') || 'none'} (labelled ${v8d.labelled}, without a colour footer ${v8d.footless})` : 'not shown (Popular is empty)'}, interest posts as the grid ${v8d.grid}, under 44px ${v8d.small}`)
+      if (!subs.includes(v8d.sub) || v8d.upper !== 'uppercase' || !v8d.tinted || !ranked || v8d.footless || v8d.small)
+        problems.push('Discover is not the v8 design (the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls)')
+      await page.getByTestId('discover-trending').scrollIntoViewIfNeeded().catch(() => {})
+      await sleep(600)
+      await step(page, vp, 'V3', 'discover-trending')
       await ground('Discover')
+      // v8 search: the filter pills (All, Creators, Posts, Topics), one chosen; Back returns to Discover.
+      await page.getByTestId('discover-search-field').fill('foot')
+      await page.waitForURL(/\/app\/discover\?q=foot$/, { timeout: TIMEOUT }).catch(() => {})
+      const filter = page.getByRole('group', { name: 'Show results' })
+      const filtered = await filter.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+      const fp = filtered ? await filter.evaluate((el) => [...el.querySelectorAll('button')].map((b) => ({ t: b.textContent.trim(), on: b.getAttribute('aria-pressed') === 'true', h: b.getBoundingClientRect().height }))) : []
+      const chromeHidden = vp === 'mobile' ? await page.evaluate(() => { const h = document.querySelector('header[data-testid="member-header"]'); return !h || getComputedStyle(h).display === 'none' }) : true
+      notes.push(`v8 search: filters ${fp.map((b) => `${b.t}${b.on ? '*' : ''}`).join(', ') || 'none'}; app header hidden on a phone ${chromeHidden}`)
+      await step(page, vp, 'V3', 'discover-search')
+      if (fp.map((b) => b.t).join('|') !== 'All|Creators|Posts|Topics' || fp.filter((b) => b.on).length !== 1 || !fp[0]?.on || fp.some((b) => b.h < 43.5) || !chromeHidden)
+        problems.push('Discover search is not the v8 results (All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone)')
+      await page.getByTestId('discover-search-back').click().catch(() => {})
+      await page.waitForURL(/\/app\/discover$/, { timeout: TIMEOUT }).catch(() => {})
+      // v8 interest page: the chosen interest's hero (name, Follow, Share), Top and New, the colour grid; full screen on
+      // a phone with a clear Back bar. Follow is not pressed.
+      const chosen = await page.getByTestId('discover-hero-link').getAttribute('href').catch(() => null)
+      if (chosen && /^\/app\/topics\//.test(chosen)) {
+        await page.goto(appUrl(chosen))
+        const thero = page.getByTestId('v8-topic-hero')
+        const shown = await thero.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
+        await page.getByTestId('v8-interest-grid').waitFor({ timeout: TIMEOUT }).catch(() => {})
+        const ip = shown ? await page.evaluate(() => {
+          const q = (s) => document.querySelector(s)
+          const tabs = [...document.querySelectorAll('[data-testid="v8-interest-tabs"] [role="tab"]')].map((t) => `${t.textContent.trim()}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`)
+          const h = document.querySelector('header[data-testid="member-header"]')
+          return { name: q('[data-testid="v8-topic-hero"] h1')?.textContent.trim() ?? null, follow: !!q('[data-testid="v8-topic-hero"] [data-testid="topic-interest"]'),
+            share: !!q('[data-testid="v8-topic-hero"] [data-testid="v8-topic-share"]'), back: !!q('[data-testid="v8-topic-bar"] [data-testid="nav-back"]'), tabs,
+            tiles: document.querySelectorAll('[data-testid="v8-interest-grid"] [data-testid="mosaic-tile"]').length, empty: !!q('[data-testid="topic-empty"]'),
+            headerHidden: !h || getComputedStyle(h).display === 'none', videos: document.querySelectorAll('main video').length }
+        }) : null
+        notes.push(`v8 interest page ${chosen}: ${ip ? `${ip.name}, Follow ${ip.follow}, Share ${ip.share}, Back ${ip.back}, tabs ${ip.tabs.join('/')}, ${ip.tiles} tiles${ip.empty ? ' (empty card)' : ''}, app header hidden ${ip.headerHidden}` : 'no v8 hero'}`)
+        await step(page, vp, 'V3', 'interest')
+        if (!ip || !ip.name || !ip.follow || !ip.share || !ip.back || ip.tabs.join('|') !== 'Top*|New' || (!ip.tiles && !ip.empty) || (vp === 'mobile' && !ip.headerHidden) || ip.videos)
+          problems.push('the interest page is not the v8 design (hero with the name, Follow and Share; Back; Top and New; the colour grid)')
+      } else notes.push('no chosen interest to open (For you)')
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-header').waitFor({ timeout: TIMEOUT })
       const helpToggle = page.getByTestId('v3-help-toggle')
@@ -1145,7 +1243,9 @@ async function established(browser, vp) {
       await step(page, vp, 'J1', 'sports')
       await page.getByRole('link', { name: 'Football (Soccer)', exact: true }).first().click()
       await page.waitForURL(/\/app\/topics\/int\.sports\/top\.football$/)
-      const posts = await visible(page.locator('article[data-testid="post"]').filter({ hasText: 'Kofi' }))
+      // v8 (design_v3): a topic's posts are the colour grid's tiles (each names its creator); otherwise the post cards.
+      const v8Topic = (await designV3(page)) && (await page.getByTestId('v8-interest-grid').waitFor({ timeout: TIMEOUT }).then(() => true, () => false))
+      const posts = await visible(page.locator(v8Topic ? '[data-testid="v8-interest-grid"] a[data-testid="mosaic-tile"]' : 'article[data-testid="post"]').filter({ hasText: 'Kofi' }))
       await step(page, vp, 'J1', 'football')
       await backButton(page).click()
       await page.waitForURL(/\/app\/topics\/int\.sports$/)
@@ -1163,7 +1263,7 @@ async function established(browser, vp) {
       }
       const topicsOn = signature ? (await page.getByTestId('discover-tab-topics').getAttribute('aria-selected')) === 'true' : true
       const panel = signature ? `; Topics tab chosen after Back ${topicsOn}` : ''
-      notes.push(`Football (Soccer) lists Kofi's posts ${posts}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
+      notes.push(`Football (Soccer) lists Kofi's posts ${posts}${v8Topic ? ' (v8 grid)' : ''}; page scroll ${y0} then ${y1}, topic row ${x0} then ${x1}${panel}`)
       return posts && near(y1, y0) && near(x1, x0) && topicsOn
     })
 
@@ -1919,7 +2019,9 @@ async function established(browser, vp) {
             const mr = m.getBoundingClientRect()
             // Premium redesign (design_v3, PR A, the approved concept): a photo post is the full-width media card with its
             // caption set on the picture, inside the card; the share row still sits below the picture.
-            const onCard = !!c && !!a.querySelector('[data-testid="v3-media-card"]')?.contains(c)
+            // v8 (Dec 25): a Home card is a colour block with its caption on the colour (above the picture in light, below
+            // it in dark), inside the block; the counts pill still sits below the picture.
+            const onCard = !!c && (!!a.querySelector('[data-testid="v3-media-card"]')?.contains(c) || !!a.querySelector('[data-testid="v8-block"]')?.contains(c))
             if (c && !onCard && mr.bottom > c.getBoundingClientRect().top + 1) out.bad++
             if (b && mr.bottom > b.getBoundingClientRect().top + 1) out.bad++
           }
