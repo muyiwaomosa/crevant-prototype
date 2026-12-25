@@ -324,6 +324,9 @@ declare
   -- Premium redesign v8 small reads (20270131300000, held from member Production): Member since, Insights totals,
   -- Activity's new posts and the first takes of several posts (members only, read only; checked in 146 and 99996).
   v8_small_reads text[] := array['app_activity_new_posts', 'app_insights_totals', 'app_member_since', 'app_posts_takes'];
+  -- Premium redesign v8 Champions photos (20270131400000, held from member Production): the opt-in that records its
+  -- wording (a second app_champions_set_show) and the member's own wording read (checked in 147 and 99997).
+  v8_champions text[] := array['app_champions_opt_in', 'app_champions_set_show'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
@@ -555,6 +558,9 @@ begin
   end if;
   if to_regprocedure('public.app_posts_takes(uuid[], integer)') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_small_reads) x);
+  end if;
+  if to_regprocedure('public.app_champions_opt_in()') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v8_champions) x);
   end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
@@ -966,6 +972,9 @@ begin
                      -- SP-PRODUCT-005D leaderboard categories (20270130100000, check 130): app_champions_category reads its board
                      -- through its own owner-only sim function, with every safeguard of the Overall board.
                      || case when to_regprocedure('sim.champions_category_board(uuid, text, text)') is not null then '|champions_category_board' else '' end
+                     -- Premium redesign v8 Champions photos (20270131400000, check 147): the opt-in calls read the current
+                     -- wording version through its own constant function (no table, no member data).
+                     || case when to_regprocedure('sim.champions_opt_in_wording()') is not null then '|champions_opt_in_wording' else '' end
                      || ')\M)')) then
     raise exception 'FAIL: a social or member function reaches private admin, waitlist or analytics data';
   end if;
