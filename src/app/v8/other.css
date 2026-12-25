@@ -1643,7 +1643,7 @@
 :root[data-design-v3] [data-testid='activity-kind-icon']:is([data-kind='like'], [data-kind='take']) {
   --v8-ibc: var(--v8-coral);
 }
-:root[data-design-v3] [data-testid='activity-kind-icon']:is([data-kind='follow'], [data-kind='repost']) {
+:root[data-design-v3] [data-testid='activity-kind-icon']:is([data-kind='follow'], [data-kind='repost'], [data-kind='post']) {
   --v8-ibc: var(--v8-saffron);
 }
 :root[data-design-v3] [data-testid='activity-kind-icon'][data-kind='mention'] {
@@ -1758,4 +1758,121 @@
 :root[data-design-v3] button[role='switch'][aria-checked]:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Insights trends (O27): four coloured totals, then the reactions received each day as bars (the peak in coral). */
+:root[data-design-v3] .v8o-trends {
+  margin: 0 0 16px;
+}
+:root[data-design-v3] .v8o-trend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+:root[data-design-v3] .v8o-trend,
+:root[data-design-v3] .v8o-trend-skel {
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  padding: 16px;
+  border-radius: 26px;
+}
+:root[data-design-v3] .v8o-trend {
+  background: var(--v8-tf);
+  color: var(--v8-tt);
+}
+:root[data-design-v3] .v8o-trend[data-tone='0'] {
+  --v8-tf: var(--v8-block-1);
+  --v8-tt: var(--v8-block-1-text);
+}
+:root[data-design-v3] .v8o-trend[data-tone='1'] {
+  --v8-tf: var(--v8-block-2);
+  --v8-tt: var(--v8-block-2-text);
+}
+:root[data-design-v3] .v8o-trend[data-tone='2'] {
+  --v8-tf: var(--v8-block-3);
+  --v8-tt: var(--v8-block-3-text);
+}
+:root[data-design-v3] .v8o-trend[data-tone='3'] {
+  --v8-tf: var(--v8-block-4);
+  --v8-tt: var(--v8-block-4-text);
+}
+:root[data-design-v3][data-theme='dark'] .v8o-trend[data-tone='1'] {
+  --v8-tf: var(--v8-dark-field-2);
+  --v8-tt: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .v8o-trend[data-tone='2'] {
+  --v8-tf: var(--v8-dark-field-3);
+  --v8-tt: #ffffff;
+}
+:root[data-design-v3][data-theme='dark'] .v8o-trend[data-tone='3'] {
+  --v8-tf: var(--v8-dark-field-4);
+  --v8-tt: #ffffff;
+}
+:root[data-design-v3] .v8o-trend dt {
+  font: 700 15px/1.2 var(--v8-font-body);
+}
+:root[data-design-v3] .v8o-trend dd {
+  margin: 0;
+}
+:root[data-design-v3] .v8o-trend .v8o-trend-value {
+  margin-top: auto;
+  font: 900 40px/1 var(--v8-font-display);
+  font-stretch: 115%;
+}
+:root[data-design-v3] .v8o-trend .v8o-trend-delta {
+  margin-top: 6px;
+  font: 600 13px/1.25 var(--v8-font-body);
+}
+:root[data-design-v3] .v8o-trend-chart {
+  margin: 10px 0 0;
+  padding: 18px;
+  border-radius: 28px;
+  background: var(--v8-surf);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8o-trend-chart figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root[data-design-v3] .v8o-trend-chart figcaption b {
+  font: 800 18px/1.2 var(--v8-font-body);
+}
+:root[data-design-v3] .v8o-trend-chart figcaption span {
+  font: 500 13px/1.3 var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8o-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 150px;
+  margin-top: 16px;
+}
+:root[data-design-v3] .v8o-bar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+}
+:root[data-design-v3] .v8o-bar i {
+  width: 100%;
+  border-radius: 10px;
+  background: var(--v8-cobalt);
+}
+:root[data-design-v3][data-theme='dark'] .v8o-bar i {
+  background: var(--v8-seafoam);
+}
+:root[data-design-v3] .v8o-bar[data-peak] i {
+  background: var(--v8-coral);
+}
+:root[data-design-v3] .v8o-bar small {
+  font: 700 12px/1 var(--v8-font-body);
+  color: var(--v8-ink2);
 }

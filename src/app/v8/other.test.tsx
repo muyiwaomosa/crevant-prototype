@@ -368,3 +368,97 @@ describe('Insights and Your Clique with design_v3 off', () => {
     expect(document.querySelector('[data-v8-page]')).toBeNull()
   })
 })
+
+// ---------------------------------------------------------------------------
+// The v8 small reads (insightsTotals, activityNewPosts): shown when they answer, hidden when they answer null.
+
+const TOTALS = {
+  days: 28,
+  totals: { likes: 1200, comments: 48, saves: 64, reactions: 17, reposts: 21 },
+  previous: { likes: 1000, comments: 48, saves: 55, reactions: 20, reposts: 18 },
+  dailyReactions: [
+    { day: '2026-12-20', count: 2 },
+    { day: '2026-12-21', count: 5 },
+  ],
+}
+
+describe.each(['light', 'dark'] as const)('Insights trends, %s skin', (skin) => {
+  it('the four totals against the period before, and the daily reactions; no points words', async () => {
+    setSkin(skin)
+    const asked: Array<number | null> = []
+    renderApp(makeApi(V3, { insightsTotals: async (d: number | null) => (asked.push(d), TOTALS) } as never), '/app/insights')
+    const t = await screen.findByTestId('v8-insights-trends')
+    expect(asked).toEqual([28])
+    expect(within(t).getByTestId('v8-trend-likes').textContent).toContain('1.2k')
+    expect(within(t).getByTestId('v8-trend-likes').textContent).toContain('+20% vs previous 28 days')
+    expect(within(t).getByTestId('v8-trend-comments').textContent).toContain('Same as previous 28 days')
+    expect(within(t).getByTestId('v8-trend-reactions').textContent).toContain('−15% vs previous 28 days')
+    expect(within(t).getByRole('img').getAttribute('aria-label')).toMatch(/^Reactions each day, last 28 days: /)
+    expect(t.textContent).not.toMatch(/point|50\/50|\$/i)
+    await noViolations(t)
+  })
+  it('null (not on this database, or switched off): the section is left out', async () => {
+    setSkin(skin)
+    renderApp(makeApi(V3, { insightsTotals: async () => null } as never), '/app/insights')
+    await screen.findByTestId('v8-insights-bar')
+    await waitFor(() => expect(screen.queryByTestId('v8-insights-trends-loading')).toBeNull())
+    expect(screen.queryByTestId('v8-insights-trends')).toBeNull()
+  })
+})
+
+describe('Insights trends with design_v3 off', () => {
+  it('never read, never shown', async () => {
+    const read = vi.fn(async () => TOTALS)
+    renderApp(makeApi({}, { insightsTotals: read } as never), '/app/insights')
+    await screen.findByRole('heading', { level: 1, name: 'Insights' })
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(read).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('v8-insights-trends')).toBeNull()
+  })
+})
+
+const FEED_SWITCHES = { activityCentre: true, activityCentreAvailable: true, activityFeed: true }
+const newPost = (key: string, h: number, unread: boolean) => ({ key, kind: 'post', at: ago(h), actor: MARCUS, postId: ORIGINAL.id, commentId: null, excerpt: 'First light over the ridge', unread, media: null })
+const feedApi = (switches: Partial<Features>, newPosts: unknown, extra: Partial<AppApi> = {}) =>
+  makeApi(switches, {
+    activityFeed: async () => ({ readThrough: null, items: [] }),
+    activitySummary: async () => ({ fresh: 0, unreadReplies: 0 }),
+    activityNewPosts: async () => newPosts,
+    ...extra,
+  } as never)
+
+describe.each(['light', 'dark'] as const)('Activity, New posts, %s skin', (skin) => {
+  it('a New posts view lists them ("posted"); opening one marks it read', async () => {
+    setSkin(skin)
+    const marked: string[][] = []
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, { readThrough: null, items: [newPost('n1', 1, true), newPost('n2', 30, false)] }, { markActivityRead: async (k: string[]) => void marked.push(k) } as never), '/app/activity')
+    const chip = await screen.findByTestId('activity-filter-posts')
+    expect(chip.textContent).toBe('New posts')
+    fireEvent.click(chip)
+    const rows = await screen.findAllByTestId('activity-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].getAttribute('data-kind')).toBe('post')
+    expect(rows[0].textContent).toContain('Marcus Bell posted')
+    expect(rows[0].getAttribute('data-unread')).toBe('true')
+    fireEvent.click(within(rows[0]).getByRole('link'))
+    await waitFor(() => expect(marked).toEqual([['n1']]))
+  })
+  it('null: no New posts view', async () => {
+    setSkin(skin)
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null), '/app/activity')
+    await screen.findByTestId('activity-filter')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+  })
+})
+
+describe('Activity with design_v3 off', () => {
+  it('the new-posts read is never made and there is no New posts view', async () => {
+    const read = vi.fn(async () => ({ readThrough: null, items: [newPost('n1', 1, true)] }))
+    renderApp(feedApi({ designV2: true, ...FEED_SWITCHES }, null, { activityNewPosts: read } as never), '/app/activity')
+    await screen.findByTestId('activity-filter')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(read).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+  })
+})
