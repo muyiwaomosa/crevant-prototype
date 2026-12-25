@@ -1046,6 +1046,8 @@ async function established(browser, vp) {
           clique: (el.querySelector('[data-testid="profile-clique"]')?.textContent || '').replace(/\s+/g, ' ').trim(),
         } : null)).catch(() => null)
         if (v8other) {
+          // The counts come from their own read after the page appears: wait for them (still required below).
+          await page.waitForFunction(() => { const t = [...document.querySelectorAll('[data-testid="profile-tabs"] [role="tab"]')]; return t.length > 0 && t.every((x) => / · /.test(x.textContent || '')) }, null, { timeout: TIMEOUT }).catch(() => {})
           const counted = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map(flat)
           notes.push(`${username}'s v8 profile: cover ${v8other.cover}, tabs ${counted.join(', ')}, Clique button ${v8other.clique}`)
           if (!v8other.cover || !counted.length || counted.some((t) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(t))) problems.push('someone else’s v8 profile has no cover band or no counted Posts and Reactions tabs')

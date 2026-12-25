@@ -953,3 +953,9 @@ test('v8 V3 waits for the interest page Follow and the own profile number tiles,
   assert.match(ux, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share/)
   assert.match(ux, /if \(!own\.caps \|\| !own\.tiles\) problems\.push/)
 })
+
+test('v8 V3 waits for the counts on someone else\'s profile tabs, which load from their own read, and still requires them', () => {
+  const ux = readFileSync(new URL('../e2e/hosted/sp-ux-002-v13.hosted.cjs', import.meta.url), 'utf8')
+  assert.match(ux, /t\.every\(\(x\) => \/ · \/\.test\(x\.textContent \|\| ''\)\)/)
+  assert.match(ux, /if \(!v8other\.cover \|\| !counted\.length \|\| counted\.some\(\(t\) => !\/\^\(Posts\|Reactions\) · /)
+})
