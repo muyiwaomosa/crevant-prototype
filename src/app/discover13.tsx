@@ -16,7 +16,7 @@ import { capacityLabel, useCliqueLimit } from './cliqueLimit'
 import { MosaicGrid, MosaicSkeleton, mosaicKind, useBrokenMedia, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './profileSignature.css'
-import { V8DiscoverBlend, V8Grid, V8InterestsGrid, V8SearchResults, V8TopicView } from './v8/discover'
+import { V8ForYou, V8Grid, V8InterestsGrid, V8InterestsView, V8ReactionsView, V8SearchResults, V8TopicView, useDiscoverReactions } from './v8/discover'
 
 /**
  * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
@@ -638,12 +638,24 @@ function SignatureDiscover() {
   const v3 = useDesignV3On()
   const lead = v3 ? null : headerLead
   // v8 (design_v3): the sub line says what the page is made from: the member's interests (when they chose some) and
-  // this week's Popular. Known once the pills are (V8DiscoverBlend reports it).
+  // this week's Popular. Known once the member's interests are (the views report it).
   const [ownInterests, setOwnInterests] = useState<boolean | null>(null)
-  // v8.1 (design_v3): no Posts / Topics / Creators control. Discover's sections each have See all: all interests and
-  // the creators open here as their own screen (the same ?tab= views, with a Back bar), and the posts grid (Popular and
-  // Latest, with Filters) continues the page as "More to explore".
-  const section = v3 && !searching && tab !== 'posts'
+  // v8.2 (design_v3, founder Dec 25: "simplify"): one segmented control under the search, For you | Interests |
+  // Reactions, in the address as ?tab= (none, topics, reactions; replacing the entry, so Back leaves Discover and
+  // returning shows the same view). Reactions shows only while one of its reads is there. Creators (See all, and Add to
+  // Clique) stays its own screen under a Back bar (?tab=creators).
+  const reactions = useDiscoverReactions(v3)
+  const rawTab = params.get('tab')
+  const view: V8View = tab === 'topics' ? 'interests' : rawTab === 'reactions' && reactions.available !== false ? 'reactions' : 'for-you'
+  const views = V8_VIEWS.filter(([v]) => v !== 'reactions' || reactions.available === true || view === 'reactions')
+  const chooseView = (next: V8View) => {
+    if (next === view) return
+    const p = new URLSearchParams(params)
+    if (next === 'for-you') p.delete('tab')
+    else p.set('tab', next === 'interests' ? 'topics' : 'reactions')
+    setParams(p, { replace: true })
+  }
+  const section = v3 && !searching && tab === 'creators'
   const postsControls = (
     <div className="flex items-center gap-2">
       <div role="group" aria-label="Show posts" className={v3 ? 'v8d-feed-chips' : 'flex flex-1 gap-2'}>
@@ -700,14 +712,14 @@ function SignatureDiscover() {
               <button type="button" onClick={() => chooseTab('posts')} aria-label="Back to Discover" className="v8d-back" data-testid="discover-section-back">
                 <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
               </button>
-              <h1 className="v8d-search-title">{tab === 'topics' ? 'All interests' : 'Creators'}</h1>
+              <h1 className="v8d-search-title">Creators</h1>
               <span className="w-11" aria-hidden="true" />
             </div>
           ) : (
             <div className="v8d-bigt">
               <h1 className="sp3-title">Discover</h1>
               <p className="v8d-bigt-sub" data-testid="discover-sub">
-                {ownInterests === null ? '\u00a0' : ownInterests ? V8_DISCOVER_SUB.yours : V8_DISCOVER_SUB.none}
+                {view === 'reactions' ? V8_DISCOVER_SUB.reactions : ownInterests === null ? '\u00a0' : ownInterests ? V8_DISCOVER_SUB.yours : V8_DISCOVER_SUB.none}
               </p>
             </div>
           )
@@ -754,25 +766,36 @@ function SignatureDiscover() {
           v3 ? <V8SearchResults q={q} cacheKey={`${CACHE}:signature-search:${q}`} /> : <SignatureSearchResults q={q} />
         ) : (
           v3 ? (
-            tab === 'posts' ? (
-              <>
-                <V8DiscoverBlend onOwnInterests={setOwnInterests} />
-                <section aria-labelledby={`${tabsId}-more`} className="v8d-sec v8d-more-sec" data-testid="discover-more-posts">
-                  <div className="v8d-sh">
-                    <h2 id={`${tabsId}-more`} className="v8d-sh-title">
-                      More to explore
-                    </h2>
-                  </div>
-                  <div className="v8d-more-controls">{postsControls}</div>
-                  {filtersOpen && <SignatureFilters id={panelId} kind={kind} onKind={(k) => change('kind', k)} />}
-                  <SignatureFeed feed={feed} kind={kind} />
-                </section>
-              </>
-            ) : (
-              <div data-testid={`discover-panel-${tab}`} className="v8d-section-view">
-                {tab === 'topics' && <AllTopics cacheKey={`${CACHE}:signature:topics`} scrollId="discover:topics" />}
-                {tab === 'creators' && <AllCreators porcelain />}
+            section ? (
+              <div data-testid="discover-panel-creators" className="v8d-section-view">
+                <AllCreators porcelain />
               </div>
+            ) : (
+              <>
+                <div className="v8d-views">
+                  <V8ViewControl id={tabsId} views={views} value={view} onChange={chooseView} />
+                  {view === 'for-you' && (
+                    <button
+                      type="button"
+                      aria-expanded={filtersOpen}
+                      aria-controls={panelId}
+                      aria-label={kind || feed === 'latest' ? `Filters, ${feed === 'latest' ? 'Latest' : 'For you'}${kind ? `, ${kindLabel} only` : ''}` : 'Filters'}
+                      onClick={() => setFiltersOpen((o) => !o)}
+                      className="v8d-filters"
+                      data-testid="discover-filters"
+                    >
+                      <SlidersHorizontal className="size-6" strokeWidth={2} aria-hidden="true" />
+                      {(kind || feed === 'latest') && <span className="v8d-filters-on" aria-hidden="true" data-testid="discover-filters-on" />}
+                    </button>
+                  )}
+                </div>
+                {view === 'for-you' && filtersOpen && <V8Filters id={panelId} feed={feed} kind={kind} onFeed={(f) => change('feed', f === 'popular' ? null : f)} onKind={(k) => change('kind', k)} />}
+                <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${view}`} data-testid={`discover-panel-${view === 'for-you' ? 'posts' : view === 'interests' ? 'topics' : 'reactions'}`} className="v8d-view">
+                  {view === 'for-you' && <V8ForYou feed={feed} kind={kind} onOwnInterests={setOwnInterests} />}
+                  {view === 'interests' && <V8InterestsView onOwnInterests={setOwnInterests} />}
+                  {view === 'reactions' && <V8ReactionsView answer={reactions.answer} />}
+                </div>
+              </>
             )
           ) : (
           <>
@@ -813,7 +836,85 @@ const FOR_YOU = 'for-you'
 export const V8_DISCOVER_SUB = {
   yours: 'From your interests and this week’s popular posts',
   none: 'Popular interests, creators and posts',
+  reactions: 'The most-loved and newest reactions',
 } as const
+
+/** v8.2 Discover's views (the segmented control): For you, Interests and Reactions. */
+export type V8View = 'for-you' | 'interests' | 'reactions'
+export const V8_VIEWS: Array<[V8View, string, string]> = [
+  ['for-you', 'For you', 'discover-tab-posts'],
+  ['interests', 'Interests', 'discover-tab-topics'],
+  ['reactions', 'Reactions', 'discover-tab-reactions'],
+]
+
+/** The views as the foundation's segmented control (.v8-seg): a real tab list, the arrow keys moving between them. */
+function V8ViewControl({ id, views, value, onChange }: { id: string; views: Array<[V8View, string, string]>; value: V8View; onChange: (v: V8View) => void }) {
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const at = views.findIndex(([v]) => v === value)
+    const next = views[(at + (e.key === 'ArrowRight' ? 1 : views.length - 1)) % views.length]
+    onChange(next[0])
+    ;(e.currentTarget.querySelector(`[data-testid="${next[2]}"]`) as HTMLElement | null)?.focus()
+  }
+  return (
+    <div role="tablist" aria-label="Discover" className="v8-seg v8d-views-seg" onKeyDown={onKey} data-testid="discover-seg">
+      {views.map(([v, label, testId]) => (
+        <button
+          key={v}
+          id={`${id}-${v}`}
+          type="button"
+          role="tab"
+          aria-selected={v === value}
+          aria-controls={`${id}-panel`}
+          tabIndex={v === value ? 0 : -1}
+          onClick={() => onChange(v)}
+          data-testid={testId}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** For you's Filters (v8.2): For you or Latest, the kind of post, Popular this week, and Personalize your feed. */
+function V8Filters({ id, feed, kind, onFeed, onKind }: { id: string; feed: DiscoverFeed; kind: PopularKind | null; onFeed: (f: DiscoverFeed) => void; onKind: (k: PopularKind | null) => void }) {
+  const { myInterests } = useUx13Discover()
+  const order: Array<[DiscoverFeed, string]> = [
+    ['popular', 'For you'],
+    ['latest', 'Latest'],
+  ]
+  return (
+    <div id={id} className="v8d-filter-panel" data-testid="discover-filter-panel">
+      <div role="group" aria-label="Show posts" className="v8d-filter-row">
+        {order.map(([key, label]) => (
+          <button key={key} type="button" className="v8d-pill" aria-pressed={feed === key} data-on={feed === key ? 'true' : undefined} onClick={() => onFeed(key)} data-testid={`discover-chip-${key}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="group" aria-label="Kind of post" className="v8d-filter-row">
+        {KINDS.map(([k, label]) => (
+          <button key={label} type="button" className="v8d-pill" aria-pressed={k === kind} data-on={k === kind ? 'true' : undefined} onClick={() => onKind(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="v8d-filter-row">
+        <Link to="/app/discover/popular" className="v8d-pill" data-testid="discover-popular-week">
+          Popular this week
+        </Link>
+        {myInterests && (
+          <Link to="/app/interests" className="v8d-pill" data-testid="personalize-feed">
+            <SlidersHorizontal className="size-4" strokeWidth={2} aria-hidden="true" />
+            Personalize your feed
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+}
 // The pill chosen last, so Back from a post or a profile returns to the same interest (this tab's session only).
 let keptPick: string | null = null
 /** For tests: forget the chosen pill. */

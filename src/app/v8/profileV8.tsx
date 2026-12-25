@@ -40,8 +40,14 @@ import './profile-create.css'
  * quiet line, so the follow lists are still reachable.
  *
  * Your own profile: the portrait, the name, "@handle • Member since …", colour tiles (Posts, Reactions, In your
- * Clique, from the server's counts and your relationships), Edit profile and Your Clique; Settings and Help & support
- * as rows at the foot of the page (V8ProfileFoot).
+ * Clique, from the server's counts and your relationships) and Edit profile; Settings and Help & support as rows at the
+ * foot of the page (V8ProfileFoot).
+ *
+ * v8.2 (founder, Dec 25: "reactions showing up twice, clique showing up twice and posts"): each thing shows once. The
+ * counts are the tile row only (on someone else's profile too: Posts and Reactions), and the tabs hold content, never a
+ * count: Posts (posts and reactions together, newest first, a reaction marked as one), Stories (posts with a long-form
+ * story, only where the read has some) and Saved (yours alone). The Reactions tile filters Posts to reactions; the
+ * Clique tile opens your Clique, so the "Your Clique" button shows only when that tile can't (no relationships read).
  */
 
 /** "Member since March 2026" from the server's Member since read; null (no line) without it, on null or on an error. */
@@ -76,6 +82,7 @@ export function V8ProfileHeader({
   postCounts,
   onSeePosts,
   onSeeReactions,
+  reactionsOnly = false,
 }: {
   member: Member
   onChange: () => Promise<void>
@@ -84,7 +91,10 @@ export function V8ProfileHeader({
   postCounts?: MemberPostCounts | null
   onSeePosts: () => void
   onSeeReactions?: () => void
+  /** v8.2: the Posts tab shows reactions only (the Reactions tile is pressed). */
+  reactionsOnly?: boolean
 }) {
+  const api = useAppApi()
   const ux = useUx13()
   const features = useFeatures()
   const skin = useV8Skin()
@@ -96,6 +106,11 @@ export function V8ProfileHeader({
   const creator = usePublicCreatorInfo(member.id)
   const hasPicture = useHasPicture(member.id)
   const since = useMemberSince(member.id)
+  // Your own Clique's size, for its tile (null where the relationships read fails: the "Your Clique" button then).
+  const rels = useLoad(async () => (member.isMe ? ((await api.relationships().catch(() => null)) ?? null) : null), [api, member.isMe], {
+    cacheKey: member.isMe ? `v8-own-clique:${member.id}` : undefined,
+  })
+  const cliqueCount = member.isMe && rels.data ? rels.data.filter((r) => r.inMyClique).length : null
   const [photo, setPhoto] = useState(false)
   const share = useShareProfile(member)
   const cover = useCoverLink(member.id)
@@ -198,7 +213,7 @@ export function V8ProfileHeader({
           </div>
         )}
         <SampleCreatorDisclosure memberId={member.id} />
-        {member.isMe && <OwnStats member={member} postCounts={postCounts} onSeePosts={onSeePosts} onSeeReactions={onSeeReactions} />}
+        <V8Stats member={member} postCounts={postCounts} clique={cliqueCount} onSeePosts={onSeePosts} onSeeReactions={onSeeReactions} reactionsOnly={reactionsOnly} />
         <FollowLine member={member} listsOpen={listsOpen} />
         {!member.isMe && listsOpen && <FollowedBy memberId={member.id} />}
         <div className="v8p-acts" data-testid="profile-actions" data-context={member.isMe ? 'owner' : 'visitor'}>
@@ -207,9 +222,12 @@ export function V8ProfileHeader({
               <Link to="/app/profile?edit=1" className="v8p-btn" data-tone="secondary" data-testid="profile-edit">
                 <Pencil className="size-4 shrink-0" aria-hidden="true" /> Edit profile
               </Link>
-              <Link to="/app/clique" className="v8p-btn" data-tone="secondary" data-testid="v8-profile-clique-link">
-                <Users className="size-4 shrink-0" aria-hidden="true" /> Your Clique
-              </Link>
+              {/* The Clique tile opens your Clique; this button only while that tile can't show (no relationships read). */}
+              {cliqueCount === null && !rels.loading && (
+                <Link to="/app/clique" className="v8p-btn" data-tone="secondary" data-testid="v8-profile-clique-link">
+                  <Users className="size-4 shrink-0" aria-hidden="true" /> Your Clique
+                </Link>
+              )}
             </div>
           ) : official ? (
             <OfficialProfileActions memberId={member.id} followedByMe={member.followedByMe} onChange={onChange} />
@@ -268,21 +286,43 @@ function FollowLine({ member, listsOpen }: { member: Member; listsOpen: boolean 
   )
 }
 
-/** Your own profile: Posts, Reactions and In your Clique as colour tiles. Each opens what it counts. */
-function OwnStats({ member, postCounts, onSeePosts, onSeeReactions }: { member: Member; postCounts?: MemberPostCounts | null; onSeePosts: () => void; onSeeReactions?: () => void }) {
-  const api = useAppApi()
+/**
+ * The number tiles (v8.2: on every profile, the only place the counts show). Posts shows the whole Posts tab; Reactions
+ * (where the server counts them apart) filters it to reactions and back, so it says whether it is pressed; In your
+ * Clique (your own profile only, from your relationships) opens your Clique.
+ */
+function V8Stats({
+  member,
+  postCounts,
+  clique,
+  onSeePosts,
+  onSeeReactions,
+  reactionsOnly,
+}: {
+  member: Member
+  postCounts?: MemberPostCounts | null
+  clique: number | null
+  onSeePosts: () => void
+  onSeeReactions?: () => void
+  reactionsOnly: boolean
+}) {
   const skin = useV8Skin()
-  const rels = useLoad(async () => (await api.relationships().catch(() => null)) ?? null, [api], { cacheKey: `v8-own-clique:${member.id}` })
-  const clique = rels.data ? rels.data.filter((r) => r.inMyClique).length : null
   const posts = postCounts ? postCounts.originals : member.postCount
-  const tiles: Array<{ n: number; label: string; field: V8Field; onClick?: () => void; to?: string; testId: string }> = [
+  const tiles: Array<{ n: number; label: string; field: V8Field; onClick?: () => void; pressed?: boolean; to?: string; testId: string }> = [
     { n: posts, label: posts === 1 ? 'Post' : 'Posts', field: tileField(0, skin), onClick: onSeePosts, testId: 'v8-stat-posts' },
   ]
   if (postCounts && onSeeReactions)
-    tiles.push({ n: postCounts.reactions, label: postCounts.reactions === 1 ? 'Reaction' : 'Reactions', field: tileField(1, skin), onClick: onSeeReactions, testId: 'v8-stat-reactions' })
-  if (clique !== null) tiles.push({ n: clique, label: 'In your Clique', field: tileField(2, skin), to: '/app/clique', testId: 'v8-stat-clique' })
+    tiles.push({
+      n: postCounts.reactions,
+      label: postCounts.reactions === 1 ? 'Reaction' : 'Reactions',
+      field: tileField(1, skin),
+      onClick: reactionsOnly ? onSeePosts : onSeeReactions,
+      pressed: reactionsOnly,
+      testId: 'v8-stat-reactions',
+    })
+  if (member.isMe && clique !== null) tiles.push({ n: clique, label: 'In your Clique', field: tileField(2, skin), to: '/app/clique', testId: 'v8-stat-clique' })
   return (
-    <ul className="v8p-stats" aria-label="Your numbers" data-testid="v8-own-stats">
+    <ul className="v8p-stats" aria-label={member.isMe ? 'Your numbers' : `${member.displayName}'s numbers`} data-testid="v8-own-stats" data-context={member.isMe ? 'owner' : 'visitor'}>
       {tiles.map((t) => {
         const inner = (
           <>
@@ -298,7 +338,7 @@ function OwnStats({ member, postCounts, onSeePosts, onSeeReactions }: { member: 
                 {inner}
               </Link>
             ) : (
-              <button type="button" onClick={t.onClick} aria-label={name} className="v8p-stat v8-press" data-testid={t.testId}>
+              <button type="button" onClick={t.onClick} aria-label={name} aria-pressed={t.pressed} className="v8p-stat v8-press" data-testid={t.testId}>
                 {inner}
               </button>
             )}
@@ -392,6 +432,7 @@ export function V8Masonry({
   action,
   unavailable,
   footer,
+  mark,
 }: {
   posts: Post[]
   label: string
@@ -403,6 +444,8 @@ export function V8Masonry({
   /** A post that can't be shown (no picture, no words): a quiet tile. */
   unavailable?: (p: Post) => boolean
   footer?: ReactNode
+  /** v8.2: a tile's corner mark beyond the post's own (Posts: "Reaction" for the reactions list; Stories: "Story"). */
+  mark?: (p: Post) => TileMark | null
 }) {
   const cols: Array<Array<{ p: Post; i: number }>> = [[], []]
   posts.forEach((p, i) => cols[i % 2].push({ p, i }))
@@ -414,7 +457,7 @@ export function V8Masonry({
             <ul>
               {col.map(({ p, i }) => (
                 <li key={p.id}>
-                  <V8Tile post={p} index={i} tall={i % 4 === 0 || i % 4 === 3} repost={reposts} sharer={sharer} action={action?.(p)} unavailable={unavailable?.(p) ?? false} />
+                  <V8Tile post={p} index={i} tall={i % 4 === 0 || i % 4 === 3} repost={reposts} sharer={sharer} action={action?.(p)} unavailable={unavailable?.(p) ?? false} mark={mark?.(p) ?? null} />
                 </li>
               ))}
             </ul>
@@ -426,14 +469,17 @@ export function V8Masonry({
   )
 }
 
-function V8Tile({ post, index, tall, repost, sharer, action, unavailable }: { post: Post; index: number; tall: boolean; repost?: boolean; sharer?: string; action?: ReactNode; unavailable: boolean }) {
+export type TileMark = 'Reaction' | 'Story'
+
+function V8Tile({ post, index, tall, repost, sharer, action, unavailable, mark = null }: { post: Post; index: number; tall: boolean; repost?: boolean; sharer?: string; action?: ReactNode; unavailable: boolean; mark?: TileMark | null }) {
   const skin = useV8Skin()
   const info = usePostReaction(post.id)
-  const take = !!info?.reaction
+  const take = !!info?.reaction || mark === 'Reaction'
+  const corner = mark === 'Story' ? 'Story' : take ? 'Reaction' : repost ? 'Repost' : null
   const kind = post.media?.kind
   // v8.1: the creator's chosen skin, else Auto.
   const field = useSkinnedField(post.id, skin, useV8Field({ id: kind === 'photo' ? post.id : null, src: usePhotoSrc(post), index: index + 1, skin }))
-  const label = tileLabel(post, { take, repost, sharer, length: kind === 'video' })
+  const label = `${tileLabel(post, { take, repost, sharer, length: kind === 'video' })}${mark === 'Story' ? '. With a story' : ''}`
   const words = tileExcerpt(post.body)
   const first = post.author.displayName.split(/\s+/)[0] || post.author.displayName
   const video = post.media?.kind === 'video' ? post.media : null
@@ -449,6 +495,7 @@ function V8Tile({ post, index, tall, repost, sharer, action, unavailable }: { po
         data-post-id={post.id}
         data-tall={tall ? 'true' : undefined}
         data-unavailable={unavailable ? 'true' : undefined}
+        data-marked={corner ? 'true' : undefined}
       >
         {kind && (
           <span className="v8p-tile-media" aria-hidden="true">
@@ -467,9 +514,9 @@ function V8Tile({ post, index, tall, repost, sharer, action, unavailable }: { po
             {first} <span>·</span> <Heart className="size-3" strokeWidth={2.4} /> {formatCompact(post.likeCount)}
           </small>
         </span>
-        {(take || repost) && (
-          <span className="v8p-tile-mark" aria-hidden="true" data-testid="grid-tile-badges">
-            {take ? 'Reaction' : 'Repost'}
+        {corner && (
+          <span className="v8p-tile-mark" aria-hidden="true" data-testid="grid-tile-badges" data-mark={corner.toLowerCase()}>
+            {corner}
           </span>
         )}
       </Link>
@@ -494,6 +541,9 @@ export function V8ProfileGridBody({
   busy,
   error,
   more,
+  label,
+  mark,
+  testId,
 }: {
   all: Post[]
   reposts?: boolean
@@ -502,6 +552,9 @@ export function V8ProfileGridBody({
   busy: boolean
   error: unknown
   more: () => void
+  label?: string
+  mark?: (p: Post) => TileMark | null
+  testId?: string
 }) {
   const end = useRef<HTMLDivElement>(null)
   const moreRef = useRef(more)
@@ -517,9 +570,11 @@ export function V8ProfileGridBody({
   return (
     <V8Masonry
       posts={all}
-      label={reposts ? 'Reposts' : 'Posts'}
+      label={label ?? (reposts ? 'Reposts' : 'Posts')}
       reposts={reposts}
       sharer={sharer}
+      mark={mark}
+      testId={testId}
       footer={
         <>
           {error !== null && <ErrorNote error={error} />}
@@ -638,10 +693,113 @@ function V8ReactionRow({ post, index, own }: { post: Post; index: number; own: b
   )
 }
 
-/** The profile tabs' labels: "Posts · 5" on someone else's profile where the server counts them; plain on your own. */
-export function v8TabLabel(id: 'posts' | 'reactions' | 'shared' | 'saved', label: string, counts: MemberPostCounts | null | undefined, own: boolean): string {
-  if (own || !counts) return label
-  if (id === 'posts') return `${label} · ${formatCompact(counts.originals)}`
-  if (id === 'reactions') return `${label} · ${formatCompact(counts.reactions)}`
-  return label
+// ---------------------------------------------------------------------------
+// v8.2: the Posts tab, posts and reactions together, and the Stories tab.
+
+const PAGE = 20
+const timeOf = (p: Post) => Date.parse(p.createdAt)
+function unique(list: Post[]): Post[] {
+  const seen = new Set<string>()
+  return list.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+}
+
+/**
+ * Two lists the server pages apart (originals and reactions, each newest first on (time, id)) shown as one, newest
+ * first. A post shows only once nothing older than it can still arrive from the other list: below the oldest post
+ * loaded of a list that has more, the merge waits, and "Show older" (or reaching the end) loads that list next.
+ */
+export function mergePages(
+  a: { posts: Post[]; done: boolean },
+  b: { posts: Post[]; done: boolean },
+): { shown: Post[]; next: Array<'a' | 'b'> } {
+  const ends = ([['a', a], ['b', b]] as const).filter(([, l]) => !l.done && l.posts.length > 0).map(([k, l]) => [k, timeOf(l.posts[l.posts.length - 1])] as const)
+  const cutoff = ends.length ? Math.max(...ends.map(([, t]) => t)) : -Infinity
+  const shown = unique([...a.posts, ...b.posts])
+    .filter((p) => timeOf(p) >= cutoff)
+    .sort((x, y) => timeOf(y) - timeOf(x) || (y.id < x.id ? -1 : y.id > x.id ? 1 : 0))
+  return { shown, next: ends.filter(([, t]) => t === cutoff).map(([k]) => k) }
+}
+
+/**
+ * Posts (v8.2, with profile_reactions): the member's posts and reactions in one masonry, newest first, each reaction
+ * marked "Reaction". Each list pages from the server as before; `onLoaded` hears every post loaded (for Stories).
+ */
+export function V8PostsAndReactions({
+  originals,
+  reactions,
+  loadOriginals,
+  loadReactions,
+  onLoaded,
+}: {
+  originals: Post[]
+  reactions: Post[]
+  loadOriginals: (before: PostCursor) => Promise<Post[]>
+  loadReactions: (before: PostCursor) => Promise<Post[]>
+  onLoaded?: (posts: Post[]) => void
+}) {
+  const [olderA, setOlderA] = useState<Post[]>([])
+  const [olderB, setOlderB] = useState<Post[]>([])
+  const [doneA, setDoneA] = useState(originals.length < PAGE)
+  const [doneB, setDoneB] = useState(reactions.length < PAGE)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const a = unique([...originals, ...olderA])
+  const b = unique([...reactions, ...olderB])
+  const reactionIds = new Set(b.map((p) => p.id))
+  const { shown, next } = mergePages({ posts: a, done: doneA }, { posts: b, done: doneB })
+  const loadedKey = [...a, ...b].map((p) => p.id).join(',')
+  const heard = useRef(onLoaded)
+  heard.current = onLoaded
+  useEffect(() => {
+    heard.current?.(mergePages({ posts: a, done: true }, { posts: b, done: true }).shown)
+    // Only when the loaded ids change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedKey])
+  async function more() {
+    if (busy || next.length === 0) return
+    setBusy(true)
+    setError(null)
+    try {
+      await Promise.all(
+        next.map(async (k) => {
+          const list = k === 'a' ? a : b
+          const got = await (k === 'a' ? loadOriginals : loadReactions)(cursorOf(list[list.length - 1]))
+          ;(k === 'a' ? setOlderA : setOlderB)((o) => [...o, ...got])
+          if (got.length < PAGE) (k === 'a' ? setDoneA : setDoneB)(true)
+        }),
+      )
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <V8ProfileGridBody
+      all={shown}
+      done={doneA && doneB}
+      busy={busy}
+      error={error}
+      more={() => void more()}
+      label="Posts and reactions"
+      mark={(p) => (reactionIds.has(p.id) ? 'Reaction' : null)}
+    />
+  )
+}
+
+/** Stories (v8.2): the posts loaded on this profile that carry a long-form story, newest first, each marked "Story". */
+export function V8Stories({ posts, owner }: { posts: Post[]; owner: string | null }) {
+  return <V8Masonry posts={posts} label={owner === null ? 'Your stories' : `${owner}'s stories`} testId="v8-stories-grid" mark={() => 'Story'} />
+}
+
+/** The reactions filter's line over the Posts tab (v8.2): what shows, and the way back to everything. */
+export function V8ReactionsFilter({ onShowAll }: { onShowAll: () => void }) {
+  return (
+    <p className="v8p-filter" data-testid="v8-reactions-filter">
+      <span>Showing reactions only</span>
+      <button type="button" onClick={onShowAll} className="v8p-filter-all" data-testid="v8-reactions-filter-all">
+        Show all posts
+      </button>
+    </p>
+  )
 }

@@ -235,12 +235,91 @@ describe("someone else's profile", () => {
     fireEvent.click(within(row).getByTestId('profile-clique'))
     expect(await within(header).findByTestId('relationship-notice')).toBeTruthy()
     expect(log.filter((k) => /^clique/.test(k))).toEqual([])
-    await waitFor(() => expect(tabNames()).toEqual(['Posts · 48', 'Reactions · 6']))
-    expect(screen.getByTestId('profile-tabs').className).toBe('v8-seg v8p-tabs')
+    // v8.2: the counts are the tile row only (Posts and Reactions; no Clique tile on someone else's profile) …
+    const stats = await within(header).findByTestId('v8-own-stats')
+    await waitFor(() => expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('48Posts'))
+    expect(within(stats).getByTestId('v8-stat-reactions').textContent).toBe('6Reactions')
+    expect(within(stats).queryByTestId('v8-stat-clique')).toBeNull()
+    expect(stats.getAttribute('aria-label')).toBe("Noor Haddad's numbers")
+    // … and the tabs hold content, never a count: no Reactions tab, and with no stories (the read answers nothing) and no
+    // Saved (yours alone), Posts is the only list, a heading in the v8 type.
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+    expect(screen.getByTestId('profile-posts-heading').className).toBe('v8p-posts-head')
+    expect(document.body.textContent).not.toMatch(/Posts · |Reactions · /)
+    // Posts: her posts and her reactions together, each reaction marked as one.
     const grid = await screen.findByTestId('profile-grid')
-    expect(within(grid).getAllByTestId('grid-tile').map((t) => t.dataset.postId)).toEqual(['n1', 'n2'])
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile').map((t) => t.dataset.postId).sort()).toEqual(['n1', 'n2', 'r1']))
+    const marked = within(grid).getAllByTestId('grid-tile').filter((t) => t.querySelector('[data-mark="reaction"]'))
+    expect(marked.map((t) => t.dataset.postId)).toEqual(['r1'])
     expect(grid.textContent).toContain('A sketchbook in every bag')
     expect(grid.textContent).toContain('391')
+  })
+
+  it('v8.2 posts and reactions merge newest first, and paging never lets an older post jump ahead of one still to load', async () => {
+    const { mergePages } = await import('./profileV8')
+    const at = (id: string, h: number) => ({ ...post(id, id), createdAt: new Date(Date.UTC(2026, 11, 25, 12) - h * 3600_000).toISOString() })
+    const a = [at('a1', 1), at('a2', 5)]
+    const b = [at('b1', 2), at('b2', 3), at('b3', 9)]
+    // Both lists have more: nothing older than the later of their oldest loaded posts (a2, 5h) shows yet.
+    let m = mergePages({ posts: a, done: false }, { posts: b, done: false })
+    expect(m.shown.map((p) => p.id)).toEqual(['a1', 'b1', 'b2', 'a2'])
+    expect(m.next).toEqual(['a'])
+    // The originals are done: the reactions still to come can only be older than b3, so everything shows.
+    m = mergePages({ posts: a, done: true }, { posts: b, done: false })
+    expect(m.shown.map((p) => p.id)).toEqual(['a1', 'b1', 'b2', 'a2', 'b3'])
+    expect(m.next).toEqual(['b'])
+    m = mergePages({ posts: a, done: true }, { posts: b, done: true })
+    expect(m.next).toEqual([])
+  })
+
+  it.each(SKINS)('%s: v8.2 the Reactions tile filters Posts to her reactions and back; the Support sheet opens the same filter', async (skin) => {
+    setSkin(skin)
+    const { api } = makeApi(V3)
+    renderAt('/app/u/noor', api)
+    const tile = await screen.findByTestId('v8-stat-reactions')
+    expect(tile.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(tile)
+    const rows = await screen.findByTestId('v8-reaction-rows')
+    expect(screen.getByTestId('profile-posts').dataset.filter).toBe('reactions')
+    expect(screen.getByTestId('v8-reactions-filter').textContent).toContain('Showing reactions only')
+    expect(screen.getByTestId('v8-stat-reactions').getAttribute('aria-pressed')).toBe('true')
+    expect(within(rows).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/app/post/r1'])
+    fireEvent.click(screen.getByTestId('v8-reactions-filter-all'))
+    await waitFor(() => expect(screen.queryByTestId('v8-reaction-rows')).toBeNull())
+    expect(screen.getByTestId('profile-posts').dataset.filter).toBe('all')
+    // Tapping the pressed tile again also shows everything.
+    fireEvent.click(screen.getByTestId('v8-stat-reactions'))
+    await screen.findByTestId('v8-reaction-rows')
+    fireEvent.click(screen.getByTestId('v8-stat-reactions'))
+    await waitFor(() => expect(screen.queryByTestId('v8-reaction-rows')).toBeNull())
+    fireEvent.click(screen.getByTestId('support-creator-button'))
+    fireEvent.click(await screen.findByTestId('support-see-reactions'))
+    expect(await screen.findByTestId('v8-reaction-rows')).toBeTruthy()
+  })
+
+  it('v8.2 Stories: a tab only when the post extras read has a story among her posts, listing just those', async () => {
+    const extras = vi.fn(async (ids: string[]) => Object.fromEntries(ids.filter((i) => i === 'n2' || i === 'r1').map((i) => [i, { skin: null, story: i === 'n2' ? 'The longer story.' : '   ' }])))
+    const { api } = makeApi(V3, { postExtras: extras as never })
+    renderAt('/app/u/noor', api)
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Stories']))
+    fireEvent.click(screen.getByRole('tab', { name: 'Stories' }))
+    const grid = await screen.findByTestId('v8-stories-grid')
+    // An empty story (r1) is no story.
+    expect(within(grid).getAllByTestId('grid-tile').map((t) => t.dataset.postId)).toEqual(['n2'])
+    expect(within(grid).getByTestId('grid-tile').getAttribute('aria-label')).toMatch(/With a story$/)
+    expect(grid.querySelector('[data-mark="story"]')?.textContent).toBe('Story')
+  })
+
+  it.each([
+    ['answers no stories', async () => ({})],
+    ['is missing (null)', async () => null],
+  ])('v8.2 Stories: no tab when the read %s', async (_, postExtras) => {
+    const { api } = makeApi(V3, { postExtras: postExtras as never })
+    renderAt('/app/u/noor', api)
+    await screen.findByTestId('profile-grid')
+    await act(async () => {})
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Stories' })).toBeNull()
   })
 
   it.each(SKINS)("%s: v8.1 a post tile shows its creator's chosen colour skin; the others stay Auto", async (skin) => {
@@ -297,7 +376,11 @@ describe("someone else's profile", () => {
     const { api } = makeApi(V3, { memberPostsOfKind: async () => [], memberPostCounts: async () => ({ originals: 0, reactions: 0, reposts: 0 }) })
     renderAt('/app/u/noor', api)
     await screen.findByTestId('profile-header')
-    await waitFor(() => expect(tabNames()).toEqual(['Posts · 0', 'Reactions · 0']))
+    const stats = await screen.findByTestId('v8-own-stats')
+    await waitFor(() => expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('0Posts'))
+    expect(within(stats).getByTestId('v8-stat-reactions').textContent).toBe('0Reactions')
+    expect(await screen.findByTestId('profile-posts-empty')).toBeTruthy()
+    expect(screen.getByTestId('profile-posts-empty').textContent).not.toContain('Reactions tab')
     await waitFor(() => expect(screen.queryByTestId('grid-tile')).toBeNull())
   })
 
@@ -315,9 +398,9 @@ describe("someone else's profile", () => {
 })
 
 describe('your own profile', () => {
-  it.each(SKINS)('%s: three number tiles, Edit profile and Your Clique, Posts, Reactions and Saved, then Settings and Help & support', async (skin) => {
+  it.each(SKINS)('%s: three number tiles, Edit profile (the Clique tile is the way to your Clique), Posts, Stories and Saved, then Settings and Help & support', async (skin) => {
     setSkin(skin)
-    const { api } = makeApi(V3)
+    const { api } = makeApi(V3, { postExtras: (async (ids: string[]) => (ids.includes('mr1') ? { mr1: { skin: null, story: 'How the leaf went.' } } : {})) as never })
     renderAt('/app/profile', api)
     const header = await screen.findByTestId('profile-header')
     expect(header.dataset.context).toBe('owner')
@@ -328,17 +411,33 @@ describe('your own profile', () => {
     expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('3Posts')
     expect(within(stats).getByTestId('v8-stat-reactions').textContent).toBe('2Reactions')
     expect(within(header).getByTestId('profile-edit')).toBeTruthy()
-    expect(within(header).getByTestId('v8-profile-clique-link').getAttribute('href')).toBe('/app/clique')
+    // v8.2: your Clique once, as its tile (a link to it); no "Your Clique" button beside Edit profile.
+    expect(within(stats).getByTestId('v8-stat-clique').getAttribute('href')).toBe('/app/clique')
+    expect(within(header).queryByTestId('v8-profile-clique-link')).toBeNull()
     expect(within(header).queryByTestId('support-creator-button')).toBeNull()
-    // Your own tabs carry no counts (the tiles say them).
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Saved']))
+    // Tabs hold content, never a count, and no Reactions tab (the Reactions tile filters Posts).
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Stories', 'Saved']))
+    const grid = await screen.findByTestId('profile-grid')
+    await waitFor(() => expect(within(grid).getAllByTestId('grid-tile').map((t) => t.dataset.postId).sort()).toEqual(['m1', 'mr1']))
+    fireEvent.click(screen.getByRole('tab', { name: 'Stories' }))
+    expect(within(await screen.findByTestId('v8-stories-grid')).getAllByTestId('grid-tile').map((t) => t.dataset.postId)).toEqual(['mr1'])
     expect(screen.getByRole('button', { name: 'Help & support' })).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Saved' }))
     const saved = await screen.findByTestId('saved-grid')
     expect(within(saved).getAllByTestId('grid-tile').map((t) => t.dataset.postId)).toEqual(['s1'])
-    fireEvent.click(screen.getByRole('tab', { name: 'Reactions' }))
+    fireEvent.click(within(stats).getByTestId('v8-stat-reactions'))
     const rows = await screen.findByTestId('v8-reaction-rows')
+    expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
     expect(await within(rows).findByText('You reacted to Priya')).toBeTruthy()
+  })
+
+  it('v8.2 without the relationships read: no Clique tile, so the "Your Clique" button stays the way there', async () => {
+    const { api } = makeApi(V3, { relationships: async () => Promise.reject(new Error('offline')) })
+    renderAt('/app/profile', api)
+    const header = await screen.findByTestId('profile-header')
+    const link = await within(header).findByTestId('v8-profile-clique-link')
+    expect(link.getAttribute('href')).toBe('/app/clique')
+    expect(within(header).queryByTestId('v8-stat-clique')).toBeNull()
   })
 })
 

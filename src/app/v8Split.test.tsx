@@ -116,9 +116,9 @@ function splitApi(features: Partial<Features> = {}): AppApi {
   return new Proxy(base, { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : k === 'then' ? undefined : async () => null) }) as AppApi
 }
 
-function renderSplit(api: AppApi) {
+function renderSplit(api: AppApi, at = '/app/split') {
   return render(
-    <MemoryRouter initialEntries={['/app/split']}>
+    <MemoryRouter initialEntries={[at]}>
       <AppApiProvider api={api}>
         <ConnectionProvider>
           <Routes>
@@ -309,6 +309,164 @@ describe('v8 Community Champions (design_v3)', () => {
     expect(list.className).toBe('overflow-hidden rounded-card border border-card-edge bg-card')
     expect(within(list).queryAllByTestId('v8-champions-pedestal')).toHaveLength(0)
     expect(within(list).getAllByRole('listitem').some((li) => li.dataset.place)).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// v8.2: Community Champions as My Split's own view ("Your points" | "Champions"), design_v3 only, while
+// community_champions is on and the board read exists. The same board, opt-in and privacy as /app/split/champions.
+
+function splitChampsApi(o: { on?: boolean; read?: boolean; v3?: boolean; journey?: boolean; periods?: boolean; board?: (s: ChampionsScope) => ChampionsPeriodBoard; wording?: string | null } = {}) {
+  const writes: string[] = []
+  const api = splitApi({ communityChampions: o.on !== false, championsPeriods: o.periods !== false, designV3: o.v3 !== false, splitJourney: o.journey !== false, ...(o.periods === false ? { livePoints: false } : {}) })
+  const extra: Record<string, unknown> = {
+    champions: o.read === false ? undefined : async (p: ChampionsPeriod) => todayBoard(p),
+    championsPeriod: async (sc: ChampionsScope) => (o.board ? o.board(sc) : periodBoard(sc)),
+    championsOptIn: async () => ({ optInWording: '2026-12-25', myOptInWording: o.wording === undefined ? '2026-12-25' : o.wording, showInChampions: true }),
+    setShowInChampions: async (show: boolean, wording?: string) => {
+      writes.push(`show:${show}:${wording ?? ''}`)
+      return show
+    },
+  }
+  const wrapped = new Proxy(api as unknown as Record<string, unknown>, {
+    get: (t, k: string) => (k in extra ? extra[k] : t[k]),
+  }) as unknown as AppApi
+  return { api: wrapped, writes }
+}
+
+describe('v8.2 My Split: Champions as its own view', () => {
+  for (const s of SKINS)
+    for (const journey of [false, true])
+      it(`${s}, split_journey ${journey ? 'on' : 'off'}: "Your points" | "Champions" at the top; Champions opens the full board in place, no Back, no repeated entry card`, async () => {
+        skin(s)
+        const { api, writes } = splitChampsApi({ journey })
+        renderSplit(api)
+        const views = await screen.findByRole('tablist', { name: 'My Split' })
+        expect(views.classList.contains('v8-seg')).toBe(true)
+        const tabs = within(views).getAllByRole('tab')
+        expect(tabs.map((t) => [t.textContent, t.getAttribute('aria-selected')])).toEqual([
+          ['Your points', 'true'],
+          ['Champions', 'false'],
+        ])
+        // The tablist sits before the page itself, which stays My Split's own (only the board's entry card is gone).
+        expect(views.compareDocumentPosition(screen.getByTestId('split-v3')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.getByTestId('split-view-points').hidden).toBe(false)
+        await settle()
+        expect(screen.queryByTestId('split-champions-entry')).toBeNull()
+        expect(screen.queryByTestId('champions-page')).toBeNull()
+        fireEvent.click(within(views).getByRole('tab', { name: 'Champions' }))
+        await screen.findByTestId('champions-list')
+        const page = screen.getByTestId('champions-page')
+        expect(screen.getByTestId('split-view-points').hidden).toBe(true)
+        expect(within(views).getByRole('tab', { name: 'Champions' }).getAttribute('aria-selected')).toBe('true')
+        expect(screen.getByTestId('split-view-champions').contains(page)).toBe(true)
+        // Outside .sp3-split-page (whose restyling is for My Split's own sections).
+        expect(page.closest('.sp3-split-page')).toBeNull()
+        expect(page.classList.contains('v8-champs')).toBe(true)
+        expect(screen.getByTestId('v8-champions-head').dataset.embedded).toBe('true')
+        expect(within(page).queryByRole('button', { name: 'Back' })).toBeNull()
+        expect(within(page).getByRole('heading', { level: 1, name: 'Community Champions' })).toBeTruthy()
+        const list = within(page).getByTestId('champions-list')
+        expect(within(list).getAllByRole('listitem').map((li) => li.dataset.place ?? null)).toEqual(['1', '2', '3', null, null])
+        // Other members rounded, the member's own exact (the board's own privacy).
+        expect(within(list).getAllByTestId('champions-row-points')[0].querySelector('[aria-hidden]')!.textContent).toBe('≈ 1,680 CP')
+        // The opt-in, word for word (the wording the server reports as current), and a choice is saved as on the board.
+        expect(within(page).getByTestId('champions-show-detail').textContent).toBe(
+          'Let other members see your display name, profile photo, main interest, ranking, approximate Connection Points and progress. Your private activity and Clique membership stay private. You can turn this off anytime.',
+        )
+        fireEvent.click(within(page).getByRole('switch', { name: 'Show me on the Splitpost leaderboard' }))
+        await waitFor(() => expect(writes).toEqual(['show:false:']))
+        // Back to the points: the same page, as it was.
+        fireEvent.click(within(views).getByRole('tab', { name: 'Your points' }))
+        await waitFor(() => expect(screen.queryByTestId('champions-page')).toBeNull())
+        expect(screen.getByTestId('split-view-points').hidden).toBe(false)
+      })
+
+  it("member Production's switches (champions_periods and live_points off): today's board only, no movement, Rising, My Clique or categories", async () => {
+    // The period read would answer with movement and a riser: with champions_periods off it must never be read.
+    const board = (sc: ChampionsScope): ChampionsPeriodBoard => ({
+      ...periodBoard(sc),
+      me: { position: 5, points: 1234, movement: 3 },
+      rows: periodBoard(sc).rows.map((r, i) => ({ ...r, movement: i === 1 ? 2 : i === 2 ? -1 : null, rising: i === 1 })),
+      rising: [{ displayName: 'Benny L.', gained: 2 }],
+    })
+    for (const joined of [true, false]) {
+      const { api } = splitChampsApi({ periods: false, journey: false, board })
+      const today = api.champions!
+      const wrapped = new Proxy(api as unknown as Record<string, unknown>, {
+        get: (t, k: string) => (k === 'champions' ? async (p: ChampionsPeriod) => ({ ...(await today(p))!, ...(joined ? {} : { showInChampions: false, me: null, rows: [] }) }) : t[k]),
+      }) as unknown as AppApi
+      renderSplit(wrapped, '/app/split?view=champions')
+      const page = await screen.findByTestId('champions-page')
+      await waitFor(() => expect(within(page).queryByTestId(joined ? 'champions-list' : 'champions-empty')).toBeTruthy())
+      expect(page.dataset.periods).toBeUndefined()
+      expect(within(page).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Weekly', 'Monthly', 'All-time'])
+      expect(within(page).queryByTestId('champions-categories')).toBeNull()
+      expect(page.textContent).not.toMatch(/Rising|My Clique|Top Creators|Top Supporters/)
+      expect(page.querySelectorAll('[data-testid*="movement"], .lucide-arrow-up, .lucide-arrow-down')).toHaveLength(0)
+      if (!joined) expect(within(page).getByTestId('champions-empty').dataset.reason).toBe('join')
+      cleanup()
+      clearSessionCaches()
+    }
+  })
+
+  it('?view=champions opens the board directly; arrow keys move between the views', async () => {
+    const { api } = splitChampsApi()
+    renderSplit(api, '/app/split?view=champions')
+    expect(await screen.findByTestId('champions-page')).toBeTruthy()
+    const champs = screen.getByRole('tab', { name: 'Champions' })
+    fireEvent.keyDown(champs, { key: 'ArrowLeft' })
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Your points' }).getAttribute('aria-selected')).toBe('true'))
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Your points' }))
+  })
+
+  it('a member shown under the earlier wording is offered "Turn on again to show your photo", which records the current wording', async () => {
+    const { api, writes } = splitChampsApi({ wording: null })
+    renderSplit(api, '/app/split?view=champions')
+    const again = await screen.findByTestId('champions-reoptin')
+    expect(again.textContent).toBe('Turn on again to show your photo')
+    fireEvent.click(again)
+    await waitFor(() => expect(writes).toEqual(['show:true:2026-12-25']))
+  })
+
+  it('nobody has opted in yet: the empty board says how to join, and nothing else about other members', async () => {
+    const { api } = splitChampsApi({ board: (sc) => ({ ...periodBoard(sc), showInChampions: false, me: null, rows: [], rising: [] }) })
+    renderSplit(api, '/app/split?view=champions')
+    const empty = await screen.findByTestId('champions-empty')
+    expect(empty.dataset.reason).toBe('join')
+    expect(empty.textContent).toContain('Your place is waiting')
+    expect(empty.textContent).toContain('Turn on “Show me on the Splitpost leaderboard” below')
+    expect(screen.queryByTestId('champions-list')).toBeNull()
+  })
+
+  for (const [name, o] of [
+    ['community_champions off', { on: false }],
+    ['the board read missing', { read: false }],
+  ] as const)
+    it(`${name}: no views, no board, nothing at all (even with ?view=champions)`, async () => {
+      const { api } = splitChampsApi(o)
+      renderSplit(api, '/app/split?view=champions')
+      await screen.findByTestId('split-v3')
+      await settle()
+      expect(screen.queryByRole('tablist', { name: 'My Split' })).toBeNull()
+      expect(screen.queryByTestId('champions-page')).toBeNull()
+      expect(screen.queryByTestId('split-champions-entry')).toBeNull()
+    })
+
+  it('design_v3 off: no views; the classic My Split keeps its Community Champions entry card', async () => {
+    const { api } = splitChampsApi({ v3: false, journey: false })
+    renderSplit(api)
+    expect(await screen.findByTestId('split-champions-entry')).toBeTruthy()
+    expect(screen.queryByRole('tablist', { name: 'My Split' })).toBeNull()
+    expect(screen.queryByTestId('split-v3')).toBeNull()
+  })
+
+  it('the board keeps its own look when the Clique catch-up styles are loaded (shared class names reset under .v8-champs)', () => {
+    for (const k of ['.v8c-head', '.v8c-name', '.v8c-list', '.v8c-empty'])
+      expect(css).toMatch(new RegExp(`:root\\[data-design-v3\\] \\.v8-champs \\${k} \\{[^}]*`))
+    expect(css).toMatch(/\.v8-champs \.v8c-head \{[^}]*background: none;[^}]*box-shadow: none;/)
+    expect(css).toMatch(/\.v8-champs \.v8c-name \{[^}]*text-transform: none;/)
+    expect(css).toMatch(/\.sp3-split-view:not\(\[hidden\]\) \{\s*display: contents;/)
   })
 })
 

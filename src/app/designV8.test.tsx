@@ -267,12 +267,17 @@ describe('AA for every token text/background pair (prototype contrast8.py)', () 
       // The design_v2 text tokens, re-pointed, on the re-pointed card.
       for (const t of ['--color-muted', '--color-text-secondary', '--color-ink-400', '--color-ink-500']) expect(contrastRatio(token(skin, t), token(skin, '--color-card')), `${skin}: ${t} on the card`).toBeGreaterThanOrEqual(4.5)
     }
-    // v8.1, the light skin's tinted ground: every text token keeps AA on the deepest point of the fixed wash (each of its
-    // colour layers laid over the ground at its strongest, all at once: the worst case wherever they overlap).
+    // v8.1, the light skin's tinted ground; v8.2, a visible brand mesh (cobalt, seafoam, saffron and coral): every text
+    // token keeps AA on the deepest point of the fixed mesh (each of its colour layers laid over the ground at its
+    // strongest, all at once: the worst case wherever they overlap).
     const mesh = token('light', '--v8-mesh')
     const layers = [...mesh.matchAll(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/g)].filter((m) => Number(m[4]) > 0)
-    expect(layers.length).toBeGreaterThanOrEqual(2)
-    for (const m of layers) expect(Number(m[4]), 'a subtle wash').toBeLessThanOrEqual(0.3)
+    expect(layers.length).toBeGreaterThanOrEqual(4)
+    // The brand's colours, each in it: cobalt, seafoam, saffron, coral.
+    for (const rgb of ['36 71 166', '168 217 207', '255 194 51', '255 107 74']) expect(layers.some((m) => `${m[1]} ${m[2]} ${m[3]}` === rgb), rgb).toBe(true)
+    // Soft, never a flood: no layer above 60% (seafoam, the lightest), the dark cobalt at most 15%.
+    for (const m of layers) expect(Number(m[4]), 'a soft mesh').toBeLessThanOrEqual(0.6)
+    for (const m of layers.filter((x) => x[1] === '36')) expect(Number(m[4]), 'cobalt kept light').toBeLessThanOrEqual(0.15)
     const deepest = layers.reduce((g, m) => solid(`rgb(${m[1]} ${m[2]} ${m[3]} / ${m[4]})`, g), token('light', '--v8-bg'))
     expect(deepest).not.toBe(token('light', '--v8-bg'))
     for (const t of ['--v8-ink', '--v8-ink2', '--v8-ink3', '--v8-link', '--v8-kick', '--color-muted', '--color-text-secondary'])

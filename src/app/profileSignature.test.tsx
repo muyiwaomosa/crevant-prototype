@@ -570,8 +570,11 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     expect(row.textContent).not.toMatch(MONEY)
     // Nothing about support is read or written.
     expect(log.filter((k) => /support/i.test(k))).toEqual([])
-    // Posts and Reactions, as the segmented control (v8: with the member's counts).
-    await waitFor(() => expect(tabNames()).toEqual(['Posts · 120', 'Reactions · 8']))
+    // v8.2: the member's counts as the tile row only; Posts (posts and reactions together) is the one list, so no tabs.
+    await waitFor(() => expect(within(header).getByTestId('v8-stat-posts').textContent).toBe('120Posts'))
+    expect(within(header).getByTestId('v8-stat-reactions').textContent).toBe('8Reactions')
+    expect(screen.queryByTestId('profile-tabs')).toBeNull()
+    expect(screen.getByTestId('profile-posts-heading').textContent).toBe('Posts')
   })
 
   it('Staging (gate open): the Support sheet leads with one-time support and monthly membership, both "Coming later", then the free ways', async () => {
@@ -691,10 +694,10 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     for (const id of ['v3-support-card', 'profile-followed-by', 'v3-help-toggle']) expect(screen.queryByTestId(id), id).toBeNull()
   })
 
-  it('tabs: exactly Posts, Reactions and Saved on your own profile (no Reposts), full labels; visitors Posts and Reactions', async () => {
+  it('tabs: exactly Posts and Saved on your own profile (no Reposts, no Reactions tab: v8.2), full labels', async () => {
     const { api } = makeApi(V3, { memberShares: async () => [post('s1', 'Reposted', GRACE)] })
     renderAt('/app/profile', api)
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Saved']))
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Saved']))
     expect(screen.queryByRole('tab', { name: 'Reposts' })).toBeNull()
     expect(screen.queryByTestId('profile-shared')).toBeNull()
     for (const t of within(screen.getByTestId('profile-tabs')).getAllByRole('tab')) expect(t.textContent).toBe(t.querySelector('span')!.textContent)
@@ -702,7 +705,7 @@ describe('Profile, premium redesign PR B (design_v3)', () => {
     cleanup()
     clearLoadCache()
     renderAt('/app/profile?tab=reposts', api)
-    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Saved']))
+    await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Saved']))
     expect(screen.getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe('true')
   })
 

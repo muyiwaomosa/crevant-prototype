@@ -15,6 +15,18 @@
  */
 
 /* ---------------------------------------------------------------------------
+ * 0. v8.2: My Split's two views ("Your points" | "Champions", the v8 segmented control at the top, only while
+ * community_champions is on). Each view's panel adds no box (display: contents), so the page lays out as before; a
+ * hidden panel stays hidden.
+ */
+:root[data-design-v3] .sp3-split-views {
+  margin: 4px 0 10px;
+}
+:root[data-design-v3] .sp3-split-view:not([hidden]) {
+  display: contents;
+}
+
+/* ---------------------------------------------------------------------------
  * 1. My Split: the title.
  */
 :root[data-design-v3] .sp3-split-page .sp3-split-head {
@@ -831,4 +843,37 @@
   margin-top: 6px;
   border-radius: 50%;
   background: var(--v8-coral);
+}
+
+/* ---------------------------------------------------------------------------
+ * v8.2: the Clique catch-up screen (catch-up.css) uses some of the same class names (.v8c-head, .v8c-name,
+ * .v8c-list, .v8c-empty) without a scope, so once its styles are loaded they leaked into the board (the head drawn as
+ * a colour card, the names in capitals beside their interest, a gap between rows). Under .v8-champs the board's own
+ * look wins again.
+ */
+:root[data-design-v3] .v8-champs .v8c-head {
+  position: static;
+  overflow: visible;
+  margin-top: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  box-shadow: none;
+}
+:root[data-design-v3] .v8-champs .v8c-name {
+  display: grid;
+  max-width: none;
+  font-variation-settings: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+:root[data-design-v3] .v8-champs .v8c-list {
+  flex-direction: initial;
+  row-gap: 0;
+}
+:root[data-design-v3] .v8-champs .v8c-empty {
+  display: grid;
+  margin-top: 0;
+  padding: 24px 20px;
 }

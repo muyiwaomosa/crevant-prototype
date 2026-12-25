@@ -11,16 +11,16 @@ import { V8_LIGHT_BLOCKS, useV8Field, type V8Skin } from '../v8Colour'
 import { V8Icon, firstOf, useV8Skin } from './homeShared'
 
 /**
- * v8 Home (design_v3), Your Clique: "Your Clique" with how many new posts, then a row of tall portrait tiles (the
- * member's picture, a coloured ring, the first name on a white chip and the new-post count on a navy dot), Add (or
- * Manage, once the Clique is full) last. Each tile opens that person's new posts (catch-up, as before: founder decision
+ * v8 Home (design_v3), Your Clique: "Your Clique" with how many new posts, then a row of large circles (v8.2, founder:
+ * "the same size but use circle instead": the member's picture in a 104px circle with a coloured ring, the new-post
+ * count on a navy dot at its edge, the first name under it), Add (or Manage, once the Clique is full) last. Each tile opens that person's new posts (catch-up, as before: founder decision
  * 4). Light: the rings rotate the palette; Dark: each ring is sampled from the person's own picture.
  *
  * v8.1 (founder: "the collapsible Clique was removed"), as the approved prototype:
  * - At the top, the header has a fold control: the member can fold the row away (the faces stay in the header) and
  *   open it again; the choice is kept for the session (sessionStorage, this tab only).
  * - Once the row has scrolled under the header it folds into a capsule under the header (four faces, "Your Clique",
- *   the count, a chevron). Tapping the capsule drops the portrait tiles open IN PLACE under it as a panel (no jump to
+ *   the count, a chevron). Tapping the capsule drops the circles open IN PLACE under it as a panel (no jump to
  *   the top), the chevron turning up; tapping it again, Escape, a tap outside, or scrolling folds it. Scrolling back
  *   to the top unfolds the row itself.
  * Smooth with a spring, instant with reduced motion; the capsule and the fold control say whether they are open
@@ -181,10 +181,14 @@ export function V8HomeClique({ members, samples }: { members: StripMember[]; sam
           data-testid={where === 'row' ? 'clique-manage' : 'clique-panel-manage'}
           data-full={full ? 'true' : 'false'}
         >
-          <span className="v8h-cq-add-icon" aria-hidden="true">
-            <V8Icon name="plus" size={24} stroke={2.4} />
+          <span className="v8h-cq-disc v8h-cq-add-disc" aria-hidden="true">
+            <span className="v8h-cq-add-icon">
+              <V8Icon name="plus" size={24} stroke={2.4} />
+            </span>
           </span>
-          <span aria-hidden="true">{full ? 'Manage' : 'Add'}</span>
+          <span className="v8h-cq-n" aria-hidden="true">
+            <b>{full ? 'Manage' : 'Add'}</b>
+          </span>
         </Link>
       </li>
     </>
@@ -324,16 +328,18 @@ function CliqueTile({ member: c, index, skin, label, where = 'row' }: { member: 
       data-latest={Number.isFinite(latest) ? new Date(latest).toISOString() : ''}
       data-testid={where === 'row' ? 'clique-portrait' : 'clique-panel-portrait'}
     >
-      {url ? (
-        <img src={url} alt="" aria-hidden="true" loading="lazy" decoding="async" className="v8h-cq-pic" data-testid="clique-tile-picture" />
-      ) : (
-        <span className="v8h-cq-initials" aria-hidden="true" data-testid="clique-tile-initials">
-          {initials(c.displayName)}
-        </span>
-      )}
+      <span className="v8h-cq-disc" aria-hidden="true">
+        {url ? (
+          <img src={url} alt="" loading="lazy" decoding="async" className="v8h-cq-pic" data-testid="clique-tile-picture" />
+        ) : (
+          <span className="v8h-cq-initials" data-testid="clique-tile-initials">
+            {initials(c.displayName)}
+          </span>
+        )}
+        {fresh && <em className="v8h-cq-badge" data-testid="unseen-badge">{capped(c.unseenCount)}</em>}
+      </span>
       <span className="v8h-cq-n" aria-hidden="true">
         <b>{firstOf(c.displayName)}</b>
-        {fresh && <em data-testid="unseen-badge">{capped(c.unseenCount)}</em>}
       </span>
       <span className="sr-only">{label}</span>
     </Link>

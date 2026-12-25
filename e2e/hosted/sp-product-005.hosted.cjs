@@ -1254,15 +1254,20 @@ async function run(browser, w, theme) {
       notes.push(`tabs ${tabs}, Reactions tab ${reactionsTab > 0}`)
       // SP-PRODUCT-007 (Porcelain, 007E), design_v2 on: a visitor sees Posts and Reactions only (Maya has a repost, so a
       // Reposts tab would show if it were offered), the tabs never scroll sideways, and Support is the nonfinancial sheet.
-      if (sw.design_v2 && tabs) {
-        // v8 (bucket profile-create): a visitor's tabs carry the counts ("Posts · 48"); the names are read without them.
-        const v8Tabs = (await page.getByTestId('profile-tabs').getAttribute('data-design')) === 'v8'
-        const shownNames = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
-        if (v8Tabs && shownNames.some((n) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(n))) problems.push(`v8 visitor tabs are ${shownNames.join(', ')}, not counted Posts and Reactions`)
-        const names = v8Tabs ? shownNames.map((n) => n.replace(/ · [\d.,]+[KkMm]?$/, '')) : shownNames
-        const scrolls = await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth)
-        notes.push(`visitor tabs ${names.join(', ')}; tab row overflow ${scrolls}px`)
-        if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
+      // v8.2 (design_v3): the counts are the number tiles only and the tabs hold content: Posts (posts and reactions
+      // together) and Stories where some post has one; with no stories Posts is the only list (a heading, no tabs).
+      const v8Profile = (await page.getByTestId('profile-header').getAttribute('data-design').catch(() => null)) === 'v8'
+      if (sw.design_v2 && (tabs || v8Profile)) {
+        const shownNames = tabs ? (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim()) : ['Posts']
+        if (v8Profile) {
+          if (shownNames.some((n) => /·\s*[\d.,]/.test(n))) problems.push(`v8 visitor tabs carry counts (${shownNames.join(', ')}); the tiles say them`)
+          if (shownNames[0] !== 'Posts' || shownNames.some((n) => !['Posts', 'Stories'].includes(n))) problems.push(`v8 visitor tabs are ${shownNames.join(', ')}, not Posts (and Stories)`)
+          const tiles = await page.locator('[data-testid="profile-header"] [data-testid="v8-own-stats"] [data-testid^="v8-stat-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+          notes.push(`v8 visitor tiles ${tiles.join(', ')}`)
+          if (!tiles.includes('v8-stat-posts') || tiles.includes('v8-stat-clique')) problems.push(`v8 visitor tiles are ${tiles.join(', ')}, not Posts (and Reactions)`)
+        } else if (shownNames[0] !== 'Posts' || shownNames.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${shownNames.join(', ')}, not Posts and Reactions only`)
+        const scrolls = tabs ? await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth) : 0
+        notes.push(`visitor tabs ${shownNames.join(', ')}; tab row overflow ${scrolls}px`)
         if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
         const support = page.getByTestId('support-creator-button')
         // Premium redesign (design_v3, founder, Dec 24): the same Support button beside Follow and Clique (the words-only

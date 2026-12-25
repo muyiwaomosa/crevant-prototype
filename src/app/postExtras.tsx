@@ -105,6 +105,23 @@ export function usePostExtras(postId: string | null | undefined): PostExtras | n
   return store.raw.get(postId)?.value ?? null
 }
 
+/**
+ * v8.2 Profile (Stories tab): which of these posts carry a long-form story. Null while the read is unknown, off or
+ * missing (no Stories tab then); otherwise the ids whose story is not empty. The same batched, minute-long read.
+ */
+export function useStoryPostIds(postIds: readonly string[]): Set<string> | null {
+  const on = useDesignV3On()
+  const store = useStore(on)
+  const key = postIds.join(',')
+  useEffect(() => {
+    if (!on) return
+    store.probe()
+    for (const id of key ? key.split(',') : []) store.request(id)
+  }, [store, key, on])
+  if (!on || store.available !== true) return null
+  return new Set(postIds.filter((id) => !!store.raw.get(id)?.value?.story?.trim()))
+}
+
 /** The post's chosen skin (null: Auto). */
 export function usePostSkin(postId: string | null | undefined): PostSkinChoice {
   const skin = usePostExtras(postId)?.skin

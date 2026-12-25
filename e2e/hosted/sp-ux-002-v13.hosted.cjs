@@ -128,7 +128,7 @@ const JOURNEYS = {
   J10: 'Own post › the eye: explains what the public count means (Post insights)',
   J11: 'New member Home: welcome line, empty Clique hint, labelled Picked for you posts with Follow; following moves that creator above the suggestions',
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
-  V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, Insights, Settings and the bell; v8 Dec 25: no Today title, the header lifts on scroll), Your Clique as v8 portrait tiles that fold into a capsule on scroll and unfold from it, colour-block cards with the counts pill and React, the Reactions and Top reactions rails and each card’s reactions strip where Staging has them, one ground on every screen and every picture a circle, Discover blended (For you pills, Picked for you, Creators to follow), your own profile (the username once, Help & support), another profile (Follow, Clique and Support; the sheet leads with the Staging prototype’s financial ideas, checked by sp005), My Split (the ring, no tick), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
+  V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, Insights, Settings and the bell; v8 Dec 25: no Today title, the header lifts on scroll), Your Clique as v8 portrait tiles that fold into a capsule on scroll and unfold from it, colour-block cards with the counts pill and React, the Reactions and Top reactions rails and each card’s reactions strip where Staging has them, one ground on every screen and every picture a circle, Discover simplified (For you | Interests | Reactions: one For you stream with Creators you may like, the interests as colour tiles, Reactions where Staging has them), your own profile (the username once, Help & support), another profile (Follow, Clique and Support; the sheet leads with the Staging prototype’s financial ideas, checked by sp005), My Split (the ring, no tick), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
   V8O: 'v8 redesign, the other screens (design_v3): a post’s own page in the v8 layout (its picture, the headline, the counts pill), Top reactions (the large title, Today, This week and All-time, a list, the designed empty state or not available, never an error), Settings with Appearance first (Light, Dark and Match device kept), Insights and Your Clique under the v8 back bar (Add to Clique to Discover creators); read-only; skipped while design_v3 is off',
   P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
@@ -389,13 +389,12 @@ async function signatureDiscover(page) {
   await page.getByTestId('discover13').waitFor()
   return (await page.locator('[data-testid="discover13"][data-design="signature"]').count()) > 0
 }
-// SP-PRODUCT-007: the Topics tab (the topics grid, in place); choosing it replaces the history entry. v8.1 (design_v3):
-// no tabs; Browse interests' See all opens the same view (?tab=topics) under a Back bar.
+// SP-PRODUCT-007: the Topics tab (the topics grid, in place); choosing it replaces the history entry. v8.2 (design_v3):
+// the same view (?tab=topics) is Interests in Discover's views (For you | Interests | Reactions), the same test id.
 async function openDiscoverTopics(page) {
   const tab = page.getByTestId('discover-tab-topics')
-  if (!(await tab.count())) {
-    if (!/[?&]tab=topics\b/.test(page.url())) await page.getByTestId('discover-interests-see-all').click()
-  } else if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+  await tab.waitFor()
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
   await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/)
   await page.getByTestId('topics-grid').getByTestId('topic-tile').first().waitFor()
 }
@@ -692,8 +691,9 @@ async function established(browser, vp) {
           title: (el.querySelector('h2')?.textContent || '').trim(),
           summary: (el.querySelector('[data-testid="clique-card-summary"]')?.textContent || '').trim(),
           portraits: portraits.length,
-          tall: portraits.every((a) => { const r = a.getBoundingClientRect(); return r.width >= 96 && r.height > r.width && parseFloat(getComputedStyle(a).borderTopLeftRadius) >= 20 }),
-          ringed: portraits.every((a) => getComputedStyle(a, '::after').boxShadow.includes('inset')),
+          // v8.2: circles of the tiles' size (founder: "the same size but use circle instead"), the name under them.
+          tall: portraits.every((a) => { const d = a.querySelector('.v8h-cq-disc'); if (!d) return false; const r = d.getBoundingClientRect(); return r.width >= 96 && Math.abs(r.height - r.width) <= 1 && getComputedStyle(d).borderTopLeftRadius === '50%' }),
+          ringed: portraits.every((a) => { const d = a.querySelector('.v8h-cq-disc'); return !!d && getComputedStyle(d, '::after').boxShadow.includes('inset') }),
           catchUp: portraits.every((a) => /^\/app\/catch-up\/[^/]+$/.test(a.getAttribute('href') || '')),
           named: portraits.every((a) => (a.querySelector('.v8h-cq-n b')?.textContent || '').trim().length > 0),
           manageLast: tiles.length > 0 && !!tiles[tiles.length - 1].querySelector('a[data-testid="clique-manage"][href="/app/clique"]'),
@@ -702,11 +702,11 @@ async function established(browser, vp) {
       })
       const grace = (await card.locator(`[data-testid="clique-strip"] a[title^="${CLIQUE_NAME}"]`).count()) > 0
       await step(page, vp, 'V3', 'clique-open')
-      notes.push(`Clique ${cc.design}: "${cc.title}" (${cc.summary}), ${cc.portraits} portrait tiles (tall and rounded ${cc.tall}, ringed ${cc.ringed}, named ${cc.named}, open catch-up ${cc.catchUp}), Add or Manage last ${cc.manageLast}, 44px ${cc.targets}, Acceptance Grace ${grace}`)
+      notes.push(`Clique ${cc.design}: "${cc.title}" (${cc.summary}), ${cc.portraits} Clique circles (104px circles ${cc.tall}, ringed ${cc.ringed}, named ${cc.named}, open catch-up ${cc.catchUp}), Add or Manage last ${cc.manageLast}, 44px ${cc.targets}, Acceptance Grace ${grace}`)
       if (cc.design !== 'v8' || cc.title !== 'Your Clique') problems.push('Your Clique is not the v8 section')
       if (!/^(\d+\+? new posts?|You’re all caught up)$/.test(cc.summary)) problems.push(`the Clique's summary is not "N new posts" or "You’re all caught up" (${cc.summary})`)
       if (!grace) problems.push('Your Clique does not show Acceptance Grace')
-      if (!cc.portraits || !cc.tall || !cc.ringed || !cc.named) problems.push('the Clique pictures are not the tall ringed portrait tiles with a name chip')
+      if (!cc.portraits || !cc.tall || !cc.ringed || !cc.named) problems.push('the Clique pictures are not the large ringed circles with the name under them')
       if (!cc.catchUp) problems.push('a Clique tile does not open that person’s new posts (catch-up)')
       if (!cc.manageLast) problems.push('Add or Manage Clique is not the last tile')
       if (!cc.targets) problems.push('a Clique tile is under 44px')
@@ -736,27 +736,25 @@ async function established(browser, vp) {
       if (!c.blocks || !c.pills || !c.actsOk) problems.push('a card is not the colour block with the 44px counts pill (Like and Share)')
       if (!c.captions || !c.lightOrder) problems.push('a caption is not on the colour (above the picture in light)')
       if (!c.commentsQuiet) problems.push('top comments are not the quiet ones')
-      // The reactions rails (H8, H9, H17, H18), where Staging has reactions to show (each hides with nothing to show).
+      // v8.2: no Reactions or Top reactions rail on Home (founder: "looks out of place"; they move to Discover). The
+      // Trending carousel takes the Top reactions slot, where Staging has at least two popular posts to show.
       const rails = await page.evaluate(() => {
-        const rx = document.querySelector('[data-testid="v8-reactions-rail"]')
-        const top = document.querySelector('[data-testid="v8-home-top"]')
+        const t = document.querySelector('[data-testid="v8-home-trending"]')
+        const list = t?.querySelector('[data-testid="v8-home-trending-list"]')
         return {
-          rx: rx ? { h2: (rx.querySelector('h2')?.textContent || '').trim(), all: rx.querySelector('[data-testid="v8-reactions-see-all"]')?.getAttribute('href'), items: rx.querySelectorAll('[data-testid="v8-reactions-list"] > li a[href^="/app/post/"]').length } : null,
-          top: top ? { h2: (top.querySelector('h2')?.textContent || '').trim(), all: top.querySelector('[data-testid="v8-home-top-see-all"]')?.getAttribute('href'), cards: top.querySelectorAll('[data-testid="v8-home-top-card"]').length } : null,
+          rx: !!document.querySelector('[data-testid="v8-reactions-rail"]'),
+          top: !!document.querySelector('[data-testid="v8-home-top"]'),
           old: document.querySelectorAll('[data-testid="reactions-rail"]').length,
+          trend: t && list ? { h2: (t.querySelector('h2')?.textContent || '').trim(), cards: list.querySelectorAll('[data-testid="v8-home-trending-card"][href^="/app/post/"]').length, snaps: getComputedStyle(list).scrollSnapType.startsWith('x'), scrolls: getComputedStyle(list).overflowX === 'auto', named: list.getAttribute('aria-label') === 'Trending posts' } : null,
         }
       })
-      notes.push(`Reactions rail ${rails.rx ? `"${rails.rx.h2}", ${rails.rx.items} capsules, See all ${rails.rx.all}` : 'not shown (nothing to show)'}; Top reactions ${rails.top ? `"${rails.top.h2}", ${rails.top.cards} cards, See all ${rails.top.all}` : 'not shown (nothing to show)'}`)
-      if (rails.rx && (rails.rx.h2 !== 'Reactions' || rails.rx.all !== '/app/top-reactions' || rails.rx.items === 0)) problems.push('the Reactions rail is not titled, has no capsules or no See all to Top reactions')
-      if (rails.top && (rails.top.h2 !== 'Top reactions' || rails.top.all !== '/app/top-reactions' || rails.top.cards === 0)) problems.push('the Top reactions rail is not titled, has no cards or no See all')
+      notes.push(`Reactions rails on Home: ${rails.rx || rails.top ? 'shown' : 'none (moved to Discover)'}; Trending ${rails.trend ? `"${rails.trend.h2}", ${rails.trend.cards} cards, snaps ${rails.trend.snaps}, swipes ${rails.trend.scrolls}, named list ${rails.trend.named}` : 'not shown (fewer than two popular posts, or Discover off)'}`)
+      if (rails.rx || rails.top) problems.push('a reactions rail (Reactions or Top reactions) still shows on Home')
       if (rails.old) problems.push('the old per-original reactions rail still shows')
-      if (rails.rx) {
-        await page.getByTestId('v8-reactions-rail').evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        await step(page, vp, 'V3', 'reactions-rail')
-      }
-      if (rails.top) {
-        await page.getByTestId('v8-home-top').evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        await step(page, vp, 'V3', 'top-reactions')
+      if (rails.trend && (rails.trend.h2 !== 'Trending' || rails.trend.cards < 2 || !rails.trend.snaps || !rails.trend.scrolls || !rails.trend.named)) problems.push('the Trending carousel is not a titled, named, sideways-snapping list of at least two posts')
+      if (rails.trend) {
+        await page.getByTestId('v8-home-trending').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await step(page, vp, 'V3', 'trending')
       }
       // A card's reactions strip (H15, H16), where a post on Home has reactions: it opens into the list and closes.
       const strip = page.getByTestId('v8-reaction-strip-toggle').first()
@@ -886,77 +884,102 @@ async function established(browser, vp) {
       const someone = await page.getByTestId('clique-card').locator('a[data-testid="clique-portrait"]').first().getAttribute('href').catch(() => null)
       await page.goto(appUrl('/app/discover'))
       await page.getByTestId('discover13').waitFor({ timeout: TIMEOUT })
-      await page.getByTestId('discover-blend').waitFor({ timeout: TIMEOUT }).catch(() => {})
-      // The founder's concept: the chosen interest's hero (For you with no picture has none, so this may time out).
-      await page.getByTestId('discover-hero').waitFor({ timeout: TIMEOUT }).catch(() => {})
+      // v8.2 (founder, Dec 25: "simplify; make it intentional"): the large title and search, then one segmented control,
+      // For you | Interests (| Reactions where Staging has the reads), For you chosen on arrival; For you is one stream of
+      // colour tiles (each post once) with at most one Creators you may like row; no hero, pills, Trending, Browse or More
+      // to explore. Read-only: nothing is followed or opened here.
+      await page.getByTestId('discover-for-you').waitFor({ timeout: TIMEOUT }).catch(() => {})
+      await page.getByTestId('discover-grid').getByTestId('mosaic-tile').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
       await sleep(1200)
       const d = await page.evaluate(() => {
         const q = (s) => document.querySelector(s)
         const title = q('[data-testid="discover-band"] h1')
-        const sections = ['discover-hero', 'discover-creators-rail', 'discover-interest-posts', 'discover-interest', 'discover-new-creators'].filter((id) => q(`[data-testid="${id}"]`))
-        const pressed = [...document.querySelectorAll('[data-testid="discover-pills"] button[aria-pressed="true"]')].map((b) => b.textContent.trim())
-        const hero = q('[data-testid="discover-hero"]')
+        const seg = q('[data-testid="discover-seg"]')
+        const views = seg ? [...seg.querySelectorAll('[role="tab"]')].map((t) => `${t.textContent.trim()}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`) : []
+        const old = ['discover-hero', 'discover-pills', 'discover-trending', 'discover-browse-interests', 'discover-more-posts', 'discover-interest', 'discover-new-creators', 'discover-creators-rail'].filter((id) => q(`[data-testid="${id}"]`))
+        const ids = [...document.querySelectorAll('[data-testid="discover-for-you"] [data-testid="mosaic-tile"]')].map((t) => t.getAttribute('data-post-id'))
         return { design: q('[data-testid="discover13"]')?.getAttribute('data-design-v3') === 'on' ? 'v3' : q('[data-testid="discover13"]')?.getAttribute('data-design'), band: !!q('[data-sig-band]'), title: title ? getComputedStyle(title).color : null,
-          titleSize: title ? parseFloat(getComputedStyle(title).fontSize) : 0,
-          placeholder: q('[data-testid="discover-search-field"]')?.getAttribute('placeholder'), pills: [...document.querySelectorAll('[data-testid="discover-pills"] li')].map((li) => li.textContent.trim()),
-          pressed, heroName: hero?.querySelector('[data-testid="discover-hero-name"]')?.textContent.trim() ?? null, heroImage: hero?.getAttribute('data-image') ?? null,
-          heroRadius: hero ? parseFloat(getComputedStyle(hero).borderTopLeftRadius) : 0, picked: !!q('[data-testid="discover-picked"]'),
-          tabs: !!q('[data-testid="discover-tabs"]'), browse: !!q('[data-testid="discover-browse-interests"] a[href="/app/discover?tab=topics"]') && !!q('[data-testid="discover-more-posts"]'), sections, videos: document.querySelectorAll('main video').length,
-          pillTargets: [...document.querySelectorAll('[data-testid="discover-pills"] .sp3-pill')].every((n) => n.getBoundingClientRect().height >= 43.5) }
+          titleSize: title ? parseFloat(getComputedStyle(title).fontSize) : 0, placeholder: q('[data-testid="discover-search-field"]')?.getAttribute('placeholder'),
+          seg: !!seg && seg.classList.contains('v8-seg') && seg.getAttribute('role') === 'tablist', views, old, tiles: ids.length, unique: new Set(ids).size === ids.length,
+          rows: document.querySelectorAll('[data-testid="discover-creators-row"]').length, tabs: !!q('[data-testid="discover-tabs"]'), videos: document.querySelectorAll('main video').length,
+          segTargets: seg ? [...seg.querySelectorAll('[role="tab"]')].every((n) => n.getBoundingClientRect().height >= 43.5) : false }
       })
-      notes.push(`Discover ${d.design}: band ${d.band}, title colour ${d.title} at ${d.titleSize}px, search "${d.placeholder}", pills ${d.pills.join(', ')} (chosen ${d.pressed.join(', ') || 'none'}; 44px ${d.pillTargets}), hero ${d.heroName ?? 'none'} (${d.heroImage ?? '-'}, ${d.heroRadius}px corners), tabs ${d.tabs}, Browse interests and More to explore ${d.browse}, sections ${d.sections.join(', ') || 'none (the reads had nothing)'}; <video> ${d.videos}`)
-      // v8.1 (founder, Dec 25, the approved prototype): For you always first and chosen on arrival (Back keeps another
-      // pill chosen); one pill chosen. For you's hero is Picked for you (one of the member's interests, or the For you
-      // feed's post when it has a picture: possibly none); an interest pill's hero names that interest. No Posts / Topics /
-      // Creators control: Browse interests (See all opens every interest) and More to explore take its place.
-      const forYouOk = d.pills[0] === 'For you'
-      const heroOk = d.pressed.length === 1 && (d.pressed[0] === 'For you' ? d.heroName === null || d.heroRadius >= 27.5 : d.heroName === d.pressed[0] && d.heroRadius >= 27.5)
-      if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.titleSize < 33 || !forYouOk || !heroOk || d.picked || d.tabs || !d.browse || !d.pillTargets)
-        problems.push('Discover is not the v8.1 design (the large title and search on the ground, For you first, one chosen pill, the hero naming an interest, no Picked for you strip, Browse interests and More to explore in place of the tabs)')
+      notes.push(`Discover ${d.design}: band ${d.band}, title colour ${d.title} at ${d.titleSize}px, search "${d.placeholder}", views ${d.views.join(' | ') || 'none'} (v8-seg tab list ${d.seg}; 44px ${d.segTargets}), For you ${d.tiles} tiles (each once ${d.unique}), Creators you may like rows ${d.rows}, old sections ${d.old.join(', ') || 'none'}, tabs ${d.tabs}; <video> ${d.videos}`)
+      const viewsOk = (d.views.join('|') === 'For you*|Interests' || d.views.join('|') === 'For you*|Interests|Reactions')
+      if (d.design !== 'v3' || d.band || d.placeholder !== 'Interests, creators, posts' || d.titleSize < 33 || !d.seg || !viewsOk || !d.segTargets || d.old.length || d.tabs || !d.unique || d.rows > 1)
+        problems.push('Discover is not the v8.2 design (the large title and search on the ground, For you | Interests as one segmented control with For you chosen, one stream with each post once and at most one Creators you may like row, none of the old sections)')
       if (d.videos) problems.push('Discover loads a video')
       await step(page, vp, 'V3', 'discover-top')
-      // PR B follow-up (founder, Dec 24: grey tiles and broken pictures): no creator tile, hero or post tile is empty or broken.
-      await page.getByTestId('discover-creators-rail').scrollIntoViewIfNeeded().catch(() => {})
+      // PR B follow-up (founder, Dec 24: grey tiles and broken pictures): no creator card or post tile is empty or broken.
+      await page.getByTestId('discover-creators-row').scrollIntoViewIfNeeded().catch(() => {})
       await sleep(2500)
       const tiles = await page.evaluate(() => {
-        const blend = document.querySelector('[data-testid="discover-blend"]')
-        if (!blend) return null
-        const cards = [...blend.querySelectorAll('[data-testid="discover-creator"]')]
-        const empty = cards.filter((c) => !c.querySelector('[data-testid="discover-creator-picture"] img') && !c.querySelector('[data-testid="discover-creator-portrait"] [data-avatar]')).length
-        const heroEmpty = blend.querySelector('[data-testid="discover-hero"][data-image="post"]') && !blend.querySelector('[data-testid="discover-hero"] img') ? 1 : 0
-        const broken = blend.querySelectorAll('[data-testid="mosaic-missing"]').length + document.querySelectorAll('[data-testid="discover-grid"] [data-testid="mosaic-missing"]').length
-        const failed = [...blend.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0 && i.getAttribute('src')).length
-        const sizes = cards.slice(0, 1).map((c) => { const r = c.querySelector('[data-testid="discover-creator-picture"], [data-testid="discover-creator-portrait"]')?.getBoundingClientRect(); return r ? `${Math.round(r.width)}x${Math.round(r.height)}` : '-' })
-        return { cards: cards.length, empty: empty + heroEmpty, broken, failed, layouts: cards.map((c) => c.getAttribute('data-layout')).join('/'), sizes: sizes.join(',') }
+        const forYou = document.querySelector('[data-testid="discover-for-you"]')
+        if (!forYou) return null
+        const cards = [...forYou.querySelectorAll('[data-testid="discover-creator"]')]
+        const empty = cards.filter((c) => !c.querySelector('[data-avatar]')).length
+        const broken = forYou.querySelectorAll('[data-testid="mosaic-missing"]').length
+        const failed = [...forYou.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0 && i.getAttribute('src')).length
+        return { cards: cards.length, empty, broken, failed }
       })
-      notes.push(`Discover tiles: ${tiles ? `creators ${tiles.cards} (${tiles.layouts || 'none'}; tile ${tiles.sizes || '-'}), empty ${tiles.empty}, broken ${tiles.broken}, failed pictures shown ${tiles.failed}` : 'no blend'}`)
+      notes.push(`Discover tiles: ${tiles ? `creators ${tiles.cards}, empty ${tiles.empty}, broken ${tiles.broken}, failed pictures shown ${tiles.failed}` : 'no For you'}`)
       if (tiles && (tiles.empty || tiles.broken || tiles.failed)) problems.push('Discover shows an empty or broken tile')
-      // v8 Discover (Dec 25): the subtitle says only what the reads use; the interest pills carry their colour; Trending
-      // this week is ranked 1, 2, 3 ... from Popular, each tile with its colour footer; the posts in the chosen interest
-      // are the colour grid. Nothing is followed or opened here.
+      // v8 Discover (Dec 25): the subtitle says only what the reads use; every tile has its colour footer; 44px controls.
       const v8d = await page.evaluate(() => {
         const q = (s) => document.querySelector(s)
         const sub = q('[data-testid="discover-sub"]')?.textContent.trim() ?? null
         const title = q('[data-testid="discover-band"] h1')
-        const pills = [...document.querySelectorAll('[data-testid="discover-pills"] button.sp3-pill')]
-        const tinted = pills.filter((b) => b.getAttribute('aria-pressed') !== 'true' && b.textContent.trim() !== 'For you').every((b) => !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(b).backgroundColor))
-        const trending = q('[data-testid="discover-trending"]')
-        const ranks = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"] [data-testid="v8-rank"]')].map((r) => r.textContent.trim()) : []
-        const tileLabels = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"]')].map((t) => t.getAttribute('aria-label') || '') : []
-        const footless = trending ? [...trending.querySelectorAll('[data-testid="mosaic-tile"]')].filter((t) => !t.querySelector('.v8d-tile-foot')).length : 0
-        const small = [...document.querySelectorAll('[data-testid="discover-creators-see-all"], [data-testid="discover-trending"] a, [data-testid="discover-interest-follow"], [data-testid="discover-hero-follow"]')]
+        const tilesNow = [...document.querySelectorAll('[data-testid="discover-for-you"] [data-testid="mosaic-tile"]')]
+        const footless = tilesNow.filter((t) => !t.querySelector('.v8d-tile-foot')).length
+        const unlabelled = tilesNow.filter((t) => !(t.getAttribute('aria-label') || '').trim()).length
+        const small = [...document.querySelectorAll('[data-testid="discover-creators-see-all"], [data-testid="discover-creators-row"] button, [data-testid="discover-creator-link"], [data-testid="discover-for-you-more"], [data-testid="discover-filters"]')]
           .filter((n) => n.getBoundingClientRect().height > 0 && n.getBoundingClientRect().height < 43.5).length
-        return { sub, upper: title ? getComputedStyle(title).textTransform : null, pills: pills.length, tinted, trending: !!trending, ranks, labelled: tileLabels.every((l, i) => l.startsWith(`Number ${i + 1}. `)), footless,
-          grid: !!q('[data-testid="discover-interest-posts"] [data-testid="mosaic-tile"]'), small }
+        return { sub, upper: title ? getComputedStyle(title).textTransform : null, tiles: tilesNow.length, footless, unlabelled, small }
       })
       const subs = ['From your interests and this week’s popular posts', 'Popular interests, creators and posts']
-      const ranked = v8d.ranks.every((r, i) => r === String(i + 1)) && v8d.labelled && v8d.ranks.length <= 4
-      notes.push(`v8 Discover: subtitle "${v8d.sub}", title ${v8d.upper}, ${v8d.pills} pills tinted ${v8d.tinted}, Trending ${v8d.trending ? `ranks ${v8d.ranks.join(',') || 'none'} (labelled ${v8d.labelled}, without a colour footer ${v8d.footless})` : 'not shown (Popular is empty)'}, interest posts as the grid ${v8d.grid}, under 44px ${v8d.small}`)
-      if (!subs.includes(v8d.sub) || v8d.upper !== 'uppercase' || !v8d.tinted || !ranked || v8d.footless || v8d.small)
-        problems.push('Discover is not the v8 design (the subtitle from the reads, the uppercase title, tinted interest pills, Trending ranked 1 to 4 with colour footers, 44px controls)')
-      await page.getByTestId('discover-trending').scrollIntoViewIfNeeded().catch(() => {})
+      notes.push(`v8 Discover: subtitle "${v8d.sub}", title ${v8d.upper}, ${v8d.tiles} tiles (without a colour footer ${v8d.footless}, unnamed ${v8d.unlabelled}), under 44px ${v8d.small}`)
+      if (!subs.includes(v8d.sub) || v8d.upper !== 'uppercase' || v8d.footless || v8d.unlabelled || v8d.small)
+        problems.push('Discover is not the v8 design (the subtitle from the reads, the uppercase title, named tiles with colour footers, 44px controls)')
+      await page.getByTestId('discover-for-you-more').or(page.getByTestId('discover-end')).first().scrollIntoViewIfNeeded().catch(() => {})
       await sleep(600)
-      await step(page, vp, 'V3', 'discover-trending')
+      await step(page, vp, 'V3', 'discover-scrolled')
+      // Interests: every interest as a colour tile (the member's own first, marked Yours), then creators to follow; in the
+      // address (?tab=topics), not a pushed screen.
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.getByTestId('discover-tab-topics').click().catch(() => {})
+      await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/, { timeout: TIMEOUT }).catch(() => {})
+      await page.getByTestId('topics-grid').getByTestId('topic-tile').first().waitFor({ timeout: TIMEOUT }).catch(() => {})
+      const it = await page.evaluate(() => {
+        const q = (s) => document.querySelector(s)
+        const tilesI = [...document.querySelectorAll('[data-testid="discover-panel-topics"] [data-testid="topics-grid"] [data-testid="topic-tile"]')]
+        const mine = tilesI.map((t) => t.hasAttribute('data-mine'))
+        const firstOther = mine.indexOf(false)
+        return { tiles: tilesI.length, mine: mine.filter(Boolean).length, ordered: firstOther === -1 || mine.slice(firstOther).every((m) => !m),
+          marked: tilesI.filter((t) => t.hasAttribute('data-mine')).every((t) => !!t.querySelector('[data-testid="discover-interest-mine"]')),
+          pushed: q('[data-testid="discover13"]')?.hasAttribute('data-v8-push'), selected: q('[data-testid="discover-tab-topics"]')?.getAttribute('aria-selected') === 'true',
+          creators: document.querySelectorAll('[data-testid="discover-creators"] [data-testid="creator-row"]').length,
+          small: tilesI.filter((t) => t.getBoundingClientRect().height < 43.5).length,
+          href: (tilesI.find((t) => t.hasAttribute('data-mine')) ?? tilesI[0])?.getAttribute('href') ?? null }
+      })
+      notes.push(`Discover Interests: ${it.tiles} interests (${it.mine} yours, first ${it.ordered}, marked ${it.marked}), creators to follow ${it.creators}, chosen ${it.selected}, pushed ${it.pushed}`)
+      await step(page, vp, 'V3', 'discover-interests')
+      if (!it.tiles || !it.ordered || !it.marked || it.pushed || !it.selected || it.small)
+        problems.push('Discover Interests is not the v8.2 view (every interest as a colour tile, the member’s own first and marked, chosen in the views, not a pushed screen)')
+      // Reactions (moved from Home): where Staging has the reads, Top reactions and/or the latest reactions, or the calm empty state.
+      if (await page.getByTestId('discover-tab-reactions').count()) {
+        await page.getByTestId('discover-tab-reactions').click().catch(() => {})
+        await page.waitForURL(/\/app\/discover\?(.*&)?tab=reactions/, { timeout: TIMEOUT }).catch(() => {})
+        await page.getByTestId('discover-reactions').waitFor({ timeout: TIMEOUT }).catch(() => {})
+        const rx = await page.evaluate(() => ({ top: !!document.querySelector('[data-testid="discover-top-reactions"] [data-testid="v8-top-list"], [data-testid="discover-top-reactions-none"]'),
+          latest: document.querySelectorAll('[data-testid="discover-latest-reactions"] [data-testid="mosaic-tile"]').length, empty: !!document.querySelector('[data-testid="discover-reactions-empty"]'),
+          seeAll: document.querySelector('[data-testid="discover-top-reactions-see-all"]')?.getAttribute('href') ?? null }))
+        notes.push(`Discover Reactions: Top reactions ${rx.top} (See all ${rx.seeAll ?? '-'}), latest ${rx.latest} tiles, empty state ${rx.empty}`)
+        await step(page, vp, 'V3', 'discover-reactions')
+        if (!rx.top && !rx.latest && !rx.empty) problems.push('Discover Reactions shows neither Top reactions, the latest reactions nor its empty state')
+        if (rx.top && rx.seeAll !== '/app/top-reactions') problems.push('Discover Top reactions’ See all does not open the Top reactions page')
+      } else notes.push('Discover Reactions: not offered (reactions off or its reads missing on Staging)')
+      await page.getByTestId('discover-tab-posts').click().catch(() => {})
+      await page.waitForURL(/\/app\/discover$/, { timeout: TIMEOUT }).catch(() => {})
       await ground('Discover')
       // v8 search: the filter pills (All, Creators, Posts, Interests: the prototype's names), one chosen; Back returns to Discover.
       await page.getByTestId('discover-search-field').fill('foot')
@@ -971,9 +994,9 @@ async function established(browser, vp) {
         problems.push('Discover search is not the v8 results (All, Creators, Posts and Interests filters, All chosen, 44px; full screen on a phone)')
       await page.getByTestId('discover-search-back').click().catch(() => {})
       await page.waitForURL(/\/app\/discover$/, { timeout: TIMEOUT }).catch(() => {})
-      // v8 interest page: the chosen interest's hero (name, Follow, Share), Top and New, the colour grid; full screen on
-      // a phone with a clear Back bar. Follow is not pressed.
-      const chosen = await page.getByTestId('discover-hero-link').getAttribute('href').catch(() => null)
+      // v8 interest page: an interest from Discover's Interests view (one of the member's own where they have some): its
+      // hero (name, Follow, Share), Top and New, the colour grid; full screen on a phone with a clear Back bar. Follow is not pressed.
+      const chosen = it.href
       if (chosen && /^\/app\/topics\//.test(chosen)) {
         await page.goto(appUrl(chosen))
         const thero = page.getByTestId('v8-topic-hero')
@@ -999,7 +1022,7 @@ async function established(browser, vp) {
         await step(page, vp, 'V3', 'interest')
         if (!ip || !ip.name || !ip.follow || !ip.share || !ip.back || ip.tabs.join('|') !== 'Top*|New' || (!ip.tiles && !ip.empty) || (vp === 'mobile' && !ip.headerHidden) || ip.videos)
           problems.push(`the interest page is not the v8 design (hero with the name, Follow and Share; Back; Top and New; the colour grid): ${chosen} ${ip ? `name ${ip.name ? 'shown' : 'missing'}, Follow ${ip.follow}, Share ${ip.share}, Back ${ip.back}, tabs ${ip.tabs.join('/') || 'none'}, ${ip.tiles} tiles, empty card ${ip.empty}, error ${ip.error}, loading ${ip.loading}, neither grid nor empty card ${ip.failedPictures}, app header hidden ${ip.headerHidden}, <video> ${ip.videos}` : `no v8 hero (${await page.evaluate(() => document.querySelector('main')?.innerText.replace(/\s+/g, ' ').slice(0, 80) || 'no main').catch(() => 'unreadable')})`}`)
-      } else notes.push('no chosen interest to open (For you)')
+      } else notes.push('no interest to open from Discover’s Interests view')
       await page.goto(appUrl('/app/profile'))
       await page.getByTestId('profile-header').waitFor({ timeout: TIMEOUT })
       // v8: the number tiles load from their own reads (post counts, relationships): wait for all three (still required below).
@@ -1019,6 +1042,8 @@ async function established(browser, vp) {
           // v8: the name in capitals, the three number tiles, and Member since (month and year) when the read gives it.
           caps: v8 && nameEl ? getComputedStyle(nameEl).textTransform === 'uppercase' : null,
           tiles: v8 ? ['v8-stat-posts', 'v8-stat-reactions', 'v8-stat-clique'].map((id) => !!el.querySelector(`[data-testid="${id}"]`)).every(Boolean) : null,
+          // v8.2: your Clique once (its tile); the "Your Clique" button only while that tile can't show.
+          cliqueTwice: v8 ? !!el.querySelector('[data-testid="v8-stat-clique"]') && !!el.querySelector('[data-testid="v8-profile-clique-link"]') : null,
           since: (el.querySelector('[data-testid="profile-member-since"]')?.textContent || '').trim(),
         }
       })
@@ -1036,11 +1061,12 @@ async function established(browser, vp) {
       if (own.v8) {
         notes.push(`own profile v8: name in capitals ${own.caps}, number tiles ${own.tiles}, ${own.since || 'no Member since line (read not there yet)'}`)
         if (!own.caps || !own.tiles) problems.push('your own v8 profile is missing the name in capitals or the Posts, Reactions and In your Clique tiles')
+        if (own.cliqueTwice) problems.push('your own v8 profile shows your Clique twice (the tile and the Your Clique button)')
         if (own.since && !/^Member since (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/.test(own.since)) problems.push(`Member since is not a month and year: ${own.since}`)
       }
       if (!helpOk) problems.push('your own profile has no Help & support row opening the Help centre, Contact support and Report a problem')
-      // Founder, Dec 24: three tabs only, Posts, Reactions (where profile_reactions lists them) and Saved; no Reposts;
-      // full labels (never cut off).
+      // Founder, Dec 24: three tabs at most; no Reposts; full labels (never cut off). v8.2 (Dec 25: nothing twice): no
+      // Reactions tab (the Reactions tile filters Posts) and no counts; Posts, Stories (where a post has one) and Saved.
       if (await page.getByTestId('profile-tabs').waitFor({ timeout: TIMEOUT / 2 }).then(() => true, () => false)) {
         const tabs = await page.getByTestId('profile-tabs').evaluate((el) =>
           [...el.querySelectorAll('[role="tab"]')].map((t) => {
@@ -1050,7 +1076,8 @@ async function established(browser, vp) {
         )
         const names = tabs.map((t) => t.name).join('|')
         notes.push(`own profile tabs ${names}; cut off ${tabs.filter((t) => t.cut).map((t) => t.name).join(', ') || 'none'}`)
-        if (names !== 'Posts|Reactions|Saved' && names !== 'Posts|Saved') problems.push(`your own profile's tabs are ${names}, not Posts, Reactions and Saved`)
+        const allowed = own.v8 ? ['Posts|Saved', 'Posts|Stories|Saved'] : ['Posts|Reactions|Saved', 'Posts|Saved']
+        if (!allowed.includes(names)) problems.push(`your own profile's tabs are ${names}, not ${allowed.join(' or ')}`)
         if (tabs.some((t) => t.cut)) problems.push('a profile tab label is cut off')
       } else problems.push('your own profile has no tabs')
       await ground('Profile')
@@ -1066,15 +1093,20 @@ async function established(browser, vp) {
         notes.push(`${username}'s profile: actions ${row.map((b) => b.id).join(', ')}; Support in the new look ${row.some((b) => b.id === 'support-creator-button' && b.v3)}; Support card ${card > 0}; Followed by ${(await page.getByTestId('profile-followed-by').count()) > 0 ? 'shown' : 'not shown'}`)
         if (!shown || !row.some((b) => b.id === 'support-creator-button' && b.v3 && b.h >= 43.5) || row[0]?.id !== 'profile-follow') problems.push('someone else’s profile has no Support button beside Follow and Clique in the new look')
         if (card) problems.push('the coming-soon Support card is still on someone else’s profile')
-        // v8 (bucket profile-create): the cover band, Posts and Reactions with their counts, Add to Clique in words.
+        // v8 (bucket profile-create): the cover band and Add to Clique in words. v8.2: the counts as the number tiles
+        // (Posts, and Reactions where they are listed apart; never a Clique tile), the tabs plain: Posts, and Stories where a
+        // post has one (with no stories, Posts is the only list, a heading).
         const v8other = await page.getByTestId('profile-header').evaluate((el) => (el.getAttribute('data-design') === 'v8' ? {
           cover: !!el.querySelector('.v8p-cover'),
           clique: (el.querySelector('[data-testid="profile-clique"]')?.textContent || '').replace(/\s+/g, ' ').trim(),
+          tiles: [...el.querySelectorAll('[data-testid="v8-own-stats"] [data-testid^="v8-stat-"]')].map((t) => t.getAttribute('data-testid')),
         } : null)).catch(() => null)
         if (v8other) {
-          const counted = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map(flat)
-          notes.push(`${username}'s v8 profile: cover ${v8other.cover}, tabs ${counted.join(', ')}, Clique button ${v8other.clique}`)
-          if (!v8other.cover || !counted.length || counted.some((t) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(t))) problems.push('someone else’s v8 profile has no cover band or no counted Posts and Reactions tabs')
+          const tabbed = (await page.getByTestId('profile-tabs').count()) > 0
+          const names = tabbed ? (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map(flat) : ['Posts']
+          notes.push(`${username}'s v8 profile: cover ${v8other.cover}, tiles ${v8other.tiles.join(', ')}, ${tabbed ? `tabs ${names.join(', ')}` : 'Posts only (no tabs)'}, Clique button ${v8other.clique}`)
+          if (!v8other.cover || !v8other.tiles.includes('v8-stat-posts') || v8other.tiles.includes('v8-stat-clique')) problems.push('someone else’s v8 profile has no cover band or not the Posts (and Reactions) number tiles')
+          if (names[0] !== 'Posts' || names.some((t) => !['Posts', 'Stories'].includes(t))) problems.push(`someone else’s v8 profile tabs are ${names.join(', ')}, not Posts (and Stories) without counts`)
           if (!/^(Add to Clique|In Clique)/.test(v8other.clique)) problems.push('someone else’s v8 profile does not say Add to Clique in words')
         }
         await step(page, vp, 'V3', 'profile-other')
@@ -1692,27 +1724,16 @@ async function established(browser, vp) {
         cards = await page.getByTestId('post-preview').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }))
         sameSize = cards.length > 0 && new Set(cards).size === 1
       }
-      const rows = signatureD ? page.locator('[data-testid="discover-tabs"], [data-testid="discover-sheet"] [role="group"]') : page.getByTestId('discover-row')
+      // v8.2 (design_v3): Discover's views (the segmented control, discover-seg) take the tab list's place.
+      const rows = signatureD ? page.locator('[data-testid="discover-tabs"], [data-testid="discover-seg"], [data-testid="discover-sheet"] [role="group"]') : page.getByTestId('discover-row')
       // A scrollbar's height: the box less its inside and its borders (the Porcelain tab list has a bottom border).
       const bars = await rows.evaluateAll((els) => els.map((e) => { const c = getComputedStyle(e); return Math.round(e.offsetHeight - e.clientHeight - parseFloat(c.borderTopWidth) - parseFloat(c.borderBottomWidth)) }))
       const noBars = bars.length > 0 && bars.every((b) => b === 0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       let moved
-      if (signatureD && !(await page.getByTestId('discover-tab-posts').count())) {
-        // v8.1 (design_v3): no tabs. The keyboard reaches Browse interests' See all; Enter opens every interest in place
-        // (?tab=topics), replacing the entry, under a Back bar.
-        const entries = await page.evaluate(() => window.history.length)
-        await page.getByTestId('discover-interests-see-all').focus()
-        await page.keyboard.press('Enter')
-        await page.waitForURL(/\/app\/discover\?(.*&)?tab=topics/).catch(() => {})
-        await sleep(400)
-        const shown = await page.getByTestId('discover-panel-topics').isVisible().catch(() => false)
-        const back = await page.getByTestId('discover-section-back').isVisible().catch(() => false)
-        const replaced = (await page.evaluate(() => window.history.length)) === entries
-        moved = shown && back && replaced
-        notes.push(`keyboard: See all interests opened All interests ${shown} (Back bar ${back}), the entry replaced (no new history entry) ${replaced}`)
-      } else if (signatureD) {
+      if (signatureD) {
         // The keyboard moves between the tabs: focus Posts, press the right arrow; Topics is chosen, focused, in the address.
+        // v8.2 (design_v3): the same keys on Discover's views (For you, then Interests: the same test ids and address).
         const entries = await page.evaluate(() => window.history.length)
         await page.getByTestId('discover-tab-posts').focus()
         await page.keyboard.press('ArrowRight')
@@ -2403,11 +2424,16 @@ async function established(browser, vp) {
       await page.goto(appUrl('/app/split'))
       // split_journey (SP-PRODUCT-005): My Split's journey links to Community Champions from its "alongside" card.
       const journeyOn = page.getByTestId('split-journey')
-      await journeyOn.or(page.getByTestId('split-champions-entry')).first().waitFor()
-      const open = (await journeyOn.count()) > 0 ? page.getByTestId('split-alongside-link') : page.getByTestId('split-champions-entry')
+      // v8.2 (design_v3, founder Dec 25: "the champions leaderboard as a standalone in My Split"): "Your points" |
+      // "Champions" at the top of My Split; the board opens there (?view=champions) and the entry card is gone.
+      const views = page.getByTestId('split-views')
+      await journeyOn.or(page.getByTestId('split-champions-entry')).or(views).first().waitFor()
+      const viewsOn = (await designV3(page)) && (await views.waitFor({ timeout: 4000 }).then(() => true, () => false))
+      const open = viewsOn ? page.getByTestId('split-view-tab-champions') : (await journeyOn.count()) > 0 ? page.getByTestId('split-alongside-link') : page.getByTestId('split-champions-entry')
+      if (viewsOn) notes.push('design_v3: Champions is My Split’s own view (Your points | Champions)')
       // My Split restructure (design_v3): "Progressing alongside you" is a row of More, its exact content (the link to
       // Community Champions) hidden until the row is opened, as a member taps it. Off: the card is on the page, as before.
-      if ((await journeyOn.count()) > 0 && (await designV3(page))) {
+      if (!viewsOn && (await journeyOn.count()) > 0 && (await designV3(page))) {
         const row = page.locator('[data-testid="v3-split-more-row"][data-key="alongside"]').first()
         await row.waitFor()
         if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
@@ -2418,7 +2444,7 @@ async function established(browser, vp) {
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'split')
       await open.first().click()
-      await page.waitForURL(/\/app\/split\/champions$/)
+      await page.waitForURL(viewsOn ? /\/app\/split\?view=champions$/ : /\/app\/split\/champions$/)
       const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })
       await sw.waitFor()
       const reads = []
