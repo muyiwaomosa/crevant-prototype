@@ -254,12 +254,20 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
   // The twelve v1.3 journeys, then the premium Home (design_v3, V3) and SP-PRODUCT-007 P7 (Porcelain Home), each run.
-  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'P7'])
+  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'V8O', 'P7'])
   for (let i = 1; i <= 12; i++) assert.match(h, new RegExp(`journey\\('J${i}', vp, page,`), `J${i} is run`)
   assert.match(h, /journey\('P7', vp, page,/, 'P7 is run')
   // Premium redesign PR A (design_v3): V3 checks the new Home where the switch is on and is a skip, with its reason,
   // where it is off; P7 (the Porcelain Home) is a skip while design_v3 is on, so switch off keeps every earlier check.
   assert.match(h, /journey\('V3', vp, page,/, 'V3 is run')
+  // v8 redesign, the other screens (design_v3): V8O, read-only, a skip with its reason while design_v3 is off.
+  assert.match(h, /journey\('V8O', vp, page,/, 'V8O is run')
+  assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: the post page, Settings, Insights and Your Clique as before'\]/)
+  assert.match(h, /problems\.push\('a post’s own page is not the v8 layout \(picture, headline, counts pill, named Back\)'\)/)
+  assert.match(h, /if \(tabs\.join\('\|'\) !== 'Today\|This week\|All-time'\)/)
+  assert.match(h, /if \(!state \|\| state === 'v8-top-error'\) problems\.push/)
+  assert.match(h, /problems\.push\('Settings does not lead with Appearance \(Light, Dark and Match device\)'\)/)
+  assert.match(h, /problems\.push\('Your Clique is not under the v8 back bar with Add to Clique'\)/)
   assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: Home as before \(P7 and J12 check it\)'\]/)
   assert.match(h, /if \(await designV3\(page\)\) return \['skip', 'design_v3 is on on Staging: /)
   assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)

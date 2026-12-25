@@ -44,6 +44,8 @@ import { TakeSequenceEditor } from './takeSequenceEditor'
 import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
 import { isReactionHow, reactionPath, reactionWays } from './reactionChooser'
 import { ReactionFlow } from './reactionFlow'
+import { V8BackBar } from './v8/otherShared'
+import { V8Appearance } from './v8/otherSettings'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
@@ -369,7 +371,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const reactionGroups = null
   const holding = false
   const cliqueCards = group.data?.length ?? 0
-  const top = v3 ? <V8TopReactionsRail key="v8-top-reactions" /> : null
+  const top = v3 ? <V8TopReactionsRail key="v8-home-top" /> : null
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
   const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
     ? null
@@ -1883,6 +1885,7 @@ export function PostPage() {
   const { navigation } = useUx13()
   const back = useBack(fromDiscover ? '/app/discover' : '/app')
   const discoverReason = typeof linkState?.reason === 'string' ? linkState.reason : null
+  const v8 = useDesignV3On()
   const post = useLoad(() => api.post(id), [api, id])
   // SP-PRODUCT-003 Package D: while conversations are on, the threaded conversation replaces the flat list.
   const threaded = useConversationsOn()
@@ -1897,16 +1900,17 @@ export function PostPage() {
   if (post.error !== null) return <ErrorNote error={post.error} />
   if (!post.data) return <NotFoundPanel what="This post" />
   const p = post.data
-  return (
+  const page = (
     <>
       <h1 className="sr-only">Post by {p.author.displayName}</h1>
       {/* UX-38: opened from a Discover tile: a way back to the same place, and why it was shown. */}
-      {navigation && !fromDiscover && (
+      {/* v8 redesign (design_v3): the post's own glass Back is on its picture (v8/otherPost.tsx). */}
+      {navigation && !fromDiscover && !v8 && (
         <div className="-ml-2.5 mb-1">
           <BackButton parent="/app" />
         </div>
       )}
-      {fromDiscover && (
+      {fromDiscover && !v8 && (
         <div className="mb-2 flex items-center gap-2" data-testid="post-from-discover">
           <button type="button" onClick={() => (navigation ? back() : navigate(-1))} className={clsx(buttonClass('ghost', 'sm'), '-ml-2 size-10 px-0')} aria-label="Back to Discover">
             <ArrowLeft className="size-5" aria-hidden="true" />
@@ -1938,7 +1942,7 @@ export function PostPage() {
         <h2 id="comments-title" className="mb-3 font-display text-lg font-bold text-ink-900">
           Comments
         </h2>
-        <Card className="mb-3 p-4">
+        <Card className="mb-3 p-4 v8o-composer">
           <TextComposer
             label="Write a comment"
             placeholder={p.isMine ? 'Add a comment…' : `Reply to ${p.author.displayName.split(/\s+/)[0] || p.author.displayName}…`}
@@ -1972,6 +1976,14 @@ export function PostPage() {
       </section>
       )}
     </>
+  )
+  // v8 redesign (design_v3): the page's own frame (v8/other.css: full-bleed picture, the comment bar at the foot).
+  return v8 ? (
+    <div className="v8o-postpage" data-v8-page="post">
+      {page}
+    </div>
+  ) : (
+    page
   )
 }
 
@@ -2342,9 +2354,8 @@ export function SettingsPage() {
     ...(moderator ? ([['/app/moderation', 'Moderation']] as Array<[string, string]>) : []),
     ...(founder ? ([['/app/ads', 'Advertising'], ['/app/control', 'Control Center']] as Array<[string, string]>) : []),
   ]
-  return (
-    <>
-      <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
+  const v8 = useDesignV3On()
+  const list = (
       <nav aria-label="Settings" data-testid="settings-list">
         {/* UX-51: Help & getting started lives here (it left the profile), first, with its progress. */}
         <Link
@@ -2378,6 +2389,25 @@ export function SettingsPage() {
         </ul>
         <p className="mt-2 px-1 text-meta text-ink-600">Blocked members, ad preferences and sharing outside Splitpost are in Privacy, sharing and ads.</p>
       </nav>
+  )
+  // v8 redesign (design_v3): the v8 back bar, Appearance first (Light and Dark previews, then Match device), Sound,
+  // then every row of the list as before and Sign out (v8/otherSettings.tsx, v8/other.css).
+  if (v8)
+    return (
+      <div className="v8o-settings" data-v8-page="settings">
+        <V8BackBar parent="/app/profile" title="Settings" testId="v8-settings-bar" />
+        <h1 className="sr-only">Settings</h1>
+        <V8Appearance />
+        {videoAutoplay && <VideoSoundSetting />}
+        <h2 className="v8o-lhead">Account</h2>
+        {list}
+        <SignOutSection />
+      </div>
+    )
+  return (
+    <>
+      <PageHeader title="Settings" subtitle="Your account, privacy and the places you keep things." />
+      {list}
       {videoAutoplay && <VideoSoundSetting />}
       {v2 && <AppearanceSection />}
       <SignOutSection />

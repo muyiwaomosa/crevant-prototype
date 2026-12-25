@@ -150,23 +150,23 @@ export function V8TopReactionsRail() {
   const api = useAppApi() as ReturnType<typeof useAppApi> & ReactionReads
   const on = useReactionsOn()
   const skin = useV8Skin()
-  const top = useLoad(async () => (on && api.topReactions ? api.topReactions('today', 6).catch(() => null) : null), [api, on], { cacheKey: useListCacheKey('home:v8-top-reactions') })
+  const top = useLoad(async () => (on && api.topReactions ? api.topReactions('today', 6).catch(() => null) : null), [api, on], { cacheKey: useListCacheKey('home:v8-home-top') })
   const items = (top.data ?? []).slice(0, 6)
   if (top.loading && top.data == null && on && api.topReactions) return <V8RailSkeleton kind="cards" label="Loading top reactions" />
   if (items.length === 0) return null
   return (
-    <section className="v8h-sec v8h-top" aria-labelledby="v8h-top-title" data-testid="v8-top-reactions">
+    <section className="v8h-sec v8h-top" aria-labelledby="v8h-top-title" data-testid="v8-home-top">
       <div className="v8-sh">
         <h2 id="v8h-top-title" className="v8-sh-title">
           <V8Icon name="fire" size={22} stroke={2.1} />
           Top reactions
         </h2>
-        <Link to={TOP_REACTIONS_PATH} className="v8-sh-link" aria-label="See all top reactions" data-testid="v8-top-see-all">
+        <Link to={TOP_REACTIONS_PATH} className="v8-sh-link" aria-label="See all top reactions" data-testid="v8-home-top-see-all">
           See all
         </Link>
       </div>
       <p className="v8-sub">The most-loved reactions today.</p>
-      <ul className="v8h-rail v8h-tops" data-testid="v8-top-list">
+      <ul className="v8h-rail v8h-tops" data-testid="v8-home-top-list">
         {items.map((it, i) => (
           <li key={it.id}>
             <PhotoSrc id={photoIdOf(it.original, skin)}>{(src) => <TopReactionCard item={it} index={i} skin={skin} src={src} />}</PhotoSrc>
@@ -191,7 +191,7 @@ function TopReactionCard({ item, index, skin, src }: { item: V8TopReactionItem; 
       className="v8h-trc v8-press"
       style={v8FieldStyle(field)}
       aria-label={`Number ${rank}: ${item.reactor.displayName} reacted to ${item.original.creator.displayName}, ${likes} ${likes === 1 ? 'like' : 'likes'} today`}
-      data-testid="v8-top-card"
+      data-testid="v8-home-top-card"
       data-rank={rank}
     >
       <span className="v8h-trc-media" aria-hidden="true">
@@ -207,7 +207,7 @@ function TopReactionCard({ item, index, skin, src }: { item: V8TopReactionItem; 
         {rank}
       </span>
       {video && pip?.poster && (
-        <span className="v8h-trc-pip" aria-hidden="true" data-testid="v8-top-pip">
+        <span className="v8h-trc-pip" aria-hidden="true" data-testid="v8-home-top-pip">
           <img src={pip.poster} alt="" loading="lazy" decoding="async" />
           {item.media?.durationSeconds ? <i>{clock(item.media.durationSeconds)}</i> : null}
         </span>
@@ -226,7 +226,7 @@ function TopReactionCard({ item, index, skin, src }: { item: V8TopReactionItem; 
             {compactCount(likes)}
           </span>
           {fifty && (
-            <span className="v8h-fifty" data-testid="v8-top-fifty">
+            <span className="v8h-fifty" data-testid="v8-home-top-fifty">
               <SplitGlyph size={20} />
               50/50
             </span>

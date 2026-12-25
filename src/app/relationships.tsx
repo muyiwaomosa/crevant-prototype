@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CliqueFirstUseTip } from './guideV2'
 import { Link } from 'react-router-dom'
-import { BellOff, HandHeart, Sparkles, Users } from 'lucide-react'
+import { BellOff, HandHeart, Plus, Sparkles, Users } from 'lucide-react'
 import { Card, EmptyState, PageHeader, buttonClass } from '../components/ui'
 import { ConfirmSheet } from './confirm'
 import { type Audience, type FollowedCreator, type Relationship } from './api'
@@ -9,7 +9,9 @@ import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatarLink, MemberLink, MemberUsername, When } from './components'
 import { useIsOfficial } from './officialContext'
 import { useFeatures } from './onboarding'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { CLIQUE_ADD_PATH } from './ux13Layout'
+import { V8BackBar, V8BigTitle } from './v8/otherShared'
 import { cliqueSinceLabel } from './cliqueSince'
 import { followSourceMinimum, suppressFollowSources } from './privacyThresholds'
 import { CliqueEarningNote, ReplaceSheet, capacityLabel, isCliqueFull, useCliqueLimit } from './cliqueLimit'
@@ -65,18 +67,25 @@ export function CliquePage() {
   const full = Boolean(limit) && inner.length >= (limit as number)
   const [replacing, setReplacing] = useState<Row | null>(null)
 
-  return (
+  const subtitle = limit
+    ? `The creators you choose to keep closest, from the people you follow. Up to ${limit}; follow as many as you like. Their unseen posts come first on Home.`
+    : limit === null
+      ? 'The creators you choose to keep closest, from the people you follow. Choose as many as you like. Their unseen posts come first on Home.'
+      : 'The creators you choose to keep closest, from the people you follow. Their unseen posts come first on Home.'
+  // v8 redesign (design_v3): the v8 back bar ("Manage Clique"), the big title with today's words, the rows as one
+  // grouped list and "Add to Clique" (the same Discover creators page as Home's Clique card). Every note, limit, row
+  // action and sheet stays as it is (v8/other.css).
+  const v8 = useDesignV3On()
+  const page = (
     <>
-      <PageHeader
-        title="Your Clique"
-        subtitle={
-          limit
-            ? `The creators you choose to keep closest, from the people you follow. Up to ${limit}; follow as many as you like. Their unseen posts come first on Home.`
-            : limit === null
-              ? 'The creators you choose to keep closest, from the people you follow. Choose as many as you like. Their unseen posts come first on Home.'
-              : 'The creators you choose to keep closest, from the people you follow. Their unseen posts come first on Home.'
-        }
-      />
+      {v8 ? (
+        <>
+          <V8BackBar parent="/app/settings" title="Manage Clique" testId="v8-clique-bar" />
+          <V8BigTitle title="Your Clique" sub={subtitle} />
+        </>
+      ) : (
+        <PageHeader title="Your Clique" subtitle={subtitle} />
+      )}
       <p aria-live="polite" data-testid="clique-status" className="sr-only">
         {status}
       </p>
@@ -120,6 +129,11 @@ export function CliquePage() {
                   ))}
                 </ul>
               </>
+            )}
+            {v8 && (
+              <Link to={CLIQUE_ADD_PATH} className="v8o-block-btn" data-testid="v8-clique-add">
+                <Plus className="size-5" aria-hidden="true" /> Add to Clique
+              </Link>
             )}
           </section>
           {all.length > 0 && (
@@ -166,6 +180,13 @@ export function CliquePage() {
         </>
       )}
     </>
+  )
+  return v8 ? (
+    <div className="v8o-clique" data-v8-page="clique">
+      {page}
+    </div>
+  ) : (
+    page
   )
 }
 

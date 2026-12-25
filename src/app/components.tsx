@@ -42,6 +42,7 @@ import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
 import type { Mark } from './textStyle'
 import { MentionSuggestions, activeMention, insertMention } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
+import { V8PostPage } from './v8/otherPost'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -499,6 +500,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       <span className="sr-only">{comments === 1 ? ' comment' : ' comments'}</span>
     </span>
   )
+
+  // v8 redesign (design_v3): a post's or a reaction's own page in the v8 layout (v8/otherPost.tsx), with the same
+  // controls, menus, sheets and tracking as below. Editorial (creator-styled) posts and the official welcome keep theirs.
+  if (v3 && !linkToPost && !editorial && !officialWelcome) {
+    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+  }
 
   if (identityReaction) {
     return (
