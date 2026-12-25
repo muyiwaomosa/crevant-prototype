@@ -524,7 +524,7 @@ async function publishOriginalVideo(ctx) {
 async function pageState(page) {
   return page.evaluate(() => {
     const vis = (el) => !!el && el.getClientRects().length > 0
-    const ids = ['post', 'react-icon', 'add-take', 'take-unavailable', 'reaction-flow', 'reaction-modes', 'reaction-recorder', 'camera-help',
+    const ids = ['post', 'react-icon', 'add-take', 'v8-react', 'v8-react-sheet', 'v8-react-record', 'take-unavailable', 'reaction-flow', 'reaction-modes', 'reaction-recorder', 'camera-help',
       'reaction-pip-video', 'reaction-record', 'reaction-done', 'reaction-preview', 'reaction-share', 'reaction-share-without', 'error-note', 'tour-overlay']
     const present = ids.map((id) => {
       const els = [...document.querySelectorAll(`[data-testid="${id}"]`)]
@@ -584,10 +584,28 @@ async function makeRecordedReaction(page, ctx, originalId) {
     await settle(page)
     await post.waitFor({ timeout: TIMEOUT * 1.5 })
   })
-  await videoStep(page, 'press React', `[data-testid="react-icon"] or [data-testid="add-take"] in article[data-post-id="${originalId}"]`, async () => {
-    const react = post.locator('[data-testid="react-icon"], [data-testid="add-take"]').first()
+  // v8 post page (design_v3, Dec 25): React is the white React pill ([data-testid="v8-react"]); with take_v2 on it opens
+  // the React sheet of the ways that are open, where Record (open while take_capture, live_camera and video posts are)
+  // opens the same reaction screen on Record, asking for the camera in that tap. Before v8: the React icon (or Add take).
+  await videoStep(page, 'press React', `[data-testid="react-icon"], [data-testid="add-take"] or the v8 React pill [data-testid="v8-react"] (then Record in its sheet) in article[data-post-id="${originalId}"]`, async () => {
+    const react = post.locator('[data-testid="react-icon"], [data-testid="add-take"], [data-testid="v8-react"]').first()
     await react.waitFor({ timeout: TIMEOUT * 1.5 })
+    const v8 = (await react.getAttribute('data-testid')) === 'v8-react'
     await react.click()
+    if (v8) {
+      // The sheet (take_v2 on), or the reaction screen at once (take_v2 off, as before v8).
+      const sheet = page.getByTestId('v8-react-sheet')
+      const opened = await Promise.race([
+        sheet.waitFor({ timeout: TIMEOUT * 1.5 }).then(() => 'sheet'),
+        page.getByTestId('reaction-flow').waitFor({ state: 'attached', timeout: TIMEOUT * 1.5 }).then(() => 'flow'),
+      ]).catch(() => null)
+      if (!opened) throw new Error('the React pill opened neither the React sheet nor the reaction screen')
+      if (opened === 'sheet') {
+        const record = sheet.getByTestId('v8-react-record')
+        if (!(await record.count())) throw new Error(`the React sheet offers no Record (it offers ${(await sheet.locator('[data-testid^="v8-react-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))).join(', ') || 'nothing'})`)
+        await record.click()
+      }
+    }
   })
   // The reaction screen's wrapper holds no box of its own (the recorder is a full-screen dialog in a portal on the
   // body), so it is waited for in the DOM, never as "visible".
@@ -1244,15 +1262,20 @@ async function run(browser, w, theme) {
           if (v3on && (await lead.waitFor({ timeout: 4000 }).then(() => true, () => false))) {
             const l = await lead.evaluate((el) => {
               const body = el.closest('[data-testid="support-creator-sheet"]').querySelector('.sig-tokens')
+              // v8 (bucket profile-create, Dec 25): the sheet's head (the creator's portrait and @handle, under the title)
+              // comes first; it names who the sheet is about and offers nothing. The prototype leads every way to support.
+              const kids = [...body.children]
+              const head = kids[0]?.getAttribute('data-testid') === 'v8-support-head' && !kids[0].querySelector('button, a, input, select, textarea, [role="button"]')
               return {
-                first: body.firstElementChild === el,
+                first: (head ? kids[1] : kids[0]) === el,
+                head,
                 text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
                 later: [...el.querySelectorAll('[data-available="later"]')].map((n) => n.getAttribute('data-testid')),
                 controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length,
               }
             })
             const price = l.text.match(/\$|€|£|\d+\s*(?:a|per)\s*month|card number|billing|checkout|\d{1,2}\s?(?:January|February|March|April|May|June|July|August|September|October|November|December)/i)
-            notes.push(`design_v3 Support sheet leads with the Staging prototype ${l.first}: ${l.later.join(', ')}; controls ${l.controls}; prices or dates ${price ? `"${price[0]}"` : 'none'}`)
+            notes.push(`design_v3 Support sheet leads with the Staging prototype ${l.first}${l.head ? ' (after the v8 head: portrait and @handle)' : ''}: ${l.later.join(', ')}; controls ${l.controls}; prices or dates ${price ? `"${price[0]}"` : 'none'}`)
             if (!l.first) problems.push('the Staging prototype does not lead the design_v3 Support sheet')
             if (l.later.join('|') !== 'support-option-one-time|support-option-membership' || (l.text.match(/Coming later/g) || []).length !== 2) problems.push('the leading prototype is not one-time support and monthly membership, both "Coming later"')
             if (l.controls) problems.push(`the leading prototype has ${l.controls} controls (it is words only)`)
@@ -1290,7 +1313,11 @@ async function run(browser, w, theme) {
 
     // Activity: the filter, and a conversation row.
     const feedOn = sw.activity_feed && sw.activity_centre
+    // v8 (design_v3, Dec 25): the app reads app_activity_new_posts with the page; its New posts view is offered only
+    // when that read answers (a page of items), never when it answers null or fails.
+    let newPostsRead = null
     const openActivity = async () => {
+      newPostsRead = answerOf(page, 'app_activity_new_posts', (j) => (j && typeof j === 'object' && Array.isArray(j.items) ? 'answered' : j === null ? 'null' : 'unreadable'))
       await page.goto(appUrl('/app/activity'))
       await settle(page)
       await page.evaluate(() => window.scrollTo(0, 0))
@@ -1311,9 +1338,12 @@ async function run(browser, w, theme) {
       // Conversations chip is read apart, so the label is its first line).
       const filter = page.getByTestId('activity-filter')
       const labels = (await filter.locator('option, button').allInnerTexts().catch(() => [])).map((l) => l.trim().split(/\s*\n|\s+\(/)[0].replace(/\s*\d+\+?$/, '').trim())
-      const want = sw.conversations ? ['All', 'Conversations'] : ['All']
+      // v8 (design_v3): New posts after All exactly when the app's own app_activity_new_posts read answered.
+      const v3 = await designV3(page)
+      const posts = v3 ? (newPostsRead ? await newPostsRead : 'not read') : 'not asked (design_v3 off)'
+      const want = ['All', ...(posts === 'answered' ? ['New posts'] : []), ...(sw.conversations ? ['Conversations'] : [])]
       const exact = labels.length === want.length && want.every((w, i) => labels[i] === w)
-      record('activity-filters', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l}"`).join(', ') || 'none (no filter)'}; expected ${want.map((w) => `"${w}"`).join(', ')}`)
+      record('activity-filters', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l}"`).join(', ') || 'none (no filter)'}; expected ${want.map((w) => `"${w}"`).join(', ')} (app_activity_new_posts: ${posts})`)
     }
     await screen('activity-conversation', null, async (notes, problems) => {
       if (feedOn && sw.conversations) {

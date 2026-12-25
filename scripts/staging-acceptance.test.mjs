@@ -349,7 +349,8 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /if \(!subs\.includes\(v8d\.sub\) \|\| v8d\.upper !== 'uppercase' \|\| !v8d\.tinted \|\| !ranked \|\| v8d\.footless \|\| v8d\.small\)/)
   assert.match(h, /problems\.push\('Discover search is not the v8 results \(All, Creators, Posts and Topics filters, All chosen, 44px; full screen on a phone\)'\)/)
   assert.match(h, /fp\.map\(\(b\) => b\.t\)\.join\('\|'\) !== 'All\|Creators\|Posts\|Topics'/)
-  assert.match(h, /problems\.push\('the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\)'\)/)
+  assert.match(h, /problems\.push\(`the interest page is not the v8 design \(hero with the name, Follow and Share; Back; Top and New; the colour grid\): \$\{chosen\}/)
+  assert.match(h, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share \|\| !ip\.back \|\| ip\.tabs\.join\('\|'\) !== 'Top\*\|New' \|\| \(!ip\.tiles && !ip\.empty\) \|\| \(vp === 'mobile' && !ip\.headerHidden\) \|\| ip\.videos\)/)
   assert.match(h, /ip\.tabs\.join\('\|'\) !== 'Top\*\|New'/)
   for (const shot of ['discover-trending', 'discover-search', 'interest']) assert.match(h, new RegExp(`await step\\(page, vp, 'V3', '${shot}'\\)`), `V3 captures ${shot}`)
   assert.match(h, /const posts = await visible\(page\.locator\(v8Topic \? '\[data-testid="v8-interest-grid"\] a\[data-testid="mosaic-tile"\]' : 'article\[data-testid="post"\]'\)\.filter\(\{ hasText: 'Kofi' \}\)\)/)
@@ -684,7 +685,11 @@ test('the sp005 hosted script records the switches, never changes one, and names
   assert.match(h, /\\b50\\s\*\\\/\\s\*50\\b/)
   // SP-PRODUCT-007H: Activity's filter is exactly All (and Conversations while conversations is on).
   assert.match(h, /if \(!sw\.activity_feed\) record\('activity-filters', vp, 'skip'/)
-  assert.match(h, /const want = sw\.conversations \? \['All', 'Conversations'\] : \['All'\]/)
+  // v8 (design_v3): New posts after All exactly when the app's own app_activity_new_posts read answered (a page), never
+  // when it answered null or failed; Conversations while conversations is on.
+  assert.match(h, /newPostsRead = answerOf\(page, 'app_activity_new_posts', \(j\) => \(j && typeof j === 'object' && Array\.isArray\(j\.items\) \? 'answered' : j === null \? 'null' : 'unreadable'\)\)\n\s*await page\.goto\(appUrl\('\/app\/activity'\)\)/)
+  assert.match(h, /const want = \['All', \.\.\.\(posts === 'answered' \? \['New posts'\] : \[\]\), \.\.\.\(sw\.conversations \? \['Conversations'\] : \[\]\)\]/)
+  assert.match(h, /const exact = labels\.length === want\.length && want\.every\(\(w, i\) => labels\[i\] === w\)/)
   assert.match(h, /const exact = labels\.length === want\.length && want\.every\(\(w, i\) => labels\[i\] === w\)/)
   assert.match(h, /record\('activity-filters', vp, exact \? 'pass' : 'fail'/)
   assert.match(h, /problems\.push\('a conversation row has no title'\)/)
@@ -873,4 +878,78 @@ test('v8 Profile + Create (design_v3, bucket profile-create): the hosted suites 
   const act = read(HOSTED)
   assert.match(act, /page\.getByTestId\('composer-publish'\)\.first\(\)\n\s*: page\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
   assert.match(act, /cpage\.getByTestId\('review-layer'\)\.getByTestId\('composer-publish'\) : cpage\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
+})
+
+test('v8 acceptance fixes (Dec 25): the hosted checks read the v8 markup for the same facts, and FA-05 is left as it was', () => {
+  const ux = read(UX13_HOSTED)
+  const sp005 = read(SP005_HOSTED)
+  // V3, My Split below the ring: a former mint panel must be the page's own card colour (--sp3-card as resolved, v8's
+  // surface since the foundation), never the mint itself; cobalt slabs as before.
+  assert.match(ux, /probe\.style\.background = 'var\(--sp3-card\)'/)
+  assert.match(ux, /probe\.style\.background = 'var\(--color-sp-secondary-tint\)'/)
+  assert.match(ux, /const allowed = card === mintTone \? \['rgba\(0, 0, 0, 0\)'\] : \[card, 'rgba\(0, 0, 0, 0\)'\]/)
+  assert.match(ux, /if \(!lower \|\| lower\.mint \|\| lower\.slabs\) problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
+  assert.doesNotMatch(ux, /'rgb\(246, 246, 244\)', 'rgb\(19, 32, 74\)'/)
+  // FA under the v8 Profile: Creator Insights is the Profile's header chart, Settings its Settings row; the rest as before.
+  assert.match(ux, /const chart = header\.getByTestId\('header-insights'\)\n\s*insights = \(await chart\.isVisible\(\)\) && \(await chart\.getAttribute\('href'\)\) === '\/app\/insights'/)
+  assert.match(ux, /settings = \(await row\.isVisible\(\)\) && \(await row\.getAttribute\('href'\)\) === '\/app\/settings'/)
+  assert.match(ux, /headerOk = moved\.length === 0 && insights && settings && fits && atTop/)
+  // J7: the v8 Create tiles' names from their bold line, Text from the Text post link; the same rule on what is offered.
+  assert.match(ux, /const v8Modes = \(await page\.getByTestId\('create-modes-v8'\)\.count\(\)\) > 0/)
+  assert.match(ux, /const create = offered\[0\] === 'Library' && textRight && offered\.every\(\(t\) => \['Library', 'Photo', 'Video', 'Text'\]\.includes\(t\)\)/)
+  // The posted caption on the v8 post page: the heading's own text (CSS capitals), visible.
+  assert.match(ux, /return \(await el\.isVisible\(\)\) \? flat\(\(await el\.textContent\(\)\) \|\| ''\) : ''/)
+  assert.match(ux, /const caption = \(await captionEl\.count\(\)\) > 0 && \(await captionText\(captionEl\.first\(\)\)\)\.includes\(text\)/)
+  // FA-05 applies to the post page under design_v3 (founder decision, Dec 25 2026, "Hybrid"): the media-before-caption
+  // checks on the post page are unchanged (J7, VIDEO) and must pass against the media-first v8 post page.
+  assert.match(ux, /order = !!\(ph && cap && ph\.y \+ ph\.height <= cap\.y \+ 1\)/)
+  assert.match(ux, /return !!\(v && c && b && v\.y \+ v\.height <= c\.y \+ 1 && c\.y \+ c\.height <= b\.y \+ 1\)/)
+  assert.match(ux, /above2 = !!\(v2 && b2 && v2\.y \+ v2\.height <= b2\.y \+ 1\)/)
+  // MW: the v8 post page's hero video frame is measured (and photographed) as a video frame.
+  assert.equal((ux.match(/\[data-testid="v8-post-hero"\] \[data-testid="post-video"\] > \[data-ratio\]/g) || []).length, 3)
+  assert.match(ux, /if \(Math\.abs\(m\.width - m\.col\) > 1\) problems\.push/)
+  // J1: what the topic page shows when the v8 grid is missing (diagnostics; the pass rule is unchanged).
+  assert.match(ux, /return posts && near\(y1, y0\) && near\(x1, x0\) && topicsOn/)
+  // sp005: React on the v8 post page is the React pill, then Record in its sheet.
+  assert.match(sp005, /post\.locator\('\[data-testid="react-icon"\], \[data-testid="add-take"\], \[data-testid="v8-react"\]'\)\.first\(\)/)
+  assert.match(sp005, /const record = sheet\.getByTestId\('v8-react-record'\)/)
+  // sp005: the prototype leads every way to support; only the v8 head (portrait and @handle, no controls) comes before it.
+  assert.match(sp005, /first: \(head \? kids\[1\] : kids\[0\]\) === el/)
+  assert.match(sp005, /if \(!l\.first\) problems\.push\('the Staging prototype does not lead the design_v3 Support sheet'\)/)
+})
+
+test('FA-05 under design_v3 applies to the post page (founder decision, Dec 25 2026, "Hybrid"); the feed keeps the approved v8 look', () => {
+  const ux = read(UX13_HOSTED)
+  const bf = read(PKGBF_HOSTED)
+  // Written down where the checks are.
+  assert.match(ux, /Under\n\s*\/\/ design_v3, FA-05 applies to the post page \(founder decision, Dec 25 2026, "Hybrid"\): the media fully first, the\n\s*\/\/ caption below its bottom edge with no overlap/)
+  assert.match(ux, /\/\/ FA-05 under design_v3 applies to the post page \(founder decision, Dec 25 2026, "Hybrid"; checked by VIDEO, J7 and/)
+  // The post page: the media's bottom at or above the caption's top, the caption above the bar (VIDEO), the photo above
+  // the caption (J7), the run-time video above its caption (J7); unchanged, never loosened.
+  assert.match(ux, /return !!\(v && c && b && v\.y \+ v\.height <= c\.y \+ 1 && c\.y \+ c\.height <= b\.y \+ 1\)/)
+  assert.match(ux, /return shown && onPage && onProfile/)
+  assert.match(ux, /order = !!\(ph && cap && ph\.y \+ ph\.height <= cap\.y \+ 1\)/)
+  assert.match(ux, /above2 = !!\(v2 && b2 && v2\.y \+ v2\.height <= b2\.y \+ 1\)/)
+  // MW: the post page's video fills the page's width (its frame is the column's width) and fills its frame (cover).
+  assert.match(ux, /if \(Math\.abs\(m\.width - m\.col\) > 1\) problems\.push/)
+  assert.match(ux, /else if \(m\.kind === 'video' && m\.fit !== 'cover'\) problems\.push/)
+  // The feed: FA5 keeps the v8 rule (a v8 card's caption on its colour block; the counts pill below the picture).
+  assert.match(ux, /!!a\.querySelector\('\[data-testid="v8-block"\]'\)\?\.contains\(c\)/)
+  assert.match(ux, /if \(b && mr\.bottom > b\.getBoundingClientRect\(\)\.top \+ 1\) out\.bad\+\+/)
+  // bf C1 is unchanged: it taps React on Grace's Home card, and the v8 Home card's white React pill keeps add-take
+  // (reaction_identity off) and the link to the take composer (take_v2 off), as before v8 (HomeCard.tsx V8HomeReact).
+  assert.match(bf, /const offered = await visible\(post\.getByTestId\('add-take'\)\)/)
+  assert.match(bf, /await post\.getByTestId\('add-take'\)\.click\(\)\n\s*await page\.waitForURL\(\/\\\/app\\\/new\\\?take=\/\)/)
+  const card = read('src/app/v8/HomeCard.tsx')
+  assert.match(card, /const testId = identityOn \? 'react-icon' : 'add-take'/)
+  assert.match(card, /if \(f\?\.takeV2 !== true\)\n\s*return \(\n\s*<Link to=\{takePath\(post\.id\)\}/)
+})
+
+test('v8 V3 waits for the interest page Follow and the own profile number tiles, which load from their own reads, and still requires them', () => {
+  const ux = readFileSync(new URL('../e2e/hosted/sp-ux-002-v13.hosted.cjs', import.meta.url), 'utf8')
+  assert.match(ux, /locator\('\[data-testid="v8-topic-hero"\] \[data-testid="topic-interest"\]'\)\.waitFor\(\{ timeout: TIMEOUT \}\)/)
+  assert.match(ux, /for \(const id of \['v8-stat-posts', 'v8-stat-reactions', 'v8-stat-clique'\]\)/)
+  // The pass rules are unchanged: Follow and all three tiles are still required.
+  assert.match(ux, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share/)
+  assert.match(ux, /if \(!own\.caps \|\| !own\.tiles\) problems\.push/)
 })

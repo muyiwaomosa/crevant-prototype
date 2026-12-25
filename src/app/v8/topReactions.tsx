@@ -68,7 +68,6 @@ function TopReactions() {
       {unavailable && features !== undefined && !list.loading ? (
         <div className="v8o-state" data-testid="v8-top-unavailable">
           <p className="v8o-state-title">Top reactions isn’t available right now.</p>
-          <p className="v8o-state-text">Reactions from people you follow are still on Home and on each post.</p>
         </div>
       ) : (
         <>

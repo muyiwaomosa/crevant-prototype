@@ -749,8 +749,8 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     body: "A new post needs a photo or video; the caption stays optional. Written reactions, comments and Official posts are unchanged. Posts with only text, and reactions to them, leave Home, the Clique strip, Discover, search, reposts, recommendations and other members' profiles; each member still sees all of their own on their profile, and a post's own link still opens. Nothing is deleted: every post, comment, like, repost, report and point is kept. Off: text posts publish and appear everywhere, as before.",
   },
   design_v3: {
-    title: 'Premium redesign (shell, Home and cards)',
-    body: "The new look from the approved concepts, first part: Inter type and the logo's colours (ivory, navy ink, cobalt, soft seafoam), an ivory header with the logo and quiet Connection Points, a floating tab bar with the two-tone + Create, Home as Today with Your Clique in one capsule, reactions from your Clique to one post gathered in one rail, large rounded cards with the name and caption on the picture, and top comments under them. It turns on the design_v2 visual system too. Only the look changes: no post, point, reward or analytics changes. Off: the app looks exactly as before.",
+    title: 'v8 redesign (the whole app)',
+    body: "Turns on the full v8 redesign from the founder-approved prototype: every member screen in the new look (Home, Discover and interest pages, posts and reactions, Create, profiles, My Split and Community Champions, Activity, Insights, Settings and the sheets), in both the Light and Dark skins. It turns on the design_v2 visual system too. Only the look changes: no post, point, reward or analytics changes. Off: the app is exactly today's app.",
   },
 }
 

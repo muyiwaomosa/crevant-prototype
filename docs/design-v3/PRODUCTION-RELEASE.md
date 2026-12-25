@@ -8,15 +8,15 @@ Prepared under docs/RELEASE-GOVERNANCE.md and docs/MEMBER-PRODUCTION.md, followi
 carrying the Staging work, as a draft pull request into `main`, with the member Production release lists changed for
 exactly the migrations below.
 
-**Snapshot:** the `staging` tree at 462f8b1f (#426, #429 to #436, #438 to #451) on top of `main` at 1a8980bf (#418 +
+**Snapshot:** the `staging` tree at bd77fc32 (#426, #429 to #436, #438 to #454) on top of `main` at 1a8980bf (#418 +
 #427), minus the staging-only switch workflow (#407, kept out of `main` by the founder's Dec 23 decision, as in #418),
 with `main`'s docs/sp-product-007/PRODUCTION-RELEASE.md and #427's Home Clique spacing (main only) kept. The branch is
-cut from `main` at 1a8980bf. Anything merged into `staging` after 462f8b1f is not in this candidate.
+cut from `main` at 1a8980bf. Anything merged into `staging` after bd77fc32 is not in this candidate.
 
 ## 1. What the release is
 
 1. **Frontend.** Merging into `main` deploys the member app with the premium redesign and its v8 screens (#440 to
-   #446, #449, #451) to app.splitpost.ca. Every redesign screen is behind `design_v3`. Until the database step creates
+   #446, #449, #451) and the acceptance fixes (#452 to #454) to app.splitpost.ca. Every redesign screen is behind `design_v3`. Until the database step creates
    the switch, `app_features` does not name it and the app reads it as off (`designV3: r.design_v3 === true`); after it,
    the switch is created **off**. With it off, members see the app as today, except the one change listed in section 7
    (R2) that is not behind `design_v3`.
@@ -75,7 +75,7 @@ Release list changes on this branch: `supabase/members-held-migrations.txt` (the
 `supabase/members-independent-migrations.txt` (the three appended in order with their reasons: newer than held
 migrations, so reviewed independent migrations), one REVIEWED_VALUE_USES entry in `scripts/db/members-held-guard.mjs`
 (20270131100000; 20270131300000 needs none), the fixture `scripts/fixtures/members-before-design-v3-release` (the hold
-before this release: `staging`'s lists at 462f8b1f), and the release tests (`scripts/members-workflows.test.mjs`,
+before this release: `staging`'s lists at bd77fc32, unchanged since 462f8b1f), and the release tests (`scripts/members-workflows.test.mjs`,
 `scripts/check-rpc-compat.test.mjs`). No guard rule changed. `config/rpc-ahead-of-production.json` unchanged: the four
 entries of 20270131300000 stay until the apply is recorded (the ledger PR removes them).
 
@@ -93,7 +93,8 @@ allowlist entries in `config/rpc-ahead-of-production.json` record each fallback)
 
 * No Home **Reactions** rail and no Home **Top reactions** rail (`reactionsFeed` and `topReactions` return null; both
   rails render nothing). The full Top reactions page (`/app/top-reactions`, reachable from a post's "Top reactions"
-  link while `reactions` is on) shows "Top reactions isn't available right now."
+  link while `reactions` is on) shows only "Top reactions isn't available right now." (since #452: the earlier second
+  line, which said reactions were still on Home, is gone, as it was untrue on Production).
 * Champions keeps today's opt-in wording, records no wording and offers no re-opt-in (`championsOptIn` null). On
   Production Champions is not shown at all today (section 4).
 
@@ -119,13 +120,13 @@ founder confirms them with the read-only query below before step 7.
 |---|---|---|---|
 | Shell, header, tab bar, Home Today and Clique tiles, colour-block cards, Discover v8 (interest-led top, trending, search, interest page), Profile and Create v8, shared Sheet | `design_v3` (+ `design_v2`), `ux13_discover`, `ux13_my_interests` | `design_v2` on (Dec 18); `ux13_discover`, `ux13_my_interests` on (Dec 11) | **Full** |
 | Home **Reactions** rail | `reactions` + `app_reactions_feed` (held 20270131200000) | `reactions` on (Dec 13) | **Falls back**: hidden |
-| Home **Top reactions** rail and page | `reactions` + `app_top_reactions` (held) | as above | **Falls back**: rail hidden; page "isn't available right now" |
+| Home **Top reactions** rail and page | `reactions` + `app_top_reactions` (held) | as above | **Falls back**: rail hidden; page reads "Top reactions isn't available right now." |
 | **Reaction strips** under cards, a post's reactions rail | `reactions` + `app_post_takes` (applied) | on | **Full** |
 | **50/50 chip** (cards, Top reactions, profile) | `live_points` **and** `reaction_identity` | `reaction_identity` on, `live_points` **off** (Dec 20) | **Falls back**: no chip |
 | **React sheet** (Record / Upload / Write) | `take_v2` | on (Dec 18) | **Full** (off would mean the old take page) |
 | **My Split v8** (ring, How you earn, More) | `split_journey` (data in held 20270129400000, 20270130000000) | **off** (Dec 20) | **Falls back**: classic My Split in the redesign's tokens |
 | **Community Champions** v8 (podium, photos, interests) | `community_champions` + `app_champions` (held 20270126500000); photos need held 20270131400000 | **off** (Dec 11 precondition, Dec 20 left off); `champions_periods` off | **Falls back**: not shown at all |
-| Activity v8 and **New posts** filter | `activity_centre`, `activity_feed` + `app_activity_new_posts` (released here) | both on (Dec 13, Dec 20) | **Full** after the database step |
+| Activity v8 and **New posts** filter | `activity_centre`, `activity_feed` + `app_activity_new_posts` (released here) | both on (Dec 13, Dec 20) | **Full** after the database step (the filter is offered only once its read answers, #452) |
 | Insights v8 tiles and chart | `app_insights_totals` (released here) | n/a | **Full** after the database step (before it: today's Overview) |
 | Profile "Member since" | `app_member_since` (released here) | n/a | **Full** after the database step |
 | Profile Reactions tab | `profile_reactions` | on (Dec 20) | **Full** |
@@ -144,6 +145,11 @@ select feature, enabled from ops.feature_switches
  order by feature;
 rollback;
 ```
+
+**Media before caption (FA-05), founder decision "Hybrid" (Dec 25, 2026; #453).** The feed keeps the approved v8 look
+(light feed cards may show the big caption above the photo). On the post page the media comes first: the photo or
+video fully first, the caption below it, nothing over the video's controls, and videos fill the width (landscape
+videos no longer show as a thin strip).
 
 ## 5. Production compatibility (frontend against member Production as it is)
 
@@ -202,8 +208,8 @@ The release workflow runs only from `main`, so this PR merges first; with `desig
 Before merge (on this branch): `npx tsc -b`, `npx vitest run`, `node --test scripts/*.test.mjs`, `npm run build`,
 `node scripts/check-rpc-compat.mjs`; CI on this PR (all required checks, including the Production compatibility job
 and the real member Production bundle check). Staging acceptance passed on ed085d7d (ux13 run 51700190723, sp005 run
-51700202978); the v8 PRs merged since each passed their own checks on Staging; a fresh hosted acceptance run on
-462f8b1f is worth having before step 2.
+51700202978). For the v8 tree, the consolidated acceptance failures were fixed by #452 to #454: sp005 is green on
+baa63121 (the tree of bd77fc32 except #454's hosted test wait); the ux13 re-run on bd77fc32 must be green before step 2.
 
 Part 1 (after merge, `design_v3` off; phone and desktop, light and dark, no console errors): Home, Discover, Create,
 Activity, Profile, My Split, Saved open with data exactly as before, with one known difference not behind design_v3:
@@ -212,7 +218,8 @@ Activity, Profile, My Split, Saved open with data exactly as before, with one kn
   original's sound button (full, lowered, muted), a clip without a poster shows its first frame.
 
 Part 2 (after step 7): the v8 header, tab bar and Create; Home's Today, Clique tiles, colour-block cards and reaction
-strips (no Reactions or Top reactions rail: expected); Discover v8; Profile v8 with Member since; Create v8; React
+strips (no Reactions or Top reactions rail: expected); a post page with the media first and the caption below (FA-05
+Hybrid); Discover v8; Profile v8 with Member since; Create v8; React
 sheet; Activity with New posts; Insights tiles; My Split classic in the redesign's tokens; no Champions entry; Support
 sheet without the prototype; dark mode.
 
@@ -221,8 +228,8 @@ sheet without the prototype; dark mode.
 * **Ledger lag**: the SP-PRODUCT-007 apply (run 51474235758) is not yet recorded in `main`'s ledger (`appliedThrough`
   20270129200000; the stale `app_my_videos_without_poster` allowlist entry). The checks here assume less is applied,
   so it does not block this release. Record it in step 8 or a separate PR first.
-* **Control Center text**: the `design_v3` card ("Premium redesign (shell, Home and cards)") still describes PR A only.
-  Updating it is a frontend change (Staging first), not part of this candidate.
+* **Control Center text**: since #452 the `design_v3` card reads "v8 redesign (the whole app)" and describes the full v8
+  redesign; nothing to change in Control Center beyond turning the switch on at step 7.
 * D1 (decided Dec 24, 2026): 20270131000000 (#426) included. D2 (My Split on Production): the classic page in the
   redesign's tokens until `split_journey`'s data migrations are released.
 

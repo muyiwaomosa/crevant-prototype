@@ -222,7 +222,10 @@ describe.each(['light', 'dark'] as const)('Top reactions, %s skin', (skin) => {
   it('the read missing (null) or reactions off: unavailable, quietly', async () => {
     setSkin(skin)
     renderApp(makeApi({ ...V3, reactions: true }, { topReactions: async () => null } as never), TOP_REACTIONS_PATH)
-    expect((await screen.findByTestId('v8-top-unavailable')).textContent).toContain('isn’t available right now')
+    const unavailable = await screen.findByTestId('v8-top-unavailable')
+    // One plain, truthful line: nothing about Home (on member Production the Home rails are hidden too).
+    expect(unavailable.textContent).toBe('Top reactions isn’t available right now.')
+    expect(unavailable.textContent).not.toMatch(/Home/)
     cleanup()
     clearLoadCache()
     renderApp(makeApi({ ...V3, reactions: false }, { topReactions: async () => [item(1)] } as never), TOP_REACTIONS_PATH)
@@ -280,6 +283,54 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(sheet.textContent).not.toMatch(/point|50\/50/i)
     fireEvent.keyDown(sheet, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('v8-react-sheet')).toBeNull())
+  })
+  // FA-05 applies to the post page under design_v3 (founder decision, Dec 25 2026, "Hybrid"): the media fully first, the
+  // author line and the caption after it, below its bottom edge; a video at the full width with its controls clear.
+  it.each(['photo', 'video'] as const)('FA-05: a %s post’s media comes first, the author line and the caption after it', async (kind) => {
+    setSkin(skin)
+    const post: Post = kind === 'photo' ? ORIGINAL : { ...ORIGINAL, media: { kind: 'video', width: 1280, height: 720, description: null, durationMs: 3000, poster: true } as Post['media'] }
+    renderApp(
+      makeApi({ ...V3, reactions: true }, { post: async () => post, postTakes: async () => [], comments: async () => [], videoLinks: async () => ({}) } as never),
+      `/app/post/${ORIGINAL.id}`,
+    )
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    const article = screen.getByTestId('post')
+    expect(article.getAttribute('data-media')).toBe(kind)
+    const hero = within(article).getByTestId('v8-post-hero')
+    const media = within(hero).getByTestId(kind === 'photo' ? 'post-photo' : 'post-video')
+    const who = within(article).getByTestId('v8-post-who')
+    const caption = within(article).getByTestId('post-caption')
+    const actions = within(article).getByTestId('post-actions')
+    const after = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    // Reading order: media, author line, caption, the counts pill; none of them inside the media block.
+    expect(after(media, who) && after(who, caption) && after(caption, actions)).toBe(true)
+    for (const n of [who, caption, actions]) expect(hero.contains(n)).toBe(false)
+  })
+})
+
+describe('the post page’s media first (FA-05 on the post page, founder decision Dec 25 2026): other.css', () => {
+  const rule = (selector: string) => {
+    const at = css.indexOf(`${selector} {`)
+    expect(at, selector).toBeGreaterThan(-1)
+    return css.slice(at, css.indexOf('}', at))
+  }
+  it('the author line and the caption start below the media: no pull-up over it', () => {
+    expect(css).not.toMatch(/\.v8o-post-body[^{]*\{[^}]*margin-top:\s*-/)
+    expect(rule(":root[data-design-v3] .v8o-post[data-media='photo'] .v8o-post-body,\n:root[data-design-v3] .v8o-post[data-media='video'] .v8o-post-body")).toMatch(/margin-top: 0;/)
+  })
+  it('a video fills the page’s width at its own shape, a tall one capped, filling its frame', () => {
+    const frame = rule(":root[data-design-v3] .v8o-hero [data-testid='post-video'] > [data-ratio]")
+    expect(frame).toMatch(/width: 100% !important;/)
+    expect(frame).toMatch(/max-height: min\(70vh, 600px\) !important;/)
+    expect(frame).not.toMatch(/aspect-ratio/)
+    expect(rule(':root[data-design-v3] .v8o-hero video')).toMatch(/object-fit: cover;/)
+    expect(rule(':root[data-design-v3] .v8o-hero video:fullscreen')).toMatch(/object-fit: contain;/)
+    // The video block takes the player's height: no fixed hero height or minimum around it.
+    expect(css).not.toMatch(/\.v8o-hero \[data-testid='post-video'\] \{/)
+  })
+  it('nothing covers a video’s controls; a photo keeps only a short soft edge', () => {
+    expect(rule(":root[data-design-v3] .v8o-post[data-media='video'] .v8o-hero-fade")).toMatch(/display: none;/)
+    expect(rule(':root[data-design-v3] .v8o-hero-fade')).toMatch(/height: 56px;/)
   })
 })
 
@@ -442,6 +493,13 @@ describe.each(['light', 'dark'] as const)('Activity, New posts, %s skin', (skin)
     expect(rows[0].getAttribute('data-unread')).toBe('true')
     fireEvent.click(within(rows[0]).getByRole('link'))
     await waitFor(() => expect(marked).toEqual([['n1']]))
+  })
+  it('the read fails: no New posts view (it shows only when the read answers)', async () => {
+    setSkin(skin)
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null, { activityNewPosts: async () => { throw new Error('boom') } } as never), '/app/activity')
+    await screen.findByTestId('activity-filter')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
   })
   it('null: no New posts view', async () => {
     setSkin(skin)
