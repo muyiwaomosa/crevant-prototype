@@ -19,7 +19,9 @@ import type { AppApi, Features, Post, PostReactionInfo, Relationship } from '../
 import { DESIGN_V3_ATTRIBUTE } from '../designV2'
 import { THEME_ATTRIBUTE, THEME_KEY, resetThemeForTests } from '../theme'
 import { capsuleLabel, cliqueKicker } from './HomeClique'
-import { stripLine } from './HomeReactions'
+import { stripLine, strippedList } from './HomeReactions'
+import { foldReactions } from './homeFold'
+import { visibleIndex } from '../pages'
 import { clock, compactCount } from './homeShared'
 
 const css = readFileSync(join(__dirname, 'home.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -50,8 +52,8 @@ const item = (p: Post, likes: number) => ({
   likedByMe: false,
 })
 
-type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[] }
-function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)] }: Opts = {}): AppApi {
+type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }> }
+function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras }: Opts = {}): AppApi {
   const never = new Promise<never>(() => {})
   const feed = (kind: 'rail' | 'top') => {
     if (reads === 'empty') return async () => []
@@ -87,6 +89,8 @@ function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA),
     ;(known as Record<string, unknown>).reactionsFeed = feed('rail')
     ;(known as Record<string, unknown>).topReactions = feed('top')
   }
+  // Splitpost v8.1 (20270131600000): skins and stories; without it the read answers null (missing), as the Proxy does.
+  if (extras) known.postExtras = async (ids: string[]) => Object.fromEntries(ids.filter((id) => extras[id]).map((id) => [id, extras[id]]))
   return new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : async () => null) }) as unknown as AppApi
 }
 const SESSION = { access_token: 't', refresh_token: 'r', user: { id: ME.id, email: 'ada@example.test' } }
@@ -157,6 +161,7 @@ describe('v8 Home wording helpers', () => {
     expect(capsuleLabel([{ unseenCount: 3 }])).toBe('Your Clique, 3 new posts. Show Clique')
     expect(capsuleLabel([{ unseenCount: 10 }])).toBe('Your Clique, more than 9 new posts. Show Clique')
     expect(capsuleLabel([{ unseenCount: 0 }])).toBe('Your Clique, all caught up. Show Clique')
+    expect(capsuleLabel([{ unseenCount: 3 }], true)).toBe('Your Clique, 3 new posts. Hide Clique')
   })
   it('counts, clocks and the strip line', () => {
     expect([compactCount(41), compactCount(2140), compactCount(27_400), compactCount(1_200_000)]).toEqual(['41', '2.1k', '27k', '1.2M'])
@@ -207,7 +212,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(r.violations.map((v) => v.id)).toEqual([])
   })
 
-  it('Your Clique folds into the capsule once scrolled under the header (the header lifts) and unfolds from it', async () => {
+  it('Your Clique folds into the capsule once scrolled under the header (the header lifts); the capsule drops the tiles open in place', async () => {
     renderApp(makeApi())
     await loaded()
     const card = await screen.findByTestId('clique-card')
@@ -225,12 +230,82 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(capsule.tabIndex).toBe(0)
     expect(capsule.getAttribute('aria-label')).toBe('Your Clique, 2 new posts. Show Clique')
     expect(screen.getByTestId('member-header').dataset.compact).toBe('true')
+    // v8.1: closed, the panel is hidden and named by the capsule.
+    const panel = within(fold).getByTestId('clique-panel')
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    expect(capsule.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.hidden).toBe(true)
+    // Tapping the capsule drops the portrait tiles open IN PLACE under it: no jump to the top, the chevron turns up.
     fireEvent.click(capsule)
-    expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    expect(capsule.getAttribute('aria-expanded')).toBe('true')
+    expect(capsule.getAttribute('aria-label')).toBe('Your Clique, 2 new posts. Hide Clique')
+    expect(fold.dataset.open).toBe('true')
+    expect(panel.hidden).toBe(false)
+    expect(within(panel).getAllByTestId('clique-panel-portrait').map((t) => t.getAttribute('href'))).toEqual(expect.arrayContaining(['/app/catch-up/priya', '/app/catch-up/lena', '/app/catch-up/marcus']))
+    expect(within(panel).getByTestId('clique-panel-manage').getAttribute('href')).toBe('/app/clique')
+    expect(within(within(panel).getAllByTestId('clique-panel-portrait').find((t) => t.getAttribute('href') === '/app/catch-up/priya')!).getByTestId('unseen-badge').textContent).toBe('2')
+    const a = await axe.run(fold, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(a.violations.map((v) => v.id)).toEqual([])
+    // Tapping again folds it.
+    fireEvent.click(capsule)
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    expect(panel.hidden).toBe(true)
+    // Escape folds it and focus goes back to the capsule (from a tile inside the panel).
+    fireEvent.click(capsule)
+    within(panel).getAllByTestId('clique-panel-portrait')[0].focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(capsule)
+    // A tap outside folds it.
+    fireEvent.click(capsule)
+    fireEvent.pointerDown(document.body)
+    expect(capsule.getAttribute('aria-expanded')).toBe('false')
+    // Scrolling folds it (a finger's jitter does not).
+    fireEvent.click(capsule)
+    await scrollTo(610)
+    expect(capsule.getAttribute('aria-expanded')).toBe('true')
+    await scrollTo(700)
+    await waitFor(() => expect(capsule.getAttribute('aria-expanded')).toBe('false'))
     // Back at the top: open again, the header settled.
     await scrollTo(0)
     await waitFor(() => expect(fold.dataset.folded).toBe('false'))
     expect(screen.getByTestId('member-header').dataset.compact).toBe('false')
+    expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('Your Clique can be folded at the top by the member (faces stay in the header) and the choice lasts the session', async () => {
+    const first = renderApp(makeApi())
+    await loaded()
+    const card = await screen.findByTestId('clique-card')
+    const toggle = await within(card).findByTestId('clique-collapse')
+    const row = within(card).getByTestId('clique-row')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(toggle.getAttribute('aria-controls')).toBe(row.id)
+    expect(toggle.getAttribute('aria-label')).toBe('Fold Your Clique')
+    expect(row.hidden).toBe(false)
+    expect(within(card).queryByTestId('clique-folded-faces')).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.getAttribute('aria-label')).toBe('Show Your Clique')
+    expect(row.hidden).toBe(true)
+    expect(card.dataset.collapsed).toBe('true')
+    expect(within(card).getByTestId('clique-folded-faces').children.length).toBe(3)
+    // The section still says what is new (shortened on screen, in full for screen readers).
+    expect(within(card).getByTestId('clique-card-summary').textContent).toBe('2 new2 new posts')
+    expect(within(card).getByTestId('clique-card-summary').querySelector('.sr-only')?.textContent).toBe('2 new posts')
+    const r = await axe.run(card, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+    // Kept for the session: Home again in this tab opens folded.
+    first.unmount()
+    clearLoadCache()
+    renderApp(makeApi())
+    await loaded()
+    const again = await screen.findByTestId('clique-card')
+    await waitFor(() => expect(again.dataset.collapsed).toBe('true'))
+    fireEvent.click(within(again).getByTestId('clique-collapse'))
+    expect(within(again).getByTestId('clique-row').hidden).toBe(false)
+    expect(window.sessionStorage.getItem('splitpost.v8.clique-folded')).toBeNull()
   })
 
   it('an empty Clique keeps the section with its hint and Add to Clique (no capsule)', async () => {
@@ -263,13 +338,17 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
       expect((await within(c).findByTestId('add-take')).textContent).toContain('React')
       expect(block.contains(within(c).getByTestId('post-caption'))).toBe(true)
     }
-    // Light: the caption on the colour above the inset picture; Dark: the picture first, the caption below.
+    // v8.1: a picture post is immersive in both skins (the founder's reference, the dark Production card): the picture
+    // full width first, fading into its colour, the caption at the bottom on that colour, linking to the post page.
     const block = within(photo).getByTestId('v8-block')
-    expect(block.dataset.layout).toBe(skin)
+    expect(block.dataset.layout).toBe('dark')
     const cap = within(photo).getByTestId('post-caption')
     const media = within(photo).getByTestId('v8-card-media')
-    const capFirst = !!(cap.compareDocumentPosition(media) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(capFirst).toBe(skin === 'light')
+    expect(!!(media.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    const capLink = cap.closest('a')!
+    expect(capLink.getAttribute('href')).toBe(`/app/post/${PHOTO.id}`)
+    // No story, no read-time kicker (and no skin read: Auto, today's colour).
+    expect(within(photo).queryByTestId('v8-card-story')).toBeNull()
     // A text post is the light layout in both skins (no picture to fade).
     expect(within(text).getByTestId('v8-block').dataset.layout).toBe('light')
     const r = await axe.run(photo, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
@@ -289,8 +368,19 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     const close = within(photo).getByTestId('v8-reaction-strip-close')
     expect(close.getAttribute('aria-expanded')).toBe('true')
     expect(close.textContent).toContain('2 reactions')
+    // v8.1: each row opens its reaction inline (the ordinary card), and closes it.
     const rows = within(photo).getAllByTestId('v8-reaction-row')
-    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/app/post/t-1', '/app/post/t-2'])
+    expect(rows.map((r) => r.dataset.postId)).toEqual(['t-1', 't-2'])
+    expect(rows.map((r) => r.getAttribute('aria-expanded'))).toEqual(['false', 'false'])
+    expect(rows[0].getAttribute('aria-label')).toBe('Read Lena Example’s written reaction: Same figs, my kitchen')
+    fireEvent.click(rows[0])
+    expect(rows[0].getAttribute('aria-expanded')).toBe('true')
+    const inline = document.getElementById(rows[0].getAttribute('aria-controls')!)!
+    expect(inline.hidden).toBe(false)
+    expect(within(inline).getByTestId('post').dataset.postId).toBe('t-1')
+    fireEvent.click(rows[0])
+    expect(rows[0].getAttribute('aria-expanded')).toBe('false')
+    expect(within(inline).queryByTestId('post')).toBeNull()
     const add = within(photo).getByTestId('v8-reaction-strip-add')
     expect(add.textContent).toContain('Add your reaction')
     expect(within(add).getByTestId('add-take').getAttribute('aria-label')).toBe('React to Priya Example’s photo')
@@ -361,6 +451,203 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(screen.queryByTestId('skeleton-card')).toBeNull()
     const clique = await screen.findByTestId('v8-clique-skeleton')
     expect(clique.getAttribute('aria-label')).toBe('Loading your Clique')
+  })
+})
+
+describe('v8.1 consolidated reactions: the fold (pure)', () => {
+  const R = (id: string, original: Post | null, state: 'available' | 'removed' = 'available'): [string, PostReactionInfo] => [
+    id,
+    { takes: 0, takeAllowed: false, reaction: original ? { state, originalCreator: original.author, original: { id: original.id, author: original.author, body: original.body, createdAt: original.createdAt, media: original.media ?? null } } : null },
+  ]
+  it('folds a live reaction into an original of the same feed that has its strip on screen, in feed order; nothing else', () => {
+    const r1 = post('r-1', LENA, 'one')
+    const r2 = post('r-2', MARCUS, 'two')
+    const rx = post('r-x', LENA, 'elsewhere')
+    const gone = post('r-g', LENA, 'removed original')
+    const OUT = post('out', MARCUS, 'not in the feed')
+    const info = new Map<string, PostReactionInfo | null>([R('r-1', PHOTO), R('r-2', PHOTO), R('r-x', OUT), R('r-g', PHOTO, 'removed'), [PHOTO.id, { takes: 2, takeAllowed: true, reaction: null }]])
+    const feed = [r1, r2, rx, gone, PHOTO]
+    const d = foldReactions(feed, info, new Set([PHOTO.id]))
+    expect([...d.folded.entries()]).toEqual([['r-1', PHOTO.id], ['r-2', PHOTO.id]])
+    expect(d.into.get(PHOTO.id)?.map((p) => p.id)).toEqual(['r-1', 'r-2'])
+    // No strip on screen for the original (no counted reactions, a styled post, folded itself): nothing folds.
+    expect(foldReactions(feed, info, new Set()).folded.size).toBe(0)
+    // The original not loaded (yet): the reaction stays a card.
+    expect(foldReactions([r1, r2], info, new Set([PHOTO.id])).folded.size).toBe(0)
+    // Unknown reactions info (not read yet, or reactions off): nothing folds.
+    expect(foldReactions(feed, new Map(), new Set([PHOTO.id])).folded.size).toBe(0)
+  })
+  it('the strip lists folded reactions first, each once; inserts land after the same number of visible cards', () => {
+    const a = post('a', LENA, '')
+    const b = post('b', MARCUS, '')
+    const c = post('c', PRIYA, '')
+    expect(strippedList([b], [a, b, c]).map((p) => p.id)).toEqual(['b', 'a', 'c'])
+    expect(visibleIndex([a, b, c], 2, new Set())).toBe(2)
+    expect(visibleIndex([a, b, c], 2, new Set(['a']))).toBe(3)
+    expect(visibleIndex([a, b, c], 1, new Set(['a']))).toBe(2)
+    expect(visibleIndex([a], 2, new Set())).toBe(1)
+  })
+})
+
+describe.each(['light', 'dark'] as const)('v8.1 Home, %s skin: reaction posts in colour and consolidated under their original', (skin) => {
+  const OUT = post('p-out', MARCUS, 'Treadmill desk, day one', { media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 24000, poster: false } as Post['media'] })
+  const R1 = post('r-1', LENA, 'Same figs, my kitchen', { media: { kind: 'photo', width: 1200, height: 1500, description: 'Figs' } as Post['media'] })
+  const R2 = post('r-2', MARCUS, 'Pesto, every spring')
+  const RX = post('r-x', LENA, 'Oghale reacted to this one')
+  const asOriginal = (p: Post) => ({ id: p.id, author: p.author, body: p.body, createdAt: p.createdAt, media: p.media ?? null })
+  const observed: string[] = []
+  class RecordingIO {
+    observe(el: Element) {
+      const id = (el as HTMLElement).dataset?.postId
+      if (id) observed.push(id)
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return []
+    }
+  }
+  beforeEach(() => {
+    window.localStorage.setItem(THEME_KEY, skin)
+    resetThemeForTests()
+    observed.length = 0
+    vi.stubGlobal('IntersectionObserver', RecordingIO)
+  })
+  function consolidatedApi() {
+    const api = makeApi({ switches: { reactionIdentity: true } })
+    const takesRead = vi.fn(async () => [] as Post[])
+    const views = vi.fn(async () => undefined)
+    const over: Record<string, unknown> = {
+      homeFeed: async (before?: unknown) => (before ? [] : [R1, R2, RX, PHOTO, TEXT]),
+      feed: async (before?: unknown) => (before ? [] : [R1, R2, RX, PHOTO, TEXT]),
+      post: async (id: string) => [R1, R2, RX, PHOTO, TEXT, OUT].find((p) => p.id === id) ?? null,
+      postReactions: async (ids: string[]) =>
+        Object.fromEntries(
+          ids.map((id) => [
+            id,
+            {
+              takes: id === PHOTO.id ? 2 : 0,
+              takeAllowed: id === PHOTO.id,
+              reaction: id === R1.id || id === R2.id ? { state: 'available', originalCreator: PRIYA, original: asOriginal(PHOTO) } : id === RX.id ? { state: 'available', originalCreator: MARCUS, original: asOriginal(OUT) } : null,
+            } satisfies PostReactionInfo,
+          ]),
+        ),
+      postTakes: takesRead,
+      markViewed: views,
+      videoLinks: async () => ({}),
+      takeSegments: async () => ({}),
+      takeClipLinks: async () => ({}),
+    }
+    const wrapped = new Proxy(api as object, { get: (t, k: string) => (k in over ? over[k] : (t as Record<string, unknown>)[k]) }) as AppApi
+    return { api: wrapped, takesRead, views }
+  }
+  const feedCards = () => [...screen.getByTestId('home-feed').querySelectorAll<HTMLElement>('[data-testid="post"]')].filter((a) => !a.closest('[data-testid="v8-reaction-strip"]') && !a.closest('[hidden]'))
+
+  it('a reaction whose original is in the feed folds into its strip (nothing duplicated); one whose original is not stays, as a colour block', async () => {
+    const { api } = consolidatedApi()
+    renderApp(api)
+    await loaded()
+    await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([RX.id, PHOTO.id, TEXT.id]), { timeout: 4000 })
+    // Folded away: not in the feed, not mounted, so never observed for a view.
+    for (const id of [R1.id, R2.id]) {
+      const gate = document.querySelector<HTMLElement>(`[data-fold-id="${id}"]`)!
+      expect(gate.hidden).toBe(true)
+      expect(gate.querySelector('[data-testid="post"]')).toBeNull()
+    }
+    await settle()
+    expect(observed.filter((id) => id === R1.id || id === R2.id)).toEqual([])
+    // The reaction to an original outside the feed: its own card, in colour, its reaction view and controls kept.
+    const rx = feedCards().find((a) => a.dataset.postId === RX.id)!
+    expect(rx.dataset.variant).toBe('reaction')
+    expect(rx.dataset.v8).toBe('home')
+    const block = within(rx).getByTestId('v8-block')
+    expect(block.getAttribute('style') ?? '').toMatch(/--v8-f:\s*#/i)
+    expect(block.getAttribute('aria-label')).toBe('Reaction by Lena Example')
+    const header = await within(block).findByTestId('reaction-attribution-header')
+    expect(header.getAttribute('aria-label')).toBe('Lena Example reacted to Marcus Example’s video')
+    const counts = within(block).getByTestId('post-actions')
+    for (const id of ['like-action', 'comment-toggle', 'share-action']) expect(within(counts).getByTestId(id), id).toBeTruthy()
+    expect(within(rx).getByTestId('v8-reaction-view').closest('.v8-block')).toBe(block)
+    const r = await axe.run(rx, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+    // The original once, with its strip holding both reactions from the feed.
+    const photo = feedCards().find((a) => a.dataset.postId === PHOTO.id)!
+    const strip = await within(photo).findByTestId('v8-reaction-strip', {}, { timeout: 4000 })
+    await waitFor(() => expect(strip.dataset.folded).toBe('2'), { timeout: 4000 })
+    expect(strip.dataset.folded).toBe('2')
+    expect(within(strip).getByTestId('v8-reaction-strip-toggle').textContent).toContain('Lena and 1 other reacted')
+  })
+
+  it('opening the strip lists the folded reactions; a row opens its reaction inline (then, and only then, observed for a view)', async () => {
+    const { api, views } = consolidatedApi()
+    renderApp(api)
+    await loaded()
+    await waitFor(() => expect(feedCards().map((a) => a.dataset.postId)).toEqual([RX.id, PHOTO.id, TEXT.id]), { timeout: 4000 })
+    const photo = feedCards().find((a) => a.dataset.postId === PHOTO.id)!
+    fireEvent.click(await within(photo).findByTestId('v8-reaction-strip-toggle', {}, { timeout: 4000 }))
+    const rows = within(photo).getAllByTestId('v8-reaction-row')
+    expect(rows.map((r) => r.dataset.postId)).toEqual([R1.id, R2.id])
+    expect(rows[0].getAttribute('aria-label')).toBe('See Lena Example’s photo reaction: Same figs, my kitchen')
+    expect(observed.includes(R1.id)).toBe(false)
+    fireEvent.click(rows[0])
+    const inline = document.getElementById(rows[0].getAttribute('aria-controls')!)!
+    const card = await within(inline).findByTestId('post')
+    expect(card.dataset.postId).toBe(R1.id)
+    // The ordinary card, opened inline on the strip's colour: its reaction view, attribution and controls.
+    await waitFor(() => expect(within(inline).getByTestId('post').dataset.inline).toBe('true'))
+    expect(within(inline).getByTestId('post').dataset.variant).toBe('reaction')
+    await waitFor(() => expect(within(inline).getByTestId('reaction-attribution-header').getAttribute('aria-label')).toBe('Lena Example reacted to Priya Example’s photo'))
+    expect(within(inline).getByTestId('like-action')).toBeTruthy()
+    expect(within(inline).queryByTestId('v8-block')).toBeNull()
+    // Observed by the same view tracker as any card, now that the member opened it; nothing is reported just for that.
+    await waitFor(() => expect(observed.includes(R1.id)).toBe(true))
+    expect(observed.includes(R2.id)).toBe(false)
+    expect(views).not.toHaveBeenCalled()
+    // A capsule opens its reaction inline too.
+    const caps = within(photo).getAllByTestId('v8-capsule')
+    expect(caps[1].getAttribute('aria-label')).toBe('Read Marcus Example’s written reaction here')
+    fireEvent.click(caps[1])
+    expect(rows[1].getAttribute('aria-expanded')).toBe('true')
+    expect(rows[0].getAttribute('aria-expanded')).toBe('false')
+    // Closing the strip closes it.
+    fireEvent.click(within(photo).getByTestId('v8-reaction-strip-close'))
+    expect(within(photo).queryAllByTestId('v8-reaction-inline').length).toBe(0)
+  })
+})
+
+describe.each(['light', 'dark'] as const)('v8.1 post skins and stories on Home, %s skin', (skin) => {
+  beforeEach(() => {
+    window.localStorage.setItem(THEME_KEY, skin)
+    resetThemeForTests()
+  })
+  afterEach(() => {
+    window.localStorage.clear()
+    resetThemeForTests()
+    clearLoadCache()
+    clearSessionCaches()
+  })
+
+  it("a creator's skin colours the card (the picture fades into it), and a story adds the read time to the caption's link", async () => {
+    const story = Array(700).fill('word').join(' ')
+    renderApp(makeApi({ extras: { [PHOTO.id]: { skin: 'berry', story }, [TEXT.id]: { skin: 'midnight', story: null } } }))
+    await loaded()
+    const card = (id: string) => screen.getAllByTestId('post').find((c) => c.dataset.postId === id)!
+    const { POST_SKINS } = await import('../postSkins')
+    await waitFor(() => expect(within(card(PHOTO.id)).getByTestId('v8-block').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.berry[skin].field}`))
+    expect(within(card(TEXT.id)).getByTestId('v8-block').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.midnight[skin].field}`)
+    const kicker = within(card(PHOTO.id)).getByTestId('v8-card-story')
+    expect(kicker.textContent).toBe('Story · 3 min read')
+    expect(kicker.closest('a')?.getAttribute('href')).toBe(`/app/post/${PHOTO.id}`)
+    expect(within(card(TEXT.id)).queryByTestId('v8-card-story')).toBeNull()
+  })
+
+  it('without the read (before 20270131600000) every card is Auto with no story', async () => {
+    renderApp(makeApi())
+    await loaded()
+    await settle()
+    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
+    expect(within(photo).queryByTestId('v8-card-story')).toBeNull()
+    expect(within(photo).getByTestId('v8-block').dataset.layout).toBe('dark')
   })
 })
 

@@ -1173,3 +1173,144 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+
+/* ---------------------------------------------------------------------------
+   Splitpost v8.1: the post's colour (skin picker with its live preview) and "Add a story". */
+:root[data-design-v3] .v8c-skins .v8c-label {
+  display: block;
+  margin: 4px 4px 10px;
+}
+:root[data-design-v3] .v8c-skin-prev {
+  position: relative;
+  display: flex;
+  min-height: 112px;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 16px 18px;
+  border-radius: 24px;
+  background: var(--v8-f);
+  color: var(--v8-t);
+  transition: background-color var(--v8-dur-m) var(--v8-ease);
+}
+:root[data-design-v3] .v8c-skin-prev[data-photo] {
+  min-height: 168px;
+}
+:root[data-design-v3] .v8c-skin-prev-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 82%);
+  mask-image: linear-gradient(180deg, #000 30%, transparent 82%);
+}
+:root[data-design-v3] .v8c-skin-prev-cap {
+  position: relative;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font: 900 22px/1 var(--v8-font-display);
+  font-stretch: var(--v8-caption-stretch);
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+:root[data-design-v3] .v8c-skin-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 2px 2px 4px;
+  /* Every choice in view: the nine swatches wrap onto a second row on a phone. */
+  flex-wrap: wrap;
+}
+:root[data-design-v3] .v8c-skin {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--v8-f, var(--v8-btn));
+  color: var(--v8-t, var(--v8-ink));
+  /* A faint ring, so a dark swatch (Midnight) still reads on the dark ground. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v8-ink) 18%, transparent);
+  font: 800 14px/1 var(--v8-font-display);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(16 26 54 / 0.12);
+}
+:root[data-design-v3] .v8c-skin[data-auto] {
+  background: conic-gradient(from 200deg, #2447a6, #a8d9cf, #ffc233, #ff6b4a, #6d5bd0, #2447a6);
+  color: #ffffff;
+}
+:root[data-design-v3] .v8c-skin[data-auto] svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5));
+}
+:root[data-design-v3] .v8c-skin[aria-checked='true'] {
+  outline: 3px solid var(--v8-ink);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8c-skin:focus-visible {
+  outline: 3px solid var(--v8-link);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8c-skin:disabled {
+  opacity: 0.55;
+}
+:root[data-design-v3] .v8c-skin-on {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--v8-ink);
+  color: var(--v8-bg);
+}
+:root[data-design-v3] .v8c-skin-name {
+  margin: 6px 4px 0;
+  font: 600 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8c-story .v8c-label {
+  display: block;
+  margin: 4px 4px 8px;
+}
+:root[data-design-v3] .v8c-story-text {
+  display: block;
+  width: 100%;
+  min-height: 160px;
+  resize: none;
+  padding: 14px 16px;
+  border: 1px solid var(--v8-line);
+  border-radius: 20px;
+  background: var(--v8-card, var(--v8-surf2));
+  color: var(--v8-ink);
+  font: 400 16px/1.6 var(--v8-font-body);
+  outline: none;
+}
+:root[data-design-v3] .v8c-story-text:focus-visible {
+  border-color: var(--v8-link);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--v8-link) 25%, transparent);
+}
+:root[data-design-v3] .v8c-story-text::placeholder {
+  color: var(--v8-ink3);
+}
+:root[data-design-v3] .v8c-story-help,
+:root[data-design-v3] .v8c-story-count {
+  margin: 6px 4px 0;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8c-story-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .v8c-story-count[data-over] {
+  color: var(--v8-kick);
+  font-weight: 800;
+}

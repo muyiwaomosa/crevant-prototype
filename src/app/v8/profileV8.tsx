@@ -25,6 +25,7 @@ import { useReactionSplit } from '../reactionIcon'
 import { tileExcerpt, tileLabel } from '../profileGrid'
 import { paletteField, ringFor, useV8Field, type V8Field } from '../v8Colour'
 import { v8FieldStyle } from '../v8Primitives'
+import { useSkinnedField } from '../postExtras'
 import { memberSinceLabel, useV8Skin, v8IndexFor } from './profileCreateSkin'
 import './profile-create.css'
 
@@ -430,7 +431,8 @@ function V8Tile({ post, index, tall, repost, sharer, action, unavailable }: { po
   const info = usePostReaction(post.id)
   const take = !!info?.reaction
   const kind = post.media?.kind
-  const field = useV8Field({ id: kind === 'photo' ? post.id : null, src: usePhotoSrc(post), index: index + 1, skin })
+  // v8.1: the creator's chosen skin, else Auto.
+  const field = useSkinnedField(post.id, skin, useV8Field({ id: kind === 'photo' ? post.id : null, src: usePhotoSrc(post), index: index + 1, skin }))
   const label = tileLabel(post, { take, repost, sharer, length: kind === 'video' })
   const words = tileExcerpt(post.body)
   const first = post.author.displayName.split(/\s+/)[0] || post.author.displayName

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { MemberSummary, Post, PostMedia } from '../api'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
-import { MemberAvatar, useLoad } from '../components'
+import { MemberAvatar, PostItem, useLoad } from '../components'
 import { V8RailSkeleton } from './HomeSkeletons'
 import { PhotoThumb } from '../media'
 import { useListCacheKey } from '../navigation'
@@ -12,7 +12,8 @@ import { SplitGlyph } from '../designV3'
 import { VideoThumb, useVideoLinks } from '../video'
 import { V8Capsule, v8FieldStyle } from '../v8Primitives'
 import { paletteField, ringFor, useV8Field, type V8Field, type V8Skin } from '../v8Colour'
-import { PhotoSrc, V8Icon, clock, compactCount, firstOf, useV8Skin } from './homeShared'
+import { PhotoSrc, V8Icon, clock, compactCount, firstOf, reducedMotion, useV8Skin } from './homeShared'
+import { InlineReaction, useFoldedInto, useRegisterRail } from './homeFold'
 
 /**
  * v8 Home (design_v3): the reactions.
@@ -253,6 +254,12 @@ export function stripLine(lead: string, total: number): string {
  * "Noor and 2 others reacted" and its words; open (a spring on the grid rows), the reactions as capsules, one row each,
  * and "Add your reaction" with the React pill where the member may react. The reactions are read once the strip is
  * near the screen (app_post_takes, the post's own reactions list).
+ *
+ * v8.1, consolidated reactions (v8/homeFold.tsx): the strip registers itself, so reactions to this post that are also in
+ * Home's feed fold into it instead of following it as separate cards; they lead the strip (people the member follows)
+ * and are always in its list, whatever the read returns. Each row (and each capsule) opens its reaction INLINE, the
+ * ordinary card with its players, attribution and controls (InlineReaction), and closes it again; a reaction is only
+ * mounted, and so only ever tracked, while it is open.
  */
 export function V8ReactionStrip({ postId, count, react, skin }: { postId: string; count: number; react: ReactNode; skin: V8Skin }) {
   const api = useAppApi()
@@ -260,7 +267,10 @@ export function V8ReactionStrip({ postId, count, react, skin }: { postId: string
   const bodyId = useId()
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined')
   const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState<string | null>(null)
   const [takes, setTakes] = useState<Post[] | null>(null)
+  useRegisterRail(postId)
+  const folded = useFoldedInto(postId)
   useEffect(() => {
     if (near || !ref.current) return
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '400px' })
@@ -278,12 +288,17 @@ export function V8ReactionStrip({ postId, count, react, skin }: { postId: string
       live = false
     }
   }, [api, postId, near])
-  const list = takes ?? []
+  const list = strippedList(folded, takes ?? [])
   const lead = list[0]
   const total = Math.max(count, list.length)
   const line = lead ? stripLine(firstOf(lead.author.displayName), total) : total === 1 ? '1 reaction' : `${total} reactions`
+  const toggleOne = (id: string) => setShown((s) => (s === id ? null : id))
+  const close = () => {
+    setOpen(false)
+    setShown(null)
+  }
   return (
-    <div ref={ref} className="v8h-rs" data-open={open ? 'true' : 'false'} data-testid="v8-reaction-strip" data-count={total}>
+    <div ref={ref} className="v8h-rs" data-open={open ? 'true' : 'false'} data-testid="v8-reaction-strip" data-count={total} data-folded={folded.length}>
       {!open && (
         <button type="button" className="v8h-rs-closed" aria-expanded={false} aria-controls={bodyId} onClick={() => setOpen(true)} data-testid="v8-reaction-strip-toggle">
           <span className="v8h-rs-f" aria-hidden="true">
@@ -301,7 +316,7 @@ export function V8ReactionStrip({ postId, count, react, skin }: { postId: string
       <div id={bodyId} className="v8h-rs-body" hidden={!open}>
         {open && (
           <div>
-            <button type="button" className="v8h-rs-h" aria-expanded onClick={() => setOpen(false)} data-testid="v8-reaction-strip-close">
+            <button type="button" className="v8h-rs-h" aria-expanded onClick={close} data-testid="v8-reaction-strip-close">
               <b>{total === 1 ? '1 reaction' : `${total} reactions`}</b>
               <span className="v8h-rs-c" aria-hidden="true">
                 <V8Icon name="chev" size={20} />
@@ -312,14 +327,14 @@ export function V8ReactionStrip({ postId, count, react, skin }: { postId: string
                 {list.map((t, i) => (
                   <li key={t.id}>
                     <V8Capsule
-                      to={`/app/post/${t.id}`}
+                      onClick={() => setShown(t.id)}
                       ring={ringFor(i, skin).ring}
                       ringText={ringFor(i, skin).text}
                       faces={[<MemberAvatar key="r" member={t.author} size={58} ring="none" />, <span key="t" className="v8h-face-fill"><TakeThumb post={t} /></span>]}
                       badge={t.likeCount > 0 ? (<><V8Icon name="heart" size={10} stroke={2.6} />{compactCount(t.likeCount)}</>) : null}
                       name={firstOf(t.author.displayName)}
                       sub={noun(t)}
-                      label={`${t.author.displayName}’s ${noun(t).toLowerCase()}`}
+                      label={`${watchVerb(t)} ${t.author.displayName}’s ${noun(t).toLowerCase()} here`}
                     />
                   </li>
                 ))}
@@ -327,22 +342,7 @@ export function V8ReactionStrip({ postId, count, react, skin }: { postId: string
             )}
             <ul className="v8h-rr-list" data-testid="v8-reaction-rows">
               {list.map((t) => (
-                <li key={t.id}>
-                  <Link to={`/app/post/${t.id}`} className="v8h-rr" data-testid="v8-reaction-row">
-                    <span aria-hidden="true">
-                      <MemberAvatar member={t.author} size={40} ring="none" />
-                    </span>
-                    <span className="v8h-rr-tx">
-                      <b>{t.author.displayName}</b>
-                      <span>{t.body.trim() || noun(t)}</span>
-                    </span>
-                    {t.media && (
-                      <span className="v8h-rr-v" aria-hidden="true">
-                        <TakeThumb post={t} />
-                      </span>
-                    )}
-                  </Link>
-                </li>
+                <ReactionRow key={t.id} take={t} open={shown === t.id} onToggle={() => toggleOne(t.id)} />
               ))}
             </ul>
             {total > list.length && list.length > 0 && (
@@ -360,6 +360,65 @@ export function V8ReactionStrip({ postId, count, react, skin }: { postId: string
         )}
       </div>
     </div>
+  )
+}
+
+/** The strip's reactions: those folded in from the feed first (feed order), then the read's, each once. */
+export function strippedList(folded: readonly Post[], read: readonly Post[]): Post[] {
+  const seen = new Set<string>()
+  const out: Post[] = []
+  for (const p of [...folded, ...read]) if (!seen.has(p.id)) (seen.add(p.id), out.push(p))
+  return out
+}
+
+const watchVerb = (p: Post) => (p.media?.kind === 'video' ? 'Watch' : p.media?.kind === 'photo' ? 'See' : 'Read')
+
+/** One reaction in the strip: its row opens the reaction inline (the ordinary card), and closes it. */
+function ReactionRow({ take: t, open, onToggle }: { take: Post; open: boolean; onToggle: () => void }) {
+  const panel = useId()
+  const row = useRef<HTMLButtonElement>(null)
+  const card = useRef<HTMLDivElement>(null)
+  // Opened from its capsule (not its own row): bring it into view.
+  useEffect(() => {
+    if (open && card.current && document.activeElement !== row.current) card.current.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [open])
+  return (
+    <li data-open={open ? 'true' : 'false'}>
+      <button
+        ref={row}
+        type="button"
+        className="v8h-rr"
+        aria-expanded={open}
+        aria-controls={panel}
+        aria-label={`${open ? 'Close' : watchVerb(t)} ${t.author.displayName}’s ${noun(t).toLowerCase()}${!open && t.body.trim() ? `: ${t.body.trim()}` : ''}`}
+        onClick={onToggle}
+        data-testid="v8-reaction-row"
+        data-post-id={t.id}
+      >
+        <span aria-hidden="true">
+          <MemberAvatar member={t.author} size={40} ring="none" />
+        </span>
+        <span className="v8h-rr-tx" aria-hidden="true">
+          <b>{t.author.displayName}</b>
+          <span>{t.body.trim() || noun(t)}</span>
+        </span>
+        {t.media && (
+          <span className="v8h-rr-v" aria-hidden="true">
+            <TakeThumb post={t} />
+          </span>
+        )}
+        <span className="v8h-rr-c" aria-hidden="true">
+          <V8Icon name="chev" size={18} />
+        </span>
+      </button>
+      <div ref={card} id={panel} className="v8h-rr-open" hidden={!open} data-testid="v8-reaction-inline">
+        {open && (
+          <InlineReaction.Provider value>
+            <PostItem post={t} />
+          </InlineReaction.Provider>
+        )}
+      </div>
+    </li>
   )
 }
 

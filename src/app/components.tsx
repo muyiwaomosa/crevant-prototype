@@ -36,6 +36,7 @@ import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReac
 import { ReactionPostView } from './reactionCard'
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { V8HomeCard } from './v8/HomeCard'
+import { V8HomeReactionCard } from './v8/HomeReactionCard'
 import { useHomeCards } from './v8/homeShared'
 import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
@@ -505,6 +506,62 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // controls, menus, sheets and tracking as below. Editorial (creator-styled) posts and the official welcome keep theirs.
   if (v3 && !linkToPost && !editorial && !officialWelcome) {
     return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+  }
+
+  // v8.1 (design_v3), Home only: a reaction post is a colour block too (v8/HomeReactionCard.tsx), with the same
+  // reaction view, controls, menus, sheets and tracking as below; inside an original's reactions strip it is opened
+  // inline on the strip's colour.
+  if (identityReaction && homeCards && v3 && linkToPost) {
+    return (
+      <V8HomeReactionCard
+        post={post}
+        reaction={identityReaction}
+        body={body}
+        editing={editing}
+        watch={watch}
+        menu={menus('below')}
+        when={permalink}
+        views={layout ? <PostViewsButton post={post} placement="panel" /> : undefined}
+        inClique={post.authorInMyClique}
+        like={likeButton}
+        comment={commentControl}
+        actions={
+          <>
+            <RepostButton post={post} />
+            <SaveButton post={post} />
+            <ShareAction post={post} />
+            {!layout && <PostViewsButton post={post} />}
+          </>
+        }
+        takeAllowed={takeAllowed}
+        identityOn={identityOn}
+        onReactUse={markTipSeen}
+        above={
+          (repostLine || post.suggestion) && (
+            <>
+              {repostLine}
+              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+            </>
+          )
+        }
+        below={
+          <>
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+            {layout && <PostTags tags={tags} className="mt-2.5" />}
+            {identityOn && takeAllowed && <ReactionIconTip />}
+            <LoyaltyCardLine post={post} subtle />
+            {error !== null && (
+              <div className="mt-2">
+                <ErrorNote error={error} />
+              </div>
+            )}
+            {topComments}
+            {commentsOpen && commentsView}
+            {deleteSheet}
+          </>
+        }
+      />
+    )
   }
 
   if (identityReaction) {

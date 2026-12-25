@@ -18,6 +18,9 @@ import { useTakePieces } from '../takeSequenceView'
 import { PostMetaLine, RepostButton, SaveButton, ShareAction } from '../content'
 import { paletteField, ringFor, useV8Field, type V8Field } from '../v8Colour'
 import { V8Capsule, V8ReactPill, V8Sheet, v8FieldStyle } from '../v8Primitives'
+import { usePostExtras } from '../postExtras'
+import { isPostSkinId, skinField } from '../postSkins'
+import { V8Story, readLabel } from './story'
 import { V8BackBar, clock, shortCount, splitHeadline, useV8Skin, useV8StatusOverMedia } from './otherShared'
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
 
@@ -68,13 +71,38 @@ function WithPhotoSrc({ id, children }: { id: string; children: (src: string | n
   return <>{children(links?.feed ?? null)}</>
 }
 
+/**
+ * The post page as a reading page (Splitpost v8.1, the blog-style experience). The media fully first (FA-05 on the
+ * post page: no words over it, a video at its own shape with its controls clear), then on the post's colour the author
+ * line, the caption as a headline and the rest of the caption as a standfirst. A post with a long-form story then
+ * reads like an article: "Story · N min read", the story on the page's own ground set to a ~65 character measure
+ * (story.tsx: headings, pull quotes, section breaks, and hidden future ad slots that render nothing), then the
+ * actions, the reactions and the comments. The colour is the creator's skin, else Auto: sampled from the picture
+ * (both skins, as the Home card), the palette for a text post.
+ */
 function PostDetail(p: V8PostParts & { src: string | null }) {
   const { post, body } = p
   const skin = useV8Skin()
-  const field = useV8Field({ id: post.media ? post.id : null, src: p.src, index: 1, skin })
+  const pictured = !!post.media
+  const auto = useV8Field({ id: pictured ? post.id : null, src: p.src, index: 1, skin: pictured ? 'dark' : skin })
+  const extras = usePostExtras(post.id)
+  const field = skinField(isPostSkinId(extras?.skin) ? extras.skin : null, skin, auto)
+  const story = extras?.story ?? null
   const { head, rest } = splitHeadline(body)
   const media = post.media?.kind === 'photo' || post.media?.kind === 'video' ? post.media : null
   useV8StatusOverMedia(!!media)
+  const acts = (
+    <footer className="v8o-acts" data-testid="post-actions">
+      <span className="v8o-counts">
+        {p.like}
+        {p.comments}
+        {p.repost}
+        {p.share}
+        {p.views}
+      </span>
+      {p.canReact && <V8ReactPill onClick={p.onReact} />}
+    </footer>
+  )
   return (
     <article
       ref={p.watch}
@@ -84,6 +112,7 @@ function PostDetail(p: V8PostParts & { src: string | null }) {
       data-post-id={post.id}
       data-variant="v8-detail"
       data-media={media ? media.kind : 'text'}
+      data-story={story ? '' : undefined}
       style={v8FieldStyle(field)}
     >
       <V8BackBar parent={p.parent} clear={!!media} end={<span className="v8o-glass-slot">{p.save}</span>} testId="v8-post-bar" />
@@ -107,6 +136,11 @@ function PostDetail(p: V8PostParts & { src: string | null }) {
           </div>
           {p.menu}
         </header>
+        {story && (
+          <p className="v8o-kicker" data-testid="v8-post-readtime">
+            Story · {readLabel(story)}
+          </p>
+        )}
         {head && (
           <h2 className="v8o-head" data-testid="post-caption">
             <span className="sr-only">{body}</span>
@@ -118,19 +152,20 @@ function PostDetail(p: V8PostParts & { src: string | null }) {
             <LinkedText text={rest} />
           </p>
         )}
-        {p.tags}
-        <footer className="v8o-acts" data-testid="post-actions">
-          <span className="v8o-counts">
-            {p.like}
-            {p.comments}
-            {p.repost}
-            {p.share}
-            {p.views}
-          </span>
-          {p.canReact && <V8ReactPill onClick={p.onReact} />}
-        </footer>
-        {p.after}
+        {!story && p.tags}
+        {!story && acts}
+        {!story && p.after}
       </div>
+      {story && (
+        <section className="v8o-read" aria-label={`${post.author.displayName}’s story`} data-testid="v8-post-story">
+          <V8Story text={story} />
+          <div className="v8o-read-end">
+            {p.tags}
+            {acts}
+            {p.after}
+          </div>
+        </section>
+      )}
       <PostReactionsRail post={post} canReact={p.canReact} onReact={p.onReact} field={field} />
     </article>
   )

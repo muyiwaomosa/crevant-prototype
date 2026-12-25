@@ -147,14 +147,23 @@ test('entries written after the SP-PRODUCT-005A fixture are exactly the SP-PRODU
   // stood before the premium redesign (design_v3, v8) release (scripts/fixtures/members-before-design-v3-release): the v8
   // reactions reads (20270131200000), small reads (20270131300000) and Champions photos (20270131400000). That release
   // takes the small reads out of the hold and leaves their entries until its apply is recorded; the other two stay held.
-  const afterV3 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([, e]) => e.migration.slice(0, 14) > '20270131100000'))
+  // Splitpost v8.1 (20270131600000, post skins and stories) has its own two entries, held until its own release, then
+  // released (supabase/members-independent-migrations.txt) and kept until its apply is recorded.
+  const v81 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([, e]) => e.migration.slice(0, 14) > '20270131400000'))
+  assert.deepEqual(Object.keys(v81).sort(), ['app_post_extras', 'app_set_post_extras'])
+  const listed = (f) => readFileSync(join(ROOT, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  for (const e of Object.values(v81)) {
+    assert.equal(e.migration, '20270131600000_v81_post_extras.sql')
+    assert.ok(listed('supabase/members-held-migrations.txt').includes('20270131600000') !== listed('supabase/members-independent-migrations.txt').includes('20270131600000'), 'held or released, never both')
+  }
+  const afterV3 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([, e]) => e.migration.slice(0, 14) > '20270131100000' && !(e.migration.slice(0, 14) > '20270131400000')))
   assert.deepEqual(Object.keys(afterV3).sort(), ['app_activity_new_posts', 'app_champions_opt_in', 'app_insights_totals', 'app_member_since', 'app_posts_takes', 'app_reactions_feed', 'app_top_reactions'])
   const heldList = (f) => readFileSync(join(ROOT, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
   const heldBeforeV3 = heldList('scripts/fixtures/members-before-design-v3-release/members-held-migrations.txt')
   const heldNow = heldList('supabase/members-held-migrations.txt')
   for (const e of Object.values(afterV3)) assert.ok(heldBeforeV3.includes(e.migration.slice(0, 14)), `${e.migration} was held before the design_v3 release`)
   for (const e of Object.values(afterV3)) assert.equal(heldNow.includes(e.migration.slice(0, 14)), e.migration.slice(0, 14) !== '20270131300000', `${e.migration}: only the small reads leave the hold`)
-  const sp007 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([k]) => !(k in afterV3)))
+  const sp007 = Object.fromEntries(Object.entries(AFTER_SP005A).filter(([k]) => !(k in afterV3) && !(k in v81)))
   assert.deepEqual(Object.keys(sp007).sort(), ['app_my_videos_without_poster'])
   for (const e of Object.values(sp007)) {
     assert.ok(e.migration.slice(0, 14) > '20270130300000', `${e.migration} is newer than the fixture`)

@@ -9,20 +9,33 @@ import { originalNoun, reactionWays, useOpenReaction } from '../reactionChooser'
 import { useFeaturesState } from '../onboarding'
 import { V8ColourBlock } from '../v8Primitives'
 import { useV8Field, type V8Field } from '../v8Colour'
+import { usePostExtras } from '../postExtras'
+import { isPostSkinId, skinField } from '../postSkins'
 import { V8ReactionStrip } from './HomeReactions'
+import { readLabel } from './story'
 import { PhotoSrc, V8Icon, clock, useHomeCards, useV8Skin } from './homeShared'
 
 /**
- * v8 Home (design_v3): a post card as a colour block (V8ColourBlock). Light: the rotating palette colour, the author
- * chip and More on the block, the caption in Archivo capitals ON the colour, the photo or video inset with rounded
- * corners, then the counts pill (like, comment, repost, save, share) and the white React pill. Dark: the picture full
- * width fading into a colour sampled from it, the chip and More over the picture, the caption and actions on the colour.
+ * v8 Home (design_v3): a post card as a colour block (V8ColourBlock).
+ *
+ * A photo or video post is the immersive card in both skins (Splitpost v8.1; the founder's reference is the dark card
+ * as it shows in Production, Dec 2026): the picture fills the card's width and fades into its colour, the author chip
+ * and More over the picture, the caption in Archivo capitals at the picture's foot on that colour, cut with "…" after
+ * three lines (the cue that the post opens in full: the caption is the link to the reading page), then the counts pill
+ * and the white React pill. A video's caption starts below the player, so nothing covers its controls. A text post is
+ * the colour block (caption in capitals on the colour).
+ *
+ * The colour is the creator's chosen skin (postSkins.ts, 20270131600000) when there is one; otherwise Auto, today's
+ * colour: sampled from the picture (in both skins since v8.1; the light skin keeps its own tinted ground around the
+ * card), the rotating palette for a text post. Every older post is Auto. A post with a long-form story says so above
+ * its caption ("Story · 4 min read").
+ *
  * Under it, where it has reactions, the reactions strip. The photo and video are the app's own (PostPhoto, PostVideo:
  * the same links, lightbox, muted autoplay rules and players); every control is the card's own (like, comments,
  * repost, save, share, the menu), passed in by FullPost so they behave exactly as before.
  */
 
-/** The shape of the media frame in the block: a portrait is shown square in light (cropped from the centre) and 4:5 in dark. */
+/** The shape of the media frame in the block: a portrait is shown square (cropped from the centre), or 4:5 in the immersive card. */
 export function frameRatio(media: Post['media'], dark: boolean): number {
   const w = media?.width ?? 0
   const h = media?.height ?? 0
@@ -51,9 +64,8 @@ type CardProps = {
 }
 
 export function V8HomeCard(props: CardProps) {
-  const skin = useV8Skin()
-  // The dark skin samples the picture the card already shows (the photo's feed link, or the video's poster).
-  return <PhotoSrc id={skin === 'dark' && props.post.media?.kind === 'photo' ? props.post.id : null}>{(src) => <CardBody {...props} photoSrc={src} />}</PhotoSrc>
+  // The card samples the picture it already shows (the photo's feed link, or the video's poster), in both skins.
+  return <PhotoSrc id={props.post.media?.kind === 'photo' ? props.post.id : null}>{(src) => <CardBody {...props} photoSrc={src} />}</PhotoSrc>
 }
 
 function CardBody({
@@ -75,17 +87,25 @@ function CardBody({
   const skin = useV8Skin()
   const cards = useHomeCards()
   const index = cards?.indexOf(post.id) ?? 0
-  const avoidHue = skin === 'dark' ? cards?.hues.get(index - 1) : undefined
+  const pictured = post.media?.kind === 'photo' || post.media?.kind === 'video'
+  // Pictures fade into a sampled colour in both skins, so neighbours avoid each other's hue in both.
+  const avoidHue = skin === 'dark' || pictured ? cards?.hues.get(index - 1) : undefined
   const photo = post.media?.kind === 'photo'
   const video = post.media?.kind === 'video'
-  const videoLinks = useVideoLinks(video && skin === 'dark' ? post.id : null)
+  const videoLinks = useVideoLinks(video ? post.id : null)
   const src = photo ? photoSrc : video ? (videoLinks?.poster ?? null) : null
-  const field: V8Field = useV8Field({ id: src ? `post:${post.id}` : null, src, index, skin, avoidHue })
+  // A picture's Auto colour is the full-colour (dark) field sampled from it, white or navy text tuned for AA, in both
+  // skins; a text post's is the skin's palette colour.
+  const auto: V8Field = useV8Field({ id: src ? `post:${post.id}` : null, src, index, skin: pictured ? 'dark' : skin, avoidHue })
+  // v8.1: the creator's chosen skin replaces it.
+  const extras = usePostExtras(post.id)
+  const field = skinField(isPostSkinId(extras?.skin) ? extras.skin : null, skin, auto)
+  const story = extras?.story ?? null
   cards?.hues.set(index, field.hue)
   const info = usePostReaction(post.id)
-  const dark = skin === 'dark'
   const media = post.media && (photo || video) ? post.media : null
-  const layout = dark && media ? 'dark' : 'light'
+  // v8.1: the immersive card (the picture fading into the colour) in both skins.
+  const layout = media ? 'dark' : 'light'
   const topic = tags[0]?.interestLabel || tags[0]?.label
   const to = profilePath(post.author)
   const chipBody = (
@@ -121,17 +141,30 @@ function CardBody({
       </span>
     </>
   )
+  const words = body.trim()
+  const kicker = story ? (
+    <span className="v8h-kicker" data-testid="v8-card-story">
+      Story · {readLabel(story)}
+    </span>
+  ) : null
+  // The caption (cut with "…" after three lines) is the way into the reading page; a story with no caption is reached
+  // by its kicker.
   const caption =
-    body.trim() !== '' ? (
+    words !== '' ? (
       <Link to={`/app/post/${post.id}`} className="v8h-cap-link" data-testid="post-permalink">
+        {kicker}
         <h3 className="v8-cap v8h-caption" data-clamp="" data-testid="post-caption" data-v8-caption="">
-          {body.trim()}
+          {words}
         </h3>
+      </Link>
+    ) : story ? (
+      <Link to={`/app/post/${post.id}`} className="v8h-cap-link" data-testid="post-permalink" aria-label={`Read ${post.author.displayName}’s story, ${readLabel(story)}`}>
+        {kicker}
       </Link>
     ) : null
   const durationMs = video && post.media?.kind === 'video' ? post.media.durationMs : null
   const mediaNode = media ? (
-    <div className="v8h-media" style={{ '--v8h-ratio': String(frameRatio(media, dark)) } as CSSProperties} data-testid="v8-card-media">
+    <div className="v8h-media" style={{ '--v8h-ratio': String(frameRatio(media, true)) } as CSSProperties} data-testid="v8-card-media">
       {photo ? <PostPhoto post={post} bleed={false} /> : <PostVideo post={post} />}
       {durationMs ? (
         <span className="v8-vid v8h-vid" aria-hidden="true" data-testid="v8-card-duration">

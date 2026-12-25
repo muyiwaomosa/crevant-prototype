@@ -280,7 +280,10 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('the Clique pictures are not the tall ringed portrait tiles with a name chip'\)/)
   assert.match(h, /problems\.push\('a Clique tile does not open that person’s new posts \(catch-up\)'\)/)
   assert.match(h, /problems\.push\('Your Clique does not fold into the named capsule under the header on scroll'\)/)
-  assert.match(h, /problems\.push\('tapping the Clique capsule does not unfold Your Clique at the top'\)/)
+  // v8.1: the capsule drops Your Clique open in place (no jump) and Escape folds it; a strip row opens its reaction inline.
+  assert.match(h, /problems\.push\('tapping the Clique capsule does not drop Your Clique open in place'\)/)
+  assert.match(h, /problems\.push\('Escape does not fold the dropped-open Clique'\)/)
+  assert.match(h, /problems\.push\('a row of a card’s reactions strip does not open its reaction inline'\)/)
   assert.match(h, /problems\.push\('the scrolled header is not the lifted one with the wordmark \(and no Today\)'\)/)
   assert.match(h, /problems\.push\('a card is not the colour block with the 44px counts pill \(Like and Share\)'\)/)
   assert.match(h, /problems\.push\('a caption is not on the colour \(above the picture in light\)'\)/)
@@ -297,7 +300,8 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
   assert.match(h, /if \(await page\.getByTestId\('clique-capsule'\)\.count\(\)\) problems\.push\('the old Clique capsule still shows'\)/)
   for (const where of ['Home', 'Discover', 'Profile', 'Another profile', 'My Split']) assert.match(h, new RegExp(`await ground\\('${where}'\\)`), `the ground is read on ${where}`)
-  assert.match(h, /const want = g\.dark \? 'rgb\(18, 53, 102\)' : 'rgb\(255, 255, 255\)'/)
+  // v8.1: the light ground is the tinted porcelain (#f3f6fc).
+  assert.match(h, /const want = g\.dark \? 'rgb\(18, 53, 102\)' : 'rgb\(243, 246, 252\)'/)
   assert.match(h, /d\.placeholder !== 'Interests, creators, posts'/)
   assert.match(h, /problems\.push\('your own profile has no Help & support row/)
   assert.match(h, /problems\.push\('someone else’s profile has no Support button beside Follow and Clique in the new look'\)/)

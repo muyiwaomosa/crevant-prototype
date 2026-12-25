@@ -243,6 +243,19 @@ describe("someone else's profile", () => {
     expect(grid.textContent).toContain('391')
   })
 
+  it.each(SKINS)("%s: v8.1 a post tile shows its creator's chosen colour skin; the others stay Auto", async (skin) => {
+    setSkin(skin)
+    const { api } = makeApi(V3, { postExtras: (async (ids: string[]) => (ids.includes('n2') ? { n2: { skin: 'midnight', story: null } } : {})) as never })
+    renderAt('/app/u/noor', api)
+    await waitFor(() => expect(document.querySelector('[data-layout="v8-masonry"]')).toBeTruthy())
+    const grid = document.querySelector('[data-layout="v8-masonry"]') as HTMLElement
+    const { POST_SKINS } = await import('../postSkins')
+    const tile = () => within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === 'n2')!
+    await waitFor(() => expect(tile().getAttribute('style')?.toLowerCase()).toContain(`--v8-f: ${POST_SKINS.midnight[skin].field.toLowerCase()}`))
+    const other = within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === 'n1')!
+    expect(other.getAttribute('style')?.toLowerCase()).not.toContain(`--v8-f: ${POST_SKINS.midnight[skin].field.toLowerCase()}`)
+  })
+
   it('Reactions: one coloured row per reaction, both creators named, the whole row a link to the reaction', async () => {
     const { api } = makeApi(V3)
     renderAt('/app/u/noor?tab=reactions', api)
@@ -412,6 +425,78 @@ describe('Create', () => {
     await waitFor(() => expect(publish.disabled).toBe(false))
     fireEvent.click(publish)
     await waitFor(() => expect(log.filter((k) => k === 'createPhotoPost')).toHaveLength(1))
+  })
+
+  it.each(SKINS)('%s: v8.1 the colour picker (Auto and eight skins, live preview, arrow keys) and Add a story; both saved with the post', async (skin) => {
+    setSkin(skin)
+    const setPostExtras = vi.fn(async () => undefined)
+    const { api } = makeApi(CREATE, {
+      uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never,
+      createPhotoPost: vi.fn(async () => 'new1') as never,
+      postExtras: (async () => ({})) as never,
+      setPostExtras: setPostExtras as never,
+    })
+    renderAt('/app/new', api)
+    await screen.findByTestId('post-composer')
+    fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    const layer = await screen.findByTestId('review-layer')
+    fireEvent.change(within(layer).getByLabelText('Caption'), { target: { value: 'Three boys in the fire' } })
+    const picker = await within(layer).findByTestId('v8-skin-picker')
+    const group = within(picker).getByRole('radiogroup', { name: 'Colour' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Auto: colour from your photo or the Splitpost palette', 'Cobalt skin', 'Seafoam skin', 'Coral skin', 'Saffron skin', 'Violet skin', 'Forest skin', 'Berry skin', 'Midnight skin',
+    ])
+    // Auto by default: today's behaviour.
+    expect(radios[0].getAttribute('aria-checked')).toBe('true')
+    expect(radios.filter((r) => r.tabIndex === 0)).toEqual([radios[0]])
+    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Auto · from your photo or the palette')
+    expect(within(picker).getByTestId('v8-skin-preview').textContent).toContain('Three boys in the fire')
+    const { POST_SKINS } = await import('../postSkins')
+    fireEvent.click(within(picker).getByTestId('v8-skin-coral'))
+    expect(within(picker).getByTestId('v8-skin-coral').getAttribute('aria-checked')).toBe('true')
+    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Coral')
+    expect(within(picker).getByTestId('v8-skin-preview').getAttribute('style')).toContain(`--v8-f: ${POST_SKINS.coral[skin].field}`)
+    fireEvent.keyDown(within(picker).getByTestId('v8-skin-coral'), { key: 'ArrowRight' })
+    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Saffron')
+    expect(document.activeElement).toBe(within(picker).getByTestId('v8-skin-saffron'))
+    fireEvent.keyDown(within(picker).getByTestId('v8-skin-saffron'), { key: 'ArrowLeft' })
+    fireEvent.keyDown(within(picker).getByTestId('v8-skin-coral'), { key: 'ArrowLeft' })
+    expect(within(picker).getByTestId('v8-skin-name').textContent).toBe('Seafoam')
+    // The preview card uses the chosen skin.
+    fireEvent.click(within(layer).getByTestId('v8-preview-open'))
+    const preview = await within(layer).findByTestId('v8-compose-preview')
+    expect(within(preview).getByTestId('v8-preview-card').outerHTML.toLowerCase()).toContain(`--v8-f: ${POST_SKINS.seafoam[skin].field.toLowerCase()}`)
+    expect(within(preview).getByTestId('v8-preview-note').textContent).toContain('Seafoam')
+    fireEvent.click(within(preview).getByTestId('v8-preview-edit'))
+    // Add a story: collapsed until asked for, then a field with its read time and the limit.
+    fireEvent.click(within(layer).getByTestId('v8-story-open'))
+    const text = within(layer).getByTestId('v8-story-text')
+    expect(within(layer).getByLabelText('Story')).toBe(text)
+    fireEvent.change(text, { target: { value: '  It was hot.\n\n## Then\n\nThey walked out.  ' } })
+    expect(within(layer).getByTestId('v8-story-count').textContent).toBe('1 min read · 38/20,000')
+    const publish = within(layer).getByTestId('composer-publish') as HTMLButtonElement
+    await waitFor(() => expect(publish.disabled).toBe(false))
+    fireEvent.click(publish)
+    await waitFor(() => expect(setPostExtras).toHaveBeenCalledWith('new1', 'seafoam', 'It was hot.\n\n## Then\n\nThey walked out.'))
+  })
+
+  it('v8.1 without the read (before 20270131600000): no colour picker and no story field; nothing saved', async () => {
+    const setPostExtras = vi.fn(async () => undefined)
+    const { api } = makeApi(CREATE, { uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never, createPhotoPost: vi.fn(async () => 'new1') as never, setPostExtras: setPostExtras as never, homeFeed: (async () => []) as never, feed: (async () => []) as never })
+    renderAt('/app/new', api)
+    await screen.findByTestId('post-composer')
+    fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    const layer = await screen.findByTestId('review-layer')
+    fireEvent.change(within(layer).getByLabelText('Caption'), { target: { value: 'Hello' } })
+    await act(async () => new Promise((r) => setTimeout(r, 30)))
+    expect(within(layer).queryByTestId('v8-skin-picker')).toBeNull()
+    expect(within(layer).queryByTestId('v8-story-open')).toBeNull()
+    const publish = within(layer).getByTestId('composer-publish') as HTMLButtonElement
+    await waitFor(() => expect(publish.disabled).toBe(false))
+    fireEvent.click(publish)
+    await act(async () => new Promise((r) => setTimeout(r, 30)))
+    expect(setPostExtras).not.toHaveBeenCalled()
   })
 
   it('design_v3 off: the Porcelain composer and its Review layer as before (Publish, Retake or Change, no preview)', async () => {

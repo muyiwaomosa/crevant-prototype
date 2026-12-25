@@ -768,20 +768,34 @@ async function established(browser, vp) {
         const opened = await visible(body.getByTestId('v8-reaction-strip-close'), TIMEOUT / 2)
         const rows = await body.getByTestId('v8-reaction-row').count()
         await step(page, vp, 'V3', 'reactions-strip')
+        // v8.1: a row opens its reaction inline, under it, as the ordinary card (read-only: nothing is played or liked).
+        let inline = true
+        if (opened && rows) {
+          const row = body.getByTestId('v8-reaction-row').first()
+          const id = await row.getAttribute('data-post-id')
+          await row.click()
+          inline = (await row.getAttribute('aria-expanded')) === 'true' && (await visible(body.locator(`[data-testid="v8-reaction-inline"] [data-testid="post"][data-post-id="${id}"]`), TIMEOUT / 2))
+          await step(page, vp, 'V3', 'reactions-strip-inline')
+          await row.click()
+        }
         if (opened) await body.getByTestId('v8-reaction-strip-close').click()
         const closed = await visible(body.getByTestId('v8-reaction-strip-toggle'), TIMEOUT / 2)
-        notes.push(`reactions strip "${line}": opens ${opened} (${rows} rows), closes ${closed}`)
+        notes.push(`reactions strip "${line}": opens ${opened} (${rows} rows), a row opens its reaction inline ${inline}, closes ${closed}`)
         if (!/reacted|reactions?$/.test(line) || !opened || !closed) problems.push('a card’s reactions strip does not name who reacted, open into the list and close')
+        if (!inline) problems.push('a row of a card’s reactions strip does not open its reaction inline')
       } else notes.push('no post on Home has reactions to open in a strip')
-      // A single reaction (where Home has one): the reaction-led header, one avatar and one line naming both, the full
-      // sentence as its accessible name.
+      // A single reaction (where Home has one): the reaction-led header, one avatar and a line naming both, the full
+      // sentence as its accessible name. v8.1: on Home's colour blocks the line wraps rather than cutting a name short,
+      // so it is checked for whole names (at most two lines) instead of one line.
       const rx = await page.locator('[data-testid="home-feed"]').evaluate((feed) =>
         [...feed.querySelectorAll('[data-testid="reaction-immersive"] [data-testid="reaction-attribution-header"]')].map((h) => {
           const line = h.querySelector('[data-testid="reaction-identity"]')
           return {
             style: h.getAttribute('data-style'),
             avatars: h.querySelectorAll('[data-testid="member-avatar-link"]').length,
-            oneLine: !!line && line.getBoundingClientRect().height <= 24.5 && getComputedStyle(line).whiteSpace === 'nowrap',
+            oneLine: !!line && (h.closest('[data-v8="home"]')
+              ? line.getBoundingClientRect().height <= 48.5 && [...line.querySelectorAll('.sp3-rxh-name')].every((n) => n.scrollWidth <= n.clientWidth + 1)
+              : line.getBoundingClientRect().height <= 24.5 && getComputedStyle(line).whiteSpace === 'nowrap'),
             label: h.getAttribute('aria-label') || '',
             symbol: !!h.querySelector('[data-testid="reaction-symbol"]'),
           }
@@ -813,7 +827,7 @@ async function established(browser, vp) {
         if (bar.ring.length !== 0 || bar.splitIcon !== 1) problems.push('My Split in the tab bar is not the shell’s own icon')
         await step(page, vp, 'V3', 'home-top')
         // Scrolled (H6): the header lifts (the wordmark stays: no "Today"), Your Clique folds into the capsule under
-        // it, and tapping the capsule brings the page back to the top with Your Clique open.
+        // it. v8.1: tapping the capsule drops Your Clique open in place under it (no jump), and Escape folds it again.
         await page.evaluate(() => window.scrollTo(0, 900))
         let folded = false
         for (let i = 0; i < 15 && !folded; i++) {
@@ -833,21 +847,28 @@ async function established(browser, vp) {
         if (!folded || !cap || !/^Your Clique/.test(cap.name) || cap.h < 43.5) problems.push('Your Clique does not fold into the named capsule under the header on scroll')
         await step(page, vp, 'V3', 'home-scrolled')
         if (folded) {
+          const y = await page.evaluate(() => window.scrollY)
           await capsule.click()
-          let back = false
-          for (let i = 0; i < 25 && !back; i++) {
+          const dropped = (await visible(page.getByTestId('clique-panel'), TIMEOUT / 2)) && (await capsule.getAttribute('aria-expanded')) === 'true'
+          const tiles = dropped ? await page.getByTestId('clique-panel-portrait').count() : 0
+          const stayed = Math.abs((await page.evaluate(() => window.scrollY)) - y) <= 2
+          await step(page, vp, 'V3', 'home-clique-dropped')
+          await page.keyboard.press('Escape')
+          let shut = false
+          for (let i = 0; i < 15 && !shut; i++) {
             await sleep(100)
-            back = (await page.evaluate(() => window.scrollY)) <= 1 && (await page.getByTestId('clique-fold').getAttribute('data-folded')) === 'false'
+            shut = (await capsule.getAttribute('aria-expanded')) === 'false' && !(await page.getByTestId('clique-panel').isVisible())
           }
-          notes.push(`capsule tap: back at the top with Your Clique open ${back}`)
-          if (!back) problems.push('tapping the Clique capsule does not unfold Your Clique at the top')
+          notes.push(`capsule tap: Your Clique drops open in place ${dropped} (${tiles} portraits, no jump ${stayed}), Escape folds it ${shut}`)
+          if (!dropped || !tiles || !stayed) problems.push('tapping the Clique capsule does not drop Your Clique open in place')
+          if (!shut) problems.push('Escape does not fold the dropped-open Clique')
         }
         await step(page, vp, 'V3', 'home-scrolled')
         await page.evaluate(() => window.scrollTo(0, 0))
       }
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
       if (!fits) problems.push('Home scrolls sideways')
-      // PR B (design_v3): one ground on every screen (pure white, or navy in dark mode), every profile picture a circle,
+      // PR B (design_v3): one ground on every screen (v8.1: the tinted porcelain, or navy in dark mode), every profile picture a circle,
       // then Discover's blend, your own profile (the username once, Help & support), someone else's (Followed by where
       // shown, the Support card with no button) and My Split (the ring with no tick). Read-only: Help & support is
       // opened and closed; nothing is followed, posted or sent.
@@ -855,8 +876,8 @@ async function established(browser, vp) {
         const g = await page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, dark: document.documentElement.getAttribute('data-theme') === 'dark',
           round: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).every((a) => parseFloat(getComputedStyle(a).borderTopLeftRadius) >= a.getBoundingClientRect().width / 2 - 1),
           avatars: [...document.querySelectorAll('main [data-avatar]')].filter((a) => a.getBoundingClientRect().width > 0).length }))
-        // v8 (Dec 25): the dark ground is the v8 navy (#123566).
-        const want = g.dark ? 'rgb(18, 53, 102)' : 'rgb(255, 255, 255)'
+        // v8 (Dec 25): the dark ground is the v8 navy (#123566). v8.1: the light ground is the tinted porcelain (#f3f6fc).
+        const want = g.dark ? 'rgb(18, 53, 102)' : 'rgb(243, 246, 252)'
         notes.push(`${where}: ground ${g.body} (${g.dark ? 'dark' : 'light'}), ${g.avatars} pictures, all circles ${g.round}`)
         if (g.body !== want) problems.push(`${where}: the ground is ${g.body}, not ${want}`)
         if (!g.round) problems.push(`${where}: a profile picture is not a circle`)
