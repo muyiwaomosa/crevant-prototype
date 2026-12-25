@@ -692,8 +692,9 @@ async function established(browser, vp) {
           title: (el.querySelector('h2')?.textContent || '').trim(),
           summary: (el.querySelector('[data-testid="clique-card-summary"]')?.textContent || '').trim(),
           portraits: portraits.length,
-          tall: portraits.every((a) => { const r = a.getBoundingClientRect(); return r.width >= 96 && r.height > r.width && parseFloat(getComputedStyle(a).borderTopLeftRadius) >= 20 }),
-          ringed: portraits.every((a) => getComputedStyle(a, '::after').boxShadow.includes('inset')),
+          // v8.2: circles of the tiles' size (founder: "the same size but use circle instead"), the name under them.
+          tall: portraits.every((a) => { const d = a.querySelector('.v8h-cq-disc'); if (!d) return false; const r = d.getBoundingClientRect(); return r.width >= 96 && Math.abs(r.height - r.width) <= 1 && getComputedStyle(d).borderTopLeftRadius === '50%' }),
+          ringed: portraits.every((a) => { const d = a.querySelector('.v8h-cq-disc'); return !!d && getComputedStyle(d, '::after').boxShadow.includes('inset') }),
           catchUp: portraits.every((a) => /^\/app\/catch-up\/[^/]+$/.test(a.getAttribute('href') || '')),
           named: portraits.every((a) => (a.querySelector('.v8h-cq-n b')?.textContent || '').trim().length > 0),
           manageLast: tiles.length > 0 && !!tiles[tiles.length - 1].querySelector('a[data-testid="clique-manage"][href="/app/clique"]'),
@@ -702,11 +703,11 @@ async function established(browser, vp) {
       })
       const grace = (await card.locator(`[data-testid="clique-strip"] a[title^="${CLIQUE_NAME}"]`).count()) > 0
       await step(page, vp, 'V3', 'clique-open')
-      notes.push(`Clique ${cc.design}: "${cc.title}" (${cc.summary}), ${cc.portraits} portrait tiles (tall and rounded ${cc.tall}, ringed ${cc.ringed}, named ${cc.named}, open catch-up ${cc.catchUp}), Add or Manage last ${cc.manageLast}, 44px ${cc.targets}, Acceptance Grace ${grace}`)
+      notes.push(`Clique ${cc.design}: "${cc.title}" (${cc.summary}), ${cc.portraits} Clique circles (104px circles ${cc.tall}, ringed ${cc.ringed}, named ${cc.named}, open catch-up ${cc.catchUp}), Add or Manage last ${cc.manageLast}, 44px ${cc.targets}, Acceptance Grace ${grace}`)
       if (cc.design !== 'v8' || cc.title !== 'Your Clique') problems.push('Your Clique is not the v8 section')
       if (!/^(\d+\+? new posts?|You’re all caught up)$/.test(cc.summary)) problems.push(`the Clique's summary is not "N new posts" or "You’re all caught up" (${cc.summary})`)
       if (!grace) problems.push('Your Clique does not show Acceptance Grace')
-      if (!cc.portraits || !cc.tall || !cc.ringed || !cc.named) problems.push('the Clique pictures are not the tall ringed portrait tiles with a name chip')
+      if (!cc.portraits || !cc.tall || !cc.ringed || !cc.named) problems.push('the Clique pictures are not the large ringed circles with the name under them')
       if (!cc.catchUp) problems.push('a Clique tile does not open that person’s new posts (catch-up)')
       if (!cc.manageLast) problems.push('Add or Manage Clique is not the last tile')
       if (!cc.targets) problems.push('a Clique tile is under 44px')
@@ -736,27 +737,25 @@ async function established(browser, vp) {
       if (!c.blocks || !c.pills || !c.actsOk) problems.push('a card is not the colour block with the 44px counts pill (Like and Share)')
       if (!c.captions || !c.lightOrder) problems.push('a caption is not on the colour (above the picture in light)')
       if (!c.commentsQuiet) problems.push('top comments are not the quiet ones')
-      // The reactions rails (H8, H9, H17, H18), where Staging has reactions to show (each hides with nothing to show).
+      // v8.2: no Reactions or Top reactions rail on Home (founder: "looks out of place"; they move to Discover). The
+      // Trending carousel takes the Top reactions slot, where Staging has at least two popular posts to show.
       const rails = await page.evaluate(() => {
-        const rx = document.querySelector('[data-testid="v8-reactions-rail"]')
-        const top = document.querySelector('[data-testid="v8-home-top"]')
+        const t = document.querySelector('[data-testid="v8-home-trending"]')
+        const list = t?.querySelector('[data-testid="v8-home-trending-list"]')
         return {
-          rx: rx ? { h2: (rx.querySelector('h2')?.textContent || '').trim(), all: rx.querySelector('[data-testid="v8-reactions-see-all"]')?.getAttribute('href'), items: rx.querySelectorAll('[data-testid="v8-reactions-list"] > li a[href^="/app/post/"]').length } : null,
-          top: top ? { h2: (top.querySelector('h2')?.textContent || '').trim(), all: top.querySelector('[data-testid="v8-home-top-see-all"]')?.getAttribute('href'), cards: top.querySelectorAll('[data-testid="v8-home-top-card"]').length } : null,
+          rx: !!document.querySelector('[data-testid="v8-reactions-rail"]'),
+          top: !!document.querySelector('[data-testid="v8-home-top"]'),
           old: document.querySelectorAll('[data-testid="reactions-rail"]').length,
+          trend: t && list ? { h2: (t.querySelector('h2')?.textContent || '').trim(), cards: list.querySelectorAll('[data-testid="v8-home-trending-card"][href^="/app/post/"]').length, snaps: getComputedStyle(list).scrollSnapType.startsWith('x'), scrolls: getComputedStyle(list).overflowX === 'auto', named: list.getAttribute('aria-label') === 'Trending posts' } : null,
         }
       })
-      notes.push(`Reactions rail ${rails.rx ? `"${rails.rx.h2}", ${rails.rx.items} capsules, See all ${rails.rx.all}` : 'not shown (nothing to show)'}; Top reactions ${rails.top ? `"${rails.top.h2}", ${rails.top.cards} cards, See all ${rails.top.all}` : 'not shown (nothing to show)'}`)
-      if (rails.rx && (rails.rx.h2 !== 'Reactions' || rails.rx.all !== '/app/top-reactions' || rails.rx.items === 0)) problems.push('the Reactions rail is not titled, has no capsules or no See all to Top reactions')
-      if (rails.top && (rails.top.h2 !== 'Top reactions' || rails.top.all !== '/app/top-reactions' || rails.top.cards === 0)) problems.push('the Top reactions rail is not titled, has no cards or no See all')
+      notes.push(`Reactions rails on Home: ${rails.rx || rails.top ? 'shown' : 'none (moved to Discover)'}; Trending ${rails.trend ? `"${rails.trend.h2}", ${rails.trend.cards} cards, snaps ${rails.trend.snaps}, swipes ${rails.trend.scrolls}, named list ${rails.trend.named}` : 'not shown (fewer than two popular posts, or Discover off)'}`)
+      if (rails.rx || rails.top) problems.push('a reactions rail (Reactions or Top reactions) still shows on Home')
       if (rails.old) problems.push('the old per-original reactions rail still shows')
-      if (rails.rx) {
-        await page.getByTestId('v8-reactions-rail').evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        await step(page, vp, 'V3', 'reactions-rail')
-      }
-      if (rails.top) {
-        await page.getByTestId('v8-home-top').evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        await step(page, vp, 'V3', 'top-reactions')
+      if (rails.trend && (rails.trend.h2 !== 'Trending' || rails.trend.cards < 2 || !rails.trend.snaps || !rails.trend.scrolls || !rails.trend.named)) problems.push('the Trending carousel is not a titled, named, sideways-snapping list of at least two posts')
+      if (rails.trend) {
+        await page.getByTestId('v8-home-trending').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await step(page, vp, 'V3', 'trending')
       }
       // A card's reactions strip (H15, H16), where a post on Home has reactions: it opens into the list and closes.
       const strip = page.getByTestId('v8-reaction-strip-toggle').first()

@@ -18,12 +18,13 @@ import { PhotoSrc, V8Icon, clock, useHomeCards, useV8Skin } from './homeShared'
 /**
  * v8 Home (design_v3): a post card as a colour block (V8ColourBlock).
  *
- * A photo or video post is the immersive card in both skins (Splitpost v8.1; the founder's reference is the dark card
- * as it shows in Production, Dec 2026): the picture fills the card's width and fades into its colour, the author chip
- * and More over the picture, the caption in Archivo capitals at the picture's foot on that colour, cut with "…" after
- * three lines (the cue that the post opens in full: the caption is the link to the reading page), then the counts pill
- * and the white React pill. A video's caption starts below the player, so nothing covers its controls. A text post is
- * the colour block (caption in capitals on the colour).
+ * A photo or video post is laid out as its post page (Splitpost v8.2; founder, Dec 2026: on Home "the colors are
+ * overshadowing the post", make it "how it does when you click in"): the picture first, full width and clean (no tint or
+ * scrim over it; a photo meets the colour with a short soft edge only, a video with none, so its controls are never
+ * covered), then the solid colour block: the author line (picture, name, time) and More, the caption in big Archivo
+ * capitals cut with "…" after three lines (the cue that the post opens in full: the caption is the link to the reading
+ * page), then the counts pill and the white React pill. "The color is intentional in amplifying the text." A text post
+ * is the colour block (caption in capitals on the colour).
  *
  * The colour is the creator's chosen skin (postSkins.ts, 20270131600000) when there is one; otherwise Auto, today's
  * colour: sampled from the picture (in both skins since v8.1; the light skin keeps its own tinted ground around the
@@ -104,14 +105,15 @@ function CardBody({
   cards?.hues.set(index, field.hue)
   const info = usePostReaction(post.id)
   const media = post.media && (photo || video) ? post.media : null
-  // v8.1: the immersive card (the picture fading into the colour) in both skins.
+  // A picture post: the picture full width over its colour block (V8ColourBlock's "dark" layout, restyled for Home in
+  // home.css as the post page) in both skins.
   const layout = media ? 'dark' : 'light'
   const topic = tags[0]?.interestLabel || tags[0]?.label
   const to = profilePath(post.author)
   const chipBody = (
     <>
       <span aria-hidden="true" className="v8-chip-avatar">
-        <MemberAvatar member={post.author} size={30} ring="none" />
+        <MemberAvatar member={post.author} size={media ? 40 : 30} ring="none" />
       </span>
       <span className="v8-chip-text">
         <b className="v8-chip-name">{post.author.displayName}</b>
@@ -123,7 +125,8 @@ function CardBody({
       </span>
     </>
   )
-  const chipOn = layout === 'dark' ? 'media' : 'block'
+  // v8.2: the author line is on the colour in every card (under the picture on a picture post), never on the picture.
+  const chipOn = 'block'
   const chip = to ? (
     <Link to={to} className="v8-chip" data-on={chipOn} data-testid="v8-card-chip" aria-label={`${post.author.displayName}’s profile`}>
       {chipBody}

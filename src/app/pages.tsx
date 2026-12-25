@@ -57,7 +57,7 @@ import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSa
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { ReactionsRail, type ReactionGroup } from './designV3'
 import { V8HomeClique } from './v8/HomeClique'
-import { V8ReactionsRail, V8TopReactionsRail } from './v8/HomeReactions'
+import { V8HomeTrending } from './v8/HomeTrending'
 import { HomeCardsProvider } from './v8/homeShared'
 import { FoldGate, HOLD_MS, ReactionFoldProvider, useFoldOn, useIsFoldedSet, useReportFoldList } from './v8/homeFold'
 import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
@@ -161,7 +161,7 @@ function PostList({
    * them would have been; the others are not repeated as cards (paging still counts them).
    */
   reactionGroups?: { at: Map<string, ReactionGroup>; grouped: Set<string> } | null
-  /** v8 Home (design_v3): something placed between the cards, after the first `at` of them (the Top reactions rail). */
+  /** v8 Home (design_v3): something placed between the cards, after the first `at` of them (the Trending carousel). */
   insert?: { at: number; node: ReactNode }
 }) {
   const [older, setOlder] = useState<Post[]>([])
@@ -181,7 +181,7 @@ function PostList({
   const foldOn = useFoldOn()
   useReportFoldList('list', foldOn ? shown : NO_POSTS)
   const foldedSet = useIsFoldedSet()
-  // The insert (the Top reactions rail) still lands after the same number of VISIBLE cards.
+  // The insert (the Trending carousel) still lands after the same number of VISIBLE cards.
   const insertAt = insert && foldOn ? visibleIndex(shown, insert.at, foldedSet) : insert?.at
   useEffect(() => {
     setOlder([])
@@ -288,9 +288,8 @@ export function visibleIndex(items: readonly Post[], at: number, folded: Readonl
 
 export function FeedPage() {
   const v2 = useDesignV2On()
-  // v8 redesign (design_v3): Your Clique (portrait tiles that fold into a capsule), the Reactions rail, then the feed
-  // as colour blocks (v8/). Off: exactly as before.
-  const v3 = useDesignV3On()
+  // v8 redesign (design_v3): Your Clique (CliqueRow: circles that fold into a capsule), then the feed as colour blocks
+  // with the Trending carousel after the second card (v8/). Off: exactly as before.
   return (
     <>
       {/* Approved design (V1): Home opens on content. The logo is in the
@@ -300,8 +299,8 @@ export function FeedPage() {
       <h1 className="sr-only">Home</h1>
       {/* SP-PRODUCT-004 (design_v2, hybrid Home, Dec 15): the original Clique strip comes first, under the header. */}
       {v2 && <CliqueRow />}
-      {/* v8 (design_v3): the Reactions rail under Your Clique (hidden while it has nothing). */}
-      {v3 && <V8ReactionsRail />}
+      {/* v8.2 (design_v3): no Reactions rail on Home (founder, Dec 2026: "looks out of place"; it moves to Discover).
+          Each post's reactions strip and the folding stay. */}
       {/* SP-PRODUCT-006A (Signature): with design_v2 the Connection Points live in the header (HeaderPoints, a link to
           My Split, where the "Simulated, not money" disclosure is), so Home has no separate points card. */}
       {/* SP-ACT-001 R2.8: one line, the first time the member comes back on a later day. */}
@@ -392,7 +391,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
   // v8 redesign (design_v3): an original's reactions open from the strip under it (v8/HomeReactions.tsx); nothing is
-  // gathered into the old per-original rail. The Top reactions rail sits after the second card.
+  // gathered into the old per-original rail. The Trending carousel (v8.2) sits after the second card.
   // v8.1: reactions whose original is also in the feed fold into that original's strip (v8/homeFold.tsx). So that none
   // flashes up as a card and folds away, the first page waits for the cards' own batched reactions read (the same read
   // the cards make, nothing extra), at most HOLD_MS, showing the loading shapes meanwhile.
@@ -409,7 +408,9 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   }, [waiting])
   const holding = waiting
   const cliqueCards = group.data?.length ?? 0
-  const top = v3 ? <V8TopReactionsRail key="v8-home-top" /> : null
+  // v8.2: the Trending carousel takes the slot the Top reactions rail had (after the second card); the rail moves to
+  // Discover (founder: the reactions on Home "look out of place").
+  const top = v3 ? <V8HomeTrending key="v8-home-trending" /> : null
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
   const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
     ? null
@@ -526,7 +527,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   )
 }
 
-/** Unseen posts from the member's Clique, first, with no label (and the Top reactions rail after the second). */
+/** Unseen posts from the member's Clique, first, with no label (and the Trending carousel after the second). */
 function CliqueFirstGroup({ posts, top, onDeleted }: { posts: Post[]; top: ReactNode; onDeleted: (id: string) => void }) {
   // v8.1 Home (design_v3): a reaction here folds into its original's strip too, when the original is in the feed.
   const foldOn = useFoldOn()

@@ -273,11 +273,12 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /if \(await designV3\(page\)\) return \['skip', 'design_v3 is on on Staging: /)
   assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
   assert.match(h, /bar\.names\.join\('\|'\) !== 'Home\|Discover\|Create\|My Split\|Profile'/)
-  // v8 Home (Dec 25), inside V3: no Today title, the v8 Clique (portrait tiles opening catch-up, folding into the capsule
-  // on scroll and unfolding from it), colour-block cards with the counts pill, the Reactions and Top reactions rails
-  // (to /app/top-reactions, where shown) and a card's reactions strip opening and closing; the old rail is a failure.
+  // v8 Home (Dec 25), inside V3: no Today title, the v8 Clique (v8.2: large ringed circles opening catch-up, folding into
+  // the capsule on scroll and unfolding from it), colour-block cards with the counts pill, a card's reactions strip
+  // opening and closing; v8.2: no Reactions or Top reactions rail on Home (they move to Discover: either is a failure)
+  // and the Trending carousel checked where shown; the old rail is a failure.
   assert.match(h, /problems\.push\(`Home's heading is not the one "Home" with no Today title/)
-  assert.match(h, /problems\.push\('the Clique pictures are not the tall ringed portrait tiles with a name chip'\)/)
+  assert.match(h, /problems\.push\('the Clique pictures are not the large ringed circles with the name under them'\)/)
   assert.match(h, /problems\.push\('a Clique tile does not open that person’s new posts \(catch-up\)'\)/)
   assert.match(h, /problems\.push\('Your Clique does not fold into the named capsule under the header on scroll'\)/)
   // v8.1: the capsule drops Your Clique open in place (no jump) and Escape folds it; a strip row opens its reaction inline.
@@ -287,8 +288,8 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('the scrolled header is not the lifted one with the wordmark \(and no Today\)'\)/)
   assert.match(h, /problems\.push\('a card is not the colour block with the 44px counts pill \(Like and Share\)'\)/)
   assert.match(h, /problems\.push\('a caption is not on the colour \(above the picture in light\)'\)/)
-  assert.match(h, /rails\.rx\.all !== '\/app\/top-reactions'/)
-  assert.match(h, /rails\.top\.all !== '\/app\/top-reactions'/)
+  assert.match(h, /if \(rails\.rx \|\| rails\.top\) problems\.push\('a reactions rail \(Reactions or Top reactions\) still shows on Home'\)/)
+  assert.match(h, /problems\.push\('the Trending carousel is not a titled, named, sideways-snapping list of at least two posts'\)/)
   assert.match(h, /problems\.push\('the old per-original reactions rail still shows'\)/)
   assert.match(h, /problems\.push\('a card’s reactions strip does not name who reacted, open into the list and close'\)/)
   // FA5: a v8 Home card's caption sits on its colour block (inside it); the counts pill still below the picture.

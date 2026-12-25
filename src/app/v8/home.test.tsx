@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-// v8 Home (design_v3), against the real members area in both skins: Your Clique (portrait tiles opening catch-up, the
-// fold into the capsule on scroll and back), the Reactions and Top reactions rails (hidden when the read is missing,
-// empty or fails; loading shapes while it is on the way), the cards as colour blocks with the counts pill and React,
-// each original's reactions strip (closed line, open list, Add your reaction), Home's loading states, and design_v3 off
-// exactly as before (none of it).
+// v8 Home (design_v3), against the real members area in both skins: Your Clique (circles opening catch-up, the fold
+// into the capsule on scroll and back), the cards as colour blocks laid out as the post page (picture clean on top, the
+// author line, caption and counts on the colour) with the counts pill and React, each original's reactions strip
+// (closed line, open list, Add your reaction) and the fold, the Trending carousel (v8.2: Discover's Popular read, never
+// counted as views), no Reactions or Top reactions rail on Home (v8.2: they move to Discover; the rails themselves are
+// covered on their own), Home's loading states, and design_v3 off exactly as before (none of it).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { AppApiProvider } from '../AppApiContext'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import axe from 'axe-core'
 import { AuthProvider } from '../../auth/AuthProvider'
@@ -19,7 +21,8 @@ import type { AppApi, Features, Post, PostReactionInfo, Relationship } from '../
 import { DESIGN_V3_ATTRIBUTE } from '../designV2'
 import { THEME_ATTRIBUTE, THEME_KEY, resetThemeForTests } from '../theme'
 import { capsuleLabel, cliqueKicker } from './HomeClique'
-import { stripLine, strippedList } from './HomeReactions'
+import { V8ReactionsRail, V8TopReactionsRail, stripLine, strippedList } from './HomeReactions'
+import { TRENDING_MAX, trendingPosts } from './HomeTrending'
 import { foldReactions } from './homeFold'
 import { visibleIndex } from '../pages'
 import { clock, compactCount } from './homeShared'
@@ -52,8 +55,8 @@ const item = (p: Post, likes: number) => ({
   likedByMe: false,
 })
 
-type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }> }
-function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras }: Opts = {}): AppApi {
+type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }>; popular?: Post[] | 'throws' }
+function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras, popular }: Opts = {}): AppApi {
   const never = new Promise<never>(() => {})
   const feed = (kind: 'rail' | 'top') => {
     if (reads === 'empty') return async () => []
@@ -90,6 +93,8 @@ function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA),
     ;(known as Record<string, unknown>).topReactions = feed('top')
   }
   // Splitpost v8.1 (20270131600000): skins and stories; without it the read answers null (missing), as the Proxy does.
+  // Discover's Popular read (ux13Topics.popularPosts), which Home's Trending carousel reuses (v8.2).
+  if (popular) known.ux13Topics = { popularPosts: popular === 'throws' ? async () => Promise.reject(new Error('nope')) : vi.fn(async () => popular) } as unknown as AppApi['ux13Topics']
   if (extras) known.postExtras = async (ids: string[]) => Object.fromEntries(ids.filter((id) => extras[id]).map((id) => [id, extras[id]]))
   return new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : async () => null) }) as unknown as AppApi
 }
@@ -123,9 +128,11 @@ const scrollTo = (y: number) =>
   })
 
 // IntersectionObserver for the strips' lazy read: everything is near the screen.
+const observed = new Set<Element>()
 class NearIO {
   constructor(private cb: IntersectionObserverCallback) {}
   observe(el: Element) {
+    observed.add(el)
     this.cb([{ isIntersecting: true, target: el } as unknown as IntersectionObserverEntry], this as unknown as IntersectionObserver)
   }
   unobserve() {}
@@ -140,6 +147,7 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', NearIO)
 })
 afterEach(() => {
+  observed.clear()
   cleanup()
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
   vi.unstubAllGlobals()
@@ -178,6 +186,31 @@ describe('v8 Home styles', () => {
     for (const s of selectors) for (const part of s.split(',').map((x) => x.trim())) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none !important/)
   })
+  it('v8.2: the picture card as the post page: the author line in the flow under the picture, no scrim, a short soft edge on a photo and none on a video', () => {
+    const rule = (sel: string) => {
+      const i = css.indexOf(`${sel} {`)
+      expect(i, sel).toBeGreaterThan(-1)
+      return css.slice(i, css.indexOf('}', i))
+    }
+    const card = ":root[data-design-v3] .v8-block.v8h-card[data-layout='dark']"
+    expect(rule(`${card} .v8-block-head`)).toMatch(/position: relative;[^}]*inset: auto;/)
+    expect(rule(`${card} .v8-block-body`)).toMatch(/margin-top: 0;/)
+    expect(rule(`${card} .v8-block-fade`)).toMatch(/height: 40px;/)
+    expect(rule(`${card}:has([data-testid='post-video']) .v8-block-fade`)).toMatch(/display: none;/)
+    expect(rule(`${card} .v8-chip`)).toMatch(/background: transparent;/)
+    // No scrim over the picture any more.
+    expect(css).not.toMatch(/\.v8-block-media::before/)
+  })
+  it('v8.2: Your Clique as circles of the same size (104px), name under; the trending carousel snaps sideways and respects reduced motion', () => {
+    const at = (sel: string) => css.slice(css.indexOf(`${sel} {`), css.indexOf('}', css.indexOf(`${sel} {`)))
+    expect(at(':root[data-design-v3] .v8h-cq-disc')).toMatch(/width: 104px;[^}]*height: 104px;[^}]*border-radius: 50%;/)
+    expect(at(':root[data-design-v3] .v8h-cq-pic')).toMatch(/border-radius: 50%;/)
+    expect(at(':root[data-design-v3] .v8h-cq-tile')).toMatch(/width: 104px;[^}]*height: 136px;/)
+    expect(at(':root[data-design-v3] .v8h-trend-list')).toMatch(/overflow-x: auto;[^}]*scroll-snap-type: x mandatory;/)
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root\[data-design-v3\] \.v8h-trend-list \{\s*scroll-behavior: auto;/)
+    expect(css).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*:root\[data-design-v3\] \.v8h-trend-arrows \{\s*display: inline-flex;/)
+    expect(at(':root[data-design-v3] .v8h-trend-arrow')).toMatch(/width: 44px;[^}]*height: 44px;/)
+  })
 })
 
 describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
@@ -186,7 +219,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     resetThemeForTests()
   })
 
-  it('Your Clique: "Your Clique" and its new posts, portrait tiles opening catch-up with a ring and name chip, Add last; no Today', async () => {
+  it('Your Clique: "Your Clique" and its new posts, circles opening catch-up with a ring, the count on the circle and the name under it, Add last; no Today', async () => {
     renderApp(makeApi())
     await loaded()
     await waitFor(() => expect(document.documentElement.getAttribute(DESIGN_V3_ATTRIBUTE)).toBe('on'))
@@ -203,6 +236,11 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(priya.dataset.unseen).toBe('true')
     expect(within(priya).getByTestId('unseen-badge').textContent).toBe('2')
     expect(priya.textContent).toContain('Priya')
+    // v8.2: the picture and the count in the circle, the name under it.
+    const disc = priya.querySelector('.v8h-cq-disc')!
+    expect(disc.contains(within(priya).getByTestId('unseen-badge'))).toBe(true)
+    expect(disc.contains(priya.querySelector('.v8h-cq-n'))).toBe(false)
+    expect(!!(disc.compareDocumentPosition(priya.querySelector('.v8h-cq-n')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     expect(priya.getAttribute('style') ?? '').toMatch(/--v8h-ring:\s*#/i)
     const strip = within(card).getByTestId('clique-strip')
     const last = strip.lastElementChild!
@@ -338,12 +376,18 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
       expect((await within(c).findByTestId('add-take')).textContent).toContain('React')
       expect(block.contains(within(c).getByTestId('post-caption'))).toBe(true)
     }
-    // v8.1: a picture post is immersive in both skins (the founder's reference, the dark Production card): the picture
-    // full width first, fading into its colour, the caption at the bottom on that colour, linking to the post page.
+    // v8.2: a picture post is laid out as its post page in both skins (founder: on Home "the colors are overshadowing
+    // the post"): the picture full width and clean first, then the colour block with the author line on the colour
+    // (never on the picture), the caption and the counts; the caption links to the post page.
     const block = within(photo).getByTestId('v8-block')
     expect(block.dataset.layout).toBe('dark')
     const cap = within(photo).getByTestId('post-caption')
     const media = within(photo).getByTestId('v8-card-media')
+    const chip = within(photo).getByTestId('v8-card-chip')
+    expect(chip.dataset.on).toBe('block')
+    expect(media.contains(chip)).toBe(false)
+    expect(!!(media.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(!!(chip.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     expect(!!(media.compareDocumentPosition(cap) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     const capLink = cap.closest('a')!
     expect(capLink.getAttribute('href')).toBe(`/app/post/${PHOTO.id}`)
@@ -388,54 +432,73 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(within(photo).getByTestId('v8-reaction-strip-toggle')).toBeTruthy()
   })
 
-  it('the Reactions rail and Top reactions: titled, capsules and ranked cards, See all to Top reactions; no 50/50 without its switches', async () => {
-    renderApp(makeApi())
-    await loaded()
-    const rail = await screen.findByTestId('v8-reactions-rail')
-    expect(within(rail).getByRole('heading', { level: 2, name: 'Reactions' })).toBeTruthy()
-    expect(within(rail).getByText('From your Clique and the people you follow')).toBeTruthy()
-    expect(within(rail).getByTestId('v8-reactions-see-all').getAttribute('href')).toBe('/app/top-reactions')
-    expect(within(within(rail).getByTestId('v8-reactions-list')).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/app/post/t-1', '/app/post/t-2'])
-    const top = await screen.findByTestId('v8-home-top')
-    expect(within(top).getByRole('heading', { level: 2, name: 'Top reactions' })).toBeTruthy()
-    expect(within(top).getByTestId('v8-home-top-see-all').getAttribute('href')).toBe('/app/top-reactions')
-    const cards = within(top).getAllByTestId('v8-home-top-card')
-    expect(cards).toHaveLength(2)
-    expect(cards[0].textContent).toContain('1')
-    expect(cards[0].textContent).toContain('3.4k')
-    expect(within(top).queryByTestId('v8-home-top-fifty')).toBeNull()
-    expect(top.textContent).not.toMatch(/50\/50|points/i)
-    // After the second card of the feed.
-    const feed = screen.getByTestId('home-feed')
-    const order = [...feed.querySelectorAll('[data-testid="post"], [data-testid="v8-home-top"]')].map((n) => n.getAttribute('data-testid'))
-    expect(order.slice(0, 3)).toEqual(['post', 'post', 'v8-home-top'])
-  })
-
-  it('the 50/50 chip on a Top reaction only with live_points and reaction_identity on (today’s wording)', async () => {
-    renderApp(makeApi({ switches: { livePoints: true, reactionIdentity: true } }))
-    await loaded()
-    const top = await screen.findByTestId('v8-home-top')
-    await waitFor(() => expect(within(top).getAllByTestId('v8-home-top-fifty')[0].textContent).toBe('50/50'))
-  })
-
-  it.each(['missing', 'empty', 'null', 'throws'] as const)('reads %s: neither rail shows and nothing breaks', async (reads) => {
-    renderApp(makeApi({ reads }))
+  it('v8.2: no Reactions or Top reactions rail on Home (founder: "looks out of place"; they move to Discover) and their reads are not made; each post keeps its strip', async () => {
+    const api = makeApi()
+    const reads = vi.fn(async () => [])
+    const spied = new Proxy(api as object, { get: (t, k: string) => (k === 'reactionsFeed' || k === 'topReactions' ? reads : (t as Record<string, unknown>)[k]) }) as AppApi
+    renderApp(spied)
     await loaded()
     await settle()
-    expect(screen.queryByTestId('v8-reactions-rail')).toBeNull()
-    expect(screen.queryByTestId('v8-home-top')).toBeNull()
-    expect(screen.queryByTestId('v8-rail-skeleton')).toBeNull()
-    expect(screen.getAllByTestId('post').length).toBe(2)
+    for (const id of ['v8-reactions-rail', 'v8-home-top', 'v8-rail-skeleton']) expect(screen.queryByTestId(id), id).toBeNull()
+    expect(reads).not.toHaveBeenCalled()
+    // The reactions strip under an original stays on Home.
+    const photo = screen.getAllByTestId('post').find((c) => c.dataset.postId === PHOTO.id)!
+    expect(await within(photo).findByTestId('v8-reaction-strip')).toBeTruthy()
   })
 
-  it('loading: named loading shapes for the rails while their reads are on the way, and for the feed while Home loads', async () => {
-    renderApp(makeApi({ reads: 'pending' }))
+  const POPULAR = [
+    post('pop-1', LENA, 'Sunrise over the harbour, worth the 5am alarm', { authorInMyClique: false, likeCount: 2140, media: { kind: 'photo', width: 1200, height: 1500, description: 'Harbour' } as Post['media'] }),
+    post('pop-2', MARCUS, 'Three ingredients, ten minutes: the only pasta you need this week', { authorInMyClique: false, likeCount: 860 }),
+    post('pop-mine', ME as typeof PRIYA, 'My own popular post', { authorInMyClique: false, isMine: true }),
+    post('pop-3', PRIYA, 'Market day, again', { likeCount: 312 }),
+  ]
+
+  it('v8.2 Trending: a swipeable list of large cards after the second card (Discover’s Popular read), each opening its post, never counted as a view', async () => {
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: POPULAR })
+    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
+    renderApp(api)
     await loaded()
-    const shapes = await screen.findAllByTestId('v8-rail-skeleton')
-    expect(shapes.map((s) => s.getAttribute('aria-label')).sort()).toEqual(['Loading reactions', 'Loading top reactions'])
-    for (const s of shapes) expect(s.getAttribute('role')).toBe('status')
+    const trend = await screen.findByTestId('v8-home-trending')
+    expect(within(trend).getByRole('heading', { level: 2, name: 'Trending' })).toBeTruthy()
+    const list = within(trend).getByRole('list', { name: 'Trending posts' })
+    const cards = within(list).getAllByTestId('v8-home-trending-card')
+    // Popular's order, without the member's own post.
+    expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/app/post/pop-1', '/app/post/pop-2', '/app/post/pop-3'])
+    expect(cards[0].getAttribute('aria-label')).toBe('Trending number 1. Photo by Lena Example: Sunrise over the harbour, worth the 5am alarm')
+    expect(cards[1].dataset.kind).toBe('text')
+    expect(within(cards[0]).getByTestId('v8-home-trending-picture').getAttribute('src')).toBe('/harbour.jpg')
+    expect(cards[0].getAttribute('style') ?? '').toMatch(/--v8-f:\s*#/i)
+    // Previous and Next for a desktop pointer, naming the list they move; Previous is off at the start.
+    const prev = within(trend).getByTestId('v8-home-trending-prev')
+    const next = within(trend).getByTestId('v8-home-trending-next')
+    expect(prev.getAttribute('aria-label')).toBe('Previous trending posts')
+    expect(next.getAttribute('aria-label')).toBe('Next trending posts')
+    expect(prev.getAttribute('aria-controls')).toBe(list.id)
+    expect((prev as HTMLButtonElement).disabled).toBe(true)
+    // In the slot the Top reactions rail had: after the second card.
+    const feed = screen.getByTestId('home-feed')
+    const order = [...feed.querySelectorAll('[data-testid="post"], [data-testid="v8-home-trending"]')].filter((n) => !n.closest('[data-testid="v8-reaction-strip"]')).map((n) => n.getAttribute('data-testid'))
+    expect(order.slice(0, 3)).toEqual(['post', 'post', 'v8-home-trending'])
+    // A thumbnail, as Discover's tiles: nothing in the carousel is ever watched for a view (the feed's cards are).
+    expect([...observed].some((el) => el.getAttribute('data-testid') === 'post')).toBe(true)
+    expect([...observed].some((el) => trend.contains(el))).toBe(false)
+    expect((api.ux13Topics!.popularPosts as ReturnType<typeof vi.fn>).mock.calls[0]).toEqual([null, 50])
+    const r = await axe.run(trend, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+    expect(r.violations.map((v) => v.id)).toEqual([])
   })
 
+  it.each([
+    ['fewer than two posts', { popular: [POPULAR[0], POPULAR[2]] }],
+    ['the read fails', { popular: 'throws' as const }],
+    ['the read is missing', {}],
+    ['Discover is off', { popular: POPULAR, off: true }],
+  ])('v8.2 Trending is hidden when %s, and Home is unchanged', async (_what, o: { popular?: Post[] | 'throws'; off?: boolean }) => {
+    renderApp(makeApi({ switches: { ux13Discover: !o.off } as Partial<Features>, popular: o.popular }))
+    await loaded()
+    await settle()
+    expect(screen.queryByTestId('v8-home-trending')).toBeNull()
+    expect(screen.getAllByTestId('post').filter((p) => !p.closest('[data-testid="v8-reaction-strip"]')).length).toBe(2)
+  })
   it('loading: the feed and Your Clique show their v8 loading shapes', async () => {
     const api = makeApi()
     const never = new Promise<never>(() => {})
@@ -653,6 +716,74 @@ describe.each(['light', 'dark'] as const)('v8.1 post skins and stories on Home, 
   })
 })
 
+// v8.2: the Reactions and Top reactions rails left Home (founder: "looks out of place"); the Discover workstream places
+// them. Until then their own behaviour stays covered here, rendered on their own.
+function renderRails(api: AppApi) {
+  return render(
+    <AuthProvider client={auth}>
+      <MemoryRouter>
+        <AppApiProvider api={api}>
+          <V8ReactionsRail />
+          <V8TopReactionsRail />
+        </AppApiProvider>
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+}
+
+describe('the reactions rails on their own (no longer on Home)', () => {
+  it('the Reactions rail and Top reactions: titled, capsules and ranked cards, See all to Top reactions; no 50/50 without its switches', async () => {
+    renderRails(makeApi())
+    const rail = await screen.findByTestId('v8-reactions-rail')
+    expect(within(rail).getByRole('heading', { level: 2, name: 'Reactions' })).toBeTruthy()
+    expect(within(rail).getByText('From your Clique and the people you follow')).toBeTruthy()
+    expect(within(rail).getByTestId('v8-reactions-see-all').getAttribute('href')).toBe('/app/top-reactions')
+    expect(within(within(rail).getByTestId('v8-reactions-list')).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/app/post/t-1', '/app/post/t-2'])
+    const top = await screen.findByTestId('v8-home-top')
+    expect(within(top).getByRole('heading', { level: 2, name: 'Top reactions' })).toBeTruthy()
+    expect(within(top).getByTestId('v8-home-top-see-all').getAttribute('href')).toBe('/app/top-reactions')
+    const cards = within(top).getAllByTestId('v8-home-top-card')
+    expect(cards).toHaveLength(2)
+    expect(cards[0].textContent).toContain('1')
+    expect(cards[0].textContent).toContain('3.4k')
+    expect(within(top).queryByTestId('v8-home-top-fifty')).toBeNull()
+    expect(top.textContent).not.toMatch(/50\/50|points/i)
+  })
+
+  it('the 50/50 chip on a Top reaction only with live_points and reaction_identity on (today’s wording)', async () => {
+    renderRails(makeApi({ switches: { livePoints: true, reactionIdentity: true } }))
+    const top = await screen.findByTestId('v8-home-top')
+    await waitFor(() => expect(within(top).getAllByTestId('v8-home-top-fifty')[0].textContent).toBe('50/50'))
+  })
+
+  it.each(['missing', 'empty', 'null', 'throws'] as const)('reads %s: neither rail shows and nothing breaks', async (reads) => {
+    renderRails(makeApi({ reads }))
+    await settle()
+    await settle()
+    expect(screen.queryByTestId('v8-reactions-rail')).toBeNull()
+    expect(screen.queryByTestId('v8-home-top')).toBeNull()
+    expect(screen.queryByTestId('v8-rail-skeleton')).toBeNull()
+  })
+
+  it('loading: named loading shapes while their reads are on the way', async () => {
+    renderRails(makeApi({ reads: 'pending' }))
+    const shapes = await screen.findAllByTestId('v8-rail-skeleton')
+    expect(shapes.map((s) => s.getAttribute('aria-label')).sort()).toEqual(['Loading reactions', 'Loading top reactions'])
+    for (const s of shapes) expect(s.getAttribute('role')).toBe('status')
+  })
+})
+
+describe('v8.2 Trending (pure)', () => {
+  it('keeps Popular’s order, leaves out the member’s own posts and broken pictures, at most eight', () => {
+    const mk = (n: number, author = PRIYA, media = false) => post(`x-${n}`, author, `p${n}`, media ? { media: { kind: 'photo', width: 1, height: 1 } as Post['media'] } : {})
+    const list = [mk(1), mk(2, ME as typeof PRIYA), mk(3, LENA, true), mk(4, LENA, true), ...Array.from({ length: 10 }, (_, i) => mk(10 + i))]
+    const got = trendingPosts(list, ME.id, (id) => id === 'x-3')
+    expect(got.map((p) => p.id).slice(0, 3)).toEqual(['x-1', 'x-4', 'x-10'])
+    expect(got).toHaveLength(TRENDING_MAX)
+    expect(trendingPosts(null, ME.id, () => false)).toEqual([])
+  })
+})
+
 describe('design_v3 off: Home exactly as before', () => {
   it('no v8 Clique, rails, strips, colour blocks or loading shapes; the reactions reads are never made', async () => {
     const api = makeApi({ switches: { designV2: false, designV3: false } })
@@ -663,7 +794,7 @@ describe('design_v3 off: Home exactly as before', () => {
     await loaded()
     await settle()
     expect(document.documentElement.hasAttribute(DESIGN_V3_ATTRIBUTE)).toBe(false)
-    for (const id of ['clique-fold', 'clique-capsule-v8', 'v8-reactions-rail', 'v8-home-top', 'v8-reaction-strip', 'v8-block', 'v8-feed-skeleton', 'v8-clique-skeleton', 'v8-rail-skeleton'])
+    for (const id of ['clique-fold', 'clique-capsule-v8', 'v8-reactions-rail', 'v8-home-top', 'v8-home-trending', 'v8-reaction-strip', 'v8-block', 'v8-feed-skeleton', 'v8-clique-skeleton', 'v8-rail-skeleton'])
       expect(screen.queryByTestId(id), id).toBeNull()
     expect(screen.getAllByTestId('post').every((p) => p.dataset.variant !== 'v8')).toBe(true)
     expect(document.querySelector('[class*="v8h-"]')).toBeNull()
