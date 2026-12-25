@@ -256,7 +256,7 @@ export function SignatureProfileHeader({
  * followers list (app_member_follow_list, which says whether the member follows each one). Names two at most; nothing
  * while it loads, on an error, or when none of them follows this profile. Only where the lists are open.
  */
-function FollowedBy({ memberId }: { memberId: string }) {
+export function FollowedBy({ memberId }: { memberId: string }) {
   const api = useAppApi()
   const [names, setNames] = useState<string[] | null>(null)
   useEffect(() => {
@@ -444,7 +444,7 @@ function BandMenu({ label, testId, menuTestId, children }: { label: string; test
 }
 
 /** Someone else's profile: Mute reposts, Report and Block (the paid Support option is gone, SP-PRODUCT-007). */
-function VisitorMenu({ member, onChange }: { member: Member; onChange: () => Promise<void> }) {
+export function VisitorMenu({ member, onChange }: { member: Member; onChange: () => Promise<void> }) {
   return (
     <BandMenu label={`More options for ${member.displayName}`} testId="profile-more-button" menuTestId="profile-more">
       {() => (
@@ -462,7 +462,7 @@ function VisitorMenu({ member, onChange }: { member: Member; onChange: () => Pro
 const MENU_ITEM = 'flex min-h-11 items-center gap-3 rounded-xl px-3 text-body font-semibold hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-brand-500'
 
 /** Your own profile's menu: Settings and Help Shape Splitpost (where feedback exists), moved from the app header. */
-function OwnerMenu() {
+export function OwnerMenu() {
   const { available } = useFeedbackAccess()
   const { pathname } = useLocation()
   const from = featureFor(pathname)

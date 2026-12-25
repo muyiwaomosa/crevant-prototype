@@ -1219,7 +1219,11 @@ async function run(browser, w, theme) {
       // SP-PRODUCT-007 (Porcelain, 007E), design_v2 on: a visitor sees Posts and Reactions only (Maya has a repost, so a
       // Reposts tab would show if it were offered), the tabs never scroll sideways, and Support is the nonfinancial sheet.
       if (sw.design_v2 && tabs) {
-        const names = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
+        // v8 (bucket profile-create): a visitor's tabs carry the counts ("Posts · 48"); the names are read without them.
+        const v8Tabs = (await page.getByTestId('profile-tabs').getAttribute('data-design')) === 'v8'
+        const shownNames = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
+        if (v8Tabs && shownNames.some((n) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(n))) problems.push(`v8 visitor tabs are ${shownNames.join(', ')}, not counted Posts and Reactions`)
+        const names = v8Tabs ? shownNames.map((n) => n.replace(/ · [\d.,]+[KkMm]?$/, '')) : shownNames
         const scrolls = await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth)
         notes.push(`visitor tabs ${names.join(', ')}; tab row overflow ${scrolls}px`)
         if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)

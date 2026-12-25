@@ -815,3 +815,24 @@ test('no workflow has an unquoted name with ": " in it (it would not parse)', ()
     .map(([f, n]) => `${f}:${n}`)
   assert.deepEqual(bad, [])
 })
+
+test('v8 Profile + Create (design_v3, bucket profile-create): the hosted suites check the new profile and Create, and still read the old markup', () => {
+  const ux = read(UX13_HOSTED)
+  // Your own profile: the name in capitals, the three number tiles and Member since as a month and year.
+  assert.match(ux, /problems\.push\('your own v8 profile is missing the name in capitals or the Posts, Reactions and In your Clique tiles'\)/)
+  assert.match(ux, /problems\.push\(`Member since is not a month and year: \$\{own\.since\}`\)/)
+  assert.match(ux, /el\.querySelector\('\[data-testid="profile-username"\]'\)\?\.textContent \|\| el\.querySelector\('\[data-testid="profile-identity"\] p'\)\?\.textContent/)
+  // Someone else's: Support in the new look (either class), the cover band, counted tabs, Add to Clique in words.
+  assert.match(ux, /b\.classList\.contains\('sp3-support-btn'\) \|\| b\.classList\.contains\('v8p-support'\)/)
+  assert.match(ux, /problems\.push\('someone else’s v8 profile has no cover band or no counted Posts and Reactions tabs'\)/)
+  assert.match(ux, /problems\.push\('someone else’s v8 profile does not say Add to Clique in words'\)/)
+  // Create: the colour tiles' names and short lines; the review layer named New post under v8, Review before it.
+  assert.match(ux, /problems\.push\('a v8 Create tile is missing its short line'\)/)
+  assert.match(ux, /page\.getByRole\('dialog', \{ name: v8Review \? 'New post' : 'Review', exact: true \}\)/)
+  const sp005 = read(SP005_HOSTED)
+  assert.match(sp005, /problems\.push\(`v8 visitor tabs are \$\{shownNames\.join\(', '\)\}, not counted Posts and Reactions`\)/)
+  assert.match(sp005, /if \(names\[0\] !== 'Posts' \|\| names\.some\(\(n\) => !\['Posts', 'Reactions'\]\.includes\(n\)\)\) problems\.push/)
+  const act = read(HOSTED)
+  assert.match(act, /page\.getByTestId\('composer-publish'\)\.first\(\)\n\s*: page\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
+  assert.match(act, /cpage\.getByTestId\('review-layer'\)\.getByTestId\('composer-publish'\) : cpage\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
+})

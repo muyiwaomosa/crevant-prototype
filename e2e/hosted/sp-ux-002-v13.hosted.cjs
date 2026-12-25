@@ -865,8 +865,20 @@ async function established(browser, vp) {
       const helpToggle = page.getByTestId('v3-help-toggle')
       await helpToggle.waitFor({ timeout: TIMEOUT }).catch(() => {})
       const own = await page.getByTestId('profile-header').evaluate((el) => {
-        const handle = (el.querySelector('[data-testid="profile-identity"] p')?.textContent || '').trim()
-        return { handle, times: handle ? (el.textContent.split(handle).length - 1) : 0, names: el.querySelectorAll('h1').length }
+        // v8 (data-design="v8"): the handle line is its own row under the name.
+        const handle = (el.querySelector('[data-testid="profile-username"]')?.textContent || el.querySelector('[data-testid="profile-identity"] p')?.textContent || '').trim()
+        const v8 = el.getAttribute('data-design') === 'v8'
+        const nameEl = el.querySelector('h1')
+        return {
+          handle,
+          times: handle ? (el.textContent.split(handle).length - 1) : 0,
+          names: el.querySelectorAll('h1').length,
+          v8,
+          // v8: the name in capitals, the three number tiles, and Member since (month and year) when the read gives it.
+          caps: v8 && nameEl ? getComputedStyle(nameEl).textTransform === 'uppercase' : null,
+          tiles: v8 ? ['v8-stat-posts', 'v8-stat-reactions', 'v8-stat-clique'].map((id) => !!el.querySelector(`[data-testid="${id}"]`)).every(Boolean) : null,
+          since: (el.querySelector('[data-testid="profile-member-since"]')?.textContent || '').trim(),
+        }
       })
       let helpOk = false
       if (await helpToggle.count()) {
@@ -878,6 +890,12 @@ async function established(browser, vp) {
         await helpToggle.click()
       }
       if (own.times !== 1 || own.names !== 1) problems.push(`your own profile shows the username ${own.times} times or the name more than once`)
+      // v8 Profile (bucket profile-create): the name in capitals, the three number tiles, Member since as month and year.
+      if (own.v8) {
+        notes.push(`own profile v8: name in capitals ${own.caps}, number tiles ${own.tiles}, ${own.since || 'no Member since line (read not there yet)'}`)
+        if (!own.caps || !own.tiles) problems.push('your own v8 profile is missing the name in capitals or the Posts, Reactions and In your Clique tiles')
+        if (own.since && !/^Member since (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/.test(own.since)) problems.push(`Member since is not a month and year: ${own.since}`)
+      }
       if (!helpOk) problems.push('your own profile has no Help & support row opening the Help centre, Contact support and Report a problem')
       // Founder, Dec 24: three tabs only, Posts, Reactions (where profile_reactions lists them) and Saved; no Reposts;
       // full labels (never cut off).
@@ -900,11 +918,23 @@ async function established(browser, vp) {
         // Founder, Dec 24: no coming-soon card; the Support button beside Follow and Clique, in the new look.
         const support = page.getByTestId('signature-relationship-row').getByTestId('support-creator-button')
         const shown = await support.waitFor({ timeout: TIMEOUT }).then(() => true, () => false)
-        const row = shown ? await page.getByTestId('signature-relationship-row').evaluate((el) => [...el.querySelectorAll('button')].map((b) => ({ id: b.getAttribute('data-testid'), h: b.getBoundingClientRect().height, v3: b.classList.contains('sp3-support-btn') }))) : []
+        // v8 (bucket profile-create): Support is the outline v8p-support button (sp3-support-btn before it).
+        const row = shown ? await page.getByTestId('signature-relationship-row').evaluate((el) => [...el.querySelectorAll('button')].map((b) => ({ id: b.getAttribute('data-testid'), h: b.getBoundingClientRect().height, v3: b.classList.contains('sp3-support-btn') || b.classList.contains('v8p-support') }))) : []
         const card = await page.getByTestId('v3-support-card').count()
         notes.push(`${username}'s profile: actions ${row.map((b) => b.id).join(', ')}; Support in the new look ${row.some((b) => b.id === 'support-creator-button' && b.v3)}; Support card ${card > 0}; Followed by ${(await page.getByTestId('profile-followed-by').count()) > 0 ? 'shown' : 'not shown'}`)
         if (!shown || !row.some((b) => b.id === 'support-creator-button' && b.v3 && b.h >= 43.5) || row[0]?.id !== 'profile-follow') problems.push('someone else’s profile has no Support button beside Follow and Clique in the new look')
         if (card) problems.push('the coming-soon Support card is still on someone else’s profile')
+        // v8 (bucket profile-create): the cover band, Posts and Reactions with their counts, Add to Clique in words.
+        const v8other = await page.getByTestId('profile-header').evaluate((el) => (el.getAttribute('data-design') === 'v8' ? {
+          cover: !!el.querySelector('.v8p-cover'),
+          clique: (el.querySelector('[data-testid="profile-clique"]')?.textContent || '').replace(/\s+/g, ' ').trim(),
+        } : null)).catch(() => null)
+        if (v8other) {
+          const counted = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map(flat)
+          notes.push(`${username}'s v8 profile: cover ${v8other.cover}, tabs ${counted.join(', ')}, Clique button ${v8other.clique}`)
+          if (!v8other.cover || !counted.length || counted.some((t) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(t))) problems.push('someone else’s v8 profile has no cover band or no counted Posts and Reactions tabs')
+          if (!/^(Add to Clique|In Clique)/.test(v8other.clique)) problems.push('someone else’s v8 profile does not say Add to Clique in words')
+        }
         await step(page, vp, 'V3', 'profile-other')
         await ground('Another profile')
       } else notes.push('no Clique member to open another profile')
@@ -1533,7 +1563,16 @@ async function established(browser, vp) {
         const sheet = page.getByTestId('create-sheet')
         if (await visible(sheet, 8000)) {
           await sleep(600)
-          const picks = (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map(flat)
+          // v8 (bucket profile-create): each colour tile names its pick in bold over a short line; Text is a "Text post" link.
+          const v8Sheet = (await sheet.getByTestId('quick-picks-v8').count()) > 0
+          const picks = v8Sheet
+            ? (await sheet.locator('[data-testid^="quick-pick-"]').evaluateAll((els) => els.map((e) => (e.querySelector('b') || e).textContent || ''))).map(flat).map((t) => (t === 'Text post' ? 'Text' : t))
+            : (await sheet.locator('[data-testid^="quick-pick-"]').allInnerTexts()).map(flat)
+          if (v8Sheet) {
+            const lines = (await sheet.locator('.v8c-tile small').allInnerTexts()).map(flat)
+            notes.push(`v8 Create sheet: ${picks.join(', ')} (${lines.join(' / ')})`)
+            if (lines.length !== picks.filter((t) => t !== 'Text').length || lines.some((l) => !/^(Photos, videos|Take one|Up to \d+ (min|s)|Up to \d+s|Record one)$/.test(l))) problems.push('a v8 Create tile is missing its short line')
+          }
           // Founder decision B1 (Dec 23): Text is offered (last) only while visual_first is off; on, there is no Text.
           const vfSheet = appSwitches.visual_first === true
           const textOk = vfSheet ? !picks.includes('Text') && (await sheet.getByText(/text/i).count()) === 0 : picks[picks.length - 1] === 'Text'
@@ -1635,7 +1674,9 @@ async function established(browser, vp) {
           photoAbove = !!(a && c && a.y + a.height <= c.y + 1)
           photo = `added, ${photoAbove ? 'above' : 'NOT above'} the caption`
           if (porcelain) {
-            const review = page.getByRole('dialog', { name: 'Review' })
+            // v8 (bucket profile-create): the same full-screen layer, named New post (Review before it).
+            const v8Review = (await page.locator('[data-testid="review-layer"][data-design="v8"]').count()) > 0
+            const review = page.getByRole('dialog', { name: v8Review ? 'New post' : 'Review', exact: true })
             const layer = (await review.count()) > 0 && (await review.locator('[data-testid="post-composer"][data-layout="review"]').count()) > 0
             const hidden = !(await page.getByTestId('member-header').isVisible()) && !(await page.getByTestId('member-bar').isVisible())
             const reach = (await onScreen(page, composer.publish)) && (await onScreen(page, page.getByTestId('review-retake')))
