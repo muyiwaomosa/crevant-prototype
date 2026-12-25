@@ -189,10 +189,14 @@ function useBoard(period: ChampionsPeriod) {
   )
 }
 
-/** The Community Champions entry on My Split (m06): only while the switch is on. */
+/**
+ * The Community Champions entry on My Split (m06): only while the switch is on. With design_v3 (v8.2) the board is a
+ * view of My Split of its own (ChampionsStandalone, the "Champions" tab at the top), so this card would repeat it.
+ */
 export function ChampionsEntry() {
   const on = useChampionsOn()
-  if (!on) return null
+  const v3 = useDesignV3On()
+  if (!on || v3) return null
   return <ChampionsEntryCard />
 }
 
@@ -223,10 +227,11 @@ function ChampionsEntryCard() {
  * v8 redesign (design_v3): the page's head (Back on its own line, then the big Archivo title) and the period tabs as the
  * v8 segmented control. With design_v3 off, exactly today's head and tabs.
  */
-function ChampionsHead({ v3 }: { v3: boolean }) {
+function ChampionsHead({ v3, embedded = false }: { v3: boolean; embedded?: boolean }) {
   return v3 ? (
-    <div className="v8c-head" data-testid="v8-champions-head">
-      <BackButton parent="/app/split" className="v8c-back" />
+    <div className="v8c-head" data-testid="v8-champions-head" data-embedded={embedded ? 'true' : undefined}>
+      {/* v8.2: inside My Split's Champions view there is nowhere to go back to (the My Split tab is beside it). */}
+      {!embedded && <BackButton parent="/app/split" className="v8c-back" />}
       <h1 className="v8-title v8c-title">Community Champions</h1>
     </div>
   ) : (
@@ -291,6 +296,22 @@ function Pedestal({ show, position }: { show: boolean; position: number }) {
       {position}
     </span>
   )
+}
+
+/** design_v3 (v8.2): My Split with its Champions view open. */
+export const CHAMPIONS_VIEW_PATH = '/app/split?view=champions'
+
+/**
+ * v8.2 (founder, Dec 25: "the champions leaderboard to show as a standalone in My Split"): the full board as My
+ * Split's own Champions view, design_v3 only, while community_champions is on and the read exists (the caller checks
+ * useChampionsOn). The same board, opt-in with the founder-approved wording, "Turn on again to show your photo", the
+ * empty states and privacy as /app/split/champions (never cached); only Back is left out.
+ */
+export function ChampionsStandalone() {
+  // One read of the switches, so the board never draws today's view first and then the periods.
+  const f = useFeaturesState()
+  if (f === undefined) return <Spinner label="Loading Community Champions…" />
+  return f?.championsPeriods === true ? <ChampionsPeriodsView embedded /> : <ChampionsView embedded />
 }
 
 /** /app/split/champions (m07, d06). With champions_periods on, the four views with movement (SP-PRODUCT-005 005D). */
@@ -447,7 +468,7 @@ export function Movement({ movement, since, testId }: { movement: number | null;
   )
 }
 
-function ChampionsPeriodsView() {
+function ChampionsPeriodsView({ embedded = false }: { embedded?: boolean }) {
   const api = useAppApi()
   const [scope, setScope] = useState<ChampionsScope>('week')
   const [category, setCategory] = useState<BoardCategory>('overall')
@@ -527,7 +548,7 @@ function ChampionsPeriodsView() {
 
   return (
     <div className={clsx('grid gap-3', v3 && 'v8-champs')} data-testid="champions-page" data-periods="true">
-      <ChampionsHead v3={v3} />
+      <ChampionsHead v3={v3} embedded={embedded} />
       {categoriesOn && <CategoryTabs value={category} onChange={chooseCategory} panelId={panelId} v3={v3} />}
       <div role="tablist" aria-label="Ranking period" onKeyDown={onKey} className={v3 ? 'v8-seg v8c-periods' : 'flex gap-1 rounded-full bg-ink-100 p-1'} data-testid="champions-periods">
         {scopes.map((t) => (
@@ -634,7 +655,7 @@ function ChampionsPeriodsView() {
   )
 }
 
-function ChampionsView() {
+function ChampionsView({ embedded = false }: { embedded?: boolean }) {
   const api = useAppApi()
   const [period, setPeriod] = useState<ChampionsPeriod>('week')
   const { data, error, loading, reload, setData } = useBoard(period)
@@ -680,7 +701,7 @@ function ChampionsView() {
 
   return (
     <div className={clsx('grid gap-3', v3 && 'v8-champs')} data-testid="champions-page">
-      <ChampionsHead v3={v3} />
+      <ChampionsHead v3={v3} embedded={embedded} />
       <div role="tablist" aria-label="Ranking period" className={v3 ? 'v8-seg v8c-periods' : 'flex gap-1 rounded-full bg-ink-100 p-1'} data-testid="champions-periods">
         {PERIODS.map((t) => (
           <button
@@ -882,6 +903,7 @@ export function ChampionsAlongside() {
 
 function AlongsideCard({ periods }: { periods: boolean }) {
   const api = useAppApi()
+  const v3 = useDesignV3On()
   const { data } = useLoad<PeriodBoardAnswer | null>(
     async () => {
       if (periods) return readPeriodBoard(api, 'week')
@@ -938,7 +960,7 @@ function AlongsideCard({ periods }: { periods: boolean }) {
           </span>
         </p>
       )}
-      <Link to="/app/split/champions" className="inline-flex min-h-10 items-center gap-1 justify-self-start text-sm font-semibold text-brand-600 hover:underline" data-testid="split-alongside-link">
+      <Link to={v3 ? CHAMPIONS_VIEW_PATH : '/app/split/champions'} className="inline-flex min-h-10 items-center gap-1 justify-self-start text-sm font-semibold text-brand-600 hover:underline" data-testid="split-alongside-link">
         {board.showInChampions ? 'See Community Champions' : 'See the board'}
         <ChevronRight className="size-4" aria-hidden="true" />
       </Link>

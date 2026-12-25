@@ -1042,6 +1042,8 @@ async function established(browser, vp) {
           // v8: the name in capitals, the three number tiles, and Member since (month and year) when the read gives it.
           caps: v8 && nameEl ? getComputedStyle(nameEl).textTransform === 'uppercase' : null,
           tiles: v8 ? ['v8-stat-posts', 'v8-stat-reactions', 'v8-stat-clique'].map((id) => !!el.querySelector(`[data-testid="${id}"]`)).every(Boolean) : null,
+          // v8.2: your Clique once (its tile); the "Your Clique" button only while that tile can't show.
+          cliqueTwice: v8 ? !!el.querySelector('[data-testid="v8-stat-clique"]') && !!el.querySelector('[data-testid="v8-profile-clique-link"]') : null,
           since: (el.querySelector('[data-testid="profile-member-since"]')?.textContent || '').trim(),
         }
       })
@@ -1059,11 +1061,12 @@ async function established(browser, vp) {
       if (own.v8) {
         notes.push(`own profile v8: name in capitals ${own.caps}, number tiles ${own.tiles}, ${own.since || 'no Member since line (read not there yet)'}`)
         if (!own.caps || !own.tiles) problems.push('your own v8 profile is missing the name in capitals or the Posts, Reactions and In your Clique tiles')
+        if (own.cliqueTwice) problems.push('your own v8 profile shows your Clique twice (the tile and the Your Clique button)')
         if (own.since && !/^Member since (January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/.test(own.since)) problems.push(`Member since is not a month and year: ${own.since}`)
       }
       if (!helpOk) problems.push('your own profile has no Help & support row opening the Help centre, Contact support and Report a problem')
-      // Founder, Dec 24: three tabs only, Posts, Reactions (where profile_reactions lists them) and Saved; no Reposts;
-      // full labels (never cut off).
+      // Founder, Dec 24: three tabs at most; no Reposts; full labels (never cut off). v8.2 (Dec 25: nothing twice): no
+      // Reactions tab (the Reactions tile filters Posts) and no counts; Posts, Stories (where a post has one) and Saved.
       if (await page.getByTestId('profile-tabs').waitFor({ timeout: TIMEOUT / 2 }).then(() => true, () => false)) {
         const tabs = await page.getByTestId('profile-tabs').evaluate((el) =>
           [...el.querySelectorAll('[role="tab"]')].map((t) => {
@@ -1073,7 +1076,8 @@ async function established(browser, vp) {
         )
         const names = tabs.map((t) => t.name).join('|')
         notes.push(`own profile tabs ${names}; cut off ${tabs.filter((t) => t.cut).map((t) => t.name).join(', ') || 'none'}`)
-        if (names !== 'Posts|Reactions|Saved' && names !== 'Posts|Saved') problems.push(`your own profile's tabs are ${names}, not Posts, Reactions and Saved`)
+        const allowed = own.v8 ? ['Posts|Saved', 'Posts|Stories|Saved'] : ['Posts|Reactions|Saved', 'Posts|Saved']
+        if (!allowed.includes(names)) problems.push(`your own profile's tabs are ${names}, not ${allowed.join(' or ')}`)
         if (tabs.some((t) => t.cut)) problems.push('a profile tab label is cut off')
       } else problems.push('your own profile has no tabs')
       await ground('Profile')
@@ -1089,15 +1093,20 @@ async function established(browser, vp) {
         notes.push(`${username}'s profile: actions ${row.map((b) => b.id).join(', ')}; Support in the new look ${row.some((b) => b.id === 'support-creator-button' && b.v3)}; Support card ${card > 0}; Followed by ${(await page.getByTestId('profile-followed-by').count()) > 0 ? 'shown' : 'not shown'}`)
         if (!shown || !row.some((b) => b.id === 'support-creator-button' && b.v3 && b.h >= 43.5) || row[0]?.id !== 'profile-follow') problems.push('someone else’s profile has no Support button beside Follow and Clique in the new look')
         if (card) problems.push('the coming-soon Support card is still on someone else’s profile')
-        // v8 (bucket profile-create): the cover band, Posts and Reactions with their counts, Add to Clique in words.
+        // v8 (bucket profile-create): the cover band and Add to Clique in words. v8.2: the counts as the number tiles
+        // (Posts, and Reactions where they are listed apart; never a Clique tile), the tabs plain: Posts, and Stories where a
+        // post has one (with no stories, Posts is the only list, a heading).
         const v8other = await page.getByTestId('profile-header').evaluate((el) => (el.getAttribute('data-design') === 'v8' ? {
           cover: !!el.querySelector('.v8p-cover'),
           clique: (el.querySelector('[data-testid="profile-clique"]')?.textContent || '').replace(/\s+/g, ' ').trim(),
+          tiles: [...el.querySelectorAll('[data-testid="v8-own-stats"] [data-testid^="v8-stat-"]')].map((t) => t.getAttribute('data-testid')),
         } : null)).catch(() => null)
         if (v8other) {
-          const counted = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map(flat)
-          notes.push(`${username}'s v8 profile: cover ${v8other.cover}, tabs ${counted.join(', ')}, Clique button ${v8other.clique}`)
-          if (!v8other.cover || !counted.length || counted.some((t) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(t))) problems.push('someone else’s v8 profile has no cover band or no counted Posts and Reactions tabs')
+          const tabbed = (await page.getByTestId('profile-tabs').count()) > 0
+          const names = tabbed ? (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map(flat) : ['Posts']
+          notes.push(`${username}'s v8 profile: cover ${v8other.cover}, tiles ${v8other.tiles.join(', ')}, ${tabbed ? `tabs ${names.join(', ')}` : 'Posts only (no tabs)'}, Clique button ${v8other.clique}`)
+          if (!v8other.cover || !v8other.tiles.includes('v8-stat-posts') || v8other.tiles.includes('v8-stat-clique')) problems.push('someone else’s v8 profile has no cover band or not the Posts (and Reactions) number tiles')
+          if (names[0] !== 'Posts' || names.some((t) => !['Posts', 'Stories'].includes(t))) problems.push(`someone else’s v8 profile tabs are ${names.join(', ')}, not Posts (and Stories) without counts`)
           if (!/^(Add to Clique|In Clique)/.test(v8other.clique)) problems.push('someone else’s v8 profile does not say Add to Clique in words')
         }
         await step(page, vp, 'V3', 'profile-other')
@@ -2415,11 +2424,16 @@ async function established(browser, vp) {
       await page.goto(appUrl('/app/split'))
       // split_journey (SP-PRODUCT-005): My Split's journey links to Community Champions from its "alongside" card.
       const journeyOn = page.getByTestId('split-journey')
-      await journeyOn.or(page.getByTestId('split-champions-entry')).first().waitFor()
-      const open = (await journeyOn.count()) > 0 ? page.getByTestId('split-alongside-link') : page.getByTestId('split-champions-entry')
+      // v8.2 (design_v3, founder Dec 25: "the champions leaderboard as a standalone in My Split"): "Your points" |
+      // "Champions" at the top of My Split; the board opens there (?view=champions) and the entry card is gone.
+      const views = page.getByTestId('split-views')
+      await journeyOn.or(page.getByTestId('split-champions-entry')).or(views).first().waitFor()
+      const viewsOn = (await designV3(page)) && (await views.waitFor({ timeout: 4000 }).then(() => true, () => false))
+      const open = viewsOn ? page.getByTestId('split-view-tab-champions') : (await journeyOn.count()) > 0 ? page.getByTestId('split-alongside-link') : page.getByTestId('split-champions-entry')
+      if (viewsOn) notes.push('design_v3: Champions is My Split’s own view (Your points | Champions)')
       // My Split restructure (design_v3): "Progressing alongside you" is a row of More, its exact content (the link to
       // Community Champions) hidden until the row is opened, as a member taps it. Off: the card is on the page, as before.
-      if ((await journeyOn.count()) > 0 && (await designV3(page))) {
+      if (!viewsOn && (await journeyOn.count()) > 0 && (await designV3(page))) {
         const row = page.locator('[data-testid="v3-split-more-row"][data-key="alongside"]').first()
         await row.waitFor()
         if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
@@ -2430,7 +2444,7 @@ async function established(browser, vp) {
       await page.evaluate(() => window.scrollTo(0, 0))
       await screen(page, vp, 'split')
       await open.first().click()
-      await page.waitForURL(/\/app\/split\/champions$/)
+      await page.waitForURL(viewsOn ? /\/app\/split\?view=champions$/ : /\/app\/split\/champions$/)
       const sw = page.getByRole('switch', { name: 'Show me on the Splitpost leaderboard' })
       await sw.waitFor()
       const reads = []

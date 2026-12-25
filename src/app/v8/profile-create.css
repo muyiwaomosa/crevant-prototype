@@ -300,6 +300,34 @@
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
 }
+/* v8.2: the Reactions tile while it filters Posts to reactions: a ring in the page's ink, the tile's colour unchanged. */
+:root[data-design-v3] .v8p-stat[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--v8-bg), 0 0 0 5px var(--v8-ink);
+}
+
+/* v8.2: the reactions filter's line over the Posts tab. */
+:root[data-design-v3] .v8p-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  color: var(--v8-ink2);
+  font: 600 14px/20px var(--v8-font-body);
+}
+:root[data-design-v3] .v8p-filter-all {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--v8-link);
+  font: 700 14px/20px var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8p-filter-all:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
 
 /* Actions. */
 :root[data-design-v3] .v8p-acts {
@@ -486,6 +514,10 @@
   min-height: 150px;
   justify-content: space-between;
   padding: 16px 14px 14px;
+}
+/* A marked written tile (Reaction, Repost, Story): the words start under the mark. */
+:root[data-design-v3] .v8p-tile[data-kind='text'][data-marked] .v8p-tile-foot {
+  padding-top: 42px;
 }
 :root[data-design-v3] .v8p-tile-foot b {
   display: -webkit-box;
@@ -1313,4 +1345,15 @@
 :root[data-design-v3] .v8c-story-count[data-over] {
   color: var(--v8-kick);
   font-weight: 800;
+}
+
+/* v8.2: the Posts heading when it is the profile's only list (no tabs to choose between). */
+:root[data-design-v3] .v8p-posts-head {
+  margin: 20px 0 0;
+}
+:root[data-design-v3] .v8p-posts-h {
+  margin: 0;
+  color: var(--v8-ink);
+  font: 800 22px/28px var(--v8-font-body);
+  letter-spacing: -0.01em;
 }

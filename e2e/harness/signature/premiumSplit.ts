@@ -4,6 +4,7 @@
 //   &champs=empty   every board empty (the "warming up" state)
 //   &champs=off     no boards (the page's "isn't available" state)
 //   &champs=initials  no member ids or interests (members shown under the earlier wording: initials only)
+//   &prod=1         member Production's switches: champions_periods and live_points off (today's board, app_champions)
 // By default most rows carry a member id (their public photo through avatarLinks) and an interest, as the board sends
 // them for members who opted in under the current wording (20270131400000); a few have neither, so initials show too.
 import type { AppApi, ChampionsCategory, ChampionsPeriod, ChampionsPeriodBoard, ChampionsScope, Features } from '../../../src/app/api'
@@ -42,7 +43,7 @@ export function premiumSplitOverrides(base: Partial<AppApi>, pictured: ReadonlyA
     }
   }
   return {
-    features: async () => ({ ...((await base.features!()) as Features), communityChampions: true, championsPeriods: true }),
+    features: async () => ({ ...((await base.features!()) as Features), communityChampions: true, championsPeriods: q.get('prod') !== '1', ...(q.get('prod') === '1' ? { livePoints: false } : {}) }),
     champions: async (period: ChampionsPeriod) => {
       const b = board(period)
       return { period, showInChampions: b.showInChampions, me: b.me ? { position: b.me.position, points: b.me.points } : null, rows: b.rows.map(({ position, displayName, points, memberId, interest }) => ({ position, displayName, points, memberId, interest })) }

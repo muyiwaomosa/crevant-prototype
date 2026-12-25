@@ -307,7 +307,8 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /problems\.push\('your own profile has no Help & support row/)
   assert.match(h, /problems\.push\('someone else’s profile has no Support button beside Follow and Clique in the new look'\)/)
   assert.match(h, /problems\.push\('the coming-soon Support card is still on someone else’s profile'\)/)
-  assert.match(h, /problems\.push\(`your own profile's tabs are \$\{names\}, not Posts, Reactions and Saved`\)/)
+  // v8.2: under design_v3 Posts, Stories and Saved (no Reactions tab); classic, Posts, Reactions and Saved as before.
+  assert.match(h, /problems\.push\(`your own profile's tabs are \$\{names\}, not \$\{allowed\.join\(' or '\)\}`\)/)
   assert.match(h, /problems\.push\('a profile tab label is cut off'\)/)
   assert.match(h, /problems\.push\(`the header actions are not Insights, Settings and the bell, named, in that order/)
   assert.match(h, /problems\.push\('header controls overlap'\)/)
@@ -339,7 +340,8 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /rs\.disclaimer !== 'Simulated points\. No cash value\.'/)
   // My Split restructure (design_v3): J9 opens the Progressing alongside you row of More, only while design_v3 is on,
   // before it waits for the link to Community Champions; the screens are captured after it.
-  assert.match(h, /if \(\(await journeyOn\.count\(\)\) > 0 && \(await designV3\(page\)\)\) \{\n\s*const row = page\.locator\('\[data-testid="v3-split-more-row"\]\[data-key="alongside"\]'\)\.first\(\)/)
+  // v8.2: with My Split's own Champions view (viewsOn) the board opens from its tab instead of the More row.
+  assert.match(h, /if \(!viewsOn && \(await journeyOn\.count\(\)\) > 0 && \(await designV3\(page\)\)\) \{\n\s*const row = page\.locator\('\[data-testid="v3-split-more-row"\]\[data-key="alongside"\]'\)\.first\(\)/)
   assert.ok(h.indexOf('[data-key="alongside"]') < h.indexOf("await screen(page, vp, 'split')"))
   assert.match(h, /await step\(page, vp, 'V3', 'split-earn-sheet'\)/)
   // v8 redesign (design_v3, Dec 25): My Split's colour card, saffron ring, Archivo title, colour rows and More tiles inside
@@ -886,16 +888,23 @@ test('v8 Profile + Create (design_v3, bucket profile-create): the hosted suites 
   assert.match(ux, /problems\.push\('your own v8 profile is missing the name in capitals or the Posts, Reactions and In your Clique tiles'\)/)
   assert.match(ux, /problems\.push\(`Member since is not a month and year: \$\{own\.since\}`\)/)
   assert.match(ux, /el\.querySelector\('\[data-testid="profile-username"\]'\)\?\.textContent \|\| el\.querySelector\('\[data-testid="profile-identity"\] p'\)\?\.textContent/)
-  // Someone else's: Support in the new look (either class), the cover band, counted tabs, Add to Clique in words.
+  // Someone else's: Support in the new look (either class), the cover band, the number tiles (v8.2: the counts live there,
+  // never a Clique tile), plain tabs (Posts, and Stories where a post has one), Add to Clique in words.
   assert.match(ux, /b\.classList\.contains\('sp3-support-btn'\) \|\| b\.classList\.contains\('v8p-support'\)/)
-  assert.match(ux, /problems\.push\('someone else’s v8 profile has no cover band or no counted Posts and Reactions tabs'\)/)
+  assert.match(ux, /problems\.push\('someone else’s v8 profile has no cover band or not the Posts \(and Reactions\) number tiles'\)/)
+  assert.match(ux, /if \(names\[0\] !== 'Posts' \|\| names\.some\(\(t\) => !\['Posts', 'Stories'\]\.includes\(t\)\)\) problems\.push/)
+  // v8.2, your own: the Clique once (its tile, not also the Your Clique button); tabs Posts, Stories and Saved, no counts.
+  assert.match(ux, /problems\.push\('your own v8 profile shows your Clique twice \(the tile and the Your Clique button\)'\)/)
+  assert.match(ux, /const allowed = own\.v8 \? \['Posts\|Saved', 'Posts\|Stories\|Saved'\] : \['Posts\|Reactions\|Saved', 'Posts\|Saved'\]/)
   assert.match(ux, /problems\.push\('someone else’s v8 profile does not say Add to Clique in words'\)/)
   // Create: the colour tiles' names and short lines; the review layer named New post under v8, Review before it.
   assert.match(ux, /problems\.push\('a v8 Create tile is missing its short line'\)/)
   assert.match(ux, /page\.getByRole\('dialog', \{ name: v8Review \? 'New post' : 'Review', exact: true \}\)/)
   const sp005 = read(SP005_HOSTED)
-  assert.match(sp005, /problems\.push\(`v8 visitor tabs are \$\{shownNames\.join\(', '\)\}, not counted Posts and Reactions`\)/)
-  assert.match(sp005, /if \(names\[0\] !== 'Posts' \|\| names\.some\(\(n\) => !\['Posts', 'Reactions'\]\.includes\(n\)\)\) problems\.push/)
+  // v8.2: a v8 visitor's tabs carry no counts and are Posts (and Stories); the classic profile keeps Posts and Reactions.
+  assert.match(sp005, /problems\.push\(`v8 visitor tabs carry counts \(\$\{shownNames\.join\(', '\)\}\); the tiles say them`\)/)
+  assert.match(sp005, /problems\.push\(`v8 visitor tabs are \$\{shownNames\.join\(', '\)\}, not Posts \(and Stories\)`\)/)
+  assert.match(sp005, /else if \(shownNames\[0\] !== 'Posts' \|\| shownNames\.some\(\(n\) => !\['Posts', 'Reactions'\]\.includes\(n\)\)\) problems\.push/)
   const act = read(HOSTED)
   assert.match(act, /page\.getByTestId\('composer-publish'\)\.first\(\)\n\s*: page\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
   assert.match(act, /cpage\.getByTestId\('review-layer'\)\.getByTestId\('composer-publish'\) : cpage\.getByRole\('button', \{ name: 'Publish', exact: true \}\)/)
@@ -973,4 +982,10 @@ test('v8 V3 waits for the interest page Follow and the own profile number tiles,
   // The pass rules are unchanged: Follow and all three tiles are still required.
   assert.match(ux, /if \(!ip \|\| !ip\.name \|\| !ip\.follow \|\| !ip\.share/)
   assert.match(ux, /if \(!own\.caps \|\| !own\.tiles\) problems\.push/)
+})
+
+test('v8.2 My Split: the hosted J9 opens Community Champions from My Split’s own Champions view under design_v3, else as before', () => {
+  const ux = read(UX13_HOSTED)
+  assert.match(ux, /const open = viewsOn \? page\.getByTestId\('split-view-tab-champions'\) : \(await journeyOn\.count\(\)\) > 0 \? page\.getByTestId\('split-alongside-link'\) : page\.getByTestId\('split-champions-entry'\)/)
+  assert.match(ux, /await page\.waitForURL\(viewsOn \? \/\\\/app\\\/split\\\?view=champions\$\/ : \/\\\/app\\\/split\\\/champions\$\/\)/)
 })
