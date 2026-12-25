@@ -182,7 +182,15 @@ function discoverAndProfiles(
       setMyInterests: async (nodes: string[]) => ({ available: true, nodes: nodes.map((id) => ({ id, consented: true })), suggestionsOn: true }),
       topicPosts: async () => popular.slice(0, 6),
       popularPosts: async () => popular,
-      searchAll: async () => ({ creators: [], topics: [], posts: popular.slice(0, 4) }),
+      // v8 search results: a creator to follow and one followed, an interest and one of its topics, then posts.
+      searchAll: async () => ({
+        creators: [{ ...o.marcus, followedByMe: false, inMyClique: false }, { ...sam, followedByMe: true, inMyClique: false }],
+        topics: [
+          { id: 'int.food', kind: 'interest' as const, label: 'Food & cooking', interest: 'int.food', interestLabel: 'Food & cooking' },
+          { id: 'int.food.bread', kind: 'topic' as const, label: 'Baking', interest: 'int.food', interestLabel: 'Food & cooking' },
+        ],
+        posts: popular.slice(0, 4),
+      }),
       // The rail covers every mosaic: three pictures (Marcus), two (Sam), one (Theo), none (Hana: a video with no poster).
       discoverCreators: async () => [card(o.marcus, 0, false), card(sam, 1, false), card(o.theo, 3, false), card(o.hana, 2, false), card(jordan, 2, true), card({ id: '00000000-0000-4000-8000-000000000010', username: 'ines', displayName: 'Inès Moreau' }, 3, true)],
     },

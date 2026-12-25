@@ -1,8 +1,8 @@
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import clsx from 'clsx'
-import { discoverPeopleCardsOf, discoverTopicPostsOf, type AppApi, type DiscoverPersonCard, type Post } from './api'
+import { discoverPeopleCardsOf, type AppApi, type DiscoverPersonCard, type Post } from './api'
 import type { CatalogInterest, CreatorCohort, MyInterests, PopularKind, SearchCreator } from './api/ux13Topics'
 import { useAppApi } from './AppApiContext'
 import { ErrorNote, MemberAvatar, PostItem, RelationshipButtons, profilePath, useLoad } from './components'
@@ -12,13 +12,11 @@ import { InterestConsentSheet } from './myInterests'
 import { ContextRailPortal, SideCard } from './shell'
 import { railShowsCreators } from './ux13Layout'
 import { useDesignV2On, useDesignV3On } from './designV2'
-import { useMaybeMyProfile } from './AppApiContext'
 import { capacityLabel, useCliqueLimit } from './cliqueLimit'
-import { MosaicGrid, MosaicSkeleton, MosaicTile, markMediaBroken, mosaicKind, useBrokenMedia, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
-import { usePhotoLinks } from './media'
-import { useVideoLinks } from './video'
+import { MosaicGrid, MosaicSkeleton, mosaicKind, useBrokenMedia, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import './profileSignature.css'
+import { V8DiscoverBlend, V8SearchResults, V8TopicView, V8Trending } from './v8/discover'
 
 /**
  * SP-UX-002 v1.3 S4, Discover (baseline m03, d03), behind ux13_discover: a search button, Personalize your feed
@@ -51,15 +49,15 @@ export function Ux13DiscoverRoute({ children, fallback }: { children: ReactNode;
 }
 
 const TINTS = ['bg-brand-50 text-brand-700', 'bg-sp-secondary-tint text-sp-secondary-text', 'bg-spark-50 text-spark-700', 'bg-ink-50 text-ink-700']
-const interestPath = (i: { id: string }) => `/app/topics/${encodeURIComponent(i.id)}`
+export const interestPath = (i: { id: string }) => `/app/topics/${encodeURIComponent(i.id)}`
 
 /**
  * The list cache (ux13_navigation only, src/app/loadCache.ts) keeps each answer for the way back, so Back shows the
  * page at once and the kept scroll position can be restored (AC-2.2-1). Without the switch, nothing is cached.
  */
-const CACHE = 'ux13discover'
+export const CACHE = 'ux13discover'
 
-function useCatalog(keep?: string) {
+export function useCatalog(keep?: string) {
   const api = useAppApi()
   const listKey = useListCacheKey(`${CACHE}:catalog`)
   return useLoad(
@@ -99,7 +97,8 @@ function TopicTile({ interest, index, tall = false }: { interest: CatalogInteres
   )
 }
 
-function FollowButton({ person, source, onChange, wide = false, compact = false }: { person: { id: string; displayName: string; followedByMe: boolean }; source: 'discover' | 'search'; onChange: (following: boolean) => void; wide?: boolean; compact?: boolean }) {
+/** v8 (design_v3): `look` gives the v8 buttons (discover.css): white on a colour card, or a row's primary/secondary. */
+export function FollowButton({ person, source, onChange, wide = false, compact = false, look }: { person: { id: string; displayName: string; followedByMe: boolean }; source: 'discover' | 'search'; onChange: (following: boolean) => void; wide?: boolean; compact?: boolean; look?: 'v8-white' | 'v8-row' }) {
   const api = useAppApi()
   const [busy, setBusy] = useState(false)
   const following = person.followedByMe
@@ -125,7 +124,8 @@ function FollowButton({ person, source, onChange, wide = false, compact = false 
       disabled={busy}
       onClick={(e) => void toggle(e)}
       aria-label={following ? `Following ${person.displayName}, tap to unfollow` : `Follow ${person.displayName}`}
-      className={clsx(
+      data-look={look}
+      className={look ? 'v8d-follow' : clsx(
         'flex-none rounded-full border font-semibold disabled:opacity-60',
         compact ? 'min-h-[34px] px-3 text-xs' : 'min-h-10 text-meta',
         wide ? 'mt-auto w-full' : compact ? '' : 'px-4',
@@ -138,7 +138,7 @@ function FollowButton({ person, source, onChange, wide = false, compact = false 
 }
 
 /** Creators to Discover: app_discover_creators (with the New creator flag), else the People cards as before. */
-async function loadCreators(api: ReturnType<typeof useAppApi>, cohort: CreatorCohort | null): Promise<Array<DiscoverPersonCard & { isNewCreator?: boolean }>> {
+export async function loadCreators(api: ReturnType<typeof useAppApi>, cohort: CreatorCohort | null): Promise<Array<DiscoverPersonCard & { isNewCreator?: boolean }>> {
   const withCohort = (await api.ux13Topics?.discoverCreators(cohort)) ?? null
   if (withCohort) return withCohort
   // Before the migration there is no cohort: every filter shows everyone, as the People grid does.
@@ -245,7 +245,7 @@ function PorcelainCreatorCard({ person, onChange }: { person: DiscoverPersonCard
   )
 }
 
-function Scroller({ children, label }: { children: ReactNode; label: string }) {
+export function Scroller({ children, label, className }: { children: ReactNode; label: string; className?: string }) {
   // Back returns each row to where it was scrolled (ux13_navigation).
   const ref = useKeptScrollX<HTMLDivElement>(label)
   // FA-03 (founder acceptance, Dec 10): no visible scrollbar. Swiping, a trackpad and the keyboard (the row takes focus;
@@ -276,7 +276,7 @@ function Scroller({ children, label }: { children: ReactNode; label: string }) {
         role="group"
         aria-label={label}
         tabIndex={0}
-        className="no-scrollbar -mx-3 flex flex-none snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-1 scroll-px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        className={clsx('no-scrollbar -mx-3 flex flex-none snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-1 scroll-px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500', className)}
         data-testid="discover-row"
       >
         {children}
@@ -554,7 +554,7 @@ const smallChipClass = (on: boolean) =>
     'min-h-11 flex-none rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sig-focus)]',
     on ? 'bg-[var(--sig-mint)] text-[var(--sig-ink)]' : 'bg-[var(--sig-soft)] text-[var(--sig-text)]',
   )
-const LINK_STATE = { from: 'discover', reason: null }
+export const LINK_STATE = { from: 'discover', reason: null }
 
 /**
  * SP-PRODUCT-007 (Porcelain, 007D): Discover's three views, always visible under the search field. Posts is the
@@ -632,12 +632,37 @@ function SignatureDiscover() {
   // the blended For you (below), the tabs kept for Topics and Creators.
   const v3 = useDesignV3On()
   const lead = v3 ? null : headerLead
+  // v8 (design_v3): the sub line says what the page is made from: the member's interests (when they chose some) and
+  // this week's Popular. Known once the pills are (V8DiscoverBlend reports it).
+  const [ownInterests, setOwnInterests] = useState<boolean | null>(null)
   return (
-    <section aria-label="Discover" className="sig flex flex-col text-[var(--sig-text)]" data-testid="discover13" data-design="signature" data-design-v3={v3 ? 'on' : undefined}>
-      <header data-sig-band={v3 ? undefined : ''} className={v3 ? 'sp3-discover-head' : clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-1' : 'pt-4')} data-testid="discover-band">
+    <section
+      aria-label="Discover"
+      className="sig flex flex-col text-[var(--sig-text)]"
+      data-testid="discover13"
+      data-design="signature"
+      data-design-v3={v3 ? 'on' : undefined}
+      data-v8-push={v3 && searching ? '' : undefined}
+    >
+      <header data-sig-band={v3 ? undefined : ''} className={v3 ? clsx('sp3-discover-head v8d-head', searching && 'is-search') : clsx('-mx-3 -mt-3 bg-[var(--sig-band)] px-5 pb-[34px] text-[var(--sig-on-band)] desk:rounded-t-[24px]', lead ? 'pt-1' : 'pt-4')} data-testid="discover-band">
         {/* On phones the title stands in the header's row (one compact header); else it heads the band. */}
         {v3 ? (
-          <h1 className="sp3-title">Discover</h1>
+          searching ? (
+            <div className="v8d-search-bar">
+              <button type="button" onClick={clear} aria-label="Back to Discover" className="v8d-back" data-testid="discover-search-back">
+                <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+              </button>
+              <h1 className="v8d-search-title">Search</h1>
+              <span className="w-11" aria-hidden="true" />
+            </div>
+          ) : (
+            <div className="v8d-bigt">
+              <h1 className="sp3-title">Discover</h1>
+              <p className="v8d-bigt-sub" data-testid="discover-sub">
+                {ownInterests === null ? '\u00a0' : ownInterests ? V8_DISCOVER_SUB.yours : V8_DISCOVER_SUB.none}
+              </p>
+            </div>
+          )
         ) : lead ? (
           <HeaderLead slot={lead} replacesBrand>
             <h1 className={clsx(HEADER_TITLE_CLASS, 'pl-1')}>Discover</h1>
@@ -676,14 +701,15 @@ function SignatureDiscover() {
       </header>
       <div className={v3 ? 'relative min-h-[60vh] overflow-x-clip pb-6 pt-1' : 'relative -mx-3 -mt-[18px] min-h-[60vh] overflow-x-clip rounded-t-[20px] bg-[var(--sig-surface)] px-3 pb-6 pt-3.5'} data-testid="discover-sheet" data-design={v3 ? 'v3' : undefined}>
         {searching ? (
-          <SignatureSearchResults q={q} />
+          v3 ? <V8SearchResults q={q} cacheKey={`${CACHE}:signature-search:${q}`} /> : <SignatureSearchResults q={q} />
         ) : (
           <>
-            {/* The founder's Discover concept (design_v3): the interest-led page first; the tabs follow it as a quiet
-                segmented control over the browse grid (Topics and Creators show under the search as before). */}
-            {v3 && tab === 'posts' && <DiscoverBlendV3 />}
+            {/* The founder's Discover concept, in the v8 look (design_v3): the interest-led page first, then Trending
+                (Popular's first four); the tabs follow as a quiet segmented control over the browse grid. */}
+            {v3 && tab === 'posts' && <V8DiscoverBlend onOwnInterests={setOwnInterests} />}
+            {v3 && tab === 'posts' && <V8Trending />}
             {v3 && tab === 'posts' && (
-              <h2 className="sp3-section-title pb-3 pt-8" data-testid="discover-trending-title">
+              <h2 className="sp3-section-title v8d-browse-title" data-testid="discover-trending-title">
                 Browse
               </h2>
             )}
@@ -739,11 +765,21 @@ function SignatureDiscover() {
  * it has nothing to show. Discover's ranking is the server's and stays apart from Connection Points.
  */
 const FOR_YOU = 'for-you'
+/** v8 Discover's sub line: what its reads use (the member's interests when chosen, and this week's Popular). */
+export const V8_DISCOVER_SUB = {
+  yours: 'From your interests and this week’s popular posts',
+  none: 'Popular interests, creators and posts',
+} as const
 // The pill chosen last, so Back from a post or a profile returns to the same interest (this tab's session only).
 let keptPick: string | null = null
 /** For tests: forget the chosen pill. */
 export function resetDiscoverPick() {
   keptPick = null
+}
+/** The pill chosen last (v8 Discover keeps it the same way). */
+export const keptDiscoverPick = (): string | null => keptPick
+export function rememberDiscoverPick(id: string) {
+  keptPick = id
 }
 const TOPIC_POSTS_LIMIT = 30
 
@@ -783,266 +819,12 @@ export function heroLine(posts: Post[], me: string | null): string | null {
   return `${authors.size}${more} ${authors.size === 1 && !more ? 'creator' : 'creators'} to discover`
 }
 
-export function DiscoverBlendV3() {
-  const api = useAppApi()
-  const me = useMaybeMyProfile()?.profile.id ?? null
-  const { myInterests } = useUx13Discover()
-  const catalog = useCatalog(`${CACHE}:v3:catalog`)
-  const mine = useLoad(async () => (myInterests ? ((await api.ux13Topics?.myInterests()) ?? null) : null), [api, myInterests], { cacheKey: `${CACHE}:v3:mine` })
-  const creators = useLoad(() => loadCreators(api, null), [api], { cacheKey: `${CACHE}:v3:creators` })
-  const [followed, setFollowed] = useState<Record<string, boolean>>({})
-  const isFollowing = (id: string, base: boolean) => followed[id] ?? base
-  const onFollow = (id: string) => (f: boolean) => setFollowed((m) => ({ ...m, [id]: f }))
-  // What Follow on the hero changed (the pills stay as they first came, so a pill never jumps away while chosen).
-  const [saved, setSaved] = useState<MyInterests | null>(null)
-  const interests = catalog.data?.interests ?? []
-  const ready = catalog.data !== undefined || catalog.error !== null
-  const pills = ready && (mine.data !== undefined || mine.error !== null || !myInterests) ? discoverPills(interests, mine.data) : []
-  const [pick, setPick] = useState<string | null>(keptPick)
-  const chosen = pills.find((p) => p.id === pick) ?? pills[0] ?? null
-  const choose = (id: string) => {
-    keptPick = id
-    setPick(id)
-  }
-  const myNow = saved ?? (mine.data?.available ? mine.data : null)
-  const myIds = new Set((myNow?.nodes ?? []).map((n) => n.id))
-  const people = (creators.data ?? []).filter((c) => c.id !== me && !c.followedByMe)
-  const fresh = people.filter((c) => c.isNewCreator).slice(0, 3)
-  const suggestion = myNow ? (interests.find((i) => i.id !== chosen?.id && !myIds.has(i.id) && !i.topics.some((t) => myIds.has(t.id)) && i.sensitivity !== 'high') ?? null) : null
-  return (
-    <div className="flex flex-col" data-testid="discover-blend">
-      <nav aria-label="Your interests" className="-mx-3">
-        <ul className="no-scrollbar m-0 flex list-none gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none]" data-testid="discover-pills">
-          {pills.map((p) => (
-            <li key={p.id}>
-              <button type="button" className="sp3-pill" aria-pressed={chosen?.id === p.id} data-on={chosen?.id === p.id ? 'true' : undefined} onClick={() => choose(p.id)} data-testid={p.id === FOR_YOU ? 'discover-pill-for-you' : 'discover-pill'}>
-                {p.label}
-              </button>
-            </li>
-          ))}
-          {myInterests && mine.data?.available && pills.length > 0 && pills[0].id === FOR_YOU && (
-            <li>
-              <Link to="/app/interests" className="sp3-pill" data-testid="discover-pill-choose">
-                Choose your interests
-              </Link>
-            </li>
-          )}
-        </ul>
-      </nav>
-      {chosen && (
-        <InterestScope
-          key={chosen.id}
-          pill={chosen}
-          me={me}
-          people={people}
-          mine={myNow}
-          onSaved={setSaved}
-          isFollowing={isFollowing}
-          onFollow={onFollow}
-        />
-      )}
-      {suggestion && (
-        <section aria-labelledby="sp3-interest" className="pt-8" data-testid="discover-interest">
-          <h2 id="sp3-interest" className="sp3-section-title">
-            An interest you might like
-          </h2>
-          <div className="sp3-disc-suggest mt-3">
-            <Link to={interestPath(suggestion)} className="sp3-disc-suggest-name" data-testid="discover-interest-link">
-              {suggestion.label}
-            </Link>
-            {suggestion.description && <p className="m-0 text-meta leading-snug text-[var(--sp3-ink2)]">{suggestion.description}</p>}
-            <InterestButton interest={suggestion} node={suggestion.id} />
-          </div>
-        </section>
-      )}
-      {fresh.length > 0 && (
-        <section aria-labelledby="sp3-new" className="pt-8" data-testid="discover-new-creators">
-          <h2 id="sp3-new" className="sp3-section-title">
-            New creators to watch
-          </h2>
-          <ul className="sp3-disc-new m-0 mt-1 list-none p-0">
-            {fresh.map((c) => (
-              <li key={c.id}>
-                <CreatorRow person={{ ...c, followedByMe: isFollowing(c.id, c.followedByMe) }} topic={c.postingTopics[0]?.label ?? null} source="discover" onChange={onFollow(c.id)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  )
-}
-
-/** The chosen pill's hero, creators and posts (remounted per pill, so one interest's answer never shows under another). */
-function InterestScope({
-  pill,
-  me,
-  people,
-  mine,
-  onSaved,
-  isFollowing,
-  onFollow,
-}: {
-  pill: Pill
-  me: string | null
-  people: Array<DiscoverPersonCard & { isNewCreator?: boolean }>
-  mine: MyInterests | null
-  onSaved: (m: MyInterests) => void
-  isFollowing: (id: string, base: boolean) => boolean
-  onFollow: (id: string) => (f: boolean) => void
-}) {
-  const api = useAppApi()
-  const interest = pill.interest
-  const posts = useLoad(
-    async (): Promise<Post[]> => {
-      if (!interest) return (await api.discoverFeed()) ?? []
-      return (await discoverTopicPostsOf(api, { id: interest.id, label: interest.label, legacySlug: interest.legacySlug, source: 'taxonomy' })) ?? []
-    },
-    [api, interest?.id],
-    { cacheKey: `${CACHE}:v3:scope:${pill.id}` },
-  )
-  const popular = useLoad(async () => (interest ? [] : ((await api.ux13Topics?.popularPosts(null, SIGNATURE_PAGE)) ?? [])), [api, interest?.id], { cacheKey: interest ? undefined : `${CACHE}:signature:popular:all` })
-  const isBroken = useBrokenMedia()
-  const list = (posts.data ?? []).filter((p) => p.author.id !== me)
-  const hero = heroPost(list, isBroken)
-  const line = interest ? heroLine(list, me) : null
-  // Creators: for an interest, the people who posted in it (in the read's order), then listed creators who post in it;
-  // for For you, the established creators of the creators list. Never someone already followed, never the member.
-  const inInterest = (c: DiscoverPersonCard) => !!interest && c.postingTopics.some((t) => t.id === interest.id || interest.topics.some((x) => x.id === t.id) || (!!interest.legacySlug && t.legacySlug === interest.legacySlug))
-  const rail: Array<DiscoverPersonCard & { isNewCreator?: boolean }> = []
-  const seen = new Set<string>()
-  if (interest) {
-    for (const p of list) {
-      if (seen.has(p.author.id)) continue
-      seen.add(p.author.id)
-      const card = people.find((c) => c.id === p.author.id)
-      rail.push(card ?? { ...p.author, statement: null, statementSource: null, postingTopics: [], reason: 'new_to_explore', followedByMe: false, inMyClique: false } as DiscoverPersonCard)
-    }
-    for (const c of people) if (!seen.has(c.id) && inInterest(c)) (seen.add(c.id), rail.push(c))
-  } else {
-    for (const c of people) if (!c.isNewCreator) rail.push(c)
-  }
-  const tiles = rail.slice(0, 10)
-  const loaded = [...list, ...(popular.data ?? [])]
-  const grid = list.filter((p) => p.id !== hero?.id && !isBroken(p.id)).slice(0, 4)
-  const title = interest?.label ?? 'For you'
-  return (
-    <>
-      <section aria-label={title} className="pt-4" data-testid="discover-hero-section">
-        {posts.data === undefined && posts.error === null ? (
-          <div className="sp3-disc-hero" data-image="loading" aria-hidden="true" data-testid="discover-hero-loading" />
-        ) : !interest && !hero ? null : (
-          <InterestHero title={title} line={line} post={hero} to={interest ? interestPath(interest) : hero ? `/app/post/${hero.id}` : null} follow={interest && mine ? <InterestFollow interest={interest} mine={mine} onSaved={onSaved} /> : null} />
-        )}
-      </section>
-      {tiles.length > 0 && (
-        <section aria-labelledby="sp3-creators" className="pt-8" data-testid="discover-creators-rail">
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h2 id="sp3-creators" className="sp3-section-title">
-                Creators
-              </h2>
-              <p className="sp3-disc-sub" data-testid="discover-creators-sub">
-                {interest ? `Creators in ${interest.label}` : 'Creators you don’t follow yet'}
-              </p>
-            </div>
-            <Link to="/app/discover?tab=creators" replace className="sp3-see-all" aria-label="See all creators" data-testid="discover-creators-see-all">
-              See all
-            </Link>
-          </div>
-          <Scroller label={interest ? `Creators in ${interest.label}` : 'Creators to follow'}>
-            {tiles.map((c) => (
-              <CreatorTileV3 key={c.id} creator={c} loaded={loaded} broken={isBroken} following={isFollowing(c.id, c.followedByMe)} onFollow={onFollow(c.id)} />
-            ))}
-          </Scroller>
-        </section>
-      )}
-      {grid.length > 0 && (
-        <section aria-labelledby="sp3-in" className="pt-8" data-testid="discover-interest-posts">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="sp3-in" className="sp3-section-title">
-              {interest ? `Posts in ${interest.label}` : 'Posts for you'}
-            </h2>
-            {interest && (
-              <Link to={interestPath(interest)} className="sp3-see-all" aria-label={`See all posts in ${interest.label}`} data-testid="discover-posts-see-all">
-                See all
-              </Link>
-            )}
-          </div>
-          <ul className="sp3-disc-grid m-0 mt-3 list-none p-0" aria-label={interest ? `Posts in ${interest.label}` : 'Posts for you'}>
-            {grid.map((p) => (
-              <li key={p.id} className="min-w-0">
-                <MosaicTile post={p} ratio={1} linkState={LINK_STATE} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  )
-}
-
-/**
- * The hero: full width, 28px corners, the post's picture under a soft scrim, the name large in white and the line
- * beneath; without a picture that shows, a plain title card. The whole card opens the interest; Follow sits apart.
- */
-function InterestHero({ title, line, post, to, follow }: { title: string; line: string | null; post: Post | null; to: string | null; follow: ReactNode }) {
-  const body = (
-    <>
-      {post && <CoverPicture post={post} />}
-      <span className="sp3-disc-hero-text">
-        <span className="sp3-disc-hero-name" data-testid="discover-hero-name">
-          {title}
-        </span>
-        {line && (
-          <span className="sp3-disc-hero-line" data-testid="discover-hero-line">
-            {line}
-          </span>
-        )}
-      </span>
-    </>
-  )
-  return (
-    <div className="sp3-disc-hero" data-image={post ? 'post' : 'none'} data-post-id={post?.id} data-testid="discover-hero">
-      {to ? (
-        <Link to={to} state={to.startsWith('/app/post/') ? LINK_STATE : undefined} className="sp3-disc-hero-link" aria-label={line ? `${title}, ${line}` : title} data-testid="discover-hero-link">
-          {body}
-        </Link>
-      ) : (
-        <div className="sp3-disc-hero-link">{body}</div>
-      )}
-      {follow && <div className="sp3-disc-hero-follow">{follow}</div>}
-    </div>
-  )
-}
-
-/** A post's picture filling its box: the photo's feed variant or the video's poster (never the file). A failure is reported and the box asks for the next. */
-function CoverPicture({ post }: { post: Post }) {
-  return post.media?.kind === 'video' ? <CoverPoster post={post} /> : <CoverPhoto post={post} />
-}
-function CoverPhoto({ post }: { post: Post }) {
-  const { links, failed } = usePhotoLinks(post.id)
-  useEffect(() => {
-    if (links === null) markMediaBroken(post.id)
-  }, [links, post.id])
-  if (!links) return null
-  return <img src={links.feed} alt="" decoding="async" className="sp3-disc-cover" onError={() => (markMediaBroken(post.id), failed())} data-testid="discover-cover" />
-}
-function CoverPoster({ post }: { post: Post }) {
-  const links = useVideoLinks(post.id)
-  useEffect(() => {
-    if (links && !links.poster) markMediaBroken(post.id)
-  }, [links, post.id])
-  if (!links?.poster) return null
-  return <img src={links.poster} alt="" decoding="async" className="sp3-disc-cover" onError={() => markMediaBroken(post.id)} data-testid="discover-cover" />
-}
-
 /**
  * Follow on the hero: adds the interest to My Interests (app_set_my_interests, the same save as the topic page), or,
  * once followed, removes it with its topics. Only while My Interests is available; never for a sensitive interest not
  * chosen yet (that needs the consent sheet on the interest's own page).
  */
-function InterestFollow({ interest, mine, onSaved }: { interest: CatalogInterest; mine: MyInterests; onSaved: (m: MyInterests) => void }) {
+export function InterestFollow({ interest, mine, onSaved, look }: { interest: CatalogInterest; mine: MyInterests; onSaved: (m: MyInterests) => void; /** v8 (design_v3): the hero's "+ Follow X", or a card's compact Follow. */ look?: 'hero' | 'compact' }) {
   const api = useAppApi()
   const [busy, setBusy] = useState(false)
   const ids = mine.nodes.map((n) => n.id)
@@ -1063,14 +845,31 @@ function InterestFollow({ interest, mine, onSaved }: { interest: CatalogInterest
   return (
     <button
       type="button"
-      className="sp3-disc-follow"
+      className={look ? 'v8d-follow' : 'sp3-disc-follow'}
+      data-look={look ? (look === 'hero' ? 'v8-white' : 'v8-white-sm') : undefined}
       aria-pressed={following}
       disabled={busy}
       onClick={() => void toggle()}
       aria-label={following ? `Following ${interest.label}, tap to remove it from My Interests` : `Follow ${interest.label}`}
-      data-testid="discover-hero-follow"
+      data-testid={look === 'compact' ? 'discover-interest-follow' : 'discover-hero-follow'}
     >
-      {following ? 'Following' : 'Follow'}
+      {look ? (
+        following ? (
+          <>
+            <Check className="size-4" strokeWidth={2.6} aria-hidden="true" />
+            Following
+          </>
+        ) : (
+          <>
+            <Plus className="size-4" strokeWidth={2.6} aria-hidden="true" />
+            {look === 'hero' ? `Follow ${interest.label}` : 'Follow'}
+          </>
+        )
+      ) : following ? (
+        'Following'
+      ) : (
+        'Follow'
+      )}
     </button>
   )
 }
@@ -1096,43 +895,6 @@ export function creatorMosaicPosts(posts: Post[], authorId: string, broken: (pos
 export function hasPicture(p: Post): boolean {
   const m = p.media
   return m?.kind === 'photo' || (m?.kind === 'video' && !!m.poster)
-}
-
-/**
- * One creator in the rail: a large rounded tile with their best post's picture (the interest's posts first, then their
- * own posts read, app_member_posts_kind_page), else their profile picture large; their name and Follow beneath. Never an
- * empty or broken tile.
- */
-function CreatorTileV3({ creator: c, loaded, broken, following, onFollow }: { creator: DiscoverPersonCard & { isNewCreator?: boolean }; loaded: Post[]; broken: (postId: string) => boolean; following: boolean; onFollow: (f: boolean) => void }) {
-  const api = useAppApi()
-  const own = useLoad(async () => (await api.memberPostsOfKind?.(c.id, 'originals')) ?? [], [api, c.id], { cacheKey: `${CACHE}:v3:creator-posts:${c.id}` })
-  const best = creatorMosaicPosts([...loaded, ...(own.data ?? [])], c.id, broken)[0] ?? null
-  const to = profilePath(c)
-  const picture = best ? (
-    <span className="sp3-disc-creator-pic" data-testid="discover-creator-picture" data-post-id={best.id}>
-      <CoverPicture post={best} />
-    </span>
-  ) : (
-    <span className="sp3-disc-creator-pic" data-portrait="" data-testid="discover-creator-portrait">
-      <MemberAvatar member={c} size={96} />
-    </span>
-  )
-  return (
-    <div className="sp3-disc-creator snap-start" data-testid="discover-creator" data-layout={best ? 'picture' : 'portrait'}>
-      {to ? (
-        <Link to={to} className="sp3-disc-creator-link" aria-label={`Open ${c.displayName}`} data-testid="discover-creator-link">
-          {picture}
-          <span className="sp3-disc-creator-name">{c.displayName}</span>
-        </Link>
-      ) : (
-        <div className="sp3-disc-creator-link">
-          {picture}
-          <span className="sp3-disc-creator-name">{c.displayName}</span>
-        </div>
-      )}
-      <FollowButton person={{ ...c, followedByMe: following }} source="discover" onChange={onFollow} compact />
-    </div>
-  )
 }
 
 /** Posts, Topics, Creators: a real tab list (the arrow keys, Home and End move between them), an underline on the chosen one. */
@@ -1552,8 +1314,11 @@ export function DiscoverSearchPage() {
     }, 300)
     return () => clearTimeout(t)
   }, [query, urlQuery, params, setParams])
-  const results = useLoad(async () => (q.length >= 2 ? ((await api.ux13Topics?.searchAll(q)) ?? null) : null), [api, q], {
-    cacheKey: useListCacheKey(q.length >= 2 ? `${CACHE}:search:${q}` : null),
+  // v8 (design_v3): V8SearchResults reads the search itself (with the same cache key), so this one doesn't.
+  const v3 = useDesignV3On()
+  const listKey = useListCacheKey(q.length >= 2 ? `${CACHE}:search:${q}` : null)
+  const results = useLoad(async () => (q.length >= 2 && !v3 ? ((await api.ux13Topics?.searchAll(q)) ?? null) : null), [api, q, v3], {
+    cacheKey: v3 ? undefined : listKey,
   })
   const data = results.data
   const creators: SearchCreator[] | null = data?.creators ?? null
@@ -1563,7 +1328,45 @@ export function DiscoverSearchPage() {
   const none = !!data && data.creators.length === 0 && data.topics.length === 0 && data.posts.length === 0
   const suggestions = (catalog.data?.interests ?? []).slice(0, 5).map((i) => i.label)
   const v2 = useSignatureOn()
-  useKeptGridScroll(`search:${q}`, v2 && results.data !== undefined)
+  useKeptGridScroll(`search:${q}`, v2 && !v3 && results.data !== undefined)
+  if (v3)
+    return (
+      <section aria-label="Search" className="flex flex-col" data-testid="discover-search" data-v8-push="" data-v8="search-page">
+        <div className="v8d-search-bar">
+          <BackButton parent="/app/discover" className="v8d-back" />
+          <h1 className="v8d-search-title">Search</h1>
+          <span className="w-11" aria-hidden="true" />
+        </div>
+        <div className="v8d-field">
+          <label htmlFor={inputId} className="sr-only">
+            Search Splitpost
+          </label>
+          <Search className="v8d-field-icon" strokeWidth={2} aria-hidden="true" />
+          <input id={inputId} type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Interests, creators, posts" autoComplete="off" enterKeyHint="search" className="v8d-field-input" />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="v8d-field-clear">
+              <X className="size-5" strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {q.length < 2 ? (
+          suggestions.length > 0 && (
+            <div className="flex flex-col">
+              <h2 className="v8d-lhead">Try</h2>
+              <div className="v8d-tags">
+                {suggestions.map((label) => (
+                  <button key={label} type="button" onClick={() => setQuery(label)} className="v8d-tag">
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        ) : (
+          <V8SearchResults q={q} cacheKey={`${CACHE}:search:${q}`} />
+        )}
+      </section>
+    )
   return (
     <section aria-label="Search" className="flex flex-col" data-testid="discover-search">
       <PageBar parent="/app/discover">
@@ -1677,6 +1480,7 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
   // Opened from a post's tag (PostTags passes this in the history state): a tag tap, recorded by the server (AC-10-2).
   const via = (useLocation().state as { via?: unknown } | null)?.via === 'tag' ? 'tag' : 'topic'
   const { myInterests } = useUx13Discover()
+  const v3 = useDesignV3On()
   const topic = topicId ? interest.topics.find((t) => t.id === topicId) ?? null : null
   const node = topic?.id ?? interest.id
   const title = topic?.label ?? interest.label
@@ -1707,6 +1511,23 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
     }
   }
   const blurb = topic ? `Posts tagged ${topic.label}. They also appear under ${interest.label}.` : interest.description || `Everything people are sharing about ${interest.label}.`
+  // v8 (design_v3): the interest page (the same reads, Show more and empty state, in the v8 look).
+  if (v3)
+    return (
+      <V8TopicView
+        interest={interest}
+        topic={topic}
+        title={title}
+        blurb={blurb}
+        posts={posts}
+        error={error}
+        more={more}
+        busy={busy}
+        onMore={() => void loadMore()}
+        myInterests={myInterests}
+        node={node}
+      />
+    )
   return (
     <section aria-label={title} className="flex flex-col" data-testid="topic-page">
       <PageBar title={title} parent={topic ? interestPath(interest) : '/app/discover'} />
@@ -1756,7 +1577,7 @@ function TopicView({ interest, topicId }: { interest: CatalogInterest; topicId: 
 }
 
 /** "Add to My Interests" / "✓ In My Interests" on a topic page (ux13_my_interests). */
-function InterestButton({ interest, node }: { interest: CatalogInterest; node: string }) {
+export function InterestButton({ interest, node, look }: { interest: CatalogInterest; node: string; /** v8 (design_v3): the interest page's white "+ Follow" / "Following". */ look?: 'v8' }) {
   const api = useAppApi()
   const [mine, setMine] = useState<MyInterests | null>(null)
   const [asking, setAsking] = useState(false)
@@ -1799,10 +1620,28 @@ function InterestButton({ interest, node }: { interest: CatalogInterest; node: s
         type="button"
         aria-pressed={inInterests}
         onClick={toggle}
-        className={clsx('min-h-10 self-start rounded-full border px-4 text-sm font-semibold', inInterests ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-brand-600 bg-brand-600 text-paper')}
+        className={look ? 'v8d-follow' : clsx('min-h-10 self-start rounded-full border px-4 text-sm font-semibold', inInterests ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-brand-600 bg-brand-600 text-paper')}
+        data-look={look ? 'v8-white' : undefined}
+        aria-label={look ? (inInterests ? `Following ${topic?.label ?? interest.label}, in My Interests` : `Follow ${topic?.label ?? interest.label}, add it to My Interests`) : undefined}
         data-testid="topic-interest"
       >
-        {inInterests ? '✓ In My Interests' : 'Add to My Interests'}
+        {look ? (
+          inInterests ? (
+            <>
+              <Check className="size-4" strokeWidth={2.6} aria-hidden="true" />
+              Following
+            </>
+          ) : (
+            <>
+              <Plus className="size-4" strokeWidth={2.6} aria-hidden="true" />
+              Follow
+            </>
+          )
+        ) : inInterests ? (
+          '✓ In My Interests'
+        ) : (
+          'Add to My Interests'
+        )}
       </button>
       {error !== null && <ErrorNote error={error} />}
       <InterestConsentSheet
