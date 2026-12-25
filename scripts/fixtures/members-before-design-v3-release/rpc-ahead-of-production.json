@@ -1,0 +1,121 @@
+{
+  "_comment": "Database functions the member app calls that member Production (config/member-production-schema.json) does not have yet. Merging to main deploys the app there, so each call must degrade on PostgreSQL's 'function not found' answer (PGRST202, isMissingFunction in src/app/api.ts). Keyed by the function name (absent on member Production) or by name(arguments) (it exists, but no version takes those argument names). Each entry names the migration that adds it and a note with the fallback and the test that covers its absence. scripts/check-rpc-compat.mjs (CI App job) fails on a call that is missing here, and on an entry that is stale: member Production now has it, the app no longer calls it, or its migration is wrong. Remove entries in the same PR that records the member Production apply. Rules: docs/RELEASE-GOVERNANCE.md.",
+  "rpcs": {
+    "app_champions": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off). champions returns null when missing (or not_available), so My Split shows no Champions entry and /app/split/champions is not found. Tests: src/app/champions.test.tsx."
+    },
+    "app_champions_set_show": {
+      "migration": "20270126500000_ux13_champions.sql",
+      "note": "SP-UX-002 v1.3 S7, behind community_champions (off); only called from the Champions page, which needs app_champions. setShowInChampions throws not_available when missing. Tests: src/app/champions.test.tsx."
+    },
+    "app_founder_waitlist_overview": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. founderWaitlist returns null and the Control Center waitlist panel renders nothing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_decide": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing (founderWaitlist null). Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_waitlist_forget": {
+      "migration": "20261224000000_waitlist_invitations.sql",
+      "note": "Held migration. Called only from the waitlist panel, which renders nothing while app_founder_waitlist_overview is missing. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing'; e2e/production-schema-compat.e2e.cjs founder Control Center."
+    },
+    "app_founder_feedback_recognise": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderRecogniseFeedback throws not_available when missing; the founder's recognition form renders only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_founder_feedback_recognition_reverse": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). founderReverseFeedbackRecognition throws not_available when missing; shown only while feedback_recognition is on. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_my_feedback_recognition": {
+      "migration": "20270126400000_ux13_feedback_recognition.sql",
+      "note": "Held migration (economic, feedback_recognition off). myFeedbackRecognition returns null when missing or switched off, so My Split shows no recognition note. Tests: src/app/api.test.ts 'Quick Feedback and recognition'; src/app/quickFeedback.test.tsx."
+    },
+    "app_champions_period": {
+      "migration": "20270129400000_sp005_split_journey.sql",
+      "note": "SP-PRODUCT-005 005D, behind champions_periods (off) and community_champions. championsPeriod returns null when missing (or not_available); the Champions board then falls back to app_champions for Weekly, Monthly and All-time and offers no My Clique view. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx (Champions periods)."
+    },
+    "app_champions_category": {
+      "migration": "20270130100000_sp005_leaderboard_categories.sql",
+      "note": "SP-PRODUCT-005D leaderboard categories, behind champions_periods (off) and community_champions. Called only from the Champions period board (champions_periods on) for Top Creators and Top Supporters; Overall still reads app_champions_period. championsCategory returns null when missing (or not_available); the board then offers Overall only (no category control). Tests: src/app/api.sp005leaderboardCategories.test.ts; src/app/championsCategories.test.tsx."
+    },
+    "app_my_points_by_source": {
+      "migration": "20270129400000_sp005_split_journey.sql",
+      "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myPointsBySource returns null when missing (or not_available) and the journey shows no source breakdown. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
+    },
+    "app_my_achievements": {
+      "migration": "20270129400000_sp005_split_journey.sql",
+      "note": "SP-PRODUCT-005 005D, read only on the My Split journey (split_journey off). myAchievements returns null when missing (or not_available) and the journey shows no achievements. Tests: src/app/api.sp005splitJourney.test.ts; src/app/splitJourney.test.tsx."
+    },
+    "app_reaction_persistence": {
+      "migration": "20270129580000_sp005_reaction_permanence.sql",
+      "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). reactionPersistence returns null when missing, so no Keep reactions setting is shown (no screen calls it yet; copy pending founder approval). Tests: src/app/api.sp005permanence.test.ts."
+    },
+    "app_set_reaction_persistence": {
+      "migration": "20270129580000_sp005_reaction_permanence.sql",
+      "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). setReactionPersistence throws not_available when missing; it is offered only where reactionPersistence answered (no screen calls it yet). Tests: src/app/api.sp005permanence.test.ts."
+    },
+    "app_accept_reaction_permanence": {
+      "migration": "20270129580000_sp005_reaction_permanence.sql",
+      "note": "SP-PRODUCT-005 005C, behind reaction_permanence (off). acceptReactionPermanence throws not_available when missing; it is called only when app_post_reactions sends permanence_offered true, which member Production never does (no screen calls it yet). Tests: src/app/api.sp005permanence.test.ts."
+    },
+    "app_founder_intelligence": {
+      "migration": "20270129600000_sp005_founder_intelligence.sql",
+      "note": "SP-PRODUCT-005H, founder only, behind founder_intelligence (off). Read only by the founder dashboard in Control Center. founderIntelligence returns null when missing and the panel renders nothing (member Production); 'off' on not_available, and the panel then says how to turn it on. Tests: src/app/api.sp005founderIntelligence.test.ts; src/app/founderIntelligence.test.tsx."
+    },
+    "app_my_videos_without_poster": {
+      "migration": "20270130600000_sp007_video_poster_backfill.sql",
+      "note": "SP-PRODUCT-007 Porcelain video thumbnails, poster backfill, held migration. Read only on the owner's own profile, at most three per visit. myVideosWithoutPoster returns [] when missing, so the profile adds no posters and nothing else changes (member Production). Tests: src/app/api.posterBackfill.test.ts; src/app/posterBackfill.test.tsx."
+    },
+    "app_founder_glance": {
+      "migration": "20270130300000_sp005_dashboard_glance.sql",
+      "note": "SP-PRODUCT-005H dashboard glance, founder only, behind founder_intelligence (off), held migration. Read only by the founder dashboard in Control Center, above the founder intelligence report. founderGlance returns null when missing and the glance and overview sections render nothing (member Production), the rest of the dashboard unchanged; 'off' on not_available. Tests: src/app/api.sp005founderGlance.test.ts; src/app/founderGlance.test.tsx."
+    },
+    "app_founder_waitlist_waves": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Read only by the Control Center waitlist panel, which member Production does not show at all while app_founder_waitlist_overview is missing; founderWaitlistWaves returns null when missing, and the panel then keeps its single send with no shortlist or wave tabs. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
+    },
+    "app_founder_waitlist_wave": {
+      "migration": "20270129700000_sp005_waitlist_waves.sql",
+      "note": "SP-PRODUCT-005A invitation waves, founder only, held migration. Called only from the shortlist and wave views, which appear only while app_founder_waitlist_waves answers; founderWaitlistWave throws not_available when missing. Tests: src/app/waitlistWaves.test.tsx ('reads as absent before 20270129700000')."
+    },
+    "app_my_connections": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myConnections returns null when missing (or not_available) and My Split shows no relationships or multipliers. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_my_qualification": {
+      "migration": "20270130000000_sp005_revised_engine.sql",
+      "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_reactions_feed": {
+      "migration": "20270131200000_v8_reactions_data.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). reactionsFeed returns null when missing (PGRST202), so Home shows no Reactions rail; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
+    },
+    "app_top_reactions": {
+      "migration": "20270131200000_v8_reactions_data.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and reactions). topReactions returns null when missing (PGRST202), so Home shows no Top reactions rail and the page has nothing to open; [] means nothing qualifies. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 reactions)."
+    },
+    "app_member_since": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3). memberSince returns null when missing (PGRST202), so the profile shows no Member since line. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_insights_totals": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3). insightsTotals returns null when missing (PGRST202), so Insights keeps today's Overview without the v8 tiles and chart. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_activity_new_posts": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3 and the Activity switches). activityNewPosts returns null when missing (PGRST202), so Activity shows no New posts filter. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_posts_takes": {
+      "migration": "20270131300000_v8_small_reads.sql",
+      "note": "Held migration (premium redesign v8, behind design_v3). postsTakes returns null when missing (PGRST202), so cards fall back to postTakes per post. Tests: src/app/api.test.ts 'functions ahead of member Production degrade when missing' (v8 small reads)."
+    },
+    "app_champions_opt_in": {
+      "migration": "20270131400000_v8_champions_avatars.sql",
+      "note": "Held migration (premium redesign v8, behind community_champions). championsOptIn returns null when missing (PGRST202) or not_available, so Champions keeps today's opt-in text, records no wording and offers no re-opt-in prompt. Tests: src/app/championsWording.test.tsx."
+    }
+  }
+}

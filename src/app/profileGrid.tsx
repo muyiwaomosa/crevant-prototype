@@ -10,7 +10,8 @@ import { VideoThumb } from './video'
 import { formatDuration } from './videoPrep'
 import { usePostReaction } from './reactions'
 import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { V8ProfileGridBody } from './v8/profileV8'
 import './profileSignature.css'
 
 /**
@@ -76,18 +77,22 @@ export function ProfileGrid({
 
   // SP-PRODUCT-006A (Signature, with design_v2): the mosaic. Large text keeps two plain columns.
   const mosaic = useDesignV2On() && !large
+  const v8 = useDesignV3On()
   // The mosaic loads the next page by itself as its end comes near; the button stays for keyboards and as a fallback.
   const end = useRef<HTMLDivElement>(null)
   const moreRef = useRef(more)
   moreRef.current = more
   useEffect(() => {
-    if (!mosaic || done || error !== null || !end.current || typeof IntersectionObserver === 'undefined') return
+    if (!mosaic || v8 || done || error !== null || !end.current || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver((es) => {
       if (es.some((e) => e.isIntersecting)) void moreRef.current()
     }, { rootMargin: '400px' })
     io.observe(end.current)
     return () => io.disconnect()
-  }, [mosaic, done, error, all.length])
+  }, [mosaic, v8, done, error, all.length])
+
+  // v8 redesign (design_v3): two columns of tiles with colour footers (v8/profileV8.tsx), the same list and paging.
+  if (v8) return <V8ProfileGridBody all={all} reposts={reposts} sharer={sharer} done={done} busy={busy} error={error} more={() => void more()} />
 
   if (mosaic) {
     const spans = mosaicLayout(all.length)

@@ -128,6 +128,7 @@ export const REVIEWED_VALUE_USES = [
   ['feedback_recognition', '20270129200000', '20270126400000', 'in 20270129200000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270129200000 never reads or writes'],
   ['feedback_recognition', '20270129800000', '20270126400000', 'in 20270129800000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270129800000 never reads or writes'],
   ['feedback_recognition', '20270130500000', '20270126400000', 'in 20270130500000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270130500000 never reads or writes'],
+  ['feedback_recognition', '20270131100000', '20270126400000', 'in 20270131100000 the word only names the feature switch added by the released 20270126000000, read as ops.feature_on of that name in app_features; 20270126400000 adds the same word as a point action to sim.point_rules, which 20270131100000 never reads or writes'],
 ]
 
 // Uses of an object only a held migration creates (R2) inside one function's body that a later released migration

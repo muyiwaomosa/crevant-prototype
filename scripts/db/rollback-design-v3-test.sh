@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Tests the staging rollback of 20270131100000 (the premium redesign, PR A: the design_v3 switch),
+# scripts/db/staging-rollback-design-v3.sql, against a LOCAL Supabase database. Called by
+# scripts/db/rollback-test.sh, newest first.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+NAME='design_v3 switch'
+SQL=scripts/db/staging-rollback-design-v3.sql
+PHRASE='REMOVE STAGING DESIGN V3'
+V=20270131100000
+PRESENT="exists (select 1 from ops.feature_switches where feature = 'design_v3')"
+NEXT_SQL=scripts/db/staging-rollback-ux13-first-run-interests.sql
+NEXT_LABEL='SP-UX-002 v1.3 first-run interests'
+. scripts/db/rollback-ext-lib.sh
+common_refusals
+refuses_with "another function using the switch" "create function public.zz_uses_design_v3() returns boolean language sql as \$f\$ select ops.feature_on('design_v3') \$f\$;" "another function uses an object of 20270131100000"
+refuses_with "the switch turned on" "update ops.feature_switches set enabled = true where feature = 'design_v3';" "the design_v3 switch was changed"
+refuses_with "the switch changed and back" "insert into ops.feature_switch_events (feature, enabled, reason, changed_by) values ('design_v3', true, 'test', 'test');" "the design_v3 switch was changed"
+others() { q "select concat_ws('|', (select count(*) from public.profiles), (select count(*) from social.posts), (select count(*) from social.comments),
+                                  (select count(*) from sim.points_ledger), (select count(*) from sim.loyalty_ledger),
+                                  (select string_agg(feature || '=' || enabled, ',' order by feature) from ops.feature_switches where feature <> 'design_v3'))"; }
+OTHERS_BEFORE=$(others)
+check_then_apply "select not exists (select 1 from ops.feature_switches where feature = 'design_v3')
+                    and pg_get_constraintdef((select oid from pg_constraint where conrelid = 'ops.feature_switches'::regclass and conname = 'feature_switches_feature_check')) !~ '''design_v3'''
+                    and pg_get_constraintdef((select oid from pg_constraint where conrelid = 'ops.feature_switches'::regclass and conname = 'feature_switches_feature_check')) ~ '''visual_first'''
+                    and pg_get_functiondef('public.app_features()'::regprocedure) !~ '''design_v3'''
+                    and pg_get_functiondef('public.app_features()'::regprocedure) ~ '''visual_first'''
+                    and has_function_privilege('authenticated', 'public.app_features()', 'execute')"
+same() { # restored function source = the migration that last wrote it
+  local got want
+  got=$(q "select prosrc from pg_proc where oid = '$1'::regprocedure")
+  want=$(sed -n "/^create\( or replace\)\? function $2/,/^\\\$\\\$;/p" "$3" | sed '1,/^as \$\$$/d;$d')
+  if [ "$(printf '%s' "$got" | sed '/^$/d')" = "$(printf '%s' "$want" | sed '/^$/d')" ]; then ok "$4 is exactly as $(basename "$3" | cut -d_ -f1) wrote it"; else bad "$4 differs from $(basename "$3")"; fi
+}
+same 'public.app_features()' 'public.app_features()' supabase/migrations/20270130500000_sp007_visual_first.sql app_features
+if [ "$(others)" = "$OTHERS_BEFORE" ]; then
+  ok "every member, post, comment, ledger and other switch is kept"
+else
+  bad "rows changed: $OTHERS_BEFORE then $(others)"
+fi
+finish

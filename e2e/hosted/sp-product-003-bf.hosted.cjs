@@ -55,6 +55,7 @@ const CHECKS = {
   E1: 'The bell (Package E): a count on the bell for Grace\'s new comment; Notifications lists it, with who and what; opening Notifications clears the count',
   D1: 'Threaded replies (Package D): from the notification to the conversation, which says what is new; Reply under Grace\'s comment answers her in the thread and names her',
   E2: 'Activity history (Package E): Conversations lists the member\'s conversation; My Activity lists the member\'s own take and reply',
+  TC1: 'Top comments (founder request, Dec 24): under a post with comments in a feed (Home, or the member\'s own profile), up to two of its comments with their authors and "View all N comments", which opens the comments view; a skip while design_v3 is off (no top comments then)',
   F1: 'The pilot view (Package F): My Split links to it; points, progress to 2,500, the checklist and milestones; says it is a simulation; milestones are not worth points; no money value',
 }
 // Screenshots, by check, in steps/ as <viewport>-<name>.png.
@@ -63,6 +64,7 @@ const STEPS = {
   E1: ['bell-count', 'notifications', 'bell-cleared'],
   D1: ['conversation-open', 'reply-threaded'],
   E2: ['activity-conversations', 'my-activity'],
+  TC1: ['top-comments'],
   F1: ['split-pilot-entry', 'pilot-top', 'pilot-milestones'],
 }
 const BF_SWITCHES = ['reactions', 'conversations', 'activity_centre', 'pilot_split']
@@ -123,7 +125,8 @@ async function check(n, vp, page, fn) {
   const notes = []
   try {
     const ok = await fn(notes)
-    record(n, vp, ok ? 'pass' : 'fail', notes.join('; '))
+    if (Array.isArray(ok) && ok[0] === 'skip') record(n, vp, 'skip', ok[1])
+    else record(n, vp, ok ? 'pass' : 'fail', notes.join('; '))
   } catch (e) {
     if (page) await page.screenshot({ path: path.join(STEP_DIR, `${vp}-${n.toLowerCase()}-error.png`), fullPage: false }).catch(() => {})
     record(n, vp, 'fail', [...notes, String(e && e.message ? e.message : e).split('\n')[0]].join('; '))
@@ -216,6 +219,8 @@ async function openHome(page) {
 // counts unread conversations, which reading them clears; opening Activity clears only the notifications. Read from the
 // app's own switches in ready().
 let mergedBell = false
+// Top comments are part of the premium redesign (design_v3): with it off the feed has none (TC1 is a skip).
+let designV3 = false
 // Ready: what the app itself reads, once signed in. The four member switches of Packages C to F on.
 async function ready(page) {
   await page.goto('about:blank')
@@ -226,6 +231,7 @@ async function ready(page) {
   const f = await features
   const off = f ? BF_SWITCHES.filter((k) => f[k] !== true) : BF_SWITCHES
   mergedBell = !!f && f.design_v2 === true
+  designV3 = !!f && f.design_v3 === true
   const problems = []
   if (!f) problems.push('the app did not read its switches (app_features)')
   else if (off.length) problems.push(`switches off: ${off.join(', ')}`)
@@ -348,6 +354,41 @@ async function member(browser, vp) {
       await step(page, vp, 'my-activity')
       notes.push(`a conversation listed ${listed}; My Activity kinds: ${[...new Set(kinds)].join(', ') || 'none'}`)
       return listed && kinds.includes('take') && kinds.includes('comment')
+    })
+
+    // TC1: top comments under a post with comments (the member's own post has Grace's comment and the reply above).
+    // Looked for on Home first, then on the member's own profile; nothing is written.
+    await check('TC1', vp, page, async (notes) => {
+      if (!designV3) return ['skip', 'design_v3 is off on Staging: no top comments under feed cards (the app as before)']
+      const withComments = 'article[data-testid="post"]:has([data-testid="top-comments"])'
+      await openHome(page)
+      let where = 'Home'
+      let card = page.locator(`[data-testid="home-feed"] ${withComments}`).first()
+      if (!(await visible(card, TIMEOUT / 2))) {
+        where = 'the member\'s profile'
+        await page.goto(appUrl('/app/profile'))
+        card = page.locator(`[data-testid="profile-posts"] ${withComments}`).first()
+        if (!(await visible(card))) {
+          notes.push('no post with comments showed top comments on Home or on the member\'s profile (the member\'s own post has Grace\'s comment)')
+          return false
+        }
+      }
+      await card.scrollIntoViewIfNeeded()
+      const box = card.getByTestId('top-comments')
+      await visible(box.getByTestId('top-comment'))
+      const items = (await box.getByTestId('top-comment').allInnerTexts()).map(flat)
+      const all = box.getByTestId('top-comments-view-all')
+      const label = flat(await all.innerText())
+      const ab = await all.boundingBox()
+      const count = flat(await card.getByTestId('comment-toggle').innerText().catch(() => ''))
+      await step(page, vp, 'top-comments')
+      await all.click()
+      const opened = await visible(card.getByTestId('inline-comments').or(page.getByRole('dialog').getByTestId('conversation')))
+      const hidden = (await box.count()) === 0
+      notes.push(`on ${where}: ${items.length} top comment(s) ${JSON.stringify(items.map((t) => t.slice(0, 60)))}; link "${label}" (${ab ? `${Math.round(ab.height)}px high` : 'no box'}), the post's count "${count}"; View all opens the comments view ${opened}, the preview gives way ${hidden}`)
+      const n = Number((count.match(/\d[\d,]*/) || ['0'])[0].replace(/,/g, ''))
+      const wantLabel = n === 1 ? 'View 1 comment' : `View all ${n} comments`
+      return items.length >= 1 && items.length <= 2 && label === wantLabel && !!ab && ab.height >= 43.5 && opened && hidden
     })
 
     // F1: the pilot view.

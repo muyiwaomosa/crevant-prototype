@@ -145,3 +145,8 @@
 140_sp007_video_poster_backfill.sql 20270130600000
 141_sp007_video_poster_runner.sql 20270130700000
 142_sp007_clique_fast.sql 20270130900000
+143_ux13_first_run_interests.sql 20270131000000
+144_design_v3.sql 20270131100000
+145_v8_reactions_data.sql 20270131200000
+146_v8_small_reads.sql 20270131300000
+147_v8_champions_avatars.sql 20270131400000

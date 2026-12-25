@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { CalendarHeart, Gift, Info, MessageCircleHeart, Share2 } from 'lucide-react'
+import { CalendarHeart, Eye, Gift, Info, MessageCircleHeart, Share2 } from 'lucide-react'
 import { Sheet } from '../components/ui'
 import { STAGING_SUPABASE_URL } from '../auth/config'
 import { STAGING_PREVIEW_BUILD } from '../build-flags'
 import { useIsOfficial } from './officialContext'
+import { useDesignV3On } from './designV2'
 import './profileSignature.css'
 
 /**
@@ -91,6 +92,41 @@ export function SupportPrototypeEntry({ creator, onShare, onEngage }: SupportPro
         }
       />
     </>
+  )
+}
+
+/**
+ * Premium redesign (design_v3, founder, Dec 24: "an option to support the creator financially"): on a Staging build
+ * the Support sheet leads with the prototype's financial ideas, one-time support and monthly membership, both "Coming
+ * later", before the free ways to support. Loaded on demand from this module's own chunk, exactly as the entry is, and
+ * behind the same gate; words only (no prices, payment fields, dates or buttons) and nothing reaches the server.
+ */
+export function SupportPrototypeLead({ creator }: Pick<SupportPrototypeEntryProps, 'creator'>) {
+  const official = useIsOfficial(creator.id)
+  // v8 (design_v3 is on wherever this lead shows): the saffron Preview tag over the ideas, so they read as a preview.
+  const v8 = useDesignV3On()
+  if (official || !isSupportPrototypeEnabled()) return null
+  const first = creator.displayName.split(/\s+/)[0] || creator.displayName
+  return (
+    <section className="grid gap-2" aria-labelledby="support-prototype-lead-title" data-testid="support-prototype-lead" data-preview={SUPPORT_PROTOTYPE_MARKER}>
+      {v8 && (
+        <span className="v8s-prevtag" data-testid="support-preview-tag">
+          <Eye aria-hidden="true" strokeWidth={2.4} />
+          Preview
+        </span>
+      )}
+      <h3 id="support-prototype-lead-title" className="text-body font-bold sig-ink">
+        Support {first} directly
+      </h3>
+      <ul className="grid gap-2" aria-label={`Ways to support ${first} directly`}>
+        <Option icon={<Gift />} title="One-time support" body={`Send ${first} a one-off thank you.`} tag="Coming later" testId="support-option-one-time" />
+        <Option icon={<CalendarHeart />} title="Monthly membership" body={`Support ${first} every month.`} tag="Coming later" testId="support-option-membership" />
+      </ul>
+      <p className="flex items-start gap-2 rounded-2xl px-4 py-3 text-meta leading-snug sig-soft sig-ink" data-testid="support-prototype-note">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>{SUPPORT_PREVIEW_NOTE}</span>
+      </p>
+    </section>
   )
 }
 

@@ -17,8 +17,9 @@ import { splitExample, type SplitExampleKey } from './splitJourneyFixtures'
 import { fmtMultiplier, fmtPoints, useRevisedEngine } from './revisedEngine'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { ActivityHistory, HeroSkeleton, LoyaltyActivity, type PointsHistory } from './splitNarrative'
-import { SplitSnapshot } from './splitSnapshot'
-import { useDesignV2On } from './designV2'
+import { SplitSnapshot, dayEntryFromActivity, dayEntryFromHistory } from './splitSnapshot'
+import { HowYouEarnV3, MoreGroupV3, SplitRingV3, SplitTitleV3, SplitWeekV3, weekSummary, type MoreItem } from './designV3Split'
+import { useDesignV2On, useDesignV3On } from './designV2'
 import {
   LIVE_PROGRESSION,
   LIVE_REFERRAL_POINTS,
@@ -137,22 +138,171 @@ export function SplitJourneyPage({
   // SP-PRODUCT-007G (Porcelain): with design_v2 the snapshot leads the page in place of the ring hero. The header shows
   // the balance there, so the snapshot does not repeat it.
   const porcelain = useDesignV2On()
+  // Premium redesign, PR B (design_v3): the ring and this week lead, over the same snapshot.
+  const v3 = useDesignV3On()
+  const v3Entries = loyalty?.activity ? loyalty.activity.map(dayEntryFromActivity) : history.rows?.map(dayEntryFromHistory)
   const target = hash.replace('#', '')
+  // My Split restructure (design_v3): the one row of More that is open (its section shows in place).
+  const [moreOpen, setMoreOpen] = useState<string | null>(null)
   useEffect(() => {
     if (!ready || !target) return
     const el = document.getElementById(target)
     const fold = el?.closest('details')
     if (fold && !fold.open) fold.open = true
+    // design_v3: a link to a section inside More opens its row first, then lands on it.
+    const item = el?.closest<HTMLElement>('[data-testid="v3-split-more-item"]')
+    if (item?.dataset.key) {
+      setMoreOpen(item.dataset.key)
+      const t = window.setTimeout(() => el?.scrollIntoView?.({ block: 'start' }), 0)
+      return () => window.clearTimeout(t)
+    }
     el?.scrollIntoView?.({ block: 'start' })
   }, [ready, target])
+  const openMore = (key: string) => {
+    setMoreOpen(key)
+    window.setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-testid="v3-split-more-row"][data-key="${key}"]`)
+      row?.scrollIntoView?.({ block: 'start' })
+      row?.focus({ preventScroll: true })
+    }, 0)
+  }
 
   if (STAGING_PREVIEW_BUILD && previewKey) return <SplitSamplePreview example={previewKey} footer={footer} />
 
   return (
     <>
-      <SplitHeader />
+      {v3 ? <SplitTitleV3 /> : <SplitHeader />}
       {!ready ? (
         <HeroSkeleton />
+      ) : v3 ? (
+        <div className="grid gap-3" data-testid="split-journey" data-live-points={livePoints ? 'on' : 'off'} data-revised={inForce ? 'in-force' : 'off'} data-design="v3">
+          <SplitRingV3
+            balance={balance}
+            goal={goal}
+            entries={v3Entries}
+            paused={paused}
+            status={milestoneStatus(goal)}
+          />
+          <HowYouEarnV3
+            cards={cards}
+            paused={paused}
+            onRules={() => openMore('how-points-work')}
+            disclaimer={
+              <p className="sp3-split-disclaimer" data-testid="v3-split-disclaimer">
+                {livePoints && !paused && cards.length > 0 && (
+                  <span data-testid="split-next-zero">
+                    {inForce
+                      ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
+                      : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.'}
+                  </span>
+                )}{' '}
+                <span data-testid="v3-split-disclaimer-simulated">{SPLIT_SIMULATED_LINE}</span>
+              </p>
+            }
+          />
+          {(() => {
+            const items = (milestone: ReactNode, today: ReactNode | null): MoreItem[] => {
+              const week = weekSummary(v3Entries)
+              const list: Array<MoreItem | false | null> = [
+                {
+                  key: 'connection',
+                  title: milestoneTitle(goal),
+                  status: paused ? null : milestoneStatus(goal),
+                  content: porcelain ? (
+                    milestone
+                  ) : goal && balance !== null ? (
+                    <JourneyHero
+                      goal={goal}
+                      balance={balance}
+                      levels={levels}
+                      today={loyalty ? loyalty.today : (p?.today ?? null)}
+                      pending={loyalty?.pending ?? p?.onHold ?? 0}
+                      paused={paused}
+                      activeDays={livePoints ? (qualification?.activeDays ?? null) : null}
+                    />
+                  ) : (
+                    <p className="rounded-[18px] border border-hairline bg-card p-3.5 text-sm text-ink-700" data-testid="split-journey-empty">
+                      Your Connection Points will show here.
+                    </p>
+                  ),
+                },
+                today !== null && { key: 'today', title: 'Today’s breakdown', content: today },
+                week !== null && { key: 'week', title: 'This week', status: `${fmt(week.days)} active ${week.days === 1 ? 'day' : 'days'} · ${fmt(week.creators)} ${week.creators === 1 ? 'creator' : 'creators'}`, content: <SplitWeekV3 entries={v3Entries} /> },
+                connections && {
+                  key: 'connections',
+                  title: 'Your Clique',
+                  status: `${fmt(connections.relationships.length)} ${connections.relationships.length === 1 ? 'connection' : 'connections'}`,
+                  content: <ConnectionsSection data={connections} inForce={inForce} />,
+                },
+                levels && { key: 'levels', title: 'Your journey', status: levels.next ? `${levels.current.name}, next ${levels.next.name}` : levels.current.name, content: <LevelJourney levels={levels} /> },
+                { key: 'alongside', title: 'Progressing alongside you', content: <ChampionsAlongside /> },
+                { key: 'sources', title: 'Where your points came from', content: <SourcesSection livePoints={livePoints} inForce={inForce} /> },
+                {
+                  key: 'creators',
+                  title: 'Points by creator',
+                  content: (
+                    <div data-testid="split-journey-creators">
+                      <CreatorBreakdownPanel rows={history.rows} />
+                    </div>
+                  ),
+                },
+                { key: 'achievements', title: 'Achievements', content: <AchievementsSection /> },
+                {
+                  key: 'activity',
+                  title: 'Recent activity',
+                  content: (
+                    <section id="activity" aria-label="Recent activity" className="scroll-mt-20" data-testid="split-journey-activity">
+                      {loyalty ? <LoyaltyActivity entries={loyalty.activity} /> : <ActivityHistory history={history} />}
+                    </section>
+                  ),
+                },
+                {
+                  key: 'referrals',
+                  title: 'Invite friends',
+                  content: (
+                    <section id="referrals" aria-label="Invite friends" className="scroll-mt-20" data-testid="split-journey-referrals">
+                      {referrals}
+                    </section>
+                  ),
+                },
+                {
+                  key: 'how-points-work',
+                  title: 'How points work',
+                  content: (
+                    <section id="how-points-work" aria-label="How points work" className="grid scroll-mt-20 gap-3" data-testid="split-journey-how">
+                      {inForce && <MemberPromise />}
+                      {inForce && connections ? <RevisedRules data={connections} /> : livePoints ? <LiveRules /> : <HowToEarn rules={rules} />}
+                    </section>
+                  ),
+                },
+              ]
+              return list.filter((x): x is MoreItem => !!x)
+            }
+            const group = (milestone: ReactNode, today: ReactNode | null) => <MoreGroupV3 items={items(milestone, today)} open={moreOpen} onToggle={setMoreOpen} />
+            return porcelain ? (
+              <SplitSnapshot
+                goal={goal}
+                levels={levels}
+                balance={balance}
+                paused={paused}
+                pending={loyalty?.pending ?? p?.onHold ?? 0}
+                engine={engine}
+                rules={rules}
+                loyalty={loyalty}
+                boost={connection?.boost ?? null}
+                historyRows={history.rows}
+                historyHref="#activity"
+                showBalance={false}
+                anchorId="connection"
+                renderParts={({ milestone, today }) => group(milestone, today)}
+              />
+            ) : (
+              group(null, null)
+            )
+          })()}
+          {STAGING_PREVIEW_BUILD && !inForce && <SplitPreviewLink />}
+          {footer}
+        </div>
       ) : (
         <div className="grid gap-3" data-testid="split-journey" data-live-points={livePoints ? 'on' : 'off'} data-revised={inForce ? 'in-force' : 'off'}>
           {porcelain ? (
@@ -213,6 +363,19 @@ export function SplitJourneyPage({
       )}
     </>
   )
+}
+
+/** design_v3's More row for the milestone: the snapshot's own label for it. */
+function milestoneTitle(goal: JourneyGoal | null): string {
+  if (goal?.kind === 'qualify' && goal.qualified) return 'Goal reached'
+  return goal?.kind === 'qualify' ? 'Qualifying' : goal?.kind === 'level' ? 'Next milestone' : 'Your milestone'
+}
+
+/** Its status line: the snapshot's own figures ("186.5 of 500 to qualify", "1,260 CP to Influencer"); none otherwise. */
+function milestoneStatus(goal: JourneyGoal | null): string | null {
+  if (goal?.kind === 'qualify' && !goal.qualified) return `${fmt(goal.value)} of ${fmt(goal.target)} to qualify`
+  if (goal?.kind === 'level') return `${fmt(goal.remaining)} CP to ${goal.name}`
+  return null
 }
 
 // ---------------------------------------------------------------------------

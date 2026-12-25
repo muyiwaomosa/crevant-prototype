@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { UploadBadge } from "./uploadBadge";
-import { AtSign, Camera, Clapperboard, Hash, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, ChevronLeft, ChevronRight, Clapperboard, Eye, Hash, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -36,10 +36,13 @@ import { NO_CATEGORY, SubjectPicker, hasLabels, usePostLabelOptions, useTopicLis
 import { VIDEO_ACCEPT, useVideoStatus } from "./video";
 import { MEDIA_MAX_HEIGHT, MEDIA_RATIO_MAX, MEDIA_RATIO_MIN, mediaFrameRatio } from "./mediaFrame";
 import { useFeaturesState } from "./onboarding";
+import { useDesignV3On } from "./designV2";
 import { TakeCapture } from "./takeCapture";
 import { CameraNotice, FullScreenCamera, LiveCamera, firstKind, requestCamera, type CameraKind, type CameraProblem } from "./liveCamera";
 import { releaseCreateCamera, takeCreateCamera, takeCreateFile, useCreateCameraSignal } from "./createCamera";
 import { QuickPickTiles } from "./quickPicks";
+// v8 redesign (design_v3 only): Create's Quick Picks in colour and the feed preview (bucket profile-create).
+import { V8ComposePreview, V8QuickPicks } from "./v8/createV8";
 import { createPortal, flushSync } from "react-dom";
 import { useFullScreenLayer } from "./memberChrome";
 import { useCreatorStylingOn } from "./postStyle";
@@ -503,6 +506,7 @@ function PhotoComposer({
   // ux13_three_topics is on, Cancel / New post / Publish along the top, the format named as set automatically,
   // the photo or video above the caption. Off (or in place): exactly as before. Same pipeline, checks and limits.
   const features = useFeaturesState();
+  const videoStatus = useVideoStatus();
   const threeTopics = features?.ux13ThreeTopics === true;
   // SP-PRODUCT-004 v1.1 (composer_v2): the simplified composer on Create. Same pipeline, checks, limits and attribution.
   const simple = full && features?.composerV2 === true;
@@ -905,6 +909,7 @@ function PhotoComposer({
         }}
         cameraOpen={cameraOpen}
         cameraOn={features?.liveCamera === true}
+        videoMaxSeconds={videoStatus?.maxSeconds ?? null}
         porcelain={
           porcelain
             ? {
@@ -950,6 +955,8 @@ function PhotoComposer({
                 clearNotice: () => setNotice(null),
                 source,
                 mediaKind: photo || reading ? "photo" : withVideo ? "video" : null,
+                previewSrc: photo?.preview ?? null,
+                videoFile: video?.file ?? null,
                 discard: () => {
                   if (photo) removePhoto();
                   if (video) removeVideo();
@@ -1198,6 +1205,8 @@ function SimpleComposer(p: {
   styling: { style: TextStyle; setStyle: (s: TextStyle) => void } | null;
   /** SP-PRODUCT-007F: Porcelain Create (design_v2, not a reaction); null keeps the composer as it was. */
   porcelain?: PorcelainCreate | null;
+  /** v8 (design_v3): the server's video limit for the Video tile's line (app_video_status max_seconds). */
+  videoMaxSeconds?: number | null;
 }) {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -1206,6 +1215,8 @@ function SimpleComposer(p: {
   const [caret, setCaret] = useState<number | null>(null);
   const inset = useKeyboardInset();
   const mediaOn = p.photosEnabled || p.videoEnabled;
+  // Premium redesign, PR B (design_v3): Create's look only (designV3.css): the media first, then the caption and topics.
+  const v3 = useDesignV3On();
   // The text grows with what is written (no inner scroll bar), from three lines.
   useLayoutEffect(() => {
     const el = textRef.current;
@@ -1271,7 +1282,9 @@ function SimpleComposer(p: {
       : []),
   ];
   const pc = p.porcelain ?? null;
-  const publishWord = pc ? (p.publishing ? "Publishing…" : "Publish") : p.publishing ? "Posting…" : p.publishLabel;
+  // v8 (design_v3): Create says Post, at the top right (the prototype's word; the same submit).
+  const v8 = v3 && !!pc;
+  const publishWord = v8 ? (p.publishing ? "Posting…" : "Post") : pc ? (p.publishing ? "Publishing…" : "Publish") : p.publishing ? "Posting…" : p.publishLabel;
   const fileInput = mediaOn && (
     <input
       ref={p.fileRef}
@@ -1371,7 +1384,16 @@ function SimpleComposer(p: {
   );
   // Quick Picks (founder amendment, Dec 23): Library, Photo and Video, each one tap. Text only while text alone can
   // post (visual_first off, founder decision B1): it goes to the text box, as Create's Text choice did before.
-  const modes = pc && (
+  const modes = pc && v8 ? (
+    <V8QuickPicks
+      offered={{ library: mediaOn, photo: pc.photoCamera, video: pc.videoCamera, text: p.textAllowed }}
+      busy={p.busy}
+      testId="create-modes"
+      sub={false}
+      maxSeconds={p.videoMaxSeconds}
+      onPick={(k) => (k === "library" ? p.openLibrary() : k === "text" ? textRef.current?.focus() : pc.openCapture(k))}
+    />
+  ) : pc && (
     <QuickPickTiles
       offered={{ library: mediaOn, photo: pc.photoCamera, video: pc.videoCamera, text: p.textAllowed }}
       busy={p.busy}
@@ -1380,7 +1402,18 @@ function SimpleComposer(p: {
     />
   );
   return (
-    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} inert={pc?.capture ? true : undefined}>
+    <form onSubmit={p.submit} className="space-y-3" noValidate aria-busy={p.publishing || undefined} data-testid="post-composer" data-variant="simple" data-layout={pc ? "create" : undefined} data-design={v8 ? "v8" : v3 ? "v3" : undefined} data-v8-compose={v8 ? "" : undefined} inert={pc?.capture ? true : undefined}>
+      {v8 ? (
+        <div className="v8c-bar" data-testid="composer-bar">
+          <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel="Back" className="v8c-back">
+            <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+          </LeaveComposer>
+          <h1>New post</h1>
+          <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
+            {publishWord}
+          </button>
+        </div>
+      ) : (
       <div className="-mx-1 flex items-center justify-between gap-3" data-testid="composer-bar">
         <LeaveComposer dirty={p.dirty && !p.publishing} ariaLabel={pc ? "Close" : undefined} className={pc ? "grid size-11 place-items-center rounded-full text-ink-800" : "flex min-h-11 items-center px-2.5 text-body font-semibold text-ink-700"}>
           {pc ? <X className="size-6" aria-hidden="true" /> : "Cancel"}
@@ -1403,14 +1436,15 @@ function SimpleComposer(p: {
           {publishWord}
         </button>
       </div>
+      )}
       {/* Publishing shows right under Post, where the member just tapped (founder report, Dec 17: below the photo it was off screen). */}
       {p.status}
       {cameraNotice}
       {modes}
-      <div className="flex items-center gap-2.5" data-composer-section="identity">
+      {!v8 && <div className="flex items-center gap-2.5" data-composer-section="identity">
         <PictureAvatar id={p.profile.id} name={p.profile.displayName} size={40} />
         <p className="min-w-0 truncate text-body font-semibold text-ink-900">{p.profile.displayName}</p>
-      </div>
+      </div>}
       {p.media}
       {p.reading && <Spinner label="Getting your photo ready…" />}
       {textField}
@@ -1421,7 +1455,36 @@ function SimpleComposer(p: {
       )}
       {backupNote}
       {fileInput}
-      {/* One row of round tools, kept above the keyboard (or above the app's bar when there is no keyboard). */}
+      {/* v8 (design_v3): the same tools as chips under the caption; Post stays at the top, and above the keyboard. */}
+      {v8 ? (
+        <div data-testid="composer-toolbar" data-design="v8">
+          <ul className="v8c-tools m-0 list-none p-0" data-testid="composer-actions">
+            {actions.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={a.onClick}
+                  disabled={a.disabled}
+                  aria-pressed={a.pressed}
+                  aria-label={a.id === "topic" ? (p.topicChosen ? "Interest: change your interest" : "Interest: add an interest") : a.name}
+                  className="v8c-chip"
+                  data-testid={a.testId}
+                >
+                  <a.Icon aria-hidden="true" />
+                  {a.short === "Topic" ? "Interest" : a.short}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {inset > 0 && (
+            <div className="sticky z-50 flex justify-end py-2" style={{ bottom: inset }}>
+              <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish-keyboard">
+                {publishWord}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
       <div
         className="sticky bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 -mx-4 border-t border-hairline bg-card px-2 sm:-mx-5 desk:bottom-0"
         style={inset > 0 ? { bottom: inset } : undefined}
@@ -1464,6 +1527,7 @@ function SimpleComposer(p: {
         )}
         </div>
       </div>
+      )}
       {pc?.capture && (
         <FullScreenCamera
           photos={pc.photoCamera}
@@ -1507,6 +1571,9 @@ type PorcelainCreate = {
   fromLibrary: (file: File | undefined) => void;
   source: "camera" | "library";
   mediaKind: "photo" | "video" | null;
+  /** v8 (design_v3): the chosen photo's preview and the chosen video, for the feed preview. */
+  previewSrc?: string | null;
+  videoFile?: File | null;
   /** Removes the photo or video (the caption stays). */
   discard: () => void;
   /** The camera was opened by the tap on Create itself (not from Create's choices). */
@@ -1577,6 +1644,7 @@ function ReviewLayer({
   const titleId = useId();
   const navigate = useNavigate();
   const video = pc.mediaKind === "video";
+  const v3 = useDesignV3On();
   // Close: while it publishes, Create is left (the publish carries on in the members area); otherwise the photo or
   // video goes and Create is back, with the caption kept.
   function close() {
@@ -1601,6 +1669,146 @@ function ReviewLayer({
       pc.openCapture(video ? "video" : "photo");
     } else p.openLibrary();
   }
+  // v8 (design_v3): the feed preview, opened from its row; Edit (or Escape) comes back here.
+  const [preview, setPreview] = useState(false);
+  if (v3)
+    return createPortal(
+      <div
+        ref={layer}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        {...keys}
+        className="fixed inset-x-0 top-0 z-[60] flex flex-col bg-surface-page text-text-primary outline-none"
+        style={{ bottom: inset, height: inset > 0 ? undefined : "100dvh" }}
+        data-testid="review-layer"
+        data-design="v8"
+      >
+        <form
+          onSubmit={p.submit}
+          noValidate
+          aria-busy={p.publishing || undefined}
+          className="flex min-h-0 flex-1 flex-col"
+          data-testid="post-composer"
+          data-variant="simple"
+          data-layout="review"
+          data-v8-compose=""
+        >
+          <div className="v8c-bar px-3 pb-2 pt-[max(10px,env(safe-area-inset-top))] tab:px-[max(12px,calc(50%-320px))]" data-testid="composer-bar">
+            <button
+              type="button"
+              onClick={close}
+              disabled={p.reading}
+              className="v8c-back disabled:opacity-50"
+              aria-label={p.publishing ? "Back, your post keeps publishing" : video ? "Back, remove video" : "Back, remove photo"}
+              data-testid="review-close"
+            >
+              <ChevronLeft className="size-[22px]" strokeWidth={2.2} aria-hidden="true" />
+            </button>
+            <h1 id={titleId}>New post</h1>
+            <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish">
+              {publishWord}
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-6 pt-1 tab:px-[max(16px,calc(50%-320px))]" data-testid="review-body">
+            {p.status}
+            <div className="v8c-media">
+              {p.media}
+              {!p.reading && (
+                <div className="v8c-mtools">
+                  <button
+                    type="button"
+                    onClick={again}
+                    disabled={p.busy}
+                    aria-label={camera ? (video ? "Retake video" : "Retake photo") : video ? "Change video" : "Change photo"}
+                    title={camera ? "Retake" : "Change"}
+                    className="v8c-mtool"
+                    data-testid="review-retake"
+                  >
+                    {camera ? <RotateCcw aria-hidden="true" /> : <Images aria-hidden="true" />}
+                    <span className="sr-only">{camera ? "Retake" : "Change"}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            {p.reading && <Spinner label="Getting your photo ready…" />}
+            {textField}
+            {p.topicPicker && (
+              <>
+                <p className="v8c-label">Interest</p>
+                <div className="v8c-tools">
+                  <button
+                    type="button"
+                    onClick={toggleTopic}
+                    disabled={p.publishing}
+                    aria-expanded={topicOpen}
+                    aria-label={p.topicChosen ? `Interest: ${p.topicLabel ?? "change your interest"}` : "Interest: add an interest"}
+                    className="v8c-chip"
+                    data-on={p.topicChosen ? "" : undefined}
+                    data-testid="composer-topic"
+                  >
+                    <Hash aria-hidden="true" />
+                    {p.topicChosen ? (p.topicLabel ?? "Interest added") : "Add an interest"}
+                  </button>
+                  {p.mentionsOn && (
+                    <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
+                      <AtSign aria-hidden="true" />
+                      Mention
+                    </button>
+                  )}
+                </div>
+                {topicOpen && (
+                  <div className="space-y-2" data-testid="composer-topic-panel">
+                    {p.topicPicker}
+                  </div>
+                )}
+              </>
+            )}
+            {!p.topicPicker && p.mentionsOn && (
+              <div className="v8c-tools">
+                <button type="button" onClick={mention} disabled={p.publishing} aria-label="Mention someone" className="v8c-chip" data-testid="composer-mention">
+                  <AtSign aria-hidden="true" />
+                  Mention
+                </button>
+              </div>
+            )}
+            <div className="v8c-list">
+              <button type="button" onClick={() => setPreview(true)} disabled={p.reading} className="v8c-row" data-testid="v8-preview-open">
+                <span className="v8c-row-ic" aria-hidden="true">
+                  <Eye className="size-5" />
+                </span>
+                <span className="v8c-row-tx">
+                  <b>Preview</b>
+                  <span>See it as it will look in the feed</span>
+                </span>
+                <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+            {backupNote}
+            {fileInput}
+          </div>
+          {inset > 0 && (
+            <div className="flex justify-end border-t border-hairline bg-card px-3 py-2" data-testid="composer-toolbar">
+              <button type="submit" disabled={p.cannotPost} className="v8c-post" data-testid="composer-publish-keyboard">
+                {publishWord}
+              </button>
+            </div>
+          )}
+          <V8ComposePreview
+            open={preview}
+            onEdit={() => setPreview(false)}
+            profile={p.profile}
+            caption={p.text}
+            topicLabel={p.topicChosen ? p.topicLabel : null}
+            photoSrc={pc.previewSrc ?? null}
+            videoFile={pc.videoFile ?? null}
+            postWord={publishWord}
+            cannotPost={p.cannotPost}
+          />
+        </form>
+      </div>,
+      document.body,
+    );
   return createPortal(
     <div
       ref={layer}
@@ -1611,6 +1819,7 @@ function ReviewLayer({
       className="fixed inset-x-0 top-0 z-[60] flex flex-col bg-surface-page text-text-primary outline-none"
       style={{ bottom: inset, height: inset > 0 ? undefined : "100dvh" }}
       data-testid="review-layer"
+      data-design={v3 ? "v3" : undefined}
     >
     <form
       onSubmit={p.submit}

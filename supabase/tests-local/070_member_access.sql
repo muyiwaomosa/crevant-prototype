@@ -115,7 +115,15 @@ create function pg_temp.member_function_count() returns integer language sql sta
              -- SP-PRODUCT-005D leaderboard categories (20270130100000): Overall, Top Creators and Top Supporters.
              + case when to_regprocedure('public.app_champions_category(text, text)') is not null then 1 else 0 end
              -- SP-PRODUCT-007 poster backfill (20270130600000): the member's own videos without a poster.
-             + case when to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then 1 else 0 end $$;
+             + case when to_regprocedure('public.app_my_videos_without_poster(integer)') is not null then 1 else 0 end
+             -- Premium redesign v8 (20270131200000): Home's Reactions rail and Top reactions.
+             + case when to_regprocedure('public.app_top_reactions(text, integer)') is not null then 2 else 0 end
+             -- Premium redesign v8 small reads (20270131300000): Member since, Insights totals, Activity's new posts and
+             -- the first takes of several posts.
+             + case when to_regprocedure('public.app_posts_takes(uuid[], integer)') is not null then 4 else 0 end
+             -- Premium redesign v8 Champions photos (20270131400000): the opt-in that records its wording, and the
+             -- member's own wording read.
+             + case when to_regprocedure('public.app_champions_set_show(boolean, text)') is not null then 2 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

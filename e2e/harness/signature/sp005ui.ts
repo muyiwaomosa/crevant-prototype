@@ -1,6 +1,7 @@
 // TEST ONLY (never deployed): the SP-PRODUCT-005 UI corrections scenario (?sp=sp005ui) for local screenshots.
 //   &ex=new|progressing|established   My Split's member (the three examples in src/app/splitJourneyFixtures.ts)
 //   &engine=revised|off               revised: live_points on with the revised engine in force; off: live_points off
+// Each card shows its top comments (the newest two of three, with "View all 3 comments"; founder request, Dec 24).
 // Home shows a recorded video reaction (Priya reacting to Lena's video; the video files are served by the screenshot
 // script under /sp005-fixture/, from e2e/fixtures/video) and a written reaction (the split card, with 50/50 while
 // live_points is on). Sample people and points only; nothing is sent anywhere.
@@ -65,6 +66,21 @@ export function sp005uiOverrides(o: { me: Person; priya: Person; lena: Person; m
     homeFeed: async (before?: unknown) => (before ? [] : posts),
     homePriority: async () => [],
     post: async (id: string) => posts.find((p) => p.id === id) ?? null,
+    // Founder request (Dec 24): the top comments under each card (the reaction post's three, the newest two shown).
+    comments: async (id: string) =>
+      id === RECORDED
+        ? [
+            { id: 'sc1', postId: id, author: o.marcus, body: 'The way you froze at the last stall made me laugh out loud.', createdAt: o.ago(1.8), isMine: false },
+            { id: 'sc2', postId: id, author: o.lena, body: 'Thank you for reacting! That stall really is the secret.', createdAt: o.ago(1.2), isMine: false },
+            { id: 'sc3', postId: id, author: o.marcus, body: 'Now I need to go to this market on Sunday.', createdAt: o.ago(0.6), isMine: false },
+          ]
+        : id === WRITTEN
+          ? [
+              { id: 'sc4', postId: id, author: o.lena, body: 'Agreed, the best loaf is a shared one.', createdAt: o.ago(4), isMine: false },
+              { id: 'sc5', postId: id, author: o.marcus, body: 'Glad this landed. Bread for everyone.', createdAt: o.ago(3), isMine: false },
+              { id: 'sc6', postId: id, author: o.priya, body: 'Bringing a loaf on Friday.', createdAt: o.ago(2), isMine: false },
+            ]
+          : [],
     postReactions: async (ids: string[]) =>
       Object.fromEntries(
         ids.map((id) => [

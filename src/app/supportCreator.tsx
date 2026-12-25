@@ -4,9 +4,11 @@ import { ChevronRight, Grid2x2, Heart, Share2 } from 'lucide-react'
 import { Sheet } from '../components/ui'
 import { RelationshipButtons } from './components'
 import { useIsOfficial } from './officialContext'
+import { useDesignV3On } from './designV2'
 import { SplitpostReactionIcon } from './reactionIcon'
 import type { SupportPrototypeEntryProps } from './supportPrototype'
 import './profileSignature.css'
+import { V8SupportHead } from './v8/supportV8'
 
 /**
  * SP-PRODUCT-007 (Porcelain, 007E): Support Creator, for every build, Production included.
@@ -32,6 +34,14 @@ function stagingPrototypeEntry() {
   if (typeof __CREVANT_STAGING_PREVIEW__ === 'undefined' || !__CREVANT_STAGING_PREVIEW__) return null
   prototypeEntry ??= lazy(() => import('./supportPrototype').then((m) => ({ default: m.SupportPrototypeEntry })))
   return prototypeEntry
+}
+
+let prototypeLead: LazyExoticComponent<ComponentType<Pick<SupportPrototypeEntryProps, 'creator'>>> | null = null
+/** design_v3: the prototype's financial ideas at the top of the sheet; the same chunk, the same compile-time branch. */
+function stagingPrototypeLead() {
+  if (typeof __CREVANT_STAGING_PREVIEW__ === 'undefined' || !__CREVANT_STAGING_PREVIEW__) return null
+  prototypeLead ??= lazy(() => import('./supportPrototype').then((m) => ({ default: m.SupportPrototypeLead })))
+  return prototypeLead
 }
 
 /** The Support button (the profile's third action) and its sheet; never for the official account. */
@@ -104,10 +114,21 @@ export function SupportCreatorSheet({
   onSeeReactions?: () => void
 }) {
   const first = creator.displayName.split(/\s+/)[0] || creator.displayName
-  const Prototype = stagingPrototypeEntry()
+  // design_v3 (founder, Dec 24): on a Staging build the sheet leads with the prototype's financial ideas, then the free
+  // ways to support; the prototype's link at the foot gives way to it. Off: exactly as before.
+  const v3 = useDesignV3On()
+  const Lead = v3 ? stagingPrototypeLead() : null
+  const Prototype = Lead ? null : stagingPrototypeEntry()
   return (
-    <Sheet open={open} onClose={onClose} title={`Support ${first}`} description={`Free ways to help ${first} grow on Splitpost.`} testId="support-creator-sheet">
-      <div className="sig-tokens grid gap-4">
+    <Sheet open={open} onClose={onClose} title={`Support ${first}`} description={Lead ? `Ways to support ${first} on Splitpost.` : `Free ways to help ${first} grow on Splitpost.`} testId="support-creator-sheet">
+      <div className="sig-tokens grid gap-4" data-design={v3 ? 'v3' : undefined}>
+        {/* v8 (design_v3): who the sheet is about, the portrait and @handle under the title. */}
+        {v3 && <V8SupportHead creator={creator} />}
+        {Lead && (
+          <Suspense fallback={null}>
+            <Lead creator={creator} />
+          </Suspense>
+        )}
         <section className="grid gap-2" aria-labelledby="support-connect" data-testid="support-connect">
           <h3 id="support-connect" className="text-body font-bold sig-ink">
             {creator.followedByMe ? (creator.inMyClique ? `${first} is in your Clique` : `Add ${first} to your Clique`) : `Follow ${first}`}

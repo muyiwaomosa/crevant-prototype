@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
-import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2 } from 'lucide-react'
+import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
 import { useProgressFeedback } from './recognition'
 import { useProgressContext } from './journey'
 import { Card, Chip, buttonClass, isInSheet, useToast, type AvatarRing } from '../components/ui'
@@ -22,6 +22,7 @@ import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
+import { TopComments } from './topComments'
 import { ConversationSheet } from './conversationSheet'
 import { useConversationsOn } from './conversations'
 import { PostViewsButton, fmtCount } from './postInsights'
@@ -33,12 +34,15 @@ import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
 import { ReactToThis } from './reactionChooser'
 import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { ReactionPostView } from './reactionCard'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { V8HomeCard } from './v8/HomeCard'
+import { useHomeCards } from './v8/homeShared'
 import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
 import type { Mark } from './textStyle'
 import { MentionSuggestions, activeMention, insertMention } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
+import { V8PostPage } from './v8/otherPost'
 
 export function MemberAvatar({ member, size = 40, ring, className }: { member: MemberSummary; size?: number; ring?: AvatarRing; className?: string }) {
   return <PictureAvatar id={member.id} name={member.displayName} size={size} ring={ring} className={className} />
@@ -293,6 +297,11 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
   // SP-PRODUCT-004 Phase 2 (design_v2): a photo post in a list is drawn edge to edge, its byline and caption over it.
   const v2 = useDesignV2On()
+  // Premium redesign, PR A (design_v3): in a list, a photo post is a full-width 28px card with the name and caption over
+  // a soft scrim and the main actions on the picture; top comments as quiet lines under it.
+  const v3 = useDesignV3On()
+  // v8 redesign (design_v3), Home only: the card is a colour block (v8/HomeCard.tsx). Null anywhere but Home's feed.
+  const homeCards = useHomeCards()
   // SP-PRODUCT-006A: action counts grouped as the reference ("2,148"); as before ("2148") with design_v2 off.
   const count = (n: number) => (v2 ? fmtCount(n) : String(n))
   const reactionsOn = useReactionsOn()
@@ -300,6 +309,12 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
   const conversationsOn = useConversationsOn()
   const commentSheet = v2 && conversationsOn && linkToPost
+  // Founder request (Dec 24): in a feed, up to two top comments under the card and "View all N comments", which opens
+  // the comments view above. Hidden while that view is open (it shows them all). Only with design_v3 on: with it off
+  // the card is exactly as before (no top comments and no comments read for them).
+  const topComments = v3 && linkToPost && !commentsOpen && comments > 0 && (
+    <TopComments postId={post.id} count={comments} onViewAll={toggleComments} opensSheet={commentSheet} quiet={v3} />
+  )
   const commentsView = commentSheet ? (
     <ConversationSheet post={post} count={comments} onClose={closeComments} onCount={setComments} />
   ) : (
@@ -486,9 +501,15 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     </span>
   )
 
+  // v8 redesign (design_v3): a post's or a reaction's own page in the v8 layout (v8/otherPost.tsx), with the same
+  // controls, menus, sheets and tracking as below. Editorial (creator-styled) posts and the official welcome keep theirs.
+  if (v3 && !linkToPost && !editorial && !officialWelcome) {
+    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+  }
+
   if (identityReaction) {
     return (
-      <PostFrame flat={flat}>
+      <PostFrame flat={flat} v3={v3}>
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="reaction">
           {repostLine}
           {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
@@ -524,6 +545,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {topComments}
           {linkToPost && commentsOpen && commentsView}
         </article>
       </PostFrame>
@@ -589,6 +611,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {topComments}
           {commentsOpen && commentsView}
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
@@ -597,8 +620,114 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     )
   }
 
+  if (homeCards && v3 && linkToPost && !officialWelcome && !editing) {
+    return (
+      <V8HomeCard
+        post={post}
+        body={body}
+        watch={watch}
+        tags={tags}
+        like={likeButton}
+        comment={commentButton}
+        actions={
+          <>
+            <RepostButton post={post} />
+            <SaveButton post={post} />
+            <ShareAction post={post} />
+          </>
+        }
+        menu={menus('below')}
+        takeAllowed={takeAllowed}
+        identityOn={identityOn}
+        onReactUse={markTipSeen}
+        above={
+          (repostLine || post.suggestion) && (
+            <>
+              {repostLine}
+              {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+            </>
+          )
+        }
+        below={
+          <>
+            {identityOn && takeAllowed && <ReactionIconTip />}
+            <LoyaltyCardLine post={post} subtle />
+            {error !== null && (
+              <div className="mt-2">
+                <ErrorNote error={error} />
+              </div>
+            )}
+            {topComments}
+            {commentsOpen && commentsView}
+            {deleteSheet}
+            {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+          </>
+        }
+      />
+    )
+  }
+
+  if (v3 && flat && post.media?.kind === 'photo' && !officialWelcome && !editing) {
+    return (
+      <PostFrame flat={flat} v3>
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="v3-media">
+          {repostLine}
+          {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+          <div className="sp3-media" data-testid="v3-media-card">
+            <PostPhoto post={post} bleed />
+            <div className="sp3-scrim" data-testid="v3-scrim">
+              <div className="sp3-scrim-text">
+                <p className="sp3-byline">
+                  <MemberAvatarLink member={post.author} size={28} ring={post.authorInMyClique ? 'clique' : 'none'} />
+                  <b className="min-w-0 truncate">
+                    <MemberLink member={post.author} short className="text-white" />
+                  </b>
+                  <span className="sp3-byline-meta">
+                    {post.authorInMyClique ? 'Clique · ' : ''}
+                    {permalink}
+                  </span>
+                </p>
+                {body !== '' && (
+                  <p className="sp3-caption" data-testid="post-caption">
+                    <LinkedText text={body} />
+                  </p>
+                )}
+              </div>
+              <div className="sp3-acts" data-testid="v3-media-actions">
+                {likeButton}
+                {commentButton}
+                {reactIcon}
+              </div>
+            </div>
+          </div>
+          <PostTags tags={tags} className="mt-2.5" />
+          <footer className="sp3-row mt-1" data-testid="post-actions">
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
+            <PostViewsButton post={post} />
+            <span className="flex-1" />
+            {menus('above')}
+          </footer>
+          {reactAction}
+          <LoyaltyCardLine post={post} subtle />
+          <PostReactionLines post={post} />
+          {error !== null && (
+            <div className="mt-2">
+              <ErrorNote error={error} />
+            </div>
+          )}
+          {topComments}
+          {commentsOpen && commentsView}
+          {deleteSheet}
+          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+        </article>
+      </PostFrame>
+    )
+  }
+
   return (
-    <PostFrame flat={flat}>
+    <PostFrame flat={flat} v3={v3}>
       <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id}>
         {sharer &&
           (reposters ? (
@@ -815,6 +944,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <ErrorNote error={error} />
           </div>
         )}
+        {topComments}
         {linkToPost && commentsOpen && commentsView}
       </article>
     </PostFrame>
@@ -980,8 +1110,15 @@ const identityRowClass =
  * A post's frame: the card (no design_v2, or a post's own page), or with design_v2 in a list nothing but the page
  * ground and a fine divider below it, so nothing sits in a card within a card.
  */
-function PostFrame({ flat, children }: { flat: boolean; children: ReactNode }) {
+function PostFrame({ flat, children, v3 = false }: { flat: boolean; children: ReactNode; v3?: boolean }) {
   if (!flat) return <Card className="px-4 pb-1.5 pt-3.5">{children}</Card>
+  // Premium redesign (design_v3): posts in a list are spaced on the ivory ground, not divided.
+  if (v3)
+    return (
+      <div className="px-1 pb-5 pt-1" data-testid="post-flat" data-design="v3">
+        {children}
+      </div>
+    )
   return (
     <div className="border-b border-hairline px-3 pb-2 pt-3" data-testid="post-flat">
       {children}
@@ -1359,6 +1496,8 @@ export function RelationshipButtons({
   // The official Splitpost account (server designation, officialContext): Follow or Unfollow only.
   // It can't be in a Clique; the server refuses it too (ops.official_not_a_creator).
   const official = useIsOfficial(member.id)
+  // v8 redesign (design_v3): the profile's row says "Add to Clique" in full, with the people icon (same action).
+  const v8 = useDesignV3On()
 
   async function run(action: () => Promise<void>, next: { followedByMe: boolean; inMyClique: boolean }, message: string | null, followed = false) {
     if (inFlight.current) return
@@ -1484,10 +1623,17 @@ export function RelationshipButtons({
           ) : state.followedByMe ? (
             addToClique(
               clsx(sig, 'sig-btn-outline'),
-              <>
-                <Plus className="size-4 shrink-0" aria-hidden="true" />
-                <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
-              </>,
+              v8 ? (
+                <>
+                  <Users className="size-4 shrink-0" aria-hidden="true" />
+                  Add to Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name})`}</span>
+                </>
+              ),
               'profile-clique',
             )
           ) : (
@@ -1500,8 +1646,13 @@ export function RelationshipButtons({
               className={clsx(sig, 'sig-btn-outline')}
               data-testid="profile-clique"
             >
-              <Plus className="size-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">Add to </span>Clique<span className="sr-only">{` (${name}, follow first)`}</span>
+              {v8 ? <Users className="size-4 shrink-0" aria-hidden="true" /> : <Plus className="size-4 shrink-0" aria-hidden="true" />}
+              {v8 ? 'Add to Clique' : (
+                <>
+                  <span className="sr-only">Add to </span>Clique
+                </>
+              )}
+              <span className="sr-only">{` (${name}, follow first)`}</span>
             </button>
           )}
           {extra}

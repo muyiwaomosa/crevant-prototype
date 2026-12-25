@@ -1218,6 +1218,12 @@ export type Features = {
    * isn't applied (Production today), which reads as off: members post exactly as before.
    */
   visualFirst?: boolean
+  /**
+   * Premium redesign, PR A (design_v3, 20270131100000; created off, absent means off): Inter and the logo's palette on the
+   * app shell (header, floating tab bar with the split + Create), Home (Today, Your Clique capsule, reactions rail) and
+   * the cards. It builds on the design_v2 visual system, so the app reads design_v2 as on whenever design_v3 is on.
+   */
+  designV3?: boolean
 }
 
 /** SP-PRODUCT-003 v3.1 Package D: following, muted or none (app_conversation). */
@@ -1290,6 +1296,62 @@ export type ActivityFeedItem = Omit<ActivityItem, 'isNew'> & {
   media: PostMedia | null
 }
 export type ActivityFeedPage = { readThrough: string | null; items: ActivityFeedItem[] }
+/** Premium redesign v8 (20270131300000): an Activity "New posts" item, in the app_activity_feed item shape. */
+export type NewPostActivityItem = Omit<ActivityFeedItem, 'kind'> & { kind: 'post' }
+export type NewPostsActivityPage = { readThrough: string | null; items: NewPostActivityItem[] }
+/** Premium redesign v8 (20270131300000): the member's own Insights totals (counts of others' actions on their posts). */
+export type InsightsCounts = { likes: number; comments: number; saves: number; reactions: number; reposts: number }
+export type InsightsTotals = {
+  /** 7, 28 or 30; null for all time. */
+  days: number | null
+  totals: InsightsCounts
+  /** The period before (null for all time). */
+  previous: InsightsCounts | null
+  /** Reactions received per day (America/Toronto days), oldest first, zero days included. */
+  dailyReactions: { day: string; count: number }[]
+}
+export type InsightsPeriod = 7 | 28 | 30 | null
+/** Premium redesign v8 (20270131300000): the first takes of several posts, by post id. */
+export type PostTakesBatch = Record<string, Post[]>
+/**
+ * Premium redesign v8 (20270131200000): a reaction's own media, for its card. Links are never in the row: sign them
+ * by the reaction's id with photoLinks or videoLinks (source 'post'), or videoSegmentLinks (source 'sequence', a
+ * sequenced take whose clips are its video).
+ */
+export type ReactionMediaInfo = {
+  kind: 'photo' | 'video'
+  source: 'post' | 'sequence'
+  width: number | null
+  height: number | null
+  hasPoster: boolean
+  /** Whole seconds from the stored video (a sequence: its clips' total); null for photos or when unknown. */
+  durationSeconds: number | null
+}
+/**
+ * Premium redesign v8 (20270131200000): one reaction in Home's Reactions rail (app_reactions_feed) or Top reactions
+ * (app_top_reactions). Pictures come from avatarLinks by member id; the original's media from photoLinks or
+ * videoLinks by originalPostId.
+ */
+export type ReactionItem = {
+  id: string
+  createdAt: string
+  /** The reaction's caption or quote ('' when none). */
+  body: string
+  /** Null when the reaction's media could not be read (show the card without a picture). */
+  media: ReactionMediaInfo | null
+  reactor: MemberSummary
+  original: { id: string; creator: MemberSummary; media: PostMedia | null }
+  /** The original creator's handle for "50/50 with @handle". */
+  splitWithUsername: string
+  /** Every like the reaction has (as cards show). */
+  likeCount: number
+  likedByMe: boolean
+}
+/** Top reactions: the rank (1 to 20) and the counted likes received in the window. */
+export type TopReactionItem = ReactionItem & { rank: number; windowLikeCount: number }
+/** today: the last 24 hours; week: the last 7 days; all: all time. */
+export type TopReactionsWindow = 'today' | 'week' | 'all'
+export type ReactionCursor = { createdAt: string; id: string }
 /** SP-PRODUCT-005 (profile_reactions): what a profile's tabs can count (app_member_post_counts). */
 export type MemberPostCounts = { originals: number; reactions: number; reposts: number }
 /** SP-PRODUCT-004 v1.1 B1: a member offered while writing @ (app_mention_suggestions). */
@@ -1394,7 +1456,25 @@ export type PostTopicTag = { id: string; label: string; interest: string; intere
  * accepted a privacy notice version the founder approved for the leaderboard.
  */
 export type ChampionsPeriod = 'week' | 'month' | 'all'
-export type ChampionRow = { position: number; displayName: string; points: number }
+export type ChampionRow = {
+  position: number
+  displayName: string
+  points: number
+  /**
+   * Premium redesign v8 (20270131400000, founder decisions Dec 25, 2026): the member's id, only to sign their public
+   * profile photo (avatarLinks), and their public interest label, for members who opted in under the current wording.
+   * Absent otherwise (earlier opt-ins, a moderator-hidden profile, member Production): show initials then.
+   */
+  memberId?: string
+  interest?: string
+}
+/**
+ * Premium redesign v8 (20270131400000): the opt-in wording, from app_champions_opt_in. optInWording is the current
+ * approved wording version the server reports ('2026-12-25' for the new text); myOptInWording is the wording the
+ * member accepted when they turned it on (null for the earlier wording or when not shown).
+ */
+export type ChampionsWording = { optInWording?: string | null; myOptInWording?: string | null }
+export type ChampionsOptIn = ChampionsWording & { showInChampions: boolean }
 export type ChampionsBoard = {
   period: ChampionsPeriod
   showInChampions: boolean
@@ -1556,6 +1636,8 @@ export type SwitchFeature =
   | 'sequenced_mentions'
   /** SP-PRODUCT-007 (20270130500000): new original posts need a photo or video; standalone text posts leave shared lists (created off). */
   | 'visual_first'
+  /** Premium redesign, PR A (20270131100000): the new look for the shell, Home and cards (created off). */
+  | 'design_v3'
 export type FounderSwitches = {
   switches: Array<{ feature: SwitchFeature; enabled: boolean; updatedAt: string }>
   registrationPaused: boolean
@@ -2086,6 +2168,28 @@ export interface AppApi {
    */
   memberPostsOfKind?(memberId: string, kind: 'originals' | 'reactions', before?: PostCursor): Promise<Post[] | null>
   memberPostCounts?(memberId: string): Promise<MemberPostCounts | null>
+  /**
+   * Premium redesign v8 (20270131200000, held from member Production): Home's Reactions rail, newest first, 20 a page
+   * (pass the last item's cursor for the next). [] means nothing qualifies (or design_v3 or reactions is off: read
+   * app_features to tell); null means the database doesn't have the read (member Production): hide the rail; any
+   * other failure throws AppApiError.
+   */
+  reactionsFeed?(before?: ReactionCursor | null, limit?: number): Promise<ReactionItem[] | null>
+  /** Premium redesign v8: Top reactions for a window, at most 20, best first. [], null and errors as reactionsFeed. */
+  topReactions?(window: TopReactionsWindow, limit?: number): Promise<TopReactionItem[] | null>
+  /**
+   * Premium redesign v8 small reads (20270131300000, held from member Production). Each answers null when the database
+   * doesn't have it (member Production) or when design_v3 (and, for new posts, the Activity switches) is off; any
+   * other failure throws AppApiError.
+   * memberSince: the first day (UTC, ISO timestamp) of the month the member joined; null when not visible or unavailable.
+   */
+  memberSince?(memberId: string): Promise<string | null>
+  /** The member's own Insights totals for 7, 28 or 30 days or all time (null), with the previous period and daily reactions. */
+  insightsTotals?(days: InsightsPeriod): Promise<InsightsTotals | null>
+  /** Activity's "New posts" (originals by people the member follows or has in their Clique), newest first; mark them with markActivityRead. */
+  activityNewPosts?(before?: string | null, limit?: number): Promise<NewPostsActivityPage | null>
+  /** The first takes (at most perPost, 1 to 20) of up to 50 posts in one call, by post id; posts without takes are absent. */
+  postsTakes?(postIds: string[], perPost?: number): Promise<PostTakesBatch | null>
   /** SP-PRODUCT-003 v3.1 Package F (pilot_split): the member's pilot view of My Split, in points only; null when missing. */
   myPilotSplit?(): Promise<PilotSplit | null>
   /**
@@ -2399,7 +2503,16 @@ export interface AppApi {
    */
   champions?(period: ChampionsPeriod): Promise<ChampionsBoard | null>
   /** SP-UX-002 v1.3 S7: the member's own choice to appear in Community Champions (app_champions_set_show). */
-  setShowInChampions?(show: boolean): Promise<boolean>
+  /**
+   * The member's own choice to appear. With wording (premium redesign v8, 20270131400000), turning it on records the
+   * opt-in wording the member accepted (app_champions_set_show(p_show, p_wording)); without, the earlier call.
+   */
+  setShowInChampions?(show: boolean, wording?: string): Promise<boolean>
+  /**
+   * Premium redesign v8 (20270131400000): the current opt-in wording and the member's own. Null where the database
+   * doesn't have it (member Production) or Champions is off: keep today's text then.
+   */
+  championsOptIn?(): Promise<ChampionsOptIn | null>
   /**
    * SP-PRODUCT-005 005D (champions_periods): one view of the Champions board with movement and rising members
    * (app_champions_period, migration 20270129400000_sp005_split_journey.sql), read fresh on every call. Expected JSON:
@@ -3041,6 +3154,53 @@ export function toActivityPage(data: unknown): ActivityPage | null {
   return { seenAt: typeof r.seen_at === 'string' ? r.seen_at : null, items }
 }
 
+/** app_activity_new_posts (premium redesign v8, 20270131300000) as the app reads it. */
+export function toNewPostsActivityPage(data: unknown): NewPostsActivityPage | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const items: NewPostActivityItem[] = []
+  for (const raw of Array.isArray(r.items) ? r.items : []) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const actor = toMemberSummary(x.actor)
+    if (!actor || x.kind !== 'post' || typeof x.at !== 'string' || typeof x.key !== 'string' || typeof x.post_id !== 'string') continue
+    items.push({
+      key: x.key,
+      kind: 'post',
+      at: x.at,
+      actor,
+      postId: x.post_id,
+      commentId: null,
+      excerpt: typeof x.excerpt === 'string' ? x.excerpt : null,
+      unread: x.unread === true,
+      media: toMedia(x.media),
+    })
+  }
+  return { readThrough: typeof r.read_through === 'string' ? r.read_through : null, items }
+}
+
+function toInsightsCounts(data: unknown): InsightsCounts | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  return { likes: num(r.likes as number), comments: num(r.comments as number), saves: num(r.saves as number), reactions: num(r.reactions as number), reposts: num(r.reposts as number) }
+}
+
+/** app_insights_totals (premium redesign v8, 20270131300000) as the app reads it. */
+export function toInsightsTotals(data: unknown): InsightsTotals | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const r = data as Record<string, unknown>
+  const totals = toInsightsCounts(r.totals)
+  if (!totals) return null
+  return {
+    days: typeof r.days === 'number' ? r.days : null,
+    totals,
+    previous: toInsightsCounts(r.previous),
+    dailyReactions: (Array.isArray(r.daily_reactions) ? r.daily_reactions : [])
+      .map((d) => (d ?? {}) as Record<string, unknown>)
+      .filter((d) => typeof d.day === 'string')
+      .map((d) => ({ day: d.day as string, count: num(d.count as number) })),
+  }
+}
+
 /** app_activity_feed (SP-PRODUCT-005, 20270129000000) as the app reads it. */
 export function toActivityFeedPage(data: unknown): ActivityFeedPage | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
@@ -3273,6 +3433,66 @@ export function toPost(r: PostRow): Post {
         }
       : {}),
   }
+}
+
+/** Premium redesign v8 (20270131200000): a reaction's media as app_reactions_feed and app_top_reactions return it. */
+export function toReactionMedia(x: unknown): ReactionMediaInfo | null {
+  if (!x || typeof x !== 'object') return null
+  const r = x as Record<string, unknown>
+  if (r.kind !== 'photo' && r.kind !== 'video') return null
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  return {
+    kind: r.kind,
+    source: r.source === 'sequence' ? 'sequence' : 'post',
+    width: n(r.width),
+    height: n(r.height),
+    hasPoster: r.has_poster === true,
+    durationSeconds: n(r.duration_seconds),
+  }
+}
+
+/** Premium redesign v8: rows of app_reactions_feed as the app reads them; rows it can't read are left out. */
+export function toReactionItems(data: unknown): ReactionItem[] {
+  if (!Array.isArray(data)) return []
+  const out: ReactionItem[] = []
+  for (const x of data) {
+    if (!x || typeof x !== 'object') continue
+    const r = x as Record<string, unknown>
+    const str = (v: unknown) => (typeof v === 'string' ? v : null)
+    const id = str(r.reaction_id)
+    const reactorId = str(r.reactor_id)
+    const originalId = str(r.original_post_id)
+    const creatorId = str(r.original_creator_id)
+    const createdAt = str(r.created_at)
+    if (!id || !reactorId || !originalId || !creatorId || !createdAt) continue
+    out.push({
+      id,
+      createdAt,
+      body: str(r.body) ?? '',
+      media: toReactionMedia(r.reaction_media),
+      reactor: { id: reactorId, username: str(r.reactor_username) ?? '', displayName: str(r.reactor_display_name) ?? '' },
+      original: {
+        id: originalId,
+        creator: { id: creatorId, username: str(r.original_creator_username) ?? '', displayName: str(r.original_creator_display_name) ?? '' },
+        media: toMedia(r.original_media),
+      },
+      splitWithUsername: str(r.split_with_username) ?? str(r.original_creator_username) ?? '',
+      likeCount: num(r.like_count as number),
+      likedByMe: r.liked_by_me === true,
+    })
+  }
+  return out
+}
+
+/** Premium redesign v8: rows of app_top_reactions, in rank order. */
+export function toTopReactionItems(data: unknown): TopReactionItem[] {
+  if (!Array.isArray(data)) return []
+  const items = toReactionItems(data)
+  const byId = new Map(data.filter((x) => x && typeof x === 'object').map((x) => [(x as Record<string, unknown>).reaction_id, x as Record<string, unknown>]))
+  return items
+    .map((it) => ({ ...it, rank: num(byId.get(it.id)?.rank as number), windowLikeCount: num(byId.get(it.id)?.window_like_count as number) }))
+    .filter((it) => it.rank > 0)
+    .sort((a, b) => a.rank - b.rank)
 }
 
 /** The founder's Home recommendations status (app_founder_home_recommendations), numbers only. */
@@ -3872,7 +4092,14 @@ export const POST_TOPIC_LIMIT = 3
  * app_post_topics' answer ({ [postId]: [{ id, label, interest, interest_label }] }) as tags. Anything malformed is
  * dropped rather than shown; at most POST_TOPIC_LIMIT per post, in the server's order, each topic once.
  */
-/** The Champions answer, keeping only display name, position and points of each row (anything else is dropped). */
+/** A Champions row's extras (20270131400000): a well-formed member id and an interest label, else nothing. */
+function championExtras(x: Record<string, unknown>): { memberId?: string; interest?: string } {
+  const out: { memberId?: string; interest?: string } = {}
+  if (typeof x.member_id === 'string' && UUID_RE.test(x.member_id)) out.memberId = x.member_id
+  if (typeof x.interest === 'string' && x.interest.trim() !== '') out.interest = x.interest
+  return out
+}
+/** The Champions answer, keeping only display name, position and points of each row, and their approved extras (memberId, interest); anything else is dropped. */
 export function toChampionsBoard(data: unknown, period: ChampionsPeriod): ChampionsBoard {
   const r = data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v))
@@ -3882,7 +4109,7 @@ export function toChampionsBoard(data: unknown, period: ChampionsPeriod): Champi
     const position = num(x.position)
     const points = num(x.points)
     if (!Number.isInteger(position) || position < 1 || !Number.isFinite(points) || typeof x.display_name !== 'string') continue
-    rows.push({ position, displayName: x.display_name, points })
+    rows.push({ position, displayName: x.display_name, points, ...championExtras(x) })
   }
   rows.sort((a, b) => a.position - b.position)
   const m = r.me && typeof r.me === 'object' ? (r.me as Record<string, unknown>) : null
@@ -3912,7 +4139,14 @@ export function toChampionsPeriodBoard(data: unknown, scope: ChampionsScope): Ch
     const points = finiteNum(x.points)
     if (position === null || !Number.isInteger(position) || position < 1 || points === null || typeof x.display_name !== 'string') continue
     const movement = finiteNum(x.movement)
-    rows.push({ position, displayName: x.display_name, points, movement: movement !== null && Number.isInteger(movement) ? movement : null, rising: x.rising === true })
+    rows.push({
+      position,
+      displayName: x.display_name,
+      points,
+      movement: movement !== null && Number.isInteger(movement) ? movement : null,
+      rising: x.rising === true,
+      ...championExtras(x),
+    })
   }
   rows.sort((a, b) => a.position - b.position)
   const m = record(r.me)
@@ -5822,6 +6056,64 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       const r = (data ?? {}) as Record<string, unknown>
       return { originals: num(r.originals as number), reactions: num(r.reactions as number), reposts: num(r.reposts as number) }
     },
+    async reactionsFeed(before = null, limit = 20) {
+      const { data, error } = await client.rpc('app_reactions_feed', {
+        p_before_at: before?.createdAt ?? null,
+        p_before_id: before?.id ?? null,
+        p_limit: limit,
+      })
+      if (error) {
+        if (isMissingFunction(error, 'app_reactions_feed')) return null
+        throw toAppError(error)
+      }
+      return toReactionItems(data)
+    },
+    async topReactions(window, limit = 20) {
+      const { data, error } = await client.rpc('app_top_reactions', { p_window: window, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_top_reactions')) return null
+        throw toAppError(error)
+      }
+      return toTopReactionItems(data)
+    },
+    async memberSince(memberId) {
+      const { data, error } = await client.rpc('app_member_since', { p_member: memberId })
+      if (error) {
+        if (isMissingFunction(error, 'app_member_since')) return null
+        throw toAppError(error)
+      }
+      return typeof data === 'string' ? data : null
+    },
+    async insightsTotals(days) {
+      const { data, error } = await client.rpc('app_insights_totals', { p_days: days })
+      if (error) {
+        if (isMissingFunction(error, 'app_insights_totals')) return null
+        throw toAppError(error)
+      }
+      return toInsightsTotals(data)
+    },
+    async activityNewPosts(before = null, limit = 30) {
+      const { data, error } = await client.rpc('app_activity_new_posts', { p_before: before, p_limit: limit })
+      if (error) {
+        if (isMissingFunction(error, 'app_activity_new_posts')) return null
+        throw toAppError(error)
+      }
+      return toNewPostsActivityPage(data)
+    },
+    async postsTakes(postIds, perPost = 3) {
+      const ids = [...new Set(postIds)].slice(0, 50)
+      if (ids.length === 0) return {}
+      const { data, error } = await client.rpc('app_posts_takes', { p_posts: ids, p_per_post: perPost })
+      if (error) {
+        if (isMissingFunction(error, 'app_posts_takes')) return null
+        throw toAppError(error)
+      }
+      const out: PostTakesBatch = {}
+      for (const row of (data ?? []) as (PostRow & { post_id: string })[]) {
+        ;(out[row.post_id] ??= []).push(toPost(row))
+      }
+      return out
+    },
     async myPilotSplit() {
       const { data, error } = await client.rpc('app_my_pilot_split')
       if (error) {
@@ -6278,8 +6570,24 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
       }
       return toChampionsBoard(data, period)
     },
-    async setShowInChampions(show) {
-      const { data, error } = await client.rpc('app_champions_set_show', { p_show: show })
+    async championsOptIn() {
+      const { data, error } = await client.rpc('app_champions_opt_in')
+      if (error) {
+        if (isMissingFunction(error, 'app_champions_opt_in')) return null
+        const e = toAppError(error)
+        if (e.code === 'not_available') return null
+        throw e
+      }
+      const r = record(data)
+      if (!r) return null
+      return {
+        showInChampions: r.show_in_champions === true,
+        optInWording: typeof r.opt_in_wording === 'string' ? r.opt_in_wording : null,
+        myOptInWording: typeof r.my_opt_in_wording === 'string' ? r.my_opt_in_wording : null,
+      }
+    },
+    async setShowInChampions(show, wording) {
+      const { data, error } = await client.rpc('app_champions_set_show', wording ? { p_show: show, p_wording: wording } : { p_show: show })
       if (error) {
         if (isMissingFunction(error, 'app_champions_set_show')) throw new AppApiError('not_available')
         throw toAppError(error)
@@ -7050,7 +7358,7 @@ export function createSupabaseApi(client: SupabaseClient, userId: string): AppAp
         throw toAppError(error)
       }
       const r = (data ?? {}) as Record<string, unknown>
-      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true }
+      return { ads: r.ads !== false, sharing: r.sharing !== false, videoPosts: r.video_posts === true, videoPlayback: r.video_playback !== false, photos: r.photos === true, rewards: r.rewards !== false, profileReposts: r.profile_reposts === true, followLists: 'follow_lists_public' in r, followListsPublic: r.follow_lists_public === true, readingSessions: r.reading_sessions === true, cliqueLoyalty: r.clique_loyalty === true, legacyContentRetired: r.legacy_content_retired === true, rewardsConsolidated: r.rewards_consolidated === true, memberPreferences: r.member_preferences === true, observedSummaryConsent: r.observed_summary_consent === true, focusAreas: r.focus_areas === true, creatorProfiles: r.creator_profiles === true, labelProposals: r.label_proposals === true, classificationOutcomes: r.classification_outcomes === true, goalDiscover: r.goal_discover === true, ux13Navigation: r.ux13_navigation === true, ux13Layout: r.ux13_layout === true, ux13PostLayout: r.ux13_post_layout === true, ux13ThreeTopics: r.ux13_three_topics === true, ux13MyInterests: r.ux13_my_interests === true, ux13Discover: r.ux13_discover === true, ux13Feedback: r.ux13_feedback === true, feedbackRecognition: r.feedback_recognition === true, communityChampions: r.community_champions === true, mySplitTabs: r.my_split_tabs === true, membershipInterest: r.membership_interest === true, repostMutes: r.repost_mutes === true, reactions: r.reactions === true, reactionsAvailable: 'reactions' in r, conversations: r.conversations === true, conversationsAvailable: 'conversations' in r, activityCentre: r.activity_centre === true, activityCentreAvailable: 'activity_centre' in r, pilotSplit: r.pilot_split === true, pilotSplitAvailable: 'pilot_split' in r, homeOwnPosts: r.home_own_posts === true, profileGrid: r.profile_grid === true, composerV2: r.composer_v2 === true, mentions: r.mentions === true, designV2: r.design_v2 === true || r.design_v3 === true, designV3: r.design_v3 === true, takeV2: r.take_v2 === true, takeCapture: r.take_capture === true, creatorStyling: r.creator_styling === true, takeSequencing: r.take_sequencing === true, liveCamera: r.live_camera === true, videoAutoplay: r.video_autoplay === true, reactionIdentity: r.reaction_identity === true, profileReactions: r.profile_reactions === true, activityFeed: r.activity_feed === true, livePoints: r.live_points === true, reactionPermanence: r.reaction_permanence === true, splitJourney: r.split_journey === true, championsPeriods: r.champions_periods === true, guideV2: r.guide_v2 === true, founderIntelligence: r.founder_intelligence === true, sequencedMentions: r.sequenced_mentions === true, visualFirst: r.visual_first === true }
     },
     // Null when app_loyalty_summary is missing (member Production) or clique_loyalty is off.
     loyaltySummary: () => createLoyaltyApi(client).summary(),

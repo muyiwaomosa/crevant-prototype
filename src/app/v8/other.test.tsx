@@ -1,0 +1,522 @@
+// @vitest-environment jsdom
+// v8 redesign, the "other" bucket (design_v3): the post page, Top reactions (every state), the React sheet, Settings
+// Appearance (Light by default, Dark, Match device kept), Insights, Your Clique and the shared helpers, in both skins,
+// against the real members area; and design_v3 off unchanged.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import axe from 'axe-core'
+import { AuthProvider } from '../../auth/AuthProvider'
+import MemberRoutes from '../MemberRoutes'
+import { clearLoadCache } from '../loadCache'
+import { clearSessionCaches } from '../sessionCaches'
+import type { AppApi, Features, Post } from '../api'
+import { DESIGN_ATTRIBUTE, DESIGN_V3_ATTRIBUTE } from '../designV2'
+import { THEME_ATTRIBUTE, THEME_KEY, effectiveThemeChoice, resetThemeForTests, themeChosen } from '../theme'
+import { V8_ON_MEDIA_BAR, clock, shortCount, splitHeadline } from './otherShared'
+import { TOP_REACTIONS_PATH } from './topReactionsPath'
+
+const css = readFileSync(join(__dirname, 'other.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+
+const ME = { id: '00000000-0000-4000-8000-000000000001', username: 'ada', displayName: 'Ada Okafor' }
+const MARCUS = { id: '00000000-0000-4000-8000-000000000002', username: 'marcus', displayName: 'Marcus Bell' }
+const THEO = { id: '00000000-0000-4000-8000-000000000003', username: 'theo', displayName: 'Theo Adeyemi' }
+const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+const ORIGINAL: Post = {
+  id: '00000000-0000-4000-b000-000000000001',
+  author: MARCUS,
+  body: 'First light over the ridge, after a four-hour climb in the dark.',
+  createdAt: ago(6),
+  likeCount: 19,
+  commentCount: 2,
+  likedByMe: false,
+  authorInMyClique: false,
+  isMine: false,
+  media: { kind: 'photo', path: 'p/ridge.jpg', width: 1080, height: 1350, alt: 'A ridge at first light' } as never,
+  topic: 'food',
+}
+const REACTION: Post = { ...ORIGINAL, id: '00000000-0000-4000-b000-000000000013', author: THEO, body: 'Same ridge, two winters ago.', likeCount: 27000, createdAt: ago(3) }
+
+type Top = Record<string, unknown>
+function makeApi(switches: Partial<Features>, extra: Partial<AppApi> = {}): AppApi {
+  const known: Partial<AppApi> = {
+    accessState: async () => ({ status: 'active', expiresAt: null }),
+    ownProfile: async () => ({ ...ME, createdAt: ago(48) }) as never,
+    me: async () => ({ id: ME.id, username: ME.username, displayName: ME.displayName, complete: true, followingCount: 2, followerCount: 4, cliqueCount: 0, postCount: 1 }),
+    myMilestones: async () => ({ welcomeCompletedAt: ago(40), tourCompletedAt: ago(40), tourDismissedAt: null }) as never,
+    myDetails: async () => ({ identity: 'both', bio: null, followReason: null, topics: ['food'], onboarded: true }) as never,
+    feedbackAccess: async () => ({ available: true, founder: false }),
+    moderationAccess: async () => ({ available: true, moderator: false }),
+    features: async () => ({ ads: false, sharing: true, videoPosts: false, videoPlayback: false, photos: true, rewards: true, ...switches }) as Features,
+    myNotices: async () => [],
+    relationships: async () => [],
+    unseenCreators: async () => [],
+    following: async () => [],
+    homeFeed: async () => [],
+    homePriority: async () => [],
+    avatarLinks: async () => ({}),
+    photoLinks: async () => ({}),
+    videoLinks: async () => ({}),
+    ...extra,
+  }
+  return new Proxy(known, { get: (t, k: string) => (k in t ? t[k as keyof AppApi] : async () => null) }) as AppApi
+}
+const SESSION = { access_token: 't', refresh_token: 'r', user: { id: ME.id, email: 'ada@example.test' } }
+const auth = {
+  auth: {
+    getSession: async () => ({ data: { session: SESSION }, error: null }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+  },
+} as unknown as SupabaseClient
+function renderApp(api: AppApi, path: string) {
+  for (const k of [`splitpost.tour.${ME.id}`, `splitpost.welcome.${ME.id}`]) window.localStorage.setItem(k, 'seen')
+  window.localStorage.setItem(`splitpost.first-steps.${ME.id}`, 'hidden')
+  return render(
+    <AuthProvider client={auth}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/app/*" element={<MemberRoutes api={api} />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
+  )
+}
+async function noViolations(el: Element) {
+  const r = await axe.run(el, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } })
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`)).toEqual([])
+}
+function setSkin(skin: 'light' | 'dark') {
+  window.localStorage.setItem(THEME_KEY, skin)
+  resetThemeForTests()
+}
+const V3 = { designV2: true, designV3: true }
+
+let meta: HTMLMetaElement
+beforeEach(() => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  meta = document.createElement('meta')
+  meta.name = 'theme-color'
+  meta.content = '#faf7f1'
+  document.head.appendChild(meta)
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  meta.remove()
+  clearLoadCache()
+  clearSessionCaches()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+  resetThemeForTests()
+  for (const a of [DESIGN_V3_ATTRIBUTE, DESIGN_ATTRIBUTE, THEME_ATTRIBUTE]) document.documentElement.removeAttribute(a)
+})
+
+/** A selector list split at its top-level commas (not those inside :is() or :has()). */
+function topLevel(list: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let cur = ''
+  for (const ch of list) {
+    if (ch === '(') depth += 1
+    if (ch === ')') depth -= 1
+    if (ch === ',' && depth === 0) {
+      out.push(cur.trim())
+      cur = ''
+    } else cur += ch
+  }
+  out.push(cur.trim())
+  return out
+}
+
+describe('shared helpers', () => {
+  it('shortCount, clock', () => {
+    expect([shortCount(9), shortCount(999), shortCount(3500), shortCount(27000), shortCount(1_200_000)]).toEqual(['9', '999', '3.5k', '27k', '1.2M'])
+    expect([clock(6), clock(24), clock(65), clock(300)]).toEqual(['0:06', '0:24', '1:05', '5:00'])
+  })
+  it('splitHeadline: the first line, a sentence, or a break at punctuation; the rest goes to the body', () => {
+    expect(splitHeadline('Figs\nfrom the market')).toEqual({ head: 'Figs', rest: 'from the market' })
+    expect(splitHeadline('First light over the ridge, after a four-hour climb in the dark.')).toEqual({ head: 'First light over the ridge', rest: 'after a four-hour climb in the dark.' })
+    expect(splitHeadline('Short one.')).toEqual({ head: 'Short one.', rest: '' })
+  })
+  it('theme: Light is the default only with design_v3 on and nothing chosen; Match device stays a choice', () => {
+    expect(effectiveThemeChoice('system', false, true)).toBe('light')
+    expect(effectiveThemeChoice('system', false, false)).toBe('system')
+    expect(effectiveThemeChoice('system', true, true)).toBe('system')
+    expect(effectiveThemeChoice('dark', true, true)).toBe('dark')
+    expect(themeChosen()).toBe(false)
+    window.localStorage.setItem(THEME_KEY, 'system')
+    expect(themeChosen()).toBe(true)
+  })
+  it('every rule in other.css is gated on design_v3, and every animation is off with reduced motion', () => {
+    const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith('@'))
+    expect(selectors.length).toBeGreaterThan(100)
+    for (const s of selectors) {
+      if (/^(from|to|\d+%)$/.test(s)) continue
+      for (const part of topLevel(s)) expect(part.startsWith(':root[data-design-v3]'), part).toBe(true)
+    }
+    for (const m of css.matchAll(/@keyframes ([\w-]+)/g)) expect(m[1]).toMatch(/^v8o-/)
+    const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n')
+    for (const sel of ["[data-v8-page]", "[data-testid='toast']", '.v8o-skel']) expect(reduced).toContain(sel)
+  })
+})
+
+describe.each(['light', 'dark'] as const)('Top reactions, %s skin', (skin) => {
+  const item = (rank: number): Top => ({
+    id: `${REACTION.id.slice(0, -2)}${10 + rank}`,
+    createdAt: ago(rank),
+    body: 'Same ridge, two winters ago. Still the best.',
+    media: { kind: 'video', source: 'post', width: 1080, height: 1920, hasPoster: true, durationSeconds: 6 },
+    reactor: THEO,
+    original: { id: ORIGINAL.id, creator: MARCUS, media: ORIGINAL.media },
+    splitWithUsername: MARCUS.username,
+    likeCount: 27000 - rank,
+    likedByMe: false,
+    rank,
+    windowLikeCount: 27000 - rank,
+  })
+  it('the list: hero and rows, the three windows as tabs, the plain 50/50 label only under live_points and reaction_identity', async () => {
+    setSkin(skin)
+    const calls: string[] = []
+    const api = makeApi({ ...V3, reactions: true, livePoints: true, reactionIdentity: true }, { topReactions: async (w: string) => (calls.push(w), [item(1), item(2), item(3)]) } as never)
+    renderApp(api, TOP_REACTIONS_PATH)
+    await waitFor(() => expect(screen.getByTestId('v8-top-list').textContent).toContain('50/50'))
+    const list = screen.getByTestId('v8-top-list')
+    expect(screen.getByRole('heading', { level: 1, name: 'Top reactions' })).toBeTruthy()
+    expect(within(list).getByTestId('v8-top-hero')).toBeTruthy()
+    expect(within(list).getAllByTestId('v8-top-row')).toHaveLength(2)
+    expect(list.textContent).toContain('50/50')
+    expect(list.textContent).not.toMatch(/with @/)
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
+    expect(tabs).toEqual(['Today', 'This week', 'All-time'])
+    fireEvent.click(screen.getByTestId('v8-top-tab-week'))
+    await waitFor(() => expect(calls).toContain('week'))
+    expect(screen.getByTestId('v8-top-tab-week').getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('v8-top-foot').textContent).toBe('Ranked by likes on each reaction.')
+    await noViolations(screen.getByTestId('v8-top-list'))
+  })
+  it('without live_points the 50/50 label is left out', async () => {
+    setSkin(skin)
+    renderApp(makeApi({ ...V3, reactions: true }, { topReactions: async () => [item(1), item(2)] } as never), TOP_REACTIONS_PATH)
+    const list = await screen.findByTestId('v8-top-list')
+    expect(list.textContent).not.toContain('50/50')
+  })
+  it('empty (nothing qualifies yet) is its own designed state, not the error', async () => {
+    setSkin(skin)
+    renderApp(makeApi({ ...V3, reactions: true }, { topReactions: async () => [] } as never), TOP_REACTIONS_PATH)
+    const empty = await screen.findByTestId('v8-top-empty')
+    expect(empty.textContent).toContain('Nothing here yet')
+    expect(screen.queryByTestId('v8-top-error')).toBeNull()
+  })
+  it('error: a note and Try again, which reads again', async () => {
+    setSkin(skin)
+    let n = 0
+    renderApp(makeApi({ ...V3, reactions: true }, { topReactions: async () => { n += 1; if (n === 1) throw new Error('boom'); return [] } } as never), TOP_REACTIONS_PATH)
+    await screen.findByTestId('v8-top-error')
+    expect(screen.queryByTestId('v8-top-empty')).toBeNull()
+    fireEvent.click(screen.getByTestId('v8-top-retry'))
+    await screen.findByTestId('v8-top-empty')
+  })
+  it('the read missing (null) or reactions off: unavailable, quietly', async () => {
+    setSkin(skin)
+    renderApp(makeApi({ ...V3, reactions: true }, { topReactions: async () => null } as never), TOP_REACTIONS_PATH)
+    const unavailable = await screen.findByTestId('v8-top-unavailable')
+    // One plain, truthful line: nothing about Home (on member Production the Home rails are hidden too).
+    expect(unavailable.textContent).toBe('Top reactions isn’t available right now.')
+    expect(unavailable.textContent).not.toMatch(/Home/)
+    cleanup()
+    clearLoadCache()
+    renderApp(makeApi({ ...V3, reactions: false }, { topReactions: async () => [item(1)] } as never), TOP_REACTIONS_PATH)
+    await screen.findByTestId('v8-top-unavailable')
+  })
+})
+
+describe('Top reactions with design_v3 off', () => {
+  it('the address is not found, as before', async () => {
+    renderApp(makeApi({ reactions: true }, { topReactions: async () => [] } as never), TOP_REACTIONS_PATH)
+    await screen.findByTestId('member-bar')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('v8-top-list')).toBeNull()
+    expect(screen.queryByTestId('v8-top-empty')).toBeNull()
+    expect(screen.queryByTestId('v8-top-unavailable')).toBeNull()
+  })
+})
+
+describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
+  const api = () =>
+    makeApi(
+      { ...V3, reactions: true, reactionsAvailable: true, takeV2: true, videoPosts: true },
+      {
+        post: async (id: string) => (id === ORIGINAL.id ? ORIGINAL : null),
+        postTakes: async () => [REACTION],
+        postReactions: async () => ({ [ORIGINAL.id]: { takes: 1, takeAllowed: true, reaction: null } }) as never,
+        comments: async () => [],
+        videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10 }),
+      } as never,
+    )
+  it('v8 layout: the headline, the counts pill, React, and the reactions rail; the status bar goes dark over the photo', async () => {
+    setSkin(skin)
+    renderApp(api(), `/app/post/${ORIGINAL.id}`)
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    const article = screen.getByTestId('post')
+    expect(document.querySelector('[data-v8-page="post"]')).toBeTruthy()
+    expect(within(article).getByTestId('post-caption').textContent).toContain('First light over the ridge')
+    expect(within(article).getByTestId('post-actions')).toBeTruthy()
+    expect(screen.getByTestId('nav-back').getAttribute('aria-label')).toBeTruthy()
+    const rail = await screen.findByTestId('v8-post-reactions')
+    expect(within(rail).getByRole('heading').textContent).toBe('1 reaction')
+    await waitFor(() => expect(meta.content).toBe(V8_ON_MEDIA_BAR))
+  })
+  it('React opens the sheet with the real ways (no points text); Escape closes it', async () => {
+    setSkin(skin)
+    renderApp(api(), `/app/post/${ORIGINAL.id}`)
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    const react = await screen.findByRole('button', { name: /^React/ })
+    fireEvent.click(react)
+    const sheet = await screen.findByTestId('v8-react-sheet')
+    expect(within(sheet).getByTestId('v8-react-upload')).toBeTruthy()
+    expect(within(sheet).getByTestId('v8-react-write')).toBeTruthy()
+    // Record only with take_capture, live_camera and video posts.
+    expect(within(sheet).queryByTestId('v8-react-record')).toBeNull()
+    expect(sheet.textContent).not.toMatch(/point|50\/50/i)
+    fireEvent.keyDown(sheet, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('v8-react-sheet')).toBeNull())
+  })
+  // FA-05 applies to the post page under design_v3 (founder decision, Dec 25 2026, "Hybrid"): the media fully first, the
+  // author line and the caption after it, below its bottom edge; a video at the full width with its controls clear.
+  it.each(['photo', 'video'] as const)('FA-05: a %s post’s media comes first, the author line and the caption after it', async (kind) => {
+    setSkin(skin)
+    const post: Post = kind === 'photo' ? ORIGINAL : { ...ORIGINAL, media: { kind: 'video', width: 1280, height: 720, description: null, durationMs: 3000, poster: true } as Post['media'] }
+    renderApp(
+      makeApi({ ...V3, reactions: true }, { post: async () => post, postTakes: async () => [], comments: async () => [], videoLinks: async () => ({}) } as never),
+      `/app/post/${ORIGINAL.id}`,
+    )
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    const article = screen.getByTestId('post')
+    expect(article.getAttribute('data-media')).toBe(kind)
+    const hero = within(article).getByTestId('v8-post-hero')
+    const media = within(hero).getByTestId(kind === 'photo' ? 'post-photo' : 'post-video')
+    const who = within(article).getByTestId('v8-post-who')
+    const caption = within(article).getByTestId('post-caption')
+    const actions = within(article).getByTestId('post-actions')
+    const after = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    // Reading order: media, author line, caption, the counts pill; none of them inside the media block.
+    expect(after(media, who) && after(who, caption) && after(caption, actions)).toBe(true)
+    for (const n of [who, caption, actions]) expect(hero.contains(n)).toBe(false)
+  })
+})
+
+describe('the post page’s media first (FA-05 on the post page, founder decision Dec 25 2026): other.css', () => {
+  const rule = (selector: string) => {
+    const at = css.indexOf(`${selector} {`)
+    expect(at, selector).toBeGreaterThan(-1)
+    return css.slice(at, css.indexOf('}', at))
+  }
+  it('the author line and the caption start below the media: no pull-up over it', () => {
+    expect(css).not.toMatch(/\.v8o-post-body[^{]*\{[^}]*margin-top:\s*-/)
+    expect(rule(":root[data-design-v3] .v8o-post[data-media='photo'] .v8o-post-body,\n:root[data-design-v3] .v8o-post[data-media='video'] .v8o-post-body")).toMatch(/margin-top: 0;/)
+  })
+  it('a video fills the page’s width at its own shape, a tall one capped, filling its frame', () => {
+    const frame = rule(":root[data-design-v3] .v8o-hero [data-testid='post-video'] > [data-ratio]")
+    expect(frame).toMatch(/width: 100% !important;/)
+    expect(frame).toMatch(/max-height: min\(70vh, 600px\) !important;/)
+    expect(frame).not.toMatch(/aspect-ratio/)
+    expect(rule(':root[data-design-v3] .v8o-hero video')).toMatch(/object-fit: cover;/)
+    expect(rule(':root[data-design-v3] .v8o-hero video:fullscreen')).toMatch(/object-fit: contain;/)
+    // The video block takes the player's height: no fixed hero height or minimum around it.
+    expect(css).not.toMatch(/\.v8o-hero \[data-testid='post-video'\] \{/)
+  })
+  it('nothing covers a video’s controls; a photo keeps only a short soft edge', () => {
+    expect(rule(":root[data-design-v3] .v8o-post[data-media='video'] .v8o-hero-fade")).toMatch(/display: none;/)
+    expect(rule(':root[data-design-v3] .v8o-hero-fade')).toMatch(/height: 56px;/)
+  })
+})
+
+describe('the post page with design_v3 off', () => {
+  it('today’s post page: no v8 variant, wrapper or rail', async () => {
+    renderApp(
+      makeApi({ reactions: true }, { post: async () => ORIGINAL, postTakes: async () => [REACTION], comments: async () => [] } as never),
+      `/app/post/${ORIGINAL.id}`,
+    )
+    const article = await screen.findByTestId('post')
+    expect(article.getAttribute('data-variant')).not.toBe('v8-detail')
+    expect(document.querySelector('[data-v8-page]')).toBeNull()
+    expect(screen.queryByTestId('v8-post-reactions')).toBeNull()
+    expect(meta.content).toBe('#faf7f1')
+  })
+})
+
+describe('Settings, Appearance', () => {
+  it('design_v3 on, nothing chosen: Light is checked and the app is light, even on a dark device', async () => {
+    const before = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q.includes('dark'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never
+    resetThemeForTests()
+    onTestFinished(() => {
+      window.matchMedia = before
+    })
+    renderApp(makeApi(V3), '/app/settings')
+    const section = await screen.findByTestId('settings-appearance')
+    expect((within(section).getByTestId('theme-light') as HTMLInputElement).checked).toBe(true)
+    expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBeNull()
+    expect(within(section).getByRole('group', { name: 'Theme' })).toBeTruthy()
+    // Match device is kept, as an explicit choice; it then follows the (dark) device.
+    fireEvent.click(within(section).getByTestId('theme-system'))
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('system')
+    await waitFor(() => expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBe('dark'))
+    fireEvent.click(within(section).getByTestId('theme-light'))
+    await waitFor(() => expect(document.documentElement.getAttribute(THEME_ATTRIBUTE)).toBeNull())
+    expect(section.textContent).toContain('Saved on this device. Text size follows your device')
+    await noViolations(section)
+  })
+  it.each(['light', 'dark'] as const)('%s: the v8 back bar, Appearance first, every row of the list kept', async (skin) => {
+    setSkin(skin)
+    renderApp(makeApi(V3), '/app/settings')
+    await screen.findByTestId('v8-settings-bar')
+    expect((screen.getByTestId(`theme-${skin}`) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy()
+    expect(screen.getByTestId('settings-list')).toBeTruthy()
+    const order = [screen.getByTestId('settings-appearance'), screen.getByTestId('settings-list')]
+    expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+  it('design_v3 off: today’s page header and Appearance (with design_v2), Match device by default', async () => {
+    renderApp(makeApi({ designV2: true }), '/app/settings')
+    await screen.findByTestId('theme-system')
+    expect(screen.queryByTestId('v8-settings-bar')).toBeNull()
+    expect((screen.getByTestId('theme-system') as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(screen.getByTestId('theme-system'))
+    expect(window.localStorage.getItem(THEME_KEY)).toBeNull()
+  })
+})
+
+describe.each(['light', 'dark'] as const)('Insights and Your Clique, %s skin', (skin) => {
+  it('Insights: the v8 bar and the big title with today’s words', async () => {
+    setSkin(skin)
+    renderApp(makeApi(V3), '/app/insights')
+    await screen.findByTestId('v8-insights-bar')
+    expect(screen.getByRole('heading', { level: 1, name: 'Insights' })).toBeTruthy()
+    expect(screen.getByText('How your posts are doing. Only you see this.')).toBeTruthy()
+    expect(document.querySelector('[data-v8-page="insights"]')).toBeTruthy()
+  })
+  it('Your Clique: Manage Clique bar, today’s subtitle, Add to Clique to Discover creators; no reorder or suggestions', async () => {
+    setSkin(skin)
+    renderApp(makeApi({ ...V3, cliqueLoyalty: true }), '/app/clique')
+    await screen.findByTestId('v8-clique-bar')
+    expect(screen.getByRole('heading', { level: 1, name: 'Your Clique' })).toBeTruthy()
+    expect(screen.getByText(/The creators you choose to keep closest, from the people you follow\./)).toBeTruthy()
+    const add = await screen.findByTestId('v8-clique-add')
+    expect(add.getAttribute('href')).toBe('/app/discover?tab=creators&from=clique')
+    expect(document.body.textContent).not.toMatch(/Drag to reorder|Suggested for your Clique/i)
+  })
+})
+
+describe('Insights and Your Clique with design_v3 off', () => {
+  it('no v8 bar or wrapper', async () => {
+    renderApp(makeApi({}), '/app/insights')
+    await screen.findByRole('heading', { level: 1, name: 'Insights' })
+    expect(screen.queryByTestId('v8-insights-bar')).toBeNull()
+    expect(document.querySelector('[data-v8-page]')).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The v8 small reads (insightsTotals, activityNewPosts): shown when they answer, hidden when they answer null.
+
+const TOTALS = {
+  days: 28,
+  totals: { likes: 1200, comments: 48, saves: 64, reactions: 17, reposts: 21 },
+  previous: { likes: 1000, comments: 48, saves: 55, reactions: 20, reposts: 18 },
+  dailyReactions: [
+    { day: '2026-12-20', count: 2 },
+    { day: '2026-12-21', count: 5 },
+  ],
+}
+
+describe.each(['light', 'dark'] as const)('Insights trends, %s skin', (skin) => {
+  it('the four totals against the period before, and the daily reactions; no points words', async () => {
+    setSkin(skin)
+    const asked: Array<number | null> = []
+    renderApp(makeApi(V3, { insightsTotals: async (d: number | null) => (asked.push(d), TOTALS) } as never), '/app/insights')
+    const t = await screen.findByTestId('v8-insights-trends')
+    expect(asked).toEqual([28])
+    expect(within(t).getByTestId('v8-trend-likes').textContent).toContain('1.2k')
+    expect(within(t).getByTestId('v8-trend-likes').textContent).toContain('+20% vs previous 28 days')
+    expect(within(t).getByTestId('v8-trend-comments').textContent).toContain('Same as previous 28 days')
+    expect(within(t).getByTestId('v8-trend-reactions').textContent).toContain('−15% vs previous 28 days')
+    expect(within(t).getByRole('img').getAttribute('aria-label')).toMatch(/^Reactions each day, last 28 days: /)
+    expect(t.textContent).not.toMatch(/point|50\/50|\$/i)
+    await noViolations(t)
+  })
+  it('null (not on this database, or switched off): the section is left out', async () => {
+    setSkin(skin)
+    renderApp(makeApi(V3, { insightsTotals: async () => null } as never), '/app/insights')
+    await screen.findByTestId('v8-insights-bar')
+    await waitFor(() => expect(screen.queryByTestId('v8-insights-trends-loading')).toBeNull())
+    expect(screen.queryByTestId('v8-insights-trends')).toBeNull()
+  })
+})
+
+describe('Insights trends with design_v3 off', () => {
+  it('never read, never shown', async () => {
+    const read = vi.fn(async () => TOTALS)
+    renderApp(makeApi({}, { insightsTotals: read } as never), '/app/insights')
+    await screen.findByRole('heading', { level: 1, name: 'Insights' })
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(read).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('v8-insights-trends')).toBeNull()
+  })
+})
+
+const FEED_SWITCHES = { activityCentre: true, activityCentreAvailable: true, activityFeed: true }
+const newPost = (key: string, h: number, unread: boolean) => ({ key, kind: 'post', at: ago(h), actor: MARCUS, postId: ORIGINAL.id, commentId: null, excerpt: 'First light over the ridge', unread, media: null })
+const feedApi = (switches: Partial<Features>, newPosts: unknown, extra: Partial<AppApi> = {}) =>
+  makeApi(switches, {
+    activityFeed: async () => ({ readThrough: null, items: [] }),
+    activitySummary: async () => ({ fresh: 0, unreadReplies: 0 }),
+    activityNewPosts: async () => newPosts,
+    ...extra,
+  } as never)
+
+describe.each(['light', 'dark'] as const)('Activity, New posts, %s skin', (skin) => {
+  it('a New posts view lists them ("posted"); opening one marks it read', async () => {
+    setSkin(skin)
+    const marked: string[][] = []
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, { readThrough: null, items: [newPost('n1', 1, true), newPost('n2', 30, false)] }, { markActivityRead: async (k: string[]) => void marked.push(k) } as never), '/app/activity')
+    const chip = await screen.findByTestId('activity-filter-posts')
+    expect(chip.textContent).toBe('New posts')
+    fireEvent.click(chip)
+    const rows = await screen.findAllByTestId('activity-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].getAttribute('data-kind')).toBe('post')
+    expect(rows[0].textContent).toContain('Marcus Bell posted')
+    expect(rows[0].getAttribute('data-unread')).toBe('true')
+    fireEvent.click(within(rows[0]).getByRole('link'))
+    await waitFor(() => expect(marked).toEqual([['n1']]))
+  })
+  it('the read fails: no New posts view (it shows only when the read answers)', async () => {
+    setSkin(skin)
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null, { activityNewPosts: async () => { throw new Error('boom') } } as never), '/app/activity')
+    await screen.findByTestId('activity-filter')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+  })
+  it('null: no New posts view', async () => {
+    setSkin(skin)
+    renderApp(feedApi({ ...V3, ...FEED_SWITCHES }, null), '/app/activity')
+    await screen.findByTestId('activity-filter')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+  })
+})
+
+describe('Activity with design_v3 off', () => {
+  it('the new-posts read is never made and there is no New posts view', async () => {
+    const read = vi.fn(async () => ({ readThrough: null, items: [newPost('n1', 1, true)] }))
+    renderApp(feedApi({ designV2: true, ...FEED_SWITCHES }, null, { activityNewPosts: read } as never), '/app/activity')
+    await screen.findByTestId('activity-filter')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(read).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
+  })
+})

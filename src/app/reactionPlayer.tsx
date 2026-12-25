@@ -1,13 +1,15 @@
 import clsx from 'clsx'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeftRight, Maximize2, Minimize2, Move, Pause, Play, RotateCcw } from 'lucide-react'
+import { ArrowLeftRight, Maximize2, Minimize2, Move, Pause, Play, RotateCcw, Volume1, Volume2, VolumeX } from 'lucide-react'
 import type { Post, ReactionOriginal, TakePiece, VideoLinks } from './api'
 import { useAppApi } from './AppApiContext'
 import { clock, originalAt, reactionTimeline, segmentAt, spokenTime, type Timeline } from './reactionTimeline'
 import { useVideoLinks } from './video'
 import { PhotoThumb } from './media'
 import { TEXT_SHOW_MS } from './takeSequence'
+import { LOWERED_VOLUME } from './reactionQuestions'
+import { NEXT_REACTION_ORIGINAL_SOUND, reactionOriginalSound, setReactionOriginalSound, type ReactionOriginalSound } from './videoAutoplay'
 
 /**
  * SP-PRODUCT-004B: a recorded reaction played as one video. The original is the main picture (founder decision, Dec 16,
@@ -15,7 +17,8 @@ import { TEXT_SHOW_MS } from './takeSequence'
  * a small window in a corner, one after another on one timeline (the joins don't show). Both show before playback (their
  * posters, and the original's frame at the moment the reaction begins). A tap on the small window swaps the two, a drag
  * (or its Move menu, from the keyboard or a screen reader) puts it in another corner, and one control (play and pause,
- * one timeline, full screen) drives both. Neither video is ever stretched (object-contain), and the small window never
+ * one timeline, full screen) drives both. Neither video is ever stretched: the main picture is whole (object-contain); with
+ * the switch on the small window is filled (object-cover, reactionVideoFit), and full screen shows both whole. The small window never
  * covers the credit or a control. The same player is the preview before sharing and the reaction in Home, so what the member previews is what
  * others see.
  *
@@ -128,6 +131,27 @@ export function immersiveAspect(width: number | null | undefined, height: number
   const r = width && height && width > 0 && height > 0 ? width / height : 4 / 3
   return Math.min(16 / 9, Math.max(3 / 4, r))
 }
+
+/**
+ * Founder request (Dec 24, the Floating card): a video in the floating window fills it edge to edge (object-fit:
+ * cover, centred), as feed videos do (#415, docs/sp-product-007/MEDIA-CONSISTENCY.md), so a landscape clip is no
+ * longer a thin strip on navy. The main picture keeps its whole frame (contain), and full screen always shows each
+ * video whole (contain). With the switch off the player is as before (contain).
+ */
+export function reactionVideoFit(identity: boolean, small: boolean, expanded: boolean): 'cover' | 'contain' {
+  return identity && small && !expanded ? 'cover' : 'contain'
+}
+const FIT_CLASS = { cover: 'object-cover', contain: 'object-contain' } as const
+/**
+ * A remote clip without a poster shows its first frame from its header (a media fragment, as the feed's video tiles do,
+ * UX-38), so browsers that draw nothing for preload="metadata" alone (iOS Safari) still show a picture before Play.
+ */
+export function clipSource(src: string, poster: string | null | undefined): string {
+  return poster || src.startsWith('blob:') || src.includes('#') ? src : `${src}#t=0.1`
+}
+/** The original's level for each choice of the original-sound control. */
+export const ORIGINAL_SOUND_VOLUME: Record<ReactionOriginalSound, number> = { full: 1, lowered: LOWERED_VOLUME, muted: 0 }
+const ORIGINAL_SOUND_WORD: Record<ReactionOriginalSound, string> = { full: 'full', lowered: 'lowered', muted: 'muted' }
 const first = (name: string) => name.trim().split(/\s+/)[0] || name
 
 export type PlayerOriginal004B =
@@ -176,6 +200,7 @@ export function ReactionPlayer({
   autoStart = false,
   fill = false,
   identity = false,
+  leadWithReaction = false,
 }: {
   /** One per segment of the timeline, in order: the clip's link (null when it can't be played now); null while they load. */
   clips: Array<string | null> | null
@@ -199,6 +224,11 @@ export function ReactionPlayer({
    * on the controls, and playback held together while either video waits for data. Off, the player is as before.
    */
   identity?: boolean
+  /**
+   * Premium redesign (design_v3): the reaction leads (the main picture) and the original is the small inset, until the
+   * viewer swaps them. Off: the original leads, as before.
+   */
+  leadWithReaction?: boolean
 }) {
   const reactorName = reactorNameGiven ?? 'The reaction'
   // In a preview (no reactor named) the reaction is the member's own.
@@ -211,8 +241,12 @@ export function ReactionPlayer({
   const [ended, setEnded] = useState(false)
   // Founder decision (Dec 16): the original is the main picture and the reaction the small window, until the viewer
   // swaps them (a tap on the small window) or opens the player full screen.
-  const [swapped, setSwapped] = useState(false)
+  const [swapped, setSwapped] = useState(leadWithReaction)
+  const [clipAspect, setClipAspect] = useState<number | null>(null)
   const [expanded, setExpanded] = useState(false)
+  // Founder request (Dec 24): the original's sound under the reaction (full, lowered or muted), remembered on this
+  // device. Only the original changes; the reaction's own sound is untouched.
+  const [origSound, setOrigSound] = useState<ReactionOriginalSound>(() => reactionOriginalSound())
   // The viewer can put the small window in any corner (a drag, or its Move menu); a new corner from outside (the
   // recorder's, in the preview) wins.
   const [pos, setPos] = useState<Corner>(corner)
@@ -232,6 +266,23 @@ export function ReactionPlayer({
   const expandRef = useRef<HTMLButtonElement>(null)
   const tRef = useRef(0)
   tRef.current = t
+  // The original's level follows the choice (silent before Play, as before).
+  useEffect(() => {
+    const o = origRef.current
+    if (!o) return
+    try {
+      o.muted = !started || origSound === 'muted'
+      o.volume = origSound === 'lowered' ? ORIGINAL_SOUND_VOLUME.lowered : 1
+    } catch {
+      // A browser that fixes the level (iOS Safari): muted still applies.
+    }
+  }, [origSound, started, original.kind])
+  function changeOrigSound() {
+    const nextLevel = NEXT_REACTION_ORIGINAL_SOUND[origSound]
+    setOrigSound(nextLevel)
+    setReactionOriginalSound(nextLevel)
+    setSaid(`${creditName}'s original sound ${ORIGINAL_SOUND_WORD[nextLevel]}`)
+  }
   const { i } = segmentAt(timeline, t)
   const seg = timeline.segments[i]
   const list = clips ?? []
@@ -470,7 +521,10 @@ export function ReactionPlayer({
   const swapLabel = swapped ? `Show ${creditName}'s ${noun} larger` : `Show ${reactorName}'s reaction larger`
   const smallName = swapped ? `${creditName}'s ${noun}` : `${reactorName}'s reaction`
   const onMedia = expanded
-  const aspect = identity && original.kind !== 'gone' ? (original.aspect ?? 4 / 3) : null
+  // Premium redesign (design_v3, PR B; the hosted reaction-pip run, Dec 24): where the reaction leads, the frame takes
+  // the reaction clip's own shape once its header is read (upright 3:4 until then), so the reaction is not shown small
+  // inside a wide original's frame. Nothing is stretched: the main picture stays whole (object-contain).
+  const aspect = identity && original.kind !== 'gone' ? (leadWithReaction ? (clipAspect ?? 3 / 4) : (original.aspect ?? 4 / 3)) : null
   const originalFirst = first(creditName)
   const reactorFirst = reactorNameGiven === undefined ? reactorChip : first(reactorChip)
   const controls = (
@@ -503,6 +557,20 @@ export function ReactionPlayer({
       <span className={clsx('shrink-0 text-caption tabular-nums', identity || onMedia ? 'text-on-media' : 'text-text-secondary', identity && 'px-1')} aria-hidden="true">
         {clock(t)} / {clock(timeline.totalMs)}
       </span>
+      {/* Founder request (Dec 24): the original's sound, full, lowered or muted, while the reaction plays. */}
+      {identity && original.kind === 'video' && (
+        <button
+          type="button"
+          onClick={changeOrigSound}
+          className={clsx('grid size-11 shrink-0 place-items-center rounded-full text-on-media hover:bg-on-media/15', ON_MEDIA_FOCUS)}
+          aria-label={`Original sound: ${ORIGINAL_SOUND_WORD[origSound]}`}
+          title={`Original sound: ${ORIGINAL_SOUND_WORD[origSound]}. Change to ${ORIGINAL_SOUND_WORD[NEXT_REACTION_ORIGINAL_SOUND[origSound]]}`}
+          data-testid="reaction-original-sound"
+          data-level={origSound}
+        >
+          {origSound === 'muted' ? <VolumeX className="size-5" aria-hidden="true" /> : origSound === 'lowered' ? <Volume1 className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
+        </button>
+      )}
       <button
         ref={expandRef}
         type="button"
@@ -562,12 +630,13 @@ export function ReactionPlayer({
               src={originalSrc}
               poster={startAt > 0 ? undefined : (original.poster ?? undefined)}
               playsInline
-              muted={!started}
+              muted={!started || origSound === 'muted'}
               preload={startAt > 0 && !started ? 'metadata' : preload(original.poster)}
               aria-label={`Original by ${creditName}`}
               onWaiting={originalWaiting}
               onPlaying={originalPlaying}
-              className="absolute inset-0 h-full w-full object-contain"
+              className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[reactionVideoFit(identity, originalSmall, expanded)])}
+              data-fit={reactionVideoFit(identity, originalSmall, expanded)}
               data-start-ms={startAt}
               data-testid="reaction-original-video"
             />
@@ -621,15 +690,17 @@ export function ReactionPlayer({
                   ref={(el) => {
                     clipRefs.current[k] = el
                   }}
-                  src={c}
+                  src={k === 0 ? clipSource(c, clipPosters[0]) : c}
                   poster={k === 0 ? (clipPosters[0] ?? undefined) : undefined}
                   playsInline
                   preload={k === 0 ? preload(clipPosters[0]) : started ? 'auto' : 'none'}
+                  onLoadedMetadata={k === 0 && leadWithReaction ? (e) => e.currentTarget.videoWidth > 0 && setClipAspect(immersiveAspect(e.currentTarget.videoWidth, e.currentTarget.videoHeight)) : undefined}
                   onTimeUpdate={(e) => onTime(k, e.currentTarget)}
                   onWaiting={() => clipWaiting(k)}
                   onPlaying={() => clipPlaying(k)}
                   onEnded={() => k === i && next()}
-                  className={clsx('absolute inset-0 h-full w-full object-contain', k !== i && 'invisible')}
+                  className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[reactionVideoFit(identity, reactionSmall, expanded)], k !== i && 'invisible')}
+                  data-fit={reactionVideoFit(identity, reactionSmall, expanded)}
                   data-testid="reaction-clip"
                   data-active={k === i ? '' : undefined}
                 />
@@ -812,6 +883,7 @@ export function RecordedReaction({
   creditName,
   reactorName,
   identity = false,
+  leadWithReaction = false,
 }: {
   takeId: string
   original: ReactionOriginal | null
@@ -820,6 +892,8 @@ export function RecordedReaction({
   reactorName: string
   /** SP-PRODUCT-005B2 (reaction_identity), passed to the player. */
   identity?: boolean
+  /** Premium redesign (design_v3), passed to the player: the reaction leads, the original is the inset. */
+  leadWithReaction?: boolean
 }) {
   const api = useAppApi()
   const [clips, setClips] = useState<Record<string, VideoLinks> | null>(null)
@@ -862,6 +936,7 @@ export function RecordedReaction({
         reactorName={reactorName}
         label={label}
         identity={identity}
+        leadWithReaction={leadWithReaction}
       />
       {original && (
         <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">

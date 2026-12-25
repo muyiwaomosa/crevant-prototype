@@ -29,6 +29,8 @@ import type { AppApi, AudienceInsights, BoostOverview, Comment, ConnectionProgre
 import { wpfOverrides } from './wpf'
 import { insightsOverrides } from './insights'
 import { sp005uiOverrides } from './sp005ui'
+import { premiumOverrides } from './premium'
+import { v8ProfileOverrides } from './v8profile'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ME = { id: id(1), username: 'ada', displayName: 'Ada Okafor' }
@@ -424,6 +426,10 @@ if (SP === 'reposts') {
 if (SP === 'nofigures') Object.assign(known, { connectionProgress: async () => null, pointsSchedule: async () => null, boostOverview: async () => null })
 // SP-PRODUCT-005 UI corrections: the reaction card, its picture in picture and My Split's three examples (sp005ui.ts).
 if (SP === 'sp005ui') Object.assign(known, sp005uiOverrides({ me: ME, priya: PRIYA, lena: LENA, marcus: MARCUS, ago }))
+// Premium redesign PR A (?sp=premium, design_v3; &v3=0 for the same Home with it off): premium.ts.
+if (SP === 'premium') Object.assign(known, premiumOverrides({ me: ME, priya: PRIYA, lena: LENA, marcus: MARCUS, noor: NOOR, theo: THEO, hana: HANA, ago, photos: PHOTOS, relationships, relationship, progress }))
+// v8 Profile + Create (bucket profile-create): Noor's profile, your own profile's tabs, covers and Member since.
+if (SP === 'premium') Object.assign(known, v8ProfileOverrides({ me: ME, noor: NOOR, priya: PRIYA, hana: HANA, marcus: MARCUS, ago, photos: PHOTOS, base: { ...known } }))
 // SP-PRODUCT-006A (?sp=signature): the Signature look (design_v2) on the ordinary Home, with the Activity bell; add
 // &paused=1 for paused points. Sample people and points only.
 if (SP === 'signature') {

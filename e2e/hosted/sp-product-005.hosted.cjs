@@ -85,7 +85,10 @@
  * (touch-action on the window and its ancestors, as a phone reads it); scrolling past it earns nothing ("Simply
  * scrolling past a video must never automatically generate Connection Points": no viewing session, no "played" view,
  * and the member's points, app_my_points and app_connection_progress, unchanged); after a pause it is locked again. At
- * the end both creators' points are read again: unchanged since the reaction was made. Extra screenshots of those
+ * the end both creators' points are read again: unchanged since the reaction was made. Founder request (Dec 24): before
+ * playback the reaction in the floating window is fitted with cover and fills the window, the main picture with
+ * contain, and the clip has a poster or a first-frame fragment; while playing, the original-sound control (44 px,
+ * from the keyboard) goes full, lowered, muted and back to full, changing the original only, never the reaction. Extra screenshots of those
  * states: pip-real/pip-real-<width>-<theme>-<ready|playing|scrolled|paused>.png (not in the plan's count).
  *
  * Not covered by this run, reported as SKIP rows with the reason, not failures: a reaction's video picture in picture
@@ -418,6 +421,21 @@ async function toTop(loc) {
   })
   await sleep(400)
 }
+// Premium redesign (design_v3): the app marks the root while the switch is on, as it reads it (never changed here).
+const designV3 = (page) => page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on').catch(() => false)
+// My Split restructure (design_v3): every section below How you earn is one row of More, its exact content kept in the
+// page but hidden until its row is opened. Opens the row (as a member taps it) and answers its panel, or null when the
+// page has no such row; with design_v3 off this is never called, so My Split is read exactly as before.
+async function openSplitMore(page, key) {
+  const item = page.locator(`[data-testid="v3-split-more-item"][data-key="${key}"]`)
+  if (!(await item.count())) return null
+  const row = page.locator(`[data-testid="v3-split-more-row"][data-key="${key}"]`).first()
+  if (!(await visible(row, TIMEOUT / 2))) return null
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click()
+  const panel = page.locator(`[data-testid="v3-split-more-panel"][data-key="${key}"]`).first()
+  await visible(panel, TIMEOUT / 2)
+  return panel
+}
 
 // ---------------------------------------------------------------------------
 // SP-PRODUCT-005 real video picture in picture: one video reaction made through the app, then played on Home.
@@ -506,7 +524,7 @@ async function publishOriginalVideo(ctx) {
 async function pageState(page) {
   return page.evaluate(() => {
     const vis = (el) => !!el && el.getClientRects().length > 0
-    const ids = ['post', 'react-icon', 'add-take', 'take-unavailable', 'reaction-flow', 'reaction-modes', 'reaction-recorder', 'camera-help',
+    const ids = ['post', 'react-icon', 'add-take', 'v8-react', 'v8-react-sheet', 'v8-react-record', 'take-unavailable', 'reaction-flow', 'reaction-modes', 'reaction-recorder', 'camera-help',
       'reaction-pip-video', 'reaction-record', 'reaction-done', 'reaction-preview', 'reaction-share', 'reaction-share-without', 'error-note', 'tour-overlay']
     const present = ids.map((id) => {
       const els = [...document.querySelectorAll(`[data-testid="${id}"]`)]
@@ -566,10 +584,28 @@ async function makeRecordedReaction(page, ctx, originalId) {
     await settle(page)
     await post.waitFor({ timeout: TIMEOUT * 1.5 })
   })
-  await videoStep(page, 'press React', `[data-testid="react-icon"] or [data-testid="add-take"] in article[data-post-id="${originalId}"]`, async () => {
-    const react = post.locator('[data-testid="react-icon"], [data-testid="add-take"]').first()
+  // v8 post page (design_v3, Dec 25): React is the white React pill ([data-testid="v8-react"]); with take_v2 on it opens
+  // the React sheet of the ways that are open, where Record (open while take_capture, live_camera and video posts are)
+  // opens the same reaction screen on Record, asking for the camera in that tap. Before v8: the React icon (or Add take).
+  await videoStep(page, 'press React', `[data-testid="react-icon"], [data-testid="add-take"] or the v8 React pill [data-testid="v8-react"] (then Record in its sheet) in article[data-post-id="${originalId}"]`, async () => {
+    const react = post.locator('[data-testid="react-icon"], [data-testid="add-take"], [data-testid="v8-react"]').first()
     await react.waitFor({ timeout: TIMEOUT * 1.5 })
+    const v8 = (await react.getAttribute('data-testid')) === 'v8-react'
     await react.click()
+    if (v8) {
+      // The sheet (take_v2 on), or the reaction screen at once (take_v2 off, as before v8).
+      const sheet = page.getByTestId('v8-react-sheet')
+      const opened = await Promise.race([
+        sheet.waitFor({ timeout: TIMEOUT * 1.5 }).then(() => 'sheet'),
+        page.getByTestId('reaction-flow').waitFor({ state: 'attached', timeout: TIMEOUT * 1.5 }).then(() => 'flow'),
+      ]).catch(() => null)
+      if (!opened) throw new Error('the React pill opened neither the React sheet nor the reaction screen')
+      if (opened === 'sheet') {
+        const record = sheet.getByTestId('v8-react-record')
+        if (!(await record.count())) throw new Error(`the React sheet offers no Record (it offers ${(await sheet.locator('[data-testid^="v8-react-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))).join(', ') || 'nothing'})`)
+        await record.click()
+      }
+    }
   })
   // The reaction screen's wrapper holds no box of its own (the recorder is a full-screen dialog in a portal on the
   // body), so it is waited for in the DOM, never as "visible".
@@ -823,6 +859,38 @@ async function pipPlayback(page, ctx, immersive, w, theme, notes, problems) {
     if (b1.locked) problems.push('while playing the floating window is still locked')
     if (!hb) problems.push('while playing the floating window has no move handle')
     else if (hb.width < 43.5 || hb.height < 43.5) problems.push(`the move handle is ${Math.round(hb.width)}x${Math.round(hb.height)}px, under 44px`)
+    // Founder request (Dec 24): the original's sound, while the reaction plays: one labelled 44px control in the bar,
+    // full, then lowered, then muted; only the original changes (the reaction's own clip keeps its sound). Put back to
+    // full at the end (the choice is kept on this device only; nothing is sent).
+    const sound = player.getByTestId('reaction-original-sound').first()
+    if (!(await sound.count())) problems.push("the reaction has no control for the original's sound")
+    else {
+      const levels = () => player.evaluate((p) => {
+        const o = p.querySelector('[data-testid="reaction-original-video"]')
+        const c = p.querySelector('[data-testid="reaction-clip"][data-active]') || p.querySelector('[data-testid="reaction-clip"]')
+        return { o: o && { muted: o.muted, volume: Math.round(o.volume * 100) / 100 }, c: c && { muted: c.muted, volume: Math.round(c.volume * 100) / 100 } }
+      })
+      const sb = await sound.boundingBox().catch(() => null)
+      const steps = []
+      for (let k = 0; k < 3; k++) {
+        const name = await sound.getAttribute('aria-label')
+        steps.push({ name, ...(await levels()) })
+        await sound.focus()
+        await page.keyboard.press('Enter')
+        await sleep(200)
+      }
+      const back = await sound.getAttribute('aria-label')
+      notes.push(`original sound: ${sb ? `${Math.round(sb.width)}x${Math.round(sb.height)}px` : 'no box'}; ${steps.map((x) => `"${x.name}" original ${x.o ? `${x.o.muted ? 'muted' : 'on'} ${x.o.volume}` : 'none'}, reaction ${x.c ? `${x.c.muted ? 'muted' : 'on'} ${x.c.volume}` : 'none'}`).join('; ')}; then "${back}"`)
+      if (!sb || sb.width < 43.5 || sb.height < 43.5) problems.push(`the original-sound control is ${sb ? `${Math.round(sb.width)}x${Math.round(sb.height)}px` : 'not laid out'}, under 44px`)
+      const [full, lowered, muted] = steps
+      if (full.name !== 'Original sound: full' || lowered.name !== 'Original sound: lowered' || muted.name !== 'Original sound: muted' || back !== 'Original sound: full')
+        problems.push(`the original-sound control did not cycle full, lowered, muted, full (${steps.map((x) => x.name).join(', ')}, ${back})`)
+      if (!full.o || full.o.muted || full.o.volume !== 1) problems.push('at full the original is not playing at full sound')
+      // iOS Safari fixes the level; this run is Chromium, which applies it.
+      if (!lowered.o || lowered.o.muted || !(lowered.o.volume > 0 && lowered.o.volume < 1)) problems.push('lowered did not lower the original')
+      if (!muted.o || !muted.o.muted) problems.push('muted did not mute the original')
+      if (steps.some((x) => !x.c || x.c.muted || x.c.volume !== 1)) problems.push("changing the original's sound changed the reaction's own sound")
+    }
     // The drag: by the handle, toward the opposite corner; it settles in a corner, inside the video, still playing.
     if (hb && b1.frame && b1.pip) {
       const corner0 = (await times()).corner
@@ -1037,7 +1105,7 @@ async function run(browser, w, theme) {
       const split = await post.getByTestId('reaction-split-card').count()
       const embed = await post.getByTestId('reaction-embed').count()
       // SP-PRODUCT-007 (Floating): words to a photo or video original are immersive now; the Split Card is for text originals.
-      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"]').count()
+      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"], [data-testid="reaction-attribution-header"][data-style="v3"]').count()
       notes.push(`split card ${split > 0}, embedded original ${embed > 0}, Floating identity ${floating > 0}`)
       if (split) {
         const hd = await reactionHeader(post)
@@ -1075,15 +1143,24 @@ async function run(browser, w, theme) {
         const own = el.querySelector('[data-testid="reaction-own"][data-position="small"] [data-testid="reaction-own-credit"]')
         const frame = el.querySelector('[data-testid="reaction-frame"], [data-testid="reaction-original-media"]')
         const cap = el.querySelector('[data-testid="post-caption"]')
+        const line = head?.querySelector('[data-testid="reaction-identity"]')
         return {
           floating: head?.getAttribute('data-style') === 'floating',
+          // Premium redesign (design_v3 on): the reaction-led header instead, one avatar and one line naming both.
+          v3: head?.getAttribute('data-style') === 'v3' && document.documentElement.getAttribute('data-design-v3') === 'on',
+          v3ok: !!head && head.querySelectorAll('[data-testid="member-avatar-link"]').length === 1 && !!line && line.getBoundingClientRect().height <= 24.5 && / reacted to /.test(head.getAttribute('aria-label') || ''),
           symbol: !!el.querySelector('[data-testid="reaction-symbol"] [data-testid="splitpost-reaction-icon"]'),
           label: own ? own.textContent : null,
           captionBelow: cap && frame ? cap.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom - 1 : null,
         }
       })
-      notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
-      if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      if (fl.v3) {
+        notes.push(`design_v3: reaction-led header (one avatar, one line, named in full) ${fl.v3ok}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+        if (!fl.v3ok) problems.push('the reaction header is not the design_v3 reaction-led one (one avatar, one line, named in full)')
+      } else {
+        notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+        if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      }
       if (fl.label !== null && !/^(Reaction · |Your reaction)/.test(fl.label)) problems.push(`the floating window is labelled "${fl.label}", not "Reaction · <name>"`)
       if (fl.captionBelow === false) problems.push('the reaction caption sits above the media')
       // SP-PRODUCT-005 UI corrections: the media ends above the bottom navigation; before playback the floating window
@@ -1104,6 +1181,31 @@ async function run(browser, w, theme) {
       if (g.frameBottom !== null && g.frameBottom > limit) problems.push(`the reaction media runs under the bottom navigation (${g.frameBottom} > ${limit})`)
       if (g.inside === false) problems.push('the floating window reaches outside the video')
       if (sw.reaction_identity && (g.locked === false || g.handle)) problems.push('before playback the floating window is not locked (or a move handle shows)')
+      // Founder request (Dec 24): the floating window is filled (object-fit cover, no thin strip on navy), the main
+      // picture whole (contain); a clip shows its poster, or its first frame (#t=0.1) where it has none.
+      if (sw.reaction_identity && created) {
+        // Whichever leads: the reaction is the small window by default; with design_v3 on the reaction leads (the main
+        // picture) and the original is the small window. The same properties are measured on whichever is where.
+        const fit = await immersive.evaluate((el) => {
+          const window_ = el.querySelector('[data-testid="reaction-own"][data-position="small"], [data-testid="reaction-original"][data-position="small"]')
+          const small = window_ && (window_.querySelector('video[data-testid="reaction-clip"][data-active]') || window_.querySelector('video'))
+          const mainBox = el.querySelector('[data-testid="reaction-own"][data-position="main"], [data-testid="reaction-original"][data-position="main"]')
+          const main = mainBox && (mainBox.querySelector('video[data-testid="reaction-clip"][data-active]') || mainBox.querySelector('video'))
+          const clip = el.querySelector('video[data-testid="reaction-clip"][data-active]') || el.querySelector('video[data-testid="reaction-clip"]')
+          const box = (e) => e && e.getBoundingClientRect()
+          const sb = box(small)
+          const ob = box(window_)
+          return { primary: window_ ? (window_.getAttribute('data-testid') === 'reaction-own' ? 'original' : 'reaction') : null,
+            small: small ? getComputedStyle(small).objectFit : null, main: main ? getComputedStyle(main).objectFit : null,
+            fills: sb && ob ? Math.abs(sb.width - ob.width) <= 8 && Math.abs(sb.height - ob.height) <= 8 : null,
+            poster: clip ? clip.getAttribute('poster') !== null : null, firstFrame: clip ? /#t=/.test(clip.getAttribute('src') || '') : null }
+        })
+        notes.push(`${fit.primary === 'reaction' ? 'the reaction leads (the original in the floating window)' : 'the original leads (the reaction in the floating window)'}; floating window video fitted ${fit.small}, fills the window ${fit.fills}; the reaction clip's poster ${fit.poster}, first frame fragment ${fit.firstFrame}; main picture fitted ${fit.main}`)
+        if (fit.small !== 'cover') problems.push(`the video in the floating window is fitted with ${fit.small}, not cover`)
+        if (fit.fills === false) problems.push("the floating window's video box does not fill the window")
+        if (fit.main !== null && fit.main !== 'contain') problems.push(`the main picture is fitted with ${fit.main}, not contain`)
+        if (fit.poster === false && fit.firstFrame === false) problems.push('the reaction clip has neither a poster nor a first-frame fragment, so nothing shows before Play')
+      }
       // SP-PRODUCT-005 real video picture in picture: played for real, on the run's own reaction only.
       if (created && sw.reaction_identity) {
         await pipPlayback(page, ctx, immersive, w, theme, notes, problems)
@@ -1135,22 +1237,55 @@ async function run(browser, w, theme) {
       // SP-PRODUCT-007 (Porcelain, 007E), design_v2 on: a visitor sees Posts and Reactions only (Maya has a repost, so a
       // Reposts tab would show if it were offered), the tabs never scroll sideways, and Support is the nonfinancial sheet.
       if (sw.design_v2 && tabs) {
-        const names = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
+        // v8 (bucket profile-create): a visitor's tabs carry the counts ("Posts · 48"); the names are read without them.
+        const v8Tabs = (await page.getByTestId('profile-tabs').getAttribute('data-design')) === 'v8'
+        const shownNames = (await page.getByTestId('profile-tabs').getByRole('tab').allInnerTexts()).map((t) => t.trim())
+        if (v8Tabs && shownNames.some((n) => !/^(Posts|Reactions) · [\d.,]+[KkMm]?$/.test(n))) problems.push(`v8 visitor tabs are ${shownNames.join(', ')}, not counted Posts and Reactions`)
+        const names = v8Tabs ? shownNames.map((n) => n.replace(/ · [\d.,]+[KkMm]?$/, '')) : shownNames
         const scrolls = await page.getByTestId('profile-tabs').evaluate((el) => el.scrollWidth - el.clientWidth)
         notes.push(`visitor tabs ${names.join(', ')}; tab row overflow ${scrolls}px`)
         if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
         if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
         const support = page.getByTestId('support-creator-button')
+        // Premium redesign (design_v3, founder, Dec 24): the same Support button beside Follow and Clique (the words-only
+        // card is gone); on a Staging build its sheet leads with the prototype's financial ideas (checked below).
+        const v3on = await page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on')
+        if (v3on && (await page.getByTestId('v3-support-card').count())) problems.push('the design_v3 Support card is still on the visitor profile')
         if (!(await support.count())) problems.push('no Support button on a visitor profile')
         else {
           await support.click()
           const sheet = page.getByTestId('support-creator-sheet')
           await sheet.waitFor({ timeout: TIMEOUT / 2 })
-          // The nonfinancial part only (the Staging-only prototype link at its foot is labelled as such).
+          // design_v3 on a Staging build: the prototype's financial ideas lead the sheet, words only, both "Coming later",
+          // no prices, dates, controls or fields.
+          const lead = sheet.getByTestId('support-prototype-lead')
+          if (v3on && (await lead.waitFor({ timeout: 4000 }).then(() => true, () => false))) {
+            const l = await lead.evaluate((el) => {
+              const body = el.closest('[data-testid="support-creator-sheet"]').querySelector('.sig-tokens')
+              // v8 (bucket profile-create, Dec 25): the sheet's head (the creator's portrait and @handle, under the title)
+              // comes first; it names who the sheet is about and offers nothing. The prototype leads every way to support.
+              const kids = [...body.children]
+              const head = kids[0]?.getAttribute('data-testid') === 'v8-support-head' && !kids[0].querySelector('button, a, input, select, textarea, [role="button"]')
+              return {
+                first: (head ? kids[1] : kids[0]) === el,
+                head,
+                text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+                later: [...el.querySelectorAll('[data-available="later"]')].map((n) => n.getAttribute('data-testid')),
+                controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length,
+              }
+            })
+            const price = l.text.match(/\$|€|£|\d+\s*(?:a|per)\s*month|card number|billing|checkout|\d{1,2}\s?(?:January|February|March|April|May|June|July|August|September|October|November|December)/i)
+            notes.push(`design_v3 Support sheet leads with the Staging prototype ${l.first}${l.head ? ' (after the v8 head: portrait and @handle)' : ''}: ${l.later.join(', ')}; controls ${l.controls}; prices or dates ${price ? `"${price[0]}"` : 'none'}`)
+            if (!l.first) problems.push('the Staging prototype does not lead the design_v3 Support sheet')
+            if (l.later.join('|') !== 'support-option-one-time|support-option-membership' || (l.text.match(/Coming later/g) || []).length !== 2) problems.push('the leading prototype is not one-time support and monthly membership, both "Coming later"')
+            if (l.controls) problems.push(`the leading prototype has ${l.controls} controls (it is words only)`)
+            if (price) problems.push(`the leading prototype has a price, payment wording or a date ("${price[0]}")`)
+          } else if (v3on) notes.push('design_v3 Support sheet: no Staging prototype in this build (the gate is closed)')
+          // The nonfinancial part only (the Staging-only prototype, at its foot or leading it, is labelled as such).
           const text = flat(
             await sheet.evaluate((el) => {
               const c = el.cloneNode(true)
-              c.querySelectorAll('[data-testid="support-prototype-button"]').forEach((n) => n.remove())
+              c.querySelectorAll('[data-testid="support-prototype-button"], [data-testid="support-prototype-lead"]').forEach((n) => n.remove())
               return c.textContent || ''
             }),
           )
@@ -1178,7 +1313,11 @@ async function run(browser, w, theme) {
 
     // Activity: the filter, and a conversation row.
     const feedOn = sw.activity_feed && sw.activity_centre
+    // v8 (design_v3, Dec 25): the app reads app_activity_new_posts with the page; its New posts view is offered only
+    // when that read answers (a page of items), never when it answers null or fails.
+    let newPostsRead = null
     const openActivity = async () => {
+      newPostsRead = answerOf(page, 'app_activity_new_posts', (j) => (j && typeof j === 'object' && Array.isArray(j.items) ? 'answered' : j === null ? 'null' : 'unreadable'))
       await page.goto(appUrl('/app/activity'))
       await settle(page)
       await page.evaluate(() => window.scrollTo(0, 0))
@@ -1199,9 +1338,12 @@ async function run(browser, w, theme) {
       // Conversations chip is read apart, so the label is its first line).
       const filter = page.getByTestId('activity-filter')
       const labels = (await filter.locator('option, button').allInnerTexts().catch(() => [])).map((l) => l.trim().split(/\s*\n|\s+\(/)[0].replace(/\s*\d+\+?$/, '').trim())
-      const want = sw.conversations ? ['All', 'Conversations'] : ['All']
+      // v8 (design_v3): New posts after All exactly when the app's own app_activity_new_posts read answered.
+      const v3 = await designV3(page)
+      const posts = v3 ? (newPostsRead ? await newPostsRead : 'not read') : 'not asked (design_v3 off)'
+      const want = ['All', ...(posts === 'answered' ? ['New posts'] : []), ...(sw.conversations ? ['Conversations'] : [])]
       const exact = labels.length === want.length && want.every((w, i) => labels[i] === w)
-      record('activity-filters', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l}"`).join(', ') || 'none (no filter)'}; expected ${want.map((w) => `"${w}"`).join(', ')}`)
+      record('activity-filters', vp, exact ? 'pass' : 'fail', `filter options: ${labels.map((l) => `"${l}"`).join(', ') || 'none (no filter)'}; expected ${want.map((w) => `"${w}"`).join(', ')} (app_activity_new_posts: ${posts})`)
     }
     await screen('activity-conversation', null, async (notes, problems) => {
       if (feedOn && sw.conversations) {
@@ -1253,6 +1395,10 @@ async function run(browser, w, theme) {
       else {
         const notes = []
         const problems = []
+        // design_v3: the snapshot is the first row of More (its milestone) and Today's breakdown is its own row; each is
+        // opened before it is read. Off: read in place, as before.
+        const v3 = await designV3(page)
+        if (v3) await openSplitMore(page, 'connection')
         const snap = page.getByTestId('split-snapshot').first()
         if (!(await visible(snap, TIMEOUT / 2))) problems.push('design_v2 is on but My Split shows no snapshot')
         else {
@@ -1278,12 +1424,13 @@ async function run(browser, w, theme) {
             if (!(views > 0) || !m || each * views !== total) problems.push(`"N more qualified views" does not multiply out ("${views}", "${detail}")`)
             if (sw.live_points) problems.push('"N more qualified views" shows while live_points is on (multipliers or the progression decide what a view earns)')
           }
-          const rows = await snap.getByTestId('split-snapshot-today-row').evaluateAll((els) => els.map((e) => [e.getAttribute('data-member'), e.getAttribute('data-confirmed'), e.getAttribute('data-pending')]))
+          const todayZone = v3 ? ((await openSplitMore(page, 'today')) ?? page.locator('[data-testid="v3-split-more-panel"][data-key="today"]')) : snap
+          const rows = await todayZone.getByTestId('split-snapshot-today-row').evaluateAll((els) => els.map((e) => [e.getAttribute('data-member'), e.getAttribute('data-confirmed'), e.getAttribute('data-pending')]))
           for (const [member, confirmed, pending] of rows) {
             if (!member || !Number.isInteger(Number(confirmed)) || !Number.isInteger(Number(pending))) problems.push(`a breakdown row reads "${member}", ${confirmed}, ${pending}`)
           }
-          const day = flat(await snap.getByTestId('split-snapshot-day').innerText().catch(() => ''))
-          notes.push(`goal ${goal} (header ${headerGoal}); bar ${barPct === null ? 'none' : `${barPct}%`} (header ring ${ring ?? 'none'}); action ${kind ?? 'none'}; today's rows ${rows.length}; day "${day.slice(0, 60)}"; balance in header ${headerBalance > 0}, repeated ${repeated > 0}`)
+          const day = flat(await todayZone.getByTestId('split-snapshot-day').innerText().catch(() => ''))
+          notes.push(`${v3 ? 'design_v3: read from its More rows; ' : ''}goal ${goal} (header ${headerGoal}); bar ${barPct === null ? 'none' : `${barPct}%`} (header ring ${ring ?? 'none'}); action ${kind ?? 'none'}; today's rows ${rows.length}; day "${day.slice(0, 60)}"; balance in header ${headerBalance > 0}, repeated ${repeated > 0}`)
         }
         record('my-split-snapshot', vp, problems.length ? 'fail' : 'pass', [...notes, ...problems.map((x) => `FAIL: ${x}`)].join('; '))
       }
@@ -1354,7 +1501,13 @@ async function run(browser, w, theme) {
       }
       return { hasConn, c, inForce }
     }
+    // design_v3: the goal is in the first row of More (the milestone), opened before it is read.
+    const openGoal = async (notes) => {
+      if (!(await designV3(page))) return
+      notes.push(`design_v3: My Split's milestone row ${(await openSplitMore(page, 'connection')) ? 'opened' : 'not found'}`)
+    }
     await screen('my-split-qualification', openSplit, async (notes, problems) => {
+      await openGoal(notes)
       await splitRevised(notes, problems)
       const hero = page.getByTestId('split-journey-hero').first()
       if (await hero.count()) await toTop(hero)
@@ -1362,8 +1515,11 @@ async function run(browser, w, theme) {
     })
     let multipliersCovered = null
     await screen('my-split-connections', openSplit, async (notes, problems) => {
+      await openGoal(notes)
       const r = await splitRevised(notes, problems)
       if (revisedOn) multipliersCovered = r.inForce
+      // design_v3: Your connections is its own row of More (Your Clique), opened for the screenshot.
+      if (r.hasConn && (await designV3(page))) notes.push(`design_v3: the Your Clique row ${(await openSplitMore(page, 'connections')) ? 'opened' : 'not found'}`)
       const conn = page.getByTestId('split-connections').first()
       if (r.hasConn) await toTop(conn)
       return null
@@ -1371,7 +1527,12 @@ async function run(browser, w, theme) {
     // SP-PRODUCT-005 UI corrections: Earn more points, as the member's own My Split shows it.
     await screen('my-split-earn', openSplit, async (notes, problems) => {
       if (!sw.split_journey) return 'not covered: split_journey is off, so My Split shows no Earn more points section (today\'s My Split)'
-      const earn = page.getByTestId('split-earn-more').first()
+      // design_v3: Earn more points is How you earn, the same cards as compact rows (title and the card's own words),
+      // each opening its full card in a sheet. The section is the rows' list (absent, as before, when paused or with no
+      // card); the text read is the section's and every sheet's, each opened in turn as a member taps it.
+      const v3 = await designV3(page)
+      if (v3) await page.getByTestId('v3-split-earn').first().waitFor({ timeout: TIMEOUT / 2 }).catch(() => {})
+      const earn = page.getByTestId(v3 ? 'v3-split-earn-list' : 'split-earn-more').first()
       const paused = await page.getByTestId('split-next-paused').count()
       if (!(await visible(earn, TIMEOUT / 2))) {
         if (paused) {
@@ -1382,9 +1543,32 @@ async function run(browser, w, theme) {
         return null
       }
       await toTop(earn)
-      const keys = await earn.getByTestId('split-earn-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-card')))
-      const text = flat(await earn.innerText().catch(() => ''))
-      notes.push(`cards ${keys.join(', ')}`)
+      let keys
+      let text
+      if (v3) {
+        const rows = earn.getByTestId('v3-split-earn-row')
+        keys = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-card')))
+        const sheets = []
+        for (let i = 0; i < keys.length; i++) {
+          await rows.nth(i).click()
+          const sheet = page.getByTestId('v3-split-earn-sheet').first()
+          if (!(await visible(sheet, TIMEOUT / 2))) {
+            problems.push(`the ${keys[i]} row does not open its card`)
+            continue
+          }
+          const card = await sheet.getByTestId('split-earn-card').first().getAttribute('data-card').catch(() => null)
+          if (card !== keys[i]) problems.push(`the ${keys[i]} row opens the ${card} card`)
+          sheets.push(flat(await sheet.innerText().catch(() => '')))
+          await sheet.getByRole('button', { name: 'Close' }).first().click()
+          await sheet.waitFor({ state: 'detached', timeout: TIMEOUT / 2 }).catch(() => {})
+        }
+        text = flat([await page.getByTestId('v3-split-earn').first().innerText().catch(() => ''), ...sheets].join(' '))
+        await toTop(earn)
+      } else {
+        keys = await earn.getByTestId('split-earn-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-card')))
+        text = flat(await earn.innerText().catch(() => ''))
+      }
+      notes.push(`${v3 ? 'design_v3 rows, each sheet opened: ' : ''}cards ${keys.join(', ')}`)
       for (const k of ['connect', 'engage', 'invite']) if (!keys.includes(k)) problems.push(`no ${k} card`)
       if (!/\b10 CP per qualified referral\b/.test(text)) problems.push('the Invite card does not say 10 CP per qualified referral')
       const revised = await page.getByTestId('split-journey').first().getAttribute('data-revised').catch(() => null)

@@ -6,6 +6,7 @@ import { ArrowLeftRight, Play } from 'lucide-react'
 import type { MemberSummary, Post, PostReaction, ReactionOriginal } from './api'
 import { MemberAvatarLink, MemberLink, MemberUsername, When, profilePath } from './components'
 import { useFeaturesState } from './onboarding'
+import { useDesignV3On } from './designV2'
 import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { TakeCommentLine } from './conversations'
@@ -235,7 +236,64 @@ function ReactionWords({ post, body, editing }: { post: Post; body: string; edit
 }
 
 /** The Signature Split Card: the reaction first (cobalt tint), the original second (mint tint), one card. */
-export function ReactionSplitCard({ post, reaction, body, editing, menu, when, views, inClique }: CardProps) {
+export function ReactionSplitCard(props: CardProps) {
+  // Premium redesign, PR B (design_v3): the written reaction in the quiet, reaction-led style of PR A's header.
+  return useDesignV3On() ? <ReactionSplitCardV3 {...props} /> : <ReactionSplitCardSignature {...props} />
+}
+
+/**
+ * Premium redesign, PR B (design_v3): a written reaction (words to a text original) without the cobalt and mint tints,
+ * the REACTION badge or the divider. The reaction-led header (one avatar, "Priya reacted to Marcus's post", the time and
+ * the quiet 50/50 label, the menu), the reaction's words, then the original as a quiet quoted card (a hairline, the
+ * card colour, its creator's small picture and name, its words). Same links, same states (kept, former, removed).
+ */
+function ReactionSplitCardV3({ post, reaction, body, editing, menu, when, views, inClique }: CardProps) {
+  const perm = usePermanenceDisplay(reaction)
+  const original = perm ? null : reaction.original
+  const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (original?.author ?? reaction.originalCreator ?? null)
+  return (
+    <div className="mt-1" data-testid="reaction-split-card" data-design="v3" data-state={reaction.state} data-permanence={perm?.kind}>
+      <ReactionAttribution post={post} reaction={reaction} when={when} menu={menu} inClique={inClique} />
+      <TakeCommentLine postId={post.id} />
+      <ReactionWords post={post} body={body} editing={editing} />
+      {views && <div className="mt-2 flex">{views}</div>}
+      <section
+        className="sp3-quote"
+        aria-label={creator ? `Original by ${creator.displayName}` : perm?.kind === 'former' ? 'Original by a former member' : 'Original post'}
+        data-testid="reaction-split-original"
+      >
+        <p className="sp3-quote-by">
+          {creator ? <MemberAvatarLink member={creator} size={24} ring="none" /> : null}
+          {creator ? <Name member={creator} /> : <span>{perm?.kind === 'former' ? 'A former member' : 'Original post'}</span>}
+          {original && (
+            <Link to={`/app/post/${original.id}`} className="sp3-quote-when" data-testid="reaction-original-permalink">
+              <When iso={original.createdAt} />
+            </Link>
+          )}
+        </p>
+        {perm ? (
+          <PermanenceSection perm={perm} />
+        ) : original ? (
+          <>
+            {original.body !== '' && (
+              <Link to={`/app/post/${original.id}`} className="sp3-quote-text" data-testid="reaction-original">
+                <span className="sr-only">Original post: </span>
+                <span className="line-clamp-4 whitespace-pre-wrap break-words">{original.body}</span>
+              </Link>
+            )}
+            <OriginalMedia original={original} />
+          </>
+        ) : (
+          <p className="mt-2 text-meta text-text-secondary" data-testid="reaction-original-gone">
+            Original no longer available
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function ReactionSplitCardSignature({ post, reaction, body, editing, menu, when, views, inClique }: CardProps) {
   const split = useReactionSplit(post, reaction)
   // SP-PRODUCT-005C (reaction_permanence): the original's state when it is no longer live (null: as today).
   const perm = usePermanenceDisplay(reaction)
@@ -298,8 +356,84 @@ export function ReactionSplitCard({ post, reaction, body, editing, menu, when, v
   )
 }
 
+const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name
+
+/** A name in the design_v3 reaction line: the first name shown (cut short with an ellipsis), the full name read out. */
+function ShortName({ member, className }: { member: MemberSummary; className?: string }) {
+  const to = profilePath(member)
+  const short = firstNameOf(member.displayName)
+  return (
+    <span className={clsx('sp3-rxh-name', className)} data-testid="reaction-name">
+      {to ? (
+        <Link to={to} aria-label={member.displayName} className="sp3-focus">
+          {short}
+        </Link>
+      ) : (
+        <>
+          <span aria-hidden="true">{short}</span>
+          <span className="sr-only">{member.displayName}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Premium redesign (design_v3, concept round 6): the reaction-led header. One avatar (the reactor's), one compact line
+ * "Priya reacted to Lena's video" (names cut short with an ellipsis; the whole sentence with full names is the group's
+ * accessible name and its tooltip), the time with the quiet 50/50 label (live_points only), and the menu. The 50/50
+ * explanation, the menu and both profile links work as in the Floating header.
+ */
+function ReactionAttributionV3({ post, reaction, when, menu, inClique }: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
+  const split = useReactionSplit(post, reaction)
+  const perm = usePermanenceDisplay(reaction)
+  const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (reaction.original?.author ?? reaction.originalCreator ?? null)
+  const kind = perm ? null : reaction.original?.media?.kind
+  const noun = kind === 'video' ? 'video' : kind === 'photo' ? 'photo' : 'post'
+  const full = creator ? `${post.author.displayName} reacted to ${creator.displayName}’s ${noun}` : `${post.author.displayName} reacted to a post`
+  return (
+    <>
+      <header role="group" aria-label={full} title={full} className="sp3-rxh" data-testid="reaction-attribution-header" data-style="v3">
+        <MemberAvatarLink member={post.author} size={36} ring={inClique ? 'clique' : 'none'} />
+        <div className="sp3-rxh-text">
+          <p className="sp3-rxh-line" data-testid="reaction-identity">
+            <ShortName member={post.author} />
+            <span className="sp3-rxh-to" data-testid="reaction-reacted-to">
+              reacted to
+            </span>
+            {creator ? (
+              <>
+                <ShortName member={creator} />
+                <span className="sp3-rxh-noun" data-testid="reaction-noun">
+                  ’s {noun}
+                </span>
+              </>
+            ) : (
+              <span className="sp3-rxh-to">a post</span>
+            )}
+          </p>
+          <div className="sp3-rxh-meta" data-testid="reaction-byline-row">
+            <span className="sp3-rxh-when">{when}</span>
+            {split && (
+              <span className="sp3-rxh-aside" data-testid="reaction-byline-aside">
+                {split.chip}
+              </span>
+            )}
+          </div>
+        </div>
+        {menu}
+      </header>
+      {split?.panel}
+    </>
+  )
+}
+
 /** "Jordan Lee [reacted to] Mia Chen", with the two avatars overlapping (the reaction creator over the original's). */
-export function ReactionAttribution({ post, reaction, when, menu, inClique }: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
+export function ReactionAttribution(props: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
+  return useDesignV3On() ? <ReactionAttributionV3 {...props} /> : <ReactionAttributionFloating {...props} />
+}
+
+function ReactionAttributionFloating({ post, reaction, when, menu, inClique }: { post: Post; reaction: PostReaction; when: ReactNode; menu: ReactNode; inClique?: boolean }) {
   const split = useReactionSplit(post, reaction)
   const perm = usePermanenceDisplay(reaction)
   const creator: MemberSummary | null = perm ? originalCreatorFor(reaction, perm) : (reaction.original?.author ?? reaction.originalCreator ?? null)
@@ -452,6 +586,8 @@ export function ReactionPostView(props: CardProps) {
   const { post, reaction, body, editing, menu, when, inClique } = props
   const pieces = useTakePieces(post.id, true)
   const takeV2 = useFeaturesState()?.takeV2 === true
+  // Premium redesign (design_v3): a recorded reaction leads with the reaction, the original as the small inset.
+  const v3 = useDesignV3On()
   const layout = reactionLayout(post, reaction, pieces, takeV2)
   // SP-PRODUCT-005C: the original's state when it is no longer live (null: as today, whatever the switch).
   const perm = usePermanenceDisplay(reaction)
@@ -465,7 +601,7 @@ export function ReactionPostView(props: CardProps) {
       {/* SP-PRODUCT-007 refinements (Floating): the media first, the caption underneath it. */}
       <div className="mt-3">
         {layout === 'recorded' && pieces ? (
-          <RecordedReaction takeId={post.id} original={original} pieces={pieces} creditName={creditName} reactorName={post.author.displayName} identity />
+          <RecordedReaction takeId={post.id} original={original} pieces={pieces} creditName={creditName} reactorName={post.author.displayName} identity leadWithReaction={v3} />
         ) : layout === 'written' && pieces ? (
           <WrittenReaction original={original} text={pieces[0].text ?? ''} atMs={pieces[0].atMs ?? 0} creditName={creditName} reactorName={post.author.displayName} identity />
         ) : layout === 'sequenced' && pieces ? (

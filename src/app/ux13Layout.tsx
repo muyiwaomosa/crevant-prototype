@@ -1,3 +1,4 @@
+import { SplitGlyph } from './designV3'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Link, NavLink, useLocation } from 'react-router-dom'
@@ -84,16 +85,23 @@ const signatureItem = ({ isActive }: { isActive: boolean }) =>
  * Discover. Insights opens the member's own Insights (/app/insights, the same page and checks as the Profile's Insights
  * action); Settings opens /app/settings. Saved stays in the Profile.
  */
-export function SignatureHeaderEnd() {
+export function SignatureHeaderEnd({ quiet = false }: { quiet?: boolean } = {}) {
+  // Premium redesign (design_v3, `quiet`; founder, Dec 24): Insights and Settings back at the top on phones too, as quiet
+  // 44px icons before the bell: Connection Points, Insights, Settings, then the bell (designV3.css keeps it within 320px).
+  const insights = (
+    <NavLink key="insights" to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={signatureItem}>
+      <NavIcons.insights />
+    </NavLink>
+  )
+  const settings = (
+    <NavLink key="settings" to="/app/settings" aria-label="Settings" title="Settings" data-testid="header-settings" data-tour="settings" className={signatureItem}>
+      <NavIcons.settings />
+    </NavLink>
+  )
+  const bell = <ActivityBell key="bell" className={signatureItem} />
   return (
-    <div className="flex items-center gap-0.5 max-[359.98px]:gap-0" data-testid="header-actions" data-design="signature">
-      <ActivityBell className={signatureItem} />
-      <NavLink to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={signatureItem}>
-        <NavIcons.insights />
-      </NavLink>
-      <NavLink to="/app/settings" aria-label="Settings" title="Settings" data-testid="header-settings" data-tour="settings" className={signatureItem}>
-        <NavIcons.settings />
-      </NavLink>
+    <div className="flex items-center gap-0.5 max-[359.98px]:gap-0" data-testid="header-actions" data-design={quiet ? 'v3' : 'signature'}>
+      {quiet ? [insights, settings, bell] : [bell, insights, settings]}
     </div>
   )
 }
@@ -135,7 +143,7 @@ function useQualification(on: boolean, balance: number | null): MyQualification 
  * membership level. With no goal from the server, or while points are paused, the ring has no fill (no invented
  * milestone). Nothing while the points are unknown or unavailable.
  */
-export function HeaderPoints() {
+export function HeaderPoints({ quiet = false }: { quiet?: boolean } = {}) {
   const ctx = useConnection()
   const features = useFeaturesState()
   const livePoints = features?.livePoints === true
@@ -162,6 +170,17 @@ export function HeaderPoints() {
   ]
     .filter(Boolean)
     .join(' ')
+  // Premium redesign (design_v3, `quiet`): a tiny split glyph, the number and "CP", no bar; the same link and name.
+  if (quiet)
+    return (
+      <Link to="/app/split" aria-label={said} className="sp3-cp" data-testid="header-points" data-tour="score" data-goal={goal?.kind ?? 'pending'} data-paused={paused ? 'true' : undefined} data-design="v3">
+        <SplitGlyph />
+        <span data-testid="header-points-balance" data-value={balance}>
+          {fmt(shown)}
+        </span>
+        <small>CP</small>
+      </Link>
+    )
   return (
     <Link
       to="/app/split"
