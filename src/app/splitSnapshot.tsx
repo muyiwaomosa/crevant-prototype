@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Check, ChevronRight } from 'lucide-react'
 import type { EarningRules, PointsEntry, UnseenCreator } from './api'
@@ -8,6 +8,7 @@ import { MemberAvatar } from './components'
 import { qualifyingScore } from './connection'
 import { useEarningRules } from './earningRules'
 import { useFeaturesState } from './onboarding'
+import { useDesignV3On } from './designV2'
 import { fmt, useConnection, type LoyaltyAccount } from './connection'
 import type { BoostView } from './boostStatus'
 import {
@@ -81,6 +82,11 @@ type Props = {
   showBalance: boolean
   /** The section's anchor (#connection on the journey, where it stands in for the hero); none where a hero keeps it. */
   anchorId?: string
+  /**
+   * My Split restructure (design_v3): hands the two parts (the milestone with its next action, and Today's breakdown) to
+   * the caller to place apart, from one read of the Clique and its points. Unset: the snapshot as one section, as today.
+   */
+  renderParts?: (parts: { milestone: ReactNode; today: ReactNode | null }) => ReactNode
 }
 
 /** One read on mount and whenever `key` changes; undefined while loading, null on failure or when missing. */
@@ -106,9 +112,10 @@ function useReread<T>(read: (() => Promise<T | null>) | null, key: unknown): T |
   return value
 }
 
-export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, rules, loyalty, boost, historyRows, historyHref, showBalance, anchorId }: Props) {
+export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, rules, loyalty, boost, historyRows, historyHref, showBalance, anchorId, renderParts }: Props) {
   const api = useAppApi()
   const id = useId()
+  const v3 = useDesignV3On()
   const ctx = useConnection()
   const score = ctx?.progress?.score
   const today = ctx?.progress?.today
@@ -158,8 +165,75 @@ export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, 
   const start = goal?.kind === 'level' && levels ? levels.current.threshold : 0
   const sentence = goal ? goalSentence(goal) : null
 
-  return (
-    <section id={anchorId} aria-labelledby={`${id}-title`} className="grid scroll-mt-20 gap-3" data-testid="split-snapshot" data-goal={goal?.kind ?? 'none'} data-paused={paused ? 'true' : undefined}>
+  const todayPart = (
+    <>
+      {/* Today's breakdown: the points day's entries per Clique member. Hidden when the day or the Clique is unknown. */}
+      {zone !== null && clique !== null && (
+        <section aria-labelledby={`${id}-today`} className="grid gap-1.5" data-testid="split-snapshot-today">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 id={`${id}-today`} className="font-display text-subhead font-extrabold text-ink-900">
+              Today’s breakdown
+            </h3>
+            <Link to={historyHref} className="inline-flex min-h-11 items-center gap-0.5 text-meta font-semibold text-brand-700 hover:underline" data-testid="split-snapshot-history">
+              History <ChevronRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+          {rows === null || zone === undefined || clique === undefined ? (
+            <span role="status" className="text-caption text-ink-500">
+              Loading today…
+            </span>
+          ) : clique.length === 0 ? (
+            <p className="m-0 text-sm text-ink-700" data-testid="split-snapshot-today-empty-clique">
+              Once you add creators to your Clique, the points you earn on their posts each day show here.
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="m-0 text-sm text-ink-700" data-testid="split-snapshot-today-empty">
+              Nothing from your Clique yet today.
+            </p>
+          ) : (
+            <ul className="divide-y divide-hairline" data-testid="split-snapshot-today-rows">
+              {rows.map((r) => {
+                const max = Math.max(...rows.map((x) => x.confirmed + x.pending), 1)
+                return (
+                  <li key={r.member.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2" data-testid="split-snapshot-today-row" data-member={r.member.username} data-confirmed={r.confirmed} data-pending={r.pending}>
+                    <MemberAvatar member={r.member} size={36} />
+                    <span className="grid min-w-0 gap-1">
+                      <span className="flex min-w-0 items-baseline gap-2">
+                        <b className="truncate font-display text-body font-extrabold text-ink-900">{r.member.displayName}</b>
+                        {r.posts > 0 && (
+                          <span className="shrink-0 text-caption text-ink-500">
+                            {r.posts} {r.posts === 1 ? 'post' : 'posts'}
+                          </span>
+                        )}
+                      </span>
+                      <span className="h-1 overflow-hidden rounded-full bg-sp-secondary-tint" aria-hidden="true">
+                        <span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.round((Math.max(0, r.confirmed) / max) * 100)}%` }} />
+                      </span>
+                    </span>
+                    <span className="grid justify-items-end text-right">
+                      <b className="font-bold tabular-nums text-brand-700">{r.confirmed >= 0 ? `+${fmt(r.confirmed)}` : fmt(r.confirmed)} CP</b>
+                      {r.pending > 0 && (
+                        <span className="text-caption text-ink-500" data-testid="split-snapshot-today-pending">
+                          +{fmt(r.pending)} pending
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {zone && (
+            <p className="m-0 text-caption text-ink-500" data-testid="split-snapshot-day">
+              Today runs midnight to midnight, {zoneCity(zone)} time, as the points day does. Confirmed points only; pending points are marked.
+            </p>
+          )}
+        </section>
+      )}
+    </>
+  )
+  const topParts = (
+    <>
       <h2 id={`${id}-title`} className="sr-only">
         Your snapshot
       </h2>
@@ -213,7 +287,8 @@ export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, 
           ) : goal?.kind === 'qualify' ? (
             goal.qualified ? (
               <span>
-                <Check className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
+                {/* PR B (design_v3): no tick; the words say it. */}
+                {!v3 && <Check className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />}
                 You’ve reached the {fmt(goal.target)} needed to qualify.
               </span>
             ) : (
@@ -295,70 +370,19 @@ export function SplitSnapshot({ goal, levels, balance, paused, pending, engine, 
         </div>
       )}
 
-      {/* Today's breakdown: the points day's entries per Clique member. Hidden when the day or the Clique is unknown. */}
-      {zone !== null && clique !== null && (
-        <section aria-labelledby={`${id}-today`} className="grid gap-1.5" data-testid="split-snapshot-today">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 id={`${id}-today`} className="font-display text-subhead font-extrabold text-ink-900">
-              Today’s breakdown
-            </h3>
-            <Link to={historyHref} className="inline-flex min-h-11 items-center gap-0.5 text-meta font-semibold text-brand-700 hover:underline" data-testid="split-snapshot-history">
-              History <ChevronRight className="size-4" aria-hidden="true" />
-            </Link>
-          </div>
-          {rows === null || zone === undefined || clique === undefined ? (
-            <span role="status" className="text-caption text-ink-500">
-              Loading today…
-            </span>
-          ) : clique.length === 0 ? (
-            <p className="m-0 text-sm text-ink-700" data-testid="split-snapshot-today-empty-clique">
-              Once you add creators to your Clique, the points you earn on their posts each day show here.
-            </p>
-          ) : rows.length === 0 ? (
-            <p className="m-0 text-sm text-ink-700" data-testid="split-snapshot-today-empty">
-              Nothing from your Clique yet today.
-            </p>
-          ) : (
-            <ul className="divide-y divide-hairline" data-testid="split-snapshot-today-rows">
-              {rows.map((r) => {
-                const max = Math.max(...rows.map((x) => x.confirmed + x.pending), 1)
-                return (
-                  <li key={r.member.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2" data-testid="split-snapshot-today-row" data-member={r.member.username} data-confirmed={r.confirmed} data-pending={r.pending}>
-                    <MemberAvatar member={r.member} size={36} />
-                    <span className="grid min-w-0 gap-1">
-                      <span className="flex min-w-0 items-baseline gap-2">
-                        <b className="truncate font-display text-body font-extrabold text-ink-900">{r.member.displayName}</b>
-                        {r.posts > 0 && (
-                          <span className="shrink-0 text-caption text-ink-500">
-                            {r.posts} {r.posts === 1 ? 'post' : 'posts'}
-                          </span>
-                        )}
-                      </span>
-                      <span className="h-1 overflow-hidden rounded-full bg-sp-secondary-tint" aria-hidden="true">
-                        <span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.round((Math.max(0, r.confirmed) / max) * 100)}%` }} />
-                      </span>
-                    </span>
-                    <span className="grid justify-items-end text-right">
-                      <b className="font-bold tabular-nums text-brand-700">{r.confirmed >= 0 ? `+${fmt(r.confirmed)}` : fmt(r.confirmed)} CP</b>
-                      {r.pending > 0 && (
-                        <span className="text-caption text-ink-500" data-testid="split-snapshot-today-pending">
-                          +{fmt(r.pending)} pending
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {zone && (
-            <p className="m-0 text-caption text-ink-500" data-testid="split-snapshot-day">
-              Today runs midnight to midnight, {zoneCity(zone)} time, as the points day does. Confirmed points only; pending points are marked.
-            </p>
-          )}
-        </section>
-      )}
+    </>
+  )
+  const wrap = (children: ReactNode) => (
+    <section id={anchorId} aria-labelledby={`${id}-title`} className="grid scroll-mt-20 gap-3" data-testid="split-snapshot" data-goal={goal?.kind ?? 'none'} data-paused={paused ? 'true' : undefined}>
+      {children}
     </section>
+  )
+  if (renderParts) return <>{renderParts({ milestone: wrap(topParts), today: zone !== null && clique !== null ? todayPart : null })}</>
+  return wrap(
+    <>
+      {topParts}
+      {todayPart}
+    </>,
   )
 }
 

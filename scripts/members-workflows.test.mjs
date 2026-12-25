@@ -31,7 +31,8 @@ const BEFORE_PRODUCT003_RELEASE = 'scripts/fixtures/members-before-product003-re
 const BEFORE_SP004A_RELEASE = 'scripts/fixtures/members-before-sp004a-release'
 const BEFORE_SP005A_RELEASE = 'scripts/fixtures/members-before-sp005a-release'
 const BEFORE_SP007_RELEASE = 'scripts/fixtures/members-before-sp007-release'
-const newHeldLines = (root) => [...new Map([join(BEFORE_SP_UX_003_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP_ACT_001_RELEASE, 'members-held-migrations.txt'), join(BEFORE_REFERRAL_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SAMPLE_MEDIA_RELEASE, 'members-held-migrations.txt'), join(BEFORE_UX13_RELEASE, 'members-held-migrations.txt'), join(BEFORE_PRODUCT003_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP004A_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP005A_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP007_RELEASE, 'members-held-migrations.txt'), 'supabase/members-held-migrations.txt']
+const BEFORE_DESIGN_V3_RELEASE = 'scripts/fixtures/members-before-design-v3-release'
+const newHeldLines = (root) => [...new Map([join(BEFORE_SP_UX_003_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP_ACT_001_RELEASE, 'members-held-migrations.txt'), join(BEFORE_REFERRAL_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SAMPLE_MEDIA_RELEASE, 'members-held-migrations.txt'), join(BEFORE_UX13_RELEASE, 'members-held-migrations.txt'), join(BEFORE_PRODUCT003_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP004A_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP005A_RELEASE, 'members-held-migrations.txt'), join(BEFORE_SP007_RELEASE, 'members-held-migrations.txt'), join(BEFORE_DESIGN_V3_RELEASE, 'members-held-migrations.txt'), 'supabase/members-held-migrations.txt']
   .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270117000000'))
   .map((l) => [l.slice(0, 14), l])).values()]
 const laterHeld = (root) => [
@@ -78,6 +79,11 @@ const SP005A_RELEASE = ['20270129000000', '20270129200000']
 // pending): visual first, the video poster backfill, the Clique strip performance, and SP-PRODUCT-005 B3.5 sequenced
 // mentions, the newest definition of app_features before visual first (its switch stays off). Every new switch created off.
 const SP007_RELEASE = ['20270129800000', '20270130500000', '20270130600000', '20270130700000', '20270130900000']
+// The premium redesign (design_v3) member Production release (founder-approved concepts, round 6, Dec 24, 2026; Production
+// release authorization pending): the design_v3 interface switch, created off, and app_features naming it. Nothing
+// economic, no leaderboard, no policy. 20270131000000 (first-run interests reach My Interests) stays held unless the
+// founder separately approves it (docs/design-v3/PRODUCTION-RELEASE.md).
+const DESIGN_V3_RELEASE = ['20270131100000']
 // The newest migration the newest release fixture (the hold before SP-PRODUCT-005A) knows. Migrations written after it are
 // held in the repository's list until their own release: the SP-PRODUCT-005A test checks they are exactly those and all
 // held. The older release tests reason about the fixtures, so they set the later ones aside: they count only migrations up
@@ -87,10 +93,14 @@ const fixtureMigrations = () => readdirSync('supabase/migrations').map((f) => f.
 // The newest migration the hold before the SP-PRODUCT-007 visual first release knows.
 const NEWEST_SP007_FIXTURE_MIGRATION = '20270130900000'
 // The later migrations each older copy keeps held: as the hold before the SP-PRODUCT-007 release had them (those up to
-// NEWEST_SP007_FIXTURE_MIGRATION), then the repository's list for migrations written after it.
+// NEWEST_SP007_FIXTURE_MIGRATION), as the hold before the design_v3 release had the next ones (up to
+// NEWEST_DESIGN_V3_FIXTURE_MIGRATION), then the repository's list for migrations written after it.
+// The newest migration the hold before the premium redesign (design_v3) release knows.
+const NEWEST_DESIGN_V3_FIXTURE_MIGRATION = '20270131100000'
 const heldSinceFixtures = () => [
   ...read(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`).split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > NEWEST_FIXTURE_MIGRATION),
-  ...read('supabase/members-held-migrations.txt').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > NEWEST_SP007_FIXTURE_MIGRATION),
+  ...read(`${BEFORE_DESIGN_V3_RELEASE}/members-held-migrations.txt`).split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > NEWEST_SP007_FIXTURE_MIGRATION && l.slice(0, 14) <= NEWEST_DESIGN_V3_FIXTURE_MIGRATION),
+  ...read('supabase/members-held-migrations.txt').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > NEWEST_DESIGN_V3_FIXTURE_MIGRATION),
 ]
 // The later migrations the repository's own list holds now.
 const heldNowSinceFixtures = () => read('supabase/members-held-migrations.txt').split('\n').filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > NEWEST_FIXTURE_MIGRATION)
@@ -312,7 +322,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   // After Wave 2, each new migration is held until its own reviewed release (NEW_HELD: SP-UX-003's reading-v3 20270118000000).
   // SP-UX-003 (20270118000000 and 20270118100000) is released on its own; the same four stay held.
   // SP-ACT-001 (20270119000000 to 20270124100000) is released on its own; the same four stay held.
-  assert.deepEqual(heldNow, ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...NEW_HELD.filter((v) => !SP_UX_003_RELEASE.includes(v) && !SP_ACT_001_RELEASE.includes(v) && !REFERRAL_RELEASE.includes(v) && !SAMPLE_MEDIA_RELEASE.includes(v) && !UX13_RELEASE.includes(v) && !PRODUCT003_RELEASE.includes(v) && !SP004A_RELEASE.includes(v) && !SP005A_RELEASE.includes(v) && !SP007_RELEASE.includes(v))])
+  assert.deepEqual(heldNow, ['20261223000000', '20261224000000', '20261226000000', '20261227000000', ...NEW_HELD.filter((v) => !SP_UX_003_RELEASE.includes(v) && !SP_ACT_001_RELEASE.includes(v) && !REFERRAL_RELEASE.includes(v) && !SAMPLE_MEDIA_RELEASE.includes(v) && !UX13_RELEASE.includes(v) && !PRODUCT003_RELEASE.includes(v) && !SP004A_RELEASE.includes(v) && !SP005A_RELEASE.includes(v) && !SP007_RELEASE.includes(v) && !DESIGN_V3_RELEASE.includes(v))])
   // SP-MVP-EXT-001 round 3 stream A (20270114000000, the classification gate fails closed on prices; no switch): held with them.
   // Round 3 release governance (20270115000000, follow source suppression in app_my_audience; no switch): held until an authorized release.
   // Round 3 legacy handover (20270116000000, legacy content issuance retired once clique_loyalty is enabled; replaces app_features): held with C2 and T.
@@ -368,7 +378,7 @@ test('member Production holds back exactly the listed migrations; plan and apply
   const ext = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v >= '20270104000000' && !LATER_HELD.includes(v))
   assert.deepEqual(ext, ['20270104000000', '20270104100000', '20270104200000', '20270105000000', '20270106000000', '20270106500000', '20270108000000', '20270109000000', '20270110000000', '20270111000000', '20270112000000', '20270113000000', '20270114000000', '20270115000000', '20270116000000'], 'a migration newer than the release must be added to supabase/members-held-migrations.txt')
   // After it, Wave 2 (20270117000000) is released on its own; any newer migration is held until its own reviewed release.
-  for (const v of readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270116000000')) assert.ok(WAVE2_RELEASE.includes(v) || SP_UX_003_RELEASE.includes(v) || SP_ACT_001_RELEASE.includes(v) || REFERRAL_RELEASE.includes(v) || SAMPLE_MEDIA_RELEASE.includes(v) || UX13_RELEASE.includes(v) || PRODUCT003_RELEASE.includes(v) || SP004A_RELEASE.includes(v) || SP005A_RELEASE.includes(v) || SP007_RELEASE.includes(v) || heldNow.includes(v), `${v} is newer than the release and must be held`)
+  for (const v of readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270116000000')) assert.ok(WAVE2_RELEASE.includes(v) || SP_UX_003_RELEASE.includes(v) || SP_ACT_001_RELEASE.includes(v) || REFERRAL_RELEASE.includes(v) || SAMPLE_MEDIA_RELEASE.includes(v) || UX13_RELEASE.includes(v) || PRODUCT003_RELEASE.includes(v) || SP004A_RELEASE.includes(v) || SP005A_RELEASE.includes(v) || SP007_RELEASE.includes(v) || DESIGN_V3_RELEASE.includes(v) || heldNow.includes(v), `${v} is newer than the release and must be held`)
   // Staging receives every approved migration.
   for (const f of ['deploy-db-staging.yml']) assert.ok(!/members-held-migrations|members-subset\.sh/.test(read(`.github/workflows/${f}`)), `${f} must not read the member Production hold`)
 })
@@ -396,7 +406,7 @@ test('an independent migration redefines nothing and uses nothing that only a he
     // The SP-ACT-001 member Production release.
     ...SP_ACT_001_RELEASE,
     // The referral auto-confirm member Production release.
-    ...REFERRAL_RELEASE, ...SAMPLE_MEDIA_RELEASE, ...UX13_RELEASE, ...PRODUCT003_RELEASE, ...SP004A_RELEASE, ...SP005A_RELEASE, ...SP007_RELEASE])
+    ...REFERRAL_RELEASE, ...SAMPLE_MEDIA_RELEASE, ...UX13_RELEASE, ...PRODUCT003_RELEASE, ...SP004A_RELEASE, ...SP005A_RELEASE, ...SP007_RELEASE, ...DESIGN_V3_RELEASE])
   const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
   const file = (v) => files.find((f) => f.startsWith(`${v}_`))
   const heldObjects = held.flatMap((v) => definedObjects(read(`supabase/migrations/${file(v)}`)))
@@ -1029,7 +1039,7 @@ test('the member Production release: 20261225000000 out of order, then the fifte
   // The repository records the release (PR-B) and then the Wave 2 release: only the four stay held; each released
   // migration has its member check (041, 059 to 082).
   const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
-  assert.deepEqual(run('held').trim().split('\n'), stayHeld.filter((v) => !WAVE2_RELEASE.includes(v) && !SP_UX_003_RELEASE.includes(v) && !SP_ACT_001_RELEASE.includes(v) && !REFERRAL_RELEASE.includes(v) && !SAMPLE_MEDIA_RELEASE.includes(v) && !UX13_RELEASE.includes(v) && !PRODUCT003_RELEASE.includes(v) && !SP004A_RELEASE.includes(v) && !SP005A_RELEASE.includes(v) && !SP007_RELEASE.includes(v)))
+  assert.deepEqual(run('held').trim().split('\n'), stayHeld.filter((v) => !WAVE2_RELEASE.includes(v) && !SP_UX_003_RELEASE.includes(v) && !SP_ACT_001_RELEASE.includes(v) && !REFERRAL_RELEASE.includes(v) && !SAMPLE_MEDIA_RELEASE.includes(v) && !UX13_RELEASE.includes(v) && !PRODUCT003_RELEASE.includes(v) && !SP004A_RELEASE.includes(v) && !SP005A_RELEASE.includes(v) && !SP007_RELEASE.includes(v) && !DESIGN_V3_RELEASE.includes(v)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // The fixture is the repository's hold before the release: the same lines, with the sixteen still held.
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
@@ -1037,7 +1047,7 @@ test('the member Production release: 20261225000000 out of order, then the fifte
   assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).map((l) => l.slice(0, 14)), [...stayHeld.filter((v) => !LATER_HELD.includes(v)), ...released].sort())
   assert.deepEqual(lines(`${BEFORE_RELEASE}/members-held-migrations.txt`).filter((l) => stayHeld.includes(l.slice(0, 14))),
     lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) <= '20270116000000'))
-  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !released.includes(l.slice(0, 14)) && !WAVE2_RELEASE.includes(l.slice(0, 14)) && !SP_UX_003_RELEASE.includes(l.slice(0, 14)) && !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines(`${BEFORE_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !released.includes(l.slice(0, 14)) && !WAVE2_RELEASE.includes(l.slice(0, 14)) && !SP_UX_003_RELEASE.includes(l.slice(0, 14)) && !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
   const checked = new Set(read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l)).map((l) => l.split(' ')[1]))
   for (const v of ['20261225000000', ...PRODUCTION_RELEASE_EXT]) assert.ok(checked.has(v), `${v} has a member check`)
 })
@@ -1051,7 +1061,7 @@ test('the Wave 2 member Production release: 20270117000000 is released, the same
   const wave2Held = lines(`${BEFORE_WAVE2_RELEASE}/members-held-migrations.txt`).filter((l) => WAVE2_RELEASE.includes(l.slice(0, 14)))
   assert.deepEqual(wave2Held.map((l) => l.slice(0, 14)), WAVE2_RELEASE)
   assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-held-migrations.txt`), [...lines('supabase/members-held-migrations.txt').filter((l) => !NEW_HELD.includes(l.slice(0, 14))), ...wave2Held])
-  assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !WAVE2_RELEASE.includes(l.slice(0, 14)) && !SP_UX_003_RELEASE.includes(l.slice(0, 14)) && !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines(`${BEFORE_WAVE2_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !WAVE2_RELEASE.includes(l.slice(0, 14)) && !SP_UX_003_RELEASE.includes(l.slice(0, 14)) && !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
   // Both states pass the hold rules (R1 to R4): before the release (a copy with the fixture's lists) and the repository's.
   const dir = mkdtempSync(join(tmpdir(), 'wave2-release-'))
   try {
@@ -1087,12 +1097,12 @@ test('the SP-UX-003 member Production release: both migrations are released toge
   // their own release: read from the hold before the SP-ACT-001 release (scripts/fixtures/members-before-sp-act-001-release)
   // and the repository's list for anything newer.
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1])
-  const laterHeld = [...new Map([...lines(`${BEFORE_SP_ACT_001_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`), ...heldLater]
+  const laterHeld = [...new Map([...lines(`${BEFORE_SP_ACT_001_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_DESIGN_V3_RELEASE}/members-held-migrations.txt`), ...heldLater]
     .filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1]).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > '20270117000000').map((l) => l.slice(0, 14)), SP_UX_003_RELEASE)
   assert.deepEqual(before.filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !laterHeld.includes(l)))
-  assert.deepEqual(lines(`${BEFORE_SP_UX_003_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14)) && !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))).slice(-2).map((l) => l.slice(0, 14)), SP_UX_003_RELEASE)
+  assert.deepEqual(lines(`${BEFORE_SP_UX_003_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP_UX_003_RELEASE.includes(l.slice(0, 14)) && !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))).slice(-2).map((l) => l.slice(0, 14)), SP_UX_003_RELEASE)
   // Nothing newer was waiting: the two were the newest migrations, and everything written since is held.
   const newer = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > '20270117000000')
   assert.deepEqual(newer.filter((v) => v <= SP_UX_003_RELEASE[1]), SP_UX_003_RELEASE)
@@ -1138,12 +1148,12 @@ test('the SP-ACT-001 member Production release: the eight migrations are release
   // hold before the referral auto-confirm release (scripts/fixtures/members-before-referral-auto-confirm-release) and
   // the repository's list for anything newer.
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[n - 1])
-  const laterHeld = [...new Map([...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`), ...heldLater]
+  const laterHeld = [...new Map([...lines(`${BEFORE_REFERRAL_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_DESIGN_V3_RELEASE}/members-held-migrations.txt`), ...heldLater]
     .filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[n - 1]).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > SP_UX_003_RELEASE[1]).map((l) => l.slice(0, 14)), SP_ACT_001_RELEASE)
-  assert.deepEqual(before.filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l)))
-  assert.deepEqual(lines(`${BEFORE_SP_ACT_001_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))).slice(-n).map((l) => l.slice(0, 14)), SP_ACT_001_RELEASE)
+  assert.deepEqual(before.filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l)))
+  assert.deepEqual(lines(`${BEFORE_SP_ACT_001_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP_ACT_001_RELEASE.includes(l.slice(0, 14)) && !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))).slice(-n).map((l) => l.slice(0, 14)), SP_ACT_001_RELEASE)
   // Nothing newer was waiting: the eight were the newest migrations, and everything written since is held.
   const newer = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > SP_UX_003_RELEASE[1])
   assert.deepEqual(newer.filter((v) => v <= SP_ACT_001_RELEASE[n - 1]), SP_ACT_001_RELEASE)
@@ -1187,12 +1197,12 @@ test('the referral auto-confirm member Production release: one migration release
   // Migrations written after the release were held until their own release: read from the hold before the sample
   // media release (scripts/fixtures/members-before-sample-media-release) and the repository's list for anything newer.
   const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > last)
-  const laterHeld = [...new Map([...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`), ...heldLater]
+  const laterHeld = [...new Map([...lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_UX13_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_PRODUCT003_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP004A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`), ...lines(`${BEFORE_DESIGN_V3_RELEASE}/members-held-migrations.txt`), ...heldLater]
     .filter((l) => l.slice(0, 14) > last).map((l) => [l.slice(0, 14), l])).values()]
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > SP_ACT_001_RELEASE[SP_ACT_001_RELEASE.length - 1]).map((l) => l.slice(0, 14)), REFERRAL_RELEASE)
-  assert.deepEqual(before.filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l)))
-  assert.deepEqual(lines(`${BEFORE_REFERRAL_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))).slice(-REFERRAL_RELEASE.length).map((l) => l.slice(0, 14)), REFERRAL_RELEASE)
+  assert.deepEqual(before.filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l)))
+  assert.deepEqual(lines(`${BEFORE_REFERRAL_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !REFERRAL_RELEASE.includes(l.slice(0, 14)) && !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))).slice(-REFERRAL_RELEASE.length).map((l) => l.slice(0, 14)), REFERRAL_RELEASE)
   const newer = readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > SP_ACT_001_RELEASE[SP_ACT_001_RELEASE.length - 1])
   assert.deepEqual(newer.filter((v) => v <= last), REFERRAL_RELEASE)
   assert.deepEqual(newer.filter((v) => v > last), laterHeld.map((l) => l.slice(0, 14)))
@@ -1226,12 +1236,12 @@ test('the sample media member Production release: one migration released on its 
   const before = lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-held-migrations.txt`)
   const laterHeld = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > last && l.slice(0, 14) <= NEWEST_FIXTURE_MIGRATION)
   assert.deepEqual(before.filter((l) => l.slice(0, 14) > REFERRAL_RELEASE[REFERRAL_RELEASE.length - 1]).map((l) => l.slice(0, 14)), SAMPLE_MEDIA_RELEASE)
-  assert.deepEqual(before.filter((l) => !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !laterHeld.includes(l) && !heldNowSinceFixtures().includes(l)))
-  assert.deepEqual(lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(before.filter((l) => !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))), lines('supabase/members-held-migrations.txt').filter((l) => !laterHeld.includes(l) && !heldNowSinceFixtures().includes(l)))
+  assert.deepEqual(lines(`${BEFORE_SAMPLE_MEDIA_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SAMPLE_MEDIA_RELEASE.includes(l.slice(0, 14)) && !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
   assert.deepEqual(lines(`${BEFORE_UX13_RELEASE}/members-independent-migrations.txt`).slice(-SAMPLE_MEDIA_RELEASE.length).map((l) => l.slice(0, 14)), SAMPLE_MEDIA_RELEASE)
   const newer = fixtureMigrations().filter((v) => v > REFERRAL_RELEASE[REFERRAL_RELEASE.length - 1])
   assert.deepEqual(newer.filter((v) => v <= last), SAMPLE_MEDIA_RELEASE)
-  assert.deepEqual(newer.filter((v) => v > last && !UX13_RELEASE.includes(v) && !PRODUCT003_RELEASE.includes(v) && !SP004A_RELEASE.includes(v) && !SP005A_RELEASE.includes(v) && !SP007_RELEASE.includes(v)), laterHeld.map((l) => l.slice(0, 14)))
+  assert.deepEqual(newer.filter((v) => v > last && !UX13_RELEASE.includes(v) && !PRODUCT003_RELEASE.includes(v) && !SP004A_RELEASE.includes(v) && !SP005A_RELEASE.includes(v) && !SP007_RELEASE.includes(v) && !DESIGN_V3_RELEASE.includes(v)), laterHeld.map((l) => l.slice(0, 14)))
   // Until the SP-UX-002 v1.3 release, everything after the sample media release was held: the hold kept in its fixture.
   // Migrations written after that release were held until the SP-PRODUCT-003 release: the hold kept in its fixture.
   // Migrations written after the SP-PRODUCT-003 release (SP-PRODUCT-004) were held until the SP-PRODUCT-004A release: the
@@ -1283,8 +1293,8 @@ test('the SP-UX-002 v1.3 Groups A and B member Production release: four migratio
   assert.deepEqual(before.filter((l) => !UX13_RELEASE.includes(l.slice(0, 14))), heldNow)
   for (const v of UX13_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
   assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000'])
-  assert.deepEqual(lines(`${BEFORE_UX13_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))).slice(-UX13_RELEASE.length).map((l) => l.slice(0, 14)), UX13_RELEASE)
+  assert.deepEqual(lines(`${BEFORE_UX13_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !UX13_RELEASE.includes(l.slice(0, 14)) && !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))).slice(-UX13_RELEASE.length).map((l) => l.slice(0, 14)), UX13_RELEASE)
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's one reviewed value use (REVIEWED_VALUE_USES): without it the guard raises exactly that pair, nothing else.
   assert.deepEqual(heldGuardProblems('.', { reviewedValues: REVIEWED_VALUE_USES.filter(([, uv]) => !UX13_RELEASE.includes(uv)) }), ["R2 20270126000000 uses the value 'feedback_recognition', which only the held 20270126400000 adds (a feature switch or a widened check constraint value)"])
@@ -1332,8 +1342,8 @@ test('the SP-PRODUCT-003 member Production release: nine migrations released, PT
   assert.deepEqual(before.filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14))), heldNow)
   for (const v of PRODUCT003_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
   assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000', '20270126800000'])
-  assert.deepEqual(lines(`${BEFORE_PRODUCT003_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14))).slice(-PRODUCT003_RELEASE.length).map((l) => l.slice(0, 14)), PRODUCT003_RELEASE)
+  assert.deepEqual(lines(`${BEFORE_PRODUCT003_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !PRODUCT003_RELEASE.includes(l.slice(0, 14)) && !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').filter((l) => !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14))).slice(-PRODUCT003_RELEASE.length).map((l) => l.slice(0, 14)), PRODUCT003_RELEASE)
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value uses: without them the guard raises exactly those five pairs (the switch name
   // feedback_recognition in app_features), nothing else.
@@ -1358,7 +1368,7 @@ test('the SP-PRODUCT-003 member Production release: nine migrations released, PT
     return dir
   }
   // (the independent list as it stood then: without the SP-PRODUCT-004A release, which was held in these copies)
-  const indep = lines('supabase/members-independent-migrations.txt').filter((l) => !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)))
+  const indep = lines('supabase/members-independent-migrations.txt').filter((l) => !SP004A_RELEASE.includes(l.slice(0, 14)) && !SP005A_RELEASE.includes(l.slice(0, 14)) && !SP007_RELEASE.includes(l.slice(0, 14)) && !DESIGN_V3_RELEASE.includes(l.slice(0, 14)))
   const without600 = copyAt([...heldNow, indep.find((l) => l.startsWith('20270127600000 '))], indep.filter((l) => !l.startsWith('20270127600000 ')))
   try {
     assert.deepEqual(heldGuardProblems(without600), ['R2 20270126900000 uses sim.video_attention_policy with no existence guard, which only the held 20270126800000 creates, and the reviewed superseding entry does not hold: 20270127600000 is not released in the same set'])
@@ -1470,7 +1480,7 @@ test('the SP-PRODUCT-004A member Production release: thirteen migrations release
     appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), [...lines(`${BEFORE_SP005A_RELEASE}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > lastReleased), ...heldSinceFixtures()].map((l) => `${l}\n`).join(''))
     assert.deepEqual(heldGuardProblems(dir), [])
     const deps = heldDependencies(dir)
-    for (const v of SP004A_RELEASE) assert.deepEqual(deps[v].filter((w) => !SP004A_RELEASE.includes(w) && !SP005A_RELEASE.includes(w) && !SP007_RELEASE.includes(w)), [], `${v} needs no held migration outside the release`)
+    for (const v of SP004A_RELEASE) assert.deepEqual(deps[v].filter((w) => !SP004A_RELEASE.includes(w) && !SP005A_RELEASE.includes(w) && !SP007_RELEASE.includes(w) && !DESIGN_V3_RELEASE.includes(w)), [], `${v} needs no held migration outside the release`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -1587,10 +1597,12 @@ test('the SP-PRODUCT-007 visual first member Production release: visual first, t
   const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
   const before = lines(`${BEFORE_SP007_RELEASE}/members-held-migrations.txt`)
   assert.equal(before.map((l) => l.slice(0, 14)).sort().at(-1), NEWEST_SP007_FIXTURE_MIGRATION, 'the bound is the newest migration this fixture knows')
-  // Migrations written after this release are held in the repository's list until their own release.
-  const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > NEWEST_SP007_FIXTURE_MIGRATION)
-  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > NEWEST_SP007_FIXTURE_MIGRATION))
-  const heldNow = lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l))
+  // Migrations written after this release were held until their own release: as the hold right after it stood (until the
+  // premium redesign release, scripts/fixtures/members-before-design-v3-release).
+  const AFTER = BEFORE_DESIGN_V3_RELEASE
+  const heldLater = lines(`${AFTER}/members-held-migrations.txt`).filter((l) => l.slice(0, 14) > NEWEST_SP007_FIXTURE_MIGRATION)
+  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > NEWEST_SP007_FIXTURE_MIGRATION && v <= NEWEST_DESIGN_V3_FIXTURE_MIGRATION))
+  const heldNow = lines(`${AFTER}/members-held-migrations.txt`).filter((l) => !heldLater.includes(l))
   // Exactly the five leave the hold; every other line stays, word for word.
   assert.deepEqual(before.filter((l) => !SP007_RELEASE.includes(l.slice(0, 14))), heldNow)
   for (const v of SP007_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
@@ -1600,10 +1612,10 @@ test('the SP-PRODUCT-007 visual first member Production release: visual first, t
   assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000', '20270126800000',
     '20270129100000', '20270129300000', '20270129400000', '20270129550000', '20270129580000', '20270129600000', '20270129700000', '20270130000000', '20270130100000', '20270130200000', '20270130300000', '20270130400000'])
   // Newer than held migrations, so each is a reviewed independent migration, appended in order.
-  assert.deepEqual(lines(`${BEFORE_SP007_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !SP007_RELEASE.includes(l.slice(0, 14))))
-  assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-SP007_RELEASE.length).map((l) => l.slice(0, 14)), SP007_RELEASE)
+  assert.deepEqual(lines(`${BEFORE_SP007_RELEASE}/members-independent-migrations.txt`), lines(`${AFTER}/members-independent-migrations.txt`).filter((l) => !SP007_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines(`${AFTER}/members-independent-migrations.txt`).slice(-SP007_RELEASE.length).map((l) => l.slice(0, 14)), SP007_RELEASE)
   // The release leaves the allowlist as it was (the apply records PR removes the released entries).
-  assert.deepEqual(JSON.parse(read('config/rpc-ahead-of-production.json')), JSON.parse(read(`${BEFORE_SP007_RELEASE}/rpc-ahead-of-production.json`)))
+  assert.deepEqual(JSON.parse(read(`${AFTER}/rpc-ahead-of-production.json`)), JSON.parse(read(`${BEFORE_SP007_RELEASE}/rpc-ahead-of-production.json`)))
   assert.deepEqual(heldGuardProblems('.'), [])
   // This release's reviewed value uses: without them the guard raises exactly those two pairs (the switch name
   // feedback_recognition in app_features, which both rebuild from its newest definition), nothing else.
@@ -1664,6 +1676,99 @@ test('the SP-PRODUCT-007 visual first member Production release: visual first, t
   for (const v of ['20270126400000', '20270126500000', '20270126800000', '20270129300000', '20270129400000', '20270129550000', '20270129580000', '20270129600000', '20270130000000', '20270130100000', '20270130400000']) assert.ok(!unheld.includes(v), `${v} stays held`)
   const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
   for (const v of SP007_RELEASE) {
+    const c = checks.find((l) => l.endsWith(` ${v}`))
+    assert.ok(c, `${v} has its own member check`)
+    assert.ok(existsSync(`supabase/tests/${c.split(' ')[0]}`))
+  }
+})
+
+test('the premium redesign (design_v3) member Production release: only the design_v3 switch migration released, created off; 20270131000000 and every SP-PRODUCT-005, PTS-2, Group D and Conversations v2 migration stay held, and the fixture is the hold before it', () => {
+  const lines = (f) => read(f).split('\n').filter((l) => /^\d{14} /.test(l))
+  const before = lines(`${BEFORE_DESIGN_V3_RELEASE}/members-held-migrations.txt`)
+  assert.equal(before.map((l) => l.slice(0, 14)).sort().at(-1), NEWEST_DESIGN_V3_FIXTURE_MIGRATION, 'the bound is the newest migration this fixture knows')
+  // Migrations written after this release are held in the repository's list until their own release.
+  const heldLater = lines('supabase/members-held-migrations.txt').filter((l) => l.slice(0, 14) > NEWEST_DESIGN_V3_FIXTURE_MIGRATION)
+  assert.deepEqual(heldLater.map((l) => l.slice(0, 14)), readdirSync('supabase/migrations').map((f) => f.slice(0, 14)).filter((v) => v > NEWEST_DESIGN_V3_FIXTURE_MIGRATION))
+  const heldNow = lines('supabase/members-held-migrations.txt').filter((l) => !heldLater.includes(l))
+  // Exactly the one leaves the hold; every other line stays, word for word.
+  assert.deepEqual(before.filter((l) => !DESIGN_V3_RELEASE.includes(l.slice(0, 14))), heldNow)
+  for (const v of DESIGN_V3_RELEASE) assert.ok(before.some((l) => l.startsWith(`${v} `)), `${v} was held before the release`)
+  // What stays held: everything held after the SP-PRODUCT-007 release, and the first-run interests correction
+  // (20270131000000, a separate founder decision).
+  assert.deepEqual(heldNow.map((l) => l.slice(0, 14)), ['20261223000000', '20261224000000', '20261226000000', '20261227000000', '20270126400000', '20270126500000', '20270126800000',
+    '20270129100000', '20270129300000', '20270129400000', '20270129550000', '20270129580000', '20270129600000', '20270129700000', '20270130000000', '20270130100000', '20270130200000', '20270130300000', '20270130400000', '20270131000000'])
+  // Newer than held migrations, so it is a reviewed independent migration, appended.
+  assert.deepEqual(lines(`${BEFORE_DESIGN_V3_RELEASE}/members-independent-migrations.txt`), lines('supabase/members-independent-migrations.txt').filter((l) => !DESIGN_V3_RELEASE.includes(l.slice(0, 14))))
+  assert.deepEqual(lines('supabase/members-independent-migrations.txt').slice(-DESIGN_V3_RELEASE.length).map((l) => l.slice(0, 14)), DESIGN_V3_RELEASE)
+  // The release leaves the allowlist as it was.
+  assert.deepEqual(JSON.parse(read('config/rpc-ahead-of-production.json')), JSON.parse(read(`${BEFORE_DESIGN_V3_RELEASE}/rpc-ahead-of-production.json`)))
+  assert.deepEqual(heldGuardProblems('.'), [])
+  // This release's reviewed value use: without it the guard raises exactly that pair (the switch name feedback_recognition
+  // in app_features), nothing else.
+  assert.deepEqual(heldGuardProblems('.', { reviewedValues: REVIEWED_VALUE_USES.filter(([, uv]) => !DESIGN_V3_RELEASE.includes(uv)) }),
+    ["R2 20270131100000 uses the value 'feedback_recognition', which only the held 20270126400000 adds (a feature switch or a widened check constraint value)"])
+  const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
+  const file = (v) => files.find((f) => f.startsWith(`${v}_`))
+  for (const [, uv] of REVIEWED_VALUE_USES.filter(([, uv]) => DESIGN_V3_RELEASE.includes(uv))) {
+    const code = stripComments(read(`supabase/migrations/${file(uv)}`))
+    assert.deepEqual(code.match(/[^\n]*feedback_recognition[^\n]*/g).map((l) => l.trim()), ["'feedback_recognition', ops.feature_on('feedback_recognition'),"], uv)
+  }
+  // Its app_features is the one member Production runs (20270130500000, released with SP-PRODUCT-007) plus design_v3 only:
+  // every switch it names is created by a released migration.
+  const appFeatures = (v) => {
+    const sql = read(`supabase/migrations/${file(v)}`)
+    const i = sql.indexOf('create or replace function public.app_features()')
+    return sql.slice(i, sql.indexOf('$$;', i))
+  }
+  const v3 = appFeatures('20270131100000')
+  const vf = appFeatures('20270130500000')
+  assert.equal(v3.replace(/\n\s*-- 20270131100000:[^\n]*\n\s*\|\| pg_catalog\.jsonb_build_object\(\n\s*'design_v3', ops\.feature_on\('design_v3'\)\)/, ''), vf)
+  // No released migration touches a point rule, ledger, award, loyalty setting, policy requirement or advertising.
+  for (const v of DESIGN_V3_RELEASE) {
+    const code = stripComments(read(`supabase/migrations/${file(v)}`))
+    assert.ok(!/sim\.point_rules|sim\.ledger|sim\.awards|sim\.loyalty|ops\.set_policy_requirements|\bads\./.test(code), `${v} touches no point rule, ledger, award, loyalty setting, policy requirement or advertising`)
+    assert.ok(!/update\s+ops\.feature_switches/i.test(code), `${v} changes no switch`)
+  }
+  // The one switch it adds is created off, only if absent.
+  const added = []
+  for (const v of DESIGN_V3_RELEASE) {
+    const code = stripComments(read(`supabase/migrations/${file(v)}`))
+    for (const m of code.matchAll(/insert\s+into\s+ops\.feature_switches\s*\(feature,\s*enabled\)\s*values\s*([^;]*?)\s*on\s+conflict\s*\(feature\)\s*do\s+nothing\s*;/gi)) {
+      for (const [, name, on] of m[1].matchAll(/\('([a-z0-9_]+)',\s*(true|false)\)/g)) {
+        assert.equal(on, 'false', `${v} creates ${name} off`)
+        added.push(name)
+      }
+    }
+    assert.equal((code.match(/insert\s+into\s+ops\.feature_switches/gi) ?? []).length, 1, `${v}: every switch insert checked`)
+  }
+  assert.deepEqual(added, ['design_v3'])
+  // Before the release (a copy with the fixture's lists): design_v3 needs no held migration; and it would be equally
+  // accepted with 20270131000000 released beside it (the founder's separate option), which needs no held migration either.
+  const dir = mkdtempSync(join(tmpdir(), 'design-v3-release-'))
+  try {
+    cpSync('supabase/migrations', join(dir, 'supabase/migrations'), { recursive: true })
+    for (const f of ['supabase/approved-migrations.sha256', 'supabase/config.toml', 'scripts/db/members-subset.sh', 'scripts/db/members-activate-member-access.sql']) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true })
+      cpSync(f, join(dir, f))
+    }
+    for (const f of ['members-held-migrations.txt', 'members-independent-migrations.txt']) cpSync(join(BEFORE_DESIGN_V3_RELEASE, f), join(dir, 'supabase', f))
+    appendFileSync(join(dir, 'supabase/members-held-migrations.txt'), heldLater.map((l) => `${l}\n`).join(''))
+    assert.deepEqual(heldGuardProblems(dir), [])
+    const deps = heldDependencies(dir)
+    for (const v of [...DESIGN_V3_RELEASE, '20270131000000']) assert.deepEqual(deps[v], [], `${v} needs no held migration (the reviewed switch name excepted)`)
+    const held = read(join(dir, 'supabase/members-held-migrations.txt')).split('\n').filter((l) => !['20270131000000', '20270131100000'].includes(l.slice(0, 14))).join('\n')
+    writeFileSync(join(dir, 'supabase/members-held-migrations.txt'), held)
+    appendFileSync(join(dir, 'supabase/members-independent-migrations.txt'), '20270131000000 probe\n20270131100000 probe\n')
+    assert.deepEqual(heldGuardProblems(dir), [])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const run = (...a) => execFileSync('bash', ['scripts/db/members-subset.sh', ...a], { encoding: 'utf8' })
+  const unheld = run('unheld').trim().split('\n')
+  for (const v of DESIGN_V3_RELEASE) assert.ok(unheld.includes(v), `${v} is released`)
+  for (const v of ['20270126400000', '20270126500000', '20270126800000', '20270129300000', '20270129400000', '20270129600000', '20270130000000', '20270130300000', '20270130400000', '20270131000000']) assert.ok(!unheld.includes(v), `${v} stays held`)
+  const checks = read('supabase/members-checks.txt').split('\n').filter((l) => /^\d{3}_\S+\.sql \d{14}$/.test(l))
+  for (const v of DESIGN_V3_RELEASE) {
     const c = checks.find((l) => l.endsWith(` ${v}`))
     assert.ok(c, `${v} has its own member check`)
     assert.ok(existsSync(`supabase/tests/${c.split(' ')[0]}`))

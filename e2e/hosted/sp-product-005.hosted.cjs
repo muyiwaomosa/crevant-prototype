@@ -85,7 +85,10 @@
  * (touch-action on the window and its ancestors, as a phone reads it); scrolling past it earns nothing ("Simply
  * scrolling past a video must never automatically generate Connection Points": no viewing session, no "played" view,
  * and the member's points, app_my_points and app_connection_progress, unchanged); after a pause it is locked again. At
- * the end both creators' points are read again: unchanged since the reaction was made. Extra screenshots of those
+ * the end both creators' points are read again: unchanged since the reaction was made. Founder request (Dec 24): before
+ * playback the reaction in the floating window is fitted with cover and fills the window, the main picture with
+ * contain, and the clip has a poster or a first-frame fragment; while playing, the original-sound control (44 px,
+ * from the keyboard) goes full, lowered, muted and back to full, changing the original only, never the reaction. Extra screenshots of those
  * states: pip-real/pip-real-<width>-<theme>-<ready|playing|scrolled|paused>.png (not in the plan's count).
  *
  * Not covered by this run, reported as SKIP rows with the reason, not failures: a reaction's video picture in picture
@@ -823,6 +826,38 @@ async function pipPlayback(page, ctx, immersive, w, theme, notes, problems) {
     if (b1.locked) problems.push('while playing the floating window is still locked')
     if (!hb) problems.push('while playing the floating window has no move handle')
     else if (hb.width < 43.5 || hb.height < 43.5) problems.push(`the move handle is ${Math.round(hb.width)}x${Math.round(hb.height)}px, under 44px`)
+    // Founder request (Dec 24): the original's sound, while the reaction plays: one labelled 44px control in the bar,
+    // full, then lowered, then muted; only the original changes (the reaction's own clip keeps its sound). Put back to
+    // full at the end (the choice is kept on this device only; nothing is sent).
+    const sound = player.getByTestId('reaction-original-sound').first()
+    if (!(await sound.count())) problems.push("the reaction has no control for the original's sound")
+    else {
+      const levels = () => player.evaluate((p) => {
+        const o = p.querySelector('[data-testid="reaction-original-video"]')
+        const c = p.querySelector('[data-testid="reaction-clip"][data-active]') || p.querySelector('[data-testid="reaction-clip"]')
+        return { o: o && { muted: o.muted, volume: Math.round(o.volume * 100) / 100 }, c: c && { muted: c.muted, volume: Math.round(c.volume * 100) / 100 } }
+      })
+      const sb = await sound.boundingBox().catch(() => null)
+      const steps = []
+      for (let k = 0; k < 3; k++) {
+        const name = await sound.getAttribute('aria-label')
+        steps.push({ name, ...(await levels()) })
+        await sound.focus()
+        await page.keyboard.press('Enter')
+        await sleep(200)
+      }
+      const back = await sound.getAttribute('aria-label')
+      notes.push(`original sound: ${sb ? `${Math.round(sb.width)}x${Math.round(sb.height)}px` : 'no box'}; ${steps.map((x) => `"${x.name}" original ${x.o ? `${x.o.muted ? 'muted' : 'on'} ${x.o.volume}` : 'none'}, reaction ${x.c ? `${x.c.muted ? 'muted' : 'on'} ${x.c.volume}` : 'none'}`).join('; ')}; then "${back}"`)
+      if (!sb || sb.width < 43.5 || sb.height < 43.5) problems.push(`the original-sound control is ${sb ? `${Math.round(sb.width)}x${Math.round(sb.height)}px` : 'not laid out'}, under 44px`)
+      const [full, lowered, muted] = steps
+      if (full.name !== 'Original sound: full' || lowered.name !== 'Original sound: lowered' || muted.name !== 'Original sound: muted' || back !== 'Original sound: full')
+        problems.push(`the original-sound control did not cycle full, lowered, muted, full (${steps.map((x) => x.name).join(', ')}, ${back})`)
+      if (!full.o || full.o.muted || full.o.volume !== 1) problems.push('at full the original is not playing at full sound')
+      // iOS Safari fixes the level; this run is Chromium, which applies it.
+      if (!lowered.o || lowered.o.muted || !(lowered.o.volume > 0 && lowered.o.volume < 1)) problems.push('lowered did not lower the original')
+      if (!muted.o || !muted.o.muted) problems.push('muted did not mute the original')
+      if (steps.some((x) => !x.c || x.c.muted || x.c.volume !== 1)) problems.push("changing the original's sound changed the reaction's own sound")
+    }
     // The drag: by the handle, toward the opposite corner; it settles in a corner, inside the video, still playing.
     if (hb && b1.frame && b1.pip) {
       const corner0 = (await times()).corner
@@ -1037,7 +1072,7 @@ async function run(browser, w, theme) {
       const split = await post.getByTestId('reaction-split-card').count()
       const embed = await post.getByTestId('reaction-embed').count()
       // SP-PRODUCT-007 (Floating): words to a photo or video original are immersive now; the Split Card is for text originals.
-      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"]').count()
+      const floating = await post.locator('[data-testid="reaction-attribution-header"][data-style="floating"], [data-testid="reaction-attribution-header"][data-style="v3"]').count()
       notes.push(`split card ${split > 0}, embedded original ${embed > 0}, Floating identity ${floating > 0}`)
       if (split) {
         const hd = await reactionHeader(post)
@@ -1075,15 +1110,24 @@ async function run(browser, w, theme) {
         const own = el.querySelector('[data-testid="reaction-own"][data-position="small"] [data-testid="reaction-own-credit"]')
         const frame = el.querySelector('[data-testid="reaction-frame"], [data-testid="reaction-original-media"]')
         const cap = el.querySelector('[data-testid="post-caption"]')
+        const line = head?.querySelector('[data-testid="reaction-identity"]')
         return {
           floating: head?.getAttribute('data-style') === 'floating',
+          // Premium redesign (design_v3 on): the reaction-led header instead, one avatar and one line naming both.
+          v3: head?.getAttribute('data-style') === 'v3' && document.documentElement.getAttribute('data-design-v3') === 'on',
+          v3ok: !!head && head.querySelectorAll('[data-testid="member-avatar-link"]').length === 1 && !!line && line.getBoundingClientRect().height <= 24.5 && / reacted to /.test(head.getAttribute('aria-label') || ''),
           symbol: !!el.querySelector('[data-testid="reaction-symbol"] [data-testid="splitpost-reaction-icon"]'),
           label: own ? own.textContent : null,
           captionBelow: cap && frame ? cap.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom - 1 : null,
         }
       })
-      notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
-      if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      if (fl.v3) {
+        notes.push(`design_v3: reaction-led header (one avatar, one line, named in full) ${fl.v3ok}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+        if (!fl.v3ok) problems.push('the reaction header is not the design_v3 reaction-led one (one avatar, one line, named in full)')
+      } else {
+        notes.push(`Floating: header ${fl.floating}, reaction symbol ${fl.symbol}, window label "${fl.label ?? 'none'}", caption under the media ${fl.captionBelow ?? 'no caption'}`)
+        if (!fl.floating || !fl.symbol) problems.push('the reaction header is not the Floating identity (editorial attribution with the reaction symbol)')
+      }
       if (fl.label !== null && !/^(Reaction · |Your reaction)/.test(fl.label)) problems.push(`the floating window is labelled "${fl.label}", not "Reaction · <name>"`)
       if (fl.captionBelow === false) problems.push('the reaction caption sits above the media')
       // SP-PRODUCT-005 UI corrections: the media ends above the bottom navigation; before playback the floating window
@@ -1104,6 +1148,31 @@ async function run(browser, w, theme) {
       if (g.frameBottom !== null && g.frameBottom > limit) problems.push(`the reaction media runs under the bottom navigation (${g.frameBottom} > ${limit})`)
       if (g.inside === false) problems.push('the floating window reaches outside the video')
       if (sw.reaction_identity && (g.locked === false || g.handle)) problems.push('before playback the floating window is not locked (or a move handle shows)')
+      // Founder request (Dec 24): the floating window is filled (object-fit cover, no thin strip on navy), the main
+      // picture whole (contain); a clip shows its poster, or its first frame (#t=0.1) where it has none.
+      if (sw.reaction_identity && created) {
+        // Whichever leads: the reaction is the small window by default; with design_v3 on the reaction leads (the main
+        // picture) and the original is the small window. The same properties are measured on whichever is where.
+        const fit = await immersive.evaluate((el) => {
+          const window_ = el.querySelector('[data-testid="reaction-own"][data-position="small"], [data-testid="reaction-original"][data-position="small"]')
+          const small = window_ && (window_.querySelector('video[data-testid="reaction-clip"][data-active]') || window_.querySelector('video'))
+          const mainBox = el.querySelector('[data-testid="reaction-own"][data-position="main"], [data-testid="reaction-original"][data-position="main"]')
+          const main = mainBox && (mainBox.querySelector('video[data-testid="reaction-clip"][data-active]') || mainBox.querySelector('video'))
+          const clip = el.querySelector('video[data-testid="reaction-clip"][data-active]') || el.querySelector('video[data-testid="reaction-clip"]')
+          const box = (e) => e && e.getBoundingClientRect()
+          const sb = box(small)
+          const ob = box(window_)
+          return { primary: window_ ? (window_.getAttribute('data-testid') === 'reaction-own' ? 'original' : 'reaction') : null,
+            small: small ? getComputedStyle(small).objectFit : null, main: main ? getComputedStyle(main).objectFit : null,
+            fills: sb && ob ? Math.abs(sb.width - ob.width) <= 8 && Math.abs(sb.height - ob.height) <= 8 : null,
+            poster: clip ? clip.getAttribute('poster') !== null : null, firstFrame: clip ? /#t=/.test(clip.getAttribute('src') || '') : null }
+        })
+        notes.push(`${fit.primary === 'reaction' ? 'the reaction leads (the original in the floating window)' : 'the original leads (the reaction in the floating window)'}; floating window video fitted ${fit.small}, fills the window ${fit.fills}; the reaction clip's poster ${fit.poster}, first frame fragment ${fit.firstFrame}; main picture fitted ${fit.main}`)
+        if (fit.small !== 'cover') problems.push(`the video in the floating window is fitted with ${fit.small}, not cover`)
+        if (fit.fills === false) problems.push("the floating window's video box does not fill the window")
+        if (fit.main !== null && fit.main !== 'contain') problems.push(`the main picture is fitted with ${fit.main}, not contain`)
+        if (fit.poster === false && fit.firstFrame === false) problems.push('the reaction clip has neither a poster nor a first-frame fragment, so nothing shows before Play')
+      }
       // SP-PRODUCT-005 real video picture in picture: played for real, on the run's own reaction only.
       if (created && sw.reaction_identity) {
         await pipPlayback(page, ctx, immersive, w, theme, notes, problems)
@@ -1141,16 +1210,40 @@ async function run(browser, w, theme) {
         if (names[0] !== 'Posts' || names.some((n) => !['Posts', 'Reactions'].includes(n))) problems.push(`visitor tabs are ${names.join(', ')}, not Posts and Reactions only`)
         if (scrolls > 1) problems.push(`the profile tabs scroll sideways (${scrolls}px)`)
         const support = page.getByTestId('support-creator-button')
+        // Premium redesign (design_v3, founder, Dec 24): the same Support button beside Follow and Clique (the words-only
+        // card is gone); on a Staging build its sheet leads with the prototype's financial ideas (checked below).
+        const v3on = await page.evaluate(() => document.documentElement.getAttribute('data-design-v3') === 'on')
+        if (v3on && (await page.getByTestId('v3-support-card').count())) problems.push('the design_v3 Support card is still on the visitor profile')
         if (!(await support.count())) problems.push('no Support button on a visitor profile')
         else {
           await support.click()
           const sheet = page.getByTestId('support-creator-sheet')
           await sheet.waitFor({ timeout: TIMEOUT / 2 })
-          // The nonfinancial part only (the Staging-only prototype link at its foot is labelled as such).
+          // design_v3 on a Staging build: the prototype's financial ideas lead the sheet, words only, both "Coming later",
+          // no prices, dates, controls or fields.
+          const lead = sheet.getByTestId('support-prototype-lead')
+          if (v3on && (await lead.waitFor({ timeout: 4000 }).then(() => true, () => false))) {
+            const l = await lead.evaluate((el) => {
+              const body = el.closest('[data-testid="support-creator-sheet"]').querySelector('.sig-tokens')
+              return {
+                first: body.firstElementChild === el,
+                text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
+                later: [...el.querySelectorAll('[data-available="later"]')].map((n) => n.getAttribute('data-testid')),
+                controls: el.querySelectorAll('button, a, input, select, textarea, [role="button"]').length,
+              }
+            })
+            const price = l.text.match(/\$|€|£|\d+\s*(?:a|per)\s*month|card number|billing|checkout|\d{1,2}\s?(?:January|February|March|April|May|June|July|August|September|October|November|December)/i)
+            notes.push(`design_v3 Support sheet leads with the Staging prototype ${l.first}: ${l.later.join(', ')}; controls ${l.controls}; prices or dates ${price ? `"${price[0]}"` : 'none'}`)
+            if (!l.first) problems.push('the Staging prototype does not lead the design_v3 Support sheet')
+            if (l.later.join('|') !== 'support-option-one-time|support-option-membership' || (l.text.match(/Coming later/g) || []).length !== 2) problems.push('the leading prototype is not one-time support and monthly membership, both "Coming later"')
+            if (l.controls) problems.push(`the leading prototype has ${l.controls} controls (it is words only)`)
+            if (price) problems.push(`the leading prototype has a price, payment wording or a date ("${price[0]}")`)
+          } else if (v3on) notes.push('design_v3 Support sheet: no Staging prototype in this build (the gate is closed)')
+          // The nonfinancial part only (the Staging-only prototype, at its foot or leading it, is labelled as such).
           const text = flat(
             await sheet.evaluate((el) => {
               const c = el.cloneNode(true)
-              c.querySelectorAll('[data-testid="support-prototype-button"]').forEach((n) => n.remove())
+              c.querySelectorAll('[data-testid="support-prototype-button"], [data-testid="support-prototype-lead"]').forEach((n) => n.remove())
               return c.textContent || ''
             }),
           )

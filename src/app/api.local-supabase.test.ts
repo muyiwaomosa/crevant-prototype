@@ -26,6 +26,8 @@ const MIGRATION = 'supabase/migrations/20261119000000_publishing_request_ids.sql
 const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
+  { version: '20270131100000', name: 'design_v3', file: 'supabase/migrations/20270131100000_design_v3.sql', rollback: 'scripts/db/staging-rollback-design-v3.sql', phrase: 'REMOVE STAGING DESIGN V3' },
+  { version: '20270131000000', name: 'ux13_first_run_interests', file: 'supabase/migrations/20270131000000_ux13_first_run_interests.sql', rollback: 'scripts/db/staging-rollback-ux13-first-run-interests.sql', phrase: 'REMOVE STAGING UX13 FIRST RUN INTERESTS' },
   { version: '20270130900000', name: 'sp007_clique_fast', file: 'supabase/migrations/20270130900000_sp007_clique_fast.sql', rollback: 'scripts/db/staging-rollback-sp007-clique-fast.sql', phrase: 'REMOVE STAGING SP007 CLIQUE FAST' },
   { version: '20270130700000', name: 'sp007_video_poster_runner', file: 'supabase/migrations/20270130700000_sp007_video_poster_runner.sql', rollback: 'scripts/db/staging-rollback-sp007-video-poster-runner.sql', phrase: 'REMOVE STAGING SP007 VIDEO POSTER RUNNER' },
   { version: '20270130600000', name: 'sp007_video_poster_backfill', file: 'supabase/migrations/20270130600000_sp007_video_poster_backfill.sql', rollback: 'scripts/db/staging-rollback-sp007-video-poster-backfill.sql', phrase: 'REMOVE STAGING SP007 VIDEO POSTER BACKFILL' },

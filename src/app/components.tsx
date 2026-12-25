@@ -22,6 +22,7 @@ import { PhotoThumb, PostPhoto } from './media'
 import { PostVideo, VideoThumb } from './video'
 import { EditPost, PostMetaLine, RepostButton, SaveButton, ShareAction, actionClass, usePostMeta } from './content'
 import { InlineComments, useInlineComments } from './inlineComments'
+import { TopComments } from './topComments'
 import { ConversationSheet } from './conversationSheet'
 import { useConversationsOn } from './conversations'
 import { PostViewsButton, fmtCount } from './postInsights'
@@ -33,7 +34,7 @@ import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
 import { ReactToThis } from './reactionChooser'
 import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { ReactionPostView } from './reactionCard'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
 import { LONG_CLAMP_LINES, TIER_CLASS, overBudget, stepDown, textTier, type TextTier } from './textPostFormat'
 import { SURFACE, StyledText, charOffset, usePostStyle } from './postStyle'
 import type { Mark } from './textStyle'
@@ -293,6 +294,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   const officialWelcome = useIsOfficial(post.author.id) && isWelcomeText(body)
   // SP-PRODUCT-004 Phase 2 (design_v2): a photo post in a list is drawn edge to edge, its byline and caption over it.
   const v2 = useDesignV2On()
+  // Premium redesign, PR A (design_v3): in a list, a photo post is a full-width 28px card with the name and caption over
+  // a soft scrim and the main actions on the picture; top comments as quiet lines under it.
+  const v3 = useDesignV3On()
   // SP-PRODUCT-006A: action counts grouped as the reference ("2,148"); as before ("2148") with design_v2 off.
   const count = (n: number) => (v2 ? fmtCount(n) : String(n))
   const reactionsOn = useReactionsOn()
@@ -300,6 +304,11 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // SP-PRODUCT-004 (slide-up conversations): with design_v2 and conversations on, comments open in a sheet over the post.
   const conversationsOn = useConversationsOn()
   const commentSheet = v2 && conversationsOn && linkToPost
+  // Founder request (Dec 24): in a feed, up to two top comments under the card and "View all N comments", which opens
+  // the comments view above. Hidden while that view is open (it shows them all).
+  const topComments = linkToPost && !commentsOpen && comments > 0 && (
+    <TopComments postId={post.id} count={comments} onViewAll={toggleComments} opensSheet={commentSheet} quiet={v3} />
+  )
   const commentsView = commentSheet ? (
     <ConversationSheet post={post} count={comments} onClose={closeComments} onCount={setComments} />
   ) : (
@@ -488,7 +497,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
 
   if (identityReaction) {
     return (
-      <PostFrame flat={flat}>
+      <PostFrame flat={flat} v3={v3}>
         <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="reaction">
           {repostLine}
           {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
@@ -524,6 +533,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {topComments}
           {linkToPost && commentsOpen && commentsView}
         </article>
       </PostFrame>
@@ -589,6 +599,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
               <ErrorNote error={error} />
             </div>
           )}
+          {topComments}
           {commentsOpen && commentsView}
           {deleteSheet}
           {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
@@ -597,8 +608,67 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     )
   }
 
+  if (v3 && flat && post.media?.kind === 'photo' && !officialWelcome && !editing) {
+    return (
+      <PostFrame flat={flat} v3>
+        <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id} data-variant="v3-media">
+          {repostLine}
+          {post.suggestion && <SuggestionLine post={post} onFollowed={onFollowed} />}
+          <div className="sp3-media" data-testid="v3-media-card">
+            <PostPhoto post={post} bleed />
+            <div className="sp3-scrim" data-testid="v3-scrim">
+              <div className="sp3-scrim-text">
+                <p className="sp3-byline">
+                  <MemberAvatarLink member={post.author} size={28} ring={post.authorInMyClique ? 'clique' : 'none'} />
+                  <b className="min-w-0 truncate">
+                    <MemberLink member={post.author} short className="text-white" />
+                  </b>
+                  <span className="sp3-byline-meta">
+                    {post.authorInMyClique ? 'Clique · ' : ''}
+                    {permalink}
+                  </span>
+                </p>
+                {body !== '' && (
+                  <p className="sp3-caption" data-testid="post-caption">
+                    <LinkedText text={body} />
+                  </p>
+                )}
+              </div>
+              <div className="sp3-acts" data-testid="v3-media-actions">
+                {likeButton}
+                {commentButton}
+                {reactIcon}
+              </div>
+            </div>
+          </div>
+          <PostTags tags={tags} className="mt-2.5" />
+          <footer className="sp3-row mt-1" data-testid="post-actions">
+            <RepostButton post={post} />
+            <ShareAction post={post} />
+            <SaveButton post={post} />
+            <PostViewsButton post={post} />
+            <span className="flex-1" />
+            {menus('above')}
+          </footer>
+          {reactAction}
+          <LoyaltyCardLine post={post} subtle />
+          <PostReactionLines post={post} />
+          {error !== null && (
+            <div className="mt-2">
+              <ErrorNote error={error} />
+            </div>
+          )}
+          {topComments}
+          {commentsOpen && commentsView}
+          {deleteSheet}
+          {ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}
+        </article>
+      </PostFrame>
+    )
+  }
+
   return (
-    <PostFrame flat={flat}>
+    <PostFrame flat={flat} v3={v3}>
       <article ref={watch} aria-label={`Post by ${post.author.displayName}`} data-testid="post" data-post-id={post.id}>
         {sharer &&
           (reposters ? (
@@ -815,6 +885,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
             <ErrorNote error={error} />
           </div>
         )}
+        {topComments}
         {linkToPost && commentsOpen && commentsView}
       </article>
     </PostFrame>
@@ -980,8 +1051,15 @@ const identityRowClass =
  * A post's frame: the card (no design_v2, or a post's own page), or with design_v2 in a list nothing but the page
  * ground and a fine divider below it, so nothing sits in a card within a card.
  */
-function PostFrame({ flat, children }: { flat: boolean; children: ReactNode }) {
+function PostFrame({ flat, children, v3 = false }: { flat: boolean; children: ReactNode; v3?: boolean }) {
   if (!flat) return <Card className="px-4 pb-1.5 pt-3.5">{children}</Card>
+  // Premium redesign (design_v3): posts in a list are spaced on the ivory ground, not divided.
+  if (v3)
+    return (
+      <div className="px-1 pb-5 pt-1" data-testid="post-flat" data-design="v3">
+        {children}
+      </div>
+    )
   return (
     <div className="border-b border-hairline px-3 pb-2 pt-3" data-testid="post-flat">
       {children}

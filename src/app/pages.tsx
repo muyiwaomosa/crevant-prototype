@@ -52,7 +52,10 @@ import { useFeedbackAccess } from './feedback'
 import { OfficialProfileActions, OfficialSlot } from './official'
 import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SAMPLE_LABEL_SUFFIX, SampleCreatorBadge, SampleCreatorDisclosure, useSampleCreators } from './sampleCreators'
-import { useDesignV2On } from './designV2'
+import { useDesignV2On, useDesignV3On } from './designV2'
+import { ReactionsRail, TodayTitle, groupReactions, type ReactionGroup } from './designV3'
+import { CliqueCard } from './designV3Clique'
+import { usePostReactions } from './reactions'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
@@ -115,6 +118,7 @@ function PostList({
   sharer,
   skip,
   onFollowed,
+  reactionGroups,
 }: {
   posts: Post[]
   loadOlder: (before: PostCursor) => Promise<Post[]>
@@ -136,6 +140,11 @@ function PostList({
   sharer?: string
   /** SP-UX-002 v1.3 S5, Home only: after following a suggested post's creator. */
   onFollowed?: () => void
+  /**
+   * Premium redesign (design_v3), Home only: reactions to one original gathered into a rail, shown where the first of
+   * them would have been; the others are not repeated as cards (paging still counts them).
+   */
+  reactionGroups?: { at: Map<string, ReactionGroup>; grouped: Set<string> } | null
 }) {
   const [older, setOlder] = useState<Post[]>([])
   // SP-UX-002 v1.3 S5: Home's labelled suggestions ride along with a page; paging counts only the page's own posts
@@ -178,6 +187,9 @@ function PostList({
   return (
     <div className="space-y-3">
       {shown.map((p) => {
+        const rail = reactionGroups?.at.get(p.id)
+        if (rail) return <ReactionsRail key={`rail-${p.id}`} group={rail} />
+        if (reactionGroups?.grouped.has(p.id)) return null
         const item = (
             <PostItem
               key={p.id}
@@ -234,12 +246,15 @@ function PostList({
 
 export function FeedPage() {
   const v2 = useDesignV2On()
+  // Premium redesign, PR A (design_v3): the date eyebrow and a large "Today" (the page's heading), then Your Clique in
+  // one capsule. Off: the heading stays for screen readers only, as before.
+  const v3 = useDesignV3On()
   return (
     <>
       {/* Approved design (V1): Home opens on content. The logo is in the
           header; the title stays for screen readers and page focus. Create is
           one tap away in the navigation. */}
-      <h1 className="sr-only">Home</h1>
+      {v3 ? <TodayTitle /> : <h1 className="sr-only">Home</h1>}
       {/* SP-PRODUCT-004 (design_v2, hybrid Home, Dec 15): the original Clique strip comes first, under the header. */}
       {v2 && <CliqueRow />}
       {/* SP-PRODUCT-006A (Signature): with design_v2 the Connection Points live in the header (HeaderPoints, a link to
@@ -331,6 +346,20 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
   }, [newPost, shown, location.key])
   const groupIds = new Set((group.data ?? []).map((p) => p.id))
   const rest = mergeFeed(visible ?? [], resurfaced ?? [], groupIds, true)
+  // Premium redesign (design_v3): reactions from the member's Clique and follows to one original, gathered into one
+  // rail, from what this page already loaded (the cards' own batched reaction read). The page waits a moment for those
+  // answers (never more than 1.2 seconds) so cards don't fold into a rail after they appear.
+  const v3 = useDesignV3On()
+  const loaded = v3 ? [...(group.data ?? []), ...rest] : []
+  const reactionInfo = usePostReactions(loaded.map((p) => p.id), v3 && !!feed.data)
+  const reactionGroups = v3 ? groupReactions(loaded, reactionInfo.info, memberId) : null
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    if (!v3 || !feed.data) return
+    const t = setTimeout(() => setWaited(true), 1200)
+    return () => clearTimeout(t)
+  }, [v3, !!feed.data])
+  const holding = v3 && !!feed.data && loaded.length > 0 && !reactionInfo.settled && !waited
   // SP-UX-002 v1.3 S5: the first page starts its suggestions with a divider only at cold start (few follows).
   const welcome = !home || !visible?.some((p) => p.suggestion?.divider)
     ? null
@@ -360,7 +389,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           />
         </Card>
       )}
-      {feed.loading && !feed.data && (
+      {((feed.loading && !feed.data) || holding) && (
         <div className="space-y-3">
           <SkeletonCard label="Loading your feed…" />
           <SkeletonCard media={false} label="Loading your feed…" />
@@ -398,14 +427,17 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
         />
       )}
       {/* The preview's .feed: 12px between cards, 8px above and a 12px gutter on phones. */}
-      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data ? 'true' : 'false'}>
+      <div className="-mx-1 pt-2 desk:mx-0" data-testid="home-feed" data-loaded={feed.data && !holding ? 'true' : 'false'} data-design={v3 ? 'v3' : undefined} hidden={holding || undefined}>
       {/* Unseen posts from the member's Clique come first, with no label: the
           feed simply starts with them. Then everything else, newest first. */}
       {group.data && group.data.length > 0 && (
         <div className="mb-3 space-y-3" data-testid="clique-first-group">
-          {group.data.map((p) => (
-            <PostItem key={p.id} post={p} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />
-          ))}
+          {group.data.map((p) => {
+            const rail = reactionGroups?.at.get(p.id)
+            if (rail) return <ReactionsRail key={`rail-${p.id}`} group={rail} />
+            if (reactionGroups?.grouped.has(p.id)) return null
+            return <PostItem key={p.id} post={p} onDeleted={(id) => group.setData((d) => d?.filter((x) => x.id !== id))} />
+          })}
         </div>
       )}
       {/* A general feed ad between the sections: never removes or reorders a post. */}
@@ -431,6 +463,7 @@ function HomeFeed({ withComposer = false, withAd = false }: { withComposer?: boo
           hide={groupIds}
           resurfaced={resurfaced ?? undefined}
           skip={skip}
+          reactionGroups={reactionGroups}
           loadOlder={async (before) => (home ? fromServer((await api.homeFeed(before, 'all')) ?? []) : api.feed(before, 'all'))}
           onDeleted={(id) => {
             feed.setData((d) => d?.filter((p) => p.id !== id))
@@ -467,6 +500,7 @@ function CliqueRow() {
   // SP-UX-002 v1.3 (ux13_layout): the compact strip, shown with an empty Clique too (with its hint line).
   const { layout } = useUx13()
   const v2 = useDesignV2On()
+  const v3 = useDesignV3On()
   // SP-ACT-001 R2.5: a sample creator is named as one to assistive technology (the strip shows avatars only).
   const samples = useSampleCreators().ids
   // Refresh a moment after views are recorded (at most every 2 seconds).
@@ -488,6 +522,16 @@ function CliqueRow() {
   // SP-PRODUCT-004 final Home decision (Dec 15, hybrid): with design_v2 the original Clique strip stays exactly as it
   // was (pictures, first names, unseen counts, seafoam rings, Edit Clique), right above the original Connection Points
   // card. The cobalt band of the earlier concept is not used.
+  // Premium redesign (design_v3; the founder's Clique concept, PR B): one card, "Your Clique" and its new posts over a
+  // row of circular pictures (newest post first, as the strip), Manage Clique last; it folds and opens.
+  if (v3 && relationships.data) {
+    const members = stripMembers(relationships.data, unseen.data ?? [], true)
+    return (
+      <div className="mb-2">
+        <CliqueCard members={members} samples={samples} />
+      </div>
+    )
+  }
   if ((v2 || layout) && relationships.data) return <CliqueStrip clique={stripMembers(relationships.data, unseen.data ?? [], v2)} samples={samples} signature={v2} />
   if (!relationships.data || relationships.data.length === 0) return null
   const counts = new Map((unseen.data ?? []).map((c) => [c.id, c]))
@@ -1015,6 +1059,9 @@ function MemberProfile({ username }: { username: string }) {
   // SP-PRODUCT-007 (Porcelain, 007E): visitors see Posts and Reactions only, whatever profile_reposts says; Reposts
   // and Saved are the owner's alone. The classic profile (design_v2 off) keeps profile_reposts as before.
   const visitorRepostsShown = visitorReposts && !signature
+  // Premium redesign (design_v3, founder, Dec 24): three tabs only, Posts, Reactions and Saved (Saved your own alone);
+  // no Reposts tab, so the labels are never squashed. Off: every tab as before.
+  const v3 = useDesignV3On()
   const shares = useLoad(async () => (m && (m.isMe || visitorRepostsShown) ? api.memberShares(m.id).catch(() => null) : null), [api, m?.id, m?.isMe, visitorRepostsShown], {
     cacheKey: kept(`shares:${visitorRepostsShown}`),
   })
@@ -1036,7 +1083,7 @@ function MemberProfile({ username }: { username: string }) {
     else next.delete('tab')
     setParams(next)
   }
-  const sharedTab = !!m && (m.isMe || visitorRepostsShown) && Array.isArray(shares.data)
+  const sharedTab = !v3 && !!m && (m.isMe || visitorRepostsShown) && Array.isArray(shares.data)
   // Saved (founder, Dec 11): the owner's saved posts as a tab beside Reposts, never on anyone else's profile.
   const savedTab = !!m && m.isMe
   // SP-PRODUCT-005 (profile_reactions): Reactions after Posts, on every profile, where the server lists them apart.

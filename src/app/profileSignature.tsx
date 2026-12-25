@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Link, useLocation } from 'react-router-dom'
-import { BarChart3, Bookmark, Camera, Grid2x2, Link2, MessageSquareHeart, MoreHorizontal, Pencil, Repeat2, Settings, Share, Share2 } from 'lucide-react'
+import { BarChart3, Bookmark, Camera, ChevronDown, ChevronRight, Grid2x2, Link2, MessageSquareHeart, MoreHorizontal, Pencil, Repeat2, Settings, Share, Share2 } from 'lucide-react'
 import { buttonClass, useToast } from '../components/ui'
 import { formatCompact, formatNumber } from '../lib/format'
 import { websiteLabel, type Member, type MemberPostCounts, type ProfileDetails } from './api'
@@ -24,6 +24,8 @@ import { SplitpostReactionIcon } from './reactionIcon'
 import { SupportCreatorButton } from './supportCreator'
 import './profileSignature.css'
 import { HeaderLead, useHeaderLead } from './headerLead'
+import { useDesignV3On } from './designV2'
+import { useAppApi } from './AppApiContext'
 
 /**
  * SP-PRODUCT-006A "Signature" profile, replaced in place by SP-PRODUCT-007 "Porcelain" (007E, one profile layout),
@@ -116,6 +118,9 @@ export function SignatureProfileHeader({
   const counts = signatureCounts(member, postCounts)
   const ownName = member.isMe ? 'Share profile' : `Share ${member.displayName}'s profile`
   const lead = useHeaderLead()
+  // Premium redesign, PR B (design_v3): the name once and @username once, the bio, the counts, "Followed by" (someone
+  // else's profile), the actions; your own profile adds Help & support, someone else's keeps the Support button (Dec 24).
+  const v3 = useDesignV3On()
   const bandTools = (
     <div className="flex items-center gap-0.5">
       <button type="button" onClick={() => void share()} aria-label={ownName} title={ownName} className="sig-band-icon" data-testid="profile-band-share">
@@ -126,7 +131,7 @@ export function SignatureProfileHeader({
   )
 
   return (
-    <header data-testid="profile-header" data-design="signature" data-layout="centred" className="relative">
+    <header data-testid="profile-header" data-design="signature" data-design-v3={v3 ? 'on' : undefined} data-layout="centred" className="relative">
       <div className="sig-sheet relative -mx-3 -mt-3 px-4 pb-1 pt-2" data-testid="profile-identity-block">
         {lead
           ? // One compact header on phones: Back stands in the header's row before the wordmark.
@@ -200,6 +205,7 @@ export function SignatureProfileHeader({
         <div className="grid gap-4">
           <SampleCreatorDisclosure memberId={member.id} />
           <SignatureStats counts={counts} username={member.username} open={(label) => (listsOpen ? (listOf[label] ?? null) : null)} />
+          {v3 && !member.isMe && listsOpen && <FollowedBy memberId={member.id} />}
           {!ux.layout && <MemberConnectionPanel c={connection} name={member.displayName} />}
           <div className="grid gap-2" data-testid="profile-actions" data-context={member.isMe ? 'owner' : 'visitor'}>
             {member.isMe ? (
@@ -215,17 +221,19 @@ export function SignatureProfileHeader({
                 postsHref={member.postCount > 0 ? '#posts' : undefined}
                 variant="signature"
                 extra={
+                  // design_v3 (founder, Dec 24): the same Support button and sheet beside Follow and Clique, in the new look.
                   <SupportCreatorButton
                     creator={member}
                     onChange={onChange}
                     onShare={share}
                     onSeePosts={onSeePosts}
                     onSeeReactions={onSeeReactions}
-                    className="w-full"
+                    className={v3 ? 'w-full sp3-support-btn' : 'w-full'}
                   />
                 }
               />
             )}
+            {v3 && member.isMe && <HelpAndSupport />}
             {/* As on the classic profile: with ux13_layout your own profile has no "Add profile picture" (FA-01); the camera
                 on the picture stays. */}
             {member.isMe && !ux.layout && !official && hasPicture === false && (
@@ -240,6 +248,82 @@ export function SignatureProfileHeader({
       </div>
       {photo && <AvatarEditor open hasPicture={hasPicture === true} onClose={() => setPhoto(false)} />}
     </header>
+  )
+}
+
+/**
+ * PR B (design_v3): who among the people the member follows also follows this profile, from the first page of its
+ * followers list (app_member_follow_list, which says whether the member follows each one). Names two at most; nothing
+ * while it loads, on an error, or when none of them follows this profile. Only where the lists are open.
+ */
+function FollowedBy({ memberId }: { memberId: string }) {
+  const api = useAppApi()
+  const [names, setNames] = useState<string[] | null>(null)
+  useEffect(() => {
+    let live = true
+    setNames(null)
+    api
+      .followList(memberId, 'followers')
+      .then((xs) => live && setNames((xs ?? []).filter((x) => x.followedByMe).map((x) => x.displayName)))
+      .catch(() => live && setNames(null))
+    return () => {
+      live = false
+    }
+  }, [api, memberId])
+  if (!names || names.length === 0) return null
+  return (
+    <p className="sp3-followed-by" data-testid="profile-followed-by">
+      {followedByLine(names)}
+    </p>
+  )
+}
+
+/** "Followed by Ava", "Followed by Ava and Leo", "Followed by Ava, Leo and others you follow". */
+export function followedByLine(names: string[]): string {
+  if (names.length === 1) return `Followed by ${names[0]}`
+  if (names.length === 2) return `Followed by ${names[0]} and ${names[1]}`
+  return `Followed by ${names[0]}, ${names[1]} and others you follow`
+}
+
+/**
+ * PR B (design_v3): your own profile's one Help & support row, opening a short list of the app's existing places: the
+ * Help centre, Contact support and Report a problem (the feedback form, only where it is available to the member).
+ */
+export function HelpAndSupport() {
+  const [open, setOpen] = useState(false)
+  const { available } = useFeedbackAccess()
+  const listId = 'sp3-help-list'
+  return (
+    <div className="sp3-help" data-testid="v3-help">
+      <button type="button" className="sp3-help-row" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)} data-testid="v3-help-toggle">
+        <span>Help &amp; support</span>
+        <ChevronDown className="sp3-chevron size-5" aria-hidden="true" />
+      </button>
+      <ul id={listId} hidden={!open} className="sp3-help-list" data-testid="v3-help-list">
+        <li>
+          <Link to="/app/help" className="sp3-help-item" data-testid="v3-help-centre">
+            Help centre
+            <ChevronRight className="size-5" aria-hidden="true" />
+          </Link>
+        </li>
+        {available && (
+          <li>
+            <Link to="/app/feedback" state={{ feedbackFrom: 'other' }} className="sp3-help-item" data-testid="v3-help-contact">
+              Contact support
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </Link>
+          </li>
+        )}
+        {available && (
+          <li>
+            <Link to="/app/feedback" state={{ feedbackFrom: 'other' }} className="sp3-help-item" data-testid="v3-help-report">
+              Report a problem
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </Link>
+          </li>
+        )}
+      </ul>
+    </div>
   )
 }
 

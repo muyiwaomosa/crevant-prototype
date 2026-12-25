@@ -62,3 +62,12 @@ The same run found no portrait video in the feed. MW now publishes a two second 
 acceptance member at the start of the journey, measures it on its post page at every width and in both themes
 (fill, edge columns, screenshots `portrait-video-light` and `portrait-video-dark`), and deletes it at the end. A
 published portrait video that is not photographed in both themes, or no edge column sampled, fails the row.
+
+### Floating reaction window (founder request, Dec 24)
+
+The founder's Production screenshot showed the floating "Reaction · <name>" window mostly navy with a thin landscape
+strip: the window is 4:5 and the clip was fitted with `contain`. With reaction_identity on, a video in the floating
+window is now fitted with `cover` (centred), like feed videos; the main picture keeps `contain`, and full screen shows
+both whole (`contain`). A clip without a poster shows its first frame (`#t=0.1`, as the feed's video tiles do) before
+Play. Rule: `reactionVideoFit` in src/app/reactionPlayer.tsx; tests: src/app/reactionPip.test.tsx; hosted:
+e2e/hosted/sp-product-005.hosted.cjs (reaction-pip). This supersedes "the PiP is untouched" in the table above.

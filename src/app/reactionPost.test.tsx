@@ -1016,3 +1016,28 @@ describe('B3 audit: @ suggestions in the reaction text boxes', () => {
     expect(box.value).toBe('Thanks @mia ')
   })
 })
+
+describe('PR B (design_v3): the written reaction, quiet', () => {
+  it('the reaction-led header, the words, then the original as a quiet quoted card: no tints, no REACTION badge, no divider', async () => {
+    show(cardApi({ reactionIdentity: true, designV2: true, designV3: true }), <PostItem post={post(T)} />)
+    // The card and its header each settle on the switches as they load: wait for both (a loaded CI runner can render
+    // the card's v3 frame a tick before the header's style).
+    await waitFor(() => {
+      expect(screen.getByTestId('reaction-split-card').dataset.design).toBe('v3')
+      expect(within(screen.getByTestId('reaction-split-card')).getByTestId('reaction-attribution-header').dataset.style).toBe('v3')
+    })
+    const card = screen.getByTestId('reaction-split-card')
+    expect(within(card).getByTestId('reaction-attribution-header').dataset.style).toBe('v3')
+    for (const id of ['reaction-split-reaction', 'reaction-split-divider', 'reaction-badge', 'original-badge']) expect(within(card).queryByTestId(id), id).toBeNull()
+    expect(card.querySelector('.bg-reaction-tint, .bg-original-tint')).toBeNull()
+    const original = within(card).getByTestId('reaction-split-original')
+    expect(original.className).toBe('sp3-quote')
+    expect(original.getAttribute('aria-label')).toBe('Original by Grace Ade')
+    expect(within(original).getByTestId('reaction-original').textContent).toBe('Original post: The original')
+    expect(within(original).getByTestId('reaction-original').getAttribute('href')).toBe(`/app/post/${O}`)
+    expect(within(original).getByTestId('reaction-original-permalink').getAttribute('href')).toBe(`/app/post/${O}`)
+    expect(within(original).getByRole('link', { name: 'Grace Ade' }).getAttribute('href')).toBe('/app/u/grace')
+    // The words come before the original.
+    expect(within(card).getByTestId('post-caption').compareDocumentPosition(original) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})

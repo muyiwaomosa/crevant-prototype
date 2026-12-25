@@ -253,10 +253,53 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   const plan = JSON.parse(execFileSync(process.execPath, [join(root, UX13_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
-  // The twelve v1.3 journeys, then SP-PRODUCT-007 P7 (Porcelain Home), each run.
-  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'P7'])
+  // The twelve v1.3 journeys, then the premium Home (design_v3, V3) and SP-PRODUCT-007 P7 (Porcelain Home), each run.
+  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'P7'])
   for (let i = 1; i <= 12; i++) assert.match(h, new RegExp(`journey\\('J${i}', vp, page,`), `J${i} is run`)
   assert.match(h, /journey\('P7', vp, page,/, 'P7 is run')
+  // Premium redesign PR A (design_v3): V3 checks the new Home where the switch is on and is a skip, with its reason,
+  // where it is off; P7 (the Porcelain Home) is a skip while design_v3 is on, so switch off keeps every earlier check.
+  assert.match(h, /journey\('V3', vp, page,/, 'V3 is run')
+  assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: Home as before \(P7 and J12 check it\)'\]/)
+  assert.match(h, /if \(await designV3\(page\)\) return \['skip', 'design_v3 is on on Staging: /)
+  assert.match(h, /const designV3 = \(page\) => page\.evaluate\(\(\) => document\.documentElement\.getAttribute\('data-design-v3'\) === 'on'\)/)
+  assert.match(h, /bar\.names\.join\('\|'\) !== 'Home\|Discover\|Create\|My Split\|Profile'/)
+  assert.match(h, /railsOk: rails\.every\(/)
+  // Premium redesign PR B (design_v3), inside V3: the Clique card (open, circles, folds), one ground on every screen,
+  // Discover blended, your own profile (the username once, Help & support; Posts, Reactions and Saved only), another's
+  // (Support beside Follow and Clique, no coming-soon card; founder, Dec 24) and My Split (the ring, no tick); the old
+  // capsule is a failure. The header: Insights, Settings and the bell at the top, named, never overlapping.
+  assert.match(h, /const card = page\.getByTestId\('clique-card'\)/)
+  assert.match(h, /if \(await page\.getByTestId\('clique-capsule'\)\.count\(\)\) problems\.push\('the old Clique capsule still shows'\)/)
+  for (const where of ['Home', 'Discover', 'Profile', 'Another profile', 'My Split']) assert.match(h, new RegExp(`await ground\\('${where}'\\)`), `the ground is read on ${where}`)
+  assert.match(h, /const want = g\.dark \? 'rgb\(12, 22, 49\)' : 'rgb\(255, 255, 255\)'/)
+  assert.match(h, /d\.placeholder !== 'Interests, creators, posts'/)
+  assert.match(h, /problems\.push\('your own profile has no Help & support row/)
+  assert.match(h, /problems\.push\('someone else’s profile has no Support button beside Follow and Clique in the new look'\)/)
+  assert.match(h, /problems\.push\('the coming-soon Support card is still on someone else’s profile'\)/)
+  assert.match(h, /problems\.push\(`your own profile's tabs are \$\{names\}, not Posts, Reactions and Saved`\)/)
+  assert.match(h, /problems\.push\('a profile tab label is cut off'\)/)
+  assert.match(h, /problems\.push\(`the header actions are not Insights, Settings and the bell, named, in that order/)
+  assert.match(h, /problems\.push\('header controls overlap'\)/)
+  assert.match(h, /problems\.push\('My Split does not lead with the ring \(no tick, simulated, no claims\)'\)/)
+  // PR B follow-up: no empty or broken creator tile; My Split below the ring is the redesign; Discover is still found by its Signature mark.
+  assert.match(h, /problems\.push\('Discover shows an empty or broken tile'\)/)
+  // The founder's Discover concept (Dec 24): one chosen interest pill naming the 28px hero, For you only first, no Picked
+  // for you, the large title; each creator tile shows a picture or the creator's portrait, and the hero is never empty.
+  assert.match(h, /problems\.push\('Discover is not the founder’s concept \(the large title and search on the ground, one chosen interest pill naming the hero card, no Picked for you, the tabs kept\)'\)/)
+  assert.match(h, /const forYouOk = !d\.pills\.includes\('For you'\) \|\| d\.pills\[0\] === 'For you'/)
+  assert.match(h, /const heroOk = d\.pressed\.length === 1 && \(d\.heroName === d\.pressed\[0\] \? d\.heroRadius >= 27\.5 : d\.pressed\[0\] === 'For you' && d\.heroName === null\)/)
+  assert.match(h, /d\.titleSize < 33 \|\| !forYouOk \|\| !heroOk \|\| d\.picked \|\| !d\.tabs \|\| !d\.pillTargets/)
+  assert.match(h, /!c\.querySelector\('\[data-testid="discover-creator-picture"\] img'\) && !c\.querySelector\('\[data-testid="discover-creator-portrait"\] \[data-avatar\]'\)/)
+  assert.match(h, /empty: empty \+ heroEmpty/)
+  assert.match(h, /problems\.push\('My Split below the ring is not the redesign \(mint panels or a cobalt slab\)'\)/)
+  // My Split restructure (founder concept v6): the title, this week, How you earn rows opening their card word for word,
+  // the disclaimer verbatim and More, inside V3.
+  assert.match(h, /problems\.push\('My Split is not the restructured page \(title, this week, How you earn rows, the disclaimer, More\)'\)/)
+  assert.match(h, /problems\.push\('a How you earn row does not open its full card word for word'\)/)
+  assert.match(h, /rs\.disclaimer !== 'Simulated points\. No cash value\.'/)
+  assert.match(h, /await step\(page, vp, 'V3', 'split-earn-sheet'\)/)
+  assert.match(h, /data-design-v3'\) === 'on' \? 'v3'/)
   // Every baseline screenshot, by name, at its viewport (m mobile, d desktop), and nothing else.
   const names = readdirSync(join(root, BASELINE)).filter((n) => n.endsWith('.png')).sort()
   assert.deepEqual([...Object.values(plan.screens.mobile), ...Object.values(plan.screens.desktop)].sort(), names)
@@ -349,7 +392,10 @@ test('the pkgbf hosted script checks C to F at both viewports, reads the switche
   const plan = JSON.parse(execFileSync(process.execPath, [join(root, PKGBF_HOSTED), '--list'], { cwd: root, env: { PATH: process.env.PATH }, encoding: 'utf8' }))
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
-  assert.deepEqual(Object.keys(plan.checks), ['C1', 'E1', 'D1', 'E2', 'F1'])
+  assert.deepEqual(Object.keys(plan.checks), ['C1', 'E1', 'D1', 'E2', 'TC1', 'F1'])
+  // Top comments (founder request, Dec 24): one or two shown, "View all N comments" naming the post's count, a 44px
+  // target, and it opens the comments view in place of the preview.
+  assert.match(h, /return items\.length >= 1 && items\.length <= 2 && label === wantLabel && !!ab && ab\.height >= 43\.5 && opened && hidden/)
   assert.deepEqual(Object.keys(plan.steps), Object.keys(plan.checks))
   for (const n of Object.keys(plan.checks)) assert.match(h, new RegExp(`check\\('${n}', vp, page,`), `${n} is run`)
   for (const name of Object.values(plan.steps).flat()) assert.match(h, new RegExp(`step\\(page, vp, '${name}'\\)`), `${name} is captured`)
