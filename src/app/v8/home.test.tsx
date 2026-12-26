@@ -25,6 +25,7 @@ import { V8ReactionsRail, V8TopReactionsRail, stripLine, strippedList } from './
 import { TRENDING_MAX, trendingPosts } from './HomeTrending'
 import { foldReactions } from './homeFold'
 import { visibleIndex } from '../pages'
+import { resetBrokenMedia } from '../mosaicGrid'
 import { clock, compactCount } from './homeShared'
 
 const css = readFileSync(join(__dirname, 'home.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -154,6 +155,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   clearLoadCache()
   clearSessionCaches()
+  resetBrokenMedia()
   window.localStorage.clear()
   window.sessionStorage.clear()
   resetThemeForTests()
@@ -452,6 +454,90 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     post('pop-mine', ME as typeof PRIYA, 'My own popular post', { authorInMyClique: false, isMine: true }),
     post('pop-3', PRIYA, 'Market day, again', { likeCount: 312 }),
   ]
+
+  // v8.3 (founder, Dec 26: "still not seeing thumbnail for reaction posts"): a take in Trending is the reaction thumbnail.
+  const takeOf = (ids: string[]) => (api: AppApi) => {
+    ;(api as unknown as Record<string, unknown>).postReactions = async (asked: string[]) =>
+      Object.fromEntries(
+        asked.map((id) => [
+          id,
+          {
+            takes: 0,
+            takeAllowed: true,
+            reaction: ids.includes(id) ? { state: 'available', originalCreator: PRIYA, original: { id: 'orig-1', author: PRIYA, body: 'The original', createdAt: ago(9), media: null } } : null,
+          } as PostReactionInfo,
+        ]),
+      )
+  }
+
+  it('v8.3 Trending: a take shows the approved reaction thumbnail (both people, "Reacted to"), keeps its card, and is kept when its own picture fails', async () => {
+    const TAKE_PHOTO = post('pop-take', LENA, 'Update!!!', { authorInMyClique: false, likeCount: 75, media: { kind: 'photo', width: 1200, height: 1500, description: 'Kitchen' } as Post['media'] })
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [TAKE_PHOTO, POPULAR[0], POPULAR[1]] })
+    takeOf(['pop-take'])(api)
+    // No link for the take's own photo (it fails): the card stays, as the reaction thumbnail.
+    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
+    renderApp(api)
+    await loaded()
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    // The reactions read resolves after the first render: wait for the art itself.
+    const art = await within(list).findByTestId('v8-reaction-thumb')
+    const card = art.closest('a')!
+    expect(card.dataset.testid).toBe('v8-home-trending-card')
+    expect(card.dataset.kind).toBe('reaction')
+    expect(card.getAttribute('href')).toBe('/app/post/pop-take')
+    expect(card.getAttribute('aria-label')).toBe("Trending number 1. Lena Example reacted to Priya Example's post: Update!!!. 75 likes")
+    expect(within(card).getByTestId('v8-reaction-ribbon').textContent).toBe('Reacted to Priya')
+    expect(within(card).queryByTestId('v8-home-trending-picture')).toBeNull()
+    // The creator row, rank and likes, as every card.
+    expect(card.querySelector('.v8h-tc-by b')?.textContent).toBe('Lena Example')
+    expect(card.querySelector('.v8h-tc-rank')?.textContent).toBe('1')
+    expect(card.querySelector('.v8h-tc-likes')?.textContent).toBe('75')
+    await settle()
+    expect(within(list).getAllByTestId('v8-home-trending-card').map((c) => c.getAttribute('href'))).toEqual(['/app/post/pop-take', '/app/post/pop-1', '/app/post/pop-2'])
+    // Ordinary posts are unchanged.
+    expect(within(list).getAllByTestId('v8-home-trending-card')[1].dataset.kind).toBe('photo')
+    expect(css).toMatch(/\.v8h-tc\[data-kind='reaction'\] \.v8h-tc-media::after \{\s*display: none;/)
+  })
+
+  it('v8.3 Trending: a words take is the reaction thumbnail (its words on the front card), never a plain caption card', async () => {
+    const WORDS_TAKE = post('pop-cutie', MARCUS, 'Such a cutie', { authorInMyClique: false, likeCount: 40 })
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [POPULAR[0], WORDS_TAKE, POPULAR[1]] })
+    takeOf(['pop-cutie'])(api)
+    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
+    renderApp(api)
+    await loaded()
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    await waitFor(() => expect(within(list).getAllByTestId('v8-home-trending-card')[1].dataset.kind).toBe('reaction'))
+    const card = within(list).getAllByTestId('v8-home-trending-card')[1]
+    expect(within(card).getByTestId('v8-reaction-thumb')).toBeTruthy()
+    expect(card.querySelector('.v8rt-stack-quote')?.textContent).toBe('“Such a cutie”')
+    // No caption in capitals on the colour: the words are only on the thumbnail's front card.
+    expect(card.querySelector('.v8h-tc-cap')).toBeNull()
+    expect(card.getAttribute('aria-label')).toBe("Trending number 2. Marcus Example reacted to Priya Example's post: Such a cutie. 40 likes")
+    // The plain words post next to it is still a words card.
+    expect(within(list).getAllByTestId('v8-home-trending-card')[2].dataset.kind).toBe('text')
+  })
+
+  it('v8.3 Trending: a video without a poster shows its own frame (muted, inline, never playing), not a closed-up card', async () => {
+    const VID = post('pop-vid', MARCUS, 'Morning run', { authorInMyClique: false, likeCount: 30, media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 12000, poster: false } as unknown as Post['media'] })
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [VID, POPULAR[1]] })
+    ;(api as unknown as Record<string, unknown>).videoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-vid').map((id) => [id, { src: '/run.mp4', poster: null }]))
+    renderApp(api)
+    await loaded()
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    const frame = (await within(list).findByTestId('v8-home-trending-frame')) as HTMLVideoElement
+    expect(frame.tagName).toBe('VIDEO')
+    expect(frame.getAttribute('src')).toBe('/run.mp4#t=0.5')
+    expect(frame.muted).toBe(true)
+    expect(frame.autoplay).toBe(false)
+    expect(frame.controls).toBe(false)
+    expect(frame.getAttribute('preload')).toBe('metadata')
+    expect(frame.hasAttribute('playsinline')).toBe(true)
+    expect(frame.getAttribute('aria-hidden')).toBe('true')
+    expect(frame.closest('a')!.dataset.kind).toBe('video')
+    await settle()
+    expect(within(list).getAllByTestId('v8-home-trending-card').map((c) => c.getAttribute('href'))).toEqual(['/app/post/pop-vid', '/app/post/pop-2'])
+  })
 
   it('v8.3 Trending: a landscape picture\'s card shows it whole at 16:9, full width, over a blurred fill, with a compact colour block at the standard height', async () => {
     const LAND = { kind: 'photo', width: 1920, height: 1080, description: 'Bridge' } as Post['media']
@@ -804,6 +890,8 @@ describe('v8.2 Trending (pure)', () => {
     expect(got.map((p) => p.id).slice(0, 3)).toEqual(['x-1', 'x-4', 'x-10'])
     expect(got).toHaveLength(TRENDING_MAX)
     expect(trendingPosts(null, ME.id, () => false)).toEqual([])
+    // v8.3: a take is kept even when its own picture failed (its card is the reaction thumbnail).
+    expect(trendingPosts(list, ME.id, (id) => id === 'x-3', (id) => id === 'x-3').map((p) => p.id).slice(0, 3)).toEqual(['x-1', 'x-3', 'x-4'])
   })
 })
 

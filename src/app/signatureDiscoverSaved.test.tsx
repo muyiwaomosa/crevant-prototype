@@ -1237,6 +1237,74 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(within(tabs).getByRole('tab', { name: 'Top' }).getAttribute('aria-selected')).toBe('true')
     })
 
+    it('v8.3 the interest page: a take in Top and New is the same Stacked reaction tile as in Reactions (founder: "still not seeing thumbnail for reaction posts")', async () => {
+      const list = [by(KOFI, { ...photo('t1'), likeCount: 2 }), by(GRACE, { ...post('t2', 'Such a cutie'), likeCount: 9 }), by(KOFI, { ...photo('t3'), likeCount: 5 })]
+      const { api } = setup({
+        switches: { ...V3, reactions: true, reactionsAvailable: true },
+        topics: { topicPosts: async (_n: string, after: Post | null) => (after ? [] : list) } as Partial<Ux13TopicsApi>,
+        over: {
+          postReactions: async (ids: string[]) =>
+            Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: false, reaction: i === 't2' ? { state: 'available', originalCreator: KOFI, original: { id: 'o', author: KOFI, body: 'Original', createdAt: ago(9), media: null } } : null }])),
+        } as Partial<AppApi>,
+      })
+      renderAt('/app/topics/int.food', api)
+      const tabs = await screen.findByTestId('v8-interest-tabs')
+      expect(within(tabs).getByRole('tab', { name: 'Top' }).getAttribute('aria-selected')).toBe('true')
+      // The reactions read answers after the first render: wait for the reaction tile itself.
+      await waitFor(() => expect(screen.getByTestId('v8-interest-grid').querySelector('[data-post-id="t2"]')?.getAttribute('data-kind')).toBe('reaction'))
+      const tileIn = () => screen.getByTestId('v8-interest-grid').querySelector('[data-post-id="t2"]') as HTMLElement
+      const top = tileIn()
+      expect(within(top).getByTestId('v8-reaction-thumb')).toBeTruthy()
+      expect(within(top).getByTestId('v8-reaction-ribbon').textContent).toBe('Reacted to Kofi')
+      expect(top.querySelector('.v8rt-stack-quote')?.textContent).toBe('“Such a cutie”')
+      expect(top.getAttribute('aria-label')).toBe("Grace Mensah reacted to Kofi Asante's post: Such a cutie. 9 likes")
+      // Not the words-only colour tile (no caption in capitals on the colour).
+      expect(top.querySelector('.v8d-tile-words')).toBeNull()
+      // The other posts are unchanged.
+      expect(screen.getByTestId('v8-interest-grid').querySelector('[data-post-id="t1"]')?.getAttribute('data-kind')).toBe('photo')
+      // New: the same tile.
+      fireEvent.click(within(tabs).getByRole('tab', { name: 'New' }))
+      expect(tileIn().dataset.kind).toBe('reaction')
+      expect(within(tileIn()).getByTestId('v8-reaction-thumb')).toBeTruthy()
+      // Reactions: the same tile, the same name.
+      fireEvent.click(within(tabs).getByRole('tab', { name: 'Reactions' }))
+      expect(tileIn().dataset.kind).toBe('reaction')
+      expect(tileIn().getAttribute('aria-label')).toBe("Grace Mensah reacted to Kofi Asante's post: Such a cutie. 9 likes")
+    })
+
+    it('v8.3 the interest page: a video with no poster shows its own frame (muted, inline, metadata only, never playing), not the empty navy card', async () => {
+      const vid = (id: string, poster: boolean) => post(id, `Video ${id}`, 3, { media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 9000, poster } as unknown as Post['media'] })
+      const list = [by(KOFI, { ...vid('v1', false), likeCount: 8 }), by(GRACE, { ...photo('t1'), likeCount: 2 }), by(KOFI, { ...vid('v2', true), likeCount: 1 })]
+      const { api } = setup({
+        topics: { topicPosts: async (_n: string, after: Post | null) => (after ? [] : list) } as Partial<Ux13TopicsApi>,
+        over: {
+          videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, i === 'v1' ? { src: '/v/v1.mp4', poster: null } : { src: `/v/${i}.mp4`, poster: `/p/${i}.jpg` }])),
+        } as Partial<AppApi>,
+      })
+      renderAt('/app/topics/int.food', api)
+      const grid = await screen.findByTestId('v8-interest-grid')
+      await waitFor(() => expect(grid.querySelector('[data-post-id="v1"]')).toBeTruthy())
+      const tile = grid.querySelector('[data-post-id="v1"]') as HTMLElement
+      // The links resolve after the first render: wait for the frame itself.
+      const frame = (await within(tile).findByTestId('v8-video-frame')) as HTMLVideoElement
+      expect(frame.tagName).toBe('VIDEO')
+      expect(frame.getAttribute('src')).toBe('/v/v1.mp4#t=0.5')
+      expect(frame.muted).toBe(true)
+      expect(frame.autoplay).toBe(false)
+      expect(frame.controls).toBe(false)
+      expect(frame.getAttribute('preload')).toBe('metadata')
+      expect(frame.hasAttribute('playsinline')).toBe(true)
+      expect(frame.getAttribute('aria-hidden')).toBe('true')
+      expect(frame.tabIndex).toBe(-1)
+      // A video with a poster keeps its poster picture and no frame.
+      const withPoster = grid.querySelector('[data-post-id="v2"]') as HTMLElement
+      expect((await within(withPoster).findByTestId('v8-tile-picture')).getAttribute('src')).toBe('/p/v2.jpg')
+      expect(within(withPoster).queryByTestId('v8-video-frame')).toBeNull()
+      // A failed video link closes the tile up, as a failed poster does.
+      fireEvent.error(frame)
+      await waitFor(() => expect(screen.getByTestId('v8-interest-grid').querySelector('[data-post-id="v1"]')).toBeNull())
+    })
+
     it('v8.3 Back: interest page › New › a post › Back returns to the interest page on New, where it was; Back again, Discover', async () => {
       const list = [by(KOFI, { ...photo('t1'), likeCount: 2 }), by(GRACE, { ...photo('t2'), likeCount: 9 }), by(KOFI, { ...photo('t3'), likeCount: 5 })]
       const { api } = setup({ switches: { ...V3, ux13Navigation: true }, topics: { topicPosts: async (_n: string, after: Post | null) => (after ? [] : list) } as Partial<Ux13TopicsApi> })

@@ -1,10 +1,11 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import type { Post } from '../api'
+import type { Post, PostReaction } from '../api'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
 import { MemberAvatar, useLoad } from '../components'
 import { CACHE, SIGNATURE_PAGE, hasPicture, useUx13Discover } from '../discover13'
 import { usePhotoLinks } from '../media'
+import { usePostReactions } from '../reactions'
 import { markMediaBroken, useBrokenMedia } from '../mosaicGrid'
 import { tileLabel } from '../profileGrid'
 import { useKeptScrollX } from '../navigation'
@@ -14,6 +15,8 @@ import { v8FieldStyle } from '../v8Primitives'
 import { useV8Field, type V8Skin } from '../v8Colour'
 import { V8Icon, compactCount, reducedMotion, useV8Skin } from './homeShared'
 import { tileShape } from './tileShape'
+import { ReactionThumbArt, reactionLabel, thumbFromTake } from './reactionThumb'
+import { VideoFrame } from './videoFrame'
 
 /**
  * Splitpost v8.2, Home (design_v3): "Trending", a carousel of what is popular (founder: "showing trending content within
@@ -32,14 +35,20 @@ import { tileShape } from './tileShape'
  *   same card (navigation.tsx, useKeptScrollX).
  * - Views: a card is a thumbnail, as Discover's tiles are. It never counts as a view (no view observer, nothing marked
  *   seen); opening the post is the view, as from Discover.
+ * - Reactions (v8.3, founder Dec 26: "still not seeing thumbnail for reaction posts"): a take's picture area is the
+ *   approved Stacked reaction thumbnail (reactionThumb.tsx), as on the interest page, from the batched, cached
+ *   app_post_reactions read the tiles already make. A video without a poster shows its own frame (videoFrame.tsx).
  */
 
 /** How many trending cards the carousel shows at most. */
 export const TRENDING_MAX = 8
 
-/** The posts the carousel shows: Popular's own order, without the member's own posts or broken pictures, at most eight. */
-export function trendingPosts(posts: readonly Post[] | null | undefined, me: string | null, isBroken: (id: string) => boolean): Post[] {
-  return (posts ?? []).filter((p) => p.author.id !== me && !(p.media && isBroken(p.id))).slice(0, TRENDING_MAX)
+/**
+ * The posts the carousel shows: Popular's own order, without the member's own posts or broken pictures, at most eight.
+ * A take (`isTake`) is kept even when its own picture failed: its card is the reaction thumbnail, which needs none.
+ */
+export function trendingPosts(posts: readonly Post[] | null | undefined, me: string | null, isBroken: (id: string) => boolean, isTake: (id: string) => boolean = () => false): Post[] {
+  return (posts ?? []).filter((p) => p.author.id !== me && !(p.media && isBroken(p.id) && !isTake(p.id))).slice(0, TRENDING_MAX)
 }
 
 export function V8HomeTrending() {
@@ -51,7 +60,12 @@ export function V8HomeTrending() {
   const popular = useLoad(async () => (discover ? ((await api.ux13Topics?.popularPosts?.(null, SIGNATURE_PAGE).catch(() => null)) ?? null) : null), [api, discover], {
     cacheKey: discover ? `${CACHE}:signature:popular:all` : undefined,
   })
-  const posts = trendingPosts(popular.data, me, isBroken)
+  // Which candidates are takes: the first eight with and without broken pictures (at most sixteen ids, each one a card
+  // would ask for; the read is batched and cached, shared with Discover's tiles).
+  const candidates = [...new Set([...trendingPosts(popular.data, me, () => false), ...trendingPosts(popular.data, me, isBroken)].map((p) => p.id))]
+  const takes = usePostReactions(candidates)
+  const reactionOf = (id: string) => takes.info.get(id)?.reaction ?? null
+  const posts = trendingPosts(popular.data, me, isBroken, (id) => !!reactionOf(id))
   // v8.3 Back (founder, Dec 26): Back from a post opened here returns the carousel to the card that was tapped (the
   // row's position is kept for each history entry, ux13_navigation), with the page where it was (ScrollRestoration).
   const list = useKeptScrollX<HTMLUListElement>('home-trending', posts.length >= 2)
@@ -95,8 +109,8 @@ export function V8HomeTrending() {
         {posts.map((p, i) => (
           // v8.3: a landscape picture's card is wider, so its 16:9 picture is full width and the colour block below
           // stays compact, at the same height as every card (the carousel never jumps).
-          <li key={p.id} data-shape={hasPicture(p) && tileShape(p) === 'landscape' ? 'landscape' : undefined}>
-            <TrendingCard post={p} index={i} skin={skin} />
+          <li key={p.id} data-shape={!reactionOf(p.id) && visual(p) && tileShape(p) === 'landscape' ? 'landscape' : undefined}>
+            {reactionOf(p.id) ? <ReactionCard post={p} reaction={reactionOf(p.id)!} index={i} skin={skin} /> : <TrendingCard post={p} index={i} skin={skin} />}
           </li>
         ))}
       </ul>
@@ -104,8 +118,11 @@ export function V8HomeTrending() {
   )
 }
 
+/** A card with a picture area: a photo, or a video (its poster, else its own frame). */
+const visual = (p: Post) => hasPicture(p) || p.media?.kind === 'video'
+
 function TrendingCard({ post, index, skin }: { post: Post; index: number; skin: V8Skin }) {
-  if (!hasPicture(post)) return <CardBody post={post} index={index} skin={skin} src={null} />
+  if (!visual(post)) return <CardBody post={post} index={index} skin={skin} src={null} />
   return post.media?.kind === 'video' ? <PosterCard post={post} index={index} skin={skin} /> : <PhotoCard post={post} index={index} skin={skin} />
 }
 function PhotoCard(props: { post: Post; index: number; skin: V8Skin }) {
@@ -117,14 +134,61 @@ function PhotoCard(props: { post: Post; index: number; skin: V8Skin }) {
 }
 function PosterCard(props: { post: Post; index: number; skin: V8Skin }) {
   const links = useVideoLinks(props.post.id)
-  useEffect(() => {
-    if (links && !links.poster) markMediaBroken(props.post.id)
-  }, [links, props.post.id])
-  return <CardBody {...props} src={links?.poster ?? null} onError={() => markMediaBroken(props.post.id)} />
+  // v8.3: no poster (none was made, or the links carry none): the video's own frame, not a closed-up card.
+  const frame = links && !links.poster && links.src ? links.src : null
+  return <CardBody {...props} src={links?.poster ?? null} frame={frame} onError={() => markMediaBroken(props.post.id)} />
 }
 
-function CardBody({ post, index, skin, src, onError }: { post: Post; index: number; skin: V8Skin; src: string | null; onError?: () => void }) {
-  const pictured = hasPicture(post)
+/**
+ * v8.3: a take's card. The picture area is the approved reaction thumbnail (both posts, both people, "Reacted to X");
+ * the same size, creator row, rank, likes and link as every card. Its words show under the art only when the art shows
+ * a picture (a words take's front card already holds them).
+ */
+function ReactionCard({ post, reaction, index, skin }: { post: Post; reaction: PostReaction; index: number; skin: V8Skin }) {
+  const field = useV8Field({ id: null, src: null, index: index + 3, skin })
+  const d = thumbFromTake(post, reaction)
+  const words = post.body.trim()
+  return (
+    <Link
+      to={`/app/post/${post.id}`}
+      className="v8h-tc v8-press"
+      style={v8FieldStyle(field) as CSSProperties}
+      aria-label={`Trending number ${index + 1}. ${reactionLabel(d)}`}
+      data-kind="reaction"
+      data-post-id={post.id}
+      data-testid="v8-home-trending-card"
+    >
+      <span className="v8h-tc-media" aria-hidden="true">
+        <ReactionThumbArt d={d} size="tile" field={field} />
+      </span>
+      <CardFoot post={post} index={index} words={d.own ? words : ''} />
+    </Link>
+  )
+}
+
+function CardFoot({ post, index, words }: { post: Post; index: number; words: string }) {
+  return (
+    <span className="v8h-tc-body" aria-hidden="true">
+      <span className="v8h-tc-by">
+        <span className="v8h-tc-av">
+          <MemberAvatar member={post.author} size={28} ring="none" />
+        </span>
+        <b>{post.author.displayName}</b>
+        <i className="v8h-tc-rank">{index + 1}</i>
+      </span>
+      {words && <span className="v8-cap v8h-tc-cap">{words}</span>}
+      {post.likeCount > 0 && (
+        <span className="v8h-tc-likes">
+          <V8Icon name="heart" size={12} stroke={2.6} />
+          {compactCount(post.likeCount)}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function CardBody({ post, index, skin, src, frame = null, onError }: { post: Post; index: number; skin: V8Skin; src: string | null; frame?: string | null; onError?: () => void }) {
+  const pictured = visual(post)
   // A picture's colour is sampled from it (the full-colour field, as Home's picture cards); a words post takes the palette.
   const field = useV8Field({ id: pictured && src ? `post:${post.id}` : null, src, index: index + 3, skin: pictured ? 'dark' : skin })
   const video = post.media?.kind === 'video' ? post.media : null
@@ -147,6 +211,7 @@ function CardBody({ post, index, skin, src, onError }: { post: Post; index: numb
               rest of the picture area (no crop, no empty colour), so its card keeps the standard height. */}
           {src && landscape && <img src={src} alt="" loading="lazy" decoding="async" className="v8h-tc-fill" data-testid="v8-home-trending-fill" />}
           {src && <img src={src} alt="" loading="lazy" decoding="async" onError={onError} data-testid="v8-home-trending-picture" />}
+          {!src && frame && <VideoFrame src={frame} onError={onError} testId="v8-home-trending-frame" />}
           {video && video.durationMs > 0 && (
             <span className="v8-vid v8h-tc-vid">
               <V8Icon name="play" size={11} />
@@ -155,22 +220,7 @@ function CardBody({ post, index, skin, src, onError }: { post: Post; index: numb
           )}
         </span>
       )}
-      <span className="v8h-tc-body" aria-hidden="true">
-        <span className="v8h-tc-by">
-          <span className="v8h-tc-av">
-            <MemberAvatar member={post.author} size={28} ring="none" />
-          </span>
-          <b>{post.author.displayName}</b>
-          <i className="v8h-tc-rank">{index + 1}</i>
-        </span>
-        {words && <span className="v8-cap v8h-tc-cap">{words}</span>}
-        {post.likeCount > 0 && (
-          <span className="v8h-tc-likes">
-            <V8Icon name="heart" size={12} stroke={2.6} />
-            {compactCount(post.likeCount)}
-          </span>
-        )}
-      </span>
+      <CardFoot post={post} index={index} words={words} />
     </Link>
   )
 }

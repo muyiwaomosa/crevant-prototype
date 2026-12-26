@@ -157,3 +157,7 @@
   top: 56px;
   left: 14px;
 }
+/* A ranked reaction tile (discover.tsx V8Grid, ranked): the ribbon goes under the rank. */
+:root[data-design-v3] .v8d-rxtile[data-ranked] .v8rt-ribbon {
+  top: 44px;
+}

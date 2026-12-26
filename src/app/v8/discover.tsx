@@ -38,6 +38,7 @@ import {
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
 import { ReactionThumbArt, reactionLabel, thumbFromItem, thumbFromTake, type ReactionThumbData } from './reactionThumb'
 import { FitTitle } from './fitTitle'
+import { VideoFrame } from './videoFrame'
 import { tileMediaHeight, tileShape, type TileShape } from './tileShape'
 import './discover.css'
 
@@ -72,28 +73,30 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
 
 // ---------------------------------------------------------------------------
 // A post's picture: the photo's feed variant or the video's poster (never the file). A failure is reported to the
-// failed-media registry so every list closes up around it.
+// failed-media registry so every list closes up around it. v8.3: a video without a poster gives its own frame instead
+// (`frame`, the signed video link; videoFrame.tsx), never the empty placeholder.
 
-function Picture({ post, children }: { post: Post; children: (src: string | null, onError: () => void) => ReactNode }) {
+type PictureChildren = (src: string | null, onError: () => void, frame?: string | null) => ReactNode
+function Picture({ post, children }: { post: Post; children: PictureChildren }) {
   return post.media?.kind === 'video' ? <PosterOf post={post}>{children}</PosterOf> : <PhotoOf post={post}>{children}</PhotoOf>
 }
-function PhotoOf({ post, children }: { post: Post; children: (src: string | null, onError: () => void) => ReactNode }) {
+function PhotoOf({ post, children }: { post: Post; children: PictureChildren }) {
   const { links, failed } = usePhotoLinks(post.id)
   useEffect(() => {
     if (links === null) markMediaBroken(post.id)
   }, [links, post.id])
   return <>{children(links?.feed ?? null, () => (markMediaBroken(post.id), failed()))}</>
 }
-function PosterOf({ post, children }: { post: Post; children: (src: string | null, onError: () => void) => ReactNode }) {
+function PosterOf({ post, children }: { post: Post; children: PictureChildren }) {
   const media = post.media?.kind === 'video' ? post.media : null
-  const links = useVideoLinks(media?.poster ? post.id : null)
-  useEffect(() => {
-    if (links && !links.poster) markMediaBroken(post.id)
-  }, [links, post.id])
-  return <>{children(links?.poster ?? null, () => markMediaBroken(post.id))}</>
+  // Every video asks for its links (the shared, batched cache): the poster when it has one, else the file for its frame.
+  const links = useVideoLinks(media ? post.id : null)
+  const frame = links && !links.poster && links.src ? links.src : null
+  return <>{children(links?.poster ?? null, () => markMediaBroken(post.id), frame)}</>
 }
 
-function Cover({ src, onError, testId = 'discover-cover', className = 'v8d-cover' }: { src: string | null; onError: () => void; testId?: string; className?: string }) {
+function Cover({ src, onError, testId = 'discover-cover', className = 'v8d-cover', frame = null }: { src: string | null; onError: () => void; testId?: string; className?: string; frame?: string | null }) {
+  if (!src && frame) return <VideoFrame src={frame} onError={onError} className={className} testId="v8-video-frame" />
   if (!src) return null
   return <img src={src} alt="" decoding="async" loading="lazy" className={className} onError={onError} data-testid={testId} />
 }
@@ -168,12 +171,20 @@ export function V8Grid({ posts, label, ranked = false, start = 0, testId }: { po
   const [hues, setHues] = useState<Record<string, number>>({})
   const report = (id: string, hue: number) => setHues((h) => (h[id] === hue ? h : { ...h, [id]: hue }))
   const [ref, columnWidth] = useColumnWidth()
-  const at = gridPlacements(posts.length, posts.map((p) => (hasPicture(p) ? tileShape(p) : null)), columnWidth)
+  // v8.3: a take (a post that reacts to another) is shown as the Reactions tab shows it (the Stacked reaction thumbnail),
+  // in every tab; from the same batched, cached read the tiles' reaction badges use. Its tile keeps the tall and short rhythm.
+  const takes = usePostReactions(posts.map((p) => p.id))
+  const reactionOf = (p: Post) => takes.info.get(p.id)?.reaction ?? null
+  const at = gridPlacements(posts.length, posts.map((p) => (!reactionOf(p) && hasPicture(p) ? tileShape(p) : null)), columnWidth)
   return (
     <ul ref={ref} className="v8d-grid" aria-label={label} data-testid={testId}>
       {posts.map((post, i) => (
         <li key={post.id} className="v8d-cell" style={{ gridColumn: at[i].column, gridRow: `${at[i].row} / span ${at[i].span}` }}>
-          <V8Tile post={post} index={i + start} skin={skin} rank={ranked ? i + 1 : 0} tall={at[i].tall} shape={at[i].shape} media={at[i].media} avoidHue={i > 0 ? hues[posts[i - 1].id] : undefined} onHue={report} />
+          {reactionOf(post) ? (
+            <V8ReactionTile d={thumbFromTake(post, reactionOf(post))} index={i + start} skin={skin} tall={at[i].tall} rank={ranked ? i + 1 : 0} />
+          ) : (
+            <V8Tile post={post} index={i + start} skin={skin} rank={ranked ? i + 1 : 0} tall={at[i].tall} shape={at[i].shape} media={at[i].media} avoidHue={i > 0 ? hues[posts[i - 1].id] : undefined} onHue={report} />
+          )}
         </li>
       ))}
     </ul>
@@ -183,11 +194,11 @@ export function V8Grid({ posts, label, ranked = false, start = 0, testId }: { po
 type TileProps = { post: Post; index: number; skin: V8Skin; rank: number; tall: boolean; shape?: TileShape | null; media?: number | null; avoidHue?: number; onHue: (id: string, hue: number) => void }
 
 function V8Tile(props: TileProps) {
-  if (!hasPicture(props.post)) return <TileBody {...props} src={null} onError={() => undefined} />
-  return <Picture post={props.post}>{(src, onError) => <TileBody {...props} src={src} onError={onError} />}</Picture>
+  if (!hasPicture(props.post) && props.post.media?.kind !== 'video') return <TileBody {...props} src={null} onError={() => undefined} />
+  return <Picture post={props.post}>{(src, onError, frame) => <TileBody {...props} src={src} onError={onError} frame={frame ?? null} />}</Picture>
 }
 
-function TileBody({ post, index, skin, rank, tall, shape = null, media = null, avoidHue, onHue, src, onError }: TileProps & { src: string | null; onError: () => void }) {
+function TileBody({ post, index, skin, rank, tall, shape = null, media = null, avoidHue, onHue, src, onError, frame = null }: TileProps & { src: string | null; onError: () => void; frame?: string | null }) {
   const field = useV8Field({ id: hasPicture(post) ? post.id : null, src, index: index + 1, skin, avoidHue })
   useEffect(() => {
     if (skin === 'dark') onHue(post.id, field.hue)
@@ -214,7 +225,8 @@ function TileBody({ post, index, skin, rank, tall, shape = null, media = null, a
     >
       {words === null && (
         <span className="v8d-tile-media" aria-hidden="true" style={media !== null ? { height: media } : undefined}>
-          {video && !hasPicture(post) ? <VideoPlaceholder testId="v8-video-neutral" /> : <Cover src={src} onError={onError} testId="v8-tile-picture" />}
+          {video && !hasPicture(post) && <VideoPlaceholder testId="v8-video-neutral" />}
+          <Cover src={src} onError={onError} testId="v8-tile-picture" frame={video ? frame : null} />
         </span>
       )}
       {rank > 0 && (
@@ -271,17 +283,18 @@ export function V8ReactionGrid({ items, label, testId }: { items: ReactionThumbD
   )
 }
 
-function V8ReactionTile({ d, index, skin, tall }: { d: ReactionThumbData; index: number; skin: V8Skin; tall: boolean }) {
+function V8ReactionTile({ d, index, skin, tall, rank = 0 }: { d: ReactionThumbData; index: number; skin: V8Skin; tall: boolean; rank?: number }) {
   const field = paletteField(index + 1, skin)
   const caption = tileExcerpt(d.body)
   return (
     <Link
       to={`/app/post/${d.id}`}
       state={LINK_STATE}
-      aria-label={reactionLabel(d)}
+      aria-label={rank ? `Number ${rank}. ${reactionLabel(d)}` : reactionLabel(d)}
       className="v8d-tile v8d-rxtile"
       data-tall={tall ? '' : undefined}
       data-kind="reaction"
+      data-ranked={rank > 0 ? '' : undefined}
       data-post-id={d.id}
       data-testid="mosaic-tile"
       style={v8FieldStyle(field)}
@@ -289,6 +302,11 @@ function V8ReactionTile({ d, index, skin, tall }: { d: ReactionThumbData; index:
       <span className="v8d-tile-media" aria-hidden="true">
         <ReactionThumbArt d={d} size="tile" field={field} />
       </span>
+      {rank > 0 && (
+        <i className="v8d-rank" aria-hidden="true" data-testid="v8-rank">
+          {rank}
+        </i>
+      )}
       <span className="v8d-tile-foot" aria-hidden="true">
         {d.own && caption && <b className="v8d-tile-cap">{caption}</b>}
         <small className="v8d-tile-by">
@@ -1003,7 +1021,7 @@ export function V8TopicView({
         <ShareInterest title={title} />
       </div>
       {hero ? (
-        <Picture post={hero}>{(src, onError) => <TopicHero interest={interest} topic={topic} title={title} blurb={blurb} post={hero} src={src} onError={onError} skin={skin} myInterests={myInterests} node={node} />}</Picture>
+        <Picture post={hero}>{(src, onError, frame) => <TopicHero interest={interest} topic={topic} title={title} blurb={blurb} post={hero} src={src} frame={frame ?? null} onError={onError} skin={skin} myInterests={myInterests} node={node} />}</Picture>
       ) : (
         <TopicHero interest={interest} topic={topic} title={title} blurb={blurb} post={null} src={null} onError={() => undefined} skin={skin} myInterests={myInterests} node={node} />
       )}
@@ -1126,13 +1144,13 @@ export function V8TopicView({
   )
 }
 
-function TopicHero({ interest, topic, title, blurb, post, src, onError, skin, myInterests, node }: { interest: CatalogInterest; topic: { id: string; label: string } | null; title: string; blurb: string; post: Post | null; src: string | null; onError: () => void; skin: V8Skin; myInterests: boolean; node: string }) {
+function TopicHero({ interest, topic, title, blurb, post, src, frame = null, onError, skin, myInterests, node }: { interest: CatalogInterest; topic: { id: string; label: string } | null; title: string; blurb: string; post: Post | null; src: string | null; frame?: string | null; onError: () => void; skin: V8Skin; myInterests: boolean; node: string }) {
   const field = useV8Field({ id: post?.id ?? null, src, index: 0, skin })
   return (
-    <header className="v8d-thero" data-image={post && src ? 'post' : 'none'} data-post-id={post?.id} style={v8FieldStyle(field)} data-testid="v8-topic-hero">
+    <header className="v8d-thero" data-image={post && (src || frame) ? 'post' : 'none'} data-post-id={post?.id} style={v8FieldStyle(field)} data-testid="v8-topic-hero">
       {post && (
         <span className="v8d-thero-media" aria-hidden="true">
-          <Cover src={src} onError={onError} testId="v8-topic-cover" />
+          <Cover src={src} onError={onError} testId="v8-topic-cover" frame={frame} />
           <span className="v8d-thero-fade" />
         </span>
       )}
