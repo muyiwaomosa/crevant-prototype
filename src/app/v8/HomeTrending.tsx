@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import type { Post } from '../api'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
@@ -7,6 +7,7 @@ import { CACHE, SIGNATURE_PAGE, hasPicture, useUx13Discover } from '../discover1
 import { usePhotoLinks } from '../media'
 import { markMediaBroken, useBrokenMedia } from '../mosaicGrid'
 import { tileLabel } from '../profileGrid'
+import { useKeptScrollX } from '../navigation'
 import { useVideoLinks } from '../video'
 import { formatDuration } from '../videoPrep'
 import { v8FieldStyle } from '../v8Primitives'
@@ -26,6 +27,8 @@ import { V8Icon, compactCount, reducedMotion, useV8Skin } from './homeShared'
  *   Next buttons on desktop pointers (hidden on touch screens, where the swipe is the way); smooth only without reduced
  *   motion.
  * - Hidden while loading, when the read fails or is missing, and with fewer than two posts to show.
+ * - Back (v8.3): the carousel's sideways position is kept for each history entry, so Back from a post returns to the
+ *   same card (navigation.tsx, useKeptScrollX).
  * - Views: a card is a thumbnail, as Discover's tiles are. It never counts as a view (no view observer, nothing marked
  *   seen); opening the post is the view, as from Discover.
  */
@@ -48,7 +51,9 @@ export function V8HomeTrending() {
     cacheKey: discover ? `${CACHE}:signature:popular:all` : undefined,
   })
   const posts = trendingPosts(popular.data, me, isBroken)
-  const list = useRef<HTMLUListElement>(null)
+  // v8.3 Back (founder, Dec 26): Back from a post opened here returns the carousel to the card that was tapped (the
+  // row's position is kept for each history entry, ux13_navigation), with the page where it was (ScrollRestoration).
+  const list = useKeptScrollX<HTMLUListElement>('home-trending', posts.length >= 2)
   const titleId = useId()
   const [edge, setEdge] = useState<{ start: boolean; end: boolean }>({ start: true, end: false })
   useEffect(() => {

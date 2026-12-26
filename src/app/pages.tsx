@@ -64,7 +64,7 @@ import { V8CliqueSkeleton, V8FeedSkeleton } from './v8/HomeSkeletons'
 import './v8/home.css'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
-import { BackButton, NavBack, useBack, useListCacheKey, useUx13 } from './navigation'
+import { BackButton, NavBack, canGoBackInApp, useBack, useListCacheKey, useUx13 } from './navigation'
 import { CliqueStrip, latestPostTime } from './ux13Layout'
 import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
@@ -883,6 +883,8 @@ export const POSTED_TOAST = POST_LIVE
 
 export function ComposePage() {
   const navigate = useNavigate()
+  // v8.3 Back: leaving goes back to the page of the app the member came from; opened directly (a link from outside), Home.
+  const composeEntry = useLocation()
   const photos = usePhotosEnabled()
   const videos = useVideoStatus()?.enabled === true
   const toast = useToast()
@@ -931,8 +933,7 @@ export function ComposePage() {
   const ways = reactionWays(createFeatures, videos)
   const flowHow = takeV2 && reactionTo && !reactionComment && isReactionHow(how) && ways[how] ? how : null
   const leave = () => {
-    const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
-    if (canGoBack) navigate(-1)
+    if (canGoBackInApp(composeEntry)) navigate(-1)
     else navigate('/app', { replace: true })
   }
   function reactionShared(id: string) {
@@ -963,8 +964,7 @@ export function ComposePage() {
     if (reactionTo) forget(reactionTo)
     // SP-PRODUCT-004: from an in-feed take, back to where the member started (the source keeps its place),
     // with their take one tap away in Home.
-    const canGoBack = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
-    if (canGoBack) navigate(-1)
+    if (canGoBackInApp(composeEntry)) navigate(-1)
     else navigate('/app', { replace: true })
     toast({ tone: 'success', title: 'Your reaction is live!', action: { label: 'View your reaction in Home', onClick: () => navigate('/app', { state: { newPost: id } }) } })
   }

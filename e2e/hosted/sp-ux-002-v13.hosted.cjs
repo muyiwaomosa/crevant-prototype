@@ -130,6 +130,7 @@ const JOURNEYS = {
   J12: 'Established member Home: unseen Clique first, followed creators and reposts, at most one labelled suggestion in five, never inside the Clique block',
   V3: 'Premium redesign PR A and PR B (design_v3, Dec 24): Home under the white header (wordmark, quiet points, Insights, Settings and the bell; v8 Dec 25: no Today title, the header lifts on scroll), Your Clique as v8 portrait tiles that fold into a capsule on scroll and unfold from it, colour-block cards with the counts pill and React, the Reactions and Top reactions rails and each card’s reactions strip where Staging has them, one ground on every screen and every picture a circle, Discover simplified (For you | Interests | Reactions: one For you stream with Creators you may like, the interests as colour tiles, Reactions where Staging has them), your own profile (the username once, Help & support), another profile (Follow, Clique and Support; the sheet leads with the Staging prototype’s financial ideas, checked by sp005), My Split (the ring, no tick), quiet top comments, and the floating tab bar with the split + Create; skipped while design_v3 is off (Home as before: P7 and J12)',
   V8O: 'v8 redesign, the other screens (design_v3): a post’s own page in the v8 layout (its picture, the headline, the counts pill), Top reactions (the large title, Today, This week and All-time, a list, the designed empty state or not available, never an error), Settings with Appearance first (Light, Dark and Match device kept), Insights and Your Clique under the v8 back bar (Add to Clique to Discover creators); read-only; skipped while design_v3 is off',
+  BK: 'v8.3 Back (founder, Dec 26): Home scrolled › a Trending card › Back (the post’s own Back, then the browser’s): Home at the same place, the carousel at the same card; Discover › a category › New › a post › Back: the category’s page on New, at the same place; Back again: Discover; read-only; skipped while design_v3 is off',
   P7: 'SP-PRODUCT-007B-C Porcelain Home (design_v2): Fine Frame Clique strip (framed portraits, names beneath), no heading, newest post first, Manage Clique last (Dec 23 second review); text posts in three sizes (superseded once Home shows no text post: every card leads with its photo or video, the caption beneath); tags above and loyalty below the actions; Home again returns to the top in place',
 }
 const V13_SWITCHES = ['ux13_navigation', 'ux13_post_layout', 'ux13_layout', 'ux13_three_topics', 'ux13_my_interests', 'ux13_discover',
@@ -1256,6 +1257,105 @@ async function established(browser, vp) {
       if (!insights) problems.push('Insights is not under the v8 back bar')
       if (!clique || add !== '/app/discover?tab=creators&from=clique') problems.push('Your Clique is not under the v8 back bar with Add to Clique')
       await step(page, vp, 'V8O', 'clique')
+      await openHome(page)
+      return problems.length ? ['fail', problems.join('; ')] : true
+    })
+
+    // BK (v8.3 Back, founder Dec 26): Back returns to exactly where the member was: the screen, its segment (in the
+    // address), the scroll position and a sideways row's card. Read-only (posts are opened and left; nothing is changed).
+    await journey('BK', vp, page, async (notes) => {
+      await openHome(page)
+      if (!(await designV3(page))) return ['skip', 'design_v3 is off on Staging: Back as J1 and J3 check it']
+      const problems = []
+      // Polls until the page (and the row) are back where they were, for a few seconds (the feed may still be arriving).
+      const settled = async (check) => {
+        for (let i = 0; i < 25; i++) {
+          const r = await check()
+          if (r.ok) return r
+          await sleep(200)
+        }
+        return check()
+      }
+      const homeBack = async (how) => {
+        await openHome(page)
+        const list = page.getByTestId('v8-home-trending-list')
+        if (!(await visible(list, TIMEOUT / 2))) return null
+        const cards = await list.locator('[data-testid="v8-home-trending-card"]').count()
+        if (cards < 2) return null
+        // Scrolled down to the carousel (a little below it, so the page itself has a place to keep), then the carousel
+        // moved to its second card.
+        await list.evaluate((el) => window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 200)))
+        await sleep(400)
+        await list.evaluate((el) => {
+          const li = el.querySelectorAll('li')[1]
+          if (li) el.scrollLeft += li.getBoundingClientRect().left - el.getBoundingClientRect().left
+        })
+        await sleep(700)
+        const before = await list.evaluate((el) => ({ y: Math.round(window.scrollY), x: Math.round(el.scrollLeft) }))
+        const card = list.locator('[data-testid="v8-home-trending-card"]').nth(1)
+        const id = await card.getAttribute('data-post-id')
+        await card.click()
+        await page.waitForURL(/\/app\/post\//, { timeout: TIMEOUT })
+        await backButton(page).waitFor({ timeout: TIMEOUT })
+        await sleep(600)
+        if (how === 'in-app') await backButton(page).click()
+        else await page.goBack()
+        await page.waitForURL((u) => new URL(u).pathname === '/app', { timeout: TIMEOUT })
+        const after = await settled(async () => {
+          const r = await page.evaluate((pid) => {
+            const el = document.querySelector('[data-testid="v8-home-trending-list"]')
+            const c = document.querySelector(`[data-testid="v8-home-trending-card"][data-post-id="${CSS.escape(pid || '')}"]`)
+            const box = c ? c.getBoundingClientRect() : null
+            return { y: Math.round(window.scrollY), x: el ? Math.round(el.scrollLeft) : -1, cardShown: !!box && box.left >= -2 && box.right <= window.innerWidth + 2 && box.bottom > 0 && box.top < window.innerHeight }
+          }, id)
+          return { ...r, ok: Math.abs(r.y - before.y) <= 2 && Math.abs(r.x - before.x) <= 2 && r.cardShown }
+        })
+        notes.push(`Home › Trending card › Back (${how}): page ${before.y} then ${after.y}, carousel ${before.x} then ${after.x}, the card shown ${after.cardShown}`)
+        if (!after.ok) problems.push(`Back (${how}) from a Trending post did not return Home to the same place with the carousel at the same card`)
+        await step(page, vp, 'BK', `home-back-${how}`)
+        return true
+      }
+      const trending = await homeBack('in-app')
+      if (trending) await homeBack('system')
+      else notes.push('Home shows no Trending carousel (fewer than two popular posts): the Trending part is not applicable')
+      // Discover › a category (v8.3: Discover is the categories) › New › a post › Back: the category's page on New, at
+      // the same place; Back again: Discover, at the address it was left.
+      await page.goto(appUrl('/app/discover'))
+      const interest = page.locator('main a[href^="/app/topics/"]').first()
+      const discoverAt = here(page)
+      if (!(await visible(interest, TIMEOUT))) problems.push('Discover shows no category to open')
+      else {
+        await interest.click()
+        await page.waitForURL(/\/app\/topics\//, { timeout: TIMEOUT })
+        const tabs = page.getByTestId('v8-interest-tabs')
+        const tiles = page.locator('main a[href^="/app/post/"]')
+        if (!(await visible(tabs, TIMEOUT)) || !(await visible(tiles, TIMEOUT))) notes.push('the category has no posts yet: its Back part is not applicable')
+        else {
+          await tabs.getByRole('tab', { name: 'New' }).click()
+          await page.waitForURL(/[?&]sort=new/, { timeout: TIMEOUT })
+          const segment = here(page)
+          const n = await tiles.count()
+          const tile = tiles.nth(Math.min(n - 1, 3))
+          await tile.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+          await sleep(500)
+          const y0 = await page.evaluate(() => Math.round(window.scrollY))
+          await tile.click()
+          await page.waitForURL(/\/app\/post\//, { timeout: TIMEOUT })
+          await backButton(page).click()
+          await page.waitForURL((u) => new URL(u).pathname + new URL(u).search === segment, { timeout: TIMEOUT })
+          const back = await settled(async () => {
+            const r = await page.evaluate(() => ({ y: Math.round(window.scrollY), sel: document.querySelector('[data-testid="v8-interest-tab-new"]')?.getAttribute('aria-selected') === 'true' }))
+            return { ...r, ok: Math.abs(r.y - y0) <= 2 && r.sel }
+          })
+          notes.push(`category ${segment} › post › Back: ${here(page)}, New chosen ${back.sel}, page ${y0} then ${back.y}`)
+          if (!back.ok) problems.push('Back from a post did not return to the category’s page on the same tab at the same place')
+          await step(page, vp, 'BK', 'interest-back')
+          await backButton(page).click()
+          await page.waitForURL((u) => new URL(u).pathname === '/app/discover', { timeout: TIMEOUT })
+          notes.push(`Back again: ${here(page)}`)
+          if (here(page) !== discoverAt) problems.push(`Back from the category’s page went to ${here(page)}, not Discover as it was left (${discoverAt})`)
+        }
+      }
       await openHome(page)
       return problems.length ? ['fail', problems.join('; ')] : true
     })
