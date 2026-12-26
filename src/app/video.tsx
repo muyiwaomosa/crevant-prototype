@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { UploadBadge } from './uploadBadge'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Clapperboard, Copy, Play, RefreshCw, VideoOff, X } from 'lucide-react'
+import { ArrowLeft, Clapperboard, Copy, Play, RefreshCw, VideoOff, VolumeX, X } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
@@ -176,6 +176,9 @@ export function VideoThumb({ post }: { post: Post }) {
 }
 
 /** Portrait, square and landscape as they are; only extreme shapes are held to a sensible box. */
+/** How long a muted video's sound button says "Tap for sound" before it is the icon alone. */
+export const CUE_LABEL_MS = 3000
+
 export function clampRatio(r: number): number {
   if (!Number.isFinite(r) || r <= 0) return 16 / 9
   return Math.min(2.4, Math.max(0.5, r))
@@ -303,6 +306,29 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
     if (started) setCovering(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [links, broken, counted, featuresState])
+  // Founder request (Dec 26): a video playing without sound says so, without a tap: an always-visible sound button
+  // ("Tap for sound" for its first seconds, then the icon) and a thin progress line, so it reads as a video. Turning the
+  // sound on is the member's own action, exactly as the player's own volume control (it engages, as it always has).
+  const [mutedPlay, setMutedPlay] = useState(false)
+  const [cueLabel, setCueLabel] = useState(true)
+  const [progress, setProgress] = useState(0)
+  const syncCue = (v: HTMLVideoElement) => setMutedPlay(!v.paused && !v.ended && v.muted)
+  useEffect(() => {
+    if (!mutedPlay) return
+    setCueLabel(true)
+    const t = setTimeout(() => setCueLabel(false), CUE_LABEL_MS)
+    return () => clearTimeout(t)
+  }, [mutedPlay])
+  function soundOn() {
+    const v = ref.current
+    if (!v) return
+    try {
+      if (v.volume === 0) v.volume = 1
+    } catch {
+      // A browser that fixes the level (iOS Safari): unmuting still applies.
+    }
+    v.muted = false
+  }
   useEffect(() => {
     if (!covering) return
     const t = setTimeout(() => setCovering(false), 2500)
@@ -388,23 +414,38 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
               failed()
             }}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
-            onPlay={() => {
+            onPlay={(e) => {
+              syncCue(e.currentTarget)
               setFrameOf(links.src)
               if (auto.takeProgrammaticPlay()) return
               auto.engage()
               completion.onPlay()
             }}
-            onTimeUpdate={() => auto.engaged() && completion.onTimeUpdate()}
-            onPause={() => auto.engaged() && completion.onPause()}
+            onTimeUpdate={(e) => {
+              if (mutedPlay) {
+                const v = e.currentTarget
+                const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : media.durationMs / 1000
+                setProgress(total > 0 ? Math.min(1, Math.max(0, v.currentTime / total)) : 0)
+              }
+              if (auto.engaged()) completion.onTimeUpdate()
+            }}
+            onPause={(e) => {
+              syncCue(e.currentTarget)
+              if (auto.engaged()) completion.onPause()
+            }}
             onSeeking={() => {
               if (appSeek.current) appSeek.current = false
               else if (!auto.engaged()) engage()
               if (auto.engaged()) completion.onSeeking()
             }}
-            onEnded={() => auto.engaged() && completion.onEnded()}
+            onEnded={(e) => {
+              syncCue(e.currentTarget)
+              if (auto.engaged()) completion.onEnded()
+            }}
             onPlaying={() => resumeAt.current === null && setCovering(false)}
             onSeeked={() => setCovering(false)}
             onVolumeChange={(e) => {
+              syncCue(e.currentTarget)
               if (auto.takeAppVolumeChange()) return
               if (!e.currentTarget.muted) engage()
             }}
@@ -419,6 +460,28 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             }}
             data-testid="post-video-player"
           />
+        )}
+        {links && mutedPlay && !broken && (
+          <>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                soundOn()
+              }}
+              aria-label="Turn sound on"
+              title="Turn sound on"
+              className={`absolute bottom-[52px] right-2.5 z-[2] inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-black/65 px-3 text-caption font-semibold text-white shadow-sm backdrop-blur-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
+              data-testid="post-video-sound-cue"
+              data-label={cueLabel && !bleed ? 'on' : 'off'}
+            >
+              <VolumeX className="size-5 shrink-0" aria-hidden="true" />
+              {cueLabel && !bleed && <span data-testid="post-video-sound-cue-label">Tap for sound</span>}
+            </button>
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[3px] bg-black/35" aria-hidden="true" data-testid="post-video-progress">
+              <span className="block h-full bg-white/90" style={{ width: `${(progress * 100).toFixed(1)}%` }} />
+            </span>
+          </>
         )}
         {links &&
           covering &&

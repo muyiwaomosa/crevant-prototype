@@ -110,7 +110,7 @@ import { MyFeedbackPage } from './quickFeedback'
 import { fitWithin } from './photoPrep'
 import { MAX_SECONDS } from './videoPrep'
 import { mediaKindOf } from './media'
-import { VideoTestPage, clampRatio } from './video'
+import { CUE_LABEL_MS, VideoTestPage, clampRatio } from './video'
 import { mediaFrameRatio } from './mediaFrame'
 
 // The browser's photo preparation (canvas) doesn't exist in jsdom: stand in for it.
@@ -13739,6 +13739,66 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
       expect(p.dataset.state).toBe('paused')
       expect((within(p).getByTestId('reaction-scrubber') as HTMLInputElement).value).toBe('4000')
       expect(session).not.toHaveBeenCalled()
+    })
+
+    it('a video playing muted shows its sound button and progress without a tap; the button turns the sound on (the member engaging) and goes', async () => {
+      visible()
+      const original = globalThis.IntersectionObserver
+      const show = stubObserver()
+      try {
+        const { f, id } = seed(true)
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+        show(feed, 0.8)
+        await settle()
+        expect(feed.muted).toBe(true)
+        // Visible as soon as it autoplays muted, with words for the first seconds, and a progress line.
+        const cue = screen.getByTestId('post-video-sound-cue')
+        expect(cue.getAttribute('aria-label')).toBe('Turn sound on')
+        expect(within(cue).getByTestId('post-video-sound-cue-label').textContent).toBe('Tap for sound')
+        tick(feed, 0, 15)
+        expect(screen.getByTestId('post-video-progress').firstElementChild?.getAttribute('style')).toContain('width: 25%')
+        // Autoplay with the cue showing still counts nothing.
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        fireEvent.click(cue)
+        await settle()
+        expect(feed.muted).toBe(false)
+        expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+        expect(screen.queryByTestId('post-video-progress')).toBeNull()
+        // Turning the sound on is the member's action, as the player's own volume control always was.
+        expect(f.gam.videoStarts).toEqual([id])
+      } finally {
+        vi.stubGlobal('IntersectionObserver', original)
+      }
+    })
+
+    it('the sound button drops its words after a few seconds; a video playing with sound (or paused) shows none', async () => {
+      visible()
+      const { f } = seed(false)
+      renderApp('/app', f.api)
+      const feed = await homePlayer()
+      await settle()
+      clock(feed).paused = false
+      feed.muted = false
+      fireEvent.play(feed)
+      await settle()
+      expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
+      feed.muted = true
+      fireEvent.volumeChange(feed)
+      await settle()
+      expect(screen.getByTestId('post-video-sound-cue').dataset.label).toBe('on')
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, CUE_LABEL_MS + 100))
+      })
+      expect(screen.getByTestId('post-video-sound-cue').dataset.label).toBe('off')
+      expect(screen.queryByTestId('post-video-sound-cue-label')).toBeNull()
+      clock(feed).paused = true
+      fireEvent.pause(feed)
+      await settle()
+      expect(screen.queryByTestId('post-video-sound-cue')).toBeNull()
     })
 
     it('a paused video only takes the moment: nothing plays until the member presses play, and that play is counted as today', async () => {
