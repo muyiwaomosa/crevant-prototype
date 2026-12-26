@@ -9,6 +9,7 @@ import { useVideoLinks } from './video'
 import { PhotoThumb } from './media'
 import { TEXT_SHOW_MS } from './takeSequence'
 import { LOWERED_VOLUME } from './reactionQuestions'
+import { takeHandoff, useIsPostPage, writeHandoff } from './playbackHandoff'
 import { NEXT_REACTION_ORIGINAL_SOUND, reactionOriginalSound, setReactionOriginalSound, type ReactionOriginalSound } from './videoAutoplay'
 
 /**
@@ -201,6 +202,7 @@ export function ReactionPlayer({
   fill = false,
   identity = false,
   leadWithReaction = false,
+  handoffId,
 }: {
   /** One per segment of the timeline, in order: the clip's link (null when it can't be played now); null while they load. */
   clips: Array<string | null> | null
@@ -229,6 +231,8 @@ export function ReactionPlayer({
    * viewer swaps them. Off: the original leads, as before.
    */
   leadWithReaction?: boolean
+  /** Playback hand-off (playbackHandoff.ts): the reaction's id, so its moment carries between Home and its own page. */
+  handoffId?: string
 }) {
   const reactorName = reactorNameGiven ?? 'The reaction'
   // In a preview (no reactor named) the reaction is the member's own.
@@ -493,6 +497,31 @@ export function ReactionPlayer({
     seek(clipRefs.current[k], offsetMs)
     syncOriginal(ms, playing, true)
   }
+
+  // Playback hand-off (founder report, Dec 26): where the reaction was when it left the screen carries to its next
+  // player (Home to the reaction's page, and back). Its page carries on playing if it was; elsewhere it only takes the
+  // moment. Nothing inside a reaction is counted, so nothing here can count anything.
+  const handoffKey = handoffId ? `take:${handoffId}` : null
+  const handoffLead = useIsPostPage(handoffId)
+  const leaving = useRef({ started, playing, ended })
+  leaving.current = { started, playing, ended }
+  useEffect(
+    () => () => {
+      const l = leaving.current
+      if (handoffKey && l.started && !l.ended) writeHandoff(handoffKey, handoffKey, { time: tRef.current / 1000, muted: false, playing: l.playing, engaged: true })
+    },
+    [handoffKey],
+  )
+  const handedOff = useRef(false)
+  useEffect(() => {
+    if (!handoffKey || clips === null || handedOff.current) return
+    handedOff.current = true
+    const h = takeHandoff(handoffKey, handoffKey)
+    if (!h || h.time * 1000 >= timeline.totalMs) return
+    scrub(h.time * 1000)
+    if (handoffLead && h.playing) setPlaying(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clips, handoffKey])
 
   const totalLabel = spokenTime(timeline.totalMs)
   // The main picture fills the frame; the small window is 35% of its height in a 3:4 shape (at most 40% of its width),
@@ -937,6 +966,7 @@ export function RecordedReaction({
         label={label}
         identity={identity}
         leadWithReaction={leadWithReaction}
+        handoffId={takeId}
       />
       {original && (
         <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">

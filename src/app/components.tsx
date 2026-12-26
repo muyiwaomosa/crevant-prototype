@@ -1359,6 +1359,7 @@ export function OverflowMenu({
       {open && (
         <div
           onClick={closeOnSelect ? (e) => void ((e.target as HTMLElement).closest('button') && setOpen(false)) : undefined}
+          data-testid="overflow-menu"
           className={clsx(
             'absolute right-0 z-20 flex min-w-44 flex-col items-stretch gap-0.5 rounded-media bg-surface-elevated p-1.5 text-left shadow-sheet ring-1 ring-border motion-safe:animate-fade',
             placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',

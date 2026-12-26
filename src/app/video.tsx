@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { UploadBadge } from './uploadBadge'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Clapperboard, Copy, Play, RefreshCw, VideoOff, X } from 'lucide-react'
+import { ArrowLeft, Clapperboard, Copy, Play, RefreshCw, VideoOff, VolumeX, X } from 'lucide-react'
 import { Card, PageHeader, buttonClass } from '../components/ui'
 import { Message, Spinner } from '../public/auth/AuthUi'
 import {
@@ -27,6 +27,7 @@ import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type Pipelin
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
+import { takeHandoff, useIsPostPage, writeHandoff, type PlaybackHandoff } from './playbackHandoff'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
@@ -175,6 +176,9 @@ export function VideoThumb({ post }: { post: Post }) {
 }
 
 /** Portrait, square and landscape as they are; only extreme shapes are held to a sensible box. */
+/** How long a muted video's sound button says "Tap for sound" before it is the icon alone. */
+export const CUE_LABEL_MS = 3000
+
 export function clampRatio(r: number): number {
   if (!Number.isFinite(r) || r <= 0) return 16 / 9
   return Math.min(2.4, Math.max(0.5, r))
@@ -197,7 +201,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), counted, legacyRetired)
   // SP-PRODUCT-004 (video_autoplay): muted autoplay while on screen. Only playback after the member engages is passed
   // to the completion tracker, so autoplay alone never opens a session or reports anything (videoAutoplay.ts).
-  const autoplayOn = useFeaturesState()?.videoAutoplay === true && counted
+  const featuresState = useFeaturesState()
+  const autoplayOn = featuresState?.videoAutoplay === true && counted
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -241,6 +246,94 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   }, [posterUrl])
   const label = media.description ?? `Video by ${post.author.displayName}`
   const auto = useVideoAutoplay(ref, autoplayOn, !!links && !broken)
+  // Playback hand-off (founder report, Dec 26; playbackHandoff.ts). The player whose post is the page (the post page)
+  // carries on from where the same video was on the screen before (Home's card), playing if it was playing, with the
+  // same sound; every other player (Home's card on Back) only takes the moment, and plays by the rules it has today.
+  const lead = useIsPostPage(post.id)
+  const handedOff = useRef<PlaybackHandoff | null | undefined>(undefined)
+  // The poster (or the placeholder) stays over the player until the carried-on video shows its moment: no dark flash,
+  // never a glimpse of the first second.
+  const [covering, setCovering] = useState(false)
+  const autoRef = useRef(auto)
+  autoRef.current = auto
+  const lastEl = useRef<{ el: HTMLVideoElement; src: string } | null>(null)
+  useEffect(() => {
+    if (ref.current && links) lastEl.current = { el: ref.current, src: links.src }
+  })
+  // Leaving the screen: where it was, for the next player of this post (a counted player only: previews and the
+  // recorder's window keep their own clock).
+  useEffect(
+    () => () => {
+      const last = lastEl.current
+      if (!counted || !last) return
+      const v = last.el
+      if (v.ended) return
+      writeHandoff(post.id, last.src, { time: Number(v.currentTime), muted: v.muted, playing: !v.paused, engaged: autoRef.current.engaged() })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  useEffect(() => {
+    // Read once the switches are known, so a carried-on autoplay is decided by today's autoplay rules.
+    if (!counted || !links || broken || featuresState === undefined || handedOff.current !== undefined) return
+    const v = ref.current
+    if (!v) return
+    const h = takeHandoff(post.id, links.src)
+    handedOff.current = h
+    if (!h) return
+    // The moment is set once the video knows its length (onLoadedMetadata), as after a refreshed link.
+    resumeAt.current = h.time
+    if (!lead || !h.playing) return
+    let started = false
+    if (h.engaged) {
+      // The member was watching: it carries on as their play, exactly as pressing play here would (one session, the
+      // same rules). The tap that opened the post lets it keep its sound where the browser allows; otherwise muted.
+      auto.engage()
+      v.muted = h.muted
+      started = true
+      const p = v.play()
+      if (p && typeof p.catch === 'function')
+        p.catch(() => {
+          if (v.muted) return setCovering(false)
+          v.muted = true
+          const again = v.play()
+          if (again && typeof again.catch === 'function') again.catch(() => setCovering(false))
+        })
+    } else {
+      // Home was playing it by itself: the post page carries on by itself, counting nothing, as autoplay does.
+      started = auto.continueByApp(h.muted)
+    }
+    if (started) setCovering(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [links, broken, counted, featuresState])
+  // Founder request (Dec 26): a video playing without sound says so, without a tap: an always-visible sound button
+  // ("Tap for sound" for its first seconds, then the icon) and a thin progress line, so it reads as a video. Turning the
+  // sound on is the member's own action, exactly as the player's own volume control (it engages, as it always has).
+  const [mutedPlay, setMutedPlay] = useState(false)
+  const [cueLabel, setCueLabel] = useState(true)
+  const [progress, setProgress] = useState(0)
+  const syncCue = (v: HTMLVideoElement) => setMutedPlay(!v.paused && !v.ended && v.muted)
+  useEffect(() => {
+    if (!mutedPlay) return
+    setCueLabel(true)
+    const t = setTimeout(() => setCueLabel(false), CUE_LABEL_MS)
+    return () => clearTimeout(t)
+  }, [mutedPlay])
+  function soundOn() {
+    const v = ref.current
+    if (!v) return
+    try {
+      if (v.volume === 0) v.volume = 1
+    } catch {
+      // A browser that fixes the level (iOS Safari): unmuting still applies.
+    }
+    v.muted = false
+  }
+  useEffect(() => {
+    if (!covering) return
+    const t = setTimeout(() => setCovering(false), 2500)
+    return () => clearTimeout(t)
+  }, [covering])
   // The member did something with the player: from now on it counts, as a member-started play always has.
   // Seeks the app makes itself (carrying on after a refreshed link): never the member's.
   const appSeek = useRef(false)
@@ -316,23 +409,43 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             className={`absolute inset-0 h-full w-full ${bleed ? 'object-contain' : 'object-cover object-center [&:fullscreen]:object-contain [&:-webkit-full-screen]:object-contain'} ${links.poster || frameOf === links.src ? 'bg-surface-media' : 'bg-transparent'}`}
             data-fit={bleed ? 'contain' : 'cover'}
             onLoadedData={() => setFrameOf(links.src)}
-            onError={failed}
+            onError={() => {
+              setCovering(false)
+              failed()
+            }}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
-            onPlay={() => {
+            onPlay={(e) => {
+              syncCue(e.currentTarget)
               setFrameOf(links.src)
               if (auto.takeProgrammaticPlay()) return
               auto.engage()
               completion.onPlay()
             }}
-            onTimeUpdate={() => auto.engaged() && completion.onTimeUpdate()}
-            onPause={() => auto.engaged() && completion.onPause()}
+            onTimeUpdate={(e) => {
+              if (mutedPlay) {
+                const v = e.currentTarget
+                const total = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : media.durationMs / 1000
+                setProgress(total > 0 ? Math.min(1, Math.max(0, v.currentTime / total)) : 0)
+              }
+              if (auto.engaged()) completion.onTimeUpdate()
+            }}
+            onPause={(e) => {
+              syncCue(e.currentTarget)
+              if (auto.engaged()) completion.onPause()
+            }}
             onSeeking={() => {
               if (appSeek.current) appSeek.current = false
               else if (!auto.engaged()) engage()
               if (auto.engaged()) completion.onSeeking()
             }}
-            onEnded={() => auto.engaged() && completion.onEnded()}
+            onEnded={(e) => {
+              syncCue(e.currentTarget)
+              if (auto.engaged()) completion.onEnded()
+            }}
+            onPlaying={() => resumeAt.current === null && setCovering(false)}
+            onSeeked={() => setCovering(false)}
             onVolumeChange={(e) => {
+              syncCue(e.currentTarget)
               if (auto.takeAppVolumeChange()) return
               if (!e.currentTarget.muted) engage()
             }}
@@ -348,6 +461,43 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             data-testid="post-video-player"
           />
         )}
+        {links && mutedPlay && !broken && (
+          <>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                soundOn()
+              }}
+              aria-label="Turn sound on"
+              title="Turn sound on"
+              className={`absolute bottom-[52px] right-2.5 z-[2] inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-black/65 px-3 text-caption font-semibold text-white shadow-sm backdrop-blur-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
+              data-testid="post-video-sound-cue"
+              data-label={cueLabel && !bleed ? 'on' : 'off'}
+            >
+              <VolumeX className="size-5 shrink-0" aria-hidden="true" />
+              {cueLabel && !bleed && <span data-testid="post-video-sound-cue-label">Tap for sound</span>}
+            </button>
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[3px] bg-black/35" aria-hidden="true" data-testid="post-video-progress">
+              <span className="block h-full bg-white/90" style={{ width: `${(progress * 100).toFixed(1)}%` }} />
+            </span>
+          </>
+        )}
+        {links &&
+          covering &&
+          (links.poster ? (
+            <img
+              src={links.poster}
+              alt=""
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 h-full w-full ${bleed ? 'object-contain' : 'object-cover object-center'} bg-surface-media`}
+              data-testid="post-video-handoff-cover"
+            />
+          ) : (
+            <span className="pointer-events-none">
+              <VideoPlaceholder testId="post-video-handoff-cover" />
+            </span>
+          ))}
         {/*
           SP-UX-002 v1.3 S2 (ux13_post_layout): the eye at the video's left edge, held just above the browser's own
           controls bar so it never covers play, the timeline or the volume.
