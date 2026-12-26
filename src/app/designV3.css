@@ -1285,6 +1285,20 @@
   background-color: var(--sp3-share-hover);
 }
 
+/* v8.3: disabled, the action stays readable in both skins: a quiet card with the secondary ink, solid (no 50% fade,
+   which left navy words on faded periwinkle in dark, under 2:1). Ink 2 on the card is above 8:1 in light and dark. */
+:root[data-design-v3] [data-composer-section='publish'] > button[type='submit']:disabled,
+:root[data-design-v3] [data-testid='composer-publish']:disabled,
+:root[data-design-v3] [data-testid='composer-publish-keyboard']:disabled,
+:root[data-design-v3] [data-testid='reaction-share']:disabled,
+:root[data-design-v3] [data-testid='reaction-share-keep']:disabled,
+:root[data-design-v3] [data-testid='seq-publish']:disabled {
+  background-color: var(--sp3-card);
+  color: var(--sp3-ink2);
+  box-shadow: inset 0 0 0 1px var(--sp3-line);
+  opacity: 1;
+}
+
 /* Home's feed under design_v3: cards are spaced, not divided. */
 :root[data-design-v3] [data-testid='home-feed'][data-design='v3'] [data-testid='post-flat'] {
   border-top: 0;
