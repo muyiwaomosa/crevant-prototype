@@ -662,6 +662,10 @@ describe('005B1.3: the reaction action is the same on Home, Discover, Profile an
 })
 
 describe('005B: the immersive players say who is who and keep their controls discoverable (005B2 sync fixes kept)', () => {
+  // Splitpost v8.3: these are the picture-in-picture layout's labels and controls (stacked is the default with
+  // reaction_identity on; reactionPip.test.tsx covers it).
+  beforeEach(() => window.localStorage.setItem('splitpost.reaction_layout', 'pip'))
+  afterEach(() => window.localStorage.clear())
   const timeline = reactionTimeline(
     [
       { placement: 'alongside', atMs: 12_000, durationMs: 5000 },
