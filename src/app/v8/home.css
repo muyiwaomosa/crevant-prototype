@@ -1335,6 +1335,35 @@
   height: 100%;
   object-fit: cover;
 }
+/* v8.3: a landscape photo or video shows whole, full width at 16:9 (tileShape.ts), over a soft blurred copy of itself
+   that fills the rest of the picture area; the colour block below is compact (two lines of words, then likes) and the
+   card keeps the same 404px height as every card. Its card is a little wider, so the picture is larger. */
+:root[data-design-v3] .v8h-trend-list > li[data-shape='landscape'] {
+  width: min(440px, calc(100vw - 40px));
+}
+:root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}
+:root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img {
+  object-fit: contain;
+}
+:root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-fill {
+  object-fit: cover;
+  filter: blur(18px) saturate(1.1) brightness(0.85);
+  transform: scale(1.15);
+}
+:root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-body {
+  flex: none;
+}
+:root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-cap {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 22px;
+  line-height: 1;
+}
 /* The picture stays clean: only a short soft edge where it meets the colour, as the post page. */
 :root[data-design-v3] .v8h-tc-media::after {
   content: '';

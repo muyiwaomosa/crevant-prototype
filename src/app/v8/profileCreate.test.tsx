@@ -251,8 +251,25 @@ describe("someone else's profile", () => {
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile').map((t) => t.dataset.postId).sort()).toEqual(['n1', 'n2', 'r1']))
     const marked = within(grid).getAllByTestId('grid-tile').filter((t) => t.querySelector('[data-mark="reaction"]'))
     expect(marked.map((t) => t.dataset.postId)).toEqual(['r1'])
+    // v8.3: a picture tile takes its photo's own shape (tileShape.ts); a words tile has none.
+    const shapeOf = (id: string) => within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === id)!.dataset.shape
+    expect([shapeOf('n1'), shapeOf('n2')]).toEqual(['portrait', undefined])
     expect(grid.textContent).toContain('A sketchbook in every bag')
     expect(grid.textContent).toContain('391')
+  })
+
+  it('v8.3 a video tile shows its length once (the tile\'s own badge), in the video\'s own shape', async () => {
+    const LAND = { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 31_000, poster: true } as never
+    const { api } = makeApi({ ...V3, videoPosts: true, videoPlayback: true }, {
+      memberPostsOfKind: async (id: string, kind: 'originals' | 'reactions', before?: unknown) => (before || id !== NOOR.id || kind !== 'originals' ? [] : [post('v1', 'Harbour at dusk', NOOR, LAND, 12)]),
+    })
+    renderAt('/app/u/noor', api)
+    const grid = await screen.findByTestId('profile-grid')
+    const tile = await waitFor(() => within(grid).getAllByTestId('grid-tile').find((t) => t.dataset.postId === 'v1')!)
+    expect(tile.dataset.shape).toBe('landscape')
+    expect(within(tile).getByTestId('video-thumb')).toBeTruthy()
+    expect(within(tile).queryByTestId('video-thumb-badge')).toBeNull()
+    expect((tile.textContent ?? '').split('0:31').length - 1).toBe(1)
   })
 
   it('v8.2 posts and reactions merge newest first, and paging never lets an older post jump ahead of one still to load', async () => {
