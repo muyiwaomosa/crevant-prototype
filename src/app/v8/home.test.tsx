@@ -466,7 +466,8 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/app/post/pop-1', '/app/post/pop-2', '/app/post/pop-3'])
     expect(cards[0].getAttribute('aria-label')).toBe('Trending number 1. Photo by Lena Example: Sunrise over the harbour, worth the 5am alarm')
     expect(cards[1].dataset.kind).toBe('text')
-    expect(within(cards[0]).getByTestId('v8-home-trending-picture').getAttribute('src')).toBe('/harbour.jpg')
+    // The card draws before its picture link resolves: wait for the picture itself.
+    expect((await within(cards[0]).findByTestId('v8-home-trending-picture')).getAttribute('src')).toBe('/harbour.jpg')
     expect(cards[0].getAttribute('style') ?? '').toMatch(/--v8-f:\s*#/i)
     // Previous and Next for a desktop pointer, naming the list they move; Previous is off at the start.
     const prev = within(trend).getByTestId('v8-home-trending-prev')
