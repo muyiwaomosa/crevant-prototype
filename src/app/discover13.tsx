@@ -622,6 +622,8 @@ function SignatureDiscover() {
     setQuery('')
     const p = new URLSearchParams(params)
     p.delete('q')
+    // v8.3: the results filter (?show=, V8SearchResults) belongs to the search it was chosen in.
+    p.delete('show')
     setParams(p, { replace: true })
   }
   // A tab replaces the entry (D8): Back leaves Discover, and returning shows the tab, its filters and its scroll. The

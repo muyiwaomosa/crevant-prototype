@@ -254,7 +254,7 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.deepEqual(plan.viewports.mobile.viewport, { width: 390, height: 844 })
   assert.deepEqual(plan.viewports.desktop.viewport, { width: 1440, height: 900 })
   // The twelve v1.3 journeys, then the premium Home (design_v3, V3) and SP-PRODUCT-007 P7 (Porcelain Home), each run.
-  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'V8O', 'P7'])
+  assert.deepEqual(Object.keys(plan.journeys), [...Array.from({ length: 12 }, (_, i) => `J${i + 1}`), 'V3', 'V8O', 'BK', 'P7'])
   for (let i = 1; i <= 12; i++) assert.match(h, new RegExp(`journey\\('J${i}', vp, page,`), `J${i} is run`)
   assert.match(h, /journey\('P7', vp, page,/, 'P7 is run')
   // Premium redesign PR A (design_v3): V3 checks the new Home where the switch is on and is a skip, with its reason,
@@ -262,6 +262,22 @@ test('the ux13 hosted script runs the twelve journeys at the baseline viewports 
   assert.match(h, /journey\('V3', vp, page,/, 'V3 is run')
   // v8 redesign, the other screens (design_v3): V8O, read-only, a skip with its reason while design_v3 is off.
   assert.match(h, /journey\('V8O', vp, page,/, 'V8O is run')
+  // v8.3 Back (founder, Dec 26): BK, read-only, a skip with its reason while design_v3 is off. Home scrolled › a Trending
+  // card › Back, both the post's own Back and the browser's: the same page position (2px), the carousel at the same
+  // card (2px) and that card on screen; Discover › a category › New › a post › Back: the address with ?sort=new, New
+  // chosen, the same position; Back again: Discover at the address it was left. No Trending carousel is a note (not
+  // applicable), never a pass of the Trending part; a category with no posts is a note; Discover with none to open fails.
+  assert.match(h, /journey\('BK', vp, page,/, 'BK is run')
+  assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: Back as J1 and J3 check it'\]/)
+  assert.match(h, /const trending = await homeBack\('in-app'\)\n\s*if \(trending\) await homeBack\('system'\)/)
+  assert.match(h, /if \(how === 'in-app'\) await backButton\(page\)\.click\(\)\n\s*else await page\.goBack\(\)/)
+  assert.match(h, /ok: Math\.abs\(r\.y - before\.y\) <= 2 && Math\.abs\(r\.x - before\.x\) <= 2 && r\.cardShown/)
+  assert.match(h, /problems\.push\(`Back \(\$\{how\}\) from a Trending post did not return Home to the same place with the carousel at the same card`\)/)
+  assert.match(h, /await page\.waitForURL\(\/\[\?&\]sort=new\/, \{ timeout: TIMEOUT \}\)/)
+  assert.match(h, /ok: Math\.abs\(r\.y - y0\) <= 2 && r\.sel/)
+  assert.match(h, /problems\.push\('Back from a post did not return to the category’s page on the same tab at the same place'\)/)
+  assert.match(h, /if \(here\(page\) !== discoverAt\) problems\.push/)
+  assert.match(h, /problems\.push\('Discover shows no category to open'\)/)
   assert.match(h, /if \(!\(await designV3\(page\)\)\) return \['skip', 'design_v3 is off on Staging: the post page, Settings, Insights and Your Clique as before'\]/)
   assert.match(h, /problems\.push\('a post’s own page is not the v8 layout \(picture, headline, counts pill, named Back\)'\)/)
   assert.match(h, /if \(tabs\.join\('\|'\) !== 'Today\|This week\|All-time'\)/)

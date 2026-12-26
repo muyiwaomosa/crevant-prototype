@@ -3482,7 +3482,7 @@ describe('feed and posting', () => {
       renderApp('/app/new', api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('camera-input')).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Camera: take a photo or record a video' }))
       // The device permission prompt is asked for inside the tap itself, before anything renders.
       expect(getUserMedia).toHaveBeenCalledTimes(1)
       expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false })
@@ -3502,7 +3502,7 @@ describe('feed and posting', () => {
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       const before = getUserMedia.mock.calls.length
-      fireEvent.click(screen.getByRole('button', { name: 'Camera: take a photo or record a video' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Camera: take a photo or record a video' }))
       expect(getUserMedia).toHaveBeenCalledTimes(before + 1)
       expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
       await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
@@ -3525,7 +3525,9 @@ describe('feed and posting', () => {
     expect(text.getAttribute('placeholder')).toBe('What would you like to share?')
     expect(within(screen.getByTestId('composer-bar')).getByRole('heading', { name: 'Create post' })).toBeTruthy()
     const bar = within(screen.getByTestId('composer-toolbar'))
-    expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera: take a photo or record a video', 'Library: upload a photo or video', 'Mention someone', 'Topic: add a topic'])
+    // v8.3: the switches are known from the first frame once loaded, so the composer can show before the photo status
+    // has answered (Camera and Library join the bar then): the same four, once it has.
+    await waitFor(() => expect(bar.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Camera: take a photo or record a video', 'Library: upload a photo or video', 'Mention someone', 'Topic: add a topic']))
     // Without design_v2 (Porcelain replaces Signature in place), Create keeps this layout: no Photo / Video / Text choices.
     expect(screen.queryByTestId('create-modes')).toBeNull()
     // Post sits at the top right (founder decision, Dec 17).
@@ -3913,7 +3915,7 @@ describe('feed and posting', () => {
         await screen.findByTestId('take-yours-heading')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a photo or video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
         picks.mockClear()
@@ -3923,7 +3925,7 @@ describe('feed and posting', () => {
           renderApp('/app/new', api)
           await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
           expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
-          fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+          fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a photo or video' }))
           expect(picks).toHaveBeenCalled()
           cleanup()
           picks.mockClear()
@@ -3952,7 +3954,7 @@ describe('feed and posting', () => {
         renderApp('/app/new', api)
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Library: upload a photo or video' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a photo or video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
         // The take screen: no recording, even with take_capture on; Library stays.
@@ -3961,7 +3963,7 @@ describe('feed and posting', () => {
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
         expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
-        expect(screen.getByRole('button', { name: 'Library: upload a photo or video' })).toBeTruthy()
+        expect(await screen.findByRole('button', { name: 'Library: upload a photo or video' })).toBeTruthy()
         // A sequenced take: clips from files and lines of text, no recording.
         fireEvent.click(screen.getByTestId('take-kind-sequence'))
         await screen.findByTestId('sequence-editor')
@@ -4437,14 +4439,16 @@ describe('feed and posting', () => {
     renderApp('/app/new', api)
     await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
     // Camera and Library moved up into Create's own choices (SP-PRODUCT-007F); the row keeps the writing tools.
+    // Visual first (Dec 23): Style was for standalone text posts, so the row is Mention and Topic (v8.3: Topic joins once
+    // the topics have answered; the switches are known from the first frame).
+    await waitFor(() => expect(within(screen.getByTestId('composer-actions')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mention', 'Topic']))
     const actions = within(screen.getByTestId('composer-actions')).getAllByRole('button')
-    // Visual first (Dec 23): Style was for standalone text posts, so the row is Mention and Topic.
-    expect(actions.map((b) => b.textContent)).toEqual(['Mention', 'Topic'])
     // Each is named starting with what it shows (WCAG 2.5.3).
     for (const b of actions) expect(b.getAttribute('aria-label')!.toLowerCase().startsWith(b.textContent!.toLowerCase())).toBe(true)
+    // Photos only on this fake (no video posts): Library and Photo. Quick Picks (Dec 23) has no Text choice. (v8.3: shown
+    // once the photo status has answered; the switches are known from the first frame.)
+    await waitFor(() => expect(within(screen.getByTestId('create-modes')).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo']))
     const modes = within(screen.getByTestId('create-modes')).getAllByRole('button')
-    // Photos only on this fake (no video posts): Library and Photo. Quick Picks (Dec 23) has no Text choice.
-    expect(modes.map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo'])
     for (const b of modes) expect((b.getAttribute('aria-label') ?? b.textContent!).trim().toLowerCase().startsWith(b.textContent!.trim().toLowerCase())).toBe(true)
     // Publish, at the top right of the bar; nothing to submit in the tool row (no keyboard in jsdom).
     const head = screen.getByTestId('composer-bar')
@@ -4723,7 +4727,7 @@ describe('feed and posting', () => {
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('create-modes')).toBeNull()
-      expect(screen.getByRole('button', { name: 'Camera: take a photo or record a video' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Camera: take a photo or record a video' })).toBeTruthy()
     } finally {
       cam.restore()
       window.sessionStorage.clear()
@@ -11855,7 +11859,8 @@ describe('one consolidated member profile (UX-004-04)', () => {
     renderApp('/app/profile', fakeApiWith(f.api))
     const grid = await screen.findByTestId('profile-grid')
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(20))
-    fireEvent.click(within(grid).getByTestId('profile-grid-more'))
+    // The first page draws a moment before its "more" button (the page's cursor settles after it): wait for the button.
+    fireEvent.click(await within(grid).findByTestId('profile-grid-more'))
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(25))
     expect(within(grid).queryByTestId('profile-grid-more')).toBeNull()
     const last = within(grid).getAllByTestId('grid-tile')[24]
@@ -13525,16 +13530,29 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         fireEvent.pause(this)
       })
     })
+    // Captured before each test, so whatever a test stubs (IntersectionObserver, timers, the page's visibility) is put
+    // back even when it fails part-way, and one failure cannot leak into the tests after it.
+    let observer: typeof IntersectionObserver | undefined
+    beforeEach(() => {
+      observer = globalThis.IntersectionObserver
+    })
     afterEach(() => {
-      cleanup()
-      clearLoadCache()
-      vi.restoreAllMocks()
-      for (const [k, d] of saved) {
-        if (d) Object.defineProperty(HTMLMediaElement.prototype, k, d)
-        else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>)[k]
+      try {
+        cleanup()
+      } finally {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+        if (globalThis.IntersectionObserver !== observer) globalThis.IntersectionObserver = observer as typeof IntersectionObserver
+        delete (document as unknown as Record<string, unknown>).visibilityState
+        clearLoadCache()
+        vi.restoreAllMocks()
+        for (const [k, d] of saved) {
+          if (d) Object.defineProperty(HTMLMediaElement.prototype, k, d)
+          else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>)[k]
+        }
+        saved.clear()
+        clearHandoffs()
       }
-      saved.clear()
-      clearHandoffs()
     })
     const tick = (el: HTMLMediaElement, from: number, to: number) => {
       for (let t = from; t <= to; t += 0.5) {

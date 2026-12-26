@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Flame, Heart } from 'lucide-react'
 import type { AppApi, MemberSummary, TopReactionItem, TopReactionsWindow } from '../api'
@@ -6,6 +6,7 @@ import { useAppApi } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, useLoad } from '../components'
 import { useFeaturesState } from '../onboarding'
 import { useDesignV3On } from '../designV2'
+import { useListCacheKey, useUrlChoice } from '../navigation'
 import { paletteField, ringFor, type V8Field } from '../v8Colour'
 import { v8FieldStyle } from '../v8Primitives'
 import { V8BackBar, V8BigTitle, clock, shortCount, useV8Skin } from './otherShared'
@@ -40,6 +41,9 @@ const TABS: Array<{ id: TopReactionsWindow; label: string; kicker: string; empty
   { id: 'all', label: 'All-time', kicker: 'Number one of all time', empty: 'No reaction has been liked yet. When people like reactions, the most-loved show up here.' },
 ]
 
+/** The windows, Today first (the default, left out of the address). */
+const TOP_WINDOWS: readonly TopReactionsWindow[] = TABS.map((t) => t.id)
+
 /** Whether the plain 50/50 label may show (today's gate: live_points and reaction_identity both on). */
 function useSplitLabelShown(): boolean {
   const f = useFeaturesState()
@@ -55,10 +59,13 @@ export function TopReactionsPage({ fallback }: { fallback: ReactNode }) {
 function TopReactions() {
   const api = useAppApi()
   const features = useFeaturesState()
-  const [tab, setTab] = useState<TopReactionsWindow>('today')
+  // v8.3 Back: the window is in the address (?when=week|all; Today is the default), so Back from a reaction opened here
+  // returns to the same window, shown at once from the list cache (ux13_navigation) where the member left it.
+  const [tab, setTab] = useUrlChoice<TopReactionsWindow>('when', TOP_WINDOWS)
   const read = topReactionsRead(api)
   const off = features !== null && features !== undefined && features.reactions !== true
-  const list = useLoad(async () => (read && !off ? await read(tab, 20) : null), [api, tab, off, !!read])
+  const cacheKey = useListCacheKey(read && !off ? `v8:top-reactions:${tab}` : null)
+  const list = useLoad(async () => (read && !off ? await read(tab, 20) : null), [api, tab, off, !!read], { cacheKey })
   const current = TABS.find((t) => t.id === tab)!
   const unavailable = !read || off || list.data === null
   // v8.3: the latest reactions from the people the member follows and their Clique (app_reactions_feed) under the

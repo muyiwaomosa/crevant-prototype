@@ -12,6 +12,7 @@ import { useDesignV2On } from './designV2'
 import { commentPath, useConversationsOn } from './conversations'
 import { ActivityFeed } from './activityFeed'
 import { useFeaturesState } from './onboarding'
+import { useBack } from './navigation'
 import { SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
 
 /**
@@ -184,9 +185,19 @@ export function ActivityPage({ fallback }: { fallback: ReactNode }) {
 
 /** SP-PRODUCT-005F: the member's own history, one quiet link from the feed. */
 function YourActivityPage() {
+  // v8.3 Back: back to the Activity Centre entry it was opened from (its filter and place kept), not a new entry on top
+  // (which made a second Back return here). Opened directly, the Activity Centre; a modified click is the browser's.
+  const back = useBack('/app/activity')
   return (
     <>
-      <Link to="/app/activity" className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full text-meta font-semibold text-sp-muted hover:text-ink-900" data-testid="your-activity-back">
+      <Link
+        to="/app/activity"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+          e.preventDefault()
+          back()
+        }}
+        className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full text-meta font-semibold text-sp-muted hover:text-ink-900" data-testid="your-activity-back">
         <ArrowLeft className="size-4" aria-hidden="true" /> Activity
       </Link>
       <PageHeader title="Your activity" subtitle="Your comments, reactions, reposts, likes and saves." />
