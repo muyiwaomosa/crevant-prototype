@@ -266,7 +266,8 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(within(article).getByTestId('post-actions')).toBeTruthy()
     expect(screen.getByTestId('nav-back').getAttribute('aria-label')).toBeTruthy()
     const rail = await screen.findByTestId('v8-post-reactions')
-    expect(within(rail).getByRole('heading').textContent).toBe('1 reaction')
+    // The rail draws its heading before the reaction count is read: wait for the count itself.
+    await waitFor(() => expect(within(rail).getByRole('heading').textContent).toBe('1 reaction'))
     await waitFor(() => expect(meta.content).toBe(V8_ON_MEDIA_BAR))
   })
   it('v8.1 blog reading page: a story under the hero and headline, set for reading, with hidden ad slots; then the counts and reactions', async () => {
@@ -638,7 +639,7 @@ describe.each(['light', 'dark'] as const)('the reaction view, %s skin', (skin) =
   const PHOTO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000086', media: { kind: 'photo', path: 'p/r.jpg', width: 1080, height: 1350, alt: null } as never }
   const WORDS: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000087', body: 'Wild garlic pesto, every spring.', media: null }
   const asOriginal = (p: Post) => ({ id: p.id, author: p.author, body: p.body, createdAt: p.createdAt, media: p.media })
-  const open = (reaction: Post, original: Post, switches: Partial<Features> = {}) => {
+  const open = (reaction: Post, original: Post, switches: Partial<Features> = {}, extra: Record<string, unknown> = {}) => {
     setSkin(skin)
     renderApp(
       makeApi(
@@ -648,6 +649,7 @@ describe.each(['light', 'dark'] as const)('the reaction view, %s skin', (skin) =
           postTakes: async () => [],
           postReactions: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, i === reaction.id ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: original.author, original: asOriginal(original) } } : { takes: 0, takeAllowed: false, reaction: null }])) as never,
           comments: async () => [],
+          ...extra,
         } as never,
       ),
       `/app/post/${reaction.id}`,
@@ -761,6 +763,62 @@ describe.each(['light', 'dark'] as const)('the reaction view, %s skin', (skin) =
     open(PHOTO_REACTION, ORIGINAL, { livePoints: true })
     await frame()
     expect(await screen.findByTestId('v8-split-chip')).toBeTruthy()
+  })
+
+  // v8.3 (founder, Dec 26: "why are 2 reaction videos showing? This part needs to be simplified"): the page's stage plays
+  // the reaction with its original; under the actions there is no second copy (the take's embed and its identity line).
+  it('one original on the page: no take embed or identity line under the actions (the stage shows both people and both videos)', async () => {
+    open(VIDEO_REACTION, LANDSCAPE)
+    const f = await frame()
+    const page = screen.getByTestId('post')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(within(page).queryByTestId('reaction-embed')).toBeNull()
+    expect(within(page).queryByTestId('reaction-identity')).toBeNull()
+    expect(within(page).queryByTestId('reaction-original-card')).toBeNull()
+    // Two videos in all: the original's (in the frame, once) and the reaction's.
+    expect(within(page).getAllByTestId('post-video')).toHaveLength(2)
+    expect(within(within(f).getByTestId('v8-rxf-original')).getAllByTestId('post-video')).toHaveLength(1)
+    expect(within(page).getAllByRole('link', { name: 'Open Marcus Bell’s original video' })).toHaveLength(1)
+    // The colour block still says who reacted to what, once.
+    expect(within(page).getAllByTestId('v8-reacted-to')).toHaveLength(1)
+  })
+
+  it('a reaction that shares a comment still quotes it, once, in the colour block', async () => {
+    const quoted = { state: 'available', author: MARCUS, comment: { id: '00000000-0000-4000-c000-000000000001', postId: LANDSCAPE.id, body: 'Front row next time.', createdAt: ago(5) } }
+    open(VIDEO_REACTION, LANDSCAPE, { conversationsAvailable: true }, { takeComments: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, quoted])) })
+    await frame()
+    const quote = await screen.findByTestId('take-comment')
+    expect(quote.textContent).toContain('Front row next time.')
+    expect(screen.getAllByTestId('take-comment')).toHaveLength(1)
+    expect(screen.getByTestId('v8-reaction-box').contains(quote)).toBe(true)
+    expect(screen.queryByTestId('reaction-embed')).toBeNull()
+  })
+
+  it('a recorded reaction: its own player plays it with the original, once; nothing repeats it under the actions', async () => {
+    const pieces = [
+      { position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 },
+      { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
+    ]
+    open(VIDEO_REACTION, LANDSCAPE, { takeSequencing: true }, {
+      takeSegments: async (ids: string[]) => (ids.includes(VIDEO_REACTION.id) ? { [VIDEO_REACTION.id]: pieces } : {}),
+      takeClipLinks: async () => ({ [`${VIDEO_REACTION.id}:1`]: { src: 'https://x.test/1.mp4', poster: null }, [`${VIDEO_REACTION.id}:2`]: { src: 'https://x.test/2.mp4', poster: null } }),
+      videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: null }])),
+    })
+    const stage = await screen.findByTestId('v8-reaction-stage')
+    const page = screen.getByTestId('post')
+    await within(stage).findByTestId('recorded-reaction')
+    await act(async () => new Promise((r) => setTimeout(r, 20)))
+    expect(screen.queryByTestId('v8-reaction-frame')).toBeNull()
+    expect(within(page).getAllByTestId('recorded-reaction')).toHaveLength(1)
+    expect(within(page).getAllByTestId('reaction-player')).toHaveLength(1)
+    expect(within(page).getAllByTestId('reaction-original')).toHaveLength(1)
+    expect(within(page).getAllByTestId('watch-original')).toHaveLength(1)
+    expect(within(page).queryByTestId('reaction-embed')).toBeNull()
+    // Who reacted to whom: said once, by the stage's own header.
+    expect(within(page).getAllByTestId('reaction-identity')).toHaveLength(1)
+    expect(stage.contains(within(page).getByTestId('reaction-identity'))).toBe(true)
+    // The actions are still there, after the stage.
+    expect(within(page).getByTestId('post-actions')).toBeTruthy()
   })
 })
 

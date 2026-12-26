@@ -14,7 +14,7 @@ import { formatDuration } from '../videoPrep'
 import { v8FieldStyle } from '../v8Primitives'
 import { useV8Field, type V8Skin } from '../v8Colour'
 import { V8Icon, compactCount, reducedMotion, useV8Skin } from './homeShared'
-import { tileShape } from './tileShape'
+import { tileShape, useLearnedShapes, type TileShape } from './tileShape'
 import { ReactionThumbArt, reactionLabel, thumbFromTake } from './reactionThumb'
 import { VideoFrame } from './videoFrame'
 
@@ -66,6 +66,8 @@ export function V8HomeTrending() {
   const takes = usePostReactions(candidates)
   const reactionOf = (id: string) => takes.info.get(id)?.reaction ?? null
   const posts = trendingPosts(popular.data, me, isBroken, (id) => !!reactionOf(id))
+  // v8.3: a picture's shape is the stored one; a record without a size learns it from the picture once it loads.
+  const shapes = useLearnedShapes()
   // v8.3 Back (founder, Dec 26): Back from a post opened here returns the carousel to the card that was tapped (the
   // row's position is kept for each history entry, ux13_navigation), with the page where it was (ScrollRestoration).
   const list = useKeptScrollX<HTMLUListElement>('home-trending', posts.length >= 2)
@@ -109,8 +111,12 @@ export function V8HomeTrending() {
         {posts.map((p, i) => (
           // v8.3: a landscape picture's card is wider, so its 16:9 picture is full width and the colour block below
           // stays compact, at the same height as every card (the carousel never jumps).
-          <li key={p.id} data-shape={!reactionOf(p.id) && visual(p) && tileShape(p) === 'landscape' ? 'landscape' : undefined}>
-            {reactionOf(p.id) ? <ReactionCard post={p} reaction={reactionOf(p.id)!} index={i} skin={skin} /> : <TrendingCard post={p} index={i} skin={skin} />}
+          <li key={p.id} data-shape={!reactionOf(p.id) && visual(p) && shapes.shapeFor(p) === 'landscape' ? 'landscape' : undefined}>
+            {reactionOf(p.id) ? (
+              <ReactionCard post={p} reaction={reactionOf(p.id)!} index={i} skin={skin} />
+            ) : (
+              <TrendingCard post={p} index={i} skin={skin} shape={shapes.shapeFor(p)} onSize={tileShape(p) ? undefined : shapes.learn} />
+            )}
           </li>
         ))}
       </ul>
@@ -121,18 +127,19 @@ export function V8HomeTrending() {
 /** A card with a picture area: a photo, or a video (its poster, else its own frame). */
 const visual = (p: Post) => hasPicture(p) || p.media?.kind === 'video'
 
-function TrendingCard({ post, index, skin }: { post: Post; index: number; skin: V8Skin }) {
-  if (!visual(post)) return <CardBody post={post} index={index} skin={skin} src={null} />
-  return post.media?.kind === 'video' ? <PosterCard post={post} index={index} skin={skin} /> : <PhotoCard post={post} index={index} skin={skin} />
+type CardProps = { post: Post; index: number; skin: V8Skin; shape: TileShape | null; onSize?: (id: string, width: number, height: number) => void }
+function TrendingCard(props: CardProps) {
+  if (!visual(props.post)) return <CardBody {...props} src={null} />
+  return props.post.media?.kind === 'video' ? <PosterCard {...props} /> : <PhotoCard {...props} />
 }
-function PhotoCard(props: { post: Post; index: number; skin: V8Skin }) {
+function PhotoCard(props: CardProps) {
   const { links, failed } = usePhotoLinks(props.post.id)
   useEffect(() => {
     if (links === null) markMediaBroken(props.post.id)
   }, [links, props.post.id])
   return <CardBody {...props} src={links?.feed ?? null} onError={() => (markMediaBroken(props.post.id), failed())} />
 }
-function PosterCard(props: { post: Post; index: number; skin: V8Skin }) {
+function PosterCard(props: CardProps) {
   const links = useVideoLinks(props.post.id)
   // v8.3: no poster (none was made, or the links carry none): the video's own frame, not a closed-up card.
   const frame = links && !links.poster && links.src ? links.src : null
@@ -187,13 +194,14 @@ function CardFoot({ post, index, words }: { post: Post; index: number; words: st
   )
 }
 
-function CardBody({ post, index, skin, src, frame = null, onError }: { post: Post; index: number; skin: V8Skin; src: string | null; frame?: string | null; onError?: () => void }) {
+function CardBody({ post, index, skin, shape, onSize, src, frame = null, onError }: CardProps & { src: string | null; frame?: string | null; onError?: () => void }) {
   const pictured = visual(post)
   // A picture's colour is sampled from it (the full-colour field, as Home's picture cards); a words post takes the palette.
   const field = useV8Field({ id: pictured && src ? `post:${post.id}` : null, src, index: index + 3, skin: pictured ? 'dark' : skin })
   const video = post.media?.kind === 'video' ? post.media : null
   const words = post.body.trim()
-  const landscape = pictured && tileShape(post) === 'landscape'
+  const landscape = pictured && shape === 'landscape'
+  const sized = onSize ? (w: number, h: number) => onSize(post.id, w, h) : undefined
   return (
     <Link
       to={`/app/post/${post.id}`}
@@ -201,7 +209,7 @@ function CardBody({ post, index, skin, src, frame = null, onError }: { post: Pos
       style={v8FieldStyle(field) as CSSProperties}
       aria-label={`Trending number ${index + 1}. ${tileLabel(post, { length: !!video && video.durationMs > 0 })}`}
       data-kind={pictured ? (post.media?.kind ?? 'text') : 'text'}
-      data-shape={pictured ? (tileShape(post) ?? undefined) : undefined}
+      data-shape={pictured ? (shape ?? undefined) : undefined}
       data-post-id={post.id}
       data-testid="v8-home-trending-card"
     >
@@ -210,8 +218,8 @@ function CardBody({ post, index, skin, src, frame = null, onError }: { post: Pos
           {/* v8.3: a landscape picture is shown whole, full width at 16:9, over a soft blurred copy of itself that fills the
               rest of the picture area (no crop, no empty colour), so its card keeps the standard height. */}
           {src && landscape && <img src={src} alt="" loading="lazy" decoding="async" className="v8h-tc-fill" data-testid="v8-home-trending-fill" />}
-          {src && <img src={src} alt="" loading="lazy" decoding="async" onError={onError} data-testid="v8-home-trending-picture" />}
-          {!src && frame && <VideoFrame src={frame} onError={onError} testId="v8-home-trending-frame" />}
+          {src && <img src={src} alt="" loading="lazy" decoding="async" onError={onError} onLoad={sized ? (e) => sized(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight) : undefined} data-testid="v8-home-trending-picture" />}
+          {!src && frame && <VideoFrame src={frame} onError={onError} onSize={sized} testId="v8-home-trending-frame" />}
           {video && video.durationMs > 0 && (
             <span className="v8-vid v8h-tc-vid">
               <V8Icon name="play" size={11} />

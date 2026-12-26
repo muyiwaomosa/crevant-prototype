@@ -1105,6 +1105,69 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(screen.queryByTestId('v8-interest-tabs')).toBeNull()
     })
 
+    // v8.3 (founder, Dec 26: "This is a landscape video, it should show in that size and fill the screen, while portrait
+    // can take up 2 spaces"): a landscape picture spans both columns at 16:9; portrait and square stay one column.
+    it('v8.3 the interest page’s Top grid: a landscape picture spans both columns, a portrait one stays in its column', async () => {
+      const LAND = by(KOFI, { ...photo('land'), media: { kind: 'photo', width: 1920, height: 1080, description: null } })
+      const TALL = by(GRACE, { ...photo('tall'), media: { kind: 'photo', width: 1080, height: 1350, description: null } })
+      const SQUARE = by(GRACE, { ...photo('sq'), media: { kind: 'photo', width: 1080, height: 1080, description: null } })
+      const { api } = topicSetup([TALL, SQUARE, LAND, by(GRACE, post('wds', 'Words after it'))])
+      renderAt('/app/topics/int.food', api)
+      const grid = await screen.findByTestId('v8-interest-grid')
+      await waitFor(() => expect(tileIds(grid)).toEqual(['tall', 'sq', 'land', 'wds']))
+      const cell = (id: string) => within(grid).getAllByTestId('mosaic-tile').find((t) => t.dataset.postId === id)!.closest('li') as HTMLElement
+      const tile = (id: string) => cell(id).querySelector('a') as HTMLElement
+      expect(cell('land').style.gridColumn).toBe('1 / -1')
+      expect(cell('land').hasAttribute('data-wide')).toBe(true)
+      expect(tile('land').dataset.shape).toBe('landscape')
+      expect(cell('tall').style.gridColumn).toBe('1')
+      expect(tile('tall').dataset.shape).toBe('portrait')
+      expect(tile('tall').hasAttribute('data-tall')).toBe(true)
+      expect(cell('sq').style.gridColumn).toBe('2')
+      expect(tile('sq').dataset.shape).toBe('square')
+      // Its picture is 16:9 at the grid's full width (two 174px columns and the gap before the grid is measured).
+      const media = tile('land').querySelector('.v8d-tile-media') as HTMLElement
+      expect(parseInt(media.style.height, 10)).toBe(Math.round((174 * 2 + 10) * 9 / 16))
+      // Below both columns above it; the words tile after it starts the left column again, below it.
+      const rows = (id: string) => cell(id).style.gridRow.match(/^(\d+) \/ span (\d+)$/)!.slice(1).map(Number)
+      const [landRow, landSpan] = rows('land')
+      for (const id of ['tall', 'sq']) expect(landRow).toBeGreaterThanOrEqual(rows(id)[0] + rows(id)[1])
+      expect(cell('wds').style.gridColumn).toBe('1')
+      expect(rows('wds')[0]).toBeGreaterThanOrEqual(landRow + landSpan)
+    })
+
+    it('v8.3 a picture whose record has no size learns its shape from the loaded picture, and the grid places it again', async () => {
+      // A screen recording posted without a stored width and height (and no poster): its frame says it is landscape.
+      const REC = by(KOFI, { ...post('rec', 'Screen recording'), media: { kind: 'video', width: 0, height: 0, description: null, durationMs: 126000, poster: false } as unknown as Post['media'] })
+      const PIC = by(GRACE, { ...photo('pic'), media: { kind: 'photo', width: null, height: null, description: null } as unknown as Post['media'] })
+      const { api } = topicSetup([REC, PIC, by(GRACE, post('wds', 'Words'))])
+      ;(api as unknown as Record<string, unknown>).videoLinks = async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { src: `/${id}.mp4`, poster: null }]))
+      renderAt('/app/topics/int.food', api)
+      const grid = await screen.findByTestId('v8-interest-grid')
+      await waitFor(() => expect(tileIds(grid)).toEqual(['rec', 'pic', 'wds']))
+      const cell = (id: string) => within(grid).getAllByTestId('mosaic-tile').find((t) => t.dataset.postId === id)!.closest('li') as HTMLElement
+      // Before anything loads: the tall and short rhythm, one column each, no shape.
+      expect(cell('rec').style.gridColumn).toBe('1')
+      expect(cell('rec').querySelector('a')!.dataset.shape).toBeUndefined()
+      const frame = (await within(cell('rec')).findByTestId('v8-video-frame')) as HTMLVideoElement
+      Object.defineProperty(frame, 'videoWidth', { value: 1280, configurable: true })
+      Object.defineProperty(frame, 'videoHeight', { value: 720, configurable: true })
+      fireEvent.loadedMetadata(frame)
+      await waitFor(() => expect(cell('rec').style.gridColumn).toBe('1 / -1'))
+      expect(cell('rec').querySelector('a')!.dataset.shape).toBe('landscape')
+      // The photo, from its natural size: portrait, in the left column below the landscape.
+      const img = (await within(cell('pic')).findByTestId('v8-tile-picture')) as HTMLImageElement
+      Object.defineProperty(img, 'naturalWidth', { value: 900, configurable: true })
+      Object.defineProperty(img, 'naturalHeight', { value: 1600, configurable: true })
+      fireEvent.load(img)
+      await waitFor(() => expect(cell('pic').querySelector('a')!.dataset.shape).toBe('portrait'))
+      expect(cell('pic').style.gridColumn).toBe('1')
+      expect(cell('wds').style.gridColumn).toBe('2')
+      const top = (id: string) => Number(cell(id).style.gridRow.split(' ')[0])
+      expect(top('pic')).toBeGreaterThan(top('rec'))
+      expect(top('wds')).toBe(top('pic'))
+    })
+
     it('v8.1 and v8.2 rules: For you first, a post in the interests by its topic, one from each list in turn, the For you stream, titles, the longest word', () => {
       expect(v8DiscoverPills([FOOD, MUSIC, HEALTH] as never, { available: true, nodes: [{ id: 'int.music', consented: true }, { id: 'int.food.bread', consented: true }], suggestionsOn: true })).toEqual({
         pills: [{ id: 'for-you', label: 'For you', interest: null }, { id: 'int.music', label: 'Music', interest: MUSIC }, { id: 'int.food', label: 'Food & cooking', interest: FOOD }],

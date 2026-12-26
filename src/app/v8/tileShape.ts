@@ -9,8 +9,15 @@
 // grids, Home's Trending) and the same as the Thumbnail picker's guidance (coverCrop.ts):
 //   portrait  (narrower than 0.9:1)  4:5    a 9:16 video shows its middle 4:5, as on the Home card
 //   square    (0.9:1 to 1.2:1)       1:1
-//   landscape (1.2:1 and wider)      16:9   in the column's width, so the grid keeps its two columns and reading order
+//   landscape (1.2:1 and wider)      16:9   in Discover's grids (V8Grid), across both columns at the grid's full width
+//                                           (founder, Dec 26: "a landscape video should show in that size and fill the
+//                                           screen, while portrait can take up 2 spaces"); the columns start again below it
 // A words post (no picture) keeps the grid's tall and short rhythm.
+//
+// v8.3 fallback: an older or partial record has no width and height. Its tile then learns the shape from the picture
+// once it loads (the photo's or poster's natural size, or the video frame's size; useLearnedShapes below), and the grid
+// places it again in that shape. No read is made for it: the picture is the one the tile shows anyway.
+import { useCallback, useState } from 'react'
 import type { Post } from '../api'
 
 export type TileShape = 'portrait' | 'square' | 'landscape'
@@ -41,3 +48,17 @@ export function tileMediaHeight(shape: TileShape, width: number): number {
 
 /** CSS aspect-ratio for a shape ("4 / 5", "1 / 1", "16 / 9"). */
 export const TILE_ASPECT: Record<TileShape, string> = { portrait: '4 / 5', square: '1 / 1', landscape: '16 / 9' }
+
+/**
+ * Shapes learned from loaded pictures, by post, for tiles whose record has no width and height. `shapeFor` gives the
+ * stored shape first, else the learned one; `learn` takes a loaded picture's natural size (ignored when unknown).
+ */
+export function useLearnedShapes(): { shapeFor: (post: Pick<Post, 'id' | 'media'>) => TileShape | null; learn: (id: string, width: number, height: number) => void } {
+  const [learned, setLearned] = useState<Record<string, TileShape>>({})
+  const learn = useCallback((id: string, width: number, height: number) => {
+    const shape = shapeOf(width, height)
+    if (shape) setLearned((l) => (l[id] === shape ? l : { ...l, [id]: shape }))
+  }, [])
+  const shapeFor = (post: Pick<Post, 'id' | 'media'>) => tileShape(post) ?? learned[post.id] ?? null
+  return { shapeFor, learn }
+}

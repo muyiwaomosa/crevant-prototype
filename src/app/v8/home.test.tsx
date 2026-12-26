@@ -561,6 +561,24 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(css).not.toMatch(/\.v8h-tc\[data-shape='landscape'\] \{[^}]*height/)
   })
 
+  it('v8.3 Trending: a video whose record has no size learns its shape from its frame, so a landscape one gets the landscape card', async () => {
+    const REC = post('pop-rec', MARCUS, 'Screen recording', { authorInMyClique: false, likeCount: 40, media: { kind: 'video', width: 0, height: 0, description: null, durationMs: 126000, poster: false } as unknown as Post['media'] })
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [REC, POPULAR[1]] })
+    ;(api as unknown as Record<string, unknown>).videoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-rec').map((id) => [id, { src: '/rec.mp4', poster: null }]))
+    renderApp(api)
+    await loaded()
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    const frame = (await within(list).findByTestId('v8-home-trending-frame')) as HTMLVideoElement
+    const card = frame.closest('a') as HTMLElement
+    expect(card.dataset.shape).toBeUndefined()
+    expect(card.closest('li')!.dataset.shape).toBeUndefined()
+    Object.defineProperty(frame, 'videoWidth', { value: 1920, configurable: true })
+    Object.defineProperty(frame, 'videoHeight', { value: 1080, configurable: true })
+    fireEvent.loadedMetadata(frame)
+    await waitFor(() => expect(card.dataset.shape).toBe('landscape'))
+    expect(card.closest('li')!.dataset.shape).toBe('landscape')
+  })
+
   it('v8.2 Trending: a swipeable list of large cards after the second card (Discover’s Popular read), each opening its post, never counted as a view', async () => {
     const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: POPULAR })
     ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))

@@ -3,6 +3,9 @@
 // sp005ui text original). The other kinds are already in the scenario: Noor's photo and Hana's video reactions to
 // Marcus's ridge photo, Marcus's words on Priya's market haul, Priya's words on his written post. And a landscape video (Lena's, 16:9) with Hana's uploaded video reaction to it, so
 // the frame takes the original's shape. Sample words only.
+// v8.3 grid (founder, Dec 26: "a landscape video should show in that size and fill the screen"): an interest's Top grid
+// (/app/topics/int.food) leads with Lena's landscape video, then a landscape photo after the first pair, so both
+// full-width tiles can be photographed.
 import type { AppApi, Post, PostReactionInfo, ReactionOriginal } from '../../../src/app/api'
 
 type Person = { id: string; username: string; displayName: string }
@@ -11,6 +14,7 @@ export const V83_PHOTO_ON_TEXT = '00000000-0000-4000-b000-000000000083'
 export const V83_LANDSCAPE_ORIGINAL = '00000000-0000-4000-b000-000000000084'
 export const V83_VIDEO_ON_LANDSCAPE = '00000000-0000-4000-b000-000000000085'
 export const V83_RECORDED_ON_PORTRAIT = '00000000-0000-4000-b000-000000000086'
+export const V83_LANDSCAPE_PHOTO = '00000000-0000-4000-b000-000000000088'
 const PORTRAIT_ORIGINAL = '00000000-0000-4000-b000-000000000087'
 const TEXT_ORIGINAL = '00000000-0000-4000-a000-000000000104'
 
@@ -25,13 +29,26 @@ export function withV83ReactView(api: Partial<AppApi>, x: { photo: (p: Post, src
   const theo: Person = { id: '00000000-0000-4000-8000-000000000007', username: 'theo', displayName: 'Theo Adeyemi' }
   const portraitOriginal: ReactionOriginal = { id: PORTRAIT_ORIGINAL, author: x.marcus, body: 'Sunday choir warm-up, from the loft.', createdAt: x.ago(10), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 3000, poster: false } }
   const recordedPortrait: Post = { ...x.post(86, theo, 'The harmony at the end got me.', 0.15), id: V83_RECORDED_ON_PORTRAIT, media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 3000, poster: false } as Post['media'] }
-  const extra = [reaction, landscape, onLandscape, recordedPortrait]
+  const landscapePhoto: Post = { ...x.photo(x.post(88, x.lena, 'The canal at dawn, the whole width of it.', 2, { authorInMyClique: false }), '/media/tour/posts/theo-trail.jpg'), id: V83_LANDSCAPE_PHOTO, media: { kind: 'photo', width: 1600, height: 900, description: 'A sample photo' } as Post['media'] }
+  const extra = [reaction, landscape, onLandscape, recordedPortrait, landscapePhoto]
+  const topics = api.ux13Topics
   const baseSegments = api.takeSegments!
   const baseClips = api.takeClipLinks!
   const baseHome = api.homeFeed!
   const base = api.postReactions!
   return {
     ...api,
+    ...(topics
+      ? {
+          ux13Topics: {
+            ...topics,
+            topicPosts: async (...args: Parameters<NonNullable<AppApi['ux13Topics']>['topicPosts']>) => {
+              const list = ((await topics.topicPosts(...args)) ?? []) as Post[]
+              return args[1] || list.length === 0 ? list : [landscape, ...list.slice(0, 2), landscapePhoto, ...list.slice(2)]
+            },
+          },
+        }
+      : {}),
     post: async (id: string) => extra.find((p) => p.id === id) ?? ((await api.post!(id)) as Post | null),
     postReactions: async (ids: string[]) => {
       const got = (await base(ids.filter((i) => !extra.some((p) => p.id === i)))) as Record<string, PostReactionInfo>

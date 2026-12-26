@@ -39,7 +39,7 @@ import { TOP_REACTIONS_PATH } from './topReactionsPath'
 import { ReactionThumbArt, reactionLabel, thumbFromItem, thumbFromTake, type ReactionThumbData } from './reactionThumb'
 import { FitTitle } from './fitTitle'
 import { VideoFrame } from './videoFrame'
-import { tileMediaHeight, tileShape, type TileShape } from './tileShape'
+import { tileMediaHeight, tileShape, useLearnedShapes, type TileShape } from './tileShape'
 import './discover.css'
 
 /**
@@ -95,10 +95,10 @@ function PosterOf({ post, children }: { post: Post; children: PictureChildren })
   return <>{children(links?.poster ?? null, () => markMediaBroken(post.id), frame)}</>
 }
 
-function Cover({ src, onError, testId = 'discover-cover', className = 'v8d-cover', frame = null }: { src: string | null; onError: () => void; testId?: string; className?: string; frame?: string | null }) {
-  if (!src && frame) return <VideoFrame src={frame} onError={onError} className={className} testId="v8-video-frame" />
+function Cover({ src, onError, testId = 'discover-cover', className = 'v8d-cover', frame = null, onSize }: { src: string | null; onError: () => void; testId?: string; className?: string; frame?: string | null; onSize?: (width: number, height: number) => void }) {
+  if (!src && frame) return <VideoFrame src={frame} onError={onError} onSize={onSize} className={className} testId="v8-video-frame" />
   if (!src) return null
-  return <img src={src} alt="" decoding="async" loading="lazy" className={className} onError={onError} data-testid={testId} />
+  return <img src={src} alt="" decoding="async" loading="lazy" className={className} onError={onError} onLoad={onSize ? (e) => onSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight) : undefined} data-testid={testId} />
 }
 
 const videoMs = (p: Post) => (p.media?.kind === 'video' && p.media.durationMs > 0 ? p.media.durationMs : 0)
@@ -126,26 +126,49 @@ export const V8_TILE_FOOT = 80
 /** The column's width (px) before the grid is measured: a 390px phone (16px margins, the 10px gap). */
 export const V8_COLUMN_DEFAULT = 174
 
+/** Where a tile sits (gridPlacements): `wide` spans both columns (column is then 1). */
+export type GridPlacement = { column: number; row: number; span: number; tall: boolean; shape: TileShape | null; media: number | null; wide: boolean }
+
 /**
  * Where each tile sits: column (1 or 2) and its rows (1px rows). Tiles go left, right, left, right in reading order (the
  * DOM order a screen reader follows), each column stacking its own; tall on the first and fourth of every four.
  * v8.3: given the tiles' shapes (tileShape.ts) and the column's width, a picture tile is as tall as its picture in its
- * own shape (4:5, 1:1 or 16:9) plus the footer; a words tile, or a picture of unknown size, keeps tall and short.
+ * own shape (4:5, 1:1) plus the footer; a words tile, or a picture of unknown size, keeps tall and short.
+ * v8.3 (founder, Dec 26: "a landscape video should show in that size and fill the screen"): a landscape picture spans
+ * both columns, its 16:9 picture at the grid's full width. It starts below the lower of the two columns and both
+ * columns start again below it, left first, with the tall and short rhythm from its start; the order is never changed
+ * and nothing overlaps.
  */
-export function gridPlacements(count: number, shapes?: ReadonlyArray<TileShape | null>, columnWidth = V8_COLUMN_DEFAULT): Array<{ column: number; row: number; span: number; tall: boolean; shape: TileShape | null; media: number | null }> {
+export function gridPlacements(count: number, shapes?: ReadonlyArray<TileShape | null>, columnWidth = V8_COLUMN_DEFAULT): GridPlacement[] {
   const tops = [1, 1]
-  const out: Array<{ column: number; row: number; span: number; tall: boolean; shape: TileShape | null; media: number | null }> = []
+  const out: GridPlacement[] = []
+  const fullWidth = columnWidth * 2 + V8_TILE.gap
+  // The tile's place among the column tiles since the grid's start or the last full-width tile.
+  let k = 0
   for (let i = 0; i < count; i++) {
-    const c = i % 2
-    const tall = i % 4 === 0 || i % 4 === 3
     const shape = shapes?.[i] ?? null
+    if (shape === 'landscape') {
+      const row = Math.max(tops[0], tops[1])
+      const media = tileMediaHeight('landscape', fullWidth)
+      const span = media + V8_TILE_FOOT
+      out.push({ column: 1, row, span, tall: false, shape, media, wide: true })
+      tops[0] = tops[1] = row + span + V8_TILE.gap
+      k = 0
+      continue
+    }
+    const c = k % 2
+    const tall = k % 4 === 0 || k % 4 === 3
+    k++
     const media = shape ? tileMediaHeight(shape, columnWidth) : null
     const span = media !== null ? media + V8_TILE_FOOT : tall ? V8_TILE.tall : V8_TILE.short
-    out.push({ column: c + 1, row: tops[c], span, tall: shape ? shape === 'portrait' : tall, shape, media })
+    out.push({ column: c + 1, row: tops[c], span, tall: shape ? shape === 'portrait' : tall, shape, media, wide: false })
     tops[c] += span + V8_TILE.gap
   }
   return out
 }
+
+/** A placement's CSS grid position. */
+export const gridCellStyle = (a: GridPlacement): CSSProperties => ({ gridColumn: a.wide ? '1 / -1' : a.column, gridRow: `${a.row} / span ${a.span}` })
 
 /** The grid's column width (px), measured as the screen changes; the 390px phone's until then. */
 function useColumnWidth(): [(el: HTMLElement | null) => void, number] {
@@ -175,15 +198,18 @@ export function V8Grid({ posts, label, ranked = false, start = 0, testId }: { po
   // in every tab; from the same batched, cached read the tiles' reaction badges use. Its tile keeps the tall and short rhythm.
   const takes = usePostReactions(posts.map((p) => p.id))
   const reactionOf = (p: Post) => takes.info.get(p.id)?.reaction ?? null
-  const at = gridPlacements(posts.length, posts.map((p) => (!reactionOf(p) && hasPicture(p) ? tileShape(p) : null)), columnWidth)
+  // v8.3: a picture's shape is the stored one; a record without a size learns it from the picture once it loads.
+  const shapes = useLearnedShapes()
+  const visual = (p: Post) => hasPicture(p) || p.media?.kind === 'video'
+  const at = gridPlacements(posts.length, posts.map((p) => (!reactionOf(p) && visual(p) ? shapes.shapeFor(p) : null)), columnWidth)
   return (
     <ul ref={ref} className="v8d-grid" aria-label={label} data-testid={testId}>
       {posts.map((post, i) => (
-        <li key={post.id} className="v8d-cell" style={{ gridColumn: at[i].column, gridRow: `${at[i].row} / span ${at[i].span}` }}>
+        <li key={post.id} className="v8d-cell" data-wide={at[i].wide ? '' : undefined} style={gridCellStyle(at[i])}>
           {reactionOf(post) ? (
             <V8ReactionTile d={thumbFromTake(post, reactionOf(post))} index={i + start} skin={skin} tall={at[i].tall} rank={ranked ? i + 1 : 0} />
           ) : (
-            <V8Tile post={post} index={i + start} skin={skin} rank={ranked ? i + 1 : 0} tall={at[i].tall} shape={at[i].shape} media={at[i].media} avoidHue={i > 0 ? hues[posts[i - 1].id] : undefined} onHue={report} />
+            <V8Tile post={post} index={i + start} skin={skin} rank={ranked ? i + 1 : 0} tall={at[i].tall} shape={at[i].shape} media={at[i].media} avoidHue={i > 0 ? hues[posts[i - 1].id] : undefined} onHue={report} onSize={tileShape(post) ? undefined : shapes.learn} />
           )}
         </li>
       ))}
@@ -191,14 +217,26 @@ export function V8Grid({ posts, label, ranked = false, start = 0, testId }: { po
   )
 }
 
-type TileProps = { post: Post; index: number; skin: V8Skin; rank: number; tall: boolean; shape?: TileShape | null; media?: number | null; avoidHue?: number; onHue: (id: string, hue: number) => void }
+type TileProps = {
+  post: Post
+  index: number
+  skin: V8Skin
+  rank: number
+  tall: boolean
+  shape?: TileShape | null
+  media?: number | null
+  avoidHue?: number
+  onHue: (id: string, hue: number) => void
+  /** Given only when the record has no size: the loaded picture's natural size, so the grid learns its shape. */
+  onSize?: (id: string, width: number, height: number) => void
+}
 
 function V8Tile(props: TileProps) {
   if (!hasPicture(props.post) && props.post.media?.kind !== 'video') return <TileBody {...props} src={null} onError={() => undefined} />
   return <Picture post={props.post}>{(src, onError, frame) => <TileBody {...props} src={src} onError={onError} frame={frame ?? null} />}</Picture>
 }
 
-function TileBody({ post, index, skin, rank, tall, shape = null, media = null, avoidHue, onHue, src, onError, frame = null }: TileProps & { src: string | null; onError: () => void; frame?: string | null }) {
+function TileBody({ post, index, skin, rank, tall, shape = null, media = null, avoidHue, onHue, onSize, src, onError, frame = null }: TileProps & { src: string | null; onError: () => void; frame?: string | null }) {
   const field = useV8Field({ id: hasPicture(post) ? post.id : null, src, index: index + 1, skin, avoidHue })
   useEffect(() => {
     if (skin === 'dark') onHue(post.id, field.hue)
@@ -226,7 +264,7 @@ function TileBody({ post, index, skin, rank, tall, shape = null, media = null, a
       {words === null && (
         <span className="v8d-tile-media" aria-hidden="true" style={media !== null ? { height: media } : undefined}>
           {video && !hasPicture(post) && <VideoPlaceholder testId="v8-video-neutral" />}
-          <Cover src={src} onError={onError} testId="v8-tile-picture" frame={video ? frame : null} />
+          <Cover src={src} onError={onError} testId="v8-tile-picture" frame={video ? frame : null} onSize={onSize ? (w, h) => onSize(post.id, w, h) : undefined} />
         </span>
       )}
       {rank > 0 && (
@@ -275,7 +313,7 @@ export function V8ReactionGrid({ items, label, testId }: { items: ReactionThumbD
   return (
     <ul className="v8d-grid" aria-label={label} data-testid={testId}>
       {shown.map((d, i) => (
-        <li key={d.id} className="v8d-cell" style={{ gridColumn: at[i].column, gridRow: `${at[i].row} / span ${at[i].span}` }}>
+        <li key={d.id} className="v8d-cell" style={gridCellStyle(at[i])}>
           <V8ReactionTile d={d} index={i} skin={skin} tall={at[i].tall} />
         </li>
       ))}
