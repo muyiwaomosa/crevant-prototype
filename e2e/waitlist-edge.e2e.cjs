@@ -251,7 +251,8 @@ function postRawHeaders(payload, rawHeaders, url = EDGE_URL) {
     await owner`update ops.waitlist_rate_limits set window_start = window_start - interval '1 minute' where bucket = 'global'`
     check('global limit: it resets the next minute', (await post(body({ email: email() }), { xff: '203.0.113.122' })).state === 'ok')
     const keys = await owner`select bucket from ops.waitlist_rate_limits`
-    check('rate limit keys never contain an address', keys.every((b) => !/[.@]|2001/.test(b.bucket)))
+    // Keys are 'email:' or 'client:' plus a 64-hex hash, so a bare /2001/ also matched hashes that happen to contain those digits (a random false failure). Look for the test's real addresses instead: any IPv4 (dots), any email (@) or the 2001:db8 IPv6 range used above.
+    check('rate limit keys never contain an address', keys.every((b) => !/[.@]|2001:db8/i.test(b.bucket)))
 
     // 9d. WAITLIST_CLIENT_ADDRESS=ignore: no forwarding header is read, the
     // per-visitor limit is off, and every other control still applies.

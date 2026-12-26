@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Check, Heart, Play, Share, Tag } from 'lucide-react'
-import { discoverTopicPostsOf, type DiscoverPersonCard, type Post, type ReactionItem, type TopReactionItem, type TopReactionsWindow } from '../api'
+import { discoverTopicPostsOf, type DiscoverPersonCard, type Post, type ReactionItem } from '../api'
 import type { CatalogInterest, MyInterests, PopularKind, SearchAll } from '../api/ux13Topics'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, profilePath, useLoad } from '../components'
@@ -12,10 +12,9 @@ import { markMediaBroken, mosaicKind, useBrokenMedia, useKeptGridScroll } from '
 import { tileExcerpt, tileLabel } from '../profileGrid'
 import { formatDuration } from '../videoPrep'
 import { VideoPlaceholder } from '../videoPlaceholder'
-import { usePostReaction, usePostReactions, useReactionsOn } from '../reactions'
+import { usePostReaction, usePostReactions } from '../reactions'
 import { SplitpostReactionIcon } from '../reactionIcon'
 import { resolvesDark, useDeviceDark, useThemeChoice } from '../theme'
-import { useFeaturesState } from '../onboarding'
 import { useToast } from '../../components/ui'
 import { V8GlassButton, v8FieldStyle } from '../v8Primitives'
 import { V8_LIGHT_RINGS, paletteField, type V8Skin, useV8Field } from '../v8Colour'
@@ -37,7 +36,7 @@ import {
   useUx13Discover,
 } from '../discover13'
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
-import { TopList } from './topReactions'
+import { ReactionThumbArt, reactionLabel, thumbFromItem, thumbFromTake, type ReactionThumbData } from './reactionThumb'
 import { FitTitle } from './fitTitle'
 import './discover.css'
 
@@ -212,6 +211,63 @@ function TileBody({ post, index, skin, rank, tall, avoidHue, onHue, src, onError
               <span>·</span>
               <Heart className="size-3 shrink-0" strokeWidth={2.4} />
               <span className="tabular-nums">{post.likeCount.toLocaleString('en')}</span>
+            </>
+          )}
+        </small>
+      </span>
+    </Link>
+  )
+}
+
+/**
+ * Reactions as tiles (v8.3, founder Dec 25: "the reactions posts don't have thumbnails"; "a unique thumbnail to capture
+ * the essence of the reaction"): the same masonry as V8Grid, each tile led by the Stacked reaction thumbnail
+ * (reactionThumb.tsx: both posts, both people and "Reacted to X"), then the reaction's words (when its card shows a
+ * picture; a words reaction's card already holds them), the reactor and the likes.
+ */
+export function V8ReactionGrid({ items, label, testId }: { items: ReactionThumbData[]; label: string; testId?: string }) {
+  const skin = useV8Skin()
+  const isBroken = useBrokenMedia()
+  const shown = items.filter((d) => !isBroken(d.id))
+  const at = gridPlacements(shown.length)
+  return (
+    <ul className="v8d-grid" aria-label={label} data-testid={testId}>
+      {shown.map((d, i) => (
+        <li key={d.id} className="v8d-cell" style={{ gridColumn: at[i].column, gridRow: `${at[i].row} / span ${at[i].span}` }}>
+          <V8ReactionTile d={d} index={i} skin={skin} tall={at[i].tall} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function V8ReactionTile({ d, index, skin, tall }: { d: ReactionThumbData; index: number; skin: V8Skin; tall: boolean }) {
+  const field = paletteField(index + 1, skin)
+  const caption = tileExcerpt(d.body)
+  return (
+    <Link
+      to={`/app/post/${d.id}`}
+      state={LINK_STATE}
+      aria-label={reactionLabel(d)}
+      className="v8d-tile v8d-rxtile"
+      data-tall={tall ? '' : undefined}
+      data-kind="reaction"
+      data-post-id={d.id}
+      data-testid="mosaic-tile"
+      style={v8FieldStyle(field)}
+    >
+      <span className="v8d-tile-media" aria-hidden="true">
+        <ReactionThumbArt d={d} size="tile" field={field} />
+      </span>
+      <span className="v8d-tile-foot" aria-hidden="true">
+        {d.own && caption && <b className="v8d-tile-cap">{caption}</b>}
+        <small className="v8d-tile-by">
+          <span className="truncate">{firstName(d.reactor.displayName)}</span>
+          {d.likeCount > 0 && (
+            <>
+              <span>·</span>
+              <Heart className="size-3 shrink-0" strokeWidth={2.4} />
+              <span className="tabular-nums">{d.likeCount.toLocaleString('en')}</span>
             </>
           )}
         </small>
@@ -528,12 +584,12 @@ export function V8InterestsGrid({ interests }: { interests: CatalogInterest[] })
  * The Interests view: the member's interests first (marked "Yours"), then every other interest, all as colour tiles
  * opening the interest page; Edit (or Choose) your interests; then creators to follow from app_discover_creators.
  */
-export function V8InterestsView({ onOwnInterests }: { onOwnInterests?: (own: boolean) => void } = {}) {
+export function V8InterestsView({ onOwnInterests, root = false }: { onOwnInterests?: (own: boolean) => void; /** v8.3: Discover itself (the interests only; creators live on each interest's page). */ root?: boolean } = {}) {
   const api = useAppApi()
   const skin = useV8Skin()
   const me = useMaybeMyProfile()?.profile.id ?? null
   const { myInterests, catalog, mine, interests, known, own, ownInterests } = useDiscoverInterests()
-  const creators = useLoad(() => loadCreatorsFrom(api, null), [api], { cacheKey: `${CACHE}:v8:creators` })
+  const creators = useLoad(async () => (root ? null : await loadCreatorsFrom(api, null)), [api, root], { cacheKey: `${CACHE}:v8:creators${root ? ':none' : ''}` })
   const [followed, setFollowed] = useState<Record<string, boolean>>({})
   useKeptGridScroll('discover:topics', catalog.data !== undefined)
   useEffect(() => {
@@ -541,7 +597,7 @@ export function V8InterestsView({ onOwnInterests }: { onOwnInterests?: (own: boo
   }, [known, own, onOwnInterests])
   const ownIds = new Set(ownInterests.map((i) => i.id))
   const others = interests.filter((i) => !ownIds.has(i.id))
-  const people = (creators.data?.rows ?? []).filter((c) => c.id !== me && !c.followedByMe).slice(0, 6)
+  const people = root ? [] : (creators.data?.rows ?? []).filter((c) => c.id !== me && !c.followedByMe).slice(0, 6)
   const canChoose = myInterests && mine.data?.available === true
   let n = 0
   return (
@@ -550,7 +606,7 @@ export function V8InterestsView({ onOwnInterests }: { onOwnInterests?: (own: boo
         <SectionHead
           id="v8d-cats"
           title="Interests"
-          sub={own ? 'Yours first, then everything else on Splitpost' : 'Everything on Splitpost, by interest'}
+          sub={root ? null : own ? 'Yours first, then everything else on Splitpost' : 'Everything on Splitpost, by interest'}
           seeAll={
             canChoose && (
               <Link to="/app/interests" className="v8d-lk" data-testid={own ? 'discover-edit-interests' : 'discover-choose-interests'}>
@@ -662,134 +718,13 @@ function V8CreatorRow({ creator: c, index, skin, following, onFollow }: { creato
 }
 
 // ---------------------------------------------------------------------------
-// Reactions (moved from Home, founder Dec 25): Top reactions (today, this week, all time; the Top reactions page's own
-// ranked cards, See all opens that page) and the latest reactions from the people the member follows and their Clique,
-// as colour tiles opening the reaction. Ranking is the server's, by likes only, never Connection Points; the plain 50/50
-// label shows only where the Top reactions page shows it (live_points and reaction_identity on).
+// The latest reactions (app_reactions_feed: from the people the member follows and their Clique), as reaction tiles,
+// a page at a time by the last one's cursor. v8.3: on the Top reactions page (Discover has no Reactions view now).
 
-const REACTION_WINDOWS: Array<[TopReactionsWindow, string, string]> = [
-  ['today', 'Today', 'Number one today'],
-  ['week', 'This week', 'Number one this week'],
-  ['all', 'All time', 'Number one of all time'],
-]
-/** Top reactions shown in Discover per window (the page lists up to 20). */
-export const DISCOVER_TOP_REACTIONS = 5
 /** The latest reactions' page size (app_reactions_feed's own). */
 export const REACTIONS_PAGE = 20
 
-/** A reaction as a tile's post: its own words, picture (a sequence has none to sign) and likes; the reactor as author. */
-export function reactionTilePost(r: ReactionItem): Post {
-  const m = r.media
-  const media: Post['media'] =
-    m && m.source === 'post'
-      ? m.kind === 'video'
-        ? { kind: 'video', width: m.width ?? 720, height: m.height ?? 1280, description: null, durationMs: (m.durationSeconds ?? 0) * 1000, poster: m.hasPoster }
-        : { kind: 'photo', width: m.width ?? 1200, height: m.height ?? 1500, description: null }
-      : null
-  return { id: r.id, author: r.reactor, body: r.body, createdAt: r.createdAt, likeCount: r.likeCount, likedByMe: r.likedByMe, commentCount: 0, authorInMyClique: false, isMine: false, media } as Post
-}
-
-export type ReactionsAnswer = { top: Record<TopReactionsWindow, TopReactionItem[]> | null; latest: ReactionItem[] | null }
-
-/**
- * The Reactions view's reads: Top reactions for the three windows and the first page of the latest reactions. null for a
- * part whose read this build or database doesn't have (or that failed), or while reactions is off. `available` is
- * false only once both parts are known to be null: discover13.tsx hides the Reactions option then.
- */
-export function useDiscoverReactions(enabled = true): { answer: ReactionsAnswer | undefined; available: boolean | undefined } {
-  const api = useAppApi()
-  const on = useReactionsOn() && enabled
-  const features = useFeaturesState()
-  const load = useLoad(
-    async (): Promise<ReactionsAnswer> => {
-      if (!on) return { top: null, latest: null }
-      const top = api.topReactions
-        ? Promise.all(REACTION_WINDOWS.map(([w]) => api.topReactions!(w, DISCOVER_TOP_REACTIONS).catch(() => null))).then((xs) =>
-            xs.some((x) => x === null) ? null : ({ today: xs[0]!, week: xs[1]!, all: xs[2]! } as Record<TopReactionsWindow, TopReactionItem[]>),
-          )
-        : Promise.resolve(null)
-      const latest = api.reactionsFeed ? api.reactionsFeed(null, REACTIONS_PAGE).catch(() => null) : Promise.resolve(null)
-      const [t, l] = await Promise.all([top, latest])
-      return { top: t, latest: l }
-    },
-    [api, on],
-    { cacheKey: `${CACHE}:v82:reactions:${on ? 'on' : 'off'}` },
-  )
-  if (features === undefined || features === null) return { answer: undefined, available: undefined }
-  if (!on) return { answer: { top: null, latest: null }, available: false }
-  const answer = load.data
-  return { answer, available: answer === undefined ? undefined : answer.top !== null || answer.latest !== null }
-}
-
-/** The Reactions view, given useDiscoverReactions' answer (discover13.tsx reads it once, for the option and the view). */
-export function V8ReactionsView({ answer }: { answer: ReactionsAnswer | undefined }) {
-  if (answer === undefined) return <V8GridSkeleton label="Loading reactions" />
-  const topAny = !!answer.top && REACTION_WINDOWS.some(([w]) => answer.top![w].length > 0)
-  const latestAny = !!answer.latest && answer.latest.length > 0
-  return (
-    <div className="flex flex-col" data-testid="discover-reactions">
-      {topAny && <V8TopReactionsPart top={answer.top!} />}
-      {latestAny && <V8LatestReactionsPart first={answer.latest!} />}
-      {!topAny && !latestAny && (
-        <div className="v8d-empty" data-testid="discover-reactions-empty">
-          <b>No reactions yet</b>
-          <span>When people react to posts, the most-loved and the newest show up here.</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function V8TopReactionsPart({ top }: { top: Record<TopReactionsWindow, TopReactionItem[]> }) {
-  // Opens on the first window with something in it.
-  const [win, setWin] = useState<TopReactionsWindow>(() => REACTION_WINDOWS.find(([w]) => top[w].length > 0)?.[0] ?? 'today')
-  const current = REACTION_WINDOWS.find(([w]) => w === win)!
-  const items = top[win]
-  return (
-    <section aria-labelledby="v8d-topr" className="v8d-sec v8d-sec-first" data-testid="discover-top-reactions">
-      <SectionHead
-        id="v8d-topr"
-        title="Top reactions"
-        sub="The most-loved reactions, ranked by likes"
-        seeAll={
-          <Link to={TOP_REACTIONS_PATH} className="v8d-lk" aria-label="See all top reactions" data-testid="discover-top-reactions-see-all">
-            See all
-          </Link>
-        }
-      />
-      <div
-        className="v8-seg v8d-rx-seg"
-        role="tablist"
-        aria-label="When"
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-          e.preventDefault()
-          const at = REACTION_WINDOWS.findIndex(([w]) => w === win)
-          const next = REACTION_WINDOWS[(at + (e.key === 'ArrowRight' ? 1 : REACTION_WINDOWS.length - 1)) % REACTION_WINDOWS.length][0]
-          setWin(next)
-          ;(e.currentTarget.querySelector(`[data-testid="discover-top-tab-${next}"]`) as HTMLElement | null)?.focus()
-        }}
-      >
-        {REACTION_WINDOWS.map(([w, label]) => (
-          <button key={w} type="button" role="tab" aria-selected={w === win} tabIndex={w === win ? 0 : -1} onClick={() => setWin(w)} data-testid={`discover-top-tab-${w}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" aria-label={current[1]} className="v8d-rx-panel">
-        {items.length > 0 ? (
-          <TopList items={items} kicker={current[2]} />
-        ) : (
-          <p className="v8d-rx-none" data-testid="discover-top-reactions-none">
-            No reaction has been liked {win === 'today' ? 'today' : win === 'week' ? 'this week' : ''} yet.
-          </p>
-        )}
-      </div>
-    </section>
-  )
-}
-
-function V8LatestReactionsPart({ first }: { first: ReactionItem[] }) {
+export function V8LatestReactionsPart({ first }: { first: ReactionItem[] }) {
   const api = useAppApi()
   const [items, setItems] = useState<ReactionItem[]>(first)
   const [more, setMore] = useState(first.length >= REACTIONS_PAGE)
@@ -799,7 +734,6 @@ function V8LatestReactionsPart({ first }: { first: ReactionItem[] }) {
     setItems(first)
     setMore(first.length >= REACTIONS_PAGE)
   }, [first])
-  const isBroken = useBrokenMedia()
   const loadMore = async () => {
     const last = items.at(-1)
     if (!last || !api.reactionsFeed) return
@@ -815,11 +749,10 @@ function V8LatestReactionsPart({ first }: { first: ReactionItem[] }) {
       setBusy(false)
     }
   }
-  const posts = items.map(reactionTilePost).filter((p) => !isBroken(p.id))
   return (
     <section aria-labelledby="v8d-latr" className="v8d-sec" data-testid="discover-latest-reactions">
       <SectionHead id="v8d-latr" title="Latest reactions" sub="From your Clique and the people you follow" />
-      <V8Grid posts={posts} label="Latest reactions" testId="discover-reactions-grid" />
+      <V8ReactionGrid items={items.map(thumbFromItem)} label="Latest reactions" testId="discover-reactions-grid" />
       {error !== null && <ErrorNote error={error} />}
       {more && (
         <button type="button" disabled={busy} onClick={() => void loadMore()} className="v8d-btn v8d-more" data-look="secondary" data-testid="discover-reactions-more">
@@ -961,6 +894,22 @@ const TOPIC_TABS: Array<[TopicSort, string]> = [
   ['reactions', 'Reactions'],
 ]
 
+type InterestCreator = MemberSummaryLike & { listed: boolean; followedByMe: boolean; postingTopics: DiscoverPersonCard['postingTopics']; isNewCreator?: boolean }
+
+/**
+ * The interest page's creators: those app_discover_creators lists who post in it (the interest, one of its topics or
+ * its legacy slug; on a topic's page, that topic), in the read's order, then the authors of the posts read so far.
+ * Each once, never the member.
+ */
+export function interestCreators(rows: readonly Creator[], posts: readonly Post[], interest: CatalogInterest, topic: { id: string } | null, me: string | null): InterestCreator[] {
+  const inIt = (c: Creator) => (topic ? c.postingTopics.some((t) => t.id === topic.id) : postsInInterest(c, interest))
+  const out: InterestCreator[] = []
+  const seen = new Set<string>(me ? [me] : [])
+  for (const c of rows) if (!seen.has(c.id) && inIt(c)) (seen.add(c.id), out.push({ ...c, listed: true }))
+  for (const p of posts) if (!seen.has(p.author.id)) (seen.add(p.author.id), out.push({ ...p.author, listed: false, followedByMe: false, postingTopics: [] }))
+  return out
+}
+
 export function V8TopicView({
   interest,
   topic,
@@ -1001,8 +950,14 @@ export function V8TopicView({
   const tabs = TOPIC_TABS.filter(([key]) => key !== 'reactions' || (takes.settled && reactionPosts.length > 0))
   const current: TopicSort = tabs.some(([k]) => k === sort) ? sort : 'top'
   const shown = current === 'top' ? [...list].sort((a, b) => b.likeCount - a.likeCount) : current === 'reactions' ? reactionPosts : list
-  const authors: MemberSummaryLike[] = []
-  for (const p of list) if (p.author.id !== me && !authors.some((a) => a.id === p.author.id)) authors.push(p.author)
+  // Creators in it (v8.3, founder: "creators in those areas"): app_discover_creators (the read Discover already makes;
+  // it takes no interest, so its rows are kept by the interests they post in, which each row carries), then the other
+  // people whose posts are on the page. Never the member.
+  const api = useAppApi()
+  const creators = useLoad(() => loadCreatorsFrom(api, null), [api], { cacheKey: `${CACHE}:v8:creators` })
+  const [followed, setFollowed] = useState<Record<string, boolean>>({})
+  // Shown once the read has answered, so its creators never arrive in front of a row already snapped in place.
+  const people = creators.data !== undefined || creators.error !== null ? interestCreators(creators.data?.rows ?? [], list, interest, topic, me) : []
   const solid = useScrolledPast(240)
   return (
     <section aria-label={title} className="v8d-topic" data-testid="topic-page" data-v8-push="" data-v8="topic">
@@ -1031,29 +986,44 @@ export function V8TopicView({
           </ul>
         </nav>
       )}
-      {authors.length > 0 && (
+      {people.length > 0 && (
         <section aria-labelledby="v8d-t-creators" className="v8d-sec" data-testid="v8-interest-creators">
-          <SectionHead id="v8d-t-creators" title="Creators" />
-          <Scroller label={`Creators in ${title}`} className="v8d-rail v8d-faces">
-            {authors.slice(0, 12).map((a, i) => {
-              const ring = skin === 'light' ? paletteField(i, 'light').field : paletteField(i, 'dark').field
-              const to = profilePath(a)
+          <SectionHead
+            id="v8d-t-creators"
+            title={`Creators in ${title}`}
+            seeAll={
+              <Link to="/app/discover?tab=creators" className="v8d-lk" aria-label="See all creators" data-testid="v8-interest-creators-see-all">
+                See all
+              </Link>
+            }
+          />
+          <Scroller label={`Creators in ${title}`} className="v8d-rail v8d-cyml-rail">
+            {people.slice(0, 12).map((c, i) => {
+              const ring = paletteField(i, skin).field
+              const to = profilePath(c)
+              const about = c.listed ? (c.postingTopics.find((t) => t.id === node)?.label ?? c.postingTopics[0]?.label ?? (c.isNewCreator ? 'New creator' : null)) : 'Posts here'
               const inner = (
                 <>
                   <span className="v8d-ring v8d-ring-big" style={{ '--v8d-ring': ring } as CSSProperties} aria-hidden="true">
-                    <MemberAvatar member={a} size={76} />
+                    <MemberAvatar member={c} size={64} />
                   </span>
-                  <span className="v8d-face-name">{firstName(a.displayName)}</span>
+                  <span className="v8d-face-name">{firstName(c.displayName)}</span>
+                  {about && <span className="v8d-face-about">{about}</span>}
                 </>
               )
-              return to ? (
-                <Link key={a.id} to={to} className="v8d-face snap-start" aria-label={a.displayName} data-testid="v8-interest-creator">
-                  {inner}
-                </Link>
-              ) : (
-                <span key={a.id} className="v8d-face snap-start" data-testid="v8-interest-creator">
-                  {inner}
-                </span>
+              return (
+                <div key={c.id} className="v8d-cy snap-start" data-testid="v8-interest-creator-card" data-listed={c.listed ? '' : undefined}>
+                  {to ? (
+                    <Link to={to} className="v8d-cy-link" aria-label={c.displayName} data-testid="v8-interest-creator">
+                      {inner}
+                    </Link>
+                  ) : (
+                    <span className="v8d-cy-link" data-testid="v8-interest-creator">
+                      {inner}
+                    </span>
+                  )}
+                  {c.listed && <FollowButton person={{ ...c, followedByMe: followed[c.id] ?? c.followedByMe }} source="discover" onChange={(f) => setFollowed((m) => ({ ...m, [c.id]: f }))} look="v8-row" />}
+                </div>
               )
             })}
           </Scroller>
@@ -1099,7 +1069,16 @@ export function V8TopicView({
               ))}
             </div>
             <div role="tabpanel" aria-label={current === 'top' ? 'Top posts' : current === 'new' ? 'New posts' : 'Reactions'}>
-              <V8Grid posts={shown} label={`Posts in ${title}`} start={1} testId="v8-interest-grid" />
+              {current === 'reactions' ? (
+                <>
+                  <V8ReactionGrid items={reactionPosts.map((p) => thumbFromTake(p, takes.info.get(p.id)?.reaction ?? null))} label={`Reactions in ${title}`} testId="v8-interest-grid" />
+                  <Link to={TOP_REACTIONS_PATH} className="v8d-more-link v8d-more-link-solo" data-testid="v8-interest-top-reactions">
+                    Top reactions across Splitpost
+                  </Link>
+                </>
+              ) : (
+                <V8Grid posts={shown} label={`Posts in ${title}`} start={1} testId="v8-interest-grid" />
+              )}
             </div>
             {more && (
               <button type="button" disabled={busy} onClick={onMore} className="v8d-btn v8d-more" data-look="secondary" data-testid="v8-interest-more">

@@ -8,7 +8,8 @@ import MemberRoutes from './MemberRoutes'
 import { clearLoadCache } from './loadCache'
 import { clearSessionCaches } from './sessionCaches'
 import { creatorMosaicPosts, creatorsLine, discoverPills, heroLine, heroPost, resetDiscoverPick, V8_DISCOVER_SUB } from './discover13'
-import { forYouStream, interestsTitle, interleave, postInInterests, reactionTilePost, v8DiscoverPills } from './v8/discover'
+import { forYouStream, interestCreators, interestsTitle, interleave, postInInterests, v8DiscoverPills } from './v8/discover'
+import { reactionLabel, thumbFromItem, thumbFromTake } from './v8/reactionThumb'
 import { longestWord } from './v8/fitTitle'
 import { V8_DARK_BLOCKS, V8_LIGHT_BLOCKS, contrastRatio } from './v8Colour'
 import { readFileSync } from 'node:fs'
@@ -525,9 +526,7 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     resetDiscoverPick()
   })
 
-  const views = () => within(screen.getByTestId('discover-seg')).getAllByRole('tab').map((t) => `${t.textContent}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`)
-
-  it('v8.2: the large title, the search, then For you | Interests; For you is one stream: their interests one from each in turn, then Popular, each post once, with one Creators you may like row', async () => {
+  it('v8.3: the large title, the search, then the interests themselves: no views, no For you or Reactions on Discover; two quiet links (all posts, Top reactions)', async () => {
     const { api, asked } = setup()
     renderAt('/app/discover', api)
     const page = await screen.findByTestId('discover13')
@@ -537,13 +536,43 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     expect(within(screen.getByTestId('discover-band')).getByRole('heading', { level: 1, name: 'Discover' })).toBeTruthy()
     expect(screen.getByTestId('discover-band').hasAttribute('data-sig-band')).toBe(false)
     expect(within(page).getByRole('searchbox', { name: 'Search Splitpost' }).getAttribute('placeholder')).toBe('Interests, creators, posts')
-    // The views: the foundation's segmented control, a real tab list, For you chosen. Reactions is off here: no option.
-    const seg = await screen.findByTestId('discover-seg')
-    expect(seg.className).toContain('v8-seg')
-    expect(seg.getAttribute('role')).toBe('tablist')
-    expect(views()).toEqual(['For you*', 'Interests'])
-    // For you: their interests' reads (in the order chosen), one from each in turn, then this week's Popular.
-    const forYou = await screen.findByTestId('discover-for-you')
+    // The interests directly under the search: the member's first (marked), then the rest, each opening its page.
+    const panel = await screen.findByTestId('discover-panel-topics')
+    const grid = await within(panel).findByTestId('topics-grid')
+    await waitFor(() => expect(within(grid).getAllByTestId('topic-tile').map((t) => t.getAttribute('href'))).toEqual(['/app/topics/int.food', '/app/topics/int.music', '/app/topics/int.health', '/app/topics/int.art']))
+    expect(within(panel).getByRole('heading', { level: 2, name: 'Interests' })).toBeTruthy()
+    expect(within(panel).getByTestId('discover-edit-interests').getAttribute('href')).toBe('/app/interests')
+    // No views and none of For you's or Reactions' parts; no posts or creators are read for Discover itself.
+    for (const id of ['discover-seg', 'discover-tab-posts', 'discover-tab-topics', 'discover-tab-reactions', 'discover-for-you', 'discover-grid', 'discover-creators-row', 'discover-creators', 'discover-reactions', 'discover-filters', 'discover-hero', 'discover-pills', 'discover-tabs'])
+      expect(screen.queryByTestId(id), id).toBeNull()
+    expect(asked).toEqual([])
+    expect(page.hasAttribute('data-v8-push')).toBe(false)
+    // Two quiet links under the interests: every post (the posts stream, its own screen) and Top reactions (reactions on).
+    const links = screen.getByRole('navigation', { name: 'More on Discover' })
+    expect(within(links).getAllByRole('link').map((a) => `${a.textContent}=${a.getAttribute('href')}`)).toEqual(['Browse all posts=/app/discover?tab=posts'])
+    expect(page.querySelectorAll('video')).toHaveLength(0)
+    cleanup()
+    clearLoadCache()
+    clearSessionCaches()
+    const on = setup({ switches: { ...V3, reactions: true } })
+    renderAt('/app/discover', on.api)
+    const more = await screen.findByRole('navigation', { name: 'More on Discover' })
+    await waitFor(() => expect(within(more).getAllByRole('link').map((a) => `${a.textContent}=${a.getAttribute('href')}`)).toEqual(['Browse all posts=/app/discover?tab=posts', 'Top reactions across Splitpost=/app/top-reactions']))
+  })
+
+  it('the posts stream (?tab=posts, Browse all posts): under a Back bar; their interests one from each in turn, then Popular, each post once, with one Creators you may like row', async () => {
+    const { api, asked } = setup()
+    renderAt(['/app', '/app/discover'], api)
+    fireEvent.click(await screen.findByRole('link', { name: 'Browse all posts' }))
+    await waitFor(() => expect(here).toBe('/app/discover?tab=posts'))
+    const page = screen.getByTestId('discover13')
+    expect(page.hasAttribute('data-v8-push')).toBe(true)
+    const band = screen.getByTestId('discover-band')
+    expect(within(band).getByRole('heading', { level: 1, name: 'Posts' })).toBeTruthy()
+    expect(within(band).queryByRole('searchbox')).toBeNull()
+    expect(within(band).getByRole('button', { name: 'Filters' })).toBeTruthy()
+    // Their interests' reads (in the order chosen), one from each in turn, then this week's Popular.
+    const forYou = await within(screen.getByTestId('discover-panel-posts')).findByTestId('discover-for-you')
     expect(forYou.dataset.scope).toBe('mix')
     await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['w1', 'm1', 'f1', 'f2', 'f3', 'pop1', 'pop2', 'pop3']))
     expect(asked).toEqual(['int.food', 'int.music'])
@@ -556,12 +585,15 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     expect(lists).toHaveLength(2)
     expect(tileIds(lists[0] as HTMLElement)).toEqual(['w1', 'm1', 'f1', 'f2', 'f3', 'pop1'])
     expect(lists[0].nextElementSibling).toBe(row)
-    // Nothing else: no hero, no separate sections, no More to explore.
-    for (const id of ['discover-hero', 'discover-creators-rail', 'discover-interest-posts', 'discover-interest', 'discover-new-creators', 'discover-trending', 'discover-browse-interests', 'discover-more-posts', 'discover-pills', 'discover-picked', 'discover-tabs'])
-      expect(screen.queryByTestId(id), id).toBeNull()
     expect(screen.getByTestId('discover-end').textContent).toContain('You’re up to date.')
     expect(within(screen.getByTestId('discover-end')).getByRole('link', { name: 'See this week’s popular posts' }).getAttribute('href')).toBe('/app/discover/popular')
     expect(page.querySelectorAll('video')).toHaveLength(0)
+    // Back to Discover: the interests again; Back once more leaves Discover (the screens replace the entry).
+    fireEvent.click(within(band).getByRole('button', { name: 'Back to Discover' }))
+    await waitFor(() => expect(here).toBe('/app/discover'))
+    expect(await screen.findByTestId('discover-panel-topics')).toBeTruthy()
+    act(() => go(-1))
+    await waitFor(() => expect(here).toBe('/app'))
   })
 
   it('For you: the member’s own posts and duplicates never show; Popular in their interests comes before the rest of Popular', async () => {
@@ -570,14 +602,14 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       topicPosts: async (t) => (t.id === 'int.food' ? [by(KOFI, photo('f1')), mineToo] : [by(GRACE, photo('m1')), by(KOFI, photo('f1'))]),
       topics: { popularPosts: async () => [by(GRACE, photo('p1')), by(KOFI, { ...photo('p2'), topic: 'int.music' }), by(GRACE, photo('f1')), by(ME, photo('own2'))] },
     })
-    renderAt('/app/discover', api)
+    renderAt('/app/discover?tab=posts', api)
     await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['f1', 'm1', 'p2', 'p1']))
   })
 
   it('For you is shown a page at a time: twelve tiles, Show more adds the next, then the end line', async () => {
     const many = Array.from({ length: 20 }, (_, i) => by(KOFI, photo(`n${i}`)))
     const { api } = setup({ topicPosts: async (t) => (t.id === 'int.food' ? many : []), topics: { popularPosts: async () => [] } })
-    renderAt('/app/discover', api)
+    renderAt('/app/discover?tab=posts', api)
     await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toHaveLength(12))
     expect(screen.queryByTestId('discover-end')).toBeNull()
     fireEvent.click(screen.getByTestId('discover-for-you-more'))
@@ -587,52 +619,42 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     expect(screen.getByTestId('discover-end')).toBeTruthy()
   })
 
-  it('no interests: For you is the For you feed, then Popular; the sub line says so', async () => {
+  it('no interests: the posts stream is the For you feed, then Popular; Discover’s sub line says so', async () => {
     const { api, asked } = setup({ mine: { available: true, nodes: [], suggestionsOn: true } })
-    renderAt('/app/discover', api)
+    renderAt('/app/discover?tab=posts', api)
     const forYou = await screen.findByTestId('discover-for-you')
     expect(forYou.dataset.scope).toBe('feed')
     await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['fy1', 'pop1', 'pop2', 'pop3']))
     expect(asked).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
     await waitFor(() => expect(screen.getByTestId('discover-sub').textContent).toBe(V8_DISCOVER_SUB.none))
   })
 
-  it('Interests: every interest as a colour tile, the member’s own first and marked, then the rest; each opens its interest page; then creators to follow', async () => {
+  it('the interests: every interest as a colour tile, the member’s own first and marked, then the rest; each opens its interest page; old ?tab=topics lands here too', async () => {
     const { api } = setup()
-    renderAt(['/app', '/app/discover'], api)
+    renderAt(['/app', '/app/discover?tab=topics'], api)
     // Wait for the v8 page (the classic tabs share the test ids while the switches are read).
-    await screen.findByTestId('discover-for-you')
-    fireEvent.click(screen.getByTestId('discover-tab-topics'))
-    // The view lives in the address (replacing the entry, so Back leaves Discover); it is not a pushed screen.
-    await waitFor(() => expect(here).toBe('/app/discover?tab=topics'))
-    expect(views()).toEqual(['For you', 'Interests*'])
+    await waitFor(() => expect(screen.getByTestId('discover13').dataset.designV3).toBe('on'))
+    const panel = await screen.findByTestId('discover-panel-topics')
     expect(screen.getByTestId('discover13').hasAttribute('data-v8-push')).toBe(false)
     expect(within(screen.getByTestId('discover-band')).getByRole('searchbox')).toBeTruthy()
-    const panel = screen.getByTestId('discover-panel-topics')
     const grid = await within(panel).findByTestId('topics-grid')
-    expect(within(grid).getAllByTestId('topic-tile').map((t) => t.getAttribute('href'))).toEqual(['/app/topics/int.food', '/app/topics/int.music', '/app/topics/int.health', '/app/topics/int.art'])
+    await waitFor(() => expect(within(grid).getAllByTestId('topic-tile').map((t) => t.getAttribute('href'))).toEqual(['/app/topics/int.food', '/app/topics/int.music', '/app/topics/int.health', '/app/topics/int.art']))
     const yours = within(grid).getByTestId('discover-your-interests')
     expect(within(yours).getAllByTestId('discover-interest-mine')).toHaveLength(2)
     expect(within(yours).getByRole('link', { name: 'Food & cooking, one of your interests' })).toBeTruthy()
     expect(within(within(grid).getByTestId('discover-all-interests')).queryAllByTestId('discover-interest-mine')).toHaveLength(0)
     expect(within(grid).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Your interests', 'More interests'])
     expect(within(panel).getByTestId('discover-edit-interests').getAttribute('href')).toBe('/app/interests')
-    // Creators to follow (app_discover_creators): one row each, the server's "New creator" flag, never a count; Follow.
-    const creators = within(panel).getByTestId('discover-creators')
-    const rows = within(creators).getAllByTestId('creator-row')
-    expect(rows.map((r) => within(r).getByRole('link').getAttribute('aria-label'))).toEqual(['Open Lior Ben', 'Open Ama Boateng'])
-    expect(rows[1].textContent).toContain('Running · New creator')
-    expect(within(rows[1]).getByTestId('new-creator').textContent).toBe('New creator')
-    expect(creators.textContent).not.toMatch(/\d+ (followers|creators)|this month/)
-    expect(within(rows[0]).getByRole('button', { name: 'Follow Lior Ben' })).toBeTruthy()
-    expect(within(creators).getByRole('link', { name: 'See all creators' }).getAttribute('href')).toBe('/app/discover?tab=creators')
-    // A tile opens the interest page; Back returns to Interests.
+    // Creators live on each interest's page now (Creators in <interest>), not on Discover itself.
+    expect(within(panel).queryByTestId('discover-creators')).toBeNull()
+    // A tile opens the interest page; Back returns to the interests.
     fireEvent.click(within(grid).getByRole('link', { name: /^Music/ }))
     await waitFor(() => expect(here).toBe('/app/topics/int.music'))
     await screen.findByTestId('v8-topic-bar')
     act(() => go(-1))
     await waitFor(() => expect(here).toBe('/app/discover?tab=topics'))
-    await waitFor(() => expect(views()).toEqual(['For you', 'Interests*']))
+    expect(await screen.findByTestId('topics-grid')).toBeTruthy()
     act(() => go(-1))
     await waitFor(() => expect(here).toBe('/app'))
   })
@@ -687,7 +709,7 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
         ],
       },
     })
-    renderAt('/app/discover', api)
+    renderAt('/app/discover?tab=posts', api)
     const row = await screen.findByTestId('discover-creators-row')
     await waitFor(() => expect(within(row).getAllByTestId('discover-creator-link').map((a) => a.getAttribute('aria-label'))).toEqual(['Open Kofi Asante', 'Open Ama Boateng']))
     fireEvent.click(within(row).getByRole('button', { name: 'Follow Kofi Asante' }))
@@ -697,15 +719,23 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
 
   it('degrades quietly: failed reads leave their parts out, never the page; nothing at all leaves the calm empty state', async () => {
     const { api } = setup({ topicPosts: async () => Promise.reject(new Error('down')), topics: { discoverCreators: async () => Promise.reject(new Error('down')) } })
-    renderAt('/app/discover', api)
-    // The interests' reads failed: Popular still fills For you; no creators row.
+    renderAt('/app/discover?tab=posts', api)
+    // The interests' reads failed: Popular still fills the posts stream; no creators row.
     await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['pop1', 'pop2', 'pop3']))
     expect(screen.queryByTestId('discover-creators-row')).toBeNull()
     cleanup()
     clearLoadCache()
     const failingMine = setup({ mine: async () => Promise.reject(new Error('down')) })
-    renderAt('/app/discover', failingMine.api)
+    renderAt('/app/discover?tab=posts', failingMine.api)
     expect((await screen.findByTestId('discover-for-you')).dataset.scope).toBe('feed')
+    cleanup()
+    clearLoadCache()
+    // Discover itself with a failed My Interests: every interest, unmarked.
+    const failingRoot = setup({ mine: async () => Promise.reject(new Error('down')) })
+    renderAt('/app/discover', failingRoot.api)
+    const grid = await screen.findByTestId('topics-grid')
+    await waitFor(() => expect(within(grid).getAllByTestId('topic-tile')).toHaveLength(4))
+    expect(within(grid).queryAllByTestId('discover-interest-mine')).toHaveLength(0)
     cleanup()
     clearLoadCache()
     const nothing = setup({
@@ -714,37 +744,39 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       over: { discoverFeed: async () => [] },
       topics: { discoverCreators: async () => [], popularPosts: async () => [] },
     })
-    renderAt('/app/discover', nothing.api)
+    renderAt('/app/discover?tab=posts', nothing.api)
     expect((await screen.findByTestId('discover-empty')).textContent).toMatch(/Nothing for you yet/)
-    expect(views()).toEqual(['For you*', 'Interests'])
     for (const id of ['discover-creators-row', 'discover-grid']) expect(screen.queryByTestId(id), id).toBeNull()
   })
 
-  it('a11y: the views are a tab list the arrow keys move through (replacing the entry); every control is named, in reading order; no link wraps a control', async () => {
-    const { api } = setup()
+  it('a11y: Discover reads in order (title, search, Edit, the interests, the links); every control is named; no link wraps a control; the posts screen keeps its reading order', async () => {
+    const { api } = setup({ switches: { ...V3, reactions: true } })
     renderAt(['/app', '/app/discover'], api)
-    await screen.findByTestId('discover-for-you')
-    const forYouTab = screen.getByTestId('discover-tab-posts')
-    const panel = screen.getByRole('tabpanel')
-    expect(panel.getAttribute('aria-labelledby')).toBe(forYouTab.id)
-    expect(forYouTab.getAttribute('aria-controls')).toBe(panel.id)
-    expect(forYouTab.tabIndex).toBe(0)
-    expect(screen.getByTestId('discover-tab-topics').tabIndex).toBe(-1)
-    await within(panel).findByTestId('discover-creators-row')
-    const controls = [...panel.querySelectorAll('a, button')] as HTMLElement[]
-    for (const c of controls) expect((c.getAttribute('aria-label') ?? c.textContent ?? '').trim(), c.outerHTML.slice(0, 80)).not.toBe('')
+    const page = await screen.findByTestId('discover13')
+    await within(page).findAllByTestId('topic-tile')
+    await screen.findByTestId('discover-top-reactions-link')
+    const controls = [...page.querySelectorAll('a, button, input')] as HTMLElement[]
+    for (const c of controls) expect((c.getAttribute('aria-label') || c.textContent || (c as HTMLInputElement).labels?.[0]?.textContent || '').trim(), c.outerHTML.slice(0, 80)).not.toBe('')
     const order = controls.map((c) => c.dataset.testid ?? '')
-    expect(order.indexOf('mosaic-tile')).toBeLessThan(order.indexOf('discover-creators-see-all'))
-    expect(order.indexOf('discover-creators-see-all')).toBeLessThan(order.indexOf('discover-creator-link'))
-    expect(order.lastIndexOf('mosaic-tile')).toBeGreaterThan(order.indexOf('discover-creator-link'))
+    expect(order.indexOf('discover-search-field')).toBeLessThan(order.indexOf('discover-edit-interests'))
+    expect(order.indexOf('discover-edit-interests')).toBeLessThan(order.indexOf('topic-tile'))
+    expect(order.lastIndexOf('topic-tile')).toBeLessThan(order.indexOf('discover-all-posts'))
+    expect(order.indexOf('discover-all-posts')).toBeLessThan(order.indexOf('discover-top-reactions-link'))
+    for (const a of page.querySelectorAll('a')) expect(a.querySelector('a, button')).toBeNull()
+    // The posts screen: Back, then Filters, then the posts; Creators See all before the creators.
+    fireEvent.click(screen.getByTestId('discover-all-posts'))
+    await waitFor(() => expect(here).toBe('/app/discover?tab=posts'))
+    const panel = screen.getByTestId('discover-panel-posts')
+    await within(panel).findByTestId('discover-creators-row')
+    const posts = [...page.querySelectorAll('a, button')] as HTMLElement[]
+    for (const c of posts) expect((c.getAttribute('aria-label') ?? c.textContent ?? '').trim(), c.outerHTML.slice(0, 80)).not.toBe('')
+    const seq = posts.map((c) => c.dataset.testid ?? '')
+    expect(seq.indexOf('discover-section-back')).toBeLessThan(seq.indexOf('discover-filters'))
+    expect(seq.indexOf('discover-filters')).toBeLessThan(seq.indexOf('mosaic-tile'))
+    expect(seq.indexOf('mosaic-tile')).toBeLessThan(seq.indexOf('discover-creators-see-all'))
+    expect(seq.indexOf('discover-creators-see-all')).toBeLessThan(seq.indexOf('discover-creator-link'))
+    expect(seq.lastIndexOf('mosaic-tile')).toBeGreaterThan(seq.indexOf('discover-creator-link'))
     for (const a of panel.querySelectorAll('a')) expect(a.querySelector('a, button')).toBeNull()
-    fireEvent.keyDown(forYouTab, { key: 'ArrowRight' })
-    await waitFor(() => expect(here).toBe('/app/discover?tab=topics'))
-    expect(document.activeElement).toBe(screen.getByTestId('discover-tab-topics'))
-    fireEvent.keyDown(screen.getByTestId('discover-tab-topics'), { key: 'ArrowRight' })
-    await waitFor(() => expect(here).toBe('/app/discover'))
-    act(() => go(-1))
-    await waitFor(() => expect(here).toBe('/app'))
   })
 
   it('design_v3 off: no views, the band and its search as before', async () => {
@@ -757,7 +789,7 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     expect(within(page).getByRole('searchbox', { name: 'Search Splitpost' }).getAttribute('placeholder')).toBe('Search Splitpost')
     expect(await screen.findByTestId('discover-grid')).toBeTruthy()
     expect(screen.getByTestId('discover-tabs')).toBeTruthy()
-    for (const id of ['discover-seg', 'discover-for-you', 'discover-interests', 'discover-reactions', 'discover-tab-reactions']) expect(screen.queryByTestId(id), id).toBeNull()
+    for (const id of ['discover-seg', 'discover-for-you', 'discover-interests', 'discover-reactions', 'discover-tab-reactions', 'discover-more-links', 'discover-panel-topics']) expect(screen.queryByTestId(id), id).toBeNull()
   })
 
   // v8.2 (founder, Dec 25): Reactions moved from Home to Discover, the third view.
@@ -781,46 +813,67 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     type Reads = { topReactions?: (w: string, limit?: number) => Promise<unknown>; reactionsFeed?: (before?: unknown, limit?: number) => Promise<unknown> }
     const rxSetup = (reads: Reads, switches: Partial<Features> = RX) => setup({ switches, over: reads as Partial<AppApi> })
 
-    it('the third view: Top reactions (the first window with any, ranked, See all opens the page) then the latest from their Clique and the people they follow, as tiles opening the reaction', async () => {
-      const windows: string[] = []
+    const ORIGINAL_PHOTO = { kind: 'photo' as const, width: 1200, height: 1500, description: null }
+
+    it('v8.3: Discover has no Reactions view; the old ?tab=reactions opens the Top reactions page (reactions on), else Discover itself', async () => {
+      const { api } = rxSetup({ topReactions: async () => [top(1)], reactionsFeed: async () => [rx(1)] })
+      renderAt(['/app', '/app/discover?tab=reactions'], api)
+      await waitFor(() => expect(here).toBe('/app/top-reactions'))
+      expect(await screen.findByTestId('v8-top-reactions')).toBeTruthy()
+      // It replaced the old address: Back leaves for where the member came from.
+      act(() => go(-1))
+      await waitFor(() => expect(here).toBe('/app'))
+      cleanup()
+      clearLoadCache()
+      clearSessionCaches()
+      const reads: string[] = []
+      const off = rxSetup({ topReactions: async () => (reads.push('top'), [top(1)]), reactionsFeed: async () => (reads.push('feed'), [rx(1)]) }, V3)
+      renderAt('/app/discover?tab=reactions', off.api)
+      expect(await screen.findByTestId('discover-panel-topics')).toBeTruthy()
+      expect(here).toBe('/app/discover?tab=reactions')
+      expect(screen.queryByTestId('discover-top-reactions-link')).toBeNull()
+      expect(reads).toEqual([])
+    })
+
+    it('the Top reactions page: the ranking, then the latest from their Clique and the people they follow as Stacked reaction tiles opening the reaction; Back from one returns there', async () => {
       const { api } = rxSetup({
-        topReactions: async (w: string, limit?: number) => (windows.push(`${w}:${limit}`), w === 'today' ? [] : [top(1), top(2), top(3)]),
-        reactionsFeed: async () => [rx(4), rx(5, { media: null, body: 'Words only' })],
+        topReactions: async () => [top(1), top(2), top(3)],
+        reactionsFeed: async () => [rx(4, { original: { id: '00000000-0000-4000-8000-000000000999', creator: MARCUS, media: ORIGINAL_PHOTO } }), rx(5, { media: null, body: 'Words only' })],
       })
-      renderAt(['/app', '/app/discover'], api)
-      await waitFor(() => expect(views()).toEqual(['For you*', 'Interests', 'Reactions']))
-      fireEvent.click(screen.getByTestId('discover-tab-reactions'))
-      await waitFor(() => expect(here).toBe('/app/discover?tab=reactions'))
-      expect(screen.getByTestId('discover-sub').textContent).toBe(V8_DISCOVER_SUB.reactions)
-      expect(windows.sort()).toEqual(['all:5', 'today:5', 'week:5'])
-      const topPart = await screen.findByTestId('discover-top-reactions')
-      expect(within(topPart).getByRole('heading', { level: 2, name: 'Top reactions' })).toBeTruthy()
-      const when = within(topPart).getByRole('tablist', { name: 'When' })
-      expect(when.className).toContain('v8-seg')
-      // Today has none: it opens on This week.
-      expect(within(when).getAllByRole('tab').map((t) => `${t.textContent}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`)).toEqual(['Today', 'This week*', 'All time'])
-      const list = within(topPart).getByTestId('v8-top-list')
+      renderAt(['/app/discover', '/app/top-reactions'], api)
+      const list = await screen.findByTestId('v8-top-list')
       expect(within(list).getByTestId('v8-top-hero').getAttribute('aria-label')).toMatch(/^Number 1: Theo Nakamura reacted to Marcus Webb\. 49 likes\.$/)
       expect(within(list).getAllByTestId('v8-top-row')).toHaveLength(2)
-      expect(list.textContent).not.toContain('50/50')
-      expect(within(topPart).getByRole('link', { name: 'See all top reactions' }).getAttribute('href')).toBe('/app/top-reactions')
-      fireEvent.click(within(when).getByRole('tab', { name: 'Today' }))
-      expect(within(topPart).getByTestId('discover-top-reactions-none').textContent).toBe('No reaction has been liked today yet.')
-      fireEvent.keyDown(within(when).getByRole('tab', { name: 'Today' }), { key: 'ArrowLeft' })
-      expect(within(when).getByRole('tab', { name: 'All time' }).getAttribute('aria-selected')).toBe('true')
-      const latest = screen.getByTestId('discover-latest-reactions')
+      // The headline card and every row carry the reaction thumbnail (the founder's Stacked design).
+      expect(within(within(list).getByTestId('v8-top-hero')).getByTestId('v8-reaction-thumb').dataset.size).toBe('hero')
+      expect(within(list).getAllByTestId('v8-top-thumb').map((t) => within(t).getByTestId('v8-reaction-thumb').dataset.size)).toEqual(['mini', 'mini'])
+      const latest = await screen.findByTestId('discover-latest-reactions')
       expect(within(latest).getByRole('heading', { level: 2, name: 'Latest reactions' })).toBeTruthy()
       expect(latest.textContent).toContain('From your Clique and the people you follow')
       const tiles = within(within(latest).getByTestId('discover-reactions-grid')).getAllByTestId('mosaic-tile')
       expect(tiles.map((t) => t.getAttribute('href'))).toEqual([`/app/post/${rx(4).id}`, `/app/post/${rx(5).id}`])
-      expect(tiles.map((t) => t.dataset.kind)).toEqual(['photo', 'text'])
+      expect(tiles.map((t) => t.dataset.kind)).toEqual(['reaction', 'reaction'])
+      expect(tiles[0].getAttribute('aria-label')).toBe('Theo Nakamura reacted to Marcus Webb\'s post: Reaction 4. 96 likes')
+      // A photo reaction to a photo: both pictures (the original behind, the reaction in front), the ribbon, the reactor.
+      const art = within(tiles[0]).getByTestId('v8-reaction-thumb')
+      await waitFor(() => expect(art.hasAttribute('data-has-original') && art.hasAttribute('data-has-own')).toBe(true))
+      expect(within(art).getAllByTestId('v8-reaction-picture').map((i) => i.getAttribute('src'))).toEqual([`/feed/00000000-0000-4000-8000-000000000999.jpg`, `/feed/${rx(4).id}.jpg`])
+      expect(within(art).getByTestId('v8-reaction-ribbon').textContent).toBe('Reacted to Marcus')
+      expect(tiles[0].textContent).toContain('Reaction 4')
+      // A words reaction to a words post: the two faces and the quote in the front card; the words aren't repeated below.
+      const words = within(tiles[1]).getByTestId('v8-reaction-thumb')
+      expect(words.hasAttribute('data-has-original') || words.hasAttribute('data-has-own')).toBe(false)
+      expect(words.querySelector('.v8rt-stack-quote')?.textContent).toBe('“Words only”')
+      expect(words.querySelectorAll('.v8rt-stack-face, .v8rt-stack-none')).toHaveLength(2)
+      expect(tiles[1].querySelector('.v8d-tile-cap')).toBeNull()
       expect(screen.queryByTestId('discover-reactions-more')).toBeNull()
-      // Back from a reaction returns to Reactions (the view is in the address).
+      // Top reactions' Back goes to Discover; Back from a reaction returns to the page.
+      expect(within(screen.getByTestId('v8-top-bar')).getByTestId('nav-back')).toBeTruthy()
       fireEvent.click(tiles[0])
       await waitFor(() => expect(here).toBe(`/app/post/${rx(4).id}`))
       act(() => go(-1))
-      await waitFor(() => expect(here).toBe('/app/discover?tab=reactions'))
-      expect(await screen.findByTestId('discover-reactions')).toBeTruthy()
+      await waitFor(() => expect(here).toBe('/app/top-reactions'))
+      expect(await screen.findByTestId('discover-latest-reactions')).toBeTruthy()
     })
 
     it('the latest reactions page by the last one’s cursor; the plain 50/50 label only with live_points and reaction_identity', async () => {
@@ -833,62 +886,61 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
         },
         { ...RX, livePoints: true, reactionIdentity: true },
       )
-      renderAt('/app/discover?tab=reactions', api)
+      renderAt('/app/top-reactions', api)
       const latest = await screen.findByTestId('discover-latest-reactions')
       expect(within(latest).getAllByTestId('mosaic-tile')).toHaveLength(20)
       fireEvent.click(within(latest).getByTestId('discover-reactions-more'))
       await waitFor(() => expect(within(latest).getAllByTestId('mosaic-tile')).toHaveLength(21))
       expect(cursors).toEqual([null, { createdAt: page1[19].createdAt, id: page1[19].id }])
       expect(screen.queryByTestId('discover-reactions-more')).toBeNull()
-      expect(screen.getByTestId('discover-top-reactions').textContent).toContain('50/50')
+      expect(screen.getByTestId('v8-top-list').textContent).toContain('50/50')
     })
 
-    it('each part hides when its read is missing or empty; with nothing in either, a calm empty state', async () => {
+    it('each part hides when its read is missing, fails or is empty: the ranking says it isn’t available, the latest is left out', async () => {
       const onlyLatest = rxSetup({ topReactions: async () => null, reactionsFeed: async () => [rx(1)] })
-      renderAt('/app/discover?tab=reactions', onlyLatest.api)
+      renderAt('/app/top-reactions', onlyLatest.api)
       expect(await screen.findByTestId('discover-latest-reactions')).toBeTruthy()
-      expect(screen.queryByTestId('discover-top-reactions')).toBeNull()
+      expect(await screen.findByTestId('v8-top-unavailable')).toBeTruthy()
       cleanup()
       clearLoadCache()
       const onlyTop = rxSetup({ topReactions: async () => [top(1)], reactionsFeed: async () => [] })
-      renderAt('/app/discover?tab=reactions', onlyTop.api)
-      expect(await screen.findByTestId('discover-top-reactions')).toBeTruthy()
+      renderAt('/app/top-reactions', onlyTop.api)
+      expect(await screen.findByTestId('v8-top-list')).toBeTruthy()
       expect(screen.queryByTestId('discover-latest-reactions')).toBeNull()
       cleanup()
       clearLoadCache()
-      const empty = rxSetup({ topReactions: async () => [], reactionsFeed: async () => [] })
-      renderAt('/app/discover?tab=reactions', empty.api)
-      expect((await screen.findByTestId('discover-reactions-empty')).textContent).toContain('No reactions yet')
-      expect(views()).toEqual(['For you', 'Interests', 'Reactions*'])
-    })
-
-    it('the Reactions option shows only while one of its reads is there and reactions is on; ?tab=reactions without it is For you', async () => {
-      const missing = rxSetup({ topReactions: async () => null, reactionsFeed: async () => null })
-      renderAt('/app/discover?tab=reactions', missing.api)
-      await waitFor(() => expect(views()).toEqual(['For you*', 'Interests']))
-      expect(await screen.findByTestId('discover-for-you')).toBeTruthy()
+      const failing = rxSetup({ topReactions: async () => [top(1)], reactionsFeed: async () => Promise.reject(new Error('down')) })
+      renderAt('/app/top-reactions', failing.api)
+      expect(await screen.findByTestId('v8-top-list')).toBeTruthy()
+      expect(screen.queryByTestId('discover-latest-reactions')).toBeNull()
       cleanup()
       clearLoadCache()
       const reads: string[] = []
       const off = rxSetup({ topReactions: async () => (reads.push('top'), [top(1)]), reactionsFeed: async () => (reads.push('feed'), [rx(1)]) }, V3)
-      renderAt('/app/discover', off.api)
-      await screen.findByTestId('discover-for-you')
-      expect(views()).toEqual(['For you*', 'Interests'])
-      expect(reads).toEqual([])
-      cleanup()
-      clearLoadCache()
-      const failing = rxSetup({ topReactions: async () => Promise.reject(new Error('down')), reactionsFeed: async () => [rx(1)] })
-      renderAt('/app/discover?tab=reactions', failing.api)
-      expect(await screen.findByTestId('discover-latest-reactions')).toBeTruthy()
-      expect(screen.queryByTestId('discover-top-reactions')).toBeNull()
+      renderAt('/app/top-reactions', off.api)
+      expect(await screen.findByTestId('v8-top-unavailable')).toBeTruthy()
+      expect(screen.queryByTestId('discover-latest-reactions')).toBeNull()
+      // The latest reactions are never read while reactions is off.
+      expect(reads).not.toContain('feed')
     })
 
-    it('reactionTilePost: the reaction’s own words, picture and likes, the reactor as its author; a sequence has no picture to sign', () => {
-      const photoTile = reactionTilePost(rx(1) as never)
-      expect(photoTile).toMatchObject({ id: rx(1).id, author: THEO, body: 'Reaction 1', likeCount: 99, media: { kind: 'photo', width: 1080, height: 1350 } })
-      const video = reactionTilePost(rx(2, { media: { kind: 'video', source: 'post', width: null, height: null, hasPoster: true, durationSeconds: 7 } }) as never)
-      expect(video.media).toEqual({ kind: 'video', width: 720, height: 1280, description: null, durationMs: 7000, poster: true })
-      expect(reactionTilePost(rx(3, { media: { kind: 'video', source: 'sequence', width: null, height: null, hasPoster: false, durationSeconds: 20 } }) as never).media).toBeNull()
+    it('thumbFromItem and thumbFromTake: the reaction’s own picture (a sequence has none to sign), the original’s picture and creator, the words and likes; the link’s name', () => {
+      const photoThumb = thumbFromItem(rx(1, { original: { id: 'o1', creator: MARCUS, media: ORIGINAL_PHOTO } }) as never)
+      expect(photoThumb).toMatchObject({ id: rx(1).id, body: 'Reaction 1', likeCount: 99, reactor: THEO, creator: MARCUS, durationMs: 0 })
+      expect(photoThumb.own).toMatchObject({ id: rx(1).id, media: { kind: 'photo', width: 1080, height: 1350 } })
+      expect(photoThumb.original).toMatchObject({ id: 'o1', media: ORIGINAL_PHOTO })
+      const video = thumbFromItem(rx(2, { media: { kind: 'video', source: 'post', width: null, height: null, hasPoster: true, durationSeconds: 7 } }) as never)
+      expect(video.own?.media).toEqual({ kind: 'video', width: 720, height: 1280, description: null, durationMs: 7000, poster: true })
+      expect(video.durationMs).toBe(7000)
+      expect(video.original).toBeNull()
+      expect(thumbFromItem(rx(3, { media: { kind: 'video', source: 'sequence', width: null, height: null, hasPoster: false, durationSeconds: 20 } }) as never).own).toBeNull()
+      expect(reactionLabel(photoThumb)).toBe('Theo Nakamura reacted to Marcus Webb\'s post: Reaction 1. 99 likes')
+      const take = by(THEO, post('take1', 'So good'))
+      const fromTake = thumbFromTake(take, { state: 'available', originalCreator: MARCUS, original: { id: 'o2', author: MARCUS, body: 'Original', createdAt: ago(9), media: ORIGINAL_PHOTO } })
+      expect(fromTake).toMatchObject({ id: 'take1', body: 'So good', creator: MARCUS, own: null, original: { id: 'o2', media: ORIGINAL_PHOTO } })
+      // An original no longer shown: no picture of it, its creator still named where the server names them.
+      expect(thumbFromTake(take, { state: 'removed', originalCreator: MARCUS, original: null })).toMatchObject({ creator: MARCUS, original: null })
+      expect(reactionLabel(thumbFromTake(take, null))).toBe('Theo Nakamura reacted to a post: So good')
     })
   })
 
@@ -900,10 +952,10 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
     })
     const tileField = (a: HTMLElement) => a.style.getPropertyValue('--v8-f')
 
-    it('the subtitle says what the reads use: your interests and Popular, or Popular only with none chosen', async () => {
+    it('the subtitle says what Discover is: your interests first, or choose one, with none chosen', async () => {
       const { api } = setup()
       renderAt('/app/discover', api)
-      await screen.findByTestId('discover-seg')
+      await screen.findByTestId('topics-grid')
       await waitFor(() => expect(screen.getByTestId('discover-sub').textContent).toBe(V8_DISCOVER_SUB.yours))
       cleanup()
       clearLoadCache()
@@ -914,23 +966,24 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(screen.getByTestId('discover-sub').textContent).not.toMatch(/Clique/)
     })
 
-    it('light: the interest tiles and the For you tiles take the light palette in turn', async () => {
+    it('light: the interest tiles and the posts stream’s tiles take the light palette in turn', async () => {
       const { api } = setup()
       renderAt('/app/discover?tab=topics', api)
       const grid = await screen.findByTestId('topics-grid')
-      expect(within(grid).getAllByTestId('topic-tile').map(tileField)).toEqual([1, 2, 3, 4].map((i) => V8_LIGHT_BLOCKS[i % V8_LIGHT_BLOCKS.length].field))
-      fireEvent.click(screen.getByTestId('discover-tab-posts'))
+      await waitFor(() => expect(within(grid).getAllByTestId('topic-tile').map(tileField)).toEqual([1, 2, 3, 4].map((i) => V8_LIGHT_BLOCKS[i % V8_LIGHT_BLOCKS.length].field)))
+      fireEvent.click(screen.getByTestId('discover-all-posts'))
       await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toHaveLength(8))
     })
 
-    it('dark: the same reads and views, the dark palette on the interest tiles', async () => {
+    it('dark: the same reads and screens, the dark palette on the interest tiles', async () => {
       setThemeChoice('dark')
       const { api, asked } = setup()
-      renderAt('/app/discover', api)
+      renderAt('/app/discover?tab=posts', api)
       await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toHaveLength(8))
       expect(asked).toEqual(['int.food', 'int.music'])
-      fireEvent.click(screen.getByTestId('discover-tab-topics'))
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
       const grid = await screen.findByTestId('topics-grid')
+      await waitFor(() => expect(within(grid).getAllByTestId('topic-tile')).toHaveLength(4))
       expect(within(grid).getAllByTestId('topic-tile').map(tileField)).toEqual([1, 2, 3, 4].map((i) => V8_DARK_BLOCKS[i % V8_DARK_BLOCKS.length].field))
     })
 
@@ -985,7 +1038,18 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(within(hero).getByTestId('v8-topic-share')).toBeTruthy()
       expect(within(screen.getByTestId('v8-topic-bar')).getByTestId('nav-back')).toBeTruthy()
       expect(within(screen.getByTestId('v8-subtopics')).getByRole('link', { name: 'Baking' }).getAttribute('href')).toBe('/app/topics/int.food/int.food.bread')
-      expect(within(screen.getByTestId('v8-interest-creators')).getAllByTestId('v8-interest-creator').map((a) => a.getAttribute('aria-label'))).toEqual(['Kofi Asante', 'Grace Mensah'])
+      // Creators in it: app_discover_creators' creators who post in it (Lior posts in Baking, part of Food & cooking; Ama
+      // posts in Running: left out), with Follow; then the other authors of its posts. Never a count.
+      const creators = screen.getByTestId('v8-interest-creators')
+      expect(within(creators).getByRole('heading', { level: 2, name: 'Creators in Food & cooking' })).toBeTruthy()
+      await waitFor(() => expect(within(creators).getAllByTestId('v8-interest-creator').map((a) => a.getAttribute('aria-label'))).toEqual(['Lior Ben', 'Kofi Asante', 'Grace Mensah']))
+      const cards = within(creators).getAllByTestId('v8-interest-creator-card')
+      expect(cards.map((c) => c.hasAttribute('data-listed'))).toEqual([true, false, false])
+      expect(cards[0].textContent).toContain('Baking')
+      expect(within(cards[0]).getByRole('button', { name: 'Follow Lior Ben' })).toBeTruthy()
+      expect(within(cards[1]).queryByRole('button')).toBeNull()
+      expect(creators.textContent).not.toMatch(/\d+ (followers|creators)/)
+      expect(within(creators).getByRole('link', { name: 'See all creators' }).getAttribute('href')).toBe('/app/discover?tab=creators')
       // Top: by likes, highest first; New: the read's own order (newest first).
       const top = await screen.findByRole('tab', { name: 'Top' })
       expect(top.getAttribute('aria-selected')).toBe('true')
@@ -1058,6 +1122,14 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(longestWord('Faith & Spirituality')).toBe(12)
       expect(longestWord('Family & parenting')).toBe(9)
       expect(longestWord('')).toBe(1)
+      // v8.3 the interest page's creators: listed creators posting in it (interest, topic or legacy slug; on a topic's
+      // page that topic), in the read's order, then the posts' other authors; each once, never the member.
+      const card = (who: typeof KOFI, topic: string, legacySlug: string | null = null) => ({ ...creator(who, false, { id: topic, label: topic }), postingTopics: [{ id: topic, label: topic, legacySlug }] })
+      const rows = [card(LIST, 'int.food.bread'), card(NEWBIE, 't.run'), card(ME, 'int.food'), card(KOFI, 'old', 'food')]
+      const posts = [by(GRACE, photo('a')), by(KOFI, photo('b')), by(ME, photo('c')), by(GRACE, photo('d'))]
+      expect(interestCreators(rows as never, posts, FOOD as never, null, ME.id).map((c) => `${c.username}${c.listed ? '*' : ''}`)).toEqual(['lior*', 'kofi*', 'grace'])
+      expect(interestCreators(rows as never, posts, FOOD as never, { id: 'int.food.bread' }, ME.id).map((c) => `${c.username}${c.listed ? '*' : ''}`)).toEqual(['lior*', 'grace', 'kofi'])
+      expect(interestCreators([], [], FOOD as never, null, null)).toEqual([])
     })
 
     it('v8.2 interest tiles: a long interest name is sized to its longest word (never broken inside a word)', async () => {
@@ -1071,9 +1143,9 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(within(tile).getByTestId('discover-interest-mine').textContent).toBe('Yours')
     })
 
-    it('v8.2 Creators: See all opens the creators as their own screen (a Back bar, no Discover title, search or views); Back returns to Discover', async () => {
+    it('v8.2 Creators: See all opens the creators as their own screen (a Back bar, no Discover title, search or views); Back returns to Discover itself', async () => {
       const { api } = setup()
-      renderAt(['/app', '/app/discover'], api)
+      renderAt(['/app', '/app/discover?tab=posts'], api)
       fireEvent.click(await within(await screen.findByTestId('discover-creators-row')).findByRole('link', { name: 'See all creators' }))
       await waitFor(() => expect(here).toBe('/app/discover?tab=creators'))
       const band = screen.getByTestId('discover-band')
@@ -1084,12 +1156,12 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(await within(screen.getByTestId('discover-panel-creators')).findByRole('group', { name: 'Filter creators' })).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
       await waitFor(() => expect(here).toBe('/app/discover'))
-      expect(await screen.findByTestId('discover-for-you')).toBeTruthy()
+      expect(await screen.findByTestId('discover-panel-topics')).toBeTruthy()
     })
 
-    it('v8.2 Filters (For you only): For you or Latest, the kind of post, Popular this week and Personalize your feed; the choice lives in the address', async () => {
+    it('v8.2 Filters (the posts screen only): For you or Latest, the kind of post, Popular this week and Personalize your feed; the choice lives in the address; old ?kind= and ?feed= links open the posts screen', async () => {
       const { api, calls } = makeApi(V3_FOR_GRID)
-      renderAt('/app/discover', api)
+      renderAt('/app/discover?tab=posts', api)
       // No interests chosen: the For you feed as it comes, then Popular.
       await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['old', 'new', 'mid', 'pop1', 'pop2', 'pop3']))
       fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
@@ -1098,18 +1170,35 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(within(panel).getByRole('link', { name: 'Popular this week' }).getAttribute('href')).toBe('/app/discover/popular')
       expect(within(panel).getByRole('link', { name: 'Personalize your feed' }).getAttribute('href')).toBe('/app/interests')
       fireEvent.click(within(panel).getByRole('button', { name: 'Latest' }))
-      await waitFor(() => expect(here).toBe('/app/discover?feed=latest'))
+      await waitFor(() => expect(here).toBe('/app/discover?tab=posts&feed=latest'))
       await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['new', 'mid', 'old']))
       expect(screen.getByTestId('discover-for-you').dataset.feed).toBe('latest')
       fireEvent.click(within(screen.getByTestId('discover-filter-panel')).getByRole('button', { name: 'Photos' }))
-      await waitFor(() => expect(here).toBe('/app/discover?feed=latest&kind=photo'))
+      await waitFor(() => expect(here).toBe('/app/discover?tab=posts&feed=latest&kind=photo'))
       await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toEqual(['new']))
       expect(screen.getByRole('button', { name: 'Filters, Latest, Photos only' })).toBeTruthy()
       expect(screen.getByTestId('discover-filters-on')).toBeTruthy()
       expect(calls).toContain('discoverFeed')
-      // Interests has no Filters.
-      fireEvent.click(screen.getByTestId('discover-tab-topics'))
+      // Discover itself has no Filters; Back leaves the posts' filters behind.
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
+      await waitFor(() => expect(here).toBe('/app/discover'))
       await waitFor(() => expect(screen.queryByTestId('discover-filters')).toBeNull())
+      cleanup()
+      clearLoadCache()
+      clearSessionCaches()
+      // Old links (v8.2's Filters, the hosted poster evidence): ?kind= and ?feed=latest open the posts screen, filtered.
+      const old = makeApi(V3_FOR_GRID)
+      renderAt('/app/discover?kind=photo', old.api)
+      expect(await screen.findByTestId('discover-panel-posts')).toBeTruthy()
+      // The panel shows before its Filters label settles (the switch and feed reads resolve after it): wait for the button itself.
+      expect(await screen.findByRole('button', { name: 'Filters, For you, Photos only' })).toBeTruthy()
+      await waitFor(() => expect(screen.getByTestId('discover-for-you').dataset.feed).toBe('popular'))
+      cleanup()
+      clearLoadCache()
+      clearSessionCaches()
+      renderAt('/app/discover?feed=latest', makeApi(V3_FOR_GRID).api)
+      await waitFor(() => expect(screen.getByTestId('discover-for-you').dataset.feed).toBe('latest'))
+      expect(within(screen.getByTestId('discover-band')).getByRole('heading', { level: 1, name: 'Posts' })).toBeTruthy()
     })
 
     it('v8.1 the interest page: a Reactions tab once the reactions read finds some, listing only those', async () => {
@@ -1128,6 +1217,13 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       fireEvent.click(within(tabs).getByRole('tab', { name: 'Reactions' }))
       expect(within(tabs).getByRole('tab', { name: 'Reactions' }).getAttribute('aria-selected')).toBe('true')
       expect(tileIds(screen.getByTestId('v8-interest-grid'))).toEqual(['t2'])
+      // v8.3: each a Stacked reaction tile (its original from the same batched read), then one quiet link to Top reactions.
+      const tile = within(screen.getByTestId('v8-interest-grid')).getByTestId('mosaic-tile')
+      expect(tile.dataset.kind).toBe('reaction')
+      expect(tile.getAttribute('aria-label')).toBe('Grace Mensah reacted to Kofi Asante\'s post: My take. 9 likes')
+      expect(within(tile).getByTestId('v8-reaction-ribbon').textContent).toBe('Reacted to Kofi')
+      expect(tile.querySelector('.v8rt-stack-quote')?.textContent).toBe('“My take”')
+      expect(screen.getByRole('link', { name: 'Top reactions across Splitpost' }).getAttribute('href')).toBe('/app/top-reactions')
       // The arrow keys wrap: right from Reactions is Top.
       fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Reactions' }), { key: 'ArrowRight' })
       expect(within(tabs).getByRole('tab', { name: 'Top' }).getAttribute('aria-selected')).toBe('true')
@@ -1140,7 +1236,7 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Top', 'New'])
     })
 
-    it('v8.1 and v8.2 CSS: titles break only between words, never hyphenated; the views and the Yours mark; words tiles and marks keep their contrast', () => {
+    it('v8.1 to v8.3 CSS: titles break only between words, never hyphenated; the Yours mark; words tiles, marks, Discover’s links and the reaction thumbnail keep their contrast', () => {
       const css = readFileSync(resolve(__dirname, 'v8/discover.css'), 'utf8')
       const v81 = css.slice(css.indexOf('v8.1 (founder review of Production'))
       const titles = v81.slice(v81.indexOf(':root[data-design-v3] main h1.v8d-thero-name.v8d-thero-name,'))
@@ -1152,10 +1248,28 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(v81).toMatch(/\.v8d-follow-label \{[^}]*text-overflow: ellipsis;/)
       // The words tile's deeper corner is the field's strip colour, which raises the text's contrast on every field.
       expect(v81).toMatch(/\.v8d-tile\[data-kind='text'\] \{\s*background:\s*radial-gradient\([^;]*var\(--v8-fs\)/)
-      // v8.2: the views take the rest of the row beside Filters; the Yours mark is the field's solid pill with its text.
+      // v8.2: the Yours mark is the field's solid pill with its text.
       const v82 = css.slice(css.indexOf('v8.2 (founder review'))
-      expect(v82).toMatch(/\.v8d-views-seg \{[^}]*flex: 1;/)
+      expect(v82).not.toMatch(/\.v8d-views/)
       expect(v82).toMatch(/\.v8d-it-mine \{[^}]*background: var\(--v8-pill\);[^}]*color: var\(--v8-t\);/)
+      // v8.3: Discover's quiet links are 44px tall in the link colour; the reaction thumbnail's words are navy on white
+      // (the ribbon, the words card), the tilt slight; its tile text is the field's own text colour.
+      const v83 = css.slice(css.indexOf("v8.3: Discover's quiet links"))
+      expect(v83).toMatch(/\.v8d-more-link \{[^}]*min-height: 44px;[^}]*color: var\(--v8-link\);/)
+      const rt = readFileSync(resolve(__dirname, 'v8/reactionThumb.css'), 'utf8')
+      expect(rt).toMatch(/\.v8rt-ribbon \{[^}]*background: var\(--v8-chipbg\);[^}]*color: #101a36;/)
+      expect(rt).toMatch(/\.v8rt-stack-front \{[^}]*background: #ffffff;/)
+      expect(rt).toMatch(/\.v8rt-stack-quote \{[^}]*color: #101a36;/)
+      expect(contrastRatio('#101a36', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+      // The chip ground is white at 92%: over the darkest field it is still near white; navy keeps AA on it.
+      for (const f of [...V8_LIGHT_BLOCKS, ...V8_DARK_BLOCKS]) {
+        const chip = '#' + [1, 3, 5].map((i) => Math.round(255 * 0.92 + parseInt(f.field.slice(i, i + 2), 16) * 0.08).toString(16).padStart(2, '0')).join('')
+        expect(contrastRatio('#101a36', chip), f.field).toBeGreaterThanOrEqual(4.5)
+      }
+      const tilts = [...rt.matchAll(/rotate\((-?[\d.]+)deg\)/g)].map((m) => Math.abs(Number(m[1])))
+      expect(tilts.length).toBeGreaterThan(0)
+      for (const t of tilts) expect(t).toBeLessThanOrEqual(5)
+      expect(rt).not.toMatch(/v8rt-(split|seam|seal|quote-|bubble|pair)/)
       for (const f of [...V8_LIGHT_BLOCKS, ...V8_DARK_BLOCKS]) {
         expect(contrastRatio(f.field, f.text), f.field).toBeGreaterThanOrEqual(4.5)
         expect(contrastRatio(f.strip, f.text), f.strip).toBeGreaterThanOrEqual(contrastRatio(f.field, f.text) - 0.01)
@@ -1201,7 +1315,7 @@ describe('Discover concept (design_v3): pictures that show, never an empty or br
       discoverFeed: async () => [],
       ux13Topics: { ...topicsApi([]), popularPosts: async () => [{ ...photo('bad1'), author: KOFI }, { ...photo('good2'), author: KOFI }], discoverCreators: async () => [] },
     })
-    renderAt('/app/discover', api)
+    renderAt('/app/discover?tab=posts', api)
     // The grid is drawn again as the page's reads answer: find it afresh each time.
     const picture = () => screen.getByTestId('discover-grid').querySelector('[data-post-id="bad1"] [data-testid="v8-tile-picture"]')
     await waitFor(() => expect(tileIds(screen.getByTestId('discover-grid'))).toContain('bad1'))

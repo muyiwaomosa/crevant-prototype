@@ -23,8 +23,11 @@ export function v8OtherOverrides(o: { original: Post; reactions: Post[]; lead: P
     windowLikeCount: likes,
   })
   const extra = o.people.slice(0, 4).map((p, i) => ({ ...o.lead, id: `00000000-0000-4000-b000-0000000009${i}0`, author: p, body: ['Same market, different haul. Figs first, always.', 'We are all the person who buys too many tomatoes.', 'My grandmother would approve of this basket.', 'Wild garlic pesto, as promised.'][i], media: null }))
+  // v8.3: a words reaction to a words post (no picture on either side), for the thumbnails.
+  const wordsOrig = { ...o.lead, id: '00000000-0000-4000-b000-000000000950', author: o.people[1], body: 'Hot take: pineapple belongs on pizza.', media: null }
+  const wordsTake = { ...o.lead, id: '00000000-0000-4000-b000-000000000951', author: o.people[3], body: 'Respectfully, absolutely not.', media: null }
   const lists: Record<TopReactionsWindow, TopReaction[]> = {
-    today: [item(o.reactions[0], 1, 3512, o.original), item(o.reactions[2], 2, 2704, o.original), item(o.reactions[1], 3, 2133, o.original), ...extra.map((p, i) => item(p, 4 + i, 860 - i * 140, o.lead))],
+    today: [item(o.reactions[0], 1, 3512, o.original), item(o.reactions[2], 2, 2704, o.original), item(o.reactions[1], 3, 2133, o.original), ...extra.map((p, i) => item(p, 4 + i, 860 - i * 140, o.lead)), item(wordsTake, 8, 220, wordsOrig)],
     week: [item(o.reactions[1], 1, 9120, o.original), item(o.reactions[0], 2, 8344, o.original), item(o.reactions[2], 3, 4410, o.original), ...extra.map((p, i) => item(p, 4 + i, 2950 - i * 300, o.lead))],
     all: [item(o.reactions[2], 1, 27012, o.original), item(o.reactions[1], 2, 25110, o.original), item(o.reactions[0], 3, 18340, o.original), ...extra.map((p, i) => item(p, 4 + i, 8300 - i * 900, o.lead))],
   }

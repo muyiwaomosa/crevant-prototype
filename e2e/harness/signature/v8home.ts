@@ -40,7 +40,11 @@ export function withV8Home(
     likeCount: likes,
     likedByMe: false,
   })
-  const rail = [item(onLead[0], x.lead, 860), item(x.reactions[0], x.original, 2140), item(x.reactions[1], x.original, 0), item(x.reactions[2], x.original, 312)]
+  // v8.3: words reactions too (to a photo, as "SUCH A CUTIE" on Production, and words to words), for the thumbnails.
+  const wordsPost = x.post(41, x.marcus, 'Hot take: the best pesto is made with wild garlic, not basil.', 2, { likeCount: 64 })
+  const cutie = x.post(42, x.priya, 'Such a cutie', 0.4, { likeCount: 1 })
+  const agree = x.post(43, x.lena, 'Agree. And a squeeze of lemon, always.', 1.4, { likeCount: 27 })
+  const rail = [item(onLead[0], x.lead, 860), item(cutie, x.later, 1), item(x.reactions[0], x.original, 2140), item(x.reactions[1], x.original, 0), item(agree, wordsPost, 27), item(x.reactions[2], x.original, 312), item(onLead[1], x.lead, 41)]
   const top = [
     { ...item(x.reactions[0], x.original, 2140), rank: 1, windowLikeCount: 3480 },
     { ...item(x.reactions[1], x.original, 1500), rank: 2, windowLikeCount: 2710 },
