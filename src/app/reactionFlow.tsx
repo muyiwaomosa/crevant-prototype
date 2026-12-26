@@ -9,7 +9,7 @@ import { useAppApi } from './AppApiContext'
 import { ConfirmSheet } from './confirm'
 import { OriginalCard, TakeOriginalHero } from './reactions'
 import { ReactionModes, firstName, originalNoun, type ReactionHow } from './reactionChooser'
-import { ReactionPlayer, type Corner, type PlayerOriginal004B } from './reactionPlayer'
+import { ReactionPlayer, immersiveAspect, type Corner, type PlayerOriginal004B } from './reactionPlayer'
 import { UPLOAD_ALIGNMENT, WRITE_SHOW_AT } from './reactionQuestions'
 import { RecordReaction, type RecordedClip, type RecorderPolicy } from './reactionRecorder'
 import { clock, encodePieces, pieceInputs, reactionTimeline, spokenTime } from './reactionTimeline'
@@ -249,12 +249,16 @@ function ShareButtons({
  */
 const CLEAR_OF_SHARE = 'scroll-mb-[calc(env(safe-area-inset-bottom)+172px)] desk:scroll-mb-20'
 
-/** The original as the reaction player shows it (its links are read here). */
+/**
+ * The original as the reaction player shows it (its links are read here), with its own shape, as the reaction's page
+ * gives it (RecordedReaction): the preview is what others will see, so a landscape original is framed as landscape
+ * there too, never as a portrait.
+ */
 function usePlayerOriginal(original: ReactionOriginal): PlayerOriginal004B {
   const isVideo = original.media?.kind === 'video'
   const links = useVideoLinks(isVideo ? original.id : null)
   return isVideo && original.media?.kind === 'video'
-    ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs }
+    ? { kind: 'video', src: links?.src ?? null, poster: links?.poster ?? null, durationMs: original.media.durationMs, aspect: immersiveAspect(original.media.width, original.media.height) }
     : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p> }
 }
 

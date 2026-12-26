@@ -63,6 +63,27 @@ const PIP_GAP_PX = 12
 export const REVEAL_MS = 4000
 const TIP_KEY = 'sp.reaction.headphonesTip'
 
+/**
+ * The original's window takes the original's own shape (founder report, Dec 26: a landscape video was cut to a portrait
+ * window, so the reactor never saw the whole video). Held between 9:16 and 16:9; with no usable size (or a text post),
+ * the 3:4 window as before. A landscape original gets a wider window so the whole picture stays readable, a square one
+ * a little wider; a portrait one keeps today's size. The video inside is contained, so nothing is cut even when the
+ * stored size is off.
+ */
+export type PipShape = { ratio: number; kind: 'portrait' | 'square' | 'landscape' }
+export function pipShape(media: ReactionOriginal['media'] | null | undefined): PipShape {
+  const w = media && (media.kind === 'video' || media.kind === 'photo') ? media.width : 0
+  const h = media && (media.kind === 'video' || media.kind === 'photo') ? media.height : 0
+  if (!(w > 0 && h > 0)) return { ratio: 3 / 4, kind: 'portrait' }
+  const ratio = Math.min(16 / 9, Math.max(9 / 16, w / h))
+  return { ratio, kind: ratio >= 1.2 ? 'landscape' : ratio > 0.84 ? 'square' : 'portrait' }
+}
+const PIP_WIDTH: Record<PipShape['kind'], string> = {
+  portrait: 'w-[36%] max-w-[220px]',
+  square: 'w-[44%] max-w-[260px]',
+  landscape: 'w-[62%] max-w-[360px]',
+}
+
 const constraints = (f: Facing): MediaStreamConstraints => ({ video: { facingMode: { ideal: f } }, audio: true })
 function stopAll(stream: MediaStream | null) {
   stream?.getTracks().forEach((t) => t.stop())
@@ -543,6 +564,7 @@ export function RecordReaction({
 
   const front = facing === 'user'
   const pipPost = { id: original.id, media: original.media, author: original.author, body: original.body } as Post
+  const shape = pipShape(original.media)
   const ring = Math.min(1, recordedMs / MAX_TOTAL_CLIP_MS)
   const C = 2 * Math.PI * 42
   const recording = phase === 'recording'
@@ -623,7 +645,7 @@ export function RecordReaction({
 
       {/* The original, in its corner, with its own play and pause. */}
       <div
-        className={clsx('absolute z-10 w-[36%] max-w-[220px] touch-none select-none overflow-hidden rounded-2xl border-2 border-on-media bg-surface-media shadow-lg', CORNER_CLASS[corner], corner.startsWith('top') && 'mt-[calc(64px+env(safe-area-inset-top))]')}
+        className={clsx('absolute z-10 touch-none select-none overflow-hidden rounded-2xl border-2 border-on-media bg-surface-media shadow-lg', PIP_WIDTH[shape.kind], CORNER_CLASS[corner], corner.startsWith('top') && 'mt-[calc(64px+env(safe-area-inset-top))]')}
         style={{
           // In a bottom corner: just above the bottom controls (their gradient's top part holds no control).
           ...(corner.startsWith('bottom') ? { marginBottom: Math.max(0, bottomH - BOTTOM_FADE_PX) + PIP_GAP_PX } : {}),
@@ -637,6 +659,7 @@ export function RecordReaction({
         aria-label={`${name}'s ${isVideo ? 'video' : 'post'}, ${CORNER_NAME[corner]}`}
         data-testid="reaction-pip"
         data-corner={corner}
+        data-shape={shape.kind}
       >
         {isVideo ? (
           <video
@@ -648,11 +671,12 @@ export function RecordReaction({
             onPlay={() => void toggleOriginal(true, true)}
             onPause={() => void toggleOriginal(false, true)}
             onTimeUpdate={(e) => setOrigAt(Math.round(Number(e.currentTarget.currentTime) * 1000) || 0)}
-            className="block aspect-[3/4] w-full object-cover"
+            className="block w-full bg-surface-media object-contain"
+            style={{ aspectRatio: String(shape.ratio) }}
             data-testid="reaction-pip-video"
           />
         ) : original.media?.kind === 'photo' ? (
-          <span className="relative block aspect-[3/4]">
+          <span className="relative block" style={{ aspectRatio: String(shape.ratio) }} data-testid="reaction-pip-photo">
             <PhotoThumb post={pipPost} />
           </span>
         ) : (

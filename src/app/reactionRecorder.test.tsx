@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import type { ReactionOriginal } from './api'
-import { CameraHelp, RecordReaction, groupSegments, type RecordedClip, type RecorderPolicy } from './reactionRecorder'
+import { CameraHelp, RecordReaction, groupSegments, pipShape, type RecordedClip, type RecorderPolicy } from './reactionRecorder'
 import type { Corner } from './reactionPlayer'
 import { encodePieces, originalAt, reactionTimeline } from './reactionTimeline'
 
@@ -173,6 +173,53 @@ describe('Record a reaction: Ready', () => {
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Move to bottom left' }))
     expect(screen.getByTestId('reaction-pip').dataset.corner).toBe('bottom-left')
     expect(said()).toBe("Priya's video moved to the bottom left")
+  })
+})
+
+// Founder report (Production, Dec 26): a landscape original showed in a portrait window while recording, cut at the
+// sides, so the reactor never saw the whole video. The window now takes the original's own shape and contains it.
+describe('Record a reaction: the original at its own shape', () => {
+  const withSize = (width: number, height: number, kind: 'video' | 'photo' = 'video'): ReactionOriginal => ({
+    ...videoOriginal,
+    media: kind === 'video' ? { kind, width, height, description: null, durationMs: 60_000, poster: false } : { kind, width, height, description: null },
+  })
+  it('pipShape: landscape, square and portrait, held between 9:16 and 16:9; no size (or words) keeps 3:4', () => {
+    expect(pipShape(withSize(1920, 1080).media)).toEqual({ ratio: 1920 / 1080, kind: 'landscape' })
+    expect(pipShape(withSize(1280, 720).media).kind).toBe('landscape')
+    expect(pipShape(withSize(1080, 1080).media)).toEqual({ ratio: 1, kind: 'square' })
+    expect(pipShape(withSize(1080, 1350).media).kind).toBe('portrait')
+    expect(pipShape(withSize(720, 1280).media)).toEqual({ ratio: 720 / 1280, kind: 'portrait' })
+    expect(pipShape(withSize(3000, 1000).media).ratio).toBeCloseTo(16 / 9)
+    expect(pipShape(withSize(500, 3000).media).ratio).toBeCloseTo(9 / 16)
+    expect(pipShape(withSize(0, 0).media)).toEqual({ ratio: 3 / 4, kind: 'portrait' })
+    expect(pipShape(null)).toEqual({ ratio: 3 / 4, kind: 'portrait' })
+  })
+  it.each([
+    ['landscape', 1920, 1080, 'w-[62%]'],
+    ['square', 1080, 1080, 'w-[44%]'],
+    ['portrait', 720, 1280, 'w-[36%]'],
+  ] as const)('a %s video original: the window takes its shape and shows it whole (contain, never cover)', async (kind, w, h, width) => {
+    renderRecorder({ original: withSize(w, h) })
+    await waitFor(() => expect(phase()).toBe('ready'))
+    const pip = screen.getByTestId('reaction-pip')
+    expect(pip.dataset.shape).toBe(kind)
+    expect(pip.className).toContain(width)
+    const video = screen.getByTestId('reaction-pip-video')
+    expect(video.className).toContain('object-contain')
+    expect(video.className).not.toMatch(/object-cover|aspect-\[3\/4\]/)
+    expect(video.style.aspectRatio).toBe(String(Math.min(16 / 9, Math.max(9 / 16, w / h))))
+  })
+  it('a landscape photo original is framed at its own shape too', async () => {
+    renderRecorder({ original: withSize(1600, 900, 'photo') })
+    await waitFor(() => expect(phase()).toBe('ready'))
+    expect(screen.getByTestId('reaction-pip').dataset.shape).toBe('landscape')
+    expect(screen.getByTestId('reaction-pip-photo').style.aspectRatio).toBe(String(1600 / 900))
+  })
+  it('a written original keeps the 3:4 window', async () => {
+    renderRecorder({ original: textOriginal })
+    await waitFor(() => expect(phase()).toBe('ready'))
+    expect(screen.getByTestId('reaction-pip').dataset.shape).toBe('portrait')
+    expect(screen.queryByTestId('reaction-pip-video')).toBeNull()
   })
 })
 
