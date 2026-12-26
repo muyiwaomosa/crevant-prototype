@@ -19,6 +19,8 @@ import { MentionText } from './mentionText'
 
 type Store = {
   pieces: Map<string, { value: TakePiece[] | null; at: number }>
+  /** The takes whose read has come back (with pieces, without, or failed: then shown as ordinary takes). */
+  settled: Set<string>
   request(id: string): void
   subscribe(fn: () => void): () => void
 }
@@ -32,6 +34,7 @@ function pieceStore(api: ReturnType<typeof useAppApi>): Store {
   let timer: ReturnType<typeof setTimeout> | null = null
   const store: Store = {
     pieces: new Map(),
+    settled: new Set(),
     request(id) {
       const have = store.pieces.get(id)
       if (!api.takeSegments || queue.has(id) || (have && Date.now() - have.at < TTL_MS)) return
@@ -54,6 +57,7 @@ function pieceStore(api: ReturnType<typeof useAppApi>): Store {
     } catch {
       // An extra: the take still shows as an ordinary take.
     }
+    for (const id of ids) store.settled.add(id)
     listeners.forEach((fn) => fn())
   }
   stores.set(api, store)
@@ -62,16 +66,26 @@ function pieceStore(api: ReturnType<typeof useAppApi>): Store {
 
 /** The pieces of a take, or null (an ordinary take, the switch off, or not read yet). */
 export function useTakePieces(postId: string, isTake: boolean): TakePiece[] | null {
+  return useTakePiecesRead(postId, isTake).pieces
+}
+
+/**
+ * The pieces as useTakePieces gives them, and whether the read has settled: true once it has come back (or failed), or
+ * straight away when nothing is read (the switches off, not a take, or the read missing). Splitpost v8.3: the reaction
+ * page waits for it before choosing a layout, so a recorded reaction never shows another layout first.
+ */
+export function useTakePiecesRead(postId: string, isTake: boolean): { pieces: TakePiece[] | null; settled: boolean } {
   const api = useAppApi()
-  const on = useFeaturesState()?.takeSequencing === true && isTake
+  const features = useFeaturesState()
+  const on = features?.takeSequencing === true && isTake
   const store = pieceStore(api)
   const [, bump] = useState(0)
   useEffect(() => (on ? store.subscribe(() => bump((v) => v + 1)) : undefined), [store, on])
   useEffect(() => {
     if (on) store.request(postId)
   }, [store, postId, on])
-  if (!on) return null
-  return store.pieces.get(postId)?.value ?? null
+  if (!on) return { pieces: null, settled: features !== undefined || !isTake }
+  return { pieces: store.pieces.get(postId)?.value ?? null, settled: !api.takeSegments || store.settled.has(postId) || store.pieces.has(postId) }
 }
 
 export function SequencedTake({
