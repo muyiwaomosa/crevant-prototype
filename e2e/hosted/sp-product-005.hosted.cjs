@@ -1201,7 +1201,25 @@ async function run(browser, w, theme) {
       if (sw.reaction_identity && (g.locked === false || g.handle)) problems.push('before playback the floating window is not locked (or a move handle shows)')
       // Founder request (Dec 24): the floating window is filled (object-fit cover, no thin strip on navy), the main
       // picture whole (contain); a clip shows its poster, or its first frame (#t=0.1) where it has none.
-      if (sw.reaction_identity && created) {
+      // Splitpost v8.3 (founder, Dec 26): with reaction_identity on the player opens stacked (the member's last choice is
+      // remembered on the device; a fresh browser has none): the original and the reaction each in a frame of their own,
+      // neither covering the other, the controls under both. Picture in picture is measured as before.
+      const layout = await immersive.evaluate((el) => el.querySelector('[data-testid="reaction-player"]')?.getAttribute('data-layout') ?? null)
+      if (sw.reaction_identity && layout === 'stacked') {
+        const st = await immersive.evaluate((el) => {
+          const r = (s) => el.querySelector(s)?.getBoundingClientRect() || null
+          const a = r('[data-testid="reaction-original"]'), b = r('[data-testid="reaction-own"]'), c = r('[data-testid="reaction-controls"]')
+          const over = (x, y) => !!x && !!y && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1
+          const ov = el.querySelector('video[data-testid="reaction-original-video"]')
+          return { overlap: over(a, b), controlsOver: over(c, a) || over(c, b), originalFit: ov ? getComputedStyle(ov).objectFit : null, toggle: !!el.querySelector('[data-testid="reaction-layout-pip"]') }
+        })
+        notes.push(`stacked: the two overlap ${st.overlap}, the controls cover a picture ${st.controlsOver}, the original fitted ${st.originalFit}, the PiP toggle ${st.toggle}`)
+        if (st.overlap) problems.push('stacked: the original and the reaction overlap')
+        if (st.controlsOver) problems.push('stacked: the controls cover a picture')
+        if (st.originalFit !== null && st.originalFit !== 'contain') problems.push(`stacked: the original is fitted with ${st.originalFit}, not contain (it is cropped)`)
+        if (!st.toggle) problems.push('stacked: no Picture in picture toggle')
+      }
+      if (sw.reaction_identity && created && layout !== 'stacked') {
         // Whichever leads: the reaction is the small window by default; with design_v3 on the reaction leads (the main
         // picture) and the original is the small window. The same properties are measured on whichever is where.
         const fit = await immersive.evaluate((el) => {

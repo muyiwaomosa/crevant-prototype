@@ -627,3 +627,161 @@ describe('Activity with design_v3 off', () => {
     expect(screen.queryByTestId('activity-filter-posts')).toBeNull()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Splitpost v8.3: the reaction view (reactionView.tsx). Stacked by default (nothing covers anything), picture in
+// picture on request (remembered on this device), the original at its own shape and never cropped.
+describe.each(['light', 'dark'] as const)('the reaction view, %s skin', (skin) => {
+  const LANDSCAPE: Post = { ...ORIGINAL, id: '00000000-0000-4000-b000-000000000084', body: 'Rehearsal, from the back row.', media: { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 2000, poster: false } as never }
+  const TEXT: Post = { ...ORIGINAL, id: '00000000-0000-4000-b000-000000000104', body: 'Hot take: the best bread is the one you share.', media: null }
+  const VIDEO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000085', body: 'I followed the lowest sound. It was the toaster.', media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 6000, poster: false } as never }
+  const PHOTO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000086', media: { kind: 'photo', path: 'p/r.jpg', width: 1080, height: 1350, alt: null } as never }
+  const WORDS: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000087', body: 'Wild garlic pesto, every spring.', media: null }
+  const asOriginal = (p: Post) => ({ id: p.id, author: p.author, body: p.body, createdAt: p.createdAt, media: p.media })
+  const open = (reaction: Post, original: Post, switches: Partial<Features> = {}) => {
+    setSkin(skin)
+    renderApp(
+      makeApi(
+        { ...V3, reactions: true, reactionsAvailable: true, reactionIdentity: true, takeV2: true, videoPosts: true, videoPlayback: true, ...switches },
+        {
+          post: async (id: string) => (id === reaction.id ? reaction : id === original.id ? original : null),
+          postTakes: async () => [],
+          postReactions: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, i === reaction.id ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: original.author, original: asOriginal(original) } } : { takes: 0, takeAllowed: false, reaction: null }])) as never,
+          comments: async () => [],
+        } as never,
+      ),
+      `/app/post/${reaction.id}`,
+    )
+  }
+  const frame = () => screen.findByTestId('v8-reaction-frame')
+
+  it('a video reaction to a landscape video: stacked by default, the original full width at 16:9 and never cropped, the reaction under it', async () => {
+    open(VIDEO_REACTION, LANDSCAPE)
+    const f = await frame()
+    expect(f.dataset.layout).toBe('stacked')
+    expect(f.dataset.shape).toBe('landscape')
+    expect(f.dataset.flow).toBe('stack')
+    const original = within(f).getByTestId('v8-rxf-original')
+    const reaction = within(f).getByTestId('v8-rxf-reaction')
+    expect(Number(original.style.aspectRatio)).toBeCloseTo(16 / 9, 3)
+    expect(Number(reaction.style.aspectRatio)).toBeCloseTo(4 / 3, 3)
+    // Each in its own cell: the original comes first and nothing sits over it (no window in this layout).
+    expect(original.compareDocumentPosition(reaction) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(f).queryByTestId('v8-rxf-swap')).toBeNull()
+    // The original's video and photo are fitted (contain) in their frame; the CSS says so for every place it can show.
+    expect(css).toMatch(/\.v8o-rxf-media, \.v8o-rxf-main\) video \{[^}]*object-fit: contain/)
+    expect(css).toMatch(/\.v8o-rxf-cell\[data-side='original'\], \.v8o-rxf-main\) img \{[^}]*object-fit: contain !important/)
+    // The reaction's video plays and counts as before; the original's plays here as a preview.
+    expect(within(original).getByTestId('post-video')).toBeTruthy()
+    expect(within(reaction).getByTestId('post-video')).toBeTruthy()
+    // The chips: the original's links to its page; both say whose and what.
+    const chip = within(original).getByRole('link', { name: 'Open Marcus Bell’s original video' })
+    expect(chip.getAttribute('href')).toBe(`/app/post/${LANDSCAPE.id}`)
+    expect(within(reaction).getByTestId('v8-rxf-reaction-chip-sub').textContent).toBe('Video reaction')
+    // The colour block: who reacted to what, and the words in capitals.
+    expect(screen.getByTestId('v8-reacted-to').textContent).toContain('reacted to “Rehearsal, from the back row.”')
+    expect(screen.getByTestId('post-caption').textContent).toContain('I followed the lowest sound. It was the toaster.')
+    await noViolations(screen.getByTestId('post'))
+  })
+
+  it('picture in picture on request: remembered on this device; the frame keeps the original’s shape; the window swaps and moves', async () => {
+    open(VIDEO_REACTION, LANDSCAPE)
+    await frame()
+    fireEvent.click(screen.getByRole('button', { name: 'Picture in picture' }))
+    expect(window.localStorage.getItem('splitpost.reaction_layout')).toBe('pip')
+    const f = screen.getByTestId('v8-reaction-frame')
+    expect(f.dataset.layout).toBe('pip')
+    expect(Number(f.style.getPropertyValue('--rxf-r'))).toBeCloseTo(16 / 9, 3)
+    const pip = within(f).getByTestId('v8-rxf-swap')
+    // The window keeps its own shape (the portrait reaction's), and is small (30% of the width, CSS).
+    expect(Number(pip.dataset.ratio)).toBeCloseTo(9 / 16, 2)
+    expect(css).toMatch(/\.v8o-rxf-pip \{[^}]*width: 30%/)
+    expect(pip.getAttribute('aria-label')).toBe('Show Theo Adeyemi’s video reaction larger')
+    expect(pip.dataset.corner).toBe('top-right')
+    fireEvent.click(pip)
+    expect(f.dataset.main).toBe('reaction')
+    expect(screen.getByTestId('v8-rxf-status').textContent).toBe('Showing Theo Adeyemi’s video reaction larger')
+    expect(within(f).getByTestId('v8-rxf-swap').getAttribute('aria-label')).toBe('Show Marcus Bell’s original video larger')
+    fireEvent.click(screen.getByTestId('v8-rxf-move'))
+    expect(within(f).getByTestId('v8-rxf-swap').dataset.corner).toBe('bottom-right')
+    cleanup()
+    // Opened again: picture in picture, as last chosen.
+    open(VIDEO_REACTION, LANDSCAPE)
+    expect((await frame()).dataset.layout).toBe('pip')
+    fireEvent.click(screen.getByTestId('reaction-layout-stacked'))
+    expect(window.localStorage.getItem('splitpost.reaction_layout')).toBeNull()
+    expect(screen.getByTestId('v8-reaction-frame').dataset.layout).toBe('stacked')
+  })
+
+  it('a photo reaction to a portrait photo: side by side at the original’s height; Swap puts the reaction first', async () => {
+    open(PHOTO_REACTION, ORIGINAL)
+    const f = await frame()
+    expect(f.dataset.flow).toBe('side')
+    expect(f.dataset.shape).toBe('portrait')
+    expect(Number(within(f).getByTestId('v8-rxf-original').style.aspectRatio)).toBeCloseTo(0.8, 3)
+    expect(Number(within(f).getByTestId('v8-rxf-reaction').style.aspectRatio)).toBeCloseTo(0.8, 3)
+    expect(within(f).getByRole('img', { name: 'Marcus Bell’s original photo' })).toBeTruthy()
+    expect(within(f).getByRole('img', { name: 'Theo Adeyemi’s photo reaction' })).toBeTruthy()
+    const swap = screen.getByRole('button', { name: 'Swap Marcus Bell’s original and Theo Adeyemi’s reaction' })
+    fireEvent.click(swap)
+    expect(f.dataset.first).toBe('reaction')
+    const cells = within(f).getByTestId('v8-rxf-cells').children
+    expect(cells[0].getAttribute('data-side')).toBe('reaction')
+    expect(screen.getByTestId('v8-rxf-status').textContent).toBe('Theo Adeyemi’s reaction first')
+  })
+
+  it('a written reaction: the original alone (no window, no layout row), the words in the colour block', async () => {
+    open(WORDS, ORIGINAL)
+    const f = await frame()
+    expect(within(f).queryByTestId('v8-rxf-reaction')).toBeNull()
+    expect(screen.queryByTestId('reaction-layout-bar')).toBeNull()
+    expect(screen.getByTestId('post-caption').textContent).toContain('Wild garlic pesto, every spring.')
+  })
+
+  it('a reaction to a written post: the original’s words on its colour, linking to it; Stacked only (a window would cover the words)', async () => {
+    open(PHOTO_REACTION, TEXT)
+    const f = await frame()
+    expect(f.dataset.shape).toBe('text')
+    const card = within(f).getByTestId('v8-rxf-original')
+    expect(card.getAttribute('href')).toBe(`/app/post/${TEXT.id}`)
+    expect(card.getAttribute('aria-label')).toBe('Open Marcus Bell’s original post: Hot take: the best bread is the one you share.')
+    expect(within(card).getByTestId('v8-rxf-words').textContent).toBe(TEXT.body)
+    expect(screen.queryByTestId('reaction-layout-pip')).toBeNull()
+    window.localStorage.setItem('splitpost.reaction_layout', 'pip')
+    cleanup()
+    open(PHOTO_REACTION, TEXT)
+    expect((await frame()).dataset.layout).toBe('stacked')
+  })
+
+  it('the 50/50 chip only while live_points and reaction_identity are both on', async () => {
+    open(PHOTO_REACTION, ORIGINAL)
+    await frame()
+    expect(screen.queryByTestId('v8-split-chip')).toBeNull()
+    cleanup()
+    open(PHOTO_REACTION, ORIGINAL, { livePoints: true })
+    await frame()
+    expect(await screen.findByTestId('v8-split-chip')).toBeTruthy()
+  })
+})
+
+describe('the reaction view with design_v3 off', () => {
+  it('is today’s classic reaction post: no v8 frame or layout row', async () => {
+    const PHOTO_REACTION: Post = { ...REACTION, id: '00000000-0000-4000-b000-000000000086', media: { kind: 'photo', path: 'p/r.jpg', width: 1080, height: 1350, alt: null } as never }
+    renderApp(
+      makeApi(
+        { reactions: true, reactionsAvailable: true, reactionIdentity: true },
+        {
+          post: async (id: string) => (id === PHOTO_REACTION.id ? PHOTO_REACTION : null),
+          postReactions: async () => ({ [PHOTO_REACTION.id]: { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: MARCUS, original: { id: ORIGINAL.id, author: MARCUS, body: ORIGINAL.body, createdAt: ORIGINAL.createdAt, media: ORIGINAL.media } } } }) as never,
+          comments: async () => [],
+        } as never,
+      ),
+      `/app/post/${PHOTO_REACTION.id}`,
+    )
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-post-id')).toBe(PHOTO_REACTION.id))
+    await waitFor(() => expect(screen.queryByTestId(/^reaction-(immersive|split-card|embed)$/)).toBeTruthy())
+    expect(screen.getByTestId('post').getAttribute('data-v8')).toBeNull()
+    expect(screen.queryByTestId('v8-reaction-frame')).toBeNull()
+    expect(screen.queryByTestId('reaction-layout-bar')).toBeNull()
+  })
+})

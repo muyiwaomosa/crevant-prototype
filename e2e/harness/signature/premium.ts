@@ -10,6 +10,7 @@ import { premiumSplitOverrides } from './premiumSplit'
 import { withV8Home } from './v8home'
 import { withV8Discover } from './v8discover'
 import { withV81Post } from './v81post'
+import { withV83ReactView } from './v83reactview'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -127,7 +128,7 @@ export function premiumOverrides(o: {
   } as Partial<AppApi>
   // v8 Home (design_v3): the reactions rails and strips (v8home.ts).
   // Splitpost v8.1 (v81post.ts): post skins and stories (&px=1).
-  const v8 = withV81Post(withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya }), { lead, later, original })
+  const v8 = withV81Post(withV83ReactView(withV8Home(api, { original, lead, later, reactions, photo, post, lena: o.lena, marcus: o.marcus, priya: o.priya }), { photo, post, lena: o.lena, marcus: o.marcus, ago: o.ago, lead }), { lead, later, original })
   // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
   // v8.1 Discover (&disc=long) and the Clique member screen's catch-up read (v8discover.ts).
   const v81 = withV8Discover(v8, { post, photo, priya: o.priya, marcus: o.marcus, noor: o.noor, lena: o.lena })
