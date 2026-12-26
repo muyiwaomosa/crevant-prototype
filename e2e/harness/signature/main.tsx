@@ -430,6 +430,23 @@ if (SP === 'sp005ui') Object.assign(known, sp005uiOverrides({ me: ME, priya: PRI
 if (SP === 'premium') Object.assign(known, premiumOverrides({ me: ME, priya: PRIYA, lena: LENA, marcus: MARCUS, noor: NOOR, theo: THEO, hana: HANA, ago, photos: PHOTOS, relationships, relationship, progress }))
 // v8 Profile + Create (bucket profile-create): Noor's profile, your own profile's tabs, covers and Member since.
 if (SP === 'premium') Object.assign(known, v8ProfileOverrides({ me: ME, noor: NOOR, priya: PRIYA, hana: HANA, marcus: MARCUS, ago, photos: PHOTOS, base: { ...known } }))
+// &vid=1: video posts play a clip (the preview script serves /__preview/clip.webm) with video_autoplay on, to photograph
+// a video autoplaying muted (its sound button and progress line). Sample clip only; nothing is sent anywhere.
+if (new URLSearchParams(window.location.search).get('vid') === '1') {
+  const features = known.features!
+  Object.assign(known, {
+    videoLinks: async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: '/__preview/clip.webm', poster: null }])),
+    features: async () => ({ ...(await features()), videoPosts: true, videoPlayback: true, videoAutoplay: true }),
+  })
+  // The first post on Home is a video here.
+  const homeFeed = known.homeFeed!
+  Object.assign(known, {
+    homeFeed: async (...args: Parameters<AppApi['homeFeed']>) => {
+      const list = (await homeFeed(...args)) as Post[]
+      return list.map((p, i) => (i === 0 ? { ...p, media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 12000, poster: false } } : p))
+    },
+  })
+}
 // SP-PRODUCT-006A (?sp=signature): the Signature look (design_v2) on the ordinary Home, with the Activity bell; add
 // &paused=1 for paused points. Sample people and points only.
 if (SP === 'signature') {
