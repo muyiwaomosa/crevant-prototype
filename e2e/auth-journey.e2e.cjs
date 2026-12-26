@@ -141,13 +141,24 @@ async function shows(locator, timeout = 5000) {
     const emailA = `founder-${RUN}@example.test`
     let resetCode = ''
 
-    // 1. Signed-out visitors are sent to sign in; there is no sign-up.
+    // 1. Signed-out visitors to /app see Welcome (founder-approved Dec 26); deep links are sent to sign in; there is no sign-up.
     {
       const ctx = await newContext(browser)
       const page = await ctx.newPage()
       await page.goto(`${APP}/app`)
-      await page.waitForURL(/\/sign-in\?next=%2Fapp$/)
-      check('signed-out visitors to /app are sent to sign in, with a way back', true)
+      const welcome = page.getByTestId('auth-v8-welcome')
+      check(
+        'signed-out visitors to /app see Welcome: Create account goes to registration (an invitation is still needed), Sign in to sign in, and the waitlist is offered',
+        (await shows(welcome)) &&
+          new URL(page.url()).pathname === '/app' &&
+          (await welcome.getByRole('link', { name: 'Create account' }).getAttribute('href')) === '/register' &&
+          (await welcome.getByRole('link', { name: 'Sign in' }).getAttribute('href')) === '/sign-in' &&
+          /\/join$/.test(await welcome.getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')) &&
+          !/sign up/i.test(await welcome.innerText()),
+      )
+      await page.goto(`${APP}/app/account`)
+      await page.waitForURL(/\/sign-in\?next=%2Fapp%2Faccount$/)
+      check('signed-out deep links are sent to sign in, with a way back', true)
       const text = await page.locator('main').innerText()
       check('sign-in page has no open sign-up: Join Splitpost (with an invitation) goes to registration, the waitlist is offered without one (founder decisions Dec 15)', !/sign up/i.test(text) && text.includes('Joining needs an invitation') && (await page.getByRole('link', { name: 'Join Splitpost' }).getAttribute('href')) === '/register' && /\/join$/.test(await page.getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')))
       await page.goto(`${APP}/sign-up`)

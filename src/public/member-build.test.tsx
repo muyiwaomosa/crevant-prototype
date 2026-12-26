@@ -67,7 +67,31 @@ beforeEach(() => {
   where = ''
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  window.localStorage.removeItem('splitpost.design-v3-seen')
+})
+
+// v8.3 (founder-approved Dec 26): signed out, the members area's front door (/app) shows Welcome while the v8 look
+// shows (the default); on a device whose members area last saw design_v3 off it is Sign in, as before. Both are tested.
+const LOOKS = ['v8', 'classic'] as const
+let look: (typeof LOOKS)[number] = 'v8'
+function setLook(l: (typeof LOOKS)[number]) {
+  look = l
+  if (l === 'classic') window.localStorage.setItem('splitpost.design-v3-seen', 'off')
+  else window.localStorage.removeItem('splitpost.design-v3-seen')
+}
+async function frontDoor() {
+  if (look === 'classic') {
+    await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
+    expect(screen.queryByTestId('auth-v8-welcome')).toBeNull()
+    return
+  }
+  await waitFor(() => expect(where).toBe('/app'))
+  expect(await screen.findByTestId('auth-v8-welcome')).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Post. React. Split 50/50.')
+  expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in')
+}
 
 describe('a member app build on a Preview address', () => {
   it('is recognised as the member app, though the address is not app.splitpost.ca', () => {
@@ -75,25 +99,29 @@ describe('a member app build on a Preview address', () => {
     expect(onMemberAppHost()).toBe(true)
   })
 
-  for (const path of ['/', '/join', '/join/creator', '/pilot-access', '/request-invite', '/no-such-page']) {
-    it(`${path} goes to /app, then sign in: no public page`, async () => {
-      renderAt(path)
-      await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
-      expect(text()).not.toMatch(PUBLIC)
-      // Sign in is the approved Join screen's layout (SP-UX-001 A2): no site header.
-      expect(screen.getByTestId('auth-layout')).toBeTruthy()
-      expect(screen.queryByTestId('member-host-header')).toBeNull()
-    })
-  }
-
-  it('client-side navigation to a public page lands on sign in instead', async () => {
-    renderAt('/privacy', ['/', '/join'])
-    for (const to of ['/', '/join']) {
-      await act(async () => fireEvent.click(screen.getByTestId(`go-${to}`)))
-      await waitFor(() => expect(where).toBe('/sign-in?next=%2Fapp'))
-      expect(text(), to).not.toMatch(PUBLIC)
+  for (const l of LOOKS)
+    for (const path of ['/', '/join', '/join/creator', '/pilot-access', '/request-invite', '/no-such-page']) {
+      it(`${l}: ${path} goes to /app, then ${l === 'v8' ? 'Welcome' : 'sign in'}: no public page`, async () => {
+        setLook(l)
+        renderAt(path)
+        await frontDoor()
+        expect(text()).not.toMatch(PUBLIC)
+        // Sign in is the approved Join screen's layout (SP-UX-001 A2), Welcome its own screen: no site header.
+        if (l === 'classic') expect(screen.getByTestId('auth-layout')).toBeTruthy()
+        expect(screen.queryByTestId('member-host-header')).toBeNull()
+      })
     }
-  })
+
+  for (const l of LOOKS)
+    it(`${l}: client-side navigation to a public page lands on ${l === 'v8' ? 'Welcome' : 'sign in'} instead`, async () => {
+      setLook(l)
+      renderAt('/privacy', ['/', '/join'])
+      for (const to of ['/', '/join']) {
+        await act(async () => fireEvent.click(screen.getByTestId(`go-${to}`)))
+        await frontDoor()
+        expect(text(), to).not.toMatch(PUBLIC)
+      }
+    })
 
   it('links only to member pages, the privacy notice and the labelled public website link', async () => {
     renderAt('/sign-in')

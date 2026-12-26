@@ -355,12 +355,38 @@ describe('password reset', () => {
 })
 
 describe('signed-in pages', () => {
-  it('send visitors who are not signed in to sign in, and back afterwards', async () => {
+  it('send visitors who are not signed in to sign in, and back afterwards (classic look; deep links in every look)', async () => {
+    window.localStorage.setItem('splitpost.design-v3-seen', 'off')
     for (const path of ['/app', '/app/account']) {
       renderAt(path, makeClient())
       await waitFor(() => expect(where).toBe(`/sign-in?next=${encodeURIComponent(path)}`))
       cleanup()
     }
+    window.localStorage.removeItem('splitpost.design-v3-seen')
+    // v8.3: deep links still go to sign in and come back.
+    for (const path of ['/app/account', '/app/discover', '/app?tab=x']) {
+      renderAt(path, makeClient())
+      await waitFor(() => expect(where).toBe(`/sign-in?next=${encodeURIComponent(path)}`))
+      expect(screen.queryByTestId('auth-v8-welcome')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('v8.3: the members area\'s front door shows Welcome to a signed-out visitor, with Create account, Sign in and the waitlist line', async () => {
+    renderAt('/app', makeClient())
+    const welcome = await screen.findByTestId('auth-v8-welcome')
+    expect(where).toBe('/app')
+    expect(within(welcome).getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe('/register')
+    expect(within(welcome).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in')
+    const line = screen.getByTestId('welcome-invite')
+    expect(line.textContent).toBe('Have an invitation? Create account. No invitation? Join the waitlist')
+    expect(within(line).getByRole('link', { name: 'Join the waitlist' }).getAttribute('href')).toBe('/join')
+    expect(screen.getByText('Simulated points during the pilot. No cash value.')).toBeTruthy()
+    // Sign in is still reachable directly.
+    cleanup()
+    renderAt('/sign-in', makeClient())
+    expect(await screen.findByTestId('signin-headline')).toBeTruthy()
+    expect(where).toBe('/sign-in')
   })
 
   it('home reads only the member\'s own profile and says it is ready', async () => {
