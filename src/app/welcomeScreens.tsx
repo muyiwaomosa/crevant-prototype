@@ -1,4 +1,7 @@
 import clsx from 'clsx'
+import { authV8On, useAuthV8Dark } from '../public/auth/authV8'
+import { AuthV8Collage, AuthV8Wordmark } from '../public/auth/AuthV8Frame'
+import '../public/auth/authV8.css'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 
 /**
@@ -189,6 +192,8 @@ export function WelcomeScreens({ memberId, onDone, replay = false }: { memberId?
   const regionRef = useRef<HTMLElement>(null)
   const [still] = useState(prefersReducedMotion)
   const last = index === WELCOME_SCREEN_COUNT - 1
+  const [look] = useState(() => (authV8On() ? 'v8' : undefined))
+  const dark = useAuthV8Dark()
 
   const go = useCallback(
     (next: number) => {
@@ -259,6 +264,10 @@ export function WelcomeScreens({ memberId, onDone, replay = false }: { memberId?
       data-testid="welcome-screens"
       data-screen={index + 1}
       data-first-run={replay ? undefined : 'true'}
+      // v8.3 (authV8.ts): the v8 navy ground, each illustration on a colour block, Archivo capitals. Same words, same art.
+      data-look={look}
+      data-skin={look ? (dark ? 'dark' : 'light') : undefined}
+      data-auth-v8={look ? '' : undefined}
       className="fixed inset-0 z-[60] flex h-dvh flex-col overflow-hidden bg-sp-primary text-sp-bg outline-none"
     >
       {replay && (
@@ -266,6 +275,13 @@ export function WelcomeScreens({ memberId, onDone, replay = false }: { memberId?
           <button type="button" onClick={onDone} className={controlClass}>
             Close
           </button>
+        </div>
+      )}
+      {/* v8.3: the concept board's Welcome: the photo collage and the logo above the screens (decorative; the same on all four). */}
+      {look && (
+        <div className="welcome-v8-top shrink-0">
+          <AuthV8Collage variant="hero" />
+          <AuthV8Wordmark />
         </div>
       )}
       <div
@@ -295,9 +311,9 @@ export function WelcomeScreens({ memberId, onDone, replay = false }: { memberId?
                 data-testid={`welcome-screen-${i + 1}`}
               >
                 <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-6 py-8 sm:px-10">
-                  <p className="text-center font-sp-body text-xs font-semibold uppercase tracking-[0.18em] text-sp-secondary sm:text-sm">{s.eyebrow}</p>
-                  <div className="mx-auto mt-5 w-full max-w-[15rem] sm:mt-6 sm:max-w-[17rem] [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">{s.illustration}</div>
-                  <h1 className="mt-5 text-center font-sp-display text-[clamp(1.875rem,8vw,2.75rem)] font-bold leading-[1.08] tracking-tight text-sp-bg sm:mt-6">
+                  <p className="welcome-eyebrow text-center font-sp-body text-xs font-semibold uppercase tracking-[0.18em] text-sp-secondary sm:text-sm">{s.eyebrow}</p>
+                  <div className="welcome-art mx-auto mt-5 w-full max-w-[15rem] sm:mt-6 sm:max-w-[17rem] [&>svg]:block [&>svg]:h-auto [&>svg]:w-full">{s.illustration}</div>
+                  <h1 className="welcome-headline mt-5 text-center font-sp-display text-[clamp(1.875rem,8vw,2.75rem)] font-bold leading-[1.08] tracking-tight text-sp-bg sm:mt-6">
                     {s.headline}
                   </h1>
                   <div className="mx-auto mt-5 max-w-md space-y-4 text-center sm:mt-6">{s.body}</div>

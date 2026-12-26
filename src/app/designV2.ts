@@ -6,6 +6,7 @@ import './designV2Dark.css'
 import './designV3.css'
 // v8 redesign (design_v3): its tokens and shell, after designV3.css so they replace that look. Gated the same way.
 import './designV8.css'
+import { rememberDesignV3 } from '../public/auth/authV8'
 import { THEME_ATTRIBUTE, effectiveThemeChoice, resolvesDark, useDeviceDark, useThemeChoice, useThemeChosen } from './theme'
 
 /** The root element's attribute that switches on the new visual system's tokens (designV2.css). */
@@ -29,6 +30,11 @@ export function useDesignV2(features: Features | null | undefined): void {
   // Premium redesign, PR A (design_v3): its tokens on top of the design_v2 system. Off, unknown or on leaving the members
   // area, the attribute is removed and nothing in designV3.css matches.
   const v3 = features?.designV3 === true
+  // v8.3: the account screens, shown before any switch can be read, follow what this device last saw (authV8.ts).
+  const known = !!features
+  useEffect(() => {
+    if (known) rememberDesignV3(v3)
+  }, [known, v3])
   useEffect(() => {
     const root = document.documentElement
     if (v3) root.setAttribute(DESIGN_V3_ATTRIBUTE, 'on')
