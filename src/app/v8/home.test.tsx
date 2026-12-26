@@ -468,7 +468,8 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(css).toMatch(/\.v8h-tc\[data-shape='landscape'\] \.v8h-tc-media img \{\s*object-fit: contain;/)
     expect(css).toMatch(/\.v8h-tc\[data-shape='landscape'\] \.v8h-tc-body \{\s*flex: none;/)
     // The landscape picture whole, over a blurred copy that fills the rest (decoration only); a portrait card has none.
-    expect(within(cards[1]).getByTestId('v8-home-trending-fill').getAttribute('src')).toBe('/pop-land.jpg')
+    // The card draws before its picture link resolves: wait for the fill itself.
+    expect((await within(cards[1]).findByTestId('v8-home-trending-fill')).getAttribute('src')).toBe('/pop-land.jpg')
     expect(within(cards[1]).getByTestId('v8-home-trending-picture').getAttribute('src')).toBe('/pop-land.jpg')
     expect(within(cards[0]).queryByTestId('v8-home-trending-fill')).toBeNull()
     expect(css).not.toMatch(/\.v8h-tc\[data-shape='landscape'\] \{[^}]*height/)
