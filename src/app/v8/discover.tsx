@@ -5,7 +5,7 @@ import { discoverTopicPostsOf, type DiscoverPersonCard, type Post, type Reaction
 import type { CatalogInterest, MyInterests, PopularKind, SearchAll } from '../api/ux13Topics'
 import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, profilePath, useLoad } from '../components'
-import { BackButton } from '../navigation'
+import { BackButton, useUrlChoice } from '../navigation'
 import { usePhotoLinks } from '../media'
 import { useVideoLinks } from '../video'
 import { markMediaBroken, mosaicKind, useBrokenMedia, useKeptGridScroll } from '../mosaicGrid'
@@ -774,12 +774,14 @@ const SEARCH_FILTERS: Array<[SearchFilter, string, string | null]> = [
   ['posts', 'Posts', '#FF6B4A'],
   ['topics', 'Interests', '#2B9A84'],
 ]
+const SEARCH_FILTER_KEYS: readonly SearchFilter[] = SEARCH_FILTERS.map(([k]) => k)
 
 export function V8SearchResults({ q, cacheKey }: { q: string; cacheKey: string }) {
   const api = useAppApi()
   const results = useLoad(async () => (await api.ux13Topics?.searchAll(q)) ?? null, [api, q], { cacheKey })
   useKeptGridScroll(`discover-search:${q}`, results.data !== undefined)
-  const [filter, setFilter] = useState<SearchFilter>('all')
+  // v8.3 Back: the results filter is in the address (?show=), so Back from a result returns to the same filter.
+  const [filter, setFilter] = useUrlChoice<SearchFilter>('show', SEARCH_FILTER_KEYS)
   const data: SearchAll | null | undefined = results.data
   const setFollowing = (id: string, following: boolean) =>
     results.setData((d) => (d ? { ...d, creators: d.creators.map((x) => (x.id === id ? { ...x, followedByMe: following } : x)) } : d))
@@ -893,6 +895,7 @@ const TOPIC_TABS: Array<[TopicSort, string]> = [
   ['new', 'New'],
   ['reactions', 'Reactions'],
 ]
+const TOPIC_SORTS: readonly TopicSort[] = TOPIC_TABS.map(([k]) => k)
 
 type InterestCreator = MemberSummaryLike & { listed: boolean; followedByMe: boolean; postingTopics: DiscoverPersonCard['postingTopics']; isNewCreator?: boolean }
 
@@ -939,7 +942,8 @@ export function V8TopicView({
   const me = useMaybeMyProfile()?.profile.id ?? null
   const isBroken = useBrokenMedia()
   const navigate = useNavigate()
-  const [sort, setSort] = useState<TopicSort>('top')
+  // v8.3 Back: Top, New or Reactions is in the address (?sort=), so Back from a post opened here returns to it.
+  const [sort, setSort] = useUrlChoice<TopicSort>('sort', TOPIC_SORTS)
   const list = (posts ?? []).filter((p) => !isBroken(p.id))
   const hero = heroPost(list, isBroken)
   // Top: the most liked of the posts read so far (likes only, never Connection Points); New: newest first, as read.

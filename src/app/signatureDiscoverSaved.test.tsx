@@ -1027,7 +1027,10 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       const list = [by(KOFI, { ...photo('t1'), likeCount: 2 }), by(GRACE, { ...post('t2', 'Fresh words'), likeCount: 9 }), by(KOFI, { ...photo('t3'), likeCount: 5 })]
       const { api } = topicSetup(list)
       renderAt(['/app/discover', '/app/topics/int.food'], api)
-      const hero = await screen.findByTestId('v8-topic-hero')
+      // The hero once the interest's posts are in (it is drawn again then, with the top post's picture behind it; the
+      // switches are known from the first frame since v8.3, so it can show before the posts).
+      await waitFor(() => expect(screen.getByTestId('v8-topic-hero').dataset.postId).toBeTruthy())
+      const hero = screen.getByTestId('v8-topic-hero')
       expect(screen.getByTestId('topic-page').hasAttribute('data-v8-push')).toBe(true)
       expect(within(hero).getByRole('heading', { level: 1, name: 'Food & cooking' })).toBeTruthy()
       expect(hero.textContent).toContain('Recipes and markets.')
@@ -1072,7 +1075,10 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
       const { api } = topicSetup([by(KOFI, photo('t1'))])
       renderAt('/app/topics/int.food', api)
-      const hero = await screen.findByTestId('v8-topic-hero')
+      // The hero once the interest's posts are in (it is drawn again then, with the top post's picture behind it; the
+      // switches are known from the first frame since v8.3, so it can show before the posts).
+      await waitFor(() => expect(screen.getByTestId('v8-topic-hero').dataset.postId).toBeTruthy())
+      const hero = screen.getByTestId('v8-topic-hero')
       expect(within(hero).getByRole('heading', { level: 1, name: 'Food & cooking' })).toBeTruthy()
       fireEvent.click(within(hero).getByTestId('v8-topic-share'))
       await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/app/topics/int.food')))
@@ -1227,6 +1233,44 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       // The arrow keys wrap: right from Reactions is Top.
       fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Reactions' }), { key: 'ArrowRight' })
       expect(within(tabs).getByRole('tab', { name: 'Top' }).getAttribute('aria-selected')).toBe('true')
+    })
+
+    it('v8.3 Back: interest page › New › a post › Back returns to the interest page on New, where it was; Back again, Discover', async () => {
+      const list = [by(KOFI, { ...photo('t1'), likeCount: 2 }), by(GRACE, { ...photo('t2'), likeCount: 9 }), by(KOFI, { ...photo('t3'), likeCount: 5 })]
+      const { api } = setup({ switches: { ...V3, ux13Navigation: true }, topics: { topicPosts: async (_n: string, after: Post | null) => (after ? [] : list) } as Partial<Ux13TopicsApi> })
+      renderAt('/app/topics/int.food', api)
+      const tabs = await screen.findByTestId('v8-interest-tabs')
+      fireEvent.click(within(tabs).getByRole('tab', { name: 'New' }))
+      // The segment is in the address (replacing the entry), so Back from a post finds it.
+      await waitFor(() => expect(here).toBe('/app/topics/int.food?sort=new'))
+      scrollPageTo(640)
+      const tile = within(screen.getByTestId('v8-interest-grid')).getAllByTestId('mosaic-tile')[1]
+      fireEvent.click(tile.closest('a') ?? tile)
+      await waitFor(() => expect(here).toMatch(/^\/app\/post\//))
+      fireEvent.click((await screen.findAllByTestId('nav-back'))[0])
+      await waitFor(() => expect(here).toBe('/app/topics/int.food?sort=new'))
+      expect(within(await screen.findByTestId('v8-interest-tabs')).getByRole('tab', { name: 'New' }).getAttribute('aria-selected')).toBe('true')
+      await waitFor(() => expect(window.scrollY).toBe(640))
+      // Opened directly (nothing of the app before it): Back goes to its parent, Discover, never out of the app.
+      fireEvent.click(screen.getAllByTestId('nav-back')[0])
+      await waitFor(() => expect(here).toBe('/app/discover'))
+    })
+
+    it('v8.3 Back: the search filter is in the address (?show=), so Back from a result returns to it; leaving the search drops it', async () => {
+      const { api } = setup({ switches: { ...V3, ux13Navigation: true } })
+      renderAt('/app/discover?q=found', api)
+      const results = await screen.findByTestId('discover-search-results')
+      fireEvent.click(within(within(results).getByRole('group', { name: 'Show results' })).getByRole('button', { name: 'Posts' }))
+      await waitFor(() => expect(here).toBe('/app/discover?q=found&show=posts'))
+      const tile = within(screen.getByTestId('discover-search-grid')).getAllByTestId('mosaic-tile')[0]
+      fireEvent.click(tile.closest('a') ?? tile)
+      await waitFor(() => expect(here).toMatch(/^\/app\/post\//))
+      act(() => go(-1))
+      await waitFor(() => expect(here).toBe('/app/discover?q=found&show=posts'))
+      const back = await screen.findByTestId('discover-search-results')
+      expect(within(within(back).getByRole('group', { name: 'Show results' })).getByRole('button', { name: 'Posts' }).getAttribute('aria-pressed')).toBe('true')
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Discover' }))
+      await waitFor(() => expect(here).toBe('/app/discover'))
     })
 
     it('v8.1 the interest page: no Reactions tab when none of its posts is a reaction (or reactions are off)', async () => {
