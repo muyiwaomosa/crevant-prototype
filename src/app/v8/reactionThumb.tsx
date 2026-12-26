@@ -1,12 +1,13 @@
 import { useEffect, type ReactNode } from 'react'
 import { CornerDownRight, Play } from 'lucide-react'
-import type { MemberSummary, Post, PostMedia, PostReaction, ReactionItem } from '../api'
+import type { MemberSummary, Post, PostMedia, PostReaction, ReactionItem, ReactionMediaInfo } from '../api'
 import { MemberAvatar } from '../components'
 import { usePhotoLinks } from '../media'
 import { useVideoLinks } from '../video'
 import { markMediaBroken } from '../mosaicGrid'
 import type { V8Field } from '../v8Colour'
 import { v8FieldStyle } from '../v8Primitives'
+import { useSequencePoster } from './reactionPoster'
 import './reactionThumb.css'
 
 /**
@@ -35,6 +36,9 @@ export type ReactionThumbData = {
   original: Post | null
   /** The reaction's own video length (ms) when it is a video. */
   durationMs: number
+  /** v8.3: a sequenced video reaction's media (its clips are pieces, so `own` is null): its first clip's poster is the
+   * front card's picture (reactionPoster.ts). Absent for every other reaction. */
+  sequence?: ReactionMediaInfo | null
 }
 
 const asPost = (id: string, author: MemberSummary, media: PostMedia | null): Post | null => (media ? ({ id, author, media, body: '' } as unknown as Post) : null)
@@ -57,6 +61,7 @@ export function thumbFromItem(r: ReactionItem): ReactionThumbData {
     own: asPost(r.id, r.reactor, own),
     original: asPost(r.original.id, r.original.creator, r.original.media),
     durationMs: m?.kind === 'video' ? (m.durationSeconds ?? 0) * 1000 : 0,
+    sequence: m && m.source === 'sequence' ? m : null,
   }
 }
 
@@ -134,15 +139,22 @@ export type ThumbSize = 'tile' | 'hero' | 'mini'
  * Words to words: the two faces and the quote. The tilt is slight, so a full grid stays calm.
  */
 export function ReactionThumbArt({ d, size, field }: { d: ReactionThumbData; size: ThumbSize; field: V8Field }) {
+  // v8.3: a sequenced video reaction has no own media to sign; its first clip's poster stands in, so the front card
+  // always has a picture when the database says there is one (else the neutral video card, as for any video).
+  const seq = useSequencePoster(d.own ? null : d.id, d.sequence)
+  const seqPic: Pic | null = !d.own && d.sequence?.kind === 'video' ? { src: seq, video: true, placeholder: !seq } : null
   return (
     <PicOf post={d.original}>
       {(orig) => (
         <PicOf post={d.own} onFail>
-          {(own) => (
+          {(ownPic) => {
+            const own = seqPic ?? ownPic
+            return (
             <span className="v8rt" data-size={size} data-has-original={hasPic(orig) ? '' : undefined} data-has-own={hasPic(own) ? '' : undefined} style={v8FieldStyle(field)} aria-hidden="true" data-testid="v8-reaction-thumb">
               <Stack d={d} size={size} orig={orig} own={own} />
             </span>
-          )}
+            )
+          }}
         </PicOf>
       )}
     </PicOf>

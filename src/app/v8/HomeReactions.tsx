@@ -14,6 +14,7 @@ import { V8Capsule, v8FieldStyle } from '../v8Primitives'
 import { paletteField, ringFor, useV8Field, type V8Field, type V8Skin } from '../v8Colour'
 import { PhotoSrc, V8Icon, clock, compactCount, firstOf, reducedMotion, useV8Skin } from './homeShared'
 import { InlineReaction, useFoldedInto, useRegisterRail } from './homeFold'
+import { useSequencePoster } from './reactionPoster'
 
 /**
  * v8 Home (design_v3): the reactions.
@@ -183,7 +184,10 @@ function TopReactionCard({ item, index, skin, src }: { item: V8TopReactionItem; 
   const field = skin === 'light' ? paletteField(index + 4, 'light') : sampled
   const fifty = useReactionPointsNoteShown()
   const video = item.media?.source === 'post' && item.media.kind === 'video'
-  const pip = useVideoLinks(video ? item.id : null)
+  const own = useVideoLinks(video ? item.id : null)?.poster ?? null
+  // v8.3: a sequenced video reaction's picture is its first clip's poster (reactionPoster.ts).
+  const seq = useSequencePoster(item.id, item.media)
+  const poster = own ?? seq
   const rank = item.rank || index + 1
   const likes = item.windowLikeCount
   return (
@@ -207,9 +211,9 @@ function TopReactionCard({ item, index, skin, src }: { item: V8TopReactionItem; 
       <span className="v8h-trc-rank" aria-hidden="true">
         {rank}
       </span>
-      {video && pip?.poster && (
+      {poster && (
         <span className="v8h-trc-pip" aria-hidden="true" data-testid="v8-home-top-pip">
-          <img src={pip.poster} alt="" loading="lazy" decoding="async" />
+          <img src={poster} alt="" loading="lazy" decoding="async" />
           {item.media?.durationSeconds ? <i>{clock(item.media.durationSeconds)}</i> : null}
         </span>
       )}

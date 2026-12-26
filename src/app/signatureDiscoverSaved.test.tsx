@@ -934,6 +934,8 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       expect(video.durationMs).toBe(7000)
       expect(video.original).toBeNull()
       expect(thumbFromItem(rx(3, { media: { kind: 'video', source: 'sequence', width: null, height: null, hasPoster: false, durationSeconds: 20 } }) as never).own).toBeNull()
+      expect(thumbFromItem(rx(4, { media: { kind: 'video', source: 'sequence', width: null, height: null, hasPoster: true, durationSeconds: 20 } }) as never).sequence).toMatchObject({ source: 'sequence', hasPoster: true })
+      expect(photoThumb.sequence).toBeNull()
       expect(reactionLabel(photoThumb)).toBe('Theo Nakamura reacted to Marcus Webb\'s post: Reaction 1. 99 likes')
       const take = by(THEO, post('take1', 'So good'))
       const fromTake = thumbFromTake(take, { state: 'available', originalCreator: MARCUS, original: { id: 'o2', author: MARCUS, body: 'Original', createdAt: ago(9), media: ORIGINAL_PHOTO } })
