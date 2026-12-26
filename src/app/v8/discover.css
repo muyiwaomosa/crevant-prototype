@@ -325,6 +325,10 @@
   height: 100%;
   object-fit: cover;
 }
+/* v8.3: a poster-less video's own frame (videoFrame.tsx), over the placeholder until it draws; never a target. */
+:root[data-design-v3] video.v8d-cover {
+  pointer-events: none;
+}
 
 /* ---------------------------------------------------------------------------
  * Rails: Creators you may like, the interest page's faces.

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { CornerDownRight, Play } from 'lucide-react'
 import type { MemberSummary, Post, PostMedia, PostReaction, ReactionItem, ReactionMediaInfo } from '../api'
 import { MemberAvatar } from '../components'
@@ -8,6 +8,7 @@ import { markMediaBroken } from '../mosaicGrid'
 import type { V8Field } from '../v8Colour'
 import { v8FieldStyle } from '../v8Primitives'
 import { useSequencePoster } from './reactionPoster'
+import { VideoFrame } from './videoFrame'
 import './reactionThumb.css'
 
 /**
@@ -94,7 +95,8 @@ export function reactionLabel(d: ReactionThumbData): string {
 // The pictures: a photo's feed variant or a video's poster (never the file). A failure closes the tile up (the
 // failed-media registry) only for the reaction's own picture; a failed original just falls back to the people.
 
-type Pic = { src: string | null; video: boolean; placeholder: boolean }
+/** `frame`: a poster-less video's signed link, for its own still frame (videoFrame.tsx) over the navy card. */
+type Pic = { src: string | null; video: boolean; placeholder: boolean; frame?: string | null }
 function PicOf({ post, onFail, children }: { post: Post | null; onFail?: boolean; children: (p: Pic) => ReactNode }) {
   if (!post) return <>{children({ src: null, video: false, placeholder: false })}</>
   return post.media?.kind === 'video' ? <PosterPic post={post} onFail={onFail}>{children}</PosterPic> : <PhotoPic post={post} onFail={onFail}>{children}</PhotoPic>
@@ -108,15 +110,29 @@ function PhotoPic({ post, onFail, children }: { post: Post; onFail?: boolean; ch
 }
 function PosterPic({ post, onFail, children }: { post: Post; onFail?: boolean; children: (p: Pic) => ReactNode }) {
   const media = post.media?.kind === 'video' ? post.media : null
-  const links = useVideoLinks(media?.poster ? post.id : null)
+  // v8.3: every video asks for its links (the shared, batched cache): the poster, else the file for its own frame.
+  const links = useVideoLinks(media ? post.id : null)
   void onFail
-  return <>{children({ src: links?.poster ?? null, video: true, placeholder: !media?.poster })}</>
+  const frame = links && !links.poster && links.src ? links.src : null
+  return <>{children({ src: links?.poster ?? null, video: true, placeholder: !media?.poster, frame })}</>
 }
 
 function Img({ pic, className }: { pic: Pic; className?: string }) {
   if (pic.src) return <img src={pic.src} alt="" decoding="async" loading="lazy" className={className ?? 'v8rt-img'} data-testid="v8-reaction-picture" />
-  if (pic.video) return <span className={`v8rt-vidph ${className ?? ''}`} data-testid="v8-reaction-video-neutral"><Play className="size-5 fill-current" strokeWidth={2} /></span>
+  if (pic.video) return <VideoCard frame={pic.frame ?? null} className={className} />
   return null
+}
+
+/** The navy video card; a poster-less video's own still frame over it. A failed frame leaves the navy card (the
+ * reaction is never closed up for it). */
+function VideoCard({ frame, className }: { frame: string | null; className?: string }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  return (
+    <>
+      <span className={`v8rt-vidph ${className ?? ''}`} data-testid="v8-reaction-video-neutral"><Play className="size-5 fill-current" strokeWidth={2} /></span>
+      {frame && failed !== frame && <VideoFrame src={frame} onError={() => setFailed(frame)} className="v8rt-frame" testId="v8-reaction-frame" />}
+    </>
+  )
 }
 
 const hasPic = (p: Pic) => !!p.src || p.video

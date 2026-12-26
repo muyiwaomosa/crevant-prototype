@@ -2,9 +2,10 @@
 // v8.3: the Stacked reaction thumbnail's front card always has a picture: a sequenced video reaction shows its first
 // clip's poster (reactionPoster.ts); without one, the neutral video card; a words reaction keeps its quote.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppApiProvider } from '../AppApiContext'
-import type { AppApi } from '../api'
+import type { AppApi, Post } from '../api'
+import { VideoProvider } from '../video'
 import { V8_LIGHT_BLOCKS } from '../v8Colour'
 import { ReactionThumbArt, type ReactionThumbData } from './reactionThumb'
 import { forgetSequencePosters } from './reactionPoster'
@@ -42,5 +43,54 @@ describe('v8.3 Stacked reaction thumbnail: a sequenced video reaction', () => {
   it('a words reaction keeps its quote', () => {
     show(data({}), {})
     expect(screen.getByText('“Wow”')).toBeTruthy()
+  })
+})
+
+describe('v8.3 Stacked reaction thumbnail: a video without a poster shows its own frame', () => {
+  const OWN = '10000000-0000-4000-8000-000000000010'
+  const ORIG = '10000000-0000-4000-8000-000000000011'
+  const vid = (id: string, poster: boolean) => ({ id, author: THEO, body: '', media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 12000, poster } }) as unknown as Post
+  const showWithVideo = (d: ReactionThumbData, links: Record<string, { src: string; poster: string | null }>) =>
+    render(
+      <AppApiProvider api={{ videoStatus: async () => null, videoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((i) => links[i]).map((i) => [i, links[i]])) } as unknown as AppApi}>
+        <VideoProvider>
+          <ReactionThumbArt d={d} size="tile" field={V8_LIGHT_BLOCKS[0]} />
+        </VideoProvider>
+      </AppApiProvider>,
+    )
+
+  it("the reaction's own poster-less video: the still frame on the front card (muted, inline, metadata only, never playing), the duration kept", async () => {
+    showWithVideo(data({ own: vid(OWN, false) }), { [OWN]: { src: '/v/own.mp4', poster: null } })
+    // The links resolve after the first render: wait for the frame itself.
+    const frame = (await screen.findByTestId('v8-reaction-frame')) as HTMLVideoElement
+    expect(frame.closest('.v8rt-stack-front')).toBeTruthy()
+    expect(frame.getAttribute('src')).toBe('/v/own.mp4#t=0.5')
+    expect(frame.muted).toBe(true)
+    expect(frame.autoplay).toBe(false)
+    expect(frame.controls).toBe(false)
+    expect(frame.getAttribute('preload')).toBe('metadata')
+    expect(frame.hasAttribute('playsinline')).toBe(true)
+    expect(frame.getAttribute('aria-hidden')).toBe('true')
+    expect(screen.getByTestId('v8-reaction-thumb').querySelector('.v8rt-dur')?.textContent).toBe('0:12')
+    expect(screen.queryByText('“Wow”')).toBeNull()
+  })
+  it("the original's poster-less video: the still frame on the card behind", async () => {
+    showWithVideo(data({ original: vid(ORIG, false) }), { [ORIG]: { src: '/v/orig.mp4', poster: null } })
+    const frame = await screen.findByTestId('v8-reaction-frame')
+    expect(frame.closest('.v8rt-stack-back')).toBeTruthy()
+    expect(frame.getAttribute('src')).toBe('/v/orig.mp4#t=0.5')
+  })
+  it('with a poster: the poster picture, no frame', async () => {
+    showWithVideo(data({ own: vid(OWN, true) }), { [OWN]: { src: '/v/own.mp4', poster: '/p/own.jpg' } })
+    expect((await screen.findByTestId('v8-reaction-picture')).getAttribute('src')).toBe('/p/own.jpg')
+    expect(screen.queryByTestId('v8-reaction-frame')).toBeNull()
+  })
+  it('a failed frame falls back to the navy video card; the reaction stays', async () => {
+    showWithVideo(data({ own: vid(OWN, false) }), { [OWN]: { src: '/v/own.mp4', poster: null } })
+    const frame = await screen.findByTestId('v8-reaction-frame')
+    fireEvent.error(frame)
+    await waitFor(() => expect(screen.queryByTestId('v8-reaction-frame')).toBeNull())
+    expect(screen.getByTestId('v8-reaction-video-neutral').closest('.v8rt-stack-front')).toBeTruthy()
+    expect(screen.getByTestId('v8-reaction-thumb')).toBeTruthy()
   })
 })
