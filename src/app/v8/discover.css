@@ -1079,20 +1079,10 @@
 }
 
 /* ===========================================================================
- * v8.2 (founder review, Dec 25: "simplify; make it intentional"): the views control (For you | Interests | Reactions,
- * the foundation's .v8-seg) with For you's Filters beside it; For you as one stream with one Creators you may like row;
- * Interests (the member's own marked); Reactions (Top reactions, then the latest).
+ * v8.2 (founder review, Dec 25: "simplify; make it intentional"): the posts stream's Filters; the stream with one
+ * Creators you may like row; the interests (the member's own marked). v8.3 retired the views control (For you |
+ * Interests | Reactions): Discover is the interests, the posts stream its own screen (?tab=posts).
  */
-:root[data-design-v3] .v8d-views {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-:root[data-design-v3] .v8d-views-seg {
-  flex: 1;
-  min-width: 0;
-}
 :root[data-design-v3] .v8d-filters-on {
   position: absolute;
   top: 9px;
@@ -1234,20 +1224,34 @@
   outline-offset: 2px;
 }
 
-/* Reactions: the window control under Top reactions' head, the ranked list, the latest as colour tiles. */
-:root[data-design-v3] .v8d-rx-seg {
-  margin-top: 14px;
+/* v8.3: Discover's quiet links under the interests (all posts, Top reactions), and the interest page's Top reactions
+   link under its Reactions. Text links in the link colour (AA on the page ground), 44px tall. */
+:root[data-design-v3] .v8d-more-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 20px;
+  padding: 18px 8px 4px;
 }
-:root[data-design-v3] .v8d-rx-panel {
-  padding-top: 14px;
+:root[data-design-v3] .v8d-more-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font: 700 15px var(--v8-font-body);
+  color: var(--v8-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
 }
-:root[data-design-v3] .v8d-rx-panel .v8o-top-list {
-  margin: 0;
+:root[data-design-v3] .v8d-more-link:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
-:root[data-design-v3] .v8d-rx-none {
-  margin: 0;
-  padding: 18px 8px;
-  font: 500 14px/20px var(--v8-font-body);
-  color: var(--v8-ink2);
+:root[data-design-v3] .v8d-more-link-solo {
+  display: flex;
+  justify-content: center;
+  margin: 14px auto 0;
+  width: fit-content;
 }
-

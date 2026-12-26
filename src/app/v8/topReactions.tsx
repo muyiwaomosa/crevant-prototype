@@ -1,21 +1,21 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Flame, Heart, Play } from 'lucide-react'
-import type { AppApi, MemberSummary, Post, PostMedia, TopReactionItem, TopReactionsWindow } from '../api'
+import { Flame, Heart } from 'lucide-react'
+import type { AppApi, MemberSummary, TopReactionItem, TopReactionsWindow } from '../api'
 import { useAppApi } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, useLoad } from '../components'
 import { useFeaturesState } from '../onboarding'
 import { useDesignV3On } from '../designV2'
-import { PhotoThumb } from '../media'
-import { VideoThumb } from '../video'
 import { paletteField, ringFor, type V8Field } from '../v8Colour'
 import { v8FieldStyle } from '../v8Primitives'
 import { V8BackBar, V8BigTitle, clock, shortCount, useV8Skin } from './otherShared'
+import { ReactionThumbArt, thumbFromItem } from './reactionThumb'
+import { REACTIONS_PAGE, V8LatestReactionsPart } from './discover'
 
 /**
  * v8 redesign (design_v3): Top reactions (O14), the most-liked reactions Today, This week and All-time, from the
  * backend read app_top_reactions (ranked by likes received in the window only, never Connection Points; the server
- * applies the visibility rules and the champions_excluded cohort exclusion). Reached from Home's Top reactions See all.
+ * applies the visibility rules and the champions_excluded cohort exclusion). Reached from Discover (its link under the interests, and an interest page's Reactions tab).
  *
  * States: loading (skeleton rows), nothing qualifies yet (a designed empty state, per tab), an error (ErrorNote with
  * Try again), and the read missing (member Production) or reactions off: a quiet "not available" panel. With design_v3
@@ -61,9 +61,14 @@ function TopReactions() {
   const list = useLoad(async () => (read && !off ? await read(tab, 20) : null), [api, tab, off, !!read])
   const current = TABS.find((t) => t.id === tab)!
   const unavailable = !read || off || list.data === null
+  // v8.3: the latest reactions from the people the member follows and their Clique (app_reactions_feed) under the
+  // ranking (Discover's former Reactions view). Left out while the read is missing, fails or finds none.
+  const latest = useLoad(async () => (api.reactionsFeed && !off && features ? await api.reactionsFeed(null, REACTIONS_PAGE).catch(() => null) : null), [api, off, !!features], {
+    cacheKey: `v8:top-reactions:latest:${off ? 'off' : features ? 'on' : 'wait'}`,
+  })
   return (
     <div className="v8o-top" data-testid="v8-top-reactions" data-v8-page="top-reactions">
-      <V8BackBar parent="/app" title="Top reactions" titleHidden testId="v8-top-bar" />
+      <V8BackBar parent="/app/discover" title="Top reactions" titleHidden testId="v8-top-bar" />
       <V8BigTitle title="Top reactions" sub="The most-loved reactions, ranked by likes." />
       {unavailable && features !== undefined && !list.loading ? (
         <div className="v8o-state" data-testid="v8-top-unavailable">
@@ -105,6 +110,7 @@ function TopReactions() {
           </p>
         </>
       )}
+      {latest.data && latest.data.length > 0 && <V8LatestReactionsPart first={latest.data} />}
     </div>
   )
 }
@@ -118,24 +124,6 @@ function TopSkeleton() {
       <span className="v8o-skel" />
     </div>
   )
-}
-
-/** The reaction as the media thumbnails read it: a post id (the reaction's own) and its media. */
-function reactionAsPost(r: TopReaction): Post | null {
-  const m = r.media
-  if (!m || m.source !== 'post') return null
-  const media: PostMedia =
-    m.kind === 'video'
-      ? { kind: 'video', width: m.width ?? 720, height: m.height ?? 1280, description: null, durationMs: (m.durationSeconds ?? 0) * 1000, poster: m.hasPoster }
-      : { kind: 'photo', width: m.width ?? 1200, height: m.height ?? 1500, description: null }
-  return { id: r.id, media, author: r.reactor } as Post
-}
-function originalAsPost(r: TopReaction): Post | null {
-  return r.original.media ? ({ id: r.original.id, media: r.original.media, author: r.original.creator } as Post) : null
-}
-function Thumb({ post }: { post: Post | null }) {
-  if (!post) return <span className="v8o-thumb-none" aria-hidden="true" />
-  return post.media?.kind === 'video' ? <VideoThumb post={post} /> : <PhotoThumb post={post} />
 }
 
 const first = (m: MemberSummary) => m.displayName.trim().split(/\s+/)[0] || m.displayName
@@ -170,10 +158,6 @@ function SplitLabel() {
 }
 
 function TopHero({ r, kicker, field, split }: { r: TopReaction; kicker: string; field: V8Field; split: boolean }) {
-  const own = reactionAsPost(r)
-  const orig = originalAsPost(r)
-  const main = own ?? orig
-  const duration = r.media?.kind === 'video' ? clock(r.media.durationSeconds) : null
   return (
     <Link
       to={`/app/post/${r.id}`}
@@ -182,24 +166,12 @@ function TopHero({ r, kicker, field, split }: { r: TopReaction; kicker: string; 
       aria-label={`Number ${r.rank}: ${r.reactor.displayName} reacted to ${r.original.creator.displayName}. ${likesLabel(r.windowLikeCount)}.`}
       data-testid="v8-top-hero"
     >
-      <span className="v8o-top-hero-media" aria-hidden="true">
-        <Thumb post={main} />
-        <span className="v8o-top-hero-fade" />
+      <span className="v8o-top-hero-media" aria-hidden="true" data-thumb="reaction">
+        <ReactionThumbArt d={thumbFromItem(r)} size="hero" field={field} />
         <span className="v8o-top-kicker">
           <Flame />
           {kicker}
         </span>
-        {own && orig && (
-          <span className="v8o-top-pip">
-            <Thumb post={orig} />
-          </span>
-        )}
-        {duration && (
-          <span className="v8-vid v8o-top-dur">
-            <Play className="fill-current" />
-            {duration}
-          </span>
-        )}
       </span>
       <span className="v8o-top-hero-body" aria-hidden="true">
         <span className="v8o-top-who">
@@ -223,8 +195,6 @@ function TopHero({ r, kicker, field, split }: { r: TopReaction; kicker: string; 
 }
 
 function TopRow({ r, field, ring, split }: { r: TopReaction; field: V8Field; ring: { ring: string; text: string }; split: boolean }) {
-  const own = reactionAsPost(r)
-  const orig = originalAsPost(r)
   const kind = r.media?.kind === 'video' ? 'Video' : r.media?.kind === 'photo' ? 'Photo' : 'Written'
   const duration = r.media?.kind === 'video' ? clock(r.media.durationSeconds) : null
   return (
@@ -238,13 +208,8 @@ function TopRow({ r, field, ring, split }: { r: TopReaction; field: V8Field; rin
       <span className="v8o-top-rank" aria-hidden="true">
         {r.rank}
       </span>
-      <span className="v8o-top-faces" aria-hidden="true">
-        <span>
-          <MemberAvatar member={r.reactor} size={56} />
-        </span>
-        <span>
-          <Thumb post={own ?? orig} />
-        </span>
+      <span className="v8o-top-mini" aria-hidden="true" data-testid="v8-top-thumb">
+        <ReactionThumbArt d={thumbFromItem(r)} size="mini" field={field} />
       </span>
       <span className="v8o-top-text" aria-hidden="true">
         <b>
