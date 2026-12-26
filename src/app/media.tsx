@@ -14,7 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { UploadBadge } from "./uploadBadge";
-import { AtSign, Camera, ChevronLeft, ChevronRight, Clapperboard, Eye, Hash, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
+import { AtSign, Camera, ChevronLeft, ChevronRight, Clapperboard, Eye, Hash, Image as ImageIcon, ImagePlus, ImageOff, Images, Maximize2, RefreshCw, RotateCcw, ShieldCheck, Tag, Type, Users, Video, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Card, Modal, buttonClass } from "../components/ui";
 import { Message, Spinner } from "../public/auth/AuthUi";
@@ -64,6 +64,8 @@ import {
   type VideoTaskState,
 } from "./publishing";
 import { createMemberPost, useJob, usePublishing } from "./publishingStore";
+// v8.3: a video's Thumbnail (its cover), chosen from a frame or a photo; sent to the video's own poster slot.
+import { CoverPicker } from "./coverPicker";
 
 /**
  * Photo posts (Build 5.3).
@@ -532,6 +534,15 @@ function PhotoComposer({
   const [video, setVideo] = useState<VideoTask | null>(() => restored?.video ?? null);
   const videoState = useVideoTask(video);
   const withVideo = video !== null;
+  // v8.3: the video's chosen Thumbnail (a JPEG of the video's shape), sent to its poster slot before the post is created.
+  const [cover, setCoverState] = useState<{ blob: Blob; url: string | null } | null>(() =>
+    restored?.cover && typeof URL.createObjectURL === "function" ? { blob: restored.cover, url: URL.createObjectURL(restored.cover) } : null,
+  );
+  const setCover = (blob: Blob | null) =>
+    setCoverState((was) => {
+      if (was?.url) URL.revokeObjectURL?.(was.url);
+      return blob ? { blob, url: typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null } : null;
+    });
   const videoReady = videoState?.stage === "done" && videoState.result !== null;
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
@@ -678,6 +689,7 @@ function PhotoComposer({
     setCategory(NO_CATEGORY);
     setPhoto(null);
     setVideo(null);
+    setCover(null);
     setJob(null);
     if (held) {
       store!.dismiss(job);
@@ -702,6 +714,7 @@ function PhotoComposer({
       if (!videoEnabled) return setError(new AppApiError("videos_unavailable"));
       removePhoto();
       video?.abort();
+      setCover(null);
       const task = new VideoTask(api, file, "post");
       setVideo(task);
       void task.start().catch(() => undefined);
@@ -740,6 +753,7 @@ function PhotoComposer({
   function removeVideo() {
     video?.abort();
     setVideo(null);
+    setCover(null);
     dropJob();
   }
 
@@ -757,6 +771,7 @@ function PhotoComposer({
       requestId: request.current.id,
       photo: photo ? { blob: photo.blob, uploadId: uploaded.current } : undefined,
       video: video ?? undefined,
+      ...(video && cover ? { cover: cover.blob } : {}),
       ...(reactionTo ? { reactionTo } : {}),
       ...(reactionTo && reactionComment ? { reactionComment } : {}),
       ...(stylingOn && !photo && !video && !isPlain(style) ? { style: fitMarks(style, text) } : {}),
@@ -769,6 +784,7 @@ function PhotoComposer({
     }
     const next = new PublishJob(input, {
       uploadPhoto: (b) => api.uploadPhoto(b),
+      uploadCover: (id, jpeg) => api.uploadVideoPoster(id, jpeg),
       create: (p) => (onPost ? onPost(p) : createMemberPost(api, p).then(() => undefined)),
     });
     setJob(next);
@@ -820,7 +836,7 @@ function PhotoComposer({
       )}
       {video && videoState && (
         <div className={clsx(porcelain && "space-y-2")} data-composer-section="media">
-          {porcelain && <ReviewVideo file={video.file} />}
+          {porcelain && <ReviewVideo file={video.file} poster={cover?.url ?? null} />}
           <VideoDraft
             task={video}
             state={videoState}
@@ -971,6 +987,8 @@ function PhotoComposer({
                 mediaKind: photo || reading ? "photo" : withVideo ? "video" : null,
                 previewSrc: photo?.preview ?? null,
                 videoFile: video?.file ?? null,
+                videoSize: videoState?.result ? { width: videoState.result.prepared.output.width, height: videoState.result.prepared.output.height } : null,
+                cover: video ? { url: cover?.url ?? null, chosen: cover !== null, set: setCover } : null,
                 discard: () => {
                   if (photo) removePhoto();
                   if (video) removeVideo();
@@ -1597,6 +1615,10 @@ type PorcelainCreate = {
   /** v8 (design_v3): the chosen photo's preview and the chosen video, for the feed preview. */
   previewSrc?: string | null;
   videoFile?: File | null;
+  /** v8.3: the video's size once prepared (the Thumbnail frame's shape; read from the video until then). */
+  videoSize?: { width: number; height: number } | null;
+  /** v8.3: the video's Thumbnail: its picture (null: automatic), and how to change it. Null for a photo. */
+  cover?: { url: string | null; chosen: boolean; set: (jpeg: Blob | null) => void } | null;
   /** Removes the photo or video (the caption stays). */
   discard: () => void;
   /** The camera was opened by the tap on Create itself (not from Create's choices). */
@@ -1609,7 +1631,7 @@ type PorcelainCreate = {
 
 
 /** The recording or chosen video, playable in the preview before it is published. */
-function ReviewVideo({ file }: { file: File }) {
+function ReviewVideo({ file, poster }: { file: File; poster?: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (typeof URL.createObjectURL !== "function") return;
@@ -1621,6 +1643,7 @@ function ReviewVideo({ file }: { file: File }) {
   return (
     <video
       src={url}
+      poster={poster ?? undefined}
       controls
       playsInline
       preload="metadata"
@@ -1694,6 +1717,9 @@ function ReviewLayer({
   }
   // v8 (design_v3): the feed preview, opened from its row; Edit (or Escape) comes back here.
   const [preview, setPreview] = useState(false);
+  // v8.3: the Thumbnail sheet, for a video.
+  const [coverOpen, setCoverOpen] = useState(false);
+  const cover = video ? pc.cover ?? null : null;
   if (v3)
     return createPortal(
       <div
@@ -1802,6 +1828,18 @@ function ReviewLayer({
               </>
             )}
             <div className="v8c-list">
+              {cover && pc.videoFile && (
+                <button type="button" onClick={() => setCoverOpen(true)} disabled={p.publishing} className="v8c-row" data-testid="cover-open" aria-haspopup="dialog">
+                  <span className="v8c-row-ic" aria-hidden="true" data-cover={cover.url ? "" : undefined}>
+                    {cover.url ? <img src={cover.url} alt="" /> : <ImageIcon className="size-5" />}
+                  </span>
+                  <span className="v8c-row-tx">
+                    <b>Thumbnail</b>
+                    <span>{cover.chosen ? "Your chosen cover" : "Choose a cover from your video or a photo"}</span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+                </button>
+              )}
               <button type="button" onClick={() => setPreview(true)} disabled={p.reading} className="v8c-row" data-testid="v8-preview-open">
                 <span className="v8c-row-ic" aria-hidden="true">
                   <Eye className="size-5" />
@@ -1834,7 +1872,20 @@ function ReviewLayer({
             postWord={publishWord}
             cannotPost={p.cannotPost}
             postSkin={p.extras?.skin ?? null}
+            coverSrc={cover?.url ?? null}
           />
+          {cover && pc.videoFile && (
+            <CoverPicker
+              open={coverOpen}
+              onClose={() => setCoverOpen(false)}
+              video={pc.videoFile}
+              width={pc.videoSize?.width ?? null}
+              height={pc.videoSize?.height ?? null}
+              custom={cover.chosen}
+              onChoose={(jpeg) => cover.set(jpeg)}
+              onAutomatic={() => cover.set(null)}
+            />
+          )}
         </form>
       </div>,
       document.body,

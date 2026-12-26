@@ -244,6 +244,8 @@ export type PublishInput = {
   /** A prepared photo and, once sent, its stored upload (reused on a retry). */
   photo?: { blob: Blob; uploadId: string | null }
   video?: VideoTask
+  /** v8.3: the video's chosen Thumbnail (a JPEG of the video's shape); sent to its poster slot before the post. */
+  cover?: Blob
   /** SP-PRODUCT-003 Package C: the post this is a take on. */
   reactionTo?: string
   /** SP-PRODUCT-003 Package D: the comment the take quotes. */
@@ -255,6 +257,11 @@ export type PublishInput = {
 }
 export type PublishDeps = {
   uploadPhoto(jpeg: Blob): Promise<{ uploadId: string }>
+  /**
+   * v8.3: replaces the video's automatic poster with the chosen Thumbnail (post-media video-poster: the same photo
+   * checks as every poster and photo). Optional: without it, the automatic poster stays.
+   */
+  uploadCover?(uploadId: string, jpeg: Blob): Promise<void>
   /** Creates the post; resolves with its id once the server has stored it. */
   create(post: NewPost): Promise<string | void>
 }
@@ -360,6 +367,13 @@ export class PublishJob extends Emitter {
           stop()
         }
         if (!mine()) return
+        // The chosen Thumbnail goes to the video's poster slot before the post exists, so the post is never seen with
+        // the automatic frame. Refused (not a usable picture): the publish stops with the reason; Try again sends it again.
+        if (input.cover && this.deps.uploadCover) {
+          this.set({ phase: 'processing', progress: null })
+          await this.deps.uploadCover(video.uploadId, input.cover)
+          if (!mine()) return
+        }
       }
       this.set({ phase: 'posting', progress: null })
       const id = await this.deps.create({ text: input.text, requestId: input.requestId, photo, video, topic: input.topic || undefined, labels: input.labels, ...(input.reactionTo ? { reactionTo: input.reactionTo } : {}), ...(input.reactionTo && input.reactionComment ? { reactionComment: input.reactionComment } : {}), ...(input.style && !photo && !video ? { style: input.style } : {}), ...(input.extras && !input.reactionTo ? { extras: input.extras } : {}) })

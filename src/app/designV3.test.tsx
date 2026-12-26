@@ -109,6 +109,22 @@ describe('design_v3 tokens', () => {
     expect(contrast('#101a36', '#ffffff')).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('v8.3 a disabled Share reaction (and every composer primary action) stays readable: solid, ink 2 on the card, 4.5:1 or more in both skins', () => {
+    const rule = /\[data-testid='reaction-share'\]:disabled,[\s\S]*?\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(rule).toMatch(/background-color: var\(--sp3-card\);/)
+    expect(rule).toMatch(/color: var\(--sp3-ink2\);/)
+    expect(rule).toMatch(/opacity: 1;/)
+    for (const [b, name] of [
+      [LIGHT, 'light'],
+      [DARK, 'dark'],
+    ] as const)
+      expect(contrast(token(b, '--sp3-ink2'), token(b, '--sp3-card')), `${name}: disabled label`).toBeGreaterThanOrEqual(4.5)
+    // What it replaces: navy on periwinkle at 50% over the dark ground was well under 3:1.
+    const mix = (a: string, g: string) => `#${[1, 3, 5].map((i) => Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(g.slice(i, i + 2), 16)) / 2).toString(16).padStart(2, '0')).join('')}`
+    const faded = mix(token(DARK, '--sp3-share'), token(DARK, '--sp3-ground'))
+    expect(contrast(mix(token(DARK, '--sp3-on-share'), faded), faded)).toBeLessThan(3)
+  })
+
   it('respect reduced motion and keep 44px targets', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/)
     for (const cls of ['.sp3-cp', '.sp3-link', '.sp3-comments-all']) expect(block(cls), cls).toMatch(/min-height:\s*44px/)

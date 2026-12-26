@@ -21,6 +21,7 @@ import { useDesignV2On } from './designV2'
 import { useMentionField } from './mentionSuggest'
 import { useFeaturesState } from './onboarding'
 import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn, useReactionPointsNoteShown } from './reactionIcon'
+import { ReactionCoverRow, useReactionCover } from './reactionCover'
 import { PERMANENCE_COPY, PermanenceOfferNotice, usePermanenceOffered } from './reactionPermanence'
 
 /**
@@ -395,6 +396,7 @@ function RecordPreview({
   const keyboard = useKeyboardInset()
   const [caption, setCaption] = useState('')
   const [confirm, setConfirm] = useState<'retake' | 'discard' | null>(null)
+  const cover = useReactionCover()
   const originalMs = original.media?.kind === 'video' ? original.media.durationMs : null
   const encoded = useMemo(() => encodePieces(clips, originalMs), [clips, originalMs])
   const timeline = useMemo(
@@ -413,6 +415,7 @@ function RecordPreview({
     void pub.run(async () => {
       if (keep !== undefined) await pub.choose(keep)
       const ids = await pub.upload(clips.map((c) => c.file))
+      await cover.send(ids[0])
       if (!joining) return pub.single(caption.trim(), ids[0])
       const pieces = pieceInputs(clips, originalMs, ids)
       if (!pieces) throw new Error('pieces')
@@ -467,6 +470,7 @@ function RecordPreview({
         </>
       )}
       <div className="grid shrink-0 gap-2.5">
+      <ReactionCoverRow clip={clips[0].file} cover={cover} disabled={pub.busy} />
       <Caption value={caption} onChange={setCaption} required={required} rows={1} />
       {/* SP-PRODUCT-005B: how eligible creator points are shared, only while live_points and reaction_identity are on. */}
       <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
@@ -551,6 +555,7 @@ export function UploadReaction({
   const identity = useReactionIdentityOn()
   const noteShown = useReactionPointsNoteShown()
   const [chosen, setChosen] = useState<{ file: File; url: string; durationMs: number } | null>(null)
+  const cover = useReactionCover()
   const [problem, setProblem] = useState<string | null>(null)
   const [startAt, setStartAt] = useState(0)
   const [caption, setCaption] = useState('')
@@ -592,6 +597,7 @@ export function UploadReaction({
     void pub.run(async () => {
       if (keep !== undefined) await pub.choose(keep)
       const [id] = await pub.upload([chosen.file])
+      await cover.send(id)
       if (!synced) return pub.single(caption.trim(), id)
       return pub.sequence(caption.trim(), [{ placement: 'alongside', at_ms: Math.min(startAt, originalMs!), upload_id: id }])
     }, onShared)
@@ -662,6 +668,7 @@ export function UploadReaction({
               <p className="text-caption text-text-secondary">Play to check they line up. Others will see them exactly like this.</p>
             </div>
           )}
+          <ReactionCoverRow clip={chosen.file} cover={cover} disabled={pub.busy} />
           <Caption value={caption} onChange={setCaption} required={required} />
           <ReactionPointsNote originalName={original.author.displayName} id={noteId} />
           <Progress phase={pub.phase} />

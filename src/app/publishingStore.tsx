@@ -85,6 +85,8 @@ export type PublishDraft = {
   labels: PostLabels
   photo: { blob: Blob; width: number; height: number } | null
   video: VideoTask | null
+  /** v8.3: the video's chosen Thumbnail, kept when the post goes back to the composer. */
+  cover?: Blob | null
 }
 
 type Entry = {
@@ -138,7 +140,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   const list = useRef<Entry[]>([])
   const draft = useRef<PublishDraft | null>(null)
   const sync = () => setEntries([...list.current])
-  const deps = useMemo<PublishDeps>(() => ({ uploadPhoto: (b) => api.uploadPhoto(b), create: (p) => createMemberPost(api, p) }), [api])
+  const deps = useMemo<PublishDeps>(() => ({ uploadPhoto: (b) => api.uploadPhoto(b), uploadCover: (id, jpeg) => api.uploadVideoPoster(id, jpeg), create: (p) => createMemberPost(api, p) }), [api])
 
   const dismiss = useCallback((job: PublishJob) => {
     const e = list.current.find((x) => x.job === job)
@@ -192,6 +194,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
         labels: job.input.labels ?? NO_LABELS,
         photo: job.input.photo && e.photoSize ? { blob: job.input.photo.blob, ...e.photoSize } : null,
         video: job.input.video ?? null,
+        cover: job.input.video ? (job.input.cover ?? null) : null,
       }
       dismiss(job)
     },

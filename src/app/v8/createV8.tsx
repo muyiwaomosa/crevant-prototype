@@ -107,7 +107,7 @@ export function V8QuickPicks({
 }
 
 /** The chosen photo (an object URL already made by the composer) or video (a file), as the preview's picture. */
-function PreviewMedia({ src, file }: { src: string | null; file: File | null }) {
+function PreviewMedia({ src, file, poster = null }: { src: string | null; file: File | null; poster?: string | null }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     if (!file || typeof URL.createObjectURL !== 'function') return
@@ -116,7 +116,8 @@ function PreviewMedia({ src, file }: { src: string | null; file: File | null }) 
     return () => URL.revokeObjectURL(u)
   }, [file])
   if (src) return <img src={src} alt="Your photo, as it will show in the feed" className="v8c-prev-media" data-testid="v8-preview-photo" />
-  if (url) return <video src={url} muted playsInline preload="metadata" aria-label="Your video, as it will show in the feed" className="v8c-prev-media" data-testid="v8-preview-video" />
+  // v8.3: the chosen Thumbnail shows as the video's poster, as it will in the feed.
+  if (url) return <video src={url} poster={poster ?? undefined} muted playsInline preload="metadata" aria-label="Your video, as it will show in the feed" className="v8c-prev-media" data-testid="v8-preview-video" />
   return null
 }
 
@@ -131,6 +132,7 @@ export function V8ComposePreview({
   postWord,
   cannotPost,
   postSkin = null,
+  coverSrc = null,
 }: {
   open: boolean
   onEdit: () => void
@@ -144,13 +146,16 @@ export function V8ComposePreview({
   cannotPost: boolean
   /** v8.1: the creator's chosen skin (null: Auto). */
   postSkin?: PostSkinChoice
+  /** v8.3: a video's chosen Thumbnail: its poster here, and the picture the Auto colour samples (as the Home card). */
+  coverSrc?: string | null
 }) {
   const skin = useV8Skin()
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
   // Dark: the colour sampled from the photo itself; light: the palette's first colour.
   // v8.1: a picture's Auto colour is sampled from it in both skins (as the Home card); a chosen skin replaces it.
-  const auto = useV8Field({ id: photoSrc ? `preview:${photoSrc}` : null, src: photoSrc, index: 0, skin: photoSrc || videoFile ? 'dark' : skin })
+  const sampled = photoSrc ?? (videoFile ? coverSrc : null)
+  const auto = useV8Field({ id: sampled ? `preview:${sampled}` : null, src: sampled, index: 0, skin: photoSrc || videoFile ? 'dark' : skin })
   const field = skinField(postSkin, skin, auto)
   const close = useRef(onEdit)
   close.current = onEdit
@@ -192,7 +197,7 @@ export function V8ComposePreview({
           label="Your post, as it will show in the feed"
           head={<V8Chip avatar={<PictureAvatar id={profile.id} name={profile.displayName} size={30} />} name={profile.displayName} meta={topicLabel ? `Now · ${topicLabel}` : 'Now'} on={photoSrc || videoFile ? 'media' : 'block'} />}
           caption={head || undefined}
-          media={<PreviewMedia src={photoSrc} file={videoFile} />}
+          media={<PreviewMedia src={photoSrc} file={videoFile} poster={coverSrc} />}
           counts={
             <V8Counts
               items={[

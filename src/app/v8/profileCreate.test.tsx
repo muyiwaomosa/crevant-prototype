@@ -598,6 +598,52 @@ describe('Create', () => {
     expect(setPostExtras).not.toHaveBeenCalled()
   })
 
+  it.each(SKINS)('%s: v8.3 a video offers Thumbnail: a frame from the video or a photo, in a frame of the video\'s shape, with the ideal sizes', async (skin) => {
+    setSkin(skin)
+    const { api } = makeApi({ ...CREATE, videoPosts: true }, { videoStatus: async () => ({ enabled: true, maxSeconds: 300, maxBytes: 115343360 }) as never })
+    renderAt('/app/new', api)
+    await screen.findByTestId('post-composer')
+    fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'clip.mp4', { type: 'video/mp4' })] } })
+    const layer = await screen.findByTestId('review-layer')
+    const row = await within(layer).findByTestId('cover-open')
+    expect(row.textContent).toBe('ThumbnailChoose a cover from your video or a photo')
+    expect(row.getAttribute('aria-haspopup')).toBe('dialog')
+    fireEvent.click(row)
+    // (The sheet is drawn on document.body since PR 463, so no ancestor holds it.)
+    const sheet = await screen.findByRole('dialog', { name: 'Thumbnail' })
+    expect(within(sheet).getAllByRole('tab').map((t) => `${t.textContent}:${t.getAttribute('aria-selected')}`)).toEqual(['From your video:true', 'From a photo:false'])
+    // From the video: the scrubber over the video.
+    expect(within(sheet).getByTestId('cover-video')).toBeTruthy()
+    expect(within(sheet).getByTestId('cover-scrubber').getAttribute('type')).toBe('range')
+    // The guidance: every ideal size, the video's own highlighted (no size known yet in jsdom: 4:3 reads as landscape).
+    const guide = within(sheet).getByTestId('cover-guide')
+    expect(guide.textContent).toContain('Best size for this video: 1920 x 1080')
+    for (const size of ['Portrait (4:5)1080 x 1350', 'Full portrait (9:16)1080 x 1920', 'Square (1:1)1080 x 1080', 'Landscape (16:9)1920 x 1080']) expect(guide.textContent).toContain(size)
+    expect(within(sheet).getByTestId('cover-frame').dataset.shape).toBe('landscape')
+    // From a photo: choose one first (Use stays off until then).
+    fireEvent.click(within(sheet).getByTestId('cover-mode-photo'))
+    expect(within(sheet).getByTestId('cover-mode-photo').getAttribute('aria-selected')).toBe('true')
+    expect(within(sheet).getByTestId('cover-choose-photo').textContent).toBe('Choose a photo')
+    expect((within(sheet).getByTestId('cover-use') as HTMLButtonElement).disabled).toBe(true)
+    expect(within(sheet).getByTestId('cover-file').getAttribute('accept')).toBe('image/jpeg,image/png,image/webp')
+    fireEvent.change(within(sheet).getByTestId('cover-file'), { target: { files: [new File(['x'], 'a.heic', { type: 'image/heic' })] } })
+    expect(within(sheet).getByTestId('cover-problem').textContent).toBe('Choose a JPEG, PNG or WebP photo.')
+    // No automatic-cover choice until one was chosen.
+    expect(within(sheet).queryByTestId('cover-automatic')).toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thumbnail' })).toBeNull())
+  })
+
+  it('v8.3 a photo post has no Thumbnail row (the photo is its own picture)', async () => {
+    const { api } = makeApi(CREATE, { uploadPhoto: vi.fn(async () => ({ uploadId: 'up1' })) as never })
+    renderAt('/app/new', api)
+    await screen.findByTestId('post-composer')
+    fireEvent.change(await screen.findByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+    const layer = await screen.findByTestId('review-layer')
+    await act(async () => new Promise((r) => setTimeout(r, 30)))
+    expect(within(layer).queryByTestId('cover-open')).toBeNull()
+  })
+
   it('design_v3 off: the Porcelain composer and its Review layer as before (Publish, Retake or Change, no preview)', async () => {
     const { api } = makeApi({ ...OFF, composerV2: true, liveCamera: true, visualFirst: true })
     renderAt('/app/new', api)

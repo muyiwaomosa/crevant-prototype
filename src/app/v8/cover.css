@@ -1,0 +1,187 @@
+/* v8.3: Thumbnail (a video's cover) in Create and Edit (src/app/coverPicker.tsx). design_v3 only. */
+:root[data-design-v3] .v8cv {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 20px 4px;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8cv-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-height: 46dvh;
+  margin: 0 auto;
+  border-radius: var(--v8-r-m);
+  background: #0b1024;
+  touch-action: none;
+  user-select: none;
+}
+/* A tall frame (9:16, 4:5) stays inside the sheet: as wide as fits the height cap, centred. */
+:root[data-design-v3] .v8cv-stage[data-shape='full-portrait'] {
+  width: auto;
+  height: 46dvh;
+}
+:root[data-design-v3] .v8cv-stage[data-shape='portrait'] {
+  width: min(100%, calc(46dvh * 0.8));
+}
+:root[data-design-v3] .v8cv-stage:focus-visible {
+  outline: 3px solid var(--v8-focus);
+  outline-offset: 3px;
+}
+:root[data-design-v3] .v8cv-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:root[data-design-v3] .v8cv-photo {
+  position: absolute;
+  max-width: none;
+  cursor: grab;
+}
+:root[data-design-v3] .v8cv-photo:active {
+  cursor: grabbing;
+}
+:root[data-design-v3] .v8cv-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.9);
+  pointer-events: none;
+}
+/* The thirds, for placing faces and words. */
+:root[data-design-v3] .v8cv-edge::before,
+:root[data-design-v3] .v8cv-edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+:root[data-design-v3] .v8cv-edge::before {
+  background:
+    linear-gradient(to right, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 0.45) calc(33.33% - 0.5px), rgb(255 255 255 / 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px)),
+    linear-gradient(to right, transparent calc(66.66% - 0.5px), rgb(255 255 255 / 0.45) calc(66.66% - 0.5px), rgb(255 255 255 / 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+:root[data-design-v3] .v8cv-edge::after {
+  background:
+    linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 0.45) calc(33.33% - 0.5px), rgb(255 255 255 / 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(66.66% - 0.5px), rgb(255 255 255 / 0.45) calc(66.66% - 0.5px), rgb(255 255 255 / 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+:root[data-design-v3] .v8cv[data-mode='video'] .v8cv-edge::before,
+:root[data-design-v3] .v8cv[data-mode='video'] .v8cv-edge::after {
+  display: none;
+}
+:root[data-design-v3] .v8cv-choose {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 24px;
+  background: #ffffff;
+  color: #101a36;
+  font: 800 15px/1 var(--v8-font-body);
+  cursor: pointer;
+}
+:root[data-design-v3] .v8cv-choose:focus-visible,
+:root[data-design-v3] .v8cv-link:focus-visible,
+:root[data-design-v3] .v8cv-range input:focus-visible {
+  outline: 2px solid var(--v8-focus);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8cv-range {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:root[data-design-v3] .v8cv-range-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8cv-range-top b {
+  font: 700 15px/20px var(--v8-font-body);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8cv-range input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--v8-primary);
+}
+:root[data-design-v3] .v8cv-photo-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:root[data-design-v3] .v8cv-link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--v8-link);
+  font: 700 14px/1 var(--v8-font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+:root[data-design-v3] .v8cv-guide {
+  padding: 12px 14px;
+  border-radius: var(--v8-r-s);
+  background: var(--v8-surf);
+  font: 500 13px/18px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
+:root[data-design-v3] .v8cv-guide p {
+  margin: 0 0 8px;
+}
+:root[data-design-v3] .v8cv-guide p b {
+  color: var(--v8-ink);
+  font-weight: 800;
+}
+:root[data-design-v3] .v8cv-guide ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-design-v3] .v8cv-guide li {
+  display: flex;
+  flex-direction: column;
+}
+:root[data-design-v3] .v8cv-guide li b {
+  color: var(--v8-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-design-v3] .v8cv-guide li[data-on] span,
+:root[data-design-v3] .v8cv-guide li[data-on] b {
+  color: var(--v8-link);
+}
+:root[data-design-v3] .v8cv-problem {
+  margin: 0;
+  font: 600 14px/19px var(--v8-font-body);
+  color: var(--v8-kick);
+}
+:root[data-design-v3] .v8cv-actions {
+  display: flex;
+  gap: 10px;
+}
+/* The composer's Thumbnail row: the chosen picture as its icon. */
+:root[data-design-v3] .v8c-row-ic[data-cover] {
+  overflow: hidden;
+  padding: 0;
+}
+:root[data-design-v3] .v8c-row-ic[data-cover] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
