@@ -266,7 +266,8 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(within(article).getByTestId('post-actions')).toBeTruthy()
     expect(screen.getByTestId('nav-back').getAttribute('aria-label')).toBeTruthy()
     const rail = await screen.findByTestId('v8-post-reactions')
-    expect(within(rail).getByRole('heading').textContent).toBe('1 reaction')
+    // The rail draws its heading before the reaction count is read: wait for the count itself.
+    await waitFor(() => expect(within(rail).getByRole('heading').textContent).toBe('1 reaction'))
     await waitFor(() => expect(meta.content).toBe(V8_ON_MEDIA_BAR))
   })
   it('v8.1 blog reading page: a story under the hero and headline, set for reading, with hidden ad slots; then the counts and reactions', async () => {
