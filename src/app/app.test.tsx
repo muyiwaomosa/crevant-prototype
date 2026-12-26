@@ -11859,7 +11859,8 @@ describe('one consolidated member profile (UX-004-04)', () => {
     renderApp('/app/profile', fakeApiWith(f.api))
     const grid = await screen.findByTestId('profile-grid')
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(20))
-    fireEvent.click(within(grid).getByTestId('profile-grid-more'))
+    // The first page draws a moment before its "more" button (the page's cursor settles after it): wait for the button.
+    fireEvent.click(await within(grid).findByTestId('profile-grid-more'))
     await waitFor(() => expect(within(grid).getAllByTestId('grid-tile')).toHaveLength(25))
     expect(within(grid).queryByTestId('profile-grid-more')).toBeNull()
     const last = within(grid).getAllByTestId('grid-tile')[24]
