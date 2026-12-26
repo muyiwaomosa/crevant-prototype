@@ -58,6 +58,7 @@ const NOT_RETRYABLE = new Set([
   'video_codec',
   'video_dimensions',
   'video_too_large',
+  'video_storage_limit',
   'video_source_too_large',
   'video_not_supported',
   'video_limit',

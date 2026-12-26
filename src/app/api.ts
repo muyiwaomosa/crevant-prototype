@@ -2968,7 +2968,12 @@ const MESSAGES: Record<string, string> = {
   invitations_closed: 'Invitations are closed, so nothing can be sent.',
   media_unsupported: "That file isn't a photo or a video Splitpost can use. Choose a photo (JPEG, PNG, HEIC) or a video (MP4 or MOV).",
   not_tester: 'Only the founder and testers can run the video device test.',
-  video_too_large: 'That video is too large. Videos can be up to 110 MB once prepared.',
+  // v8.3: the app now fits every video of up to 5 minutes under the limit as it gets it ready, so this is only seen when
+  // even that couldn't (never for a normal phone video). The words say what the member can do; no file sizes.
+  video_too_large: "That video is too large to post, even after we made it smaller. Videos can be up to 5 minutes. Please trim it or choose another one.",
+  // v8.3: Storage refused a file the database allowed (its project-wide upload limit is lower), even after the app made
+  // it fit under 50 MB. The code lets the founder find it.
+  video_storage_limit: "That video is too large for Splitpost to take right now, even after we made it smaller. Please try a shorter video. If it keeps happening, tell us (code VIDEO-SIZE-LIMIT).",
   video_too_long: 'That video is longer than five minutes. Please trim it and try again.',
   video_limit: 'You can post 5 videos a day. Please try again tomorrow.',
   // SP-PRODUCT-004 3.3 (sequenced takes).
@@ -4847,7 +4852,8 @@ export async function tusUpload(opts: {
     aborted()
     throw e instanceof AppApiError ? e : new AppApiError('network')
   })
-  if (create.status === 413) throw new AppApiError('video_too_large')
+  // The database already allowed this size, so a 413 here is Storage's own project-wide upload limit (v8.3).
+  if (create.status === 413) throw new AppApiError('video_storage_limit')
   if (create.status !== 201) throw new AppApiError('video_upload_failed')
   const raw = create.headers.get('Location')
   if (!raw) throw new AppApiError('video_upload_failed')
@@ -4880,7 +4886,7 @@ export async function tusUpload(opts: {
         opts.onProgress(offset / size)
         continue
       }
-      if (res.status === 413) throw new AppApiError('video_too_large')
+      if (res.status === 413) throw new AppApiError('video_storage_limit')
       if (res.status !== 409 && res.status < 500) throw new AppApiError('video_upload_failed')
       throw new Error('retry')
     } catch (e) {
