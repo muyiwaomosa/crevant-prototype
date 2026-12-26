@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { clearLoadCache } from './loadCache'
+import { clearHandoffs } from './playbackHandoff'
 import { recentPublished, rememberPublished } from './recentPosts'
 import { AdvertisePage, PrivacyPage as MemberPrivacyPage } from './account'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -13481,6 +13482,292 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
     } finally {
       vi.stubGlobal('IntersectionObserver', original)
     }
+  })
+
+  describe('playback hand-off (founder report, Dec 26): Home to the post page and back carries on from the same moment', () => {
+    // jsdom has no media playback: each video element gets its own clock, play and pause, set on the prototype so the
+    // post page's new player has them from the moment it mounts.
+    type Clock = { currentTime: number; paused: boolean; ended: boolean; seeking: boolean; playbackRate: number; readyState: number }
+    const clocks = new WeakMap<HTMLMediaElement, Clock>()
+    const clock = (el: HTMLMediaElement) => {
+      let c = clocks.get(el)
+      if (!c) clocks.set(el, (c = { currentTime: 0, paused: true, ended: false, seeking: false, playbackRate: 1, readyState: 0 }))
+      return c
+    }
+    const saved = new Map<string, PropertyDescriptor | undefined>()
+    let refuseSound = false
+    beforeEach(() => {
+      cleanup()
+      clearLoadCache()
+      clearHandoffs()
+      refuseSound = false
+      for (const k of ['currentTime', 'paused', 'ended', 'seeking', 'playbackRate', 'readyState'] as const) {
+        saved.set(k, Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, k))
+        Object.defineProperty(HTMLMediaElement.prototype, k, {
+          configurable: true,
+          get(this: HTMLMediaElement) {
+            return clock(this)[k]
+          },
+          set(this: HTMLMediaElement, v: number) {
+            ;(clock(this) as Record<string, unknown>)[k] = v
+            if (k === 'currentTime') fireEvent.seeking(this)
+          },
+        })
+      }
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+        if (refuseSound && !this.muted) return Promise.reject(new DOMException('Not allowed', 'NotAllowedError'))
+        clock(this).paused = false
+        fireEvent.play(this)
+        return Promise.resolve()
+      })
+      vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+        clock(this).paused = true
+        fireEvent.pause(this)
+      })
+    })
+    afterEach(() => {
+      cleanup()
+      clearLoadCache()
+      vi.restoreAllMocks()
+      for (const [k, d] of saved) {
+        if (d) Object.defineProperty(HTMLMediaElement.prototype, k, d)
+        else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>)[k]
+      }
+      saved.clear()
+      clearHandoffs()
+    })
+    const tick = (el: HTMLMediaElement, from: number, to: number) => {
+      for (let t = from; t <= to; t += 0.5) {
+        clock(el).currentTime = t
+        fireEvent.timeUpdate(el)
+      }
+    }
+    function stubObserver() {
+      const watched = new Map<Element, IntersectionObserverCallback>()
+      class IO {
+        constructor(private cb: IntersectionObserverCallback) {}
+        observe(el: Element) {
+          watched.set(el, this.cb)
+        }
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return []
+        }
+      }
+      vi.stubGlobal('IntersectionObserver', IO)
+      return (el: Element, ratio: number) =>
+        act(() => watched.get(el)?.([{ target: el, intersectionRatio: ratio, isIntersecting: ratio > 0 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    }
+    function seed(autoplay: boolean) {
+      const f = fakeApi('me', { video: true })
+      f.gam.progress = economy()
+      f.gam.schedule = SCHEDULE
+      f.follows.add(f.key('me', 'c1'))
+      const id = f.seedPost('c1', 'Morning routine')
+      f.posts.find((p) => p.id === id)!.media = { kind: 'video', width: 1280, height: 720, description: null, durationMs: 60000, poster: true }
+      f.gam.videoAnswers = [{ status: 'recorded', coveragePct: 10, points: 0, clique: false }]
+      f.gam.videoStart = { eligible: true, session: 'sess-h', durationMs: 60000, requiredMs: 54000, minSeconds: 10 }
+      const features = f.api.features.bind(f.api)
+      f.api.features = async () => ({ ...(await features())!, videoAutoplay: autoplay })
+      return { f, id }
+    }
+    const homePlayer = async () => (await within(await screen.findByTestId('post', {}, { timeout: 4000 })).findByTestId('post-video-player')) as HTMLVideoElement
+    async function openPost(from: HTMLVideoElement) {
+      fireEvent.click(within(screen.getByTestId('post')).getByTestId('post-permalink'))
+      return (await waitFor(() => {
+        const el = screen.getAllByTestId('post-video-player').find((v) => v !== from)
+        if (!el) throw new Error('no post page player yet')
+        return el
+      })) as HTMLVideoElement
+    }
+
+    it('a muted autoplay carries on, muted and by itself, from the same moment on the post page, and back on Home; nothing is counted', async () => {
+      visible()
+      const original = globalThis.IntersectionObserver
+      const show = stubObserver()
+      try {
+        const { f, id } = seed(true)
+        const viewed = vi.spyOn(f.api, 'markViewed')
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        show(feed, 0.8)
+        await settle()
+        expect(clock(feed).paused).toBe(false)
+        expect(feed.muted).toBe(true)
+        tick(feed, 0, 7)
+        // Tapping through to the post: a new player, carrying on at 7 s, muted, by itself.
+        const detail = await openPost(feed)
+        await settle()
+        expect(detail).not.toBe(feed)
+        expect(clock(detail).paused).toBe(false)
+        expect(detail.muted).toBe(true)
+        expect(detail.dataset.autoplay).toBe('played')
+        // The poster covers the player until it shows its moment: no dark flash, no glimpse of the start.
+        const cover = screen.getByTestId('post-video-handoff-cover')
+        expect(cover.getAttribute('src')).toBe(`https://videos.test/${id}-poster.jpg`)
+        clock(detail).readyState = 1
+        fireEvent.loadedMetadata(detail)
+        expect(clock(detail).currentTime).toBe(7)
+        fireEvent.seeked(detail)
+        expect(screen.queryByTestId('post-video-handoff-cover')).toBeNull()
+        // The app's seek is not the member moving the timeline: still nothing opened, nothing reported.
+        tick(detail, 7, 12)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // Back on Home (the post page leaves the screen and Home mounts again): the card takes the post page's moment,
+        // and plays only as autoplay does (muted, once on screen).
+        cleanup()
+        renderApp('/app', f.api)
+        const again = await homePlayer()
+        await settle()
+        expect(clock(again).paused).toBe(true)
+        expect(screen.queryByTestId('post-video-handoff-cover')).toBeNull()
+        show(again, 0.8)
+        await settle()
+        expect(clock(again).paused).toBe(false)
+        expect(again.muted).toBe(true)
+        clock(again).readyState = 1
+        fireEvent.loadedMetadata(again)
+        expect(clock(again).currentTime).toBe(12)
+        await settle()
+        expect(f.gam.videoStarts).toEqual([])
+        expect(f.gam.videoReports).toEqual([])
+        // The view rule is today's: only posts on screen are marked viewed, never a "played" view from the hand-off.
+        expect(viewed.mock.calls.filter(([, basis]) => basis === 'played')).toEqual([])
+      } finally {
+        vi.stubGlobal('IntersectionObserver', original)
+      }
+    })
+
+    it('a video the member was listening to carries on with its sound as their play: one session, as pressing play there would open', async () => {
+      visible()
+      for (const refused of [false, true]) {
+        const { f, id } = seed(false)
+        renderApp('/app', f.api)
+        const feed = await homePlayer()
+        await settle()
+        // The member presses play and turns the sound on (switch off: nothing plays by itself).
+        clock(feed).paused = false
+        fireEvent.play(feed)
+        feed.muted = false
+        await settle()
+        expect(f.gam.videoStarts).toEqual([id])
+        tick(feed, 0, 9)
+        refuseSound = refused
+        const detail = await openPost(feed)
+        await settle()
+        expect(clock(detail).paused).toBe(false)
+        // With sound where the browser allows it; muted (the player's own sound control to turn it on) where it does not.
+        expect(detail.muted).toBe(refused)
+        clock(detail).readyState = 1
+        fireEvent.loadedMetadata(detail)
+        expect(clock(detail).currentTime).toBe(9)
+        await settle()
+        // Exactly one more session (the post page's play), never one for the app's seek or the muted retry.
+        expect(f.gam.videoStarts).toEqual([id, id])
+        // Played time after the moment is reported from the moment, never the first nine seconds again.
+        tick(detail, 9, 12)
+        clock(detail).paused = true
+        fireEvent.pause(detail)
+        await settle()
+        const reported = f.gam.videoReports.slice(-1).map((r) => r.intervals).flat() as number[][]
+        expect(reported.length).toBeGreaterThan(0)
+        expect(Math.min(...reported.map((r) => r[0]))).toBeGreaterThanOrEqual(9000)
+        cleanup()
+        clearLoadCache()
+        clearHandoffs()
+      }
+    })
+
+    it('a recorded reaction carries its moment to its own page (playing on, as it was) and back to Home (the moment only); nothing is counted', async () => {
+      visible()
+      const f = fakeApi()
+      f.follows.add(f.key('me', 'c2'))
+      const originalId = f.seedPost('c1', 'The original thought')
+      const takeId = f.seedPost('c2', 'My take on it')
+      const author = { id: 'c1', username: 'c1', displayName: 'Priya', avatarUrl: null }
+      f.api.postReactions = async (ids: string[]) =>
+        Object.fromEntries(ids.map((i) => [i, i === takeId
+          ? { takes: 0, takeAllowed: false, reaction: { state: 'available', originalCreator: author, original: { id: originalId, author, body: 'The original thought', createdAt: new Date().toISOString(), media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60000, poster: false } } } }
+          : { takes: 0, takeAllowed: false, reaction: null }]))
+      const pieces: TakePiece[] = [
+        { position: 1, placement: 'alongside', atMs: 0, text: null, clip: true, durationMs: 5000 },
+        { position: 2, placement: 'after', atMs: null, text: null, clip: true, durationMs: 3000 },
+      ]
+      f.api.takeSegments = async (ids: string[]) => (ids.includes(takeId) ? { [takeId]: pieces } : {})
+      f.api.takeClipLinks = async () => ({ [`${takeId}:1`]: { src: 'https://x.test/1.mp4', poster: 'https://x.test/1.jpg' }, [`${takeId}:2`]: { src: 'https://x.test/2.mp4', poster: null } })
+      f.api.videoLinks = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { src: `https://x.test/${i}.mp4`, poster: `https://x.test/${i}.jpg` }]))
+      const session = vi.fn(async () => null)
+      f.api.videoSessionStart = session
+      const features = f.api.features.bind(f.api)
+      f.api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeSequencing: true, takeV2: true })
+      const player = async () => {
+        const card = await screen.findByTestId('recorded-reaction', {}, { timeout: 4000 })
+        const p = within(card).getByTestId('reaction-player')
+        await waitFor(() => expect(within(p).getAllByTestId('reaction-clip')).toHaveLength(2))
+        return p
+      }
+      renderApp('/app', f.api)
+      let p = await player()
+      fireEvent.click(within(p).getByRole('button', { name: /^Play .+'s reaction to Priya's video$/ }))
+      expect(p.dataset.state).toBe('playing')
+      const clip = within(p).getAllByTestId('reaction-clip')[0] as HTMLVideoElement
+      clock(clip).currentTime = 3
+      fireEvent.timeUpdate(clip)
+      await settle()
+      expect((within(p).getByTestId('reaction-scrubber') as HTMLInputElement).value).toBe('3000')
+      // Opening the reaction: its page carries on, playing, from three seconds in.
+      cleanup()
+      renderApp(`/app/post/${takeId}`, f.api)
+      p = await player()
+      await settle()
+      expect(p.dataset.state).toBe('playing')
+      expect((within(p).getByTestId('reaction-scrubber') as HTMLInputElement).value).toBe('3000')
+      expect(clock(within(p).getAllByTestId('reaction-clip')[0] as HTMLVideoElement).currentTime).toBe(3)
+      const again = within(p).getAllByTestId('reaction-clip')[0] as HTMLVideoElement
+      clock(again).currentTime = 4
+      fireEvent.timeUpdate(again)
+      await settle()
+      // Back on Home: the moment, not playing (the member presses play, as on Home today).
+      cleanup()
+      renderApp('/app', f.api)
+      p = await player()
+      await settle()
+      expect(p.dataset.state).toBe('paused')
+      expect((within(p).getByTestId('reaction-scrubber') as HTMLInputElement).value).toBe('4000')
+      expect(session).not.toHaveBeenCalled()
+    })
+
+    it('a paused video only takes the moment: nothing plays until the member presses play, and that play is counted as today', async () => {
+      visible()
+      const { f, id } = seed(false)
+      renderApp('/app', f.api)
+      const feed = await homePlayer()
+      await settle()
+      clock(feed).paused = false
+      fireEvent.play(feed)
+      tick(feed, 0, 5)
+      clock(feed).paused = true
+      fireEvent.pause(feed)
+      await settle()
+      expect(f.gam.videoStarts).toEqual([id])
+      const detail = await openPost(feed)
+      await settle()
+      expect(clock(detail).paused).toBe(true)
+      expect(screen.queryByTestId('post-video-handoff-cover')).toBeNull()
+      expect(f.gam.videoStarts).toEqual([id])
+      // The member presses play: it starts at the moment, and opens a session exactly as before.
+      clock(detail).paused = false
+      fireEvent.play(detail)
+      clock(detail).readyState = 1
+      fireEvent.loadedMetadata(detail)
+      expect(clock(detail).currentTime).toBe(5)
+      await settle()
+      expect(f.gam.videoStarts).toEqual([id, id])
+    })
   })
 
   it('SP-PRODUCT-004 (video_autoplay, decision 5): Settings offers sound at start, muted by default; hidden while the switch is off', async () => {

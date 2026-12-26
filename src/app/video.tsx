@@ -27,6 +27,7 @@ import { formatDuration, formatMb, formatSeconds, prepareAndUpload, type Pipelin
 import { NavBack } from './navigation'
 import { VideoPlaceholder } from './videoPlaceholder'
 import { MEDIA_MAX_HEIGHT, mediaFrameRatio } from './mediaFrame'
+import { takeHandoff, useIsPostPage, writeHandoff, type PlaybackHandoff } from './playbackHandoff'
 
 /**
  * Video posts (IP-5, 20261213000000). A post can carry one video of up to
@@ -197,7 +198,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   const completion = useVideoCompletion(api, post, ref, (a) => announce(a, { postId: post.id, action: 'video_completion' }), counted, legacyRetired)
   // SP-PRODUCT-004 (video_autoplay): muted autoplay while on screen. Only playback after the member engages is passed
   // to the completion tracker, so autoplay alone never opens a session or reports anything (videoAutoplay.ts).
-  const autoplayOn = useFeaturesState()?.videoAutoplay === true && counted
+  const featuresState = useFeaturesState()
+  const autoplayOn = featuresState?.videoAutoplay === true && counted
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -241,6 +243,71 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   }, [posterUrl])
   const label = media.description ?? `Video by ${post.author.displayName}`
   const auto = useVideoAutoplay(ref, autoplayOn, !!links && !broken)
+  // Playback hand-off (founder report, Dec 26; playbackHandoff.ts). The player whose post is the page (the post page)
+  // carries on from where the same video was on the screen before (Home's card), playing if it was playing, with the
+  // same sound; every other player (Home's card on Back) only takes the moment, and plays by the rules it has today.
+  const lead = useIsPostPage(post.id)
+  const handedOff = useRef<PlaybackHandoff | null | undefined>(undefined)
+  // The poster (or the placeholder) stays over the player until the carried-on video shows its moment: no dark flash,
+  // never a glimpse of the first second.
+  const [covering, setCovering] = useState(false)
+  const autoRef = useRef(auto)
+  autoRef.current = auto
+  const lastEl = useRef<{ el: HTMLVideoElement; src: string } | null>(null)
+  useEffect(() => {
+    if (ref.current && links) lastEl.current = { el: ref.current, src: links.src }
+  })
+  // Leaving the screen: where it was, for the next player of this post (a counted player only: previews and the
+  // recorder's window keep their own clock).
+  useEffect(
+    () => () => {
+      const last = lastEl.current
+      if (!counted || !last) return
+      const v = last.el
+      if (v.ended) return
+      writeHandoff(post.id, last.src, { time: Number(v.currentTime), muted: v.muted, playing: !v.paused, engaged: autoRef.current.engaged() })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  useEffect(() => {
+    // Read once the switches are known, so a carried-on autoplay is decided by today's autoplay rules.
+    if (!counted || !links || broken || featuresState === undefined || handedOff.current !== undefined) return
+    const v = ref.current
+    if (!v) return
+    const h = takeHandoff(post.id, links.src)
+    handedOff.current = h
+    if (!h) return
+    // The moment is set once the video knows its length (onLoadedMetadata), as after a refreshed link.
+    resumeAt.current = h.time
+    if (!lead || !h.playing) return
+    let started = false
+    if (h.engaged) {
+      // The member was watching: it carries on as their play, exactly as pressing play here would (one session, the
+      // same rules). The tap that opened the post lets it keep its sound where the browser allows; otherwise muted.
+      auto.engage()
+      v.muted = h.muted
+      started = true
+      const p = v.play()
+      if (p && typeof p.catch === 'function')
+        p.catch(() => {
+          if (v.muted) return setCovering(false)
+          v.muted = true
+          const again = v.play()
+          if (again && typeof again.catch === 'function') again.catch(() => setCovering(false))
+        })
+    } else {
+      // Home was playing it by itself: the post page carries on by itself, counting nothing, as autoplay does.
+      started = auto.continueByApp(h.muted)
+    }
+    if (started) setCovering(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [links, broken, counted, featuresState])
+  useEffect(() => {
+    if (!covering) return
+    const t = setTimeout(() => setCovering(false), 2500)
+    return () => clearTimeout(t)
+  }, [covering])
   // The member did something with the player: from now on it counts, as a member-started play always has.
   // Seeks the app makes itself (carrying on after a refreshed link): never the member's.
   const appSeek = useRef(false)
@@ -316,7 +383,10 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             className={`absolute inset-0 h-full w-full ${bleed ? 'object-contain' : 'object-cover object-center [&:fullscreen]:object-contain [&:-webkit-full-screen]:object-contain'} ${links.poster || frameOf === links.src ? 'bg-surface-media' : 'bg-transparent'}`}
             data-fit={bleed ? 'contain' : 'cover'}
             onLoadedData={() => setFrameOf(links.src)}
-            onError={failed}
+            onError={() => {
+              setCovering(false)
+              failed()
+            }}
             data-autoplay={autoplayOn ? (auto.autoplayed ? 'played' : 'ready') : undefined}
             onPlay={() => {
               setFrameOf(links.src)
@@ -332,6 +402,8 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
               if (auto.engaged()) completion.onSeeking()
             }}
             onEnded={() => auto.engaged() && completion.onEnded()}
+            onPlaying={() => resumeAt.current === null && setCovering(false)}
+            onSeeked={() => setCovering(false)}
             onVolumeChange={(e) => {
               if (auto.takeAppVolumeChange()) return
               if (!e.currentTarget.muted) engage()
@@ -348,6 +420,21 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             data-testid="post-video-player"
           />
         )}
+        {links &&
+          covering &&
+          (links.poster ? (
+            <img
+              src={links.poster}
+              alt=""
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 h-full w-full ${bleed ? 'object-contain' : 'object-cover object-center'} bg-surface-media`}
+              data-testid="post-video-handoff-cover"
+            />
+          ) : (
+            <span className="pointer-events-none">
+              <VideoPlaceholder testId="post-video-handoff-cover" />
+            </span>
+          ))}
         {/*
           SP-UX-002 v1.3 S2 (ux13_post_layout): the eye at the video's left edge, held just above the browser's own
           controls bar so it never covers play, the timeline or the volume.
