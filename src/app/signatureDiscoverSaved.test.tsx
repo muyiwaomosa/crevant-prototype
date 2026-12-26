@@ -1190,7 +1190,8 @@ describe('Discover, the founder’s concept (design_v3): interest-led', () => {
       const old = makeApi(V3_FOR_GRID)
       renderAt('/app/discover?kind=photo', old.api)
       expect(await screen.findByTestId('discover-panel-posts')).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Filters, For you, Photos only' })).toBeTruthy()
+      // The panel shows before its Filters label settles (the switch and feed reads resolve after it): wait for the button itself.
+      expect(await screen.findByRole('button', { name: 'Filters, For you, Photos only' })).toBeTruthy()
       await waitFor(() => expect(screen.getByTestId('discover-for-you').dataset.feed).toBe('popular'))
       cleanup()
       clearLoadCache()
