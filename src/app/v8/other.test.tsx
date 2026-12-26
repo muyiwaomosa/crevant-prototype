@@ -319,6 +319,56 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     fireEvent.keyDown(sheet, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('v8-react-sheet')).toBeNull())
   })
+  // Founder report (Production, Dec 26): React after opening a video post did nothing until he went back and reacted
+  // from Home. The sheet was drawn inside the page, and the page's entry animation (filled with a transform) made the
+  // page the containing block of the fixed sheet: it sat at the foot of the page, out of sight, under a dim scrim.
+  it.each(['video post', 'story'] as const)('React on a %s’s page opens the reaction screen for that original, as from Home', async (kind) => {
+    setSkin(skin)
+    const video: Post = { ...ORIGINAL, media: { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 4000, poster: true } as Post['media'] }
+    const post = kind === 'video post' ? video : ORIGINAL
+    const story = 'The market opens at seven.\n\n## The figs\n\nThey never make it home.'
+    renderApp(
+      makeApi(
+        { ...V3, reactions: true, reactionsAvailable: true, takeV2: true, videoPosts: true, takeCapture: true, liveCamera: true },
+        {
+          postTakes: async () => [REACTION],
+          comments: async () => [],
+          videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10 }),
+          post: async (id: string) => (id === ORIGINAL.id ? post : null),
+          postReactions: async () => ({ [ORIGINAL.id]: { takes: 1, takeAllowed: true, reaction: null } }) as never,
+          postExtras: async (ids: string[]) => (kind === 'story' ? Object.fromEntries(ids.map((id) => [id, { skin: null, story }])) : {}),
+        } as never,
+      ),
+      `/app/post/${ORIGINAL.id}`,
+    )
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    if (kind === 'story') await screen.findByTestId('v8-post-story')
+    fireEvent.click(await within(screen.getByTestId('post-actions')).findByRole('button', { name: /^React/ }))
+    const sheet = await screen.findByTestId('v8-react-sheet')
+    // Drawn at the end of the page, never inside the post page (whose entry animation would hold it).
+    expect(sheet.parentElement).toBe(document.body)
+    expect(document.querySelector('[data-v8-page="post"]')?.contains(sheet)).toBe(false)
+    expect(screen.getByTestId('v8-scrim').parentElement).toBe(document.body)
+    fireEvent.click(await within(sheet).findByTestId('v8-react-record'))
+    const flow = await screen.findByTestId('reaction-flow')
+    expect(flow.getAttribute('data-how')).toBe('record')
+    expect(screen.queryByTestId('v8-react-sheet')).toBeNull()
+    expect(screen.queryByTestId('take-unavailable')).toBeNull()
+  })
+  it('React stays closed to your own post on its page, the same rule as Home', async () => {
+    setSkin(skin)
+    renderApp(
+      makeApi(
+        { ...V3, reactions: true, reactionsAvailable: true, takeV2: true, videoPosts: true },
+        { ...(api() as unknown as Record<string, unknown>), post: async () => ({ ...ORIGINAL, author: ME, isMine: true }), postReactions: async () => ({ [ORIGINAL.id]: { takes: 1, takeAllowed: true, reaction: null } }) } as never,
+      ),
+      `/app/post/${ORIGINAL.id}`,
+    )
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    await act(async () => new Promise((r) => setTimeout(r, 40)))
+    expect(screen.queryByTestId('v8-react')).toBeNull()
+    expect(screen.queryByTestId('v8-add-yours')).toBeNull()
+  })
   // FA-05 applies to the post page under design_v3 (founder decision, Dec 25 2026, "Hybrid"): the media fully first, the
   // author line and the caption after it, below its bottom edge; a video at the full width with its controls clear.
   it.each(['photo', 'video'] as const)('FA-05: a %s post’s media comes first, the author line and the caption after it', async (kind) => {
@@ -366,6 +416,20 @@ describe('the post page’s media first (FA-05 on the post page, founder decisio
   it('nothing covers a video’s controls; a photo keeps only a short soft edge', () => {
     expect(rule(":root[data-design-v3] .v8o-post[data-media='video'] .v8o-hero-fade")).toMatch(/display: none;/)
     expect(rule(':root[data-design-v3] .v8o-hero-fade')).toMatch(/height: 56px;/)
+  })
+})
+
+describe('page entry animations never leave a transform behind: other.css', () => {
+  // A filled transform makes the page the containing block of everything fixed in it (the React sheet, its scrim and
+  // the comment bar), which then sat at the foot of a long page instead of the screen (founder report, Dec 26).
+  it('the pushed page and the tab page fill backwards only', () => {
+    for (const sel of ['[data-v8-page]', '[data-v8-tab-page]']) {
+      const at = css.indexOf(`:root[data-design-v3] ${sel} {`)
+      expect(at, sel).toBeGreaterThan(-1)
+      const body = css.slice(at, css.indexOf('}', at))
+      expect(body).toMatch(/animation: v8o-[\w-]+ .* backwards;/)
+      expect(body).not.toMatch(/\b(both|forwards)\b/)
+    }
   })
 })
 

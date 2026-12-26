@@ -29,7 +29,10 @@ export function withV81Post(api: Partial<AppApi>, x: { lead: Post; later: Post; 
   const marcus = x.original.author
   const at = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
   const text: Post = { ...x.lead, id: '00000000-0000-4000-b000-000000000081', author: marcus, body: 'Wild garlic season is the best season. Pesto every Sunday until it runs out.', createdAt: at(0.5), media: null, commentCount: 4, likeCount: 212 }
-  const video: Post = { ...x.lead, id: '00000000-0000-4000-b000-000000000082', author: x.later.author, body: 'Rehearsal, from the back row. Turn the sound up.', createdAt: at(0.7), media: { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 2000, poster: false } as Post['media'], likeCount: 96 }
+  // &shape=square|portrait: the video's shape (landscape 1920 x 1080 by default), to compare the reaction recorder.
+  const shape = q.get('shape')
+  const [vw, vh] = shape === 'square' ? [1080, 1080] : shape === 'portrait' ? [1080, 1920] : [1920, 1080]
+  const video: Post = { ...x.lead, id: '00000000-0000-4000-b000-000000000082', author: x.later.author, body: 'Rehearsal, from the back row. Turn the sound up.', createdAt: at(0.7), media: { kind: 'video', width: vw, height: vh, description: null, durationMs: 2000, poster: false } as Post['media'], likeCount: 96 }
   saved[text.id] = { skin: 'midnight', story: null }
   const homeFeed = async (before?: unknown) => {
     const feed = ((await api.homeFeed?.(before as never)) ?? []) as Post[]
@@ -37,8 +40,16 @@ export function withV81Post(api: Partial<AppApi>, x: { lead: Post; later: Post; 
     const [first, ...rest] = feed
     return first ? [first, text, video, ...rest] : feed
   }
+  // &react=1: the video (landscape), the written post and Priya's story can be reacted to (take_allowed), as an ordinary member's
+  // post is in Production, so React on Home and on the post page can be compared.
+  const reactable = q.get('react') === '1' ? new Set([video.id, text.id, x.lead.id]) : new Set<string>()
+  const postReactions = async (ids: string[]) => {
+    const rest = ((await api.postReactions?.(ids.filter((i) => !reactable.has(i)))) ?? {}) as Record<string, unknown>
+    return { ...rest, ...Object.fromEntries(ids.filter((i) => reactable.has(i)).map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }])) }
+  }
   return {
     ...api,
+    postReactions: postReactions as AppApi['postReactions'],
     homeFeed,
     feed: homeFeed,
     post: async (id: string) => (id === text.id ? text : id === video.id ? video : ((await api.post?.(id)) ?? null)),

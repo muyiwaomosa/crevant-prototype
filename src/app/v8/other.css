@@ -1082,12 +1082,17 @@
 /* ---------------------------------------------------------------------------
    F15 screen transitions (shared, small): a pushed v8 page slides in from the right on the prototype's spring; a tab
    page fades and scales in. Only the entering page moves (no exit choreography, so scroll restoration and list caches
-   are untouched). Off entirely under prefers-reduced-motion. */
+   are untouched). Off entirely under prefers-reduced-motion.
+   Fill "backwards", never "both" or "forwards": a transform animation that keeps filling leaves the page with a
+   transform once it has landed, which makes the page the containing block of everything fixed inside it. The React
+   sheet, its scrim and the comment bar were then placed at the foot of the whole page instead of the screen, so on a
+   long post (a story, a video with comments) React showed only a dim scrim and the sheet sat out of sight
+   (founder report, Dec 26). */
 :root[data-design-v3] [data-v8-page] {
-  animation: v8o-push-in var(--v8-dur-xl) var(--v8-spring) both;
+  animation: v8o-push-in var(--v8-dur-xl) var(--v8-spring) backwards;
 }
 :root[data-design-v3] [data-v8-tab-page] {
-  animation: v8o-tab-in var(--v8-dur-m) var(--v8-ease) both;
+  animation: v8o-tab-in var(--v8-dur-m) var(--v8-ease) backwards;
 }
 @keyframes v8o-push-in {
   from {

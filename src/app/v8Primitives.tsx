@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useId, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import type { V8Field } from './v8Colour'
 
@@ -429,7 +430,10 @@ export function V8Sheet({
     }
   }, [open])
   if (!open) return null
-  return (
+  // Drawn at the end of the page (a portal), never inside the screen that opened it: an ancestor with a transform (a
+  // page's entry animation) or its own stacking would otherwise hold the fixed sheet and its scrim, and React on the
+  // post page opened a sheet out of sight (founder report, Dec 26).
+  const sheet = (
     <>
       <div className="v8-scrim" aria-hidden="true" onClick={onClose} data-testid="v8-scrim" />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="v8-sheet" data-testid={testId ?? 'v8-sheet'}>
@@ -442,4 +446,5 @@ export function V8Sheet({
       </div>
     </>
   )
+  return typeof document === 'undefined' ? sheet : createPortal(sheet, document.body)
 }
