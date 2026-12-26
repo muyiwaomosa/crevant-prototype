@@ -4,8 +4,9 @@
  * signed video link with a `#t=0.5` fragment, muted, inline, metadata only: the browser reads the start of the file to
  * draw that frame. Nothing plays (no autoplay, no controls), there is no sound, it is never focusable or announced, and
  * it is never a view (no view observer, nothing reported). A failed link goes to the caller's broken-media handling.
+ * `onSize` hears the frame's size once the metadata is read (a tile whose record has no size learns its shape from it).
  */
-export function VideoFrame({ src, onError, className, testId = 'v8-video-frame' }: { src: string; onError?: () => void; className?: string; testId?: string }) {
+export function VideoFrame({ src, onError, onSize, className, testId = 'v8-video-frame' }: { src: string; onError?: () => void; onSize?: (width: number, height: number) => void; className?: string; testId?: string }) {
   return (
     <video
       src={`${src}#t=0.5`}
@@ -17,6 +18,7 @@ export function VideoFrame({ src, onError, className, testId = 'v8-video-frame' 
       disablePictureInPicture
       className={className}
       onError={onError}
+      onLoadedMetadata={onSize ? (e) => onSize(e.currentTarget.videoWidth, e.currentTarget.videoHeight) : undefined}
       data-testid={testId}
     />
   )

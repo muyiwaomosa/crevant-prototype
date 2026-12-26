@@ -9,6 +9,7 @@ import { useFeaturesState } from '../onboarding'
 import { PhotoThumb, PostPhoto, usePhotoLinks } from '../media'
 import { PostVideo, VideoThumb, useVideoStatus } from '../video'
 import { takePath } from '../reactions'
+import { TakeCommentLine } from '../conversations'
 import { firstName, originalNoun, reactionPath, reactionWays, type ReactionHow } from '../reactionChooser'
 import { startCameraRequest } from '../reactionRecorder'
 import { useReactionSplit } from '../reactionIcon'
@@ -334,6 +335,8 @@ export function V8ReactionDetail(p: V8ReactionParts) {
             <LinkedText text={rest} />
           </p>
         )}
+        {/* A shared comment, quoted (today's presentation, `view`, quotes it itself). */}
+        {framed && <TakeCommentLine postId={post.id} />}
         {p.tags}
         <footer className="v8o-acts" data-testid="post-actions">
           <span className="v8o-counts">
@@ -345,6 +348,8 @@ export function V8ReactionDetail(p: V8ReactionParts) {
           </span>
           {p.canReact && <V8ReactPill onClick={p.onReact} />}
         </footer>
+        {/* v8.3: the loyalty line, the reactions count, an error and the sheets; never the take's embed (FullPost leaves
+            it out here: the stage above already plays the reaction with its original). */}
         {p.after}
       </section>
       {original && <PostReactionsRail post={original} canReact={false} exclude={post.id} title="More reactions" />}
