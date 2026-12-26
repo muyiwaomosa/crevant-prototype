@@ -13,6 +13,7 @@ import { formatDuration } from '../videoPrep'
 import { v8FieldStyle } from '../v8Primitives'
 import { useV8Field, type V8Skin } from '../v8Colour'
 import { V8Icon, compactCount, reducedMotion, useV8Skin } from './homeShared'
+import { tileShape } from './tileShape'
 
 /**
  * Splitpost v8.2, Home (design_v3): "Trending", a carousel of what is popular (founder: "showing trending content within
@@ -92,7 +93,9 @@ export function V8HomeTrending() {
       <p className="v8-sub">Popular on Splitpost this week. Swipe for more.</p>
       <ul ref={list} id={`${titleId}-list`} className="v8h-trend-list" aria-label="Trending posts" data-testid="v8-home-trending-list">
         {posts.map((p, i) => (
-          <li key={p.id}>
+          // v8.3: a landscape picture's card is wider, so its 16:9 picture is full width and the colour block below
+          // stays compact, at the same height as every card (the carousel never jumps).
+          <li key={p.id} data-shape={hasPicture(p) && tileShape(p) === 'landscape' ? 'landscape' : undefined}>
             <TrendingCard post={p} index={i} skin={skin} />
           </li>
         ))}
@@ -126,6 +129,7 @@ function CardBody({ post, index, skin, src, onError }: { post: Post; index: numb
   const field = useV8Field({ id: pictured && src ? `post:${post.id}` : null, src, index: index + 3, skin: pictured ? 'dark' : skin })
   const video = post.media?.kind === 'video' ? post.media : null
   const words = post.body.trim()
+  const landscape = pictured && tileShape(post) === 'landscape'
   return (
     <Link
       to={`/app/post/${post.id}`}
@@ -133,11 +137,15 @@ function CardBody({ post, index, skin, src, onError }: { post: Post; index: numb
       style={v8FieldStyle(field) as CSSProperties}
       aria-label={`Trending number ${index + 1}. ${tileLabel(post, { length: !!video && video.durationMs > 0 })}`}
       data-kind={pictured ? (post.media?.kind ?? 'text') : 'text'}
+      data-shape={pictured ? (tileShape(post) ?? undefined) : undefined}
       data-post-id={post.id}
       data-testid="v8-home-trending-card"
     >
       {pictured && (
         <span className="v8h-tc-media" aria-hidden="true">
+          {/* v8.3: a landscape picture is shown whole, full width at 16:9, over a soft blurred copy of itself that fills the
+              rest of the picture area (no crop, no empty colour), so its card keeps the standard height. */}
+          {src && landscape && <img src={src} alt="" loading="lazy" decoding="async" className="v8h-tc-fill" data-testid="v8-home-trending-fill" />}
           {src && <img src={src} alt="" loading="lazy" decoding="async" onError={onError} data-testid="v8-home-trending-picture" />}
           {video && video.durationMs > 0 && (
             <span className="v8-vid v8h-tc-vid">

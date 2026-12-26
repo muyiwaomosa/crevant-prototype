@@ -128,7 +128,8 @@ export function useVideoLinks(id: string | null): VideoLinks | null {
  * start of the file only. Nothing plays and there is no sound. Until the link
  * arrives, or if the video can't be shown, the tile shows the branded placeholder (SP-PRODUCT-007).
  */
-export function VideoThumb({ post }: { post: Post }) {
+/** `badge` false: the tile shows its own length badge (the v8 profile grid), so this one would repeat it. */
+export function VideoThumb({ post, badge = true }: { post: Post; badge?: boolean }) {
   const ctx = useContext(Ctx)
   useEffect(() => {
     ctx.request(post.id)
@@ -167,10 +168,12 @@ export function VideoThumb({ post }: { post: Post }) {
           data-testid="video-thumb-frame"
         />
       )}
-      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-scrim px-2 py-0.5 text-caption font-semibold text-on-media" data-testid="video-thumb-badge">
-        <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-        {formatDuration(media.durationMs)}
-      </span>
+      {badge && (
+        <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-scrim px-2 py-0.5 text-caption font-semibold text-on-media" data-testid="video-thumb-badge">
+          <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+          {formatDuration(media.durationMs)}
+        </span>
+      )}
     </span>
   )
 }

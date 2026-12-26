@@ -13,6 +13,8 @@
  * The sizes below are guidance only: whatever is chosen is cropped to the video's shape here and checked as a photo.
  */
 
+import { TILE_LANDSCAPE_FROM, TILE_RATIO, TILE_SQUARE_FROM, shapeOf } from './v8/tileShape'
+
 export type CoverShape = 'full-portrait' | 'portrait' | 'square' | 'landscape'
 
 export type CoverGuide = {
@@ -21,8 +23,13 @@ export type CoverGuide = {
   label: string
   /** The ideal size to make or choose: "1080 x 1920". */
   ideal: string
-  /** What Home shows of it, where that differs from the whole picture. */
+  /** What Home and Discover show of it, where that differs from the whole picture. */
   note: string | null
+  /**
+   * v8.3: the shape a post tile shows it in (Discover, an interest's Top and New, profiles, Trending: tileShape.ts), as
+   * width / height, when that crops it noticeably; the picker marks that part. null when the tile shows it whole.
+   */
+  tile: number | null
 }
 
 /** The four sizes the app's frames use, for the member's reference. */
@@ -39,19 +46,23 @@ export function ratioOf(width: number | null | undefined, height: number | null 
   return width / height
 }
 
-/** The guidance for a video of this shape: the nearest of the four sizes, and what Home shows of it. */
+/** The guidance for a video of this shape: the nearest of the four sizes, and what Home and the tiles show of it. */
 export function coverGuide(ratio: number): CoverGuide {
   const r = Number.isFinite(ratio) && ratio > 0 ? ratio : 4 / 3
+  // The tile's own shape for this picture (the same thresholds as tileShape.ts), marked when it crops more than 6%.
+  const t = TILE_RATIO[shapeOf(r, 1) ?? 'landscape']
+  const tile = Math.abs(r / t - 1) > 0.06 ? t : null
   if (r < 0.7) {
-    return { shape: 'full-portrait', label: 'Full portrait (9:16)', ideal: '1080 x 1920', note: 'Home shows the middle 4:5 (1080 x 1350), so keep faces and words there.' }
+    return { shape: 'full-portrait', label: 'Full portrait (9:16)', ideal: '1080 x 1920', note: 'Home and Discover show the middle 4:5 (1080 x 1350), so keep faces and words there.', tile }
   }
-  if (r < 0.9) return { shape: 'portrait', label: 'Portrait (4:5)', ideal: '1080 x 1350', note: null }
-  if (r <= 1.15) return { shape: 'square', label: 'Square (1:1)', ideal: '1080 x 1080', note: null }
+  if (r < TILE_SQUARE_FROM) return { shape: 'portrait', label: 'Portrait (4:5)', ideal: '1080 x 1350', note: tile ? 'Discover shows the middle 4:5, so keep faces and words there.' : null, tile }
+  if (r < TILE_LANDSCAPE_FROM) return { shape: 'square', label: 'Square (1:1)', ideal: '1080 x 1080', note: tile ? 'Discover shows the middle square, so keep faces and words there.' : null, tile }
   return {
     shape: 'landscape',
     label: 'Landscape (16:9)',
     ideal: '1920 x 1080',
-    note: r > 1.91 ? 'Home shows the middle 1.91:1, so keep faces and words there.' : null,
+    note: r > 1.91 ? 'Home shows the middle 1.91:1 and Discover the middle 16:9, so keep faces and words there.' : tile ? 'Discover shows the middle 16:9, so keep faces and words there.' : null,
+    tile,
   }
 }
 

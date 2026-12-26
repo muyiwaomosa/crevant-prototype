@@ -17,7 +17,7 @@ describe('the ideal sizes, as plain guidance', () => {
     expect(MEDIA_RATIO_MAX).toBe(1.91)
     expect(coverGuide(720 / 1280)).toMatchObject({ shape: 'full-portrait', ideal: '1080 x 1920' })
     expect(coverGuide(720 / 1280).note).toMatch(/middle 4:5 \(1080 x 1350\)/)
-    expect(coverGuide(4 / 5)).toEqual({ shape: 'portrait', label: 'Portrait (4:5)', ideal: '1080 x 1350', note: null })
+    expect(coverGuide(4 / 5)).toEqual({ shape: 'portrait', label: 'Portrait (4:5)', ideal: '1080 x 1350', note: null, tile: null })
     expect(coverGuide(3 / 4).shape).toBe('portrait')
     expect(coverGuide(1)).toMatchObject({ shape: 'square', ideal: '1080 x 1080', note: null })
     expect(coverGuide(1280 / 720)).toMatchObject({ shape: 'landscape', ideal: '1920 x 1080', note: null })
@@ -96,5 +96,25 @@ describe('the Thumbnail sheet\'s text is readable in both skins (WCAG AA 4.5:1)'
   })
   it('the "Choose a photo" button on the dark stage', () => {
     expect(contrastRatio('#101a36', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('v8.3 the Thumbnail picker marks what a post tile shows (tileShape.ts)', () => {
+  it('marks the middle 4:5 of a 9:16 video, the middle 16:9 of a 4:3 one, and nothing when the tile shows it whole', () => {
+    expect(coverGuide(9 / 16).tile).toBeCloseTo(4 / 5)
+    expect(coverGuide(9 / 16).note).toMatch(/Home and Discover show the middle 4:5/)
+    expect(coverGuide(4 / 3)).toMatchObject({ shape: 'landscape', note: expect.stringMatching(/Discover shows the middle 16:9/) })
+    expect(coverGuide(4 / 3).tile).toBeCloseTo(16 / 9)
+    expect(coverGuide(16 / 9).tile).toBeNull()
+    expect(coverGuide(1920 / 1088).tile).toBeNull()
+    expect(coverGuide(1).tile).toBeNull()
+    expect(coverGuide(1.1)).toMatchObject({ shape: 'square', tile: 1 })
+    expect(coverGuide(2.4).note).toMatch(/Discover the middle 16:9/)
+  })
+  it('uses the tiles\' thresholds: square from 0.9:1, landscape from 1.2:1', () => {
+    expect(coverGuide(0.89).shape).toBe('portrait')
+    expect(coverGuide(0.9).shape).toBe('square')
+    expect(coverGuide(1.19).shape).toBe('square')
+    expect(coverGuide(1.2).shape).toBe('landscape')
   })
 })

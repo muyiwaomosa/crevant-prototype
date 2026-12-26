@@ -27,6 +27,7 @@ import { paletteField, ringFor, useV8Field, type V8Field } from '../v8Colour'
 import { v8FieldStyle } from '../v8Primitives'
 import { useSkinnedField } from '../postExtras'
 import { memberSinceLabel, useV8Skin, v8IndexFor } from './profileCreateSkin'
+import { TILE_ASPECT, tileShape } from './tileShape'
 import './profile-create.css'
 
 /**
@@ -483,6 +484,8 @@ function V8Tile({ post, index, tall, repost, sharer, action, unavailable, mark =
   const words = tileExcerpt(post.body)
   const first = post.author.displayName.split(/\s+/)[0] || post.author.displayName
   const video = post.media?.kind === 'video' ? post.media : null
+  // v8.3: the picture in its own shape (tileShape.ts: 4:5, 1:1 or 16:9); a words post keeps tall and short.
+  const shape = kind ? tileShape(post) : null
   return (
     <div className="v8p-tile-wrap">
       <Link
@@ -493,13 +496,14 @@ function V8Tile({ post, index, tall, repost, sharer, action, unavailable, mark =
         data-testid="grid-tile"
         data-kind={kind ?? 'text'}
         data-post-id={post.id}
-        data-tall={tall ? 'true' : undefined}
+        data-tall={(shape ? shape === 'portrait' : tall) ? 'true' : undefined}
+        data-shape={shape ?? undefined}
         data-unavailable={unavailable ? 'true' : undefined}
         data-marked={corner ? 'true' : undefined}
       >
         {kind && (
-          <span className="v8p-tile-media" aria-hidden="true">
-            {kind === 'photo' ? <PhotoThumb post={post} /> : <VideoThumb post={post} />}
+          <span className="v8p-tile-media" aria-hidden="true" style={shape ? { height: 'auto', aspectRatio: TILE_ASPECT[shape] } : undefined}>
+            {kind === 'photo' ? <PhotoThumb post={post} /> : <VideoThumb post={post} badge={false} />}
             {video && (
               <span className="v8-vid v8p-tile-vid">
                 <Play className="fill-current" aria-hidden="true" />

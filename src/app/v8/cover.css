@@ -185,3 +185,15 @@
   height: 100%;
   object-fit: cover;
 }
+/* v8.3: the part a post tile shows (Discover, profiles), centred over the picture; outside it is dimmed. */
+:root[data-design-v3] .v8cv-tile {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  border: 2px dashed rgb(255 255 255 / 0.9);
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgb(16 26 54 / 0.42);
+  pointer-events: none;
+}

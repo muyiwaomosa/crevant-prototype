@@ -38,6 +38,7 @@ import {
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
 import { ReactionThumbArt, reactionLabel, thumbFromItem, thumbFromTake, type ReactionThumbData } from './reactionThumb'
 import { FitTitle } from './fitTitle'
+import { tileMediaHeight, tileShape, type TileShape } from './tileShape'
 import './discover.css'
 
 /**
@@ -117,21 +118,48 @@ function VideoBadge({ post }: { post: Post }) {
 /** The tiles' fixed heights (px) and the gap: tall and short alternate as in the prototype (col 1 tall then short). */
 export const V8_TILE = { tall: 260, short: 208, gap: 10 } as const
 
+/** A tile's colour footer (px): the caption and the creator under the picture (tall 260 - 180, short 208 - 128). */
+export const V8_TILE_FOOT = 80
+/** The column's width (px) before the grid is measured: a 390px phone (16px margins, the 10px gap). */
+export const V8_COLUMN_DEFAULT = 174
+
 /**
  * Where each tile sits: column (1 or 2) and its rows (1px rows). Tiles go left, right, left, right in reading order (the
  * DOM order a screen reader follows), each column stacking its own; tall on the first and fourth of every four.
+ * v8.3: given the tiles' shapes (tileShape.ts) and the column's width, a picture tile is as tall as its picture in its
+ * own shape (4:5, 1:1 or 16:9) plus the footer; a words tile, or a picture of unknown size, keeps tall and short.
  */
-export function gridPlacements(count: number): Array<{ column: number; row: number; span: number; tall: boolean }> {
+export function gridPlacements(count: number, shapes?: ReadonlyArray<TileShape | null>, columnWidth = V8_COLUMN_DEFAULT): Array<{ column: number; row: number; span: number; tall: boolean; shape: TileShape | null; media: number | null }> {
   const tops = [1, 1]
-  const out: Array<{ column: number; row: number; span: number; tall: boolean }> = []
+  const out: Array<{ column: number; row: number; span: number; tall: boolean; shape: TileShape | null; media: number | null }> = []
   for (let i = 0; i < count; i++) {
     const c = i % 2
     const tall = i % 4 === 0 || i % 4 === 3
-    const span = tall ? V8_TILE.tall : V8_TILE.short
-    out.push({ column: c + 1, row: tops[c], span, tall })
+    const shape = shapes?.[i] ?? null
+    const media = shape ? tileMediaHeight(shape, columnWidth) : null
+    const span = media !== null ? media + V8_TILE_FOOT : tall ? V8_TILE.tall : V8_TILE.short
+    out.push({ column: c + 1, row: tops[c], span, tall: shape ? shape === 'portrait' : tall, shape, media })
     tops[c] += span + V8_TILE.gap
   }
   return out
+}
+
+/** The grid's column width (px), measured as the screen changes; the 390px phone's until then. */
+function useColumnWidth(): [(el: HTMLElement | null) => void, number] {
+  const [width, setWidth] = useState(V8_COLUMN_DEFAULT)
+  const [el, ref] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const w = el.getBoundingClientRect().width
+      if (w > 0) setWidth(Math.round((w - V8_TILE.gap) / 2))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [el])
+  return [ref, width]
 }
 
 export function V8Grid({ posts, label, ranked = false, start = 0, testId }: { posts: Post[]; label: string; ranked?: boolean; start?: number; testId?: string }) {
@@ -139,26 +167,27 @@ export function V8Grid({ posts, label, ranked = false, start = 0, testId }: { po
   // Dark skin: each tile's sampled hue, by post, so the next tile in reading order never repeats its neighbour's.
   const [hues, setHues] = useState<Record<string, number>>({})
   const report = (id: string, hue: number) => setHues((h) => (h[id] === hue ? h : { ...h, [id]: hue }))
-  const at = gridPlacements(posts.length)
+  const [ref, columnWidth] = useColumnWidth()
+  const at = gridPlacements(posts.length, posts.map((p) => (hasPicture(p) ? tileShape(p) : null)), columnWidth)
   return (
-    <ul className="v8d-grid" aria-label={label} data-testid={testId}>
+    <ul ref={ref} className="v8d-grid" aria-label={label} data-testid={testId}>
       {posts.map((post, i) => (
         <li key={post.id} className="v8d-cell" style={{ gridColumn: at[i].column, gridRow: `${at[i].row} / span ${at[i].span}` }}>
-          <V8Tile post={post} index={i + start} skin={skin} rank={ranked ? i + 1 : 0} tall={at[i].tall} avoidHue={i > 0 ? hues[posts[i - 1].id] : undefined} onHue={report} />
+          <V8Tile post={post} index={i + start} skin={skin} rank={ranked ? i + 1 : 0} tall={at[i].tall} shape={at[i].shape} media={at[i].media} avoidHue={i > 0 ? hues[posts[i - 1].id] : undefined} onHue={report} />
         </li>
       ))}
     </ul>
   )
 }
 
-type TileProps = { post: Post; index: number; skin: V8Skin; rank: number; tall: boolean; avoidHue?: number; onHue: (id: string, hue: number) => void }
+type TileProps = { post: Post; index: number; skin: V8Skin; rank: number; tall: boolean; shape?: TileShape | null; media?: number | null; avoidHue?: number; onHue: (id: string, hue: number) => void }
 
 function V8Tile(props: TileProps) {
   if (!hasPicture(props.post)) return <TileBody {...props} src={null} onError={() => undefined} />
   return <Picture post={props.post}>{(src, onError) => <TileBody {...props} src={src} onError={onError} />}</Picture>
 }
 
-function TileBody({ post, index, skin, rank, tall, avoidHue, onHue, src, onError }: TileProps & { src: string | null; onError: () => void }) {
+function TileBody({ post, index, skin, rank, tall, shape = null, media = null, avoidHue, onHue, src, onError }: TileProps & { src: string | null; onError: () => void }) {
   const field = useV8Field({ id: hasPicture(post) ? post.id : null, src, index: index + 1, skin, avoidHue })
   useEffect(() => {
     if (skin === 'dark') onHue(post.id, field.hue)
@@ -177,13 +206,14 @@ function TileBody({ post, index, skin, rank, tall, avoidHue, onHue, src, onError
       aria-label={label}
       className="v8d-tile"
       data-tall={tall ? '' : undefined}
+      data-shape={words === null && shape ? shape : undefined}
       data-kind={words !== null ? 'text' : (post.media?.kind ?? 'text')}
       data-post-id={post.id}
       data-testid="mosaic-tile"
       style={v8FieldStyle(field)}
     >
       {words === null && (
-        <span className="v8d-tile-media" aria-hidden="true">
+        <span className="v8d-tile-media" aria-hidden="true" style={media !== null ? { height: media } : undefined}>
           {video && !hasPicture(post) ? <VideoPlaceholder testId="v8-video-neutral" /> : <Cover src={src} onError={onError} testId="v8-tile-picture" />}
         </span>
       )}

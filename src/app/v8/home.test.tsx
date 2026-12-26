@@ -453,6 +453,28 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     post('pop-3', PRIYA, 'Market day, again', { likeCount: 312 }),
   ]
 
+  it('v8.3 Trending: a landscape picture\'s card shows it whole at 16:9, full width, over a blurred fill, with a compact colour block at the standard height', async () => {
+    const LAND = { kind: 'photo', width: 1920, height: 1080, description: 'Bridge' } as Post['media']
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [POPULAR[0], post('pop-land', MARCUS, 'The bridge at night', { authorInMyClique: false, likeCount: 500, media: LAND })] })
+    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { feed: `/${id}.jpg`, full: `/${id}.jpg` }]))
+    renderApp(api)
+    await loaded()
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    const cards = within(list).getAllByTestId('v8-home-trending-card')
+    expect(cards.map((c) => c.dataset.shape)).toEqual(['portrait', 'landscape'])
+    expect(cards.map((c) => c.closest('li')!.dataset.shape)).toEqual([undefined, 'landscape'])
+    // The rules: the wider item, the 16:9 picture and the two-line words; the card's height is the same for every card.
+    expect(css).toMatch(/\.v8h-trend-list > li\[data-shape='landscape'\] \{\s*width: min\(440px, calc\(100vw - 40px\)\);/)
+    expect(css).toMatch(/\.v8h-tc\[data-shape='landscape'\] \.v8h-tc-media img \{\s*object-fit: contain;/)
+    expect(css).toMatch(/\.v8h-tc\[data-shape='landscape'\] \.v8h-tc-body \{\s*flex: none;/)
+    // The landscape picture whole, over a blurred copy that fills the rest (decoration only); a portrait card has none.
+    // The card draws before its picture link resolves: wait for the fill itself.
+    expect((await within(cards[1]).findByTestId('v8-home-trending-fill')).getAttribute('src')).toBe('/pop-land.jpg')
+    expect(within(cards[1]).getByTestId('v8-home-trending-picture').getAttribute('src')).toBe('/pop-land.jpg')
+    expect(within(cards[0]).queryByTestId('v8-home-trending-fill')).toBeNull()
+    expect(css).not.toMatch(/\.v8h-tc\[data-shape='landscape'\] \{[^}]*height/)
+  })
+
   it('v8.2 Trending: a swipeable list of large cards after the second card (Discover’s Popular read), each opening its post, never counted as a view', async () => {
     const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: POPULAR })
     ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))

@@ -205,6 +205,15 @@ export function CoverPicker({
               data-testid="cover-video"
             />
           )}
+          {guide.tile !== null && (mode === 'video' || photo) && (
+            // v8.3: the part a post tile shows (Discover, profiles), centred, as tileShape.ts crops it.
+            <span
+              className="v8cv-tile"
+              aria-hidden="true"
+              style={guide.tile < ratio ? { height: '100%', width: `${(guide.tile / ratio) * 100}%` } : { width: '100%', height: `${(ratio / guide.tile) * 100}%` }}
+              data-testid="cover-tile-area"
+            />
+          )}
           {mode === 'photo' &&
             (photo ? (
               <img ref={imgRef} src={photo.url} alt="Your photo in the thumbnail frame" className="v8cv-photo" style={photoStyle} draggable={false} data-testid="cover-photo" />
