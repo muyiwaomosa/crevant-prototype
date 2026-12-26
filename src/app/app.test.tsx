@@ -13529,16 +13529,29 @@ describe('the Splitpost Connection Economy in the member app (SP-GAM-003)', () =
         fireEvent.pause(this)
       })
     })
+    // Captured before each test, so whatever a test stubs (IntersectionObserver, timers, the page's visibility) is put
+    // back even when it fails part-way, and one failure cannot leak into the tests after it.
+    let observer: typeof IntersectionObserver | undefined
+    beforeEach(() => {
+      observer = globalThis.IntersectionObserver
+    })
     afterEach(() => {
-      cleanup()
-      clearLoadCache()
-      vi.restoreAllMocks()
-      for (const [k, d] of saved) {
-        if (d) Object.defineProperty(HTMLMediaElement.prototype, k, d)
-        else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>)[k]
+      try {
+        cleanup()
+      } finally {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+        if (globalThis.IntersectionObserver !== observer) globalThis.IntersectionObserver = observer as typeof IntersectionObserver
+        delete (document as unknown as Record<string, unknown>).visibilityState
+        clearLoadCache()
+        vi.restoreAllMocks()
+        for (const [k, d] of saved) {
+          if (d) Object.defineProperty(HTMLMediaElement.prototype, k, d)
+          else delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>)[k]
+        }
+        saved.clear()
+        clearHandoffs()
       }
-      saved.clear()
-      clearHandoffs()
     })
     const tick = (el: HTMLMediaElement, from: number, to: number) => {
       for (let t = from; t <= to; t += 0.5) {

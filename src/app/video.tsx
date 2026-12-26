@@ -284,11 +284,20 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
     // The moment is set once the video knows its length (onLoadedMetadata), as after a refreshed link.
     resumeAt.current = h.time
     if (!lead || !h.playing) return
+    // Started just after this effect, not inside it: with the switches known from the first frame (v8.3 Back) the read
+    // runs in the commit that opened the post, and starting playback there (whose events the player handles) would run
+    // React work inside React's own commit. A player that left the screen meanwhile starts nothing.
+    queueMicrotask(() => {
+      if (ref.current === v && v.isConnected) carryOn(v, h)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [links, broken, counted, featuresState])
+  function carryOn(v: HTMLVideoElement, h: PlaybackHandoff) {
     let started = false
     if (h.engaged) {
       // The member was watching: it carries on as their play, exactly as pressing play here would (one session, the
       // same rules). The tap that opened the post lets it keep its sound where the browser allows; otherwise muted.
-      auto.engage()
+      autoRef.current.engage()
       v.muted = h.muted
       started = true
       const p = v.play()
@@ -301,11 +310,10 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
         })
     } else {
       // Home was playing it by itself: the post page carries on by itself, counting nothing, as autoplay does.
-      started = auto.continueByApp(h.muted)
+      started = autoRef.current.continueByApp(h.muted)
     }
     if (started) setCovering(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [links, broken, counted, featuresState])
+  }
   // Founder request (Dec 26): a video playing without sound says so, without a tap: an always-visible sound button
   // ("Tap for sound" for its first seconds, then the icon) and a thin progress line, so it reads as a video. Turning the
   // sound on is the member's own action, exactly as the player's own volume control (it engages, as it always has).
