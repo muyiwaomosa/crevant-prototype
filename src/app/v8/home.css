@@ -270,13 +270,18 @@
   opacity: 0;
   transform: scaleY(0);
   transform-origin: 50% 0;
+  /* Hidden, not only transparent, while unfolded: the closed state never depends on a transition finishing (Android
+     Chrome). visibility stays visible for the whole fade either way, so the animation is unchanged. */
+  visibility: hidden;
   transition:
     opacity var(--v8-dur-xs) var(--v8-ease),
-    transform var(--v8-dur-l) var(--v8-spring);
+    transform var(--v8-dur-l) var(--v8-spring),
+    visibility var(--v8-dur-xs) linear;
 }
 :root[data-design-v3] .v8h-cap-layer[data-folded='true'] .v8h-cap-band {
   opacity: 1;
   transform: none;
+  visibility: visible;
 }
 @media (min-width: 700px) {
   :root[data-design-v3] .v8h-cap-band {
@@ -308,15 +313,19 @@
     inset 0 0 0 1px rgb(16 26 54 / 0.06);
   opacity: 0;
   transform: translate(-50%, -18px) scale(0.8);
+  /* Hidden, not only transparent, while unfolded (see the band above). */
+  visibility: hidden;
   transition:
     transform var(--v8-dur-l) var(--v8-spring),
-    opacity var(--v8-dur-xs) var(--v8-ease);
+    opacity var(--v8-dur-xs) var(--v8-ease),
+    visibility var(--v8-dur-xs) linear;
 }
 :root[data-design-v3][data-theme='dark'] .v8h-cap {
   box-shadow: 0 16px 34px -12px rgb(0 0 0 / 0.6);
 }
 :root[data-design-v3] .v8h-cap-layer[data-folded='true'] .v8h-cap {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0) scale(1);
   pointer-events: auto;
 }
@@ -752,7 +761,9 @@
 :root[data-design-v3] .v8-block.v8h-card[data-layout='dark'] .v8-block-head {
   position: relative;
   inset: auto;
-  z-index: 2;
+  /* Above the body (z-index 2): the More menu opens from this head down over the caption. At an equal z-index the
+     later body painted over the open menu (garbled "Report", taps landing on the caption link; v8.3 menu fix). */
+  z-index: 3;
   padding: 12px 10px 0 16px;
 }
 :root[data-design-v3] .v8-block.v8h-card[data-layout='dark'] .v8-block-body {
