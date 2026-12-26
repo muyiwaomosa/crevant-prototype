@@ -327,8 +327,10 @@
   white-space: nowrap;
   font: 500 13px/1.35 var(--v8-font-body);
 }
-:root[data-design-v3] .v8o-post .v8o-who button,
-:root[data-design-v3] .v8o-rx-box .v8o-who button {
+/* The More button itself (OverflowMenu's own button), never the items in its open menu: a descendant "button" here
+   turned Report white on the menu's white panel (v8.3 menu fix). */
+:root[data-design-v3] .v8o-post .v8o-who > div > button,
+:root[data-design-v3] .v8o-rx-box .v8o-who > div > button {
   color: var(--v8-t);
 }
 :root[data-design-v3] .v8o-head {
