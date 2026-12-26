@@ -544,114 +544,273 @@
 :root[data-design-v3] .v8o-rx .v8o-backbar {
   margin: 0;
 }
-:root[data-design-v3] .v8o-split {
+/* Splitpost v8.3: the reaction view (reactionView.tsx). Stacked (the default): the original and the reaction each in
+   a frame of its own, beside each other (portrait and square originals) or one above the other (landscape and written
+   originals), nothing over either. Picture in picture: the original fills the frame (fitted, never cropped) and the
+   reaction sits in a small window in a corner. Under both, the 50/50 chip and Stacked | PiP | Swap. */
+:root[data-design-v3] .v8o-rxf {
   position: relative;
-  height: min(560px, 70vh);
   margin: 4px 16px 0;
+}
+:root[data-design-v3] .v8o-rxf-cells {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  align-items: start;
+}
+:root[data-design-v3] .v8o-rxf[data-flow='side'] .v8o-rxf-cells {
+  grid-template-columns: 1fr 1fr;
+}
+:root[data-design-v3] .v8o-rxf-cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-height: min(600px, 70vh);
   overflow: hidden;
-  border-radius: 36px;
+  border-radius: 28px;
   background: #0d1426;
   box-shadow: var(--v8-pcsh);
 }
-:root[data-design-v3] .v8o-split-half {
+:root[data-design-v3] .v8o-rxf[data-flow='side'] .v8o-rxf-cell {
+  border-radius: 24px;
+}
+:root[data-design-v3] .v8o-rxf[data-flow='stack'] .v8o-rxf-cell[data-side='reaction'] {
+  /* Under a landscape original the reaction is no taller than needed. */
+  max-height: min(420px, 50vh);
+}
+:root[data-design-v3] .v8o-rxf-media,
+:root[data-design-v3] .v8o-rxf-main {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset: 0;
   display: block;
-  height: 58%;
   overflow: hidden;
 }
-:root[data-design-v3] .v8o-split-half[data-half='original'] {
-  top: 0;
-  clip-path: polygon(0 0, 100% 0, 100% 82%, 0 100%);
+:root[data-design-v3] .v8o-rxf-fill {
+  position: absolute;
+  inset: 0;
+  display: block;
 }
-:root[data-design-v3] .v8o-split-half[data-half='reaction'] {
-  bottom: 0;
-  clip-path: polygon(0 18%, 100% 0, 100% 100%, 0 100%);
-}
-:root[data-design-v3] .v8o-split-half img,
-:root[data-design-v3] .v8o-split-half video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-:root[data-design-v3] .v8o-split-half > div,
-:root[data-design-v3] .v8o-split-half [data-testid='post-photo'] {
+:root[data-design-v3] :is(.v8o-rxf-media, .v8o-rxf-main) [data-testid='post-video'],
+:root[data-design-v3] :is(.v8o-rxf-media, .v8o-rxf-main) [data-testid='post-video'] > div {
+  width: 100% !important;
   height: 100%;
   max-height: none !important;
   aspect-ratio: auto !important;
 }
-:root[data-design-v3] .v8o-split-half[data-half='original']:focus-visible {
-  outline: 3px solid #ffffff;
-  outline-offset: -6px;
+:root[data-design-v3] :is(.v8o-rxf-media, .v8o-rxf-main) video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
-:root[data-design-v3] .v8o-split-seam {
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  top: 50%;
-  z-index: 3;
-  height: 6px;
-  margin-top: -3px;
-  background: var(--v8-apricot);
-  transform: rotate(-7.6deg);
-  pointer-events: none;
+/* The original is always whole (its frame is its own shape; fitted if the screen holds it shorter). */
+:root[data-design-v3] :is(.v8o-rxf-cell[data-side='original'], .v8o-rxf-main) img {
+  object-fit: contain !important;
 }
-:root[data-design-v3] .v8o-split-label {
+/* The reaction beside or under the original fills its frame, centred (the face area), and never covers the original. */
+:root[data-design-v3] .v8o-rxf-cell[data-side='reaction'] :is(img, video) {
+  object-fit: cover;
+  object-position: center;
+}
+:root[data-design-v3] .v8o-rxf-textmain {
+  aspect-ratio: auto !important;
+  max-height: none;
+  background: none;
+}
+:root[data-design-v3] .v8o-rxf-textmain:focus-visible {
+  outline: 3px solid var(--v8-ink);
+  outline-offset: 3px;
+}
+:root[data-design-v3] .v8o-rxf-words {
+  display: flex;
+  min-height: 260px;
+  padding: 72px 22px 26px;
+  background: var(--v8-f);
+  color: var(--v8-t);
+}
+:root[data-design-v3] .v8o-rxf-words-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  font: 900 30px/1 var(--v8-font-display);
+  font-stretch: var(--v8-caption-stretch);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+:root[data-design-v3] .v8o-rxf-at {
   position: absolute;
   z-index: 4;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+}
+:root[data-design-v3] .v8o-rxf-at[data-pos='top-right'] {
+  left: auto;
+  right: 10px;
+}
+:root[data-design-v3] .v8o-rxf-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 28px);
-  height: 40px;
-  padding: 0 14px 0 5px;
-  border-radius: 20px;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 6px;
+  border-radius: 22px;
   background: var(--v8-on-media);
   color: #ffffff;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  font: 700 13.5px/1.1 var(--v8-font-body);
-  pointer-events: none;
+  text-align: left;
 }
-:root[data-design-v3] .v8o-split-label b,
-:root[data-design-v3] .v8o-split-label small {
+:root[data-design-v3] a.v8o-rxf-chip:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8o-rxf-chip-text {
+  min-width: 0;
+}
+:root[data-design-v3] .v8o-rxf-chip-text b,
+:root[data-design-v3] .v8o-rxf-chip-text small {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:root[data-design-v3] .v8o-split-label small {
-  font: 500 11.5px/1.2 var(--v8-font-body);
+:root[data-design-v3] .v8o-rxf-chip-text b {
+  font: 700 13px/1.15 var(--v8-font-body);
 }
-:root[data-design-v3] .v8o-split-label[data-pos='top'] {
-  left: 14px;
-  top: 14px;
+:root[data-design-v3] .v8o-rxf-chip-text small {
+  font: 500 11.5px/1.25 var(--v8-font-body);
 }
-:root[data-design-v3] .v8o-split-label[data-pos='bottom'] {
-  right: 14px;
-  bottom: 14px;
+:root[data-design-v3] .v8o-rxf[data-flow='side'] .v8o-rxf-chip-text small {
+  display: none;
 }
-:root[data-design-v3] .v8o-split-chip {
+
+/* Picture in picture. */
+:root[data-design-v3] .v8o-rxf-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--rxf-r, 0.8);
+  max-height: min(640px, 74vh);
+  overflow: hidden;
+  border-radius: 32px;
+  background: #0d1426;
+  box-shadow: var(--v8-pcsh);
+}
+:root[data-design-v3] .v8o-rxf-pip {
   position: absolute;
-  left: 50%;
-  top: 50%;
   z-index: 5;
-  transform: translate(-50%, -50%) rotate(-7.6deg);
+  top: 12px;
+  right: 12px;
+  display: block;
+  width: 30%;
+  /* Never into the video's controls bar, whatever the frame's height. */
+  max-height: calc(100% - 84px);
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0d1426;
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 16px 30px -12px rgb(0 0 0 / 0.7);
+  cursor: pointer;
 }
-:root[data-design-v3] .v8o-split-chip [data-testid='reaction-split-badge'] > span {
-  height: 40px;
-  padding: 0 16px 0 8px;
-  gap: 8px;
-  border-radius: 20px;
-  background: #ffffff;
-  color: var(--v8-navy);
-  font: 800 14px/1 var(--v8-font-body);
-  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.55);
+:root[data-design-v3] .v8o-rxf-pip[data-corner='bottom-right'],
+:root[data-design-v3] .v8o-rxf-pip[data-corner='bottom-left'] {
+  top: auto;
+  bottom: 12px;
 }
-:root[data-design-v3] .v8o-split-chip [data-testid='reaction-split-badge'] > span > span:first-child {
+:root[data-design-v3] .v8o-rxf[data-main-kind='video'] .v8o-rxf-pip:is([data-corner='bottom-right'], [data-corner='bottom-left']) {
+  /* Above the browser's controls bar (play, the timeline, the sound). */
+  bottom: 64px;
+}
+:root[data-design-v3] .v8o-rxf-pip:is([data-corner='bottom-left'], [data-corner='top-left']) {
+  right: auto;
+  left: 12px;
+}
+:root[data-design-v3] .v8o-rxf-pip[data-corner='top-left'] {
+  top: 12px;
+}
+:root[data-design-v3] .v8o-rxf-pip img,
+:root[data-design-v3] .v8o-rxf-pip video {
+  object-fit: cover;
+}
+:root[data-design-v3] .v8o-rxf-pip [data-testid='video-thumb-badge'] {
+  display: none;
+}
+:root[data-design-v3] .v8o-rxf-pip:focus-visible {
+  outline: 3px solid var(--v8-cobalt);
+  outline-offset: 5px;
+}
+:root[data-design-v3] .v8o-rxf-swapmark {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: grid;
   width: 26px;
   height: 26px;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--v8-on-media);
+  color: #ffffff;
+}
+:root[data-design-v3] .v8o-rxf-swapmark svg {
+  width: 13px;
+  height: 13px;
+}
+:root[data-design-v3] .v8o-rxf-piplabel {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 5px;
+  overflow: hidden;
+  padding: 4px 7px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--v8-navy);
+  font: 700 11px/1.1 var(--v8-font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The row under the pictures. */
+:root[data-design-v3] .v8o-rxf-bar {
+  margin-top: 10px;
+}
+:root[data-design-v3] .v8o-rxf-move {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 22px;
+  background: var(--v8-surf);
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .v8o-rxf-move svg {
+  width: 18px;
+  height: 18px;
+}
+:root[data-design-v3] .v8o-rxf-move:focus-visible {
+  outline: 3px solid var(--v8-cobalt);
+  outline-offset: 2px;
+}
+:root[data-design-v3] .v8o-rxf-split [data-testid='reaction-split-badge'] {
+  margin: 0;
+}
+:root[data-design-v3] .v8o-rxf-split [data-testid='reaction-split-badge'] > span {
+  height: 44px;
+  padding: 0 14px 0 8px;
+  gap: 8px;
+  border-radius: 22px;
+  background: #ffffff;
+  color: var(--v8-navy);
+  font: 800 13.5px/1 var(--v8-font-body);
+  box-shadow: 0 0 0 1px rgb(16 26 54 / 0.12);
+}
+:root[data-design-v3] .v8o-rxf-split [data-testid='reaction-split-badge'] > span > span:first-child {
+  width: 24px;
+  height: 24px;
   background: linear-gradient(170deg, var(--v8-cobalt) 50%, var(--v8-seafoam) 50%);
 }
 :root[data-design-v3] .v8o-rx [data-testid='reaction-split-explanation'] {
@@ -696,6 +855,13 @@
   font-size: 24px;
   line-height: 1.02;
   font-stretch: 110%;
+}
+:root[data-design-v3] .v8o-rx[data-framed] .v8o-rx-box .v8o-head {
+  font-size: 28px;
+  line-height: 1;
+}
+:root[data-design-v3] .v8o-rx-box .v8o-text {
+  margin: 10px 0 0;
 }
 :root[data-design-v3] .v8o-rx-box .v8o-acts {
   margin-top: 16px;
@@ -1036,47 +1202,6 @@
   width: 100%;
   height: 100%;
   background: var(--v8-pill);
-}
-
-/* O10: the PiP mode: the original fills the card, the video reaction plays in a window, the 50/50 chip at the foot. */
-:root[data-design-v3] .v8o-split[data-mode='pip'] .v8o-split-half[data-half='original'] {
-  height: 100%;
-  clip-path: none;
-}
-:root[data-design-v3] .v8o-split-pip {
-  position: absolute;
-  right: 14px;
-  bottom: 70px;
-  z-index: 5;
-  width: 160px;
-  height: 214px;
-  overflow: hidden;
-  border-radius: 24px;
-  background: #0d1426;
-  box-shadow:
-    0 0 0 3px #ffffff,
-    0 20px 36px -12px rgb(0 0 0 / 0.7);
-}
-:root[data-design-v3] .v8o-split-pip > div,
-:root[data-design-v3] .v8o-split-pip [data-testid='post-video'] {
-  height: 100%;
-  max-height: none !important;
-  aspect-ratio: auto !important;
-}
-:root[data-design-v3] .v8o-split-pip video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-:root[data-design-v3] .v8o-split-label[data-pos='pip'] {
-  right: 14px;
-  bottom: 294px;
-}
-:root[data-design-v3] .v8o-split-chip[data-mode='pip'] {
-  left: 16px;
-  top: auto;
-  bottom: 16px;
-  transform: none;
 }
 
 /* ---------------------------------------------------------------------------

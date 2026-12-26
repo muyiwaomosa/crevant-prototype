@@ -11,6 +11,7 @@ import { TEXT_SHOW_MS } from './takeSequence'
 import { LOWERED_VOLUME } from './reactionQuestions'
 import { takeHandoff, useIsPostPage, writeHandoff } from './playbackHandoff'
 import { NEXT_REACTION_ORIGINAL_SOUND, reactionOriginalSound, setReactionOriginalSound, type ReactionOriginalSound } from './videoAutoplay'
+import { ReactionLayoutBar, reactionLayoutMode, useReactionLayoutMode } from './reactionLayout'
 
 /**
  * SP-PRODUCT-004B: a recorded reaction played as one video. The original is the main picture (founder decision, Dec 16,
@@ -104,11 +105,18 @@ const toBox = (r: DOMRect): Box => ({ left: r.left, top: r.top, width: r.width, 
  */
 const ON_MEDIA_FOCUS = 'focus-visible:outline-[2.5px] focus-visible:outline-offset-[-2px] focus-visible:outline-on-media'
 /**
- * SP-PRODUCT-005 UI corrections: 64% of the frame's height, but never more than the frame less the 0.75rem inset and
- * the controls bar's 4rem (PIP_INSET + PIP_CONTROLS_RESERVE), so on a short frame (a 16:9 video at 320px) the window
- * stays inside the video in every corner and never reaches the controls.
+ * Splitpost v8.3 (founder report, Dec 26: "the reactor blocks most of the screen"): in picture in picture the window is
+ * small, 30% of the frame's width, and never taller than the frame less the 0.75rem inset and the controls bar's 4rem
+ * (PIP_INSET + PIP_CONTROLS_RESERVE), so on a short frame (a 16:9 video at 320px) it stays inside the video in every
+ * corner and never reaches the controls. (It was 64% of the frame's height, which covered half a landscape original.)
  */
-export const PIP_IMMERSIVE_HEIGHT = 'h-[min(64%,calc(100%-4.75rem))]'
+export const PIP_IMMERSIVE_SIZE = 'w-[30%] max-h-[calc(100%-4.75rem)]'
+/** The stacked layout's controls: under both pictures, on the player's own dark bar (never over either video). */
+const STACKED_BAR = 'flex items-center gap-1 rounded-full bg-surface-media px-1 text-on-media'
+/** Over this shape (wider than square) the original sits above the reaction; otherwise they sit side by side. */
+export const STACK_ABOVE_FROM = 1.05
+/** Under a landscape original the reaction's frame is 4:3, no taller than needed, filled and centred on the face. */
+export const STACKED_REACTION_UNDER = 4 / 3
 const IMMERSIVE_CORNER: Record<Corner, string> = {
   'top-left': 'left-3 top-3',
   'top-right': 'right-3 top-3',
@@ -197,7 +205,7 @@ export function ReactionPlayer({
   creditName,
   reactorName: reactorNameGiven,
   label,
-  corner = 'bottom-right',
+  corner,
   autoStart = false,
   fill = false,
   identity = false,
@@ -215,7 +223,9 @@ export function ReactionPlayer({
   reactorName?: string
   /** The player's name, e.g. "Sam Moreau's reaction to Priya Nair's video". */
   label: string
-  /** Where the small window sits. */
+  /**
+   * Where the small window sits (picture in picture): the bottom right unless given, held above the controls bar.
+   */
   corner?: Corner
   autoStart?: boolean
   /** Fill the height it is given (the full-screen preview) instead of its own frame. */
@@ -245,7 +255,11 @@ export function ReactionPlayer({
   const [ended, setEnded] = useState(false)
   // Founder decision (Dec 16): the original is the main picture and the reaction the small window, until the viewer
   // swaps them (a tap on the small window) or opens the player full screen.
-  const [swapped, setSwapped] = useState(leadWithReaction)
+  // Splitpost v8.3: stacked (the default with reaction_identity on) or picture in picture, remembered on this device.
+  // Stacked always starts with the original first (the founder's default); leadWithReaction applies in PiP.
+  const [layoutMode, setLayoutMode] = useReactionLayoutMode()
+  const stacked = identity && layoutMode === 'stacked' && original.kind !== 'gone'
+  const [swapped, setSwapped] = useState(() => leadWithReaction && !(identity && reactionLayoutMode() === 'stacked'))
   const [clipAspect, setClipAspect] = useState<number | null>(null)
   const [expanded, setExpanded] = useState(false)
   // Founder request (Dec 24): the original's sound under the reaction (full, lowered or muted), remembered on this
@@ -253,8 +267,10 @@ export function ReactionPlayer({
   const [origSound, setOrigSound] = useState<ReactionOriginalSound>(() => reactionOriginalSound())
   // The viewer can put the small window in any corner (a drag, or its Move menu); a new corner from outside (the
   // recorder's, in the preview) wins.
-  const [pos, setPos] = useState<Corner>(corner)
-  useEffect(() => setPos(corner), [corner])
+  const [pos, setPos] = useState<Corner>(corner ?? 'bottom-right')
+  useEffect(() => {
+    if (corner) setPos(corner)
+  }, [corner])
   const [menu, setMenu] = useState(false)
   const [said, setSaid] = useState('')
   const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number; frame?: Box; pip?: Box } | null>(null)
@@ -531,7 +547,7 @@ export function ReactionPlayer({
   const MAIN = 'absolute inset-0'
   // 005B: a larger floating window, rounded with a thin white border, clear of the timeline bar.
   const PIP_BOX = identity
-    ? clsx('absolute aspect-[4/5] max-w-[42%]', PIP_IMMERSIVE_HEIGHT, IMMERSIVE_CORNER[pos])
+    ? clsx('absolute aspect-[4/5]', PIP_IMMERSIVE_SIZE, IMMERSIVE_CORNER[pos])
     : clsx('absolute aspect-[3/4] h-[35%] max-w-[40%]', CORNER_CLASS[pos])
   const PIP = clsx(PIP_BOX, 'z-10 overflow-hidden shadow-lg', identity ? FLOATING_WINDOW : 'rounded-xl')
   const pipStyle = drag && dragged.current ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined
@@ -540,24 +556,33 @@ export function ReactionPlayer({
   const startAt = original.kind === 'video' ? originalAt(timeline, 0, originalMs).atMs : 0
   const originalSrc = original.kind === 'video' && original.src ? (startAt > 0 ? `${original.src}#t=${(startAt / 1000).toFixed(3)}` : original.src) : undefined
   // The credit sits on the side away from the small window, so the window never covers it.
-  const creditRight = !swapped && pos.endsWith('left')
-  const ownRight = swapped && pos.endsWith('left')
-  const originalSmall = swapped
-  const reactionSmall = !swapped
+  const creditRight = !stacked && !swapped && pos.endsWith('left')
+  const ownRight = !stacked && swapped && pos.endsWith('left')
+  // Stacked: neither is small; each has a frame of its own.
+  const originalSmall = !stacked && swapped
+  const reactionSmall = !stacked && !swapped
   // Before playback nothing is fetched beyond posters (or a local file's first frame); a remote clip without a poster
   // reads only its header for its first frame.
   const preload = (poster: string | null | undefined) => (started ? 'auto' : poster ? 'none' : 'metadata')
   const swapLabel = swapped ? `Show ${creditName}'s ${noun} larger` : `Show ${reactorName}'s reaction larger`
+  // The row's Swap (both layouts): named for what it does, apart from the window's own "Show … larger".
+  const barSwapLabel = `Swap ${creditName}'s ${noun} and ${reactorName}'s reaction`
   const smallName = swapped ? `${creditName}'s ${noun}` : `${reactorName}'s reaction`
   const onMedia = expanded
   // Premium redesign (design_v3, PR B; the hosted reaction-pip run, Dec 24): where the reaction leads, the frame takes
   // the reaction clip's own shape once its header is read (upright 3:4 until then), so the reaction is not shown small
   // inside a wide original's frame. Nothing is stretched: the main picture stays whole (object-contain).
   const aspect = identity && original.kind !== 'gone' ? (leadWithReaction ? (clipAspect ?? 3 / 4) : (original.aspect ?? 4 / 3)) : null
+  // Stacked: the original at its own shape; above the reaction when it is wider than square, beside it otherwise.
+  const originalAspect = original.kind !== 'gone' ? (original.aspect ?? 4 / 3) : 4 / 3
+  const stackAbove = originalAspect > STACK_ABOVE_FROM
+  const big = expanded || fill
+  const fitOf = (isOriginal: boolean, small: boolean) => (stacked ? (isOriginal || expanded ? 'contain' : 'cover') : reactionVideoFit(identity, small, expanded))
+  const cell = 'relative w-full overflow-hidden rounded-media bg-surface-media'
   const originalFirst = first(creditName)
   const reactorFirst = reactorNameGiven === undefined ? reactorChip : first(reactorChip)
   const controls = (
-    <div className={identity ? IMMERSIVE_BAR : 'flex shrink-0 items-center gap-2'} data-testid={identity ? 'reaction-controls' : undefined}>
+    <div className={identity ? (stacked ? STACKED_BAR : IMMERSIVE_BAR) : 'flex shrink-0 items-center gap-2'} data-testid={identity ? 'reaction-controls' : undefined} data-layout={identity ? (stacked ? 'stacked' : 'pip') : undefined}>
       <button
         type="button"
         onClick={() => (!started || ended ? start() : setPlaying((p) => !p))}
@@ -635,20 +660,23 @@ export function ReactionPlayer({
       data-primary={swapped ? 'reaction' : 'original'}
       data-expanded={expanded ? '' : undefined}
       data-corner={pos}
+      data-layout={identity ? (stacked ? 'stacked' : 'pip') : undefined}
     >
       <div
         className={clsx(
-          'relative w-full overflow-hidden rounded-media bg-surface-media',
-          expanded || fill ? 'min-h-[180px] flex-1' : aspect !== null ? REACTION_MEDIA_FRAME : clsx('aspect-[3/4]', FRAME_MAX_H),
+          stacked
+            ? clsx('relative grid w-full gap-1.5', big ? 'min-h-[180px] flex-1 grid-cols-1 grid-rows-2' : stackAbove ? 'grid-cols-1' : 'grid-cols-2 items-start')
+            : clsx('relative w-full overflow-hidden rounded-media bg-surface-media', big ? 'min-h-[180px] flex-1' : aspect !== null ? REACTION_MEDIA_FRAME : clsx('aspect-[3/4]', FRAME_MAX_H)),
         )}
-        style={aspect !== null && !expanded && !fill ? reactionMediaStyle(aspect) : undefined}
+        style={!stacked && aspect !== null && !big ? reactionMediaStyle(aspect) : undefined}
         ref={frameRef}
         data-testid="reaction-frame"
+        data-stack={stacked ? (big || stackAbove ? 'above' : 'beside') : undefined}
       >
         {/* The original: the main picture by default, credited wherever it is. */}
         <div
-          className={clsx(originalSmall ? clsx(PIP, !identity && 'ring-2 ring-sp-secondary') : MAIN, 'bg-surface-media')}
-          style={originalSmall ? pipStyle : undefined}
+          className={clsx(stacked ? clsx(cell, big && 'h-full') : originalSmall ? clsx(PIP, !identity && 'ring-2 ring-sp-secondary') : MAIN, 'bg-surface-media', stacked && swapped && 'order-last')}
+          style={stacked ? (big ? undefined : { aspectRatio: String(originalAspect) }) : originalSmall ? pipStyle : undefined}
           data-testid="reaction-original"
           data-position={originalSmall ? 'small' : 'main'}
           data-corner={originalSmall ? pos : undefined}
@@ -664,8 +692,8 @@ export function ReactionPlayer({
               aria-label={`Original by ${creditName}`}
               onWaiting={originalWaiting}
               onPlaying={originalPlaying}
-              className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[reactionVideoFit(identity, originalSmall, expanded)])}
-              data-fit={reactionVideoFit(identity, originalSmall, expanded)}
+              className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[fitOf(true, originalSmall)])}
+              data-fit={fitOf(true, originalSmall)}
               data-start-ms={startAt}
               data-testid="reaction-original-video"
             />
@@ -681,7 +709,11 @@ export function ReactionPlayer({
               className={clsx(
                 'absolute',
                 originalSmall ? FLOATING_SMALL_LABEL : IMMERSIVE_LABEL,
-                originalSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', creditRight ? 'right-3' : 'left-3'),
+                originalSmall
+                  ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2'
+                  : stacked
+                    ? 'left-2 top-2 max-w-[calc(100%-1rem)] px-2.5'
+                    : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', creditRight ? 'right-3' : 'left-3'),
               )}
               data-testid="reaction-original-credit"
               data-side={originalSmall ? 'small' : creditRight ? 'right' : 'left'}
@@ -703,8 +735,11 @@ export function ReactionPlayer({
         </div>
         {/* The reaction: the small window by default. */}
         <div
-          className={clsx(reactionSmall ? clsx(PIP, !identity && 'ring-2 ring-on-media/90') : MAIN, 'bg-surface-media')}
-          style={reactionSmall ? pipStyle : undefined}
+          className={clsx(
+            stacked ? clsx(cell, big ? 'h-full' : stackAbove && 'max-h-[min(46vh,420px)]') : reactionSmall ? clsx(PIP, !identity && 'ring-2 ring-on-media/90') : MAIN,
+            'bg-surface-media',
+          )}
+          style={stacked ? (big ? undefined : { aspectRatio: String(stackAbove ? STACKED_REACTION_UNDER : originalAspect) }) : reactionSmall ? pipStyle : undefined}
           data-testid="reaction-own"
           data-position={reactionSmall ? 'small' : 'main'}
           data-corner={reactionSmall ? pos : undefined}
@@ -728,8 +763,8 @@ export function ReactionPlayer({
                   onWaiting={() => clipWaiting(k)}
                   onPlaying={() => clipPlaying(k)}
                   onEnded={() => k === i && next()}
-                  className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[reactionVideoFit(identity, reactionSmall, expanded)], k !== i && 'invisible')}
-                  data-fit={reactionVideoFit(identity, reactionSmall, expanded)}
+                  className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[fitOf(false, reactionSmall)], k !== i && 'invisible')}
+                  data-fit={fitOf(false, reactionSmall)}
                   data-testid="reaction-clip"
                   data-active={k === i ? '' : undefined}
                 />
@@ -747,7 +782,11 @@ export function ReactionPlayer({
               className={clsx(
                 'absolute',
                 reactionSmall ? FLOATING_SMALL_LABEL : IMMERSIVE_LABEL,
-                reactionSmall ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2' : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', ownRight ? 'right-3' : 'left-3'),
+                reactionSmall
+                  ? 'bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] px-2'
+                  : stacked
+                    ? 'left-2 top-2 max-w-[calc(100%-1rem)] px-2.5'
+                    : clsx('top-3 max-w-[calc(60%-1.5rem)] px-2.5', ownRight ? 'right-3' : 'left-3'),
               )}
               aria-hidden="true"
               data-testid="reaction-own-credit"
@@ -760,6 +799,7 @@ export function ReactionPlayer({
         {/* A tap on the small window swaps the two (it plays on, in step); a drag moves it to another corner. With the
             switch on (005 UI corrections) the window itself never drags: a touch on it scrolls the feed (pan-y), and it
             moves only by its handle while playing. */}
+        {!stacked && (
         <div
           ref={pipHitRef}
           className={clsx(PIP_BOX, 'group z-20')}
@@ -844,7 +884,8 @@ export function ReactionPlayer({
           </button>
           )}
         </div>
-        {menu && (
+        )}
+        {menu && !stacked && (
           <div
             ref={menuRef}
             role="menu"
@@ -879,7 +920,7 @@ export function ReactionPlayer({
               'absolute left-1/2 z-30 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-scrim text-on-media shadow-lg focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-on-media',
               // SP-PRODUCT-005 UI corrections: with the controls bar along the foot of the frame, Play is centred in the
               // picture above it, so on a short frame (a 16:9 video at 320px) it never reaches into the bar.
-              identity ? PLAY_ABOVE_BAR : 'top-1/2',
+              identity && !stacked ? PLAY_ABOVE_BAR : 'top-1/2',
             )}
             aria-label={ended ? `Watch ${label} again` : `Play ${label}`}
             data-testid={ended ? 'reaction-replay' : 'reaction-play'}
@@ -887,13 +928,30 @@ export function ReactionPlayer({
             {ended ? <RotateCcw className="size-7" aria-hidden="true" /> : <Play className="ml-1 size-8" aria-hidden="true" />}
           </button>
         )}
-        {identity && controls}
+        {identity && !stacked && controls}
       </div>
       <p className="sr-only" aria-live="polite" data-testid="reaction-announce">
         {said}
       </p>
-      {/* One control for both: play and pause, one timeline, and full screen (on the picture itself with 005B). */}
-      {!identity && controls}
+      {/* One control for both: play and pause, one timeline, and full screen (on the picture itself with 005B in picture
+          in picture; under both pictures when stacked, so it never covers either). */}
+      {(!identity || stacked) && controls}
+      {/* Splitpost v8.3: Stacked | Picture in picture (remembered on this device) and Swap, in both layouts. */}
+      {identity && original.kind !== 'gone' && (
+        <ReactionLayoutBar
+          mode={stacked ? 'stacked' : 'pip'}
+          onMode={(m) => {
+            setLayoutMode(m)
+            setSaid(m === 'pip' ? 'Picture in picture' : 'Stacked: both shown in full')
+          }}
+          onSwap={() => {
+            setSwapped((x) => !x)
+            setSaid(stacked ? (swapped ? `${creditName}'s ${noun} first` : `${reactorName}'s reaction first`) : swapped ? `${creditName}'s ${noun} larger` : `${reactorName}'s reaction larger`)
+          }}
+          swapLabel={barSwapLabel}
+          className={expanded ? 'text-on-media' : undefined}
+        />
+      )}
     </section>
   )
 }
