@@ -397,6 +397,48 @@ describe('first run with the switches on: what brings you, interests, what matte
     expect(screen.getByTestId('interests-skip-bottom')).toBeTruthy()
   })
 
+  it('design_v3 (v8.3, the concept board): photo tiles, the founder\'s line, at least three before Continue, "Skip for now" kept', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: { ...ALL_ON, designV2: true, designV3: true }, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
+    renderAt('/app', api)
+    const setup = await screen.findByTestId('first-run-interests')
+    await waitFor(() => expect(setup.getAttribute('data-look')).toBe('v8'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What are you into?')
+    expect(screen.getByTestId('interests-intro').textContent).toBe('Pick at least three. We use them for Discover and your first Clique ideas.')
+    expect(within(setup).getByText(/^Step 3 of 5/)).toBeTruthy()
+    // The board's screen: no progress bar, no bottom skip; the tiles are the same toggle buttons.
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByTestId('interests-skip-bottom')).toBeNull()
+    expect(screen.getByTestId('interests-skip-top').textContent).toBe('Skip for now')
+    await screen.findByRole('button', { name: 'Gaming' })
+    expect(screen.getByRole('button', { name: 'Gaming' }).getAttribute('data-tile')).toBe('true')
+    const go = () => screen.getByTestId('interests-continue') as HTMLButtonElement
+    expect(go().textContent).toBe('Continue · 0 picked')
+    expect(go().disabled).toBe(true)
+    press('Food')
+    press('Gaming')
+    expect(go().textContent).toBe('Continue · 2 picked')
+    expect(go().disabled).toBe(true)
+    expect(screen.getByText('Pick 1 more to continue.')).toBeTruthy()
+    press('Music')
+    expect(go().textContent).toBe('Continue · 3 picked')
+    expect(go().disabled).toBe(false)
+    fireEvent.click(go())
+    await waitFor(() => expect(calls.find((c) => c[0] === 'saveDetails')).toBeTruthy())
+    expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toHaveLength(3)
+  })
+
+  it('design_v3: "Skip for now" still leaves with fewer than three, saving what was picked', async () => {
+    const calls: Call[] = []
+    const { api } = makeApi({ features: { ...ALL_ON, designV2: true, designV3: true }, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })
+    renderAt('/app', api)
+    await screen.findByRole('button', { name: 'Gaming' })
+    press('Gaming')
+    fireEvent.click(screen.getByTestId('interests-skip-top'))
+    await waitFor(() => expect(calls.find((c) => c[0] === 'saveDetails')).toBeTruthy())
+    expect((calls.find((c) => c[0] === 'saveDetails')![1] as ProfileDetails).topics).toEqual(['gaming'])
+  })
+
   it('interests have no limit and "You can always change these later."; what matters is optional, private, and saved with app_set_focus_areas only where consented', async () => {
     const calls: Call[] = []
     const { api } = makeApi({ features: ALL_ON, onboarded: false, calls, prefs: fakePrefs(calls, { focus: { introduction: ['connect'] } }) })

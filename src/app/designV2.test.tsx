@@ -124,4 +124,20 @@ describe('useDesignV2', () => {
     unmount()
     expect(document.documentElement.hasAttribute('data-design')).toBe(false)
   })
+
+  it('v8.3: remembers on this device whether design_v3 was on, for the account screens before sign-in (authV8.ts)', () => {
+    window.localStorage.removeItem('splitpost.design-v3-seen')
+    const base = { ads: true, sharing: true, videoPosts: false, videoPlayback: true, photos: false, rewards: true, designV2: true }
+    const { rerender, unmount } = renderHook(({ v3 }: { v3: boolean | undefined }) => useDesignV2(v3 === undefined ? undefined : { ...base, designV3: v3 }), {
+      initialProps: { v3: undefined as boolean | undefined },
+    })
+    // Unknown switches write nothing.
+    expect(window.localStorage.getItem('splitpost.design-v3-seen')).toBeNull()
+    rerender({ v3: false })
+    expect(window.localStorage.getItem('splitpost.design-v3-seen')).toBe('off')
+    rerender({ v3: true })
+    expect(window.localStorage.getItem('splitpost.design-v3-seen')).toBe('on')
+    unmount()
+    window.localStorage.removeItem('splitpost.design-v3-seen')
+  })
 })

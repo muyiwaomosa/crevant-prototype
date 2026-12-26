@@ -10,6 +10,7 @@ import { SplitpostLogo } from '../../logo/SplitpostLogo'
 import { PUBLIC_SITE_URL, onMemberAppHost } from '../member-host'
 import { JOIN_PATH } from '../waitlist/status'
 import { ResendConfirmation } from './emailRecovery'
+import { useInAuthV8Frame } from './authV8'
 
 /**
  * Email and password sign-in for members. There is no open sign-up: the pilot
@@ -43,6 +44,8 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false)
   // SP-ACT-001 R1.4: the right password for an address still waiting to be confirmed.
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null)
+  // v8.3: inside the v8 frame the promise is on its brand panel; the page is the card with the form and the disclosure.
+  const v8 = useInAuthV8Frame()
 
   if (status === 'unavailable' || !client) return <Unavailable />
   // UX-39: just signed out here; the session's end is on its way, so wait for it rather than bounce back in.
@@ -123,6 +126,18 @@ export function SignInPage() {
           </p>
         </div>
       </form>
+    )
+
+  if (v8)
+    return (
+      <AuthCard title="Sign in">
+        <div className="grid gap-[18px]">
+          {form}
+          <p className="text-meta leading-[1.5] text-muted" data-testid="signin-disclosure">
+            {PILOT_DISCLOSURE}
+          </p>
+        </div>
+      </AuthCard>
     )
 
   // SP-PRODUCT-004 (founder decision Dec 15): Sign in sells the promise. The logo, "Don't just post. Get your split.",
