@@ -285,6 +285,12 @@ An empty or null list withdraws every approval. Each change is recorded in `ops.
 (append-only). Members must then accept that exact version (registration or in-app re-acceptance) to appear or to
 read the board.
 
+**Update (December 27, 2026).** Member Privacy Notice 1.5-interim (published December 25, 2026) carries the Community
+Champions disclosures, and 1.6-interim (photos in comments, published December 27, 2026) keeps that section unchanged,
+so the versions that disclose Champions are **1.5-interim and 1.6-interim**. The founder's member Production step,
+with both in the list, is in `docs/MEMBER-PRODUCTION.md` (Pending founder step: Member Privacy Notice 1.6-interim).
+The `array['1.6-interim']` above is the example as written on Dec 18; no migration or function changes.
+
 **Still to do before any release:** the notice text in §10 (now with approximate points) must be folded into the
 upcoming privacy notice and approved; the founder records that version with the setter; then `champions_periods` can
 be considered. The founder has since approved the structure Overall, Top Creators, Top Supporters, Rising Members and

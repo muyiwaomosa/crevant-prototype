@@ -1,16 +1,16 @@
-> **Interim Early Access Policy v1.5. Not reviewed by legal counsel.**
+> **Interim Early Access Policy v1.6. Not reviewed by legal counsel.**
 
 # Splitpost Member Privacy Notice
 
-Version: 1.5-interim | Effective date: December 25, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
+Version: 1.6-interim | Effective date: December 27, 2026 | Operator: 1000859123 ONTARIO INC., 1890 Marconi Boulevard, London, Ontario N5V 4T5, Canada | Privacy contact: privacy@splitpost.ca
 
 This notice covers the Splitpost member app (app.splitpost.ca) during controlled early access. The public waitlist has its own notice. This is an interim notice prepared by Splitpost; it has not been reviewed by a lawyer.
 
-## What changed in version 1.5
+## What changed in version 1.6
 
-* **Community Champions:** if you choose to appear in Community Champions, other members see your display name, profile photo, main interest, ranking position and approximate Connection Points. If you don't, nothing changes (sections 2, 5, 8 and 10).
+* **Photos in comments:** you can add one photo to a comment or a reply. It's handled like a photo in a post: our server keeps only a copy it makes, without location (GPS) or camera details, it's stored privately, and it's seen by the members who can see the comment (sections 2, 5, 8 and 10).
 
-The changes made in versions 1.1 to 1.4 are listed in section 11; the earlier texts are kept on file.
+The changes made in versions 1.1 to 1.5 are listed in section 11; the earlier texts are kept on file.
 
 ## 1. Who we are
 
@@ -26,7 +26,9 @@ Splitpost is operated by 1000859123 ONTARIO INC., in Ontario, Canada. We are res
 
 **Your profile:** username, display name, and anything you add (profile picture, cover image and the point you choose to centre it on, bio, interests, posting topics, one website link). For a cover we keep only a copy our server makes (a 1500 × 600 pixel JPEG); location (GPS), camera details and colour profiles in the original file are not kept. We record when you add, change, reposition or remove a cover (not the image) to apply daily limits.
 
-**What you post and do:** posts (text, photos, videos), comments, likes, saves, reposts and shares; who you follow and your Clique, with the history of changes; which posts you've seen and video completion; mutes, blocks and reports.
+**What you post and do:** posts (text, photos, videos), comments (text and, if you add one, a photo, with any description you write for it), likes, saves, reposts and shares; who you follow and your Clique, with the history of changes; which posts you've seen and video completion; mutes, blocks and reports.
+
+**Photos you post:** for a photo in a post or a comment, we keep only the copies our server makes from it (a full size and a smaller one for feeds). Location (GPS), camera details and other information inside the original file are not kept.
 
 **Camera and microphone:** With your permission, Splitpost uses your camera to capture photos and videos and your microphone to record audio. Photos and reactions remain on your device until you choose to share them. Videos added to a new post begin uploading immediately to make publishing faster. Unpublished videos remain private and are automatically queued for deletion after 24 hours.
 
@@ -75,7 +77,7 @@ We never collect payment details. We don't sell personal information.
 
 ## 5. Who can see what
 
-* Your profile, posts and comments are visible to signed-in members, except people you've blocked (and people who blocked you). Your cover image is shown the same way, never to people without an account, and not while your profile is hidden after a report.
+* Your profile, posts and comments, including photos in comments, are visible to signed-in members, except people you've blocked (and people who blocked you). Your cover image is shown the same way, never to people without an account, and not while your profile is hidden after a report.
 * The posts you repost are listed on your profile, under Reposts, for signed-in members who can see your profile.
 * Who you follow and who follows you are listed on your profile for signed-in members who can see your profile. People you've blocked (and people who blocked you) aren't listed and can't see your lists, and accounts hidden after a report aren't listed.
 * Members who can see a post see how many different people viewed it, once at least 5 have. Nobody sees who viewed a post. Creators see where new followers came from only in groups of at least 5.
@@ -86,7 +88,7 @@ We never collect payment details. We don't sell personal information.
 * **The official Splitpost account** is run by Splitpost. New members who finish setup follow it automatically (we tell you on screen) and see its welcome post and announcements. You can unfollow it at any time; announcements then stop. It never earns or gives points.
 * **Sample creators** are fictional creator accounts run by Splitpost during early access, clearly labelled as Splitpost-managed on their profile and posts. No real person is behind them. Splitpost prepares and schedules their posts. Interacting with one works as with any creator: if you follow one, it appears in your Following list and in its Followers list, and your comments are seen by the members who can see the post. Because Splitpost runs these accounts, Splitpost staff see what any creator would see about its audience, such as its followers, comments and insights in groups. Reading their posts earns points under the Rewards Rules. You can unfollow, mute or block them at any time.
 * **Public previews are off.** People without an account can't see your posts, even through a shared link.
-* Photos, videos, profile pictures and cover images are stored privately and shown only through short-lived links.
+* Photos (in posts and comments), videos, profile pictures and cover images are stored privately and shown only through short-lived links.
 * Someone you report isn't told who reported them. If someone joins through your link, you see counts, not who they are. A creator sees totals of Support Intent, never who.
 * Your points, simulated amounts, Support Intent and commercial preferences are visible to you and to authorized Splitpost staff, not to other members. The only exception is the approximate points total shown in Community Champions if you choose to appear there.
 * **Mentions** are part of the post or comment, so anyone who can see it sees the mention. The record we keep is read only by Splitpost's own functions, to show the mentioned member a notification, and by authorized Splitpost staff. You're told about a mention only while the post or comment is live and not hidden, and only if neither of you has blocked the other. Mentions in the comments of a conversation you muted aren't shown. Notifications show mentions from the last 90 days. Members who have blocked you, or whom you blocked, are never suggested when you type @.
@@ -132,7 +134,7 @@ When you delete your account, we remove your profile, posts, comments, follows a
 | Information | How long |
 |---|---|
 | Account, profile, follows, Clique, likes, saves, blocks | While your account exists |
-| Posts, comments, photos and videos | Until you delete them or your account (files removed shortly after) |
+| Posts, comments, photos (including photos in comments) and videos | Until you delete them or your account (files removed shortly after). If a comment was reported, the copy kept with the report includes its photo, for as long as the report is kept |
 | Mention records (who mentioned whom, where and when) | While the post or comment and both members' accounts exist. Removed when the text is edited so the mention is gone, when the post or comment is deleted, and when either member deletes their account. If the post or comment was reported, the record is kept with the report as evidence until the report's details are erased (90 days after it is resolved, unless a legal or safety hold applies). |
 | Your cover image; the record of cover changes (no image) | Until replaced, removed or your account is deleted; the change record 30 days. If your profile was reported, the cover shown then stays with the report until the report's period ends |
 | Viewing sessions, qualified views and refusal codes | While your account exists. Deleted with your account, and with the post when the post is deleted |
@@ -165,6 +167,8 @@ We publish every new version with a new version number and date. If a change aff
 **Version 1.4-interim (December 17, 2026):** adds mention records and suggestions while you type @, and when the app uses your camera and microphone and sends what you capture.
 
 **Version 1.5-interim (December 25, 2026):** adds Community Champions: what other members see if you choose to appear, and how long we keep your choice and ranking totals (sections 2, 5, 8 and 10).
+
+**Version 1.6-interim (December 27, 2026):** photos in comments.
 
 ## 12. Contact
 
