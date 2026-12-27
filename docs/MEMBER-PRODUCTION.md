@@ -437,6 +437,19 @@ privileged paths can get around them; each is listed with what detects it.
 | **`CONNECTION LIMIT 0`** | Stops new sessions only. A member of the role (or a superuser) can `SET ROLE waitlist_writer` inside an existing session; the owner can raise the limit or set a password. | No one is granted those roles. The member check fails if the limit is not 0; the lock refuses if a session is open. |
 | **Identity marker** | Proves the hash is present, not who put it there; anyone with owner access can read the hash and copy it into another database, or (after disabling the triggers) change it. | A guard against a wrong connection string, not an insider. The member check fails if the marker's triggers are disabled. |
 
+## Prepared, not yet released: 20270131980000 (v8.3 photos in comments)
+
+20270131980000 is approved for member Production (`supabase/members-independent-migrations.txt`; its check is
+`157_v83_comment_photos.sql`). It is not applied yet. The `comment_photos` switch is created off. The founder's
+steps, in order, are in `docs/design-v3/V83-COMMENT-PHOTOS.md`:
+
+1. Apply the migration on Staging, then on member Production. The plan must list exactly `20270131980000`.
+2. Deploy post-media to Staging, then to member Production (`docs/FUNCTIONS-DEPLOYMENT.md`).
+3. Publish privacy notice 1.6.
+4. Turn the switch on.
+
+Add a row to the evidence log below once each run is done.
+
 ## Evidence log
 
 Record each step here (date, run link, commit, result). No secrets, ids or
