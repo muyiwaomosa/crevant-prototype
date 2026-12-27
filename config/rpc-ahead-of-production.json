@@ -76,6 +76,10 @@
     "app_my_qualification": {
       "migration": "20270130000000_sp005_revised_engine.sql",
       "note": "SP-PRODUCT-005I revised, read only on My Split (split_journey off). myQualification returns null when missing (or not_available) and My Split shows no qualification progress. Tests: src/app/api.sp005revisedEngine.test.ts."
+    },
+    "app_add_comment_photo": {
+      "migration": "20270131980000_v83_comment_photos.sql",
+      "note": "Splitpost v8.3 photos in comments, behind comment_photos (created off; absent from app_features on member Production, which reads as off). addCommentPhoto is called only from the comment box's photo tray, which renders no photo button unless app_features names comment_photos as on (with conversations and photos), so it is never called there. Tests: src/app/commentPhotos.test.tsx 'no photo button where the server does not name comment_photos'."
     }
   }
 }

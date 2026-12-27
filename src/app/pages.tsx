@@ -47,6 +47,7 @@ import { ReactionFlow } from './reactionFlow'
 import { V8BackBar } from './v8/otherShared'
 import { V8Appearance } from './v8/otherSettings'
 import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
+import { commentText } from './commentPhotos'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
 import { ProfileGrid, tileLabel } from './profileGrid'
@@ -2176,7 +2177,7 @@ function CommentItem({ comment, onDeleted }: { comment: Comment; onDeleted: () =
             {!profilePath(comment.author) && '· '}
             <When iso={comment.createdAt} />
           </p>
-          <p className="mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800">{comment.body}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-ink-800">{commentText(comment.body)}</p>
         </div>
         {!comment.isMine && <ReportButton target="comment" targetId={comment.id} name={comment.author.displayName} />}
         <ConfirmSheet

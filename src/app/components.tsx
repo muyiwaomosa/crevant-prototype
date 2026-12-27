@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type SetStateAction } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref, type SetStateAction } from 'react'
 import { LinkedText } from '../lib/linkify'
 import { Link } from 'react-router-dom'
 import { Check, EyeOff, Heart, MessageSquare, MoreHorizontal, Pencil, Plus, Repeat2, Sparkles, Trash2, Users } from 'lucide-react'
@@ -1383,6 +1383,13 @@ export function TextComposer({
   counter = true,
   autoFocus = false,
   variant = 'default',
+  leading,
+  tray,
+  allowEmpty = false,
+  requestKey = '',
+  locked = false,
+  formRef,
+  quietError,
 }: {
   label: string
   placeholder: string
@@ -1396,6 +1403,19 @@ export function TextComposer({
   autoFocus?: boolean
   /** inline: the preview's .composer under a card (14px, radius 14, a 64px box). */
   variant?: 'default' | 'inline'
+  /** Splitpost v8.3 (photos in comments; each optional, nothing changes without them): a control before the text box. */
+  leading?: ReactNode
+  /** Shown above the text box (the photo tray). */
+  tray?: ReactNode
+  /** Sending with no words is allowed (a photo-only comment). */
+  allowEmpty?: boolean
+  /** Part of what the request id is for (the attached photo): a new photo gets a new request id. */
+  requestKey?: string
+  /** Sending is paused (a photo still being prepared). */
+  locked?: boolean
+  formRef?: Ref<HTMLFormElement>
+  /** An error the caller already shows (the photo tray's): no second message under the box. */
+  quietError?: (err: unknown) => boolean
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -1426,19 +1446,21 @@ export function TextComposer({
     })
   }
 
+  const empty = length === 0 && !allowEmpty
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (sending.current || length === 0 || over) return
+    if (sending.current || empty || over || locked) return
     sending.current = true
     setBusy(true)
     setError(null)
-    if (!request.current || request.current.text !== text) request.current = { text, id: newRequestId() }
+    const key = `${requestKey}\u0000${text}`
+    if (!request.current || request.current.text !== key) request.current = { text: key, id: newRequestId() }
     try {
       await onSubmit(text, request.current.id)
       request.current = null
       setText('')
     } catch (err) {
-      setError(err)
+      setError(quietError?.(err) ? null : err)
     } finally {
       sending.current = false
       setBusy(false)
@@ -1446,10 +1468,12 @@ export function TextComposer({
   }
 
   return (
-    <form onSubmit={submit} className={variant === 'inline' ? 'grid gap-1.5' : 'space-y-2'}>
+    <form ref={formRef} onSubmit={submit} className={variant === 'inline' ? 'grid gap-1.5' : 'space-y-2'} data-photo={tray ? 'tray' : undefined}>
+      {tray && <div className="sp-composer-tray" data-testid="composer-tray">{tray}</div>}
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
+      {leading}
       <textarea
         ref={box}
         id={id}
@@ -1480,7 +1504,7 @@ export function TextComposer({
             {over ? `That's longer than ${max.toLocaleString('en-US')} characters. Shorten it to send.` : ''}
           </span>
         )}
-        <button type="submit" disabled={busy || length === 0 || over} className={buttonClass('primary', variant === 'inline' ? 'md' : 'sm')}>
+        <button type="submit" disabled={busy || empty || over || locked} className={buttonClass('primary', variant === 'inline' ? 'md' : 'sm')}>
           {busy ? 'Sending…' : submitLabel}
         </button>
       </div>

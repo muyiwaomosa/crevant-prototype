@@ -8,6 +8,7 @@ import { messageFor, type ActivityItem, type ActivitySummary, type MyActivityIte
 import { useAppApi } from './AppApiContext'
 import { useConnection, useBackgroundRefresh } from './connection'
 import { MemberAvatarLink, MemberLink, When, profilePath } from './components'
+import { PhotoOnlyLabel, commentText } from './commentPhotos'
 import { useDesignV2On } from './designV2'
 import { commentPath, useConversationsOn } from './conversations'
 import { ActivityFeed } from './activityFeed'
@@ -443,7 +444,7 @@ function NotificationRow({ item: i, withPicture = false }: { item: ActivityItem;
           <MemberLink member={i.actor} className="font-semibold" /> {to ? <Link to={to} className="hover:underline">{k.text}</Link> : k.text}
           {i.isNew && <span className="ml-2 rounded-full bg-brand-100 px-2 py-0.5 text-caption font-bold text-brand-800">New</span>}
         </p>
-        {i.excerpt && <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{i.excerpt}</p>}
+        {(i.excerpt || (i.excerpt === '' && (i.kind === 'comment' || i.kind === 'reply'))) && <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{commentText(i.excerpt)}</p>}
         <p className="mt-0.5 text-caption text-sp-muted">
           <When iso={i.at} />
         </p>
@@ -555,7 +556,7 @@ function Conversations() {
               {recent.map((r) => (
                 <li key={`${r.commentId}`} className="px-4 py-3">
                   <Link to={r.commentId ? commentPath(r.postId, r.commentId) : postPath(r.postId)} className="block hover:underline">
-                    <p className="line-clamp-2 text-body text-ink-900">{r.excerpt}</p>
+                    <p className="line-clamp-2 text-body text-ink-900">{commentText(r.excerpt)}</p>
                   </Link>
                   <p className="mt-0.5 text-caption text-sp-muted">
                     On {r.author.displayName}'s post · <When iso={r.at} />
@@ -630,7 +631,7 @@ function MyActivity() {
                         {i.author.displayName}'s post
                       </Link>
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{i.excerpt ?? i.postExcerpt}</p>
+                    <p className="mt-0.5 line-clamp-2 text-meta text-ink-600">{i.kind === 'comment' && i.excerpt === '' ? <PhotoOnlyLabel /> : (i.excerpt ?? i.postExcerpt)}</p>
                     <p className="mt-0.5 text-caption text-sp-muted">
                       <When iso={i.at} />
                     </p>
