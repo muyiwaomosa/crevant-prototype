@@ -7,7 +7,7 @@ import { useAppApi, useMaybeMyProfile } from '../AppApiContext'
 import { ErrorNote, MemberAvatar, profilePath, useLoad } from '../components'
 import { BackButton, useUrlChoice } from '../navigation'
 import { usePhotoLinks } from '../media'
-import { useVideoLinks } from '../video'
+import { useVideoLinks, useVideoPoster } from '../video'
 import { markMediaBroken, mosaicKind, useBrokenMedia, useKeptGridScroll } from '../mosaicGrid'
 import { tileExcerpt, tileLabel } from '../profileGrid'
 import { formatDuration } from '../videoPrep'
@@ -17,7 +17,9 @@ import { SplitpostReactionIcon } from '../reactionIcon'
 import { resolvesDark, useDeviceDark, useThemeChoice } from '../theme'
 import { useToast } from '../../components/ui'
 import { V8GlassButton, v8FieldStyle } from '../v8Primitives'
-import { V8_LIGHT_RINGS, paletteField, type V8Skin, useV8Field } from '../v8Colour'
+import { V8_LIGHT_RINGS, paletteField, type V8Skin, usePostField, useV8Field } from '../v8Colour'
+import { useKnownPostSkin } from '../postExtras'
+import { skinField } from '../postSkins'
 import {
   CACHE,
   FollowButton,
@@ -36,7 +38,7 @@ import {
   useUx13Discover,
 } from '../discover13'
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
-import { ReactionThumbArt, reactionLabel, thumbFromItem, thumbFromTake, type ReactionThumbData } from './reactionThumb'
+import { ReactionThumbArt, reactionLabel, thumbFromItem, thumbFromTake, useFrontIsPicture, type ReactionThumbData } from './reactionThumb'
 import { FitTitle } from './fitTitle'
 import { VideoFrame } from './videoFrame'
 import { tileMediaHeight, tileShape, useLearnedShapes, type TileShape } from './tileShape'
@@ -237,10 +239,16 @@ function V8Tile(props: TileProps) {
 }
 
 function TileBody({ post, index, skin, rank, tall, shape = null, media = null, avoidHue, onHue, onSize, src, onError, frame = null }: TileProps & { src: string | null; onError: () => void; frame?: string | null }) {
-  const field = useV8Field({ id: hasPicture(post) ? post.id : null, src, index: index + 1, skin, avoidHue })
+  // One post, one colour: a photo or video tile is coloured as its Home card and post page are (sampled from the same
+  // picture, in both skins, under the same record: usePostField), and a creator's chosen skin already read elsewhere wins.
+  const pictured = hasPicture(post) || post.media?.kind === 'video'
+  const poster = useVideoPoster(post.media?.kind === 'video' ? post.id : null)
+  const sampleSrc = hasPicture(post) ? (src ?? undefined) : post.media?.kind === 'video' ? poster : null
+  const auto = usePostField({ postId: post.id, sampleId: pictured ? `post:${post.id}` : null, src: sampleSrc, index: index + 1, skin: pictured ? 'dark' : skin, avoidHue })
+  const field = skinField(useKnownPostSkin(post.id), skin, auto)
   useEffect(() => {
-    if (skin === 'dark') onHue(post.id, field.hue)
-  }, [skin, post.id, field.hue, onHue])
+    if (skin === 'dark' || pictured) onHue(post.id, field.hue)
+  }, [skin, pictured, post.id, field.hue, onHue])
   const video = post.media?.kind === 'video'
   const words = hasPicture(post) || video ? null : tileExcerpt(post.body)
   const caption = tileExcerpt(post.body)
@@ -322,8 +330,9 @@ export function V8ReactionGrid({ items, label, testId }: { items: ReactionThumbD
 }
 
 function V8ReactionTile({ d, index, skin, tall, rank = 0 }: { d: ReactionThumbData; index: number; skin: V8Skin; tall: boolean; rank?: number }) {
-  const field = paletteField(index + 1, skin)
+  const field = skinField(useKnownPostSkin(d.id), skin, usePostField({ postId: d.id, sampleId: null, src: null, index: index + 1, skin }))
   const caption = tileExcerpt(d.body)
+  const pictured = useFrontIsPicture(d)
   return (
     <Link
       to={`/app/post/${d.id}`}
@@ -346,7 +355,7 @@ function V8ReactionTile({ d, index, skin, tall, rank = 0 }: { d: ReactionThumbDa
         </i>
       )}
       <span className="v8d-tile-foot" aria-hidden="true">
-        {d.own && caption && <b className="v8d-tile-cap">{caption}</b>}
+        {pictured && caption && <b className="v8d-tile-cap">{caption}</b>}
         <small className="v8d-tile-by">
           <span className="truncate">{firstName(d.reactor.displayName)}</span>
           {d.likeCount > 0 && (

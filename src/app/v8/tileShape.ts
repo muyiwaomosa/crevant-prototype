@@ -62,3 +62,13 @@ export function useLearnedShapes(): { shapeFor: (post: Pick<Post, 'id' | 'media'
   const shapeFor = (post: Pick<Post, 'id' | 'media'>) => tileShape(post) ?? learned[post.id] ?? null
   return { shapeFor, learn }
 }
+
+/**
+ * The shape of a picture post's media frame on the Home card, and on its post page (the same framing, so opening a post
+ * never crops or zooms the picture): a portrait is shown square (cropped from the centre), or 4:5 in the immersive card. */
+export function frameRatio(media: Post['media'], dark: boolean): number {
+  const w = media?.width ?? 0
+  const h = media?.height ?? 0
+  const r = w > 0 && h > 0 ? w / h : 4 / 3
+  return Math.min(1.91, Math.max(dark ? 0.8 : 1, r))
+}

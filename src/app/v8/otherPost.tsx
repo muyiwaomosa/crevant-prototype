@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Camera, Film, Heart, PenLine, Play } from 'lucide-react'
 import { LinkedText } from '../../lib/linkify'
@@ -7,7 +7,7 @@ import { useAppApi } from '../AppApiContext'
 import { MemberAvatar, MemberAvatarLink, MemberLink, When, useLoad } from '../components'
 import { useFeaturesState } from '../onboarding'
 import { PhotoThumb, PostPhoto, usePhotoLinks } from '../media'
-import { PostVideo, VideoThumb, useVideoStatus } from '../video'
+import { PostVideo, VideoThumb, useVideoPoster, useVideoStatus } from '../video'
 import { takePath } from '../reactions'
 import { TakeCommentLine } from '../conversations'
 import { firstName, originalNoun, reactionPath, reactionWays, type ReactionHow } from '../reactionChooser'
@@ -17,7 +17,7 @@ import { usePermanenceDisplay } from '../reactionPermanence'
 import { reactionLayout } from '../reactionCard'
 import { useTakePiecesRead } from '../takeSequenceView'
 import { PostMetaLine, RepostButton, SaveButton, ShareAction } from '../content'
-import { paletteField, ringFor, useV8Field, type V8Field } from '../v8Colour'
+import { paletteField, ringFor, usePostField, type V8Field } from '../v8Colour'
 import { V8Capsule, V8ReactPill, V8Sheet, v8FieldStyle } from '../v8Primitives'
 import { usePostExtras } from '../postExtras'
 import { isPostSkinId, skinField } from '../postSkins'
@@ -25,6 +25,7 @@ import { V8Story, readLabel } from './story'
 import { V8BackBar, clock, shortCount, splitHeadline, useV8Skin, useV8StatusOverMedia } from './otherShared'
 import { TOP_REACTIONS_PATH } from './topReactionsPath'
 import { V8ReactionFrame } from './reactionView'
+import { frameRatio } from './tileShape'
 
 /**
  * v8 redesign (design_v3): a post's own page (O3 to O8) and a reaction's own page (O9 to O13), and the React sheet
@@ -85,8 +86,14 @@ function WithPhotoSrc({ id, children }: { id: string; children: (src: string | n
 function PostDetail(p: V8PostParts & { src: string | null }) {
   const { post, body } = p
   const skin = useV8Skin()
-  const pictured = !!post.media
-  const auto = useV8Field({ id: pictured ? post.id : null, src: p.src, index: 1, skin: pictured ? 'dark' : skin })
+  const photo = post.media?.kind === 'photo'
+  const video = post.media?.kind === 'video'
+  const pictured = photo || video
+  // The same picture the Home card samples (the photo's feed link, the video's poster), under the same sample and the
+  // same record: the post keeps the colour it had on Home, in Trending and in Discover (usePostField).
+  const poster = useVideoPoster(video ? post.id : null)
+  const src = photo ? (p.src ?? undefined) : video ? poster : null
+  const auto = usePostField({ postId: post.id, sampleId: pictured ? `post:${post.id}` : null, src, index: 1, skin: pictured ? 'dark' : skin })
   const extras = usePostExtras(post.id)
   const field = skinField(isPostSkinId(extras?.skin) ? extras.skin : null, skin, auto)
   const story = extras?.story ?? null
@@ -119,7 +126,8 @@ function PostDetail(p: V8PostParts & { src: string | null }) {
     >
       <V8BackBar parent={p.parent} clear={!!media} end={<span className="v8o-glass-slot">{p.save}</span>} testId="v8-post-bar" />
       {media && (
-        <div className="v8o-hero" data-testid="v8-post-hero">
+        // The picture at the Home card's shape and framing (frameRatio): opening a post never crops or zooms it.
+        <div className="v8o-hero" data-testid="v8-post-hero" data-ratio={frameRatio(media, true).toFixed(3)} style={{ '--v8o-ratio': String(frameRatio(media, true)) } as CSSProperties}>
           {media.kind === 'photo' ? <PostPhoto post={post} bleed /> : <PostVideo post={post} bleed />}
           <div aria-hidden="true" className="v8o-hero-fade" />
         </div>
@@ -287,7 +295,9 @@ export type V8ReactionParts = V8PostParts & {
 export function V8ReactionDetail(p: V8ReactionParts) {
   const { post, reaction, body } = p
   const skin = useV8Skin()
-  const auto = useV8Field({ id: post.media ? post.id : null, src: p.src ?? null, index: 3, skin })
+  // The reaction keeps one colour wherever it shows (its Home card, its Trending card, here: usePostField).
+  const ownPhoto = post.media?.kind === 'photo'
+  const auto = usePostField({ postId: post.id, sampleId: ownPhoto ? `post:${post.id}` : null, src: ownPhoto ? (p.src ?? undefined) : null, index: 3, skin })
   // The colour block in the reactor's chosen skin (v8.1 post skins), else Auto as before.
   const extras = usePostExtras(post.id)
   const field = skinField(isPostSkinId(extras?.skin) ? extras.skin : null, skin, auto)

@@ -3,17 +3,18 @@ import { Link } from 'react-router-dom'
 import type { Post, PostTopicTag } from '../api'
 import { MemberAvatar, profilePath, When } from '../components'
 import { PostPhoto } from '../media'
-import { PostVideo, useVideoLinks, useVideoStatus } from '../video'
+import { PostVideo, useVideoPoster, useVideoStatus } from '../video'
 import { takePath, usePostReaction } from '../reactions'
 import { originalNoun, reactionWays, useOpenReaction } from '../reactionChooser'
 import { useFeaturesState } from '../onboarding'
 import { V8ColourBlock } from '../v8Primitives'
-import { useV8Field, type V8Field } from '../v8Colour'
+import { usePostField, type V8Field } from '../v8Colour'
 import { usePostExtras } from '../postExtras'
 import { isPostSkinId, skinField } from '../postSkins'
 import { V8ReactionStrip } from './HomeReactions'
 import { readLabel } from './story'
 import { PhotoSrc, V8Icon, clock, useHomeCards, useV8Skin } from './homeShared'
+import { frameRatio } from './tileShape'
 
 /**
  * v8 Home (design_v3): a post card as a colour block (V8ColourBlock).
@@ -36,13 +37,7 @@ import { PhotoSrc, V8Icon, clock, useHomeCards, useV8Skin } from './homeShared'
  * repost, save, share, the menu), passed in by FullPost so they behave exactly as before.
  */
 
-/** The shape of the media frame in the block: a portrait is shown square (cropped from the centre), or 4:5 in the immersive card. */
-export function frameRatio(media: Post['media'], dark: boolean): number {
-  const w = media?.width ?? 0
-  const h = media?.height ?? 0
-  const r = w > 0 && h > 0 ? w / h : 4 / 3
-  return Math.min(1.91, Math.max(dark ? 0.8 : 1, r))
-}
+export { frameRatio }
 
 type CardProps = {
   post: Post
@@ -93,11 +88,12 @@ function CardBody({
   const avoidHue = skin === 'dark' || pictured ? cards?.hues.get(index - 1) : undefined
   const photo = post.media?.kind === 'photo'
   const video = post.media?.kind === 'video'
-  const videoLinks = useVideoLinks(video ? post.id : null)
-  const src = photo ? photoSrc : video ? (videoLinks?.poster ?? null) : null
+  const poster = useVideoPoster(video ? post.id : null)
+  // The picture the colour is sampled from: the photo's feed link or the video's poster (undefined while it is coming).
+  const src = photo ? (photoSrc ?? undefined) : video ? poster : null
   // A picture's Auto colour is the full-colour (dark) field sampled from it, white or navy text tuned for AA, in both
-  // skins; a text post's is the skin's palette colour.
-  const auto: V8Field = useV8Field({ id: src ? `post:${post.id}` : null, src, index, skin: pictured ? 'dark' : skin, avoidHue })
+  // skins; a text post's is the skin's palette colour. The post keeps that colour everywhere it shows (usePostField).
+  const auto: V8Field = usePostField({ postId: post.id, sampleId: pictured ? `post:${post.id}` : null, src, index, skin: pictured ? 'dark' : skin, avoidHue })
   // v8.1: the creator's chosen skin replaces it.
   const extras = usePostExtras(post.id)
   const field = skinField(isPostSkinId(extras?.skin) ? extras.skin : null, skin, auto)

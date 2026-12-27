@@ -9,13 +9,15 @@ import { usePostReactions } from '../reactions'
 import { markMediaBroken, useBrokenMedia } from '../mosaicGrid'
 import { tileLabel } from '../profileGrid'
 import { useKeptScrollX } from '../navigation'
-import { useVideoLinks } from '../video'
+import { useVideoLinks, useVideoPoster } from '../video'
 import { formatDuration } from '../videoPrep'
 import { v8FieldStyle } from '../v8Primitives'
-import { useV8Field, type V8Skin } from '../v8Colour'
+import { usePostField, type V8Skin } from '../v8Colour'
+import { useKnownPostSkin } from '../postExtras'
+import { skinField } from '../postSkins'
 import { V8Icon, compactCount, reducedMotion, useV8Skin } from './homeShared'
 import { tileShape, useLearnedShapes, type TileShape } from './tileShape'
-import { ReactionThumbArt, reactionLabel, thumbFromTake } from './reactionThumb'
+import { ReactionThumbArt, reactionLabel, thumbFromTake, useFrontIsPicture } from './reactionThumb'
 import { VideoFrame } from './videoFrame'
 
 /**
@@ -129,7 +131,7 @@ const visual = (p: Post) => hasPicture(p) || p.media?.kind === 'video'
 
 type CardProps = { post: Post; index: number; skin: V8Skin; shape: TileShape | null; onSize?: (id: string, width: number, height: number) => void }
 function TrendingCard(props: CardProps) {
-  if (!visual(props.post)) return <CardBody {...props} src={null} />
+  if (!visual(props.post)) return <CardBody {...props} src={null} sampleSrc={null} />
   return props.post.media?.kind === 'video' ? <PosterCard {...props} /> : <PhotoCard {...props} />
 }
 function PhotoCard(props: CardProps) {
@@ -137,13 +139,14 @@ function PhotoCard(props: CardProps) {
   useEffect(() => {
     if (links === null) markMediaBroken(props.post.id)
   }, [links, props.post.id])
-  return <CardBody {...props} src={links?.feed ?? null} onError={() => (markMediaBroken(props.post.id), failed())} />
+  return <CardBody {...props} src={links?.feed ?? null} sampleSrc={links === undefined ? undefined : (links?.feed ?? null)} onError={() => (markMediaBroken(props.post.id), failed())} />
 }
 function PosterCard(props: CardProps) {
   const links = useVideoLinks(props.post.id)
+  const poster = useVideoPoster(props.post.id)
   // v8.3: no poster (none was made, or the links carry none): the video's own frame, not a closed-up card.
   const frame = links && !links.poster && links.src ? links.src : null
-  return <CardBody {...props} src={links?.poster ?? null} frame={frame} onError={() => markMediaBroken(props.post.id)} />
+  return <CardBody {...props} src={links?.poster ?? null} sampleSrc={poster} frame={frame} onError={() => markMediaBroken(props.post.id)} />
 }
 
 /**
@@ -152,9 +155,10 @@ function PosterCard(props: CardProps) {
  * a picture (a words take's front card already holds them).
  */
 function ReactionCard({ post, reaction, index, skin }: { post: Post; reaction: PostReaction; index: number; skin: V8Skin }) {
-  const field = useV8Field({ id: null, src: null, index: index + 3, skin })
+  const field = skinField(useKnownPostSkin(post.id), skin, usePostField({ postId: post.id, sampleId: null, src: null, index: index + 3, skin }))
   const d = thumbFromTake(post, reaction)
   const words = post.body.trim()
+  const pictured = useFrontIsPicture(d)
   return (
     <Link
       to={`/app/post/${post.id}`}
@@ -168,7 +172,7 @@ function ReactionCard({ post, reaction, index, skin }: { post: Post; reaction: P
       <span className="v8h-tc-media" aria-hidden="true">
         <ReactionThumbArt d={d} size="tile" field={field} />
       </span>
-      <CardFoot post={post} index={index} words={d.own ? words : ''} />
+      <CardFoot post={post} index={index} words={pictured ? words : ''} />
     </Link>
   )
 }
@@ -194,13 +198,17 @@ function CardFoot({ post, index, words }: { post: Post; index: number; words: st
   )
 }
 
-function CardBody({ post, index, skin, shape, onSize, src, frame = null, onError }: CardProps & { src: string | null; frame?: string | null; onError?: () => void }) {
+function CardBody({ post, index, skin, shape, onSize, src, sampleSrc, frame = null, onError }: CardProps & { src: string | null; sampleSrc: string | null | undefined; frame?: string | null; onError?: () => void }) {
   const pictured = visual(post)
   // A picture's colour is sampled from it (the full-colour field, as Home's picture cards); a words post takes the palette.
-  const field = useV8Field({ id: pictured && src ? `post:${post.id}` : null, src, index: index + 3, skin: pictured ? 'dark' : skin })
+  // The post keeps the colour it has on Home and on its page (usePostField), and a creator's chosen skin, where Home or
+  // the post page already read it, wins here too.
+  const auto = usePostField({ postId: post.id, sampleId: pictured ? `post:${post.id}` : null, src: sampleSrc, index: index + 3, skin: pictured ? 'dark' : skin })
+  const field = skinField(useKnownPostSkin(post.id), skin, auto)
   const video = post.media?.kind === 'video' ? post.media : null
   const words = post.body.trim()
   const landscape = pictured && shape === 'landscape'
+  const ratio = post.media && post.media.width > 0 && post.media.height > 0 ? post.media.width / post.media.height : null
   const sized = onSize ? (w: number, h: number) => onSize(post.id, w, h) : undefined
   return (
     <Link
@@ -218,7 +226,22 @@ function CardBody({ post, index, skin, shape, onSize, src, frame = null, onError
           {/* v8.3: a landscape picture is shown whole, full width at 16:9, over a soft blurred copy of itself that fills the
               rest of the picture area (no crop, no empty colour), so its card keeps the standard height. */}
           {src && landscape && <img src={src} alt="" loading="lazy" decoding="async" className="v8h-tc-fill" data-testid="v8-home-trending-fill" />}
-          {src && <img src={src} alt="" loading="lazy" decoding="async" onError={onError} onLoad={sized ? (e) => sized(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight) : undefined} data-testid="v8-home-trending-picture" />}
+          {src && (
+            <img
+              src={src}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className={landscape ? 'v8h-tc-pic' : undefined}
+              // v8.3 (founder, Dec 27: a line across the Trending card): a landscape picture's box takes the picture's own
+              // shape, so its feathered top and bottom edges (home.css) are the picture's edges and it melts into the
+              // blurred copy, with no hard seam.
+              style={landscape && ratio ? ({ '--v8h-tc-ratio': String(ratio) } as CSSProperties) : undefined}
+              onError={onError}
+              onLoad={sized ? (e) => sized(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight) : undefined}
+              data-testid="v8-home-trending-picture"
+            />
+          )}
           {!src && frame && <VideoFrame src={frame} onError={onError} onSize={sized} testId="v8-home-trending-frame" />}
           {video && video.durationMs > 0 && (
             <span className="v8-vid v8h-tc-vid">

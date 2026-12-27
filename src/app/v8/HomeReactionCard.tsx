@@ -3,7 +3,7 @@ import type { Post, PostReaction } from '../api'
 import { usePostReaction } from '../reactions'
 import { ReactionPostView } from '../reactionCard'
 import { V8ColourBlock } from '../v8Primitives'
-import { useV8Field, type V8Field } from '../v8Colour'
+import { usePostField, type V8Field } from '../v8Colour'
 import { V8HomeReact } from './HomeCard'
 import { V8ReactionStrip } from './HomeReactions'
 import { PhotoSrc, useHomeCards, useV8Skin } from './homeShared'
@@ -61,7 +61,8 @@ function Body({ post, reaction, body, editing, watch, menu, when, views, inCliqu
   const cards = useHomeCards()
   const index = cards?.indexOf(post.id) ?? 0
   const avoidHue = skin === 'dark' ? cards?.hues.get(index - 1) : undefined
-  const field: V8Field = useV8Field({ id: src && sampleId ? `post:${sampleId}` : null, src, index, skin, avoidHue })
+  // The reaction keeps this colour on its page and in Trending (usePostField).
+  const field: V8Field = usePostField({ postId: post.id, sampleId: sampleId ? `post:${sampleId}` : null, src: sampleId ? (src ?? undefined) : null, index, skin, avoidHue })
   if (!inline) cards?.hues.set(index, field.hue)
   const info = usePostReaction(post.id)
   const react = takeAllowed ? <V8HomeReact post={post} identityOn={identityOn} onUse={onReactUse} /> : null

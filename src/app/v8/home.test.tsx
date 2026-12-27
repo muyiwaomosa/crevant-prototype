@@ -518,6 +518,29 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(within(list).getAllByTestId('v8-home-trending-card')[2].dataset.kind).toBe('text')
   })
 
+  it('v8.3 (founder, Dec 27): a recorded video reaction (its video is take clips, no media of its own) shows its first clip, not its words', async () => {
+    const RECORDED = post('10000000-0000-4000-8000-0000000000c7', MARCUS, 'Such a cutie', { authorInMyClique: false, likeCount: 40 })
+    const api = makeApi({ switches: { ux13Discover: true, takeSequencing: true } as Partial<Features>, popular: [POPULAR[0], RECORDED, POPULAR[1]] })
+    takeOf([RECORDED.id])(api)
+    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === 'pop-1').map((id) => [id, { feed: '/harbour.jpg', full: '/harbour.jpg' }]))
+    const takeClipLinks = vi.fn(async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === RECORDED.id).map((id) => [`${id}:1`, { src: '/clip1.mp4', poster: '/clip1.jpg' }])))
+    Object.assign(api as unknown as Record<string, unknown>, { takeClipLinks })
+    renderApp(api)
+    await loaded()
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    await waitFor(() => expect(within(list).getAllByTestId('v8-home-trending-card')[1].dataset.kind).toBe('reaction'))
+    const card = within(list).getAllByTestId('v8-home-trending-card')[1]
+    const pic = await within(card).findByTestId('v8-reaction-picture')
+    expect(pic.getAttribute('src')).toBe('/clip1.jpg')
+    expect(pic.closest('.v8rt-stack-front')).toBeTruthy()
+    expect(within(card).getByTestId('v8-reaction-play')).toBeTruthy()
+    expect(card.querySelector('.v8rt-stack-quote')).toBeNull()
+    // Its words now sit under the art, as for any reaction with a picture.
+    expect(card.querySelector('.v8h-tc-cap')?.textContent).toBe('Such a cutie')
+    // One batched clip read for the takes on screen.
+    expect(takeClipLinks).toHaveBeenCalledTimes(1)
+  })
+
   it('v8.3 Trending: a video without a poster shows its own frame (muted, inline, never playing), not a closed-up card', async () => {
     const VID = post('pop-vid', MARCUS, 'Morning run', { authorInMyClique: false, likeCount: 30, media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 12000, poster: false } as unknown as Post['media'] })
     const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [VID, POPULAR[1]] })
@@ -559,6 +582,44 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(within(cards[1]).getByTestId('v8-home-trending-picture').getAttribute('src')).toBe('/pop-land.jpg')
     expect(within(cards[0]).queryByTestId('v8-home-trending-fill')).toBeNull()
     expect(css).not.toMatch(/\.v8h-tc\[data-shape='landscape'\] \{[^}]*height/)
+  })
+
+  it('v8.3 (founder, Dec 27: "a line in the post ... before the blurry part"): a Trending card has no seam: the picture feathers into its blurred copy and the soft edge melts into the colour', async () => {
+    const LAND = { kind: 'photo', width: 1920, height: 1080, description: 'Bridge' } as Post['media']
+    const api = makeApi({ switches: { ux13Discover: true } as Partial<Features>, popular: [POPULAR[0], post('pop-land', MARCUS, 'The bridge at night', { authorInMyClique: false, likeCount: 500, media: LAND })] })
+    ;(api as unknown as Record<string, unknown>).photoLinks = async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { feed: `/${id}.jpg`, full: `/${id}.jpg` }]))
+    renderApp(api)
+    await loaded()
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    const cards = within(list).getAllByTestId('v8-home-trending-card')
+    // The landscape picture's box is the picture's own shape (its feathered edges are the picture's edges); a portrait
+    // picture is unchanged.
+    await within(cards[1]).findByTestId('v8-home-trending-fill')
+    const pic = within(cards[1]).getByTestId('v8-home-trending-picture')
+    expect(pic.classList.contains('v8h-tc-pic')).toBe(true)
+    expect(Number(pic.style.getPropertyValue('--v8h-tc-ratio'))).toBeCloseTo(1920 / 1080, 5)
+    const portrait = await within(cards[0]).findByTestId('v8-home-trending-picture')
+    expect(portrait.classList.contains('v8h-tc-pic')).toBe(false)
+    // The rules: the clean picture feathered top and bottom into the blur (no hard light-to-dark line)...
+    const rule = (sel: string) => {
+      const at = css.indexOf(`${sel} {`)
+      expect(at, sel).toBeGreaterThan(-1)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    const feather = rule(":root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-pic")
+    expect(feather).toMatch(/aspect-ratio: var\(--v8h-tc-ratio, 16 \/ 9\);/)
+    expect(feather).toMatch(/object-fit: cover;/)
+    expect(feather).toMatch(/-webkit-mask-image: linear-gradient\(180deg, transparent, #000 18px, #000 calc\(100% - 18px\), transparent\);/)
+    expect(feather).toMatch(/\bmask-image: linear-gradient\(180deg, transparent, #000 18px, #000 calc\(100% - 18px\), transparent\);/)
+    // ...the darker ground behind the picture ends in the card's colour under the soft edge (no dark hairline at a
+    // fractional pixel), and the soft edge is above the picture and reaches the picture area's foot.
+    expect(rule(':root[data-design-v3] .v8h-tc-media')).toMatch(/background: linear-gradient\(180deg, color-mix\(in srgb, var\(--v8-f\) 80%, #000\) calc\(100% - 28px\), var\(--v8-f\)\);/)
+    const edge = rule(':root[data-design-v3] .v8h-tc-media::after')
+    expect(edge).toMatch(/z-index: 1;/)
+    expect(edge).toMatch(/inset: auto 0 0;/)
+    expect(edge).toMatch(/background: linear-gradient\(180deg, transparent, var\(--v8-f\)\);/)
+    // No border or outline between the picture and the colour block.
+    expect(rule(':root[data-design-v3] .v8h-tc-body')).not.toMatch(/border|box-shadow/)
   })
 
   it('v8.3 Trending: a video whose record has no size learns its shape from its frame, so a landscape one gets the landscape card', async () => {
@@ -930,3 +991,78 @@ describe('design_v3 off: Home exactly as before', () => {
     expect(reads).not.toHaveBeenCalled()
   })
 })
+
+// v8.3 (founder, Dec 27: "colors change from home to clicking on the post"): one post, one colour, on its Home card, its
+// Trending card and its own page. Each place used to colour it on its own (its own palette slot; the post page never
+// sampled a video), so a poster-less video was blue on Home, orange on its page and green in Trending.
+describe.each(['light', 'dark'] as const)('v8.3 one post, one colour (Home card, Trending, post page), %s skin', (skin) => {
+  beforeEach(() => {
+    window.localStorage.setItem(THEME_KEY, skin)
+    resetThemeForTests()
+  })
+  const fieldOf = (el: Element | null | undefined) => /--v8-f:\s*(#[0-9a-f]{6})/i.exec(el?.getAttribute('style') ?? '')?.[1]?.toUpperCase()
+  const showAll = async (P: Post, popular: Post[], extra: Record<string, unknown> = {}, feed: Post[] = [P, TEXT]) => {
+    const api = makeApi({ switches: { ux13Discover: true, videoPosts: true, videoPlayback: true } as Partial<Features>, popular })
+    Object.assign(api as unknown as Record<string, unknown>, {
+      homeFeed: async (before?: unknown) => (before ? [] : feed),
+      feed: async (before?: unknown) => (before ? [] : feed),
+      post: async (id: string) => (id === P.id ? P : null),
+      comments: async () => [],
+      postTakes: async () => [],
+      ...extra,
+    })
+    renderApp(api)
+    await loaded()
+    const home = screen.getAllByTestId('post').find((c) => c.dataset.postId === P.id)!
+    const list = within(await screen.findByTestId('v8-home-trending')).getByRole('list', { name: 'Trending posts' })
+    const trend = within(list).getAllByTestId('v8-home-trending-card').find((c) => c.dataset.postId === P.id)!
+    return { home, trend }
+  }
+
+  it('a video without a poster: the same colour on Home, in Trending (another place in its list) and on its page', async () => {
+    const VID = post('same-vid', PRIYA, 'Morning run by the river', { media: { kind: 'video', width: 1920, height: 1080, description: null, durationMs: 12000, poster: false } as unknown as Post['media'] })
+    const { home, trend } = await showAll(VID, [POP_A, POP_B, VID], { videoLinks: async (ids: string[]) => Object.fromEntries(ids.filter((id) => id === VID.id).map((id) => [id, { src: '/run.mp4', poster: null }])) })
+    await waitFor(() => expect(fieldOf(within(home).getByTestId('v8-block'))).toBeTruthy())
+    await settle()
+    const colour = fieldOf(within(home).getByTestId('v8-block'))
+    // Home's first card and Trending's third card used to take different palette slots.
+    expect(fieldOf(trend)).toBe(colour)
+    fireEvent.click(trend)
+    const page = await screen.findByTestId('v8-post-hero')
+    await settle()
+    expect(fieldOf(page.closest('[data-variant="v8-detail"]'))).toBe(colour)
+  })
+
+  it('a photo: sampled once from its feed picture; the same colour on Home, in Trending and on its page', async () => {
+    const { setPixelReaderForTests } = await import('../v8Colour')
+    // Two strong colours: Home's neighbour rule may pick the second, and that pick is kept everywhere after.
+    setPixelReaderForTests(async () => {
+      const px = new Uint8ClampedArray(90 * 60 * 4)
+      for (let i = 0; i < 90 * 60; i++) px.set(i < 3000 ? [30, 90, 220, 255] : [230, 40, 60, 255], i * 4)
+      return px
+    })
+    const PIC = post('same-pic', PRIYA, 'Poster for the premiere', { media: { kind: 'photo', width: 1920, height: 1080, description: 'Poster' } as Post['media'] })
+    // Second on Home, after a blue words card: Home's neighbour rule takes the picture's red; Trending and the post page
+    // used to take its blue.
+    const { home, trend } = await showAll(PIC, [POP_B, PIC], { photoLinks: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { feed: `/${id}.jpg`, full: `/${id}.jpg` }])) }, [BLUE_WORDS, PIC])
+    // The sample is in: the card has left its palette colour for one of the picture's.
+    const { V8_LIGHT_BLOCKS, V8_DARK_BLOCKS } = await import('../v8Colour')
+    const palette = [...V8_LIGHT_BLOCKS, ...V8_DARK_BLOCKS].map((f) => f.field)
+    await waitFor(() => expect(palette).not.toContain(fieldOf(within(home).getByTestId('v8-block'))))
+    await settle()
+    const colour = fieldOf(within(home).getByTestId('v8-block'))
+    expect(fieldOf(trend)).toBe(colour)
+    // v8.3 (founder, Dec 27: "keep the size the same"): the landscape picture's frame on the card, kept on its page.
+    const cardRatio = within(home).getByTestId('v8-card-media').style.getPropertyValue('--v8h-ratio')
+    expect(Number(cardRatio)).toBeCloseTo(1920 / 1080, 5)
+    fireEvent.click(trend)
+    const page = await screen.findByTestId('v8-post-hero')
+    await settle()
+    expect(fieldOf(page.closest('[data-variant="v8-detail"]'))).toBe(colour)
+    expect(page.style.getPropertyValue('--v8o-ratio')).toBe(cardRatio)
+    setPixelReaderForTests(null)
+  })
+})
+const BLUE_WORDS = post('blue-words', MARCUS, 'Wild garlic season')
+const POP_A = post('pop-a', LENA, 'Sunrise over the harbour', { authorInMyClique: false, likeCount: 2140 })
+const POP_B = post('pop-b', MARCUS, 'Three ingredients, ten minutes', { authorInMyClique: false, likeCount: 860 })

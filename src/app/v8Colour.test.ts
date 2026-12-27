@@ -36,6 +36,9 @@ import {
   sampleFields,
   setPixelReaderForTests,
   useV8Field,
+  usePostField,
+  decidedPostField,
+  postSlot,
   whenIdle,
   type V8Field,
 } from './v8Colour'
@@ -394,5 +397,58 @@ describe('useV8Field', () => {
     expect(failed.result.current).toBe(V8_DARK_BLOCKS[3])
     const text = renderHook(() => useV8Field({ id: 'p5', src: null, index: 4, skin: 'dark' }))
     expect(text.result.current).toBe(V8_DARK_BLOCKS[4])
+  })
+})
+
+describe('usePostField: one post, one colour (v8.3, founder Dec 27: "colors change from home to clicking on the post")', () => {
+  const px = picture([['#D9482B', 0.6], ['#2B6FD9', 0.4]])
+
+  it('the first surface to settle a picture post’s colour keeps it for every other surface (another place, no neighbour rule)', async () => {
+    setPixelReaderForTests(async () => px)
+    const [red, blue] = fieldsFromPixels(px)
+    // Home: second card, after a red neighbour: the picture's blue.
+    const home = renderHook(() => usePostField({ postId: 'pp1', sampleId: 'post:pp1', src: '/pp1.jpg', index: 1, skin: 'dark', avoidHue: red.hue }))
+    await waitFor(() => expect(home.result.current.source).toBe('sampled'))
+    expect(home.result.current).toEqual(blue)
+    // The post page and Trending (other places, no neighbour): still blue, not the picture's first colour.
+    const page = renderHook(() => usePostField({ postId: 'pp1', sampleId: 'post:pp1', src: '/pp1.jpg', index: 1, skin: 'dark' }))
+    const trend = renderHook(() => usePostField({ postId: 'pp1', sampleId: 'post:pp1', src: '/pp1.jpg', index: 6, skin: 'dark' }))
+    expect(page.result.current).toEqual(blue)
+    expect(trend.result.current).toEqual(blue)
+    expect(decidedPostField('pp1', 'dark')).toEqual(blue)
+  })
+
+  it('a video without a poster: its palette colour comes from the post, not its place, and is the same everywhere', () => {
+    const a = renderHook(() => usePostField({ postId: 'vv1', sampleId: 'post:vv1', src: null, index: 0, skin: 'dark' }))
+    const b = renderHook(() => usePostField({ postId: 'vv1', sampleId: 'post:vv1', src: null, index: 4, skin: 'dark' }))
+    expect(a.result.current).toBe(paletteField(postSlot('vv1'), 'dark'))
+    expect(b.result.current).toBe(a.result.current)
+  })
+
+  it('a picture still coming settles nothing; its stand-in is the post’s own palette colour, whatever its place', async () => {
+    const reader = vi.fn(async () => px)
+    setPixelReaderForTests(reader)
+    const pending = renderHook(() => usePostField({ postId: 'pp2', sampleId: 'post:pp2', src: undefined, index: 3, skin: 'dark' }))
+    expect(pending.result.current).toBe(paletteField(postSlot('pp2'), 'dark'))
+    expect(decidedPostField('pp2', 'dark')).toBeUndefined()
+    expect(reader).not.toHaveBeenCalled()
+  })
+
+  it('a words post: its first place’s palette colour is kept for it everywhere (per skin)', () => {
+    const home = renderHook(() => usePostField({ postId: 'tt1', sampleId: null, src: null, index: 2, skin: 'light' }))
+    expect(home.result.current).toBe(V8_LIGHT_BLOCKS[2])
+    const page = renderHook(() => usePostField({ postId: 'tt1', sampleId: null, src: null, index: 1, skin: 'light' }))
+    expect(page.result.current).toBe(V8_LIGHT_BLOCKS[2])
+    const dark = renderHook(() => usePostField({ postId: 'tt1', sampleId: null, src: null, index: 1, skin: 'dark' }))
+    expect(dark.result.current).toBe(V8_DARK_BLOCKS[1])
+  })
+
+  it('the record is kept for the visit (session storage) and forgotten on sign-out', async () => {
+    renderHook(() => usePostField({ postId: 'tt2', sampleId: null, src: null, index: 3, skin: 'light' }))
+    expect(window.sessionStorage.getItem('splitpost.v8post.tt2|light')).toContain(V8_LIGHT_BLOCKS[3].field)
+    const { clearSessionCaches } = await import('./sessionCaches')
+    clearSessionCaches()
+    expect(window.sessionStorage.getItem('splitpost.v8post.tt2|light')).toBeNull()
+    expect(decidedPostField('tt2', 'light')).toBeUndefined()
   })
 })

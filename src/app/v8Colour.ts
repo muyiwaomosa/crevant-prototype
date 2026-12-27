@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { registerSessionCache } from './sessionCaches'
 
 /**
  * v8 redesign (design_v3, founder-approved "v8" prototype, Dec 25, 2026): the colour behind a post, a Clique tile or a
@@ -407,10 +408,11 @@ export function setPixelReaderForTests(reader: ((src: string) => Promise<ArrayLi
 export function resetV8ColourForTests(): void {
   memory.clear()
   inflight.clear()
+  decided.clear()
   try {
     for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
       const k = window.sessionStorage.key(i)
-      if (k?.startsWith(STORE_PREFIX)) window.sessionStorage.removeItem(k)
+      if (k?.startsWith(STORE_PREFIX) || k?.startsWith(DECIDED_PREFIX)) window.sessionStorage.removeItem(k)
     }
   } catch {
     // Nothing stored.
@@ -445,6 +447,32 @@ export function sampleFields(id: string, src: string | null | undefined): Promis
 }
 
 /**
+ * The sampled fields for a picture by media id: undefined while unknown (sampling), [] for no usable colour, null when
+ * it could not be read. Nothing is sampled without an id and a source.
+ */
+export function useSampledFields(id: string | null | undefined, src: string | null | undefined): V8Field[] | null | undefined {
+  const on = !!id && !!src
+  const [state, setState] = useState<{ id: string; fields: V8Field[] | null } | null>(() => {
+    if (!on || !id) return null
+    const known = cachedFields(id)
+    return known === undefined ? null : { id, fields: known }
+  })
+  useEffect(() => {
+    if (!on || !id) return
+    let live = true
+    void sampleFields(id, src).then((f) => {
+      if (live) setState({ id, fields: f })
+    })
+    return () => {
+      live = false
+    }
+  }, [on, id, src])
+  if (!on || !id) return undefined
+  if (state && state.id === id) return state.fields
+  return cachedFields(id)
+}
+
+/**
  * The field for one item. Light skin: the rotating palette colour, never sampled. Dark skin: the palette colour first
  * (or the cached sample at once), then the sampled field once it is in. `avoidHue` is the previous item's hue, so
  * neighbours differ. Pass the poster for a video, and nothing at all for a text post (it keeps the palette colour).
@@ -452,17 +480,107 @@ export function sampleFields(id: string, src: string | null | undefined): Promis
 export function useV8Field({ id, src, index, skin, avoidHue }: { id: string | null | undefined; src?: string | null; index: number; skin: V8Skin; avoidHue?: number | null }): V8Field {
   const fallback = paletteField(index, skin)
   const sample = skin === 'dark' && !!id && !!src
-  const [fields, setFields] = useState<{ id: string; fields: V8Field[] | null } | null>(() => (sample && id ? { id, fields: cachedFields(id) ?? null } : null))
-  useEffect(() => {
-    if (!sample || !id) return
-    let live = true
-    void sampleFields(id, src).then((f) => {
-      if (live) setFields({ id, fields: f })
-    })
-    return () => {
-      live = false
+  const fields = useSampledFields(sample ? id : null, sample ? src : null)
+  if (!sample || !fields?.length) return fallback
+  return pickDistinct(fields, avoidHue) ?? fallback
+}
+
+// ---------------------------------------------------------------------------
+// One post, one colour (founder, Dec 27 2026: "colors change from home to clicking on the post").
+//
+// Every surface that shows a post (the Home card, the post or reaction page, the Trending card, the Discover tile)
+// used to work out its colour on its own: its own palette slot (the card's place in its list), its own neighbour to
+// avoid, and on the post page a video was never sampled at all. So one post could be blue on Home, orange on its page
+// and green in Trending. Now the first surface to settle a post's colour records it, by post id (and skin, for a
+// palette colour), and every surface reads that record first. Only the first showing may avoid its neighbour's hue.
+
+const DECIDED_PREFIX = 'splitpost.v8post.'
+const decided = new Map<string, V8Field>()
+
+/** A stable palette slot for a post, from its id. */
+export function postSlot(postId: string): number {
+  let h = 0
+  for (let i = 0; i < postId.length; i++) h = (h * 31 + postId.charCodeAt(i)) | 0
+  return Math.abs(h)
+}
+
+/** The colour already settled for a post in this skin, if any. */
+export function decidedPostField(postId: string, skin: V8Skin): V8Field | undefined {
+  const k = `${postId}|${skin}`
+  const hit = decided.get(k)
+  if (hit) return hit
+  try {
+    const raw = window.sessionStorage.getItem(DECIDED_PREFIX + k)
+    if (raw) {
+      const v: unknown = JSON.parse(raw)
+      if (isField(v) && typeof (v as V8Field).strip === 'string' && typeof (v as V8Field).pill === 'string') {
+        decided.set(k, v)
+        return v
+      }
     }
-  }, [sample, id, src])
-  if (!sample || !fields || fields.id !== id || !fields.fields?.length) return fallback
-  return pickDistinct(fields.fields, avoidHue) ?? fallback
+  } catch {
+    // No storage, or a damaged entry: settle it again.
+  }
+  return undefined
+}
+
+/** Forgets every settled post colour (on sign-out, with the other account caches). */
+function forgetPostFields() {
+  decided.clear()
+  try {
+    for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+      const k = window.sessionStorage.key(i)
+      if (k?.startsWith(DECIDED_PREFIX)) window.sessionStorage.removeItem(k)
+    }
+  } catch {
+    // Nothing stored.
+  }
+}
+registerSessionCache(forgetPostFields)
+
+function decidePostField(postId: string, skin: V8Skin, field: V8Field) {
+  const k = `${postId}|${skin}`
+  if (decided.has(k)) return
+  decided.set(k, field)
+  try {
+    window.sessionStorage.setItem(DECIDED_PREFIX + k, JSON.stringify(field))
+  } catch {
+    // Memory only.
+  }
+}
+
+/**
+ * A post's colour, the same wherever it shows. `skin` is the skin it is coloured in ('dark' for a picture, which is
+ * sampled in both skins). `sampleId` names the picture's sample (`post:<id>`; null for a words post), and `src` is the
+ * picture to sample: undefined while it is still coming (the colour is not settled yet), null when there is none to
+ * sample (a video without a poster: its palette colour is settled). Until settled the post shows its palette colour for
+ * this place; once settled, by whichever surface is first, that colour is kept for the post everywhere.
+ */
+export function usePostField({
+  postId,
+  sampleId,
+  src,
+  index,
+  skin,
+  avoidHue,
+}: {
+  postId: string
+  sampleId: string | null
+  src: string | null | undefined
+  index: number
+  skin: V8Skin
+  avoidHue?: number | null
+}): V8Field {
+  const sampling = skin === 'dark' && !!sampleId && !!src
+  const fields = useSampledFields(sampling ? sampleId : null, sampling ? src : null)
+  const known = decidedPostField(postId, skin)
+  if (known) return known
+  // A picture's palette colour (while its sample is coming, or when it has none to sample: a video without a poster)
+  // comes from the post itself, not its place, so it is the same on every surface and in every visit. A words post
+  // keeps the list's rotation (its place) until its colour is settled.
+  const fallback = paletteField(sampleId ? postSlot(postId) : index, skin)
+  const settled = sampling ? fields !== undefined : !(skin === 'dark' && !!sampleId && src === undefined)
+  const field = sampling && fields?.length ? (pickDistinct(fields, avoidHue) ?? fallback) : fallback
+  if (settled) decidePostField(postId, skin, field)
+  return field
 }

@@ -122,6 +122,19 @@ export function useStoryPostIds(postIds: readonly string[]): Set<string> | null 
   return new Set(postIds.filter((id) => !!store.raw.get(id)?.value?.story?.trim()))
 }
 
+/**
+ * The post's chosen skin as already known (null: Auto or not known), without asking for it: a surface that never read
+ * extras (Trending, Discover tiles) shows the skin Home or the post page read, so a post keeps its colour, and makes no
+ * new read.
+ */
+export function useKnownPostSkin(postId: string | null | undefined): PostSkinChoice {
+  const on = useDesignV3On() && !!postId
+  const store = useStore(on)
+  if (!on || !postId) return null
+  const skin = store.raw.get(postId)?.value?.skin
+  return isPostSkinId(skin) ? skin : null
+}
+
 /** The post's chosen skin (null: Auto). */
 export function usePostSkin(postId: string | null | undefined): PostSkinChoice {
   const skin = usePostExtras(postId)?.skin

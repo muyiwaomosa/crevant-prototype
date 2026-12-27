@@ -392,6 +392,23 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     expect(after(media, who) && after(who, caption) && after(caption, actions)).toBe(true)
     for (const n of [who, caption, actions]) expect(hero.contains(n)).toBe(false)
   })
+  // v8.3 (founder, Dec 27: the picture "magnified" when a post was opened): the post page frames the picture exactly as
+  // the Home card does (tileShape.ts frameRatio from the stored width and height).
+  it.each([
+    ['a landscape photo', { kind: 'photo', width: 1920, height: 1080, description: 'Poster' }, '1.778'],
+    ['a portrait photo', { kind: 'photo', width: 1080, height: 1920, description: 'Tall' }, '0.800'],
+    ['a landscape video', { kind: 'video', width: 1280, height: 720, description: null, durationMs: 3000, poster: true }, '1.778'],
+    ['a portrait video', { kind: 'video', width: 720, height: 1280, description: null, durationMs: 3000, poster: true }, '0.800'],
+  ])('v8.3: %s keeps the Home card’s shape on its page', async (_name, media, ratio) => {
+    setSkin(skin)
+    const post: Post = { ...ORIGINAL, media: media as unknown as Post['media'] }
+    renderApp(makeApi({ ...V3, reactions: true }, { post: async () => post, postTakes: async () => [], comments: async () => [], videoLinks: async () => ({}) } as never), `/app/post/${ORIGINAL.id}`)
+    const hero = await screen.findByTestId('v8-post-hero')
+    const { frameRatio } = await import('./tileShape')
+    expect(hero.dataset.ratio).toBe(ratio)
+    expect(hero.style.getPropertyValue('--v8o-ratio')).toBe(String(frameRatio(post.media, true)))
+    expect(frameRatio(post.media, true).toFixed(3)).toBe(ratio)
+  })
 })
 
 describe('the post page’s media first (FA-05 on the post page, founder decision Dec 25 2026): other.css', () => {
@@ -404,14 +421,20 @@ describe('the post page’s media first (FA-05 on the post page, founder decisio
     expect(css).not.toMatch(/\.v8o-post-body[^{]*\{[^}]*margin-top:\s*-/)
     expect(rule(":root[data-design-v3] .v8o-post[data-media='photo'] .v8o-post-body,\n:root[data-design-v3] .v8o-post[data-media='video'] .v8o-post-body")).toMatch(/margin-top: 0;/)
   })
-  it('a video fills the page’s width at its own shape, a tall one capped, filling its frame', () => {
-    const frame = rule(":root[data-design-v3] .v8o-hero [data-testid='post-video'] > [data-ratio]")
+  it('v8.3 (founder, Dec 27: "keep the size the same"): the photo and the video keep the Home card’s shape and framing, full width, never a taller cropped hero', () => {
+    const frame = rule(":root[data-design-v3] .v8o-hero [data-testid='post-photo'],\n:root[data-design-v3] .v8o-hero [data-testid='post-video'] > [data-ratio]")
+    expect(frame).toMatch(/aspect-ratio: var\(--v8o-ratio\) !important;/)
     expect(frame).toMatch(/width: 100% !important;/)
-    expect(frame).toMatch(/max-height: min\(70vh, 600px\) !important;/)
-    expect(frame).not.toMatch(/aspect-ratio/)
+    expect(frame).toMatch(/height: auto !important;/)
+    expect(frame).toMatch(/min-height: 0 !important;/)
+    expect(frame).toMatch(/max-height: none !important;/)
+    // The old taller hero (a fixed height and minimum that cropped and zoomed a landscape picture) is gone.
+    expect(css).not.toMatch(/min-height: 420px/)
+    expect(css).not.toMatch(/min\(62vh, 520px\)/)
+    expect(css).not.toMatch(/min\(70vh, 600px\)/)
+    // A video fills that frame as on the Home card (cover); full screen still shows it whole.
     expect(rule(':root[data-design-v3] .v8o-hero video')).toMatch(/object-fit: cover;/)
     expect(rule(':root[data-design-v3] .v8o-hero video:fullscreen')).toMatch(/object-fit: contain;/)
-    // The video block takes the player's height: no fixed hero height or minimum around it.
     expect(css).not.toMatch(/\.v8o-hero \[data-testid='post-video'\] \{/)
   })
   it('nothing covers a video’s controls; a photo keeps only a short soft edge', () => {
