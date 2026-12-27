@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// SP-PRODUCT-004B: the reaction screens React to this opens straight away (Record then preview, Upload, Write), the
-// synced player, and the Record, Upload and Write options inside them. Publishing goes through the existing calls only (app_create_reaction and
+// SP-PRODUCT-004B: the reaction screens React to this opens straight away (Record then preview, Upload), the synced
+// player, and the Record and Upload options inside them. Founder decision (Dec 27): a reaction is a video, so there is no
+// Write screen and no photo reaction. Publishing goes through the existing calls only (app_create_reaction and
 // app_create_sequenced_reaction); uploads are faked here (the video pipeline has its own tests).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -9,9 +10,9 @@ import type { ReactNode } from 'react'
 import type { AppApi, ReactionOriginal } from './api'
 import { AppApiProvider } from './AppApiContext'
 import { ToastProvider } from '../components/ui'
-import { ReactionFlow, UploadReaction, WriteReaction } from './reactionFlow'
+import { REACTION_VIDEO_ONLY, ReactionFlow, UploadReaction } from './reactionFlow'
 import { ReactionPlayer, WrittenReactionPlayer } from './reactionPlayer'
-import { ReactionModes, ReactToThis, defaultReactionHow, reactionWays } from './reactionChooser'
+import { ReactionModes, ReactToThis, canReactWithVideo, defaultReactionHow, isReactionHow, reactionPath, reactionWays } from './reactionChooser'
 import { reactionTimeline } from './reactionTimeline'
 
 const uploads = vi.hoisted(() => ({ n: 0 }))
@@ -27,7 +28,6 @@ const videoOriginal: ReactionOriginal = {
   createdAt: '2026-12-12T10:00:00Z',
   media: { kind: 'video', width: 720, height: 1280, description: null, durationMs: 60_000, poster: false },
 }
-const textOriginal: ReactionOriginal = { ...videoOriginal, media: null }
 
 function makeApi(extra: Partial<AppApi> = {}) {
   return {
@@ -166,7 +166,7 @@ describe('Record a reaction, then the preview', () => {
     expect(api.createSequencedReaction).not.toHaveBeenCalled()
   })
 
-  it('a refused camera offers Upload instead and Write instead', async () => {
+  it('a refused camera offers Upload instead, and never Write instead (a reaction is a video)', async () => {
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia: async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })), enumerateDevices: async () => [] },
       configurable: true,
@@ -175,8 +175,8 @@ describe('Record a reaction, then the preview', () => {
     wrap(makeApi(), <ReactionFlow how="record" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={onSwitch} canUpload />)
     fireEvent.click(await screen.findByRole('button', { name: /Upload instead/ }))
     expect(onSwitch).toHaveBeenCalledWith('upload')
-    fireEvent.click(screen.getByRole('button', { name: /Write instead/ }))
-    expect(onSwitch).toHaveBeenCalledWith('write')
+    expect(screen.queryByRole('button', { name: /Write/ })).toBeNull()
+    expect(onSwitch).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -507,47 +507,46 @@ describe('Upload a reaction', () => {
   })
 })
 
-describe('Write a reaction', () => {
-  it('one labelled box (280), the original credited above; shared as an ordinary reaction', async () => {
+describe('A reaction is a video (founder decision, Dec 27): no Write, no photo', () => {
+  it('the Upload picker accepts videos only; a photo chosen anyway is refused, plainly, and nothing is published', async () => {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
     const api = makeApi()
-    const shared = vi.fn()
-    wrap(api, <WriteReaction original={videoOriginal} options={{ joining: true }} onShared={shared} onCancel={vi.fn()} />)
-    expect(screen.getByTestId('take-original-hero')).toBeTruthy()
-    const box = screen.getByLabelText('Your reaction')
-    const share = screen.getByRole('button', { name: 'Share reaction' }) as HTMLButtonElement
-    expect(share.disabled).toBe(true)
-    fireEvent.change(box, { target: { value: 'x'.repeat(281) } })
-    expect(share.disabled).toBe(true)
-    expect(screen.getByText('1 characters over the limit')).toBeTruthy()
-    fireEvent.change(box, { target: { value: 'That crust colour!' } })
-    expect(screen.getByTestId('reaction-write-count').textContent).toBe('18 / 280')
-    fireEvent.click(share)
-    await waitFor(() => expect(shared).toHaveBeenCalledWith('take-1'))
-    expect(api.createReaction.mock.calls[0]).toEqual(['o1', 'That crust colour!', expect.any(String), null])
+    wrap(api, <UploadReaction original={videoOriginal} options={{ joining: false }} onShared={vi.fn()} onCancel={vi.fn()} measure={async () => 20_000} />)
+    const input = screen.getByTestId('reaction-upload-input') as HTMLInputElement
+    expect(input.accept).toBe('video/*')
+    fireEvent.change(input, { target: { files: [new File(['p'], 'me.jpg', { type: 'image/jpeg' })] } })
+    const problem = await screen.findByTestId('reaction-upload-problem')
+    expect(problem.textContent).toBe(REACTION_VIDEO_ONLY)
+    expect(REACTION_VIDEO_ONLY).toBe("Reactions are videos. Choose a video; photos can't be a reaction. To share a few words, add a comment.")
+    // Still nothing chosen: no player, no Share reaction.
+    expect(screen.queryByRole('button', { name: 'Share reaction' })).toBeNull()
+    expect(screen.getByTestId('reaction-upload-choose')).toBeTruthy()
+    expect(api.createReaction).not.toHaveBeenCalled()
+    expect(api.createSequencedReaction).not.toHaveBeenCalled()
   })
 
-  it('question 5: "Show at" (optional) shows the words over the video at that moment', async () => {
-    const api = makeApi()
-    wrap(api, <WriteReaction original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'The bubbles at 0:40' } })
-    fireEvent.click(screen.getByLabelText("Show at a moment of Priya's video (optional)"))
-    fireEvent.change(screen.getByTestId('reaction-write-at-time'), { target: { value: '40000' } })
-    expect(screen.getByLabelText('Show at 0:40')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
-    await waitFor(() => expect(api.createSequencedReaction).toHaveBeenCalled())
-    expect(api.createSequencedReaction.mock.calls[0][3]).toEqual([{ placement: 'alongside', at_ms: 40_000, text: 'The bubbles at 0:40' }])
-  })
-
-  it('no "Show at" with the alternative answer, without take_sequencing, or for a text original', () => {
-    for (const [original, options] of [
-      [videoOriginal, { joining: true, writeShowAt: false }],
-      [videoOriginal, { joining: false }],
-      [textOriginal, { joining: true }],
-    ] as const) {
-      wrap(makeApi(), <WriteReaction original={original} options={options} onShared={vi.fn()} onCancel={vi.fn()} />)
-      expect(screen.queryByTestId('reaction-write-at')).toBeNull()
+  it('there is no Write way: write is not a way to react, and the reaction screen offers no words-only box', () => {
+    expect(isReactionHow('write')).toBe(false)
+    expect(isReactionHow('record')).toBe(true)
+    expect(isReactionHow('upload')).toBe(true)
+    expect(Object.keys(reactionWays({ takeCapture: true, liveCamera: true } as never, true))).toEqual(['record', 'upload'])
+    for (const how of ['record', 'upload'] as const) {
+      vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+      wrap(makeApi(), <ReactionFlow how={how} original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={vi.fn()} canUpload />)
+      expect(screen.queryByTestId('reaction-write')).toBeNull()
+      expect(screen.queryByTestId('reaction-mode-write')).toBeNull()
+      expect(screen.queryByLabelText('Your reaction')).toBeNull()
+      expect(screen.queryByText(/Write/)).toBeNull()
       cleanup()
     }
+  })
+
+  it('a reaction can be made only while a video way is open', () => {
+    expect(canReactWithVideo({ record: true, upload: true })).toBe(true)
+    expect(canReactWithVideo({ record: false, upload: true })).toBe(true)
+    expect(canReactWithVideo({ record: false, upload: false })).toBe(false)
+    expect(canReactWithVideo(reactionWays({ takeCapture: true, liveCamera: true } as never, false))).toBe(false)
+    expect(reactionPath('o1', 'upload')).toBe('/app/new?take=o1&how=upload')
   })
 })
 
@@ -557,17 +556,17 @@ function Where() {
 }
 
 describe('Straight into the reaction (no chooser, founder decision of Dec 16)', () => {
-  it('opens on Record where it is open, otherwise Upload, otherwise Write', () => {
-    expect(defaultReactionHow({ record: true, upload: true, write: true })).toBe('record')
-    expect(defaultReactionHow({ record: false, upload: true, write: true })).toBe('upload')
-    expect(defaultReactionHow({ record: false, upload: false, write: true })).toBe('write')
+  it('opens on Record where it is open, otherwise Upload (never Write: a reaction is a video)', () => {
+    expect(defaultReactionHow({ record: true, upload: true })).toBe('record')
+    expect(defaultReactionHow({ record: false, upload: true })).toBe('upload')
+    expect(defaultReactionHow({ record: false, upload: false })).toBe('upload')
   })
 
   it('which ways are open follows the switches', () => {
-    expect(reactionWays({ takeCapture: true, liveCamera: true } as never, true)).toEqual({ record: true, upload: true, write: true })
+    expect(reactionWays({ takeCapture: true, liveCamera: true } as never, true)).toEqual({ record: true, upload: true })
     expect(reactionWays({ takeCapture: true, liveCamera: false } as never, true).record).toBe(false)
     expect(reactionWays({ takeCapture: false, liveCamera: true } as never, true).record).toBe(false)
-    expect(reactionWays({ takeCapture: true, liveCamera: true } as never, false)).toEqual({ record: false, upload: false, write: true })
+    expect(reactionWays({ takeCapture: true, liveCamera: true } as never, false)).toEqual({ record: false, upload: false })
   })
 
   it('React to this is today’s link with take_v2 off; with it on, one tap opens the reaction screen, no sheet in between', async () => {
@@ -588,32 +587,30 @@ describe('Straight into the reaction (no chooser, founder decision of Dec 16)', 
     expect(button.getAttribute('aria-haspopup')).toBeNull()
     fireEvent.click(button)
     expect(screen.queryByRole('dialog')).toBeNull()
-    // No video posts in this wrapper, so only Write is open: it opens on Write.
-    expect(screen.getByTestId('where').textContent).toBe('/app/new?take=o1&how=write')
+    // No camera switches in this wrapper: it opens on Upload (never Write; the card itself offers React only while video
+    // posts are open).
+    expect(screen.getByTestId('where').textContent).toBe('/app/new?take=o1&how=upload')
   })
 
-  it('Record, Upload and Write: compact, the current one marked, a tap switches; only open ways are offered', () => {
+  it('Record and Upload: compact, the current one marked, a tap switches; only open ways are offered', () => {
     const onSwitch = vi.fn()
-    wrap(makeApi(), <ReactionModes current="record" ways={{ record: true, upload: true, write: true }} onSwitch={onSwitch} tone="media" />)
+    wrap(makeApi(), <ReactionModes current="record" ways={{ record: true, upload: true }} onSwitch={onSwitch} tone="media" />)
     const group = screen.getByRole('group', { name: 'Ways to react' })
     const buttons = within(group).getAllByRole('button')
-    expect(buttons.map((b) => b.textContent)).toEqual(['Record', 'Upload', 'Write'])
-    expect(buttons.map((b) => b.getAttribute('aria-current'))).toEqual(['true', null, null])
+    expect(buttons.map((b) => b.textContent)).toEqual(['Record', 'Upload'])
+    expect(buttons.map((b) => b.getAttribute('aria-current'))).toEqual(['true', null])
     for (const b of buttons) expect(b.className).toContain('min-h-11')
     fireEvent.click(buttons[0])
     expect(onSwitch).not.toHaveBeenCalled()
-    fireEvent.click(buttons[2])
-    expect(onSwitch).toHaveBeenCalledWith('write')
+    fireEvent.click(buttons[1])
+    expect(onSwitch).toHaveBeenCalledWith('upload')
     cleanup()
-    wrap(makeApi(), <ReactionModes current="upload" ways={{ record: false, upload: true, write: true }} onSwitch={vi.fn()} tone="page" />)
-    expect(within(screen.getByRole('group', { name: 'Ways to react' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
-    cleanup()
-    // One way only: nothing to switch to, so nothing shows.
-    wrap(makeApi(), <ReactionModes current="write" ways={{ record: false, upload: false, write: true }} onSwitch={vi.fn()} tone="page" />)
+    // One way only (Upload, without the camera switches): nothing to switch to, so nothing shows.
+    wrap(makeApi(), <ReactionModes current="upload" ways={{ record: false, upload: true }} onSwitch={vi.fn()} tone="page" />)
     expect(screen.queryByTestId('reaction-modes')).toBeNull()
   })
 
-  it('the camera opens with Record selected under the record button; Upload and Write are one tap away; once recording they go', async () => {
+  it('the camera opens with Record selected under the record button; Upload is one tap away (no Write); once recording it goes', async () => {
     const onSwitch = vi.fn()
     wrap(makeApi(), <ReactionFlow how="record" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={onSwitch} canUpload />)
     await waitFor(() => expect(screen.getByTestId('reaction-recorder').dataset.phase).toBe('ready'))
@@ -623,31 +620,31 @@ describe('Straight into the reaction (no chooser, founder decision of Dec 16)', 
     // The record button is the one big control, named for what it does.
     expect(screen.getByRole('button', { name: 'Start recording' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
+    expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload'])
     fireEvent.click(within(modes).getByRole('button', { name: 'Upload' }))
     expect(onSwitch).toHaveBeenCalledWith('upload')
-    fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
-    expect(onSwitch).toHaveBeenCalledWith('write')
     fireEvent.click(screen.getByRole('button', { name: 'Start recording' }))
     expect(screen.getByTestId('reaction-recorder').dataset.phase).toBe('recording')
     expect(screen.queryByTestId('reaction-modes')).toBeNull()
   })
 
-  it('Upload and Write carry the same options under their heading, the current one marked', () => {
+  it('Upload carries the same options under its heading, the current one marked; with Upload alone, none', () => {
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
     const onSwitch = vi.fn()
-    wrap(makeApi(), <ReactionFlow how="write" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={onSwitch} canUpload />)
+    wrap(makeApi(), <ReactionFlow how="upload" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={onSwitch} canUpload />)
     const modes = screen.getByTestId('reaction-modes')
-    expect(screen.getByTestId('reaction-write').contains(modes)).toBe(true)
-    expect(within(modes).getByRole('button', { name: 'Write' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByTestId('reaction-upload').contains(modes)).toBe(true)
+    expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload'])
+    expect(within(modes).getByRole('button', { name: 'Upload' }).getAttribute('aria-current')).toBe('true')
     fireEvent.click(within(modes).getByRole('button', { name: 'Record' }))
     expect(onSwitch).toHaveBeenCalledWith('record')
     cleanup()
-    wrap(makeApi(), <ReactionFlow how="upload" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={vi.fn()} canUpload ways={{ record: false, upload: true, write: true }} />)
-    const m2 = screen.getByTestId('reaction-modes')
-    expect(screen.getByTestId('reaction-upload').contains(m2)).toBe(true)
-    expect(within(m2).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+    wrap(makeApi(), <ReactionFlow how="upload" original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} onSwitch={vi.fn()} canUpload ways={{ record: false, upload: true }} />)
+    expect(screen.getByTestId('reaction-upload')).toBeTruthy()
+    expect(screen.queryByTestId('reaction-modes')).toBeNull()
   })
 
-  it('a refused camera still leaves Upload and Write one tap away', async () => {
+  it('a refused camera still leaves Upload one tap away (and no Write)', async () => {
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia: async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })), enumerateDevices: async () => [] },
       configurable: true,
@@ -657,8 +654,7 @@ describe('Straight into the reaction (no chooser, founder decision of Dec 16)', 
     expect(await screen.findByRole('heading', { name: 'Camera access is off' })).toBeTruthy()
     fireEvent.click(screen.getByTestId('camera-help-upload'))
     expect(onSwitch).toHaveBeenCalledWith('upload')
-    fireEvent.click(screen.getByTestId('camera-help-write'))
-    expect(onSwitch).toHaveBeenCalledWith('write')
+    expect(screen.queryByTestId('camera-help-write')).toBeNull()
   })
 })
 
@@ -705,40 +701,6 @@ describe('Nothing overlaps, nothing below the fold (Dec 16)', () => {
     expect(preview.style.height).toBe('calc(100dvh - 300px)')
     // The explanation line gives its room to the player (still read by screen readers).
     expect(within(preview).getByText(/This is exactly what others will see/).className).toContain('sr-only')
-  })
-
-  it('Write: Share reaction sits above the app\'s bar (and the keyboard); turning "Show at" on scrolls its slider clear of it', () => {
-    const scrolled = vi.fn()
-    Element.prototype.scrollIntoView = scrolled
-    wrap(makeApi(), <WriteReaction original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
-    const bar = screen.getByTestId('reaction-write-bar')
-    expect(bar.contains(screen.getByRole('button', { name: 'Share reaction' }))).toBe(true)
-    // As Create's toolbar: 92 px up on phones (over the floating bar), at the bottom from 900 px, above other content.
-    expect(bar.className).toContain('sticky')
-    expect(bar.className).toContain('bottom-[calc(env(safe-area-inset-bottom)+92px)]')
-    expect(bar.className).toContain('desk:bottom-0')
-    expect(bar.className).toContain('z-50')
-    expect(bar.style.bottom).toBe('')
-    expect(scrolled).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByLabelText("Show at a moment of Priya's video (optional)"))
-    const block = screen.getByTestId('reaction-write-at')
-    expect(scrolled).toHaveBeenCalledTimes(1)
-    expect(scrolled.mock.contexts[0]).toBe(block)
-    expect(scrolled.mock.calls[0][0]).toEqual({ block: 'nearest', behavior: 'smooth' })
-    // Scrolled to (or focused), a field stops above Share reaction and the app's bar, not under them.
-    for (const field of [block, screen.getByLabelText('Your reaction')]) expect(field.className).toContain('scroll-mb-[calc(env(safe-area-inset-bottom)+172px)]')
-    // Moving the slider doesn't scroll again; turning it off and on again does.
-    fireEvent.change(screen.getByTestId('reaction-write-at-time'), { target: { value: '12000' } })
-    expect(scrolled).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByLabelText("Show at a moment of Priya's video (optional)"))
-    fireEvent.click(screen.getByLabelText("Show at a moment of Priya's video (optional)"))
-    expect(scrolled).toHaveBeenCalledTimes(2)
-  })
-
-  it('Write: with the keyboard up, Share reaction sits just above it', () => {
-    keyboardUp(280)
-    wrap(makeApi(), <WriteReaction original={videoOriginal} options={{ joining: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
-    expect(screen.getByTestId('reaction-write-bar').style.bottom).toBe('280px')
   })
 })
 

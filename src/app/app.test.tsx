@@ -3497,15 +3497,18 @@ describe('feed and posting', () => {
       expect(screen.queryByTestId('live-camera')).toBeNull()
       expect(track.stop).toHaveBeenCalled()
       cleanup()
-      // Add Your Take: the same camera, front first.
+      // Add Your Take: the same camera, front first. A reaction is a video (founder decision, Dec 27): the camera records a
+      // video (so it asks for the microphone too) and Library takes videos only.
       const id = seedPost('c1', 'The original thought')
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
+      expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
       const before = getUserMedia.mock.calls.length
-      fireEvent.click(await screen.findByRole('button', { name: 'Camera: take a photo or record a video' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Camera: record a video' }))
       expect(getUserMedia).toHaveBeenCalledTimes(before + 1)
       expect((await screen.findByTestId('live-camera')).dataset.facing).toBe('user')
-      await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: false }))
+      await waitFor(() => expect(getUserMedia).toHaveBeenLastCalledWith({ video: { facingMode: { ideal: 'user' } }, audio: true }))
+      expect(screen.getByRole('button', { name: 'Library: upload a video' })).toBeTruthy()
       expect(picks).toHaveBeenCalledTimes(1)
     } finally {
       picks.mockRestore()
@@ -3754,7 +3757,7 @@ describe('feed and posting', () => {
     }
   })
 
-  it('SP-PRODUCT-004B (take_v2 on): React to this opens the camera straight away, Record selected; Write shares a reaction and says "Reaction shared"', async () => {
+  it('SP-PRODUCT-004B (take_v2 on): React to this opens the camera straight away, Record selected; Upload (a video, never words) shares a reaction and says "Reaction shared"', async () => {
     const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
     follows.add(key('me', 'c1'))
     const id = seedPost('c1', 'The original thought')
@@ -3768,6 +3771,7 @@ describe('feed and posting', () => {
     const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track, track] })), enumerateDevices: async () => [] }, configurable: true })
     vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
     try {
       renderApp('/app', api)
       const react = await screen.findByRole('button', { name: /^React to this, / })
@@ -3777,23 +3781,61 @@ describe('feed and posting', () => {
       expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('record')
       expect(screen.queryByTestId('reaction-chooser')).toBeNull()
       const modes = await screen.findByTestId('reaction-modes')
-      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload', 'Write'])
+      // A reaction is a video (founder decision, Dec 27): Record and Upload only.
+      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Record', 'Upload'])
       expect(within(modes).getByRole('button', { name: 'Record' }).getAttribute('aria-current')).toBe('true')
-      fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
-      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
-      fireEvent.change(screen.getByLabelText('Your reaction'), { target: { value: 'Love the crumb' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
-      await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), null))
+      fireEvent.click(within(modes).getByRole('button', { name: 'Upload' }))
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+      expect(screen.queryByLabelText('Your reaction')).toBeNull()
+      const input = screen.getByTestId('reaction-upload-input') as HTMLInputElement
+      expect(input.accept).toBe('video/*')
+      fireEvent.change(input, { target: { files: [new File([new Uint8Array(2000)], 'mine.mp4', { type: 'video/mp4' })] } })
+      const share = await screen.findByRole('button', { name: 'Share reaction' }, { timeout: 5000 })
+      fireEvent.change(screen.getByLabelText('Caption (optional)'), { target: { value: 'Love the crumb' } })
+      fireEvent.click(share)
+      await waitFor(() => expect(create).toHaveBeenCalledWith(id, 'Love the crumb', expect.any(String), { uploadId: expect.any(String) }))
       expect(await screen.findByText('Reaction shared')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'View your reaction' })).toBeTruthy()
     } finally {
+      picks.mockRestore()
+      vi.unstubAllGlobals()
+      if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices
+    }
+  }, 15_000)
+
+  it('a reaction is a video (Dec 27): an old ?how=write link lands on the video choices (Record where it is open, else Upload), never a words box', async () => {
+    const { api, seedPost } = fakeApi('me', { photos: true, video: true })
+    const id = seedPost('c1', 'The original thought')
+    const features = api.features.bind(api)
+    api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
+    const devices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })), enumerateDevices: async () => [] }, configurable: true })
+    vi.stubGlobal('MediaRecorder', Object.assign(function MediaRecorder() {}, { isTypeSupported: (t: string) => t === 'video/webm' }))
+    const picks = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    try {
+      for (const [camera, landing] of [[true, 'record'], [false, 'upload']] as const) {
+        api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeCapture: camera, liveCamera: camera })
+        renderApp(`/app/new?take=${id}&how=write`, api)
+        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe(landing)
+        expect(screen.queryByTestId('reaction-write')).toBeNull()
+        expect(screen.queryByLabelText('Your reaction')).toBeNull()
+        cleanup()
+      }
+      // An old "share this comment as your reaction" link (?comment=) opens the ordinary video reaction to the post.
+      api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, conversations: true, takeV2: true })
+      renderApp(`/app/new?take=${id}&how=write&comment=c-1`, api)
+      expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
+      expect(screen.queryByText(/comment/i)).toBeNull()
+    } finally {
+      picks.mockRestore()
       vi.unstubAllGlobals()
       if (devices) Object.defineProperty(navigator, 'mediaDevices', devices)
       else delete (navigator as { mediaDevices?: unknown }).mediaDevices
     }
   })
 
-  it('SP-PRODUCT-004B (take_v2 on, recording switches off): React to this opens on Upload with no Record option, and ?how=record falls back to the take_v2 reaction screen', async () => {
+  it('SP-PRODUCT-004B (take_v2 on, recording switches off): React to this opens on Upload with no Record (or Write) option, and ?how=record falls back to the take_v2 reaction screen', async () => {
     const { api, seedPost, follows, key } = fakeApi('me', { photos: true, video: true })
     follows.add(key('me', 'c1'))
     const id = seedPost('c1', 'The original thought')
@@ -3804,9 +3846,10 @@ describe('feed and posting', () => {
       renderApp('/app', api)
       fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
       expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
-      const modes = screen.getByTestId('reaction-modes')
-      expect(within(modes).queryByRole('button', { name: 'Record' })).toBeNull()
-      expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
+      // Upload is the only way left (no Write: a reaction is a video), so there is nothing to switch to.
+      expect(screen.queryByTestId('reaction-modes')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Record' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Write' })).toBeNull()
       cleanup()
       renderApp(`/app/new?take=${id}&how=record`, api)
       expect(await screen.findByTestId('take-yours-heading')).toBeTruthy()
@@ -3818,7 +3861,8 @@ describe('feed and posting', () => {
 
   it('SP-PRODUCT-004A: where reactions are available, a post shows a full-width React to this below its action row, and the switch reads Reactions (React to this)', async () => {
     for (const designV2 of [false, true]) {
-      const f = fakeApi('me')
+      // Video posts open: a reaction is a video (founder decision, Dec 27), so React is offered only then.
+      const f = fakeApi('me', { video: true })
       f.follows.add(f.key('me', 'c1'))
       const id = f.seedPost('c1', 'The original thought')
       const features = f.api.features.bind(f.api)
@@ -3850,15 +3894,15 @@ describe('feed and posting', () => {
     expect(within(sw).getByRole('button', { name: 'Turn reactions (react to this) on' })).toBeTruthy()
   })
 
-  it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record photo and Record video; never on a plain post, nor with the switch off', async () => {
+  it('SP-PRODUCT-004 3.2 (take_capture on): the take screen offers Record video (never Record photo: a reaction is a video); never on a plain post, nor with the switch off', async () => {
     const { api, seedPost } = fakeApi('me', { photos: true, video: true })
     const id = seedPost('c1', 'The original thought')
     const features = api.features.bind(api)
     api.postReactions = async (ids: string[]) => Object.fromEntries(ids.map((i) => [i, { takes: 0, takeAllowed: true, reaction: null }]))
     api.features = async () => ({ ...(await features())!, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeCapture: true, liveCamera: true })
     renderApp(`/app/new?take=${id}`, api)
-    expect(await screen.findByTestId('capture-open-photo')).toBeTruthy()
-    expect(screen.getByTestId('capture-open-video')).toBeTruthy()
+    expect(await screen.findByTestId('capture-open-video')).toBeTruthy()
+    expect(screen.queryByTestId('capture-open-photo')).toBeNull()
     cleanup()
     renderApp('/app/new', api)
     await screen.findByLabelText('Write a post')
@@ -3870,7 +3914,7 @@ describe('feed and posting', () => {
     expect(screen.queryByTestId('take-capture')).toBeNull()
   })
 
-  it('SP-PRODUCT-004B camera switches: with live_camera off, and separately with take_capture off, no entry point asks for the camera; Library, Upload and Write stay, React to this opening straight into the first available way', async () => {
+  it('SP-PRODUCT-004B camera switches: with live_camera off, and separately with take_capture off, no entry point asks for the camera; Library and Upload stay (no Write: a reaction is a video), React to this opening straight into Upload', async () => {
     window.sessionStorage.clear()
     const track = { stop: vi.fn() }
     const getUserMedia = vi.fn(async () => ({ getTracks: () => [track, track] }))
@@ -3888,15 +3932,12 @@ describe('feed and posting', () => {
       for (const off of [{ liveCamera: false, takeCapture: true }, { liveCamera: true, takeCapture: false }]) {
         // Every other 004 switch on.
         api.features = async () => ({ ...(await features())!, composerV2: true, photos: true, videoPosts: true, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: true, ...off })
-        // React to this on a card: straight into Upload (no Record offered), Write one tap away.
+        // React to this on a card: straight into Upload (no Record offered, and no Write: nothing else to switch to).
         renderApp('/app', api)
         fireEvent.click(await screen.findByRole('button', { name: /^React to this, / }))
         expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('upload')
-        const modes = screen.getByTestId('reaction-modes')
-        expect(within(modes).getAllByRole('button').map((b) => b.textContent)).toEqual(['Upload', 'Write'])
-        fireEvent.click(within(modes).getByRole('button', { name: 'Write' }))
-        expect((await screen.findByTestId('reaction-flow')).dataset.how).toBe('write')
-        expect(screen.getByLabelText('Your reaction')).toBeTruthy()
+        expect(screen.queryByTestId('reaction-modes')).toBeNull()
+        expect(screen.queryByLabelText('Your reaction')).toBeNull()
         cleanup()
         // The repost button is one tap: React to this is never in a menu there (founder decision, Dec 17).
         renderApp('/app', api)
@@ -3910,12 +3951,12 @@ describe('feed and posting', () => {
         await screen.findByTestId('take-yours-heading')
         expect(screen.queryByTestId('reaction-recorder')).toBeNull()
         cleanup()
-        // The 004A take screen: no take capture; Library stays.
+        // The 004A take screen: no take capture; Library (videos only) stays.
         renderApp(`/app/new?take=${id}`, api)
         await screen.findByTestId('take-yours-heading')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
-        fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a photo or video' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
         picks.mockClear()
@@ -3957,14 +3998,15 @@ describe('feed and posting', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Library: upload a photo or video' }))
         expect(picks).toHaveBeenCalled()
         cleanup()
-        // The take screen: no recording, even with take_capture on; Library stays.
+        // The take screen: no recording, even with take_capture on; Library (videos only: a reaction is a video) stays.
         renderApp(`/app/new?take=${id}`, api)
         await screen.findByTestId('take-kind-quick')
         await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
         expect(screen.queryByTestId('take-capture')).toBeNull()
         expect(screen.queryByRole('button', { name: 'Camera: take a photo or record a video' })).toBeNull()
-        expect(await screen.findByRole('button', { name: 'Library: upload a photo or video' })).toBeTruthy()
-        // A sequenced take: clips from files and lines of text, no recording.
+        expect(screen.queryByRole('button', { name: 'Camera: record a video' })).toBeNull()
+        expect(await screen.findByRole('button', { name: 'Library: upload a video' })).toBeTruthy()
+        // A sequenced take: clips from files and lines of text (with a clip), no recording.
         fireEvent.click(screen.getByTestId('take-kind-sequence'))
         await screen.findByTestId('sequence-editor')
         expect(screen.queryByTestId('take-capture')).toBeNull()
@@ -4013,6 +4055,17 @@ describe('feed and posting', () => {
     fireEvent.click(screen.getByTestId('seq-writing-save'))
     fireEvent.click(within(screen.getAllByTestId('seq-piece')[0]).getByTestId('seq-piece-delete'))
     expect(texts()).toEqual(['First words', 'Last'])
+    // A reaction is a video (founder decision, Dec 27): lines of text alone are never shared; they go with a clip.
+    expect(screen.getByTestId('seq-problems').textContent).toContain('Add at least one video clip.')
+    expect((screen.getByTestId('seq-preview-open') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
+    expect((screen.getByTestId('seq-publish') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: '' } })
+    // A closing clip from the member's files.
+    fireEvent.click(screen.getByTestId('seq-file-after'))
+    fireEvent.change(screen.getByTestId('seq-file-input'), { target: { files: [new File([new Uint8Array(2000)], 'closing.mp4', { type: 'video/mp4' })] } })
+    await waitFor(() => expect(screen.getAllByTestId('seq-piece')).toHaveLength(3), { timeout: 5000 })
+    expect(screen.queryByTestId('seq-problems')).toBeNull()
     // The whole take, as viewers will see it.
     fireEvent.click(screen.getByTestId('seq-preview-open'))
     expect(within(screen.getByTestId('seq-preview')).getByTestId('sequence-player').dataset.step).toBe('before')
@@ -4023,7 +4076,7 @@ describe('feed and posting', () => {
     await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
     const [original, body, requestId, pieces] = publish.mock.calls[0] as unknown as [string, string, string, unknown]
     expect([original, body, typeof requestId]).toEqual([id, 'My sequenced take', 'string'])
-    expect(pieces).toEqual([{ placement: 'before', text: 'First words' }, { placement: 'after', text: 'Last' }])
+    expect(pieces).toEqual([{ placement: 'before', text: 'First words' }, { placement: 'after', text: 'Last' }, { placement: 'after', upload_id: expect.any(String) }])
     cleanup()
     // Off: no choice of kind, the usual composer.
     api.features = async () => ({ ...(await features())!, reactions: true, reactionsAvailable: true, takeV2: true, takeSequencing: false })
@@ -4031,7 +4084,7 @@ describe('feed and posting', () => {
     await screen.findByTestId('take-yours-heading')
     expect(screen.queryByTestId('take-kind')).toBeNull()
     expect(screen.queryByTestId('sequence-editor')).toBeNull()
-  })
+  }, 20_000)
 
   it('SP-PRODUCT-005 B3.5 (mentions and sequenced_mentions on): a line of text in a sequenced reaction offers people for @ and publishes the chosen handle; with sequenced_mentions off, the line never asks', async () => {
     const { api, seedPost } = fakeApi('me', { photos: true, video: true })
@@ -4056,10 +4109,14 @@ describe('feed and posting', () => {
     expect(line().value).toBe('Thanks @mia ')
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
     fireEvent.click(screen.getByTestId('seq-writing-save'))
+    // A reaction is a video (Dec 27): the line goes with a clip of the member's own.
+    fireEvent.click(screen.getByTestId('seq-file-before'))
+    fireEvent.change(screen.getByTestId('seq-file-input'), { target: { files: [new File([new Uint8Array(2000)], 'intro.mp4', { type: 'video/mp4' })] } })
+    await waitFor(() => expect(screen.getAllByTestId('seq-piece')).toHaveLength(2), { timeout: 5000 })
     fireEvent.change(screen.getByTestId('seq-caption'), { target: { value: 'My sequenced take' } })
     fireEvent.click(screen.getByTestId('seq-publish'))
     await waitFor(() => expect(publish).toHaveBeenCalledTimes(1))
-    expect((publish.mock.calls[0] as unknown as [string, string, string, unknown])[3]).toEqual([{ placement: 'after', text: 'Thanks @mia' }])
+    expect((publish.mock.calls[0] as unknown as [string, string, string, unknown])[3]).toEqual([{ placement: 'before', upload_id: expect.any(String) }, { placement: 'after', text: 'Thanks @mia' }])
     cleanup()
     // sequenced_mentions off (mentions still on): the line never asks.
     suggest.mockClear()
@@ -4073,7 +4130,7 @@ describe('feed and posting', () => {
     await new Promise((r) => setTimeout(r, 250))
     expect(suggest).not.toHaveBeenCalled()
     expect(screen.queryByTestId('mention-suggestions')).toBeNull()
-  })
+  }, 20_000)
 
   it('SP-PRODUCT-004B: with take_v2 and take_sequencing on, a recorded reaction shows the original as the main picture and the reaction in a corner before Play, and plays them in sync; earlier-editor reactions and take_v2 off keep the earlier player', async () => {
     const f = fakeApi()
@@ -4722,12 +4779,22 @@ describe('feed and posting', () => {
       await new Promise((r) => setTimeout(r, 30))
       expect(created).not.toHaveBeenCalled()
       cleanup()
-      // A reaction keeps its own composer: Camera in the tool row, no Photo / Video / Text choices.
+      // A reaction keeps its own composer: Camera in the tool row, no Photo / Video / Text choices. A reaction is a video
+      // (founder decision, Dec 27): the camera records a video, Library takes videos, and a photo chosen anyway is
+      // refused with a plain message, never attached.
       const id = seedPost('c1', 'The original thought')
       renderApp(`/app/new?take=${id}`, api)
       await waitFor(() => expect(screen.getByTestId('post-composer').dataset.variant).toBe('simple'))
       expect(screen.queryByTestId('create-modes')).toBeNull()
-      expect(await screen.findByRole('button', { name: 'Camera: take a photo or record a video' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Camera: record a video' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Library: upload a video' })).toBeTruthy()
+      expect((screen.getByTestId('media-input') as HTMLInputElement).accept).toBe('video/mp4,video/quicktime,video/*')
+      expect(screen.getByTestId('composer-needs-media').textContent).toBe('A reaction is a video. Add a video to share it; the caption is optional.')
+      fireEvent.change(screen.getByLabelText('Caption for your video reaction'), { target: { value: 'Words alone' } })
+      expect((within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Share reaction' }) as HTMLButtonElement).disabled).toBe(true)
+      fireEvent.change(screen.getByTestId('media-input'), { target: { files: [new File([new Uint8Array(2000)], 'a.jpg', { type: 'image/jpeg' })] } })
+      expect(await screen.findByText("Reactions are videos. Choose a video; photos can't be a reaction. To share a few words, add a comment.")).toBeTruthy()
+      expect(screen.queryByTestId('photo-attachment')).toBeNull()
     } finally {
       cam.restore()
       window.sessionStorage.clear()

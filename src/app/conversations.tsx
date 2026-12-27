@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { BellOff, BellRing, Flag, Link2, MessageSquareQuote, MoreHorizontal, Pin, PinOff, Reply, Trash2, EyeOff, Eye } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { BellOff, BellRing, Flag, Link2, MoreHorizontal, Pin, PinOff, Reply, Trash2, EyeOff, Eye } from 'lucide-react'
 import { Card, Sheet, useToast } from '../components/ui'
 import { Message } from '../public/auth/AuthUi'
 import { LIMITS, type Conversation, type ConversationComment, type ConversationState, type Post, type TakeComment } from './api'
@@ -12,7 +12,6 @@ import { ReportButton, ReportDialog, useModeration } from './moderation'
 import { useDesignV2On } from './designV2'
 import { ConfirmSheet } from './confirm'
 import { useRecognize } from './recognition'
-import { takePath, usePostReaction, useReactionsOn } from './reactions'
 
 /**
  * SP-PRODUCT-003 v3.1 Package D: enhanced conversations. While the conversations switch is on (and the server has
@@ -31,7 +30,6 @@ function useConversationsKnown(): boolean {
 }
 
 export const commentPath = (postId: string, commentId: string) => `/app/post/${encodeURIComponent(postId)}?comment=${encodeURIComponent(commentId)}`
-export const commentTakePath = (postId: string, commentId: string) => `${takePath(postId)}&comment=${encodeURIComponent(commentId)}`
 
 const MENU_ROW =
   'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-body font-semibold text-ink-900 hover:bg-ink-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500'
@@ -127,28 +125,6 @@ export function TakeCommentLine({ postId }: { postId: string }) {
     )
   }
   return <CommentQuote author={info.author} body={info.comment.body} createdAt={info.comment.createdAt} to={commentPath(info.comment.postId, info.comment.id)} />
-}
-
-/** Create with ?take=<post>&comment=<comment>: the comment being shared, while conversations are on. */
-export function useSharedComment(postId: string | null): { id: string | null; comment: ConversationComment | null; loading: boolean } {
-  const api = useAppApi()
-  const on = useConversationsOn()
-  const [params] = useSearchParams()
-  const id = on && postId ? params.get('comment') : null
-  const [state, setState] = useState<{ comment: ConversationComment | null; loading: boolean }>({ comment: null, loading: false })
-  useEffect(() => {
-    if (!id || !postId || !api.conversation) return setState({ comment: null, loading: false })
-    let live = true
-    setState({ comment: null, loading: true })
-    api.conversation(postId).then(
-      (c) => live && setState({ comment: c?.comments.find((x) => x.id === id && !x.hidden) ?? null, loading: false }),
-      () => live && setState({ comment: null, loading: false }),
-    )
-    return () => {
-      live = false
-    }
-  }, [api, id, postId])
-  return { id, ...state }
 }
 
 type Thread = { root: ConversationComment; replies: ConversationComment[] }
@@ -395,9 +371,6 @@ function CommentRow({
 }) {
   const api = useAppApi()
   const toast = useToast()
-  const navigate = useNavigate()
-  const reactionsOn = useReactionsOn()
-  const takeInfo = usePostReaction(post.id)
   const pinned = conv.pinnedId === comment.id
   const isRoot = !comment.rootId
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -413,7 +386,8 @@ function CommentRow({
     setMenuOpen(false)
     fn()
   }
-  const canShare = reactionsOn && !comment.hidden && !post.isMine && takeInfo?.takeAllowed === true && !!api.createCommentReaction
+  // "Share as your reaction" (a comment shared as a written reaction) is retired: founder decision (Dec 27), a reaction is
+  // a video; words belong in comments. Comments already shared as reactions still show as before (TakeCommentLine).
   async function copyLink() {
     const url = `${window.location.origin}${commentPath(post.id, comment.id)}`
     try {
@@ -512,11 +486,6 @@ function CommentRow({
                     <Link2 className="size-5" aria-hidden="true" /> Copy link
                   </button>
                 )}
-                {canShare && (
-                  <button type="button" className={MENU_ROW} onClick={choose(() => navigate(commentTakePath(post.id, comment.id)))} data-testid="comment-share-take">
-                    <MessageSquareQuote className="size-5" aria-hidden="true" /> Share as your reaction
-                  </button>
-                )}
                 {comment.isMine && (
                   <button type="button" className={clsx(MENU_ROW, 'text-danger')} onClick={choose(() => setConfirmDelete(true))} data-testid="comment-delete">
                     <Trash2 className="size-5" aria-hidden="true" /> {comment.parentId ? 'Delete reply' : 'Delete comment'}
@@ -557,11 +526,6 @@ function CommentRow({
           {!comment.hidden && (
             <button type="button" className={BUTTON} onClick={() => void copyLink()} aria-label="Copy a link to this comment" data-testid="comment-link">
               <Link2 className="size-4" aria-hidden="true" /> Link
-            </button>
-          )}
-          {canShare && (
-            <button type="button" className={BUTTON} onClick={() => navigate(commentTakePath(post.id, comment.id))} data-testid="comment-share-take">
-              <MessageSquareQuote className="size-4" aria-hidden="true" /> Share as your reaction
             </button>
           )}
           {conv.enabled && conv.isCreator && isRoot && !comment.hidden && api.pinComment && (

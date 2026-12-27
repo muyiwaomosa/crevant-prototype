@@ -439,6 +439,9 @@ export function PostComposer({
   // photo it posts exactly as the text composer does (same rules, same request ids).
   const enabled = usePhotosEnabled();
   const videoEnabled = useVideoStatus()?.enabled === true;
+  // Founder decision (Dec 27, "limit reactions to video"): a reaction is a video, so the reaction composer never offers
+  // a photo (no Add photo, no photo camera, the picker takes videos only) and Share waits for a video.
+  const photosHere = enabled && !reactionTo;
   return (
     <PhotoComposer
       label={label}
@@ -446,7 +449,7 @@ export function PostComposer({
       rows={rows}
       onPost={onPost}
       background={background}
-      photosEnabled={enabled}
+      photosEnabled={photosHere}
       videoEnabled={videoEnabled}
       variant={variant}
       reactionTo={reactionTo}
@@ -546,9 +549,10 @@ function PhotoComposer({
   const videoReady = videoState?.stage === "done" && videoState.result !== null;
   const videoFailed = videoState?.stage === "failed";
   const [text, setText] = useState(() => restored?.text ?? "");
-  // SP-PRODUCT-007 (visual first): while visual_first is on, an original post needs a photo or a video; a reaction keeps
-  // its written form. Founder decision B1 (Dec 23): off (or not there, as on Production), text posts work as before.
-  const mediaRequired = !reactionTo && !allowText && features?.visualFirst === true;
+  // SP-PRODUCT-007 (visual first): while visual_first is on, an original post needs a photo or a video. Founder decision
+  // B1 (Dec 23): off (or not there, as on Production), text posts work as before. A reaction always needs a video
+  // (founder decision, Dec 27: reactions are videos; words alone belong in comments).
+  const mediaRequired = reactionTo ? true : !allowText && features?.visualFirst === true;
   // SP-PRODUCT-004 2.7 (creator_styling): how a text post looks. Marks follow the words as the text is edited.
   // Visual first: styling was for standalone text posts only, so it is offered only where text alone can still post.
   const stylingOn = useCreatorStylingOn() && !reactionTo && !mediaRequired;
@@ -721,6 +725,7 @@ function PhotoComposer({
       return;
     }
     if (kind === "photo") {
+      if (reactionTo) return setError(new AppApiError("reaction_video_only"));
       if (!photosEnabled) return setError(new AppApiError("photos_unavailable"));
       void choose(file);
       return;
@@ -806,7 +811,13 @@ function PhotoComposer({
   const mediaOff = !photosEnabled && !videoEnabled;
   const needsMedia = mediaRequired && !photo && !withVideo && !reading && !publishing && (
     <p className="text-meta leading-snug text-ink-600" data-testid="composer-needs-media">
-      {mediaOff ? "Posting needs a photo or video, and adding them is paused right now." : "Add a photo or video to post. The caption is optional."}
+      {reactionTo
+        ? videoEnabled
+          ? "A reaction is a video. Add a video to share it; the caption is optional."
+          : "A reaction is a video, and adding videos is paused right now. To share a few words, comment on the post."
+        : mediaOff
+          ? "Posting needs a photo or video, and adding them is paused right now."
+          : "Add a photo or video to post. The caption is optional."}
     </p>
   );
   // The photo or video being added: above the caption in the universal composer, below it otherwise.
@@ -920,6 +931,7 @@ function PhotoComposer({
         busy={busy}
         cannotPost={cannotPost}
         textAllowed={!mediaRequired}
+        videoOnly={Boolean(reactionTo)}
         media={mediaFirst}
         hasMedia={photo !== null || withVideo}
         reading={reading}
@@ -1216,6 +1228,8 @@ function SimpleComposer(p: {
   cannotPost: boolean;
   /** Text alone can be posted (visual_first off, founder decision B1): Create offers Text among its choices again. */
   textAllowed: boolean;
+  /** A reaction: videos only (founder decision, Dec 27), so Camera and Library say video. */
+  videoOnly?: boolean;
   media: React.ReactNode;
   hasMedia: boolean;
   reading: boolean;
@@ -1302,10 +1316,10 @@ function SimpleComposer(p: {
     testId: string;
   }> = [
     ...(mediaOn && p.cameraOn && !p.porcelain
-      ? [{ id: "camera", Icon: Camera, short: "Camera", name: "Camera: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
+      ? [{ id: "camera", Icon: Camera, short: "Camera", name: p.videoOnly ? "Camera: record a video" : "Camera: take a photo or record a video", onClick: p.openCamera, disabled: p.busy || p.hasMedia, pressed: p.cameraOpen, testId: "composer-camera" }]
       : []),
     ...(mediaOn && !p.porcelain
-      ? [{ id: "library", Icon: Images, short: "Library", name: "Library: upload a photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
+      ? [{ id: "library", Icon: Images, short: "Library", name: p.videoOnly ? "Library: upload a video" : "Library: upload a photo or video", onClick: p.openLibrary, disabled: p.busy || p.hasMedia, testId: "composer-library" }]
       : []),
     { id: "mention", Icon: AtSign, short: "Mention", name: "Mention someone", onClick: mention, disabled: p.publishing, testId: "composer-mention" },
     ...(p.styling

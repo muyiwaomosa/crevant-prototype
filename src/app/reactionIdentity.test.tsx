@@ -13,6 +13,7 @@ import { PostReactionLines } from './reactions'
 import { ProfileGrid } from './profileGrid'
 import { REACTION_TIP_COPY, resetReactionTipForTests } from './reactionIcon'
 import { ToastProvider } from '../components/ui'
+import { VideoProvider } from './video'
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -36,15 +37,17 @@ function show(over: Partial<AppApi>, node: ReactNode) {
   return render(
     <MemoryRouter initialEntries={['/app']}>
       <AppApiProvider api={api}>
-        <ToastProvider>
-          <PostMetaProvider>
-            <Routes>
-              <Route path="/app" element={node} />
-              <Route path="/app/new" element={<Where />} />
-              <Route path="/app/post/:id" element={<Where />} />
-            </Routes>
-          </PostMetaProvider>
-        </ToastProvider>
+        <VideoProvider>
+          <ToastProvider>
+            <PostMetaProvider>
+              <Routes>
+                <Route path="/app" element={node} />
+                <Route path="/app/new" element={<Where />} />
+                <Route path="/app/post/:id" element={<Where />} />
+              </Routes>
+            </PostMetaProvider>
+          </ToastProvider>
+        </VideoProvider>
       </AppApiProvider>
     </MemoryRouter>,
   )
@@ -69,8 +72,11 @@ const post = (id: string, over: Partial<Post> = {}): Post => ({
 const info = (over: Partial<PostReactionInfo>): PostReactionInfo => ({ takes: 0, takeAllowed: false, reaction: null, ...over })
 const meta = (saved: boolean) => ({ repostedByMe: false, repostCount: 0, savedByMe: saved }) as unknown as PostMeta
 
-const cardApi = (f: Partial<Features>, allowed = true) => ({
+// Founder decision (Dec 27): a reaction is a video, so React is offered only while video posts are open.
+const videoStatus = (enabled: boolean) => vi.fn(async () => ({ enabled, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }))
+const cardApi = (f: Partial<Features>, allowed = true, videos = true) => ({
   features: features({ reactions: true, reactionsAvailable: true, ...f }),
+  videoStatus: videoStatus(videos),
   postReactions: vi.fn(async () => ({ [O]: info({ takeAllowed: allowed }) })),
   postMeta: vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, meta(false)]))),
   save: vi.fn(async () => undefined),
@@ -102,6 +108,20 @@ describe('005B: the reaction control on a card', () => {
     expect(screen.queryByText('React to this')).toBeNull()
     // No points or earning claim beside it.
     expect(row.textContent ?? '').not.toMatch(/point|CP|earn|50\s*\/\s*50/i)
+  })
+
+  it('a reaction is a video (Dec 27): with video posts off, neither the React icon nor the pill is offered, on either switch', async () => {
+    for (const f of [{}, { reactionIdentity: true }, { reactionIdentity: true, takeV2: true }, { takeV2: true }]) {
+      const api = cardApi(f, true, false)
+      show(api, <PostItem post={post(O)} />)
+      await waitFor(() => expect(api.postReactions).toHaveBeenCalled())
+      await waitFor(() => expect(api.videoStatus).toHaveBeenCalled())
+      await new Promise((r) => setTimeout(r, 30))
+      expect(screen.queryByTestId('react-icon')).toBeNull()
+      expect(screen.queryByTestId('add-take')).toBeNull()
+      expect(screen.queryByTestId('reaction-icon-tip')).toBeNull()
+      cleanup()
+    }
   })
 
   it('switch on: never on your own post, nor where the server does not allow a reaction', async () => {

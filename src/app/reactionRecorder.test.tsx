@@ -430,21 +430,20 @@ describe('Record a reaction: without take_sequencing', () => {
 })
 
 describe('Camera access is off', () => {
-  it('a refused camera opens the light help screen with the steps for the device, Try again, Upload and Write', async () => {
+  it('a refused camera opens the light help screen with the steps for the device, Try again and Upload (no Write: a reaction is a video)', async () => {
     getUserMedia.mockImplementation(async () => {
       throw Object.assign(new Error('no'), { name: 'NotAllowedError' })
     })
     const onUpload = vi.fn()
-    const onWrite = vi.fn()
-    renderRecorder({ onUpload, onWrite })
+    renderRecorder({ onUpload })
     const help = await screen.findByTestId('camera-help')
     expect(help.dataset.problem).toBe('denied')
     expect(screen.getByRole('heading', { name: 'Camera access is off' })).toBeTruthy()
     expect(help.className).toContain('bg-surface-page')
     fireEvent.click(screen.getByRole('button', { name: /Upload instead/ }))
     expect(onUpload).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: /Write instead/ }))
-    expect(onWrite).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Write/ })).toBeNull()
+    expect(screen.queryByTestId('camera-help-write')).toBeNull()
     getUserMedia.mockImplementation(async () => stream)
     fireEvent.click(screen.getByRole('button', { name: /Try again/ }))
     await waitFor(() => expect(phase()).toBe('ready'))

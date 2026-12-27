@@ -2966,6 +2966,8 @@ const MESSAGES: Record<string, string> = {
   wave_not_draft: 'That wave was already invited or cancelled, so it cannot change.',
   wave_not_found: "That wave wasn't found.",
   invitations_closed: 'Invitations are closed, so nothing can be sent.',
+  // Client only (founder decision, Dec 27): a photo chosen for a reaction, which is a video.
+  reaction_video_only: "Reactions are videos. Choose a video; photos can't be a reaction. To share a few words, add a comment.",
   media_unsupported: "That file isn't a photo or a video Splitpost can use. Choose a photo (JPEG, PNG, HEIC) or a video (MP4 or MOV).",
   not_tester: 'Only the founder and testers can run the video device test.',
   // v8.3: the app now fits every video of up to 5 minutes under the limit as it gets it ready, so this is only seen when

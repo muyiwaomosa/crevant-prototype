@@ -9,23 +9,38 @@ import { startCameraRequest } from './reactionRecorder'
 
 /**
  * SP-PRODUCT-004B (take_v2): React to this opens the reaction screen straight away (founder decision, Dec 16: no
- * chooser sheet), Record by default, with Record, Upload and Write as three compact options inside it (Create with
- * ?take=<post>&how=record|upload|write). Record is offered only where recording is (take_capture and live_camera,
- * with video posts open), Upload only where video posts are open; without Record it opens on Upload, then Write. With
- * take_v2 off, React to this is the link to today's reaction screen, unchanged.
+ * chooser sheet), Record by default, with Record and Upload as compact options inside it (Create with
+ * ?take=<post>&how=record|upload). Record is offered only where recording is (take_capture and live_camera, with video
+ * posts open), Upload only where video posts are open. With take_v2 off, React to this is the link to today's reaction
+ * screen, unchanged.
+ *
+ * Founder decision (Dec 27, "limit reactions to video"): a new reaction is a video, recorded now or chosen from the
+ * library. Writing a reaction in words (and reacting with a photo) is no longer offered: quick words belong in
+ * comments. So there is no Write way, and React is offered only while at least one video way is open (video posts on);
+ * an old ?how=write link lands on the video choices. Existing written and photo reactions show exactly as before.
  */
 
-export type ReactionHow = 'record' | 'upload' | 'write'
-export const isReactionHow = (v: string | null): v is ReactionHow => v === 'record' || v === 'upload' || v === 'write'
+export type ReactionHow = 'record' | 'upload'
+export const isReactionHow = (v: string | null): v is ReactionHow => v === 'record' || v === 'upload'
 export const reactionPath = (postId: string, how: ReactionHow) => `${takePath(postId)}&how=${how}`
 
-/** Which ways to react are open now (write always is; the others need their switches). */
+/** Which ways to react are open now (each needs its switches; both need video posts open). */
 export function reactionWays(f: Features | null | undefined, videosOpen: boolean): Record<ReactionHow, boolean> {
   return {
     record: f?.takeCapture === true && f?.liveCamera === true && videosOpen,
     upload: videosOpen,
-    write: true,
   }
+}
+
+/** Whether a new reaction can be made at all: a reaction is a video, so at least one video way must be open. */
+export const canReactWithVideo = (ways: Record<ReactionHow, boolean>) => ways.record || ways.upload
+
+/**
+ * Whether React is offered on a post now: only while video posts are open (every way to react is a video). Never a
+ * React that opens on nothing.
+ */
+export function useVideoReactionsOpen(): boolean {
+  return useVideoStatus()?.enabled === true
 }
 
 /** "video", "photo" or "post", for the words about the original. */
@@ -34,11 +49,11 @@ export function originalNoun(media: PostMedia | null | undefined): 'video' | 'ph
 }
 export const firstName = (displayName: string) => displayName.trim().split(/\s+/)[0] || displayName
 
-const MODE_LABEL: Record<ReactionHow, string> = { record: 'Record', upload: 'Upload', write: 'Write' }
+const MODE_LABEL: Record<ReactionHow, string> = { record: 'Record', upload: 'Upload' }
 
-/** Where React to this opens: Record where recording is open, otherwise Upload, otherwise Write. */
+/** Where React to this opens: Record where recording is open, otherwise Upload (a video from the library). */
 export function defaultReactionHow(ways: Record<ReactionHow, boolean>): ReactionHow {
-  return ways.record ? 'record' : ways.upload ? 'upload' : 'write'
+  return ways.record ? 'record' : 'upload'
 }
 
 /** Opens the reaction screen straight away (no chooser), in its default way. */
@@ -53,8 +68,8 @@ export function useOpenReaction() {
 }
 
 /**
- * Record, Upload and Write: three compact options inside the reaction screen, the current one marked. Only the ways
- * that are open are offered; with one way, nothing is shown. `tone` is "media" over the camera, "page" elsewhere.
+ * Record and Upload: compact options inside the reaction screen, the current one marked. Only the ways that are open
+ * are offered; with one way, nothing is shown. `tone` is "media" over the camera, "page" elsewhere.
  */
 export function ReactionModes({
   current,
@@ -69,7 +84,7 @@ export function ReactionModes({
   tone: 'media' | 'page'
   className?: string
 }) {
-  const shown = (['record', 'upload', 'write'] as const).filter((h) => ways[h] || h === current)
+  const shown = (['record', 'upload'] as const).filter((h) => ways[h] || h === current)
   if (shown.length < 2) return null
   return (
     <div
