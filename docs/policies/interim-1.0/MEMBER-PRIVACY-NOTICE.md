@@ -8,7 +8,7 @@ This notice covers the Splitpost member app (app.splitpost.ca) during controlled
 
 ## What changed in version 1.6
 
-* **Photos in comments:** you can add one photo to a comment or a reply. It's handled like a photo in a post: our server keeps only a copy it makes, without location (GPS) or camera details, it's stored privately, and it's seen by the members who can see the comment (sections 2, 5, 8 and 10).
+* **Photos in comments:** you can add one photo to a comment or a reply. It's handled like a photo in a post: our server keeps only a copy it makes, without location (GPS) or camera details, it's stored privately, and it's seen by the members who can see the comment (sections 2, 5 and 10).
 
 The changes made in versions 1.1 to 1.5 are listed in section 11; the earlier texts are kept on file.
 
