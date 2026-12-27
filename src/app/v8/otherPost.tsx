@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Camera, Film, Heart, PenLine, Play } from 'lucide-react'
+import { Camera, Film, Heart, Play } from 'lucide-react'
 import { LinkedText } from '../../lib/linkify'
 import type { Post, PostReaction } from '../api'
 import { useAppApi } from '../AppApiContext'
@@ -10,7 +10,7 @@ import { PhotoThumb, PostPhoto, usePhotoLinks } from '../media'
 import { PostVideo, VideoThumb, useVideoPoster, useVideoStatus } from '../video'
 import { takePath } from '../reactions'
 import { TakeCommentLine } from '../conversations'
-import { firstName, originalNoun, reactionPath, reactionWays, type ReactionHow } from '../reactionChooser'
+import { canReactWithVideo, firstName, originalNoun, reactionPath, reactionWays, type ReactionHow } from '../reactionChooser'
 import { startCameraRequest } from '../reactionRecorder'
 import { useReactionSplit } from '../reactionIcon'
 import { usePermanenceDisplay } from '../reactionPermanence'
@@ -373,12 +373,13 @@ export function V8ReactionDetail(p: V8ReactionParts) {
 const WAYS: Array<{ how: ReactionHow; title: string; sub: string; icon: ReactNode; tone: string }> = [
   { how: 'record', title: 'Record', sub: 'Film one now', icon: <Camera />, tone: 'coral' },
   { how: 'upload', title: 'Video', sub: 'From library', icon: <Film />, tone: 'saffron' },
-  { how: 'write', title: 'Write', sub: 'In your words', icon: <PenLine />, tone: 'seafoam' },
 ]
 
 /**
  * React: with take_v2 on, a sheet with the ways that are open (Record where recording is, a video from the library
- * where video posts are, and words), each opening today's reaction screen; with take_v2 off, today's reaction screen
+ * where video posts are), each opening today's reaction screen. Founder decision (Dec 27): a reaction is a video, so
+ * there is no Write; React itself is offered only while video posts are open (FullPost's takeAllowed), so the sheet
+ * always has at least Video in it; with take_v2 off, today's reaction screen
  * straight away. Points text: none here (founder decision 1: today's wording only, and today's React has none).
  */
 export function useV8React(post: Pick<Post, 'id' | 'author' | 'media'>, onUse?: () => void): { open: () => void; sheet: ReactNode } {
@@ -395,7 +396,8 @@ export function useV8React(post: Pick<Post, 'id' | 'author' | 'media'>, onUse?: 
   const open = () => {
     onUse?.()
     if (f?.takeV2 !== true) navigate(takePath(post.id))
-    else setShown(true)
+    // Never a sheet with nothing in it (video posts went off since React was shown).
+    else if (canReactWithVideo(ways)) setShown(true)
   }
   const name = firstName(post.author.displayName)
   const sheet = (

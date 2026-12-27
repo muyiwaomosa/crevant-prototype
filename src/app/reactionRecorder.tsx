@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Move, Pause, Play, RefreshCw, Undo2, Upload, PenLine, X, Headphones, Link2 } from 'lucide-react'
+import { Check, Move, Pause, Play, RefreshCw, Undo2, Upload, X, Headphones, Link2 } from 'lucide-react'
 import { buttonClass } from '../components/ui'
 import type { Post, ReactionOriginal } from './api'
 import { ConfirmSheet } from './confirm'
@@ -133,7 +133,6 @@ export function RecordReaction({
   onDone,
   onClose,
   onUpload,
-  onWrite,
   modes,
   policy = DEFAULT_POLICY,
 }: {
@@ -150,8 +149,7 @@ export function RecordReaction({
   onDone: (clips: RecordedClip[], originalAtMs: number) => void
   onClose: () => void
   onUpload?: () => void
-  onWrite?: () => void
-  /** Record, Upload and Write (founder decision, Dec 16): under the record button until recording starts. */
+  /** Record and Upload (founder decision, Dec 16; no Write since Dec 27): under the record button until recording starts. */
   modes?: ReactNode
   policy?: RecorderPolicy
 }) {
@@ -556,7 +554,6 @@ export function RecordReaction({
         problem={problem}
         onRetry={() => void open(facing)}
         onUpload={onUpload}
-        onWrite={onWrite}
         onClose={onClose}
       />,
       document.body,
@@ -570,7 +567,7 @@ export function RecordReaction({
   const recording = phase === 'recording'
   const paused = phase === 'paused'
   const ready = phase === 'ready'
-  // Nothing recorded yet and not recording: the moment to switch to Upload or Write.
+  // Nothing recorded yet and not recording: the moment to switch to Upload.
   const startable = (ready || phase === 'opening') && clips.length === 0
   const bigLabel = recording ? (joining ? 'Pause recording' : 'Stop recording') : paused ? 'Resume recording' : 'Start recording'
   const bigWord = recording ? (joining ? 'Pause' : 'Stop') : paused ? 'Resume' : 'Record'
@@ -870,21 +867,19 @@ const TAB_NAME: Record<Device, string> = { android: 'Android (Chrome)', iphone: 
 
 /**
  * The camera can't be used: a light screen (never a black box) with a way forward. Refused access gives the steps for
- * the member's own device, the other phone a tab away; Try again asks again without leaving; Upload and Write keep
- * the reaction going.
+ * the member's own device, the other phone a tab away; Try again asks again without leaving; Upload keeps the reaction
+ * going (a reaction is a video: there is no Write instead since Dec 27).
  */
 export function CameraHelp({
   problem,
   onRetry,
   onUpload,
-  onWrite,
   onClose,
   device: given,
 }: {
   problem: CameraProblem
   onRetry: () => void
   onUpload?: () => void
-  onWrite?: () => void
   onClose: () => void
   device?: Device
 }) {
@@ -953,11 +948,6 @@ export function CameraHelp({
           {onUpload && (
             <button type="button" onClick={onUpload} className={clsx(buttonClass('secondary', 'lg'), 'min-h-[52px] w-full')} data-testid="camera-help-upload">
               <Upload className="size-4" aria-hidden="true" /> Upload instead
-            </button>
-          )}
-          {onWrite && (
-            <button type="button" onClick={onWrite} className={clsx(buttonClass('secondary', 'lg'), 'min-h-[52px] w-full')} data-testid="camera-help-write">
-              <PenLine className="size-4" aria-hidden="true" /> Write instead
             </button>
           )}
         </div>

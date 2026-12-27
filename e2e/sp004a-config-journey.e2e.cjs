@@ -15,8 +15,10 @@
 //     there is on Home at once (home_own_posts) and still there after a reload.
 //  c. React to this (reactions on, take_v2 off): from the card's own button, light and dark (the repost button opens no
 //     menu since Dec 17), the
-//     existing reaction screen ("Your reaction", "Share reaction", the original credited); a written reaction
-//     publishes, and on Home it embeds the original and credits its creator.
+//     existing reaction screen ("Your reaction", "Share reaction", the original credited); a video reaction (founder
+//     decision, Dec 27: a reaction is a video; words alone never share) publishes through the real upload path, and on
+//     Home it embeds the original and credits its creator. Video posts are therefore open for this run (React is
+//     offered only while they are).
 //  d. No 004B UI is reachable: no Record / Upload a reaction sheet, ?how=record is ignored (no recorder, no camera),
 //     no sequenced reactions, no creator styling, no stronger take screen.
 //  e. Mentions: a post naming a member who accepted Member Privacy Notice 1.4-interim notifies them (Activity, in the
@@ -31,6 +33,7 @@ const { execFileSync } = require('node:child_process')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 const { openPhotos, closePhotos, attachPhoto } = require('./lib/visual-post.cjs')
+const FIXTURES = path.join(__dirname, 'fixtures', 'video')
 
 const env = (k) => {
   const v = process.env[k]
@@ -69,6 +72,9 @@ const CONFIG = {
   take_capture: false,
   take_sequencing: false,
   activity_centre: true,
+  // Founder decision (Dec 27, "limit reactions to video"): a reaction is a video, so React to this is offered only while
+  // video posts are open; open here so the reaction steps (c, d) still run, as the 004B journey opens them.
+  video_posts: true,
 }
 const SWITCHES = Object.keys(CONFIG)
 // A switch's state as text ('on' or 'off'): a boolean concatenated to text reads 'true' or 'false', not psql's 't' or 'f'.
@@ -81,6 +87,9 @@ const check = (name, ok, detail = '') => {
 }
 const notCovered = (name, why) => console.log(`SKIP  ${name}  (${why})`)
 const sql = (q) => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', q]).toString().trim()
+const setDirectly = (feature, on, reason) =>
+  sql(`update ops.feature_switches set enabled = ${on}, updated_at = now(), updated_by = 'journey' where feature = '${feature}';
+       insert into ops.feature_switch_events (feature, enabled, reason, changed_by) values ('${feature}', ${on}, '${reason}', 'journey')`)
 const adminHeaders = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json' }
 
 const AXE = readFileSync(path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js'), 'utf8')
@@ -278,10 +287,18 @@ async function reactionScreen(page, creatorName, label) {
   check(`${label}: no Camera button and no Record or Upload a reaction`,
     (await page.getByRole('button', { name: /camera/i }).count()) === 0 && (await page.getByText(/Record a reaction|Upload a reaction/).count()) === 0)
 }
+// A reaction is a video (founder decision, Dec 27): the caption alone never shares (Share reaction waits and says why);
+// with a small H.264 clip attached (sent through the real upload path) it does.
 async function shareReaction(page, text) {
-  await page.locator('form[data-testid="post-composer"] [data-composer-section="text"] textarea').fill(text)
-  await page.getByTestId('post-composer').getByRole('button', { name: 'Share reaction', exact: true }).click()
-  await page.getByTestId('toast-region').getByText('Your reaction is live!').waitFor({ timeout: 20000 })
+  const form = page.getByTestId('post-composer')
+  await form.locator('[data-composer-section="text"] textarea').fill(text)
+  const share = form.getByRole('button', { name: 'Share reaction', exact: true })
+  check('…words alone never share: Share reaction waits and says a reaction is a video',
+    (await share.isDisabled()) && /A reaction is a video/.test(await page.getByTestId('composer-needs-media').innerText()) && (await form.getByRole('button', { name: 'Add photo' }).count()) === 0)
+  await form.getByTestId('media-input').setInputFiles(path.join(FIXTURES, 'h264-720p-3s.mp4'))
+  await page.getByTestId('composer-needs-media').waitFor({ state: 'detached', timeout: 60000 })
+  await share.click()
+  await page.getByTestId('toast-region').getByText('Your reaction is live!').waitFor({ timeout: 90000 })
 }
 // On Home: the member's reaction, embedding the original and crediting its creator.
 async function reactionOnHome(page, label, text, originalId, creatorName) {
@@ -321,7 +338,11 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
     for (const s of SWITCHES) {
       if (recorded[s] === CONFIG[s]) continue
       const r = await rpc(tF, 'app_founder_set_switch', { p_feature: s, p_enabled: CONFIG[s], p_reason: REASON })
-      if (r.status >= 300) throw new Error(`could not set ${s}: ${r.status} ${r.text.slice(0, 200)}`)
+      if (r.status < 300) continue
+      // video_posts turns on through the founder function only after the device tests: set and recorded directly, as
+      // the 004B, video and publishing journeys do on this local database.
+      if (s === 'video_posts') setDirectly(s, CONFIG[s], REASON)
+      else throw new Error(`could not set ${s}: ${r.status} ${r.text.slice(0, 200)}`)
     }
     const now = sql(`select string_agg(feature || '=' || ${ON_OFF}, ',' order by feature) from ops.feature_switches where feature in (${SWITCHES.map((s) => `'${s}'`).join(', ')})`)
     const set = Object.fromEntries(now.split(',').map((r) => r.split('=')).map(([k, v]) => [k, v === 'on']))
@@ -428,7 +449,7 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
     await screenChecks(page, 'the reaction screen (light)')
     const take1 = `My reaction to the slow mornings ${RUN}`
     await shareReaction(page, take1)
-    check('…a written reaction is published (one reaction, to C\'s post)', (await waitFor(() => sql(`select count(*) from social.reactions where reactor_id = '${id.a}' and original_post_id = '${post1}'`) === '1', 10000)) === true)
+    check('…a video reaction is published (one reaction, to C\'s post, with A\'s own video)', (await waitFor(() => sql(`select count(*) from social.reactions r join social.posts p on p.id = r.post_id where r.reactor_id = '${id.a}' and r.original_post_id = '${post1}' and p.media_kind = 'video'`) === '1', 20000)) === true)
     await reactionOnHome(page, 'the reaction (light)', take1, post1, names.c)
     await screenChecks(page, 'Home with the member\'s reaction (light)')
     check('…no camera was asked for', (await cameraAsked(page)) === 0)
@@ -501,6 +522,7 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
     await screenChecks(pd, 'the reaction screen (dark)')
     const take2 = `My reaction to the long walks ${RUN}`
     await shareReaction(pd, take2)
+    check('…a video reaction is published (dark: one reaction, to C\'s second post, with A\'s own video)', (await waitFor(() => sql(`select count(*) from social.reactions r join social.posts p on p.id = r.post_id where r.reactor_id = '${id.a}' and r.original_post_id = '${post2}' and p.media_kind = 'video'`) === '1', 20000)) === true)
     await reactionOnHome(pd, 'the reaction (dark)', take2, post2, names.c)
     await screenChecks(pd, 'Home with the member\'s reaction (dark)')
     await pd.goto(`${APP}/app/new`)
@@ -542,7 +564,8 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
           const isOn = sql(`select enabled from ops.feature_switches where feature = '${s}'`) === 't'
           if (isOn === recorded[s]) continue
           const r = await rpc(tF, 'app_founder_set_switch', { p_feature: s, p_enabled: recorded[s], p_reason: `${REASON} (put back as recorded)` })
-          if (r.status >= 300) problems.push(`${s}: ${r.status} ${r.text.slice(0, 120)}`)
+          if (r.status >= 300 && s === 'video_posts') setDirectly(s, recorded[s], `${REASON} (put back as recorded)`)
+          else if (r.status >= 300) problems.push(`${s}: ${r.status} ${r.text.slice(0, 120)}`)
         }
       } catch (e) {
         problems.push(String(e && e.message ? e.message : e))

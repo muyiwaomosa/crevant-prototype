@@ -82,7 +82,7 @@ const iconButtonClass =
 /**
  * React, in the post's action row: the same conditions as the pill it replaces (the caller decides), and the same tap.
  * With take_v2 on it opens the reaction screen at once in its default way (Record, asking for the camera in this very
- * tap, else Upload, else Write), with Record, Upload and Write inside it; off, it is the link to today's reaction
+ * tap, else Upload), with Record and Upload inside it; off, it is the link to today's reaction
  * screen. Exactly what ReactToThis does (reactionChooser.tsx).
  */
 export function ReactionIconButton({ postId, authorName, media, onUse, className }: { postId: string; authorName: string; media: PostMedia | null | undefined; onUse?: () => void; className?: string }) {
@@ -114,7 +114,7 @@ export function ReactionIconButton({ postId, authorName, media, onUse, className
   )
 }
 
-export const REACTION_TIP_COPY = 'React with Splitpost: record, upload or write your take on this post.'
+export const REACTION_TIP_COPY = 'React with Splitpost: record a video or upload one to react to this post.'
 const tipKey = (account: string | undefined) => `splitpost.tip.reaction_icon.${account ?? 'device'}`
 
 function tipSeen(account: string | undefined): boolean {

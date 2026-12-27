@@ -658,7 +658,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   reactions: {
     title: 'Reactions (React to this)',
-    body: "Members can share another member's post with their own reaction added (text, photo or video), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
+    body: "Members can share another member's post with their own video reaction added (recorded or uploaded; since Dec 27 new reactions are videos only, and earlier written and photo reactions still show), with the original embedded and its creator credited. Creators choose who may do this. Reactions earn nothing in the live economy; the 50/50 split is recorded for the pilot simulation only.",
   },
   activity_centre: {
     title: 'Activity Centre',
@@ -690,11 +690,11 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   take_v2: {
     title: 'Stronger reaction screen',
-    body: "React to this shows the original at the top, playable and credited to its creator, with the member's reaction in its own section and a distinct Share reaction button. SP-PRODUCT-004B: React to this then opens three choices, Record, Upload or Write a reaction (Record needs the camera switches; joining paused recordings and playing them in sync with the original need sequenced reactions). A reaction is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current reaction screen.",
+    body: "React to this shows the original at the top, playable and credited to its creator, with the member's reaction in its own section and a distinct Share reaction button. SP-PRODUCT-004B: React to this then opens the video choices, Record or Upload a video (Record needs the camera switches; joining paused recordings and playing them in sync with the original need sequenced reactions). A reaction is published exactly as before, with the same attribution, limits and checks, and earns nothing. Off: the current reaction screen.",
   },
   take_capture: {
     title: 'Record a reaction with the camera',
-    body: "On the reaction screen members can record a photo or video with their camera and microphone, with the original playing in a small window while they record. The recording goes through the usual upload checks and limits; the original is never copied into it. Members who refuse camera access can still pick a file. Off: files only, as before.",
+    body: "On the reaction screen members can record a video with their camera and microphone, with the original playing in a small window while they record. The recording goes through the usual upload checks and limits; the original is never copied into it. Members who refuse camera access can still pick a video file. Off: files only, as before.",
   },
   creator_styling: {
     title: 'Creator styling for text posts',
@@ -714,7 +714,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   conversations: {
     title: 'Conversations (threaded comments)',
-    body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. With Reactions on, a comment can be shared as a reaction. Comments are written exactly as before; nothing is earned or paid.",
+    body: "Comments on a post become threads: direct replies, follow or mute a conversation, unread replies, a pinned comment and hiding comments on your own posts. Comments are no longer shared as reactions (reactions are videos); comments shared earlier still show on their reactions. Comments are written exactly as before; nothing is earned or paid.",
   },
   repost_mutes: {
     title: 'Mute reposts',
