@@ -78,6 +78,8 @@ const KNOWN = new Set([
   'photos_unavailable', 'photo_limit', 'storage_full', 'upload_expired', 'too_many', 'invalid_request',
   'videos_unavailable', 'not_tester', 'video_too_large', 'video_too_long', 'video_limit', 'video_quota',
   'video_codec', 'video_dimensions', 'video_size', 'video_missing', 'not_mp4', 'upload_not_ready',
+  // Splitpost v8.3 photos in comments (20270131980000): 20 comment photos a day.
+  'comment_photo_limit',
 ])
 export const CHECK_PASS_MS = 1000
 
@@ -88,7 +90,7 @@ const refuse = (r: { status: number; code: string }) => {
   const status =
     code === 'not_signed_in' ? 401
     : code === 'no_pilot_access' || code === 'not_moderator' || code === 'photos_unavailable' || code === 'videos_unavailable' || code === 'not_tester' ? 403
-    : code === 'rate_limited' || code === 'photo_limit' || code === 'video_limit' ? 429
+    : code === 'rate_limited' || code === 'photo_limit' || code === 'video_limit' || code === 'comment_photo_limit' ? 429
     : code === 'storage_full' || code === 'video_quota' ? 507
     : r.status >= 500 ? 502 : 400
   return json(status, { error: code })
@@ -216,7 +218,8 @@ export async function reportDeletions(deps: Deps, source: string): Promise<numbe
   return ids.length
 }
 
-export async function handle(req: Request, action: string, deps: Deps): Promise<Response> {
+export async function handle(req: Request, route: string, deps: Deps): Promise<Response> {
+  let action = route
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
 
   // The scheduled drain: no member, only the drain key.
@@ -265,6 +268,17 @@ export async function handle(req: Request, action: string, deps: Deps): Promise<
     // rows are ids and times, and logging one twice is harmless.
     const n = await reportDeletions(deps, 'request')
     return json(200, { reported: n })
+  }
+
+  if (action === 'comment-photo') {
+    // Splitpost v8.3 photos in comments (20270131980000): a photo for a comment is stored exactly like a post photo
+    // (the photo steps below, unchanged: header check, app_photo_upload_begin with its shared limits, full decode, two
+    // fresh encodes so no metadata is kept, the database's paths, the stored re-check). The database is asked first,
+    // as the caller, whether they may add a comment photo now (both switches, the photo gate, 20 a day), so a refusal
+    // comes before anything is read or stored. The comment itself is written later by app_add_comment_photo.
+    const ready = await asCaller('app_comment_photo_ready', {})
+    if (!ready.ok) return refuse(ready)
+    action = 'photo'
   }
 
   if (action === 'photo') {
@@ -332,6 +346,31 @@ export async function handle(req: Request, action: string, deps: Deps): Promise<
       const full = links[x.full_path as string]
       const feed = links[x.feed_path as string]
       if (full && feed) photos[x.post_id as string] = { full, feed }
+    }
+    return json(200, { photos, expiresIn: LINK_SECONDS })
+  }
+
+  if (action === 'comment-links') {
+    // Splitpost v8.3 photos in comments (20270131980000): links for comment photos, exactly as /links for posts. The
+    // database returns paths only for comments the caller may see (app_comment_photos: app_conversation's visibility),
+    // only to members; every path must match the photo pattern; links last an hour.
+    const body = await readJson(req)
+    const ids = Array.isArray(body?.ids) ? (body!.ids as unknown[]) : null
+    if (!ids || ids.length > 100 || !ids.every((x) => typeof x === 'string' && UUID.test(x))) return json(400, { error: 'invalid_request' })
+    if (ids.length === 0) return json(200, { photos: {} })
+    const r = await asCaller('app_comment_photos', { p_comments: [...new Set(ids)] })
+    if (!r.ok) return refuse(r)
+    const rows = (Array.isArray(r.data) ? r.data : []) as Array<{ comment_id?: unknown; full_path?: unknown; feed_path?: unknown }>
+    const valid = rows.filter((x) => typeof x.comment_id === 'string' && UUID.test(x.comment_id) && typeof x.full_path === 'string' && typeof x.feed_path === 'string'
+      && PHOTO_PATH.test(x.full_path) && PHOTO_PATH.test(x.feed_path))
+    if (valid.length === 0) return json(200, { photos: {} })
+    const links = await deps.sign(valid.flatMap((x) => [x.full_path as string, x.feed_path as string]), LINK_SECONDS)
+    if (!links) return json(502, { error: 'storage_unavailable' })
+    const photos: Record<string, { full: string; feed: string }> = {}
+    for (const x of valid) {
+      const full = links[x.full_path as string]
+      const feed = links[x.feed_path as string]
+      if (full && feed) photos[x.comment_id as string] = { full, feed }
     }
     return json(200, { photos, expiresIn: LINK_SECONDS })
   }
