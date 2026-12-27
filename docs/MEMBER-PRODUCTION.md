@@ -437,6 +437,75 @@ privileged paths can get around them; each is listed with what detects it.
 | **`CONNECTION LIMIT 0`** | Stops new sessions only. A member of the role (or a superuser) can `SET ROLE waitlist_writer` inside an existing session; the owner can raise the limit or set a password. | No one is granted those roles. The member check fails if the limit is not 0; the lock refuses if a session is open. |
 | **Identity marker** | Proves the hash is present, not who put it there; anyone with owner access can read the hash and copy it into another database, or (after disabling the triggers) change it. | A guard against a wrong connection string, not an insider. The member check fails if the marker's triggers are disabled. |
 
+## Pending founder step: Member Privacy Notice 1.6-interim (photos in comments)
+
+**Status: pending.** Member Privacy Notice 1.6-interim was approved by the founder word for word on December 27,
+2026 and is published by the PR that adds this entry (`docs/policies/interim-1.0/MEMBER-PRIVACY-NOTICE.md`; the 1.5
+text in `archive/MEMBER-PRIVACY-NOTICE-1.5-interim.md`, the 1.4 text still in `archive/MEMBER-PRIVACY-NOTICE-1.4-interim.md`).
+Member Production still requires privacy 1.4-interim, and `config/member-production-policies.json` stays at 1.4-interim
+until the run below is recorded.
+
+This replaces the earlier 1.5-interim requirement step, which the founder never confirmed: do not run a separate
+`ops.set_policy_requirements` with privacy 1.5-interim. Members go straight from 1.4-interim to accepting 1.6-interim.
+
+**Order.**
+
+* **First, deploy the app with the 1.6 text.** Merging this PR does that (`main` deploys to `app.splitpost.ca`).
+  Check that `app.splitpost.ca/member-privacy` shows "Version 1.6-interim, effective December 27, 2026" before step 1. Until step 1 runs, the
+  deployed app keeps offering privacy 1.4-interim from its archive, as member Production requires it
+  (`docs/policies/PUBLISHING.md`, R1.9).
+* **The Photos in comments switch (`comment_photos`) stays off until step 1 is done** and confirmed.
+* No migration, switch, function or economic rule changes here; Terms (1.1-interim), Community Standards (1.0-interim)
+  and Rewards Rules (1.5-interim) are unchanged.
+
+**In the SQL Editor of member Production (`splitpost-members-production`), the same way as before, in one sitting,
+minutes after the deploy is verified live** (`docs/RELEASE-GOVERNANCE.md`, rule 6):
+
+0. Read-only, before: the versions required now (expect privacy 1.4-interim).
+
+   ```sql
+   select public.app_required_policies();
+   ```
+
+1. Require Member Privacy Notice 1.6-interim. The arguments are actor, Terms, Privacy, Standards, Rewards, reason
+   (`supabase/migrations/20261229000000_policy_acceptance.sql`); only Privacy changes.
+
+   ```sql
+   select ops.set_policy_requirements('founder', '1.1-interim', '1.6-interim', '1.0-interim', '1.5-interim', 'Member Privacy Notice 1.6-interim (photos in comments) published December 27, 2026');
+   ```
+
+2. Record the privacy versions that disclose Community Champions. The Champions section is unchanged in 1.6-interim,
+   so both 1.5-interim and 1.6-interim disclose it. The call sets the whole list; a version already listed keeps its
+   first approval.
+
+   ```sql
+   select ops.set_champions_privacy_versions('founder', array['1.5-interim','1.6-interim'], 'Member Privacy Notice 1.5-interim and 1.6-interim disclose Community Champions (section 5; unchanged in 1.6-interim, photos in comments, published December 27, 2026)');
+   ```
+
+3. Read-only checks to confirm:
+
+   ```sql
+   select public.app_required_policies();
+   -- expect {"terms":"1.1-interim","privacy":"1.6-interim","standards":"1.0-interim","rewards":"1.5-interim"}
+
+   select changed_at, changed_by, reason, before_versions, after_versions
+     from ops.policy_requirement_events order by id desc limit 1;
+   -- expect the step 1 event: privacy from 1.4-interim to 1.6-interim, the other three unchanged
+
+   select ops.required_policies() as required_now,
+          ops.required_policies() = '{"terms":"1.1-interim","privacy":"1.6-interim","standards":"1.0-interim","rewards":"1.5-interim"}'::jsonb as versions_match;
+   -- expect versions_match true
+
+   select version, approved_at, approved_by from ops.champions_privacy_versions order by version;
+   select changed_at, changed_by, before_versions, after_versions
+     from ops.champions_privacy_version_events order by id desc limit 1;
+   -- expect 1.5-interim and 1.6-interim
+   ```
+
+Then send the results (the event times and the read-only answers). A follow-up PR records the run: the evidence log
+row below, and `config/member-production-policies.json` updated to privacy 1.6-interim with the event time in
+`recorded`. Only after that is `comment_photos` considered.
+
 ## Prepared, not yet released: 20270131980000 (v8.3 photos in comments)
 
 20270131980000 is approved for member Production (`supabase/members-independent-migrations.txt`; its check is
@@ -548,3 +617,4 @@ connection strings.
 | 2026-12-25 | **Release of 20270131000000, 20270131100000 and 20270131300000** (premium redesign, design_v3 and v8, PR #437; `design_v3` created off) | [run 51806574312](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/51806574312) | `242925f` | Success. Verification evidence valid; pending exactly as planned, those three pushed, every migration applied, identity marker passed; member Production checks passed (0 skipped, 19 held), 143, 144 and 146 included. Held as before plus 20270131200000 and 20270131400000 |
 | 2026-12-25 | **Release of 20270131600000, 20270131700000 and 20270131800000** (v8.1: post skins and stories, Community Champions prepared with `community_champions` off, Top reactions; PR #458) | [run 51841397146](https://github.com/muyiwaomosa/crevant-prototype/actions/runs/51841397146) | `f1c86a9` | Success. Verification evidence valid; pending exactly as planned, those three pushed, every migration applied, identity marker passed; member Production checks passed (0 skipped, 19 held), 148, 150 and 151 included; 150: board behind the approved privacy notice (approved: none) and the 18+ confirmation, 0 members shown, daily refresh scheduled 53 5 * * *. Same held list as the run before |
 | 2026-12-25 | Record: `appliedThrough` 20270131800000 (the three runs above; the SP-PRODUCT-007 and v8 records had not been made); the 12 entries of the applied migrations removed from `config/rpc-ahead-of-production.json` (`app_my_videos_without_poster`; `app_member_since`, `app_insights_totals`, `app_activity_new_posts`, `app_posts_takes`; `app_post_extras`, `app_set_post_extras`; `app_champions`, `app_champions_set_show`, `app_champions_opt_in`; `app_reactions_feed`, `app_top_reactions`), every held entry kept; the allowlist before it kept in `scripts/fixtures/members-before-v81-ledger`. With it, Member Privacy Notice 1.5-interim published (not yet required: `config/member-production-policies.json` unchanged until the founder runs `ops.set_policy_requirements`) | this PR | | |
+| 2026-12-27 | Member Privacy Notice 1.6-interim (photos in comments) published, approved by the founder word for word and effective December 27, 2026; the 1.5 text archived in `docs/policies/interim-1.0/archive/MEMBER-PRIVACY-NOTICE-1.5-interim.md`. Not yet required: `config/member-production-policies.json` stays at privacy 1.4-interim until the founder runs the pending step above (`ops.set_policy_requirements`, then `ops.set_champions_privacy_versions` with 1.5-interim and 1.6-interim) | this PR | | |

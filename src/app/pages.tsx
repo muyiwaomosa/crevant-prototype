@@ -42,11 +42,11 @@ import { OriginalCard, ReactionSettingPanel, TakeOriginalHero, useForgetReaction
 import { PermanenceSettingPanel } from './reactionPermanence'
 import { TakeSequenceEditor } from './takeSequenceEditor'
 import { ReactionPointsNote, SplitpostReactionIcon, useReactionIdentityOn } from './reactionIcon'
-import { isReactionHow, reactionPath, reactionWays } from './reactionChooser'
+import { canReactWithVideo, defaultReactionHow, isReactionHow, reactionPath, reactionWays } from './reactionChooser'
 import { ReactionFlow } from './reactionFlow'
 import { V8BackBar } from './v8/otherShared'
 import { V8Appearance } from './v8/otherSettings'
-import { CommentQuote, ConversationSection, useConversationsOn, useSharedComment } from './conversations'
+import { ConversationSection, useConversationsOn } from './conversations'
 import { commentText } from './commentPhotos'
 import { BlockButton, BlockedMembers, BlockedProfilePanel, GovernanceBanner } from './governance'
 import { AdPreferences, AdSlot } from './ads'
@@ -898,23 +898,23 @@ export function ComposePage() {
   // SP-PRODUCT-005B: the branded reaction mark on the reaction composer (reaction_identity).
   const reactionIdentity = useReactionIdentityOn()
   const forget = useForgetReaction()
-  // SP-PRODUCT-003 Package D: ?comment=<id> as well shares that comment of the post as the take.
-  const shared = useSharedComment(take.id)
+  // SP-PRODUCT-003 Package D (?comment=<id>, a comment shared as a written reaction) is retired: founder decision
+  // (Dec 27), a reaction is a video. An old link with ?comment= opens the ordinary (video) reaction to the post.
   const api = useAppApi()
   const [takeKind, setTakeKind] = useState<'quick' | 'sequence'>('quick')
-  // SP-PRODUCT-004B: ?how=record|upload|write: React to this opens Record (or Upload, then Write, where Record isn't
-  // open), switched inside the reaction screen (take_v2 only).
+  // SP-PRODUCT-004B: ?how=record|upload: React to this opens Record (or Upload where Record isn't open), switched inside
+  // the reaction screen (take_v2 only). An old ?how=write link lands on the video choices (founder decision, Dec 27).
   const [params] = useSearchParams()
   const how = params.get('how')
-  if (take.id && (take.loading || take.refusal || !take.original || shared.loading || (shared.id && !shared.comment))) {
+  if (take.id && (take.loading || take.refusal || !take.original)) {
     return (
       <Card className="p-4 sm:p-5" data-testid="take-unavailable">
-        {take.loading || shared.loading ? (
+        {take.loading ? (
           <p className="text-meta text-sp-muted">Loading the post…</p>
         ) : (
           <>
             {take.original && <OriginalCard original={take.original} />}
-            <p className="mt-3 text-body text-ink-700">{take.refusal ?? (take.original ? "This comment isn't available." : "This post isn't available.")}</p>
+            <p className="mt-3 text-body text-ink-700">{take.refusal ?? "This post isn't available."}</p>
             <button type="button" onClick={() => navigate(-1)} className={clsx(buttonClass('secondary', 'sm'), 'mt-3 h-11')}>
               Go back
             </button>
@@ -924,15 +924,15 @@ export function ComposePage() {
     )
   }
   const reactionTo = take.id && take.original ? take.original.id : undefined
-  const reactionComment = reactionTo && shared.comment ? shared.comment.id : undefined
   // SP-PRODUCT-004 3.1 (take_v2): the original playable at the top, then the member's take in its own section.
   const takeV2 = Boolean(reactionTo) && createFeatures?.takeV2 === true
-  // SP-PRODUCT-004 3.3 (take_sequencing): a take can also be a sequence of pieces around the original (not for a shared
-  // comment, which keeps its own one-step take).
-  const sequencing = Boolean(reactionTo) && !reactionComment && createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined
+  // SP-PRODUCT-004 3.3 (take_sequencing): a take can also be a sequence of pieces around the original. A reaction is a
+  // video (founder decision, Dec 27), so only while video posts are open (a sequence of words alone is never offered).
+  const sequencing = Boolean(reactionTo) && videos && createFeatures?.takeSequencing === true && api.createSequencedReaction !== undefined
   // SP-PRODUCT-004B (take_v2): the chosen way to react, where its switches allow it; otherwise today's screen.
   const ways = reactionWays(createFeatures, videos)
-  const flowHow = takeV2 && reactionTo && !reactionComment && isReactionHow(how) && ways[how] ? how : null
+  const asked = how === 'write' && canReactWithVideo(ways) ? defaultReactionHow(ways) : how
+  const flowHow = takeV2 && reactionTo && isReactionHow(asked) && ways[asked] ? asked : null
   const leave = () => {
     if (canGoBackInApp(composeEntry)) navigate(-1)
     else navigate('/app', { replace: true })
@@ -975,18 +975,10 @@ export function ComposePage() {
       <Card className="p-4 sm:p-5">
         {take.original && (
           <div className="mb-3 grid gap-1.5" data-testid="take-original">
-            {shared.comment ? (
-              <>
-                <p className="text-meta font-semibold text-ink-700">Your reaction to {shared.comment.author.displayName}'s comment</p>
-                <CommentQuote author={shared.comment.author} body={shared.comment.body} createdAt={shared.comment.createdAt} />
-                <p className="text-caption text-sp-muted">On {take.original.author.displayName}'s post:</p>
-              </>
-            ) : (
-              <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-700">
-                {reactionIdentity && <SplitpostReactionIcon className="size-5" />}
-                Your reaction to {take.original.author.displayName}'s post
-              </p>
-            )}
+            <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-700">
+              {reactionIdentity && <SplitpostReactionIcon className="size-5" />}
+              Your reaction to {take.original.author.displayName}'s post
+            </p>
             {takeV2 ? <TakeOriginalHero original={take.original} /> : <OriginalCard original={take.original} linked={false} />}
             <p className="text-caption text-sp-muted">The original is shown as it is, credited to its creator. Nothing of it is copied.</p>
             {/* SP-PRODUCT-005B: how eligible creator points are shared, only while live_points and reaction_identity are on. */}
@@ -1023,11 +1015,10 @@ export function ComposePage() {
         ) : (
         <PostComposer
           variant="full"
-          label={reactionTo ? 'Write your reaction' : 'Write a post'}
+          label={reactionTo ? 'Caption for your video reaction' : 'Write a post'}
           placeholder={reactionTo ? 'What do you want to add?' : "What's on your mind?"}
           rows={6}
           reactionTo={reactionTo}
-          reactionComment={reactionComment}
           publishLabel={reactionTo ? 'Share reaction' : undefined}
           captureFor={reactionTo && createFeatures?.takeCapture === true && createFeatures?.liveCamera === true ? (take.original ?? undefined) : undefined}
           // Publishing refinement: the members area holds the publish (and reads back creator progress),

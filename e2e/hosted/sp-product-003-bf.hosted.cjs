@@ -232,12 +232,17 @@ async function ready(page) {
   const off = f ? BF_SWITCHES.filter((k) => f[k] !== true) : BF_SWITCHES
   mergedBell = !!f && f.design_v2 === true
   designV3 = !!f && f.design_v3 === true
+  videosOpen = !!f && f.video_posts === true
   const problems = []
   if (!f) problems.push('the app did not read its switches (app_features)')
   else if (off.length) problems.push(`switches off: ${off.join(', ')}`)
   return problems
 }
 const visible = (loc, ms = TIMEOUT) => loc.first().waitFor({ timeout: ms }).then(() => true, () => false)
+// Founder decision (Dec 27, "limit reactions to video"): a take is a video, so React to this is offered only while video
+// posts are open, and the take carries a small H.264 clip (the local journeys' fixture), never words alone.
+let videosOpen = false
+const TAKE_VIDEO = path.join(__dirname, '..', 'fixtures', 'video', 'h264-720p-3s.mp4')
 const MONEY = /(?:CA|US)?\$\s?\d|\d+\s?(?:¢|cents?\b)|per 1,?000|dollars?/gi
 
 async function member(browser, vp) {
@@ -256,6 +261,10 @@ async function member(browser, vp) {
       await post.scrollIntoViewIfNeeded()
       const offered = await visible(post.getByTestId('add-take'))
       await step(page, vp, 'take-menu')
+      if (!offered && !videosOpen) {
+        notes.push('video_posts is off on staging: React to this is offered only while video posts are open (reactions are videos since Dec 27), so no take can be made')
+        return false
+      }
       await post.getByTestId('add-take').click()
       await page.waitForURL(/\/app\/new\?take=/)
       const original = page.getByTestId('take-original')
@@ -264,7 +273,12 @@ async function member(browser, vp) {
       await step(page, vp, 'take-composer')
       const text = `My take for the staging acceptance ${vp} ${RUN} (test data, removed after each run)`
       await page.locator('[data-composer-section="text"] textarea').fill(text)
-      await page.getByTestId('composer-bar').getByRole('button', { name: /^(Publish|Post)$/ }).click()
+      // A take is a video: the caption alone never shares; with the clip attached it does.
+      const wordsAlone = await page.getByTestId('composer-needs-media').first().isVisible().catch(() => false)
+      await page.getByTestId('media-input').first().setInputFiles(TAKE_VIDEO)
+      await page.getByTestId('composer-needs-media').first().waitFor({ state: 'detached', timeout: TIMEOUT * 3 })
+      notes.push(`video posts open ${videosOpen}; the caption alone waits for a video ${wordsAlone}`)
+      await page.getByTestId('composer-bar').getByRole('button', { name: /^(Publish|Post|Share reaction)$/ }).click()
       await page.waitForURL(appUrl('/app'), { timeout: TIMEOUT * 3 })
       await page.getByRole('button', { name: 'View post' }).click()
       await page.waitForURL(/\/app\/post\/[0-9a-f-]+$/)
@@ -275,7 +289,7 @@ async function member(browser, vp) {
       const attribution = embedded ? flat(await take.getByTestId('reaction-attribution').first().innerText().catch(() => '')) : ''
       await step(page, vp, 'take-published')
       notes.push(`Add your take offered ${offered}; the composer shows the original ${shown}, credited to Grace ${credited}; the published take embeds the original ${embedded}, attribution "${attribution.slice(0, 80)}"`)
-      return offered && shown && credited && embedded && attribution.includes(CREATOR.name)
+      return offered && shown && credited && wordsAlone && embedded && attribution.includes(CREATOR.name)
     })
 
     // E1: the bell for Grace's comment, Notifications, then the count cleared.

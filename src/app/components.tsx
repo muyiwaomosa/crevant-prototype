@@ -31,7 +31,7 @@ import { OfficialBadge, useIsOfficial } from './officialContext'
 import { SampleCreatorBadge } from './sampleCreators'
 import { OfficialWelcomeBody, isWelcomeText } from './officialWelcome'
 import { PostReactionLines, usePostReaction, useReactionsOn } from './reactions'
-import { ReactToThis } from './reactionChooser'
+import { ReactToThis, useVideoReactionsOpen } from './reactionChooser'
 import { ReactionIconButton, ReactionIconTip, SplitpostReactionIcon, useMarkReactionTipSeen, useReactionIdentityOn } from './reactionIcon'
 import { ReactionPostView } from './reactionCard'
 import { useDesignV2On, useDesignV3On } from './designV2'
@@ -458,7 +458,9 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   )
 
   // React to this where reactions are on, the server allows one here, and the post is not your own (Repost is one tap: Dec 17).
-  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine
+  // Founder decision (Dec 27): a new reaction is a video, so React is offered only while video posts are open.
+  const videoReactions = useVideoReactionsOpen()
+  const takeAllowed = reactionsOn && reaction?.takeAllowed === true && !post.isMine && videoReactions
   // SP-PRODUCT-004 2.7 (creator_styling): the creator's own styling, if any, on top of the automatic format.
   const creatorStyle = usePostStyle(post.id, body, styleCandidate)
   const editorial = styleCandidate && creatorStyle !== null

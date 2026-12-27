@@ -40,9 +40,15 @@ export type SequenceProblem =
   | 'pauses_too_close'
   | 'clips_too_long'
   | 'text_not_allowed'
+  | 'needs_clip'
 
 /** Every problem with a set of pieces against an original of the given length (empty when it can be published). */
-export function sequenceProblems(pieces: Piece[], originalMs: number, opts: { textAllowed?: boolean } = {}): SequenceProblem[] {
+/**
+ * clipRequired (founder decision, Dec 27, "limit reactions to video"): a new reaction must carry at least one clip of
+ * the reactor's own; lines of text may go with the clips, never stand alone. The app's editor asks for it; off, the
+ * rules as they were (the server still accepts a sequence of text alone).
+ */
+export function sequenceProblems(pieces: Piece[], originalMs: number, opts: { textAllowed?: boolean; clipRequired?: boolean } = {}): SequenceProblem[] {
   const out = new Set<SequenceProblem>()
   const textAllowed = opts.textAllowed ?? true // D4
   if (pieces.length === 0) out.add('empty')
@@ -61,6 +67,7 @@ export function sequenceProblems(pieces: Piece[], originalMs: number, opts: { te
     if (pointed && p.atMs !== undefined && (p.atMs < 0 || p.atMs > originalMs)) out.add('point_outside')
   }
   if (clipMs > MAX_TOTAL_CLIP_MS) out.add('clips_too_long')
+  if (opts.clipRequired && pieces.length > 0 && !pieces.some((p) => p.clip !== undefined)) out.add('needs_clip')
   const pauses = pieces.filter((p) => p.placement === 'pause' && p.atMs !== undefined).map((p) => p.atMs!).sort((a, b) => a - b)
   for (let i = 1; i < pauses.length; i++) if (pauses[i] - pauses[i - 1] < MIN_PAUSE_GAP_MS) out.add('pauses_too_close')
   return [...out]

@@ -13,7 +13,7 @@ import { AppApiProvider } from './AppApiContext'
 import { PostMetaProvider } from './content'
 import { PostItem } from './components'
 import { ToastProvider } from '../components/ui'
-import { UploadReaction, WriteReaction } from './reactionFlow'
+import { UploadReaction } from './reactionFlow'
 import { resetReactionTipForTests, reactionSplitCase, reactionSplitCopy } from './reactionIcon'
 import { PERMANENCE_COPY, PERMANENCE_NOTICE_VERSION, PermanenceSettingPanel, permanenceDisplay } from './reactionPermanence'
 
@@ -300,7 +300,7 @@ describe('005C: nothing implies a 50/50 split or earnings while live_points is o
   })
 
   it('the publish step with the offer: no note and nothing about earning', async () => {
-    show(flowApi({ reactionPermanence: true, reactionIdentity: true }), <WriteReaction original={textOriginal} options={{ joining: false, permanenceOffered: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
+    await write(flowApi({ reactionPermanence: true, reactionIdentity: true }), true)
     await screen.findByTestId('permanence-offer')
     expect(document.body.textContent ?? '').not.toMatch(NO_EARNINGS)
     expect(screen.queryByTestId('reaction-points-note')).toBeNull()
@@ -425,10 +425,13 @@ function flowApi(f: Partial<Features>) {
     acceptReactionPermanence: vi.fn(async () => undefined),
   }
 }
-function write(api: ReturnType<typeof flowApi>, permanenceOffered?: boolean) {
+// A reaction is a video (founder decision, Dec 27): the publish step is a chosen video with its caption.
+async function write(api: Partial<AppApi>, permanenceOffered?: boolean, caption = 'Love this') {
+  vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
   const onShared = vi.fn()
-  show(api, <WriteReaction original={textOriginal} options={{ joining: false, ...(permanenceOffered === undefined ? {} : { permanenceOffered }) }} onShared={onShared} onCancel={vi.fn()} />)
-  fireEvent.change(screen.getByTestId('reaction-write-text'), { target: { value: 'Love this' } })
+  show(api, <UploadReaction original={textOriginal} options={{ joining: false, ...(permanenceOffered === undefined ? {} : { permanenceOffered }) }} onShared={onShared} onCancel={vi.fn()} measure={async () => 5000} />)
+  fireEvent.change(screen.getByTestId('reaction-upload-input'), { target: { files: [new File(['v'], 'mine.mp4', { type: 'video/mp4' })] } })
+  fireEvent.change(await screen.findByTestId('reaction-caption'), { target: { value: caption } })
   return onShared
 }
 
@@ -436,7 +439,7 @@ describe('005C: the author accepts at publication, only when offered', () => {
   it('switch off, offered or not: Share reaction exactly as today, nothing accepted', async () => {
     for (const offered of [undefined, false, true]) {
       const api = flowApi({})
-      const onShared = write(api, offered)
+      const onShared = await write(api, offered)
       await waitFor(() => expect(api.features).toHaveBeenCalled())
       await settle()
       expect(screen.queryByTestId('permanence-offer')).toBeNull()
@@ -451,7 +454,7 @@ describe('005C: the author accepts at publication, only when offered', () => {
   it('switch on but not offered (or the field absent, or no acceptance call): Share reaction as today', async () => {
     for (const offered of [undefined, false]) {
       const api = flowApi({ reactionPermanence: true })
-      const onShared = write(api, offered)
+      const onShared = await write(api, offered)
       await settle()
       expect(screen.queryByTestId('permanence-offer')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Share reaction' }))
@@ -461,7 +464,7 @@ describe('005C: the author accepts at publication, only when offered', () => {
     }
     // The test harness answers any missing call, so the call is named and absent here.
     const noCall = { ...flowApi({ reactionPermanence: true }), acceptReactionPermanence: undefined }
-    show(noCall, <WriteReaction original={textOriginal} options={{ joining: false, permanenceOffered: true }} onShared={vi.fn()} onCancel={vi.fn()} />)
+    await write(noCall as Partial<AppApi>, true)
     await settle()
     expect(screen.queryByTestId('permanence-offer')).toBeNull()
     expect(screen.getByRole('button', { name: 'Share reaction' })).toBeTruthy()
@@ -469,7 +472,7 @@ describe('005C: the author accepts at publication, only when offered', () => {
 
   it('offered: the notice and the two choices; keep accepts for the same request id, then publishes', async () => {
     const api = flowApi({ reactionPermanence: true })
-    const onShared = write(api, true)
+    const onShared = await write(api, true)
     const notice = await screen.findByTestId('permanence-offer')
     expect(notice.textContent).toBe(
       'Grace Ade lets reactions keep their post. Your reaction will keep showing it as it is now, even if Grace Ade deletes it later. It can still be removed for privacy, copyright, safety or moderation reasons.',
@@ -485,14 +488,14 @@ describe('005C: the author accepts at publication, only when offered', () => {
     expect(api.acceptReactionPermanence).toHaveBeenCalledTimes(1)
     const [originalId, requestId] = api.acceptReactionPermanence.mock.calls[0] as unknown as [string, string]
     expect(originalId).toBe(O)
-    expect(api.createReaction).toHaveBeenCalledWith(O, 'Love this', requestId, null)
+    expect(api.createReaction).toHaveBeenCalledWith(O, 'Love this', requestId, { uploadId: 'u1' })
     // Accepted before publishing.
     expect(api.acceptReactionPermanence.mock.invocationCallOrder[0]).toBeLessThan(api.createReaction.mock.invocationCallOrder[0])
   })
 
   it('offered: without keeping it publishes and accepts nothing', async () => {
     const api = flowApi({ reactionPermanence: true })
-    const onShared = write(api, true)
+    const onShared = await write(api, true)
     fireEvent.click(await screen.findByRole('button', { name: 'Publish without keeping it' }))
     await waitFor(() => expect(onShared).toHaveBeenCalled())
     expect(api.acceptReactionPermanence).not.toHaveBeenCalled()
@@ -501,7 +504,7 @@ describe('005C: the author accepts at publication, only when offered', () => {
   it('accepted, the publish failed, then "without": a new request id, so the acceptance is never used', async () => {
     const api = flowApi({ reactionPermanence: true })
     api.createReaction.mockRejectedValueOnce(new AppApiError('network'))
-    const onShared = write(api, true)
+    const onShared = await write(api, true)
     fireEvent.click(await screen.findByRole('button', { name: 'Publish and keep the original' }))
     await screen.findByTestId('reaction-share-error')
     const accepted = (api.acceptReactionPermanence.mock.calls[0] as unknown as [string, string])[1]
@@ -514,7 +517,7 @@ describe('005C: the author accepts at publication, only when offered', () => {
   it('the offer withdrawn meanwhile: said once without "Try again", and only Share reaction is left', async () => {
     const api = flowApi({ reactionPermanence: true })
     api.acceptReactionPermanence.mockRejectedValueOnce(new AppApiError('permanence_not_offered'))
-    write(api, true)
+    await write(api, true)
     fireEvent.click(await screen.findByRole('button', { name: 'Publish and keep the original' }))
     const error = await screen.findByTestId('reaction-share-error')
     expect(error.textContent).toBe("This post's creator doesn't let reactions keep their post. You can still publish your reaction.")

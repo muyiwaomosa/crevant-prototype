@@ -253,7 +253,7 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
         postTakes: async () => [REACTION],
         postReactions: async () => ({ [ORIGINAL.id]: { takes: 1, takeAllowed: true, reaction: null } }) as never,
         comments: async () => [],
-        videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10 }),
+        videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }),
       } as never,
     )
   it('v8 layout: the headline, the counts pill, React, and the reactions rail; the status bar goes dark over the photo', async () => {
@@ -313,12 +313,59 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
     fireEvent.click(react)
     const sheet = await screen.findByTestId('v8-react-sheet')
     expect(within(sheet).getByTestId('v8-react-upload')).toBeTruthy()
-    expect(within(sheet).getByTestId('v8-react-write')).toBeTruthy()
+    // A reaction is a video (founder decision, Dec 27): no Write.
+    expect(within(sheet).queryByTestId('v8-react-write')).toBeNull()
     // Record only with take_capture, live_camera and video posts.
     expect(within(sheet).queryByTestId('v8-react-record')).toBeNull()
     expect(sheet.textContent).not.toMatch(/point|50\/50/i)
     fireEvent.keyDown(sheet, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('v8-react-sheet')).toBeNull())
+  })
+  it('a reaction is a video (Dec 27): the React sheet offers exactly Record (Film one now) and Video (From library), nothing in words or photos', async () => {
+    setSkin(skin)
+    renderApp(
+      makeApi(
+        { ...V3, reactions: true, reactionsAvailable: true, takeV2: true, videoPosts: true, takeCapture: true, liveCamera: true },
+        {
+          post: async (id: string) => (id === ORIGINAL.id ? ORIGINAL : null),
+          postTakes: async () => [REACTION],
+          postReactions: async () => ({ [ORIGINAL.id]: { takes: 1, takeAllowed: true, reaction: null } }) as never,
+          comments: async () => [],
+          videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }),
+        } as never,
+      ),
+      `/app/post/${ORIGINAL.id}`,
+    )
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    fireEvent.click(await within(screen.getByTestId('post-actions')).findByRole('button', { name: /^React/ }))
+    const sheet = await screen.findByTestId('v8-react-sheet')
+    const ways = within(within(sheet).getByRole('group', { name: 'Ways to react' })).getAllByRole('button')
+    expect(ways.map((b) => b.dataset.testid)).toEqual(['v8-react-record', 'v8-react-upload'])
+    expect(ways.map((b) => b.textContent)).toEqual(['RecordFilm one now', 'VideoFrom library'])
+    expect(sheet.textContent).not.toMatch(/Write|In your words|a photo|Photo/)
+  })
+  it('a reaction is a video (Dec 27): with video posts off, the post page offers no React (no dead sheet), and its reactions still show', async () => {
+    setSkin(skin)
+    renderApp(
+      makeApi(
+        { ...V3, reactions: true, reactionsAvailable: true, takeV2: true },
+        {
+          post: async (id: string) => (id === ORIGINAL.id ? ORIGINAL : null),
+          postTakes: async () => [REACTION],
+          postReactions: async () => ({ [ORIGINAL.id]: { takes: 1, takeAllowed: true, reaction: null } }) as never,
+          comments: async () => [],
+          videoStatus: async () => ({ enabled: false, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }),
+        } as never,
+      ),
+      `/app/post/${ORIGINAL.id}`,
+    )
+    await waitFor(() => expect(screen.getByTestId('post').getAttribute('data-variant')).toBe('v8-detail'))
+    const rail = await screen.findByTestId('v8-post-reactions')
+    await waitFor(() => expect(within(rail).getByRole('heading').textContent).toBe('1 reaction'))
+    await act(async () => new Promise((r) => setTimeout(r, 40)))
+    expect(screen.queryByTestId('v8-react')).toBeNull()
+    expect(screen.queryByTestId('v8-add-yours')).toBeNull()
+    expect(screen.queryByTestId('v8-react-sheet')).toBeNull()
   })
   // Founder report (Production, Dec 26): React after opening a video post did nothing until he went back and reacted
   // from Home. The sheet was drawn inside the page, and the page's entry animation (filled with a transform) made the
@@ -334,7 +381,7 @@ describe.each(['light', 'dark'] as const)('the post page, %s skin', (skin) => {
         {
           postTakes: async () => [REACTION],
           comments: async () => [],
-          videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10 }),
+          videoStatus: async () => ({ enabled: true, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }),
           post: async (id: string) => (id === ORIGINAL.id ? post : null),
           postReactions: async () => ({ [ORIGINAL.id]: { takes: 1, takeAllowed: true, reaction: null } }) as never,
           postExtras: async (ids: string[]) => (kind === 'story' ? Object.fromEntries(ids.map((id) => [id, { skin: null, story }])) : {}),

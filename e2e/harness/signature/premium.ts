@@ -117,6 +117,25 @@ export function premiumOverrides(o: {
             { id: 'pc3', postId: pid, author: o.noor, body: 'Which stall?', createdAt: o.ago(0.05), isMine: false },
           ]
         : ((await base.comments!(pid)) as never),
+    // The conversation on Priya's post (conversations on, as on Staging): the same three comments in the threaded view, so
+    // a comment can be checked without "Share as your reaction" (founder decision, Dec 27: reactions are videos only).
+    conversation: async (pid: string) =>
+      pid === lead.id
+        ? {
+            postId: pid,
+            enabled: true,
+            isCreator: false,
+            state: 'none' as const,
+            readAt: o.ago(1),
+            unread: 0,
+            pinnedId: null,
+            comments: [
+              { id: 'pc1', parentId: null, rootId: null, author: o.lena, replyTo: null, body: 'Those figs! Save me a few for Sunday.', createdAt: o.ago(0.2), isMine: false, hidden: false },
+              { id: 'pc2', parentId: null, rootId: null, author: o.marcus, replyTo: null, body: 'Wild garlic season is the best season. Pesto incoming?', createdAt: o.ago(0.1), isMine: false, hidden: false },
+              { id: 'pc3', parentId: 'pc1', rootId: 'pc1', author: o.noor, replyTo: o.lena, body: 'Which stall?', createdAt: o.ago(0.05), isMine: false, hidden: false },
+            ],
+          }
+        : null,
     postReactions: async (ids: string[]) => {
       const rest = (await base.postReactions!(ids.filter((i) => !reactionIds.has(i)))) as Record<string, PostReactionInfo>
       return { ...rest, ...Object.fromEntries(ids.filter((i) => reactionIds.has(i)).map((i) => [i, info({ state: 'available', originalCreator: o.marcus, original: ORIGINAL })])) }

@@ -56,8 +56,8 @@ const item = (p: Post, likes: number) => ({
   likedByMe: false,
 })
 
-type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }>; popular?: Post[] | 'throws' }
-function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras, popular }: Opts = {}): AppApi {
+type Opts = { switches?: Partial<Features>; reads?: 'ok' | 'missing' | 'empty' | 'null' | 'throws' | 'pending'; clique?: Relationship[]; extras?: Record<string, { skin: string | null; story: string | null }>; popular?: Post[] | 'throws'; videos?: boolean }
+function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA), rel(MARCUS)], extras, popular, videos = true }: Opts = {}): AppApi {
   const never = new Promise<never>(() => {})
   const feed = (kind: 'rail' | 'top') => {
     if (reads === 'empty') return async () => []
@@ -87,6 +87,9 @@ function makeApi({ switches = {}, reads = 'ok', clique = [rel(PRIYA), rel(LENA),
     postReactions: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { takes: id === PHOTO.id ? 2 : 0, takeAllowed: true, reaction: null } satisfies PostReactionInfo])),
     postMeta: async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { topic: null, topicLabel: null, editedAt: null, savedByMe: false, repostCount: 3, repostedByMe: false }])),
     postTakes: async (id: string) => (id === PHOTO.id ? [TAKE1, TAKE2] : []),
+    // Founder decision (Dec 27): a reaction is a video, so React is offered only while video posts are open.
+    videoStatus: async () => ({ enabled: videos, canTest: false, maxSeconds: 300, maxBytes: 1e9, maxSourceBytes: 1e9, dailyLimit: 10, postedToday: 0, memberCapBytes: 1e10, memberUsedBytes: 0 }),
+    videoLinks: async () => ({}),
   }
   if (reads !== 'missing') {
     // The reads' sample rows (the structural shapes v8/HomeReactions.tsx reads).
@@ -356,6 +359,23 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(within(card).getByTestId('clique-manage').getAttribute('aria-label')).toBe('Add to Clique')
     expect(within(card).queryByTestId('clique-card-summary')).toBeNull()
     expect(screen.queryByTestId('clique-fold')).toBeNull()
+  })
+
+  it('a reaction is a video (Dec 27): with video posts off, no card offers React, and the reactions strip and its list still show', async () => {
+    renderApp(makeApi({ videos: false }))
+    await loaded()
+    await settle()
+    await waitFor(() => expect(screen.getAllByTestId('post').every((c) => c.dataset.variant === 'v8')).toBe(true))
+    const cards = screen.getAllByTestId('post')
+    const photo = cards.find((c) => c.dataset.postId === PHOTO.id)!
+    for (const c of cards) await waitFor(() => expect(within(c).getByTestId('post-actions')).toBeTruthy())
+    await settle()
+    expect(screen.queryByTestId('add-take')).toBeNull()
+    expect(screen.queryByTestId('v8-react')).toBeNull()
+    // Existing reactions are still there to read.
+    const strip = await within(photo).findByTestId('v8-reaction-strip')
+    expect(strip.textContent).toContain('reacted')
+    expect(within(photo).queryByTestId('v8-reaction-strip-add')).toBeNull()
   })
 
   it('cards are colour blocks: chip, caption on the colour, the counts pill (Like, Comment, Repost, Save, Share) and the React pill', async () => {
