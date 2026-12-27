@@ -746,7 +746,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   visual_first: {
     title: 'Visual first',
-    body: "A new post needs a photo or video; the caption stays optional. Written reactions, comments and Official posts are unchanged. Posts with only text, and reactions to them, leave Home, the Clique strip, Discover, search, reposts, recommendations and other members' profiles; each member still sees all of their own on their profile, and a post's own link still opens. Nothing is deleted: every post, comment, like, repost, report and point is kept. Off: text posts publish and appear everywhere, as before.",
+    body: "A new post needs a photo or video; the caption stays optional. Comments and Official posts are unchanged (reactions are videos since Dec 27; earlier written reactions still show). Posts with only text, and reactions to them, leave Home, the Clique strip, Discover, search, reposts, recommendations and other members' profiles; each member still sees all of their own on their profile, and a post's own link still opens. Nothing is deleted: every post, comment, like, repost, report and point is kept. Off: text posts publish and appear everywhere, as before.",
   },
   design_v3: {
     title: 'v8 redesign (the whole app)',
