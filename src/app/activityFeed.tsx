@@ -8,6 +8,7 @@ import { Message, Spinner } from '../public/auth/AuthUi'
 import { messageFor, type ActivityFeedItem, type ActivityKind, type MemberSummary, type MyConversation, type NewPostActivityItem, type Post } from './api'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatar, When, profilePath } from './components'
+import { commentText } from './commentPhotos'
 import { commentPath, useConversationsOn } from './conversations'
 import { useDesignV2On, useDesignV3On } from './designV2'
 import { useBack } from './navigation'
@@ -547,7 +548,7 @@ function ConversationList({ list, error, signature }: { list: MyConversation[] |
                         <MemberAvatar member={r.author} size={20} />
                       </span>
                       <span className="line-clamp-2 min-w-0 break-words">
-                        <b className="font-semibold text-ink-900">{r.author.displayName}:</b> {r.body}
+                        <b className="font-semibold text-ink-900">{r.author.displayName}:</b> {commentText(r.body)}
                       </span>
                     </span>
                   ))}
@@ -614,7 +615,7 @@ function FeedRowItem({ row, onOpen, reactionMark, signature = false }: { row: Fe
         <span className="block text-body text-ink-900">
           <b className="font-semibold">{actorsText(row.actors)}</b> {verb}
         </span>
-        {row.items.length === 1 && newest.excerpt && <span className="mt-0.5 line-clamp-2 block text-meta text-ink-600">{newest.excerpt}</span>}
+        {row.items.length === 1 && (newest.excerpt || (newest.excerpt === '' && (row.kind === 'comment' || row.kind === 'reply'))) && <span className="mt-0.5 line-clamp-2 block text-meta text-ink-600">{commentText(newest.excerpt)}</span>}
         <span className="mt-0.5 block text-caption text-sp-muted">
           <When iso={newest.at} />
         </span>

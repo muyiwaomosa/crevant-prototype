@@ -492,3 +492,14 @@ Text posts and profile pictures are unaffected by all three.
 10. Turning photos off pauses photo uploads; existing photos still show.
 11. A downloaded photo has no location or camera data.
 12. Profile pictures work exactly as before.
+
+## Photos in comments (v8.3, 20270131980000)
+
+Comment and reply photos use this same pipeline: the same uploads, limits, bucket, deletion queue and evidence hold.
+The extra rules:
+
+* `comment_photos` is created off.
+* There is a limit of 20 comment photos a day.
+* Each comment photo also counts toward the shared 30 uploads a day, and is refused after 10 photo posts in a day.
+
+The decisions, the founder's Production steps and the rollback are in `docs/design-v3/V83-COMMENT-PHOTOS.md`.

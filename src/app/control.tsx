@@ -752,6 +752,10 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
     title: 'v8 redesign (the whole app)',
     body: "Turns on the full v8 redesign from the founder-approved prototype: every member screen in the new look (Home, Discover and interest pages, posts and reactions, Create, profiles, My Split and Community Champions, Activity, Insights, Settings and the sheets), in both the Light and Dark skins. It turns on the design_v2 visual system too. Only the look changes: no post, point, reward or analytics changes. Off: the app is exactly today's app.",
   },
+  comment_photos: {
+    title: 'Photos in comments',
+    body: "Members can add one photo to a comment or a reply, with or without words, up to 20 a day; each also counts toward the shared 30 photo uploads a day (and none after 10 photo posts in a day). Photos are re-encoded with no location or camera details kept, follow the photo switch and audience, show only to people who can see the comment, and can be reported; a photo never earns points. Needs Conversations and Photos on. Keep this off until Production requires privacy notice 1.6 (the founder's policy requirement run is confirmed). Off: nobody can add a photo to a comment; photos already in comments still show.",
+  },
 }
 
 export function SwitchesPanel() {

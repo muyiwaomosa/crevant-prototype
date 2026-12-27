@@ -125,7 +125,9 @@ create function pg_temp.member_function_count() returns integer language sql sta
              -- member's own wording read.
              + case when to_regprocedure('public.app_champions_set_show(boolean, text)') is not null then 2 else 0 end
              -- Splitpost v8.1 (20270131600000): a post's colour skin and story, saved and read.
-             + case when to_regprocedure('public.app_post_extras(uuid[])') is not null then 2 else 0 end $$;
+             + case when to_regprocedure('public.app_post_extras(uuid[])') is not null then 2 else 0 end
+             -- Splitpost v8.3 (20270131980000): a comment or reply with a photo, the pre-upload check and the photo paths.
+             + case when to_regprocedure('public.app_comment_photos(uuid[])') is not null then 3 else 0 end $$;
 -- SP-ACT-001 Release 1 (20270119000000): finishing joining answers accounts without membership (like the claim),
 -- and visitors may ask a link's coarse status and record a funnel step (tested in 700).
 -- SP-ACT-001 R1.9 (20270120000000): anyone may read the required document versions (tested in 710), so it

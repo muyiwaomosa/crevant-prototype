@@ -463,7 +463,8 @@ behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
   `expected_commit` = the full SHA of `main` that contains 20270131970000, `confirm_project_ref` = the member
   Production project reference, `confirm_phrase` = `APPLY TO MEMBER PRODUCTION`, `backup_confirmed` ticked after
   confirming a current backup or restore point. The plan must list exactly 20270131970000 (stop if it lists anything
-  else); approve the plan, then the apply. Afterwards the member checks report check 156 passed. Record the run in the
+  else), or, once 20270131980000 (photos in comments, below) is on `main` too and not yet applied, exactly
+  20270131970000 and 20270131980000 in that order; approve the plan, then the apply. Afterwards the member checks report check 156 passed. Record the run in the
   evidence log and move `appliedThrough` in `config/member-production-schema.json` to 20270131970000 in a reviewed PR.
 * **Rollback.** Forward only on member Production through the workflows. If the founder decides to undo it:
   `scripts/db/staging-rollback-v83-video-only-reactions.sql` (`mode=check`, then `mode=apply` with
@@ -539,6 +540,24 @@ minutes after the deploy is verified live** (`docs/RELEASE-GOVERNANCE.md`, rule 
 Then send the results (the event times and the read-only answers). A follow-up PR records the run: the evidence log
 row below, and `config/member-production-policies.json` updated to privacy 1.6-interim with the event time in
 `recorded`. Only after that is `comment_photos` considered.
+
+## Prepared, not yet released: 20270131980000 (v8.3 photos in comments)
+
+20270131980000 is approved for member Production (`supabase/members-independent-migrations.txt`; its check is
+`157_v83_comment_photos.sql`). It is not applied yet. The `comment_photos` switch is created off. It comes after
+20270131970000 (reactions are videos, above). The founder's steps, in order, are in
+`docs/design-v3/V83-COMMENT-PHOTOS.md`:
+
+1. Apply the migration on Staging, then on member Production. If 20270131970000 has not been applied there yet, the
+   plan lists exactly `20270131970000` and `20270131980000`, in that order, and both are applied together; if it
+   has (its apply recorded, `appliedThrough` 20270131970000), the plan lists exactly `20270131980000`. Stop if it
+   lists anything else.
+2. Deploy post-media to Staging, then to member Production (`docs/FUNCTIONS-DEPLOYMENT.md`).
+3. Privacy notice 1.6 is already published in the app. Run the founder step above
+   (`ops.set_policy_requirements` for 1.6-interim on member Production) and wait until its run is recorded.
+4. Turn the switch on, only after step 3 is confirmed.
+
+Add a row to the evidence log below once each run is done.
 
 ## Evidence log
 

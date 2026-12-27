@@ -12,6 +12,16 @@ PRESENT="position('reaction_video_required' in pg_get_functiondef('public.app_cr
 NEXT_SQL=scripts/db/rollback-v81-reactions-member.sql
 NEXT_LABEL='v8.1 reactions member'
 . scripts/db/rollback-ext-lib.sh
+# 20270131980000 (v8.3 photos in comments) is newer, and this rollback refuses while it is recorded. In the chain
+# (scripts/db/rollback-test.sh) its own test has already rolled it back; run alone, roll it back first, the same way
+# (comment_photos is created off and stays off here).
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270131980000')")" = t ]; then
+  if out=$(psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE V83 COMMENT PHOTOS' -f scripts/db/staging-rollback-v83-comment-photos.sql 2>&1); then
+    ok "20270131980000 (photos in comments, newer) rolled back first"
+  else
+    bad "the newer 20270131980000 could not be rolled back first: $(tail -2 <<<"$out" | tr '\n' ' ')"; finish
+  fi
+fi
 common_refusals
 refuses_with "another function reading the sequenced mark" "create function public.zz_reads_v83_mark() returns text language sql as \$f\$ select current_setting('splitpost.sequenced_take_clips', true) \$f\$;" "another function uses an object of 20270131970000"
 refuses_with "another function raising the refusal" "create function public.zz_raises_v83() returns void language plpgsql as \$f\$ begin raise exception 'reaction_video_required'; end \$f\$;" "another function uses an object of 20270131970000"

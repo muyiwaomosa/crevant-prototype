@@ -11,6 +11,7 @@ import { withV8Home } from './v8home'
 import { withV8Discover } from './v8discover'
 import { withV81Post } from './v81post'
 import { withV83ReactView } from './v83reactview'
+import { withV83CommentPhotos } from './v83commentPhotos'
 
 type Person = { id: string; username: string; displayName: string }
 
@@ -151,7 +152,9 @@ export function premiumOverrides(o: {
   // v8 My Split + Champions (TEST ONLY): sample Community Champions boards.
   // v8.1 Discover (&disc=long) and the Clique member screen's catch-up read (v8discover.ts).
   const v81 = withV8Discover(v8, { post, photo, priya: o.priya, marcus: o.marcus, noor: o.noor, lena: o.lena })
-  return { ...v81, ...premiumSplitOverrides(v81, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
+  // v8.3 photos in comments (&cp=1, v83commentPhotos.ts): comment_photos on and photo comments on Priya's market haul.
+  const v83 = withV83CommentPhotos(v81, { leadId: lead.id, me: o.me, lena: o.lena, marcus: o.marcus, noor: o.noor, ago: o.ago })
+  return { ...v83, ...premiumSplitOverrides(v83, [o.priya.id, o.marcus.id, o.noor.id, o.lena.id, o.theo.id, o.hana.id, null, o.me.id, null, null]) }
 }
 
 /** PR B (TEST ONLY): Discover's reads and the profile reads, from the same sample people and photos. */

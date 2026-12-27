@@ -35,7 +35,8 @@
 // /check, /video-begin, /video-verify, /video-poster, /video-links, /video-segment-links,
 // /video-test-link (signed-in members; the database decides), /drain (the schedule),
 // /sample (the founder's sample media upload workflow), /poster-backfill (the founder's Staging poster workflow,
-// 20270130700000: Staging and local only, with the sample media key).
+// 20270130700000: Staging and local only, with the sample media key), /comment-photo and /comment-links (Splitpost v8.3
+// photos in comments, 20270131980000: the photo steps after app_comment_photo_ready, and links for comment photos).
 import { handle, posterBackfillAllowedFor, productionPosterBackfillFor, type Bucket, type Deps, type DrainBucket, type RpcResult } from './handler.ts'
 import { BUILD_HEADER, BUILD_ID, corsHeaders, memberFunctionRole, refusalReason } from '../_shared/policy.ts'
 

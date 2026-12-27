@@ -40,9 +40,12 @@ const laterHeld = (root) => [
     // The v8.1 Champions and reactions migrations (20270131700000, 20270131800000) were released without ever being held:
     // older copies keep them held.
     .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)',
-      '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)',
-      // v8.3 video-only reactions (20270131970000), never held either.
-      '20270131970000 released later without ever being held (v8.3 video-only reactions; older test copies only)'])
+      '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)'])
+    // Migrations written after the v8.1 applies and listed as independent for their own release (Splitpost v8.3 video-only
+    // reactions, 20270131970000, and photos in comments, 20270131980000, onwards): older copies keep them held too.
+    .concat(readFileSync(join(root, 'supabase/members-independent-migrations.txt'), 'utf8').split('\n')
+      .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270131800000')
+      .map((l) => `${l.slice(0, 14)} written after the v8.1 applies, awaiting its own release (older test copies only)`))
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')
@@ -97,7 +100,10 @@ const AFTER_SP004A = Object.fromEntries(Object.entries(BEFORE_SP005A_ALLOWLIST).
 // applies were recorded (scripts/fixtures/members-before-v81-ledger), so ahead of member Production in every scenario
 // below too.
 const AFTER_SP005A = Object.fromEntries(Object.entries(BEFORE_V81_LEDGER_ALLOWLIST).filter(([k]) => !(k in BEFORE_SP005A_ALLOWLIST)))
-const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003, ...AFTER_SP004A, ...AFTER_SP005A }
+// Entries for migrations written after the v8.1 applies (Splitpost v8.3 photos in comments, 20270131980000, onwards;
+// ahead of member Production until their own release): read from the repository's allowlist, ahead in every scenario.
+const AFTER_V81 = Object.fromEntries(Object.entries(realAllowlist).filter(([, e]) => e.migration.slice(0, 14) > '20270131800000'))
+const STILL_HELD = { ...UX13_AHEAD, ...PRODUCT003_AHEAD, ...AFTER_PRODUCT003, ...AFTER_SP004A, ...AFTER_SP005A, ...AFTER_V81 }
 const UX13_HELD = ['20270126400000', '20270126500000']
 const RELEASED = Object.fromEntries(Object.entries(realAllowlist).filter(([k]) => !(k in STILL_HELD)))
 const BASE = Object.fromEntries(Object.entries(RELEASED).filter(([k]) => !(k in AFTER_SP_UX_003)))
@@ -537,15 +543,22 @@ test('recording the SP-PRODUCT-007, v8 and v8.1 applies makes exactly their entr
     'app_member_since', 'app_my_videos_without_poster', 'app_post_extras', 'app_posts_takes', 'app_reactions_feed', 'app_set_post_extras', 'app_top_reactions'])
   assert.deepEqual([...new Set(Object.values(recorded).map((e) => e.migration.slice(0, 14)))].sort(),
     ['20270130600000', '20270131300000', '20270131600000', '20270131700000', '20270131800000'])
-  // Nothing else changed: every entry left is as it was.
-  for (const [k, e] of Object.entries(realAllowlist)) assert.deepEqual(e, BEFORE_V81_LEDGER_ALLOWLIST[k], k)
+  // Nothing else changed: every entry left is as it was (entries written after the v8.1 applies aside, AFTER_V81).
+  for (const [k, e] of Object.entries(realAllowlist)) if (!(k in AFTER_V81)) assert.deepEqual(e, BEFORE_V81_LEDGER_ALLOWLIST[k], k)
   const r = run(ROOT, { allowlist: { ...realAllowlist, ...recorded } })
   const stale = r.problems.map((p) => /stale entry ([^:]+):/.exec(p)?.[1]).filter(Boolean).sort()
   assert.deepEqual(stale, Object.keys(recorded).sort())
   assert.equal(r.problems.length, stale.length)
   // Before the record (appliedThrough 20270129200000) the same entries were all ahead and none stale.
-  assert.deepEqual(run(ROOT, { appliedThrough: '20270129200000', allowlist: BEFORE_V81_LEDGER_ALLOWLIST }).problems, [])
+  assert.deepEqual(run(ROOT, { appliedThrough: '20270129200000', allowlist: { ...BEFORE_V81_LEDGER_ALLOWLIST, ...AFTER_V81 } }).problems, [])
   assert.deepEqual(run(ROOT).problems, [])
   const held = readFileSync(join(ROOT, 'supabase/members-held-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
-  for (const e of Object.values(realAllowlist)) assert.ok(held.includes(e.migration.slice(0, 14)), `${e.migration} is held from member Production`)
+  // Every entry is for a held migration, or for one written after the v8.1 applies that awaits its own release (listed
+  // as independent: Splitpost v8.3 photos in comments, 20270131980000).
+  const independent = readFileSync(join(ROOT, 'supabase/members-independent-migrations.txt'), 'utf8').split('\n').filter((l) => /^\d{14} /.test(l)).map((l) => l.slice(0, 14))
+  for (const e of Object.values(realAllowlist)) {
+    const v = e.migration.slice(0, 14)
+    assert.ok(held.includes(v) || (v > '20270131800000' && independent.includes(v)), `${e.migration} is held from member Production, or awaits its own release`)
+  }
+  assert.deepEqual(Object.keys(AFTER_V81).sort(), ['app_add_comment_photo'])
 })
