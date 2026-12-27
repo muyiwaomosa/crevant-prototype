@@ -437,6 +437,40 @@ privileged paths can get around them; each is listed with what detects it.
 | **`CONNECTION LIMIT 0`** | Stops new sessions only. A member of the role (or a superuser) can `SET ROLE waitlist_writer` inside an existing session; the owner can raise the limit or set a password. | No one is granted those roles. The member check fails if the limit is not 0; the lock refuses if a session is open. |
 | **Identity marker** | Proves the hash is present, not who put it there; anyone with owner access can read the hash and copy it into another database, or (after disabling the triggers) change it. | A guard against a wrong connection string, not an insider. The member check fails if the marker's triggers are disabled. |
 
+## Prepared, not applied: 20270131970000 (v8.3, reactions are videos)
+
+Founder decisions of December 27, 2026: "limit reactions to video" and "block the written reactions on the server too".
+From the moment it is applied, a new reaction needs a video of the reacting member's own; written reactions, photo
+reactions, a sequence of text pieces only and a comment shared as a reaction without a video are refused with
+`reaction_video_required` (the app shows "Reactions are videos now. Add a comment instead."). Existing reactions are
+not touched and keep displaying. No switch (the block is unconditional), no new RPC, no point, ledger, award or reward
+rule change. Listed as a reviewed independent migration (never held); member check `156_v83_video_only_reactions.sql`;
+behaviour in `supabase/tests-local/99999_v83_video_only_reactions.sql`.
+
+* **What it changes.** `app_create_reaction` (20270130500000's definition) refuses unless `p_media` is a video upload
+  of the caller's own, or the call comes from `app_create_sequenced_reaction` carrying a clip (a transaction-local
+  mark); `app_create_sequenced_reaction` (20270128300000's definition) refuses a sequence with no clip;
+  `app_create_comment_reaction` is unchanged and refused through `app_create_reaction`. Insert on `social.reactions`,
+  `social.take_segments` and `social.comment_shares` is revoked from `service_role` (members never had it; no Edge
+  Function uses it).
+* **Order.** Release the app change that stops offering written, photo and shared-comment reactions (branch
+  `v83-videoreact`) first or together; an older app still offers Write, and members then see the message above
+  instead of a published reaction.
+* **Staging.** `Deploy database to staging` (`deploy-db-staging.yml`) on the `staging` branch, mode `plan`, then
+  `apply`, with the staging project reference.
+* **Member Production (the founder).** Once this is merged to `main` and Staging is accepted: Actions, **Release
+  database to member Production** (`release-db-members-production.yml`), Run workflow on `main` with
+  `expected_commit` = the full SHA of `main` that contains 20270131970000, `confirm_project_ref` = the member
+  Production project reference, `confirm_phrase` = `APPLY TO MEMBER PRODUCTION`, `backup_confirmed` ticked after
+  confirming a current backup or restore point. The plan must list exactly 20270131970000 (stop if it lists anything
+  else); approve the plan, then the apply. Afterwards the member checks report check 156 passed. Record the run in the
+  evidence log and move `appliedThrough` in `config/member-production-schema.json` to 20270131970000 in a reviewed PR.
+* **Rollback.** Forward only on member Production through the workflows. If the founder decides to undo it:
+  `scripts/db/staging-rollback-v83-video-only-reactions.sql` (`mode=check`, then `mode=apply` with
+  `REMOVE V8.3 VIDEO-ONLY REACTIONS 20270131970000`), run by the founder with the postgres login; it restores both
+  functions exactly and the server key's insert, keeps every reaction published since, and refuses once a later
+  migration is recorded. Tested by `scripts/db/rollback-v83-video-only-reactions-test.sh`.
+
 ## Pending founder step: Member Privacy Notice 1.6-interim (photos in comments)
 
 **Status: pending.** Member Privacy Notice 1.6-interim was approved by the founder word for word on December 27,

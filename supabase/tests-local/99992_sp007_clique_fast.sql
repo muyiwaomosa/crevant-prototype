@@ -32,6 +32,16 @@ begin
   if cond is not true then raise exception 'FAIL: visual first: %', what; end if;
 end $$;
 create function pg_temp.err(r jsonb) returns text language sql as $$ select r ->> 'error' $$;
+-- v8.3 (20270131970000): a written take as it was stored before reactions became videos (test only: the reaction
+-- functions refuse it now), written directly, to prove existing written takes keep reading as before.
+create function pg_temp.legacy_take(m text, original uuid, body text) returns uuid language plpgsql as $$
+declare v uuid;
+begin
+  insert into social.posts (author_id, body, client_request_id) values (pg_temp.u(m), body, gen_random_uuid()) returning id into v;
+  insert into social.reactions (post_id, reactor_id, original_post_id, original_creator_id)
+  select v, pg_temp.u(m), s.id, s.author_id from social.posts s where s.id = original;
+  return v;
+end $$;
 -- The ids a listing returns for member m (sql selects rows with an id column).
 create function pg_temp.ids(m text, sql text) returns uuid[] language sql as $$
   select coalesce(array(select (x #>> '{}')::uuid from jsonb_array_elements(pg_temp.q(m, 'select coalesce(jsonb_agg(z.id), ''[]''::jsonb) from (' || sql || ') z')) x), '{}') $$;
@@ -79,8 +89,9 @@ declare
 begin
   perform pg_temp.ok(not (select listable from social.posts where id = pg_temp.u('a1')), 'a text post is not listable');
   perform pg_temp.ok((select listable from social.posts where id = pg_temp.u('a3')), 'a photo post is listable');
-  t_photo := (pg_temp.q('05', format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, gen_random_uuid()))', pg_temp.u('a3'), 'take on the photo')) #>> '{}')::uuid;
-  t_text := (pg_temp.q('05', format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, gen_random_uuid()))', pg_temp.u('a2'), 'take on the words')) #>> '{}')::uuid;
+  -- Written takes as stored before 20270131970000 (the functions refuse new ones).
+  t_photo := pg_temp.legacy_take('05', pg_temp.u('a3'), 'take on the photo');
+  t_text := pg_temp.legacy_take('05', pg_temp.u('a2'), 'take on the words');
   perform pg_temp.ok(t_photo is not null and t_text is not null, 'setup: both takes publish');
   perform pg_temp.ok((select listable from social.posts where id = t_photo), 'a written take on a photo is listable');
   perform pg_temp.ok(not (select listable from social.posts where id = t_text), 'a written take on a text post is not listable');

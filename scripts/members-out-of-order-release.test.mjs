@@ -53,7 +53,9 @@ const laterHeld = (root) => [
     // The v8.1 Champions and reactions migrations (20270131700000, 20270131800000) were released without ever being held:
     // older copies keep them held.
     .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)',
-      '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)'])
+      '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)',
+      // v8.3 video-only reactions (20270131970000), never held either.
+      '20270131970000 released later without ever being held (v8.3 video-only reactions; older test copies only)'])
     .sort((x, y) => x.slice(0, 14).localeCompare(y.slice(0, 14)))
     .map((l) => [l.slice(0, 14), l])).values()],
 ].map((l) => `${l}\n`).join('')

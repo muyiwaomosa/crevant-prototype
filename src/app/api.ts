@@ -2795,6 +2795,8 @@ const MESSAGES: Record<string, string> = {
   not_required: 'There is nothing to accept right now.',
   // SP-PRODUCT-005C (20270129580000): the creator did not turn on Keep reactions (wording pending founder approval).
   permanence_not_offered: "This post's creator doesn't let reactions keep their post. You can still publish your reaction.",
+  // v8.3 (20270131970000): a new reaction needs a video of the member's own (written, photo and shared-comment reactions refused).
+  reaction_video_required: 'Reactions are videos now. Add a comment instead.',
   not_signed_in: 'Please sign in again.',
   profile_incomplete: 'Choose a username and display name first.',
   empty: 'Write something first.',

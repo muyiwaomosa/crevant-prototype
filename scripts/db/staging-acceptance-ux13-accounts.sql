@@ -348,6 +348,7 @@ declare
   first_dark uuid;
   fb uuid;
   grace_latest uuid;
+  r jsonb;
 begin
   if current_setting('sa.mode') <> 'seed' then
     return;
@@ -391,8 +392,21 @@ begin
   if current_setting('sa.purpose') = 'sp005' and ops.feature_on('reactions') then
     -- SP-PRODUCT-005 (sp005 only, while reactions is on): Maya reacts to Grace's latest post, in writing, through her own
     -- function, newest on Home, so Home, the reaction card and her profile's Reactions show a reaction.
-    p := (pg_temp.sa_get(reposter, pg_catalog.format('select public.app_create_reaction(%L, %L, gen_random_uuid())', grace_latest,
-            'Maya: this is exactly how our rehearsals go! (Staging acceptance test data, removed after each run.)')) #>> '{}')::uuid;
+    -- v8.3 (20270131970000): reactions are videos, so where her function refuses a written reaction
+    -- (reaction_video_required) it is written as a stored written reaction would be (still removed with the accounts).
+    r := pg_temp.sa_try(reposter, pg_catalog.format('select public.app_create_reaction(%L, %L, gen_random_uuid())', grace_latest,
+           'Maya: this is exactly how our rehearsals go! (Staging acceptance test data, removed after each run.)'));
+    if jsonb_typeof(r) = 'object' and r ->> 'error' = 'reaction_video_required' then
+      insert into social.posts (author_id, body, client_request_id)
+      values (reposter, 'Maya: this is exactly how our rehearsals go! (Staging acceptance test data, removed after each run.)', gen_random_uuid())
+      returning id into p;
+      insert into social.reactions (post_id, reactor_id, original_post_id, original_creator_id)
+      select p, reposter, x.id, x.author_id from social.posts x where x.id = grace_latest;
+    elsif jsonb_typeof(r) = 'object' then
+      raise exception 'Maya''s reaction: %', r ->> 'error';
+    else
+      p := (r #>> '{}')::uuid;
+    end if;
     update social.posts set created_at = pg_catalog.now() - interval '15 minutes' where id = p and author_id = reposter;
   end if;
 
