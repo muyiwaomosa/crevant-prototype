@@ -14,7 +14,8 @@ import { useVideoLinks } from './video'
 
 /**
  * SP-PRODUCT-004 3.3 (take_sequencing): building a sequenced take on the take screen. The member picks a way to react,
- * adds pieces (recorded with the camera, chosen from their files, or written), sets the moments in the original for
+ * adds pieces (recorded with the camera, chosen from their files, or written: a written line only alongside at least one
+ * clip, since a reaction is a video, founder decision Dec 27), sets the moments in the original for
  * pauses and picture in picture, retakes, edits, moves or deletes any piece, previews the whole take as viewers will
  * see it, and publishes. Recording an intro never needs the original to be played first.
  *
@@ -38,6 +39,7 @@ const PROBLEM_TEXT: Record<SequenceProblem, string> = {
   pauses_too_close: 'Leave at least a second between pauses.',
   clips_too_long: 'Your clips together can run up to 5 minutes.',
   text_not_allowed: 'Text pieces are not available.',
+  needs_clip: 'Add at least one video clip. A reaction is a video; lines of text go with your clips.',
 }
 
 let seq = 0
@@ -74,9 +76,9 @@ export function TakeSequenceEditor({
   onLive,
 }: {
   original: ReactionOriginal
-  /** Whether the member can record or upload clips now (video posts on); text pieces work either way. */
+  /** Whether the member can record or upload clips now (video posts on). Create shows this editor only while they are. */
   videos: boolean
-  /** live_camera: false hides recording (and Record again); choosing clips from files and text stay. */
+  /** live_camera: false hides recording (and Record again); choosing clips from files stays. */
   camera?: boolean
   onLive: (takeId: string) => void
 }) {
@@ -105,6 +107,7 @@ export function TakeSequenceEditor({
   const problems = sequenceProblems(
     ordered.map((p) => ({ placement: p.placement, ...(p.atMs !== undefined ? { atMs: p.atMs } : {}), ...(p.clip ? { clip: { uploadId: p.key, durationMs: p.clip.durationMs } } : { text: p.text }) })),
     isVideo ? originalMs : 0,
+    { clipRequired: true },
   )
   const busy = phase.kind === 'uploading' || phase.kind === 'posting'
   // SP-PRODUCT-005 B3: the caption is the reaction's text, so @ offers people as in the composer.
