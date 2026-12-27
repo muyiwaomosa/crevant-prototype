@@ -21,8 +21,10 @@ CP=00000000-0000-4000-8000-0000e8399004
 UW=00000000-0000-4000-8000-0000e8399005
 UP=00000000-0000-4000-8000-0000e8399006
 cleanup() {
-  q "delete from ops.media_deletions where path like '$U/%';
-     delete from auth.users where id = '$U';" >/dev/null 2>&1
+  # The account first: removing its uploads queues their files (ops.media_upload_removed), so the queue is cleared
+  # after, leaving no photo records for the rollback tests that follow (scripts/db/rollback-post-photos-test.sh).
+  q "delete from auth.users where id = '$U';
+     delete from ops.media_deletions where path like '$U/%';" >/dev/null 2>&1
 }
 trap cleanup EXIT
 common_refusals
