@@ -324,6 +324,7 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
   const names = { a: 'Ada Author', c: 'Cyra Creator', m: 'Mo Accepted', n: 'Nia Unaccepted' }
   const user = (k) => `s4c${k}${RUN}`
   let recorded = null
+  let recordedCap // the video storage cap before the run, as text ('null' when none)
   let tF = null
   try {
     // 1. Record each switch, then set the 004A configuration as the local founder.
@@ -344,6 +345,11 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
       if (s === 'video_posts') setDirectly(s, CONFIG[s], REASON)
       else throw new Error(`could not set ${s}: ${r.status} ${r.text.slice(0, 200)}`)
     }
+    // Video posts are open only with the switch on AND a video storage cap set (ops.videos_open). A reaction is a video
+    // (Dec 27), so React needs both: set a cap where this local database has none, as the publishing journey does, and
+    // put it back afterwards.
+    recordedCap = sql('select coalesce(video_storage_cap_bytes::text, \'null\') from ops.media_settings where id')
+    if (recordedCap === 'null') sql('update ops.media_settings set video_storage_cap_bytes = 50::bigint * 1024 * 1024 * 1024 where id')
     const now = sql(`select string_agg(feature || '=' || ${ON_OFF}, ',' order by feature) from ops.feature_switches where feature in (${SWITCHES.map((s) => `'${s}'`).join(', ')})`)
     const set = Object.fromEntries(now.split(',').map((r) => r.split('=')).map(([k, v]) => [k, v === 'on']))
     check('the 004A configuration is set on the local database (founder, with the reason)', SWITCHES.every((s) => set[s] === CONFIG[s]), now)
@@ -569,6 +575,15 @@ async function reactionOnHome(page, label, text, originalId, creatorName) {
         }
       } catch (e) {
         problems.push(String(e && e.message ? e.message : e))
+      }
+      if (recordedCap !== undefined) {
+        try {
+          sql(`update ops.media_settings set video_storage_cap_bytes = ${recordedCap === 'null' ? 'null' : `${recordedCap}::bigint`} where id`)
+        } catch (e) {
+          problems.push(`video storage cap: ${String(e && e.message ? e.message : e)}`)
+        }
+        const capNow = sql('select coalesce(video_storage_cap_bytes::text, \'null\') from ops.media_settings where id')
+        if (capNow !== recordedCap) problems.push(`video storage cap not restored (${capNow}, was ${recordedCap})`)
       }
       const back = SWITCHES.filter((s) => (sql(`select enabled from ops.feature_switches where feature = '${s}'`) === 't') !== recorded[s])
       check('every switch is back as recorded', problems.length === 0 && back.length === 0, [...problems, ...back.map((s) => `${s} not restored`)].join('; ') || SWITCHES.map((s) => `${s}=${recorded[s] ? 'on' : 'off'}`).join(', '))
