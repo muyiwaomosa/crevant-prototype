@@ -14,7 +14,8 @@
 --   photo, a take on V's text post and a repost of V's text post. W follows T, V and R. N follows no one and shares
 --   a topic with T and V that nobody else uses (so both would lead N's suggestions).
 --
--- Rows: publish (a text post is refused with media_required and stores nothing; a written take still publishes),
+-- Rows: publish (a text post is refused with media_required and stores nothing; a written take still publishes, or since
+-- 20270131970000 is refused with reaction_video_required; R's takes are then written as stored written takes),
 -- home (W's Home, Following and the older feed list the photo posts and the take on the photo, never a text post or
 -- the take on it; the photo post's caption comes with its picture), strip (the Clique strip and catch up count photo
 -- posts only), discover (N's Discover feed and content), search (the photo post is found, text posts are not),
@@ -92,6 +93,25 @@ create function pg_temp.vf_stored() returns text language sql as $$
                    (select count(*) from social.clique_members), (select count(*) from sim.points_ledger), (select count(*) from sim.loyalty_ledger),
                    (select md5(string_agg(id::text || body || coalesce(media_kind, '') || coalesce(deleted_at::text, ''), ',' order by id)) from social.posts)) $$;
 -- A standalone text post as visual first defines it (no media, not a take, not the official account's).
+-- v8.3 (20270131970000): reactions are videos. A take through the member's own function; where that function refuses a
+-- written take (reaction_video_required), the take is written as a stored written take would be (test data, this
+-- transaction only), and sa.v83_refused records that the refusal was seen.
+create function pg_temp.sa_take(p_member uuid, p_original uuid, p_body text, p_rq uuid default gen_random_uuid()) returns jsonb language plpgsql as $$
+declare r jsonb; v uuid;
+begin
+  r := pg_temp.sa_try(p_member, pg_catalog.format('select public.app_create_reaction(%L::uuid, %L, %L::uuid)', p_original, p_body, p_rq));
+  if jsonb_typeof(r) is distinct from 'object' or r ->> 'error' is distinct from 'reaction_video_required' then
+    return r;
+  end if;
+  perform set_config('sa.v83_refused', 'yes', true);
+  insert into social.posts (author_id, body, client_request_id) values (p_member, p_body, p_rq) returning id into v;
+  insert into social.reactions (post_id, reactor_id, original_post_id, original_creator_id)
+  select v, p_member, s.id, s.author_id from social.posts s where s.id = p_original;
+  return to_jsonb(v);
+end $$;
+-- Whether 20270131970000 (reactions are videos) is applied here.
+create function pg_temp.sa_v83() returns boolean language sql stable as $$
+  select position('reaction_video_required' in (select prosrc from pg_proc where oid = 'public.app_create_reaction(uuid, text, uuid, uuid, text)'::regprocedure)) > 0 $$;
 create function pg_temp.vf_text_original(p_post uuid) returns boolean language sql stable as $$
   select exists (select 1 from social.posts s where s.id = p_post and s.media_kind is null
                    and not exists (select 1 from social.reactions x where x.post_id = s.id)
@@ -128,9 +148,9 @@ begin
   update social.posts set created_at = now() - interval '1 day' where id in (pg_temp.vf('t_text'), pg_temp.vf('v_text'), pg_temp.vf('v_photo'));
   update social.posts set created_at = now() - interval '2 days' where id = pg_temp.vf('v_old');
   -- R's two takes and repost, through R's own functions.
-  r := pg_temp.sa_try(pg_temp.sa_p('r'), pg_catalog.format('select public.app_create_reaction(%L::uuid, %L, gen_random_uuid())', pg_temp.vf('v_photo'), 'quince take on the photo (test data)'));
+  r := pg_temp.sa_take(pg_temp.sa_p('r'), pg_temp.vf('v_photo'), 'quince take on the photo (test data)');
   insert into sa_posts values ('take_photo', (r #>> '{}')::uuid);
-  r := pg_temp.sa_try(pg_temp.sa_p('r'), pg_catalog.format('select public.app_create_reaction(%L::uuid, %L, gen_random_uuid())', pg_temp.vf('v_text'), 'medlar take on the words (test data)'));
+  r := pg_temp.sa_take(pg_temp.sa_p('r'), pg_temp.vf('v_text'), 'medlar take on the words (test data)');
   insert into sa_posts values ('take_text', (r #>> '{}')::uuid);
   perform pg_temp.sa_get(pg_temp.sa_p('r'), pg_catalog.format('select public.app_repost(%L::uuid)', pg_temp.vf('v_text')));
   update social.posts set created_at = now() - interval '1 hour' where id in (pg_temp.vf('take_photo'), pg_temp.vf('take_text'));
@@ -155,8 +175,13 @@ begin
   r := pg_temp.sa_try(pg_temp.sa_p('w'), 'select public.app_create_post(''just words (test data)'')');
   perform pg_temp.sa_row('publish', 'the older app_create_post(text) refuses it too', r ->> 'error' = 'media_required' and pg_temp.vf_stored() = before, r::text);
   r := pg_temp.sa_try(pg_temp.sa_p('w'), pg_catalog.format('select public.app_create_reaction(%L::uuid, %L, gen_random_uuid())', pg_temp.vf('v_photo'), 'a written take (test data)'));
-  perform pg_temp.sa_row('publish', 'a written take still publishes',
-    pg_catalog.jsonb_typeof(r) = 'string' and exists (select 1 from social.reactions x where x.post_id = (r #>> '{}')::uuid), r::text);
+  if pg_temp.sa_v83() then
+    perform pg_temp.sa_row('publish', 'a written take is refused with reaction_video_required and stores nothing (20270131970000: reactions are videos)',
+      r ->> 'error' = 'reaction_video_required' and pg_temp.vf_stored() = before, r::text);
+  else
+    perform pg_temp.sa_row('publish', 'a written take still publishes',
+      pg_catalog.jsonb_typeof(r) = 'string' and exists (select 1 from social.reactions x where x.post_id = (r #>> '{}')::uuid), r::text);
+  end if;
   -- The take stays (takes are permanent); from here, nothing more may change.
   perform set_config('sa.stored', pg_temp.vf_stored(), true);
 exception when others then
