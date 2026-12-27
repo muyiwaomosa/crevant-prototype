@@ -4891,8 +4891,9 @@ describe('feed and posting', () => {
           expect(within(sheet).queryByText(/text/i)).toBeNull()
           cleanup()
           renderApp('/app/new', api)
+          // The group is drawn before the switches load: wait for its buttons, not just the group.
           const modes = await screen.findByTestId('create-modes')
-          expect(within(modes).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo', 'Video'])
+          await waitFor(() => expect(within(modes).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Library', 'Photo', 'Video']))
           const text = screen.getByLabelText('Write a post')
           fireEvent.change(text, { target: { value: 'Words alone' } })
           const publish = within(screen.getByTestId('composer-bar')).getByRole('button', { name: 'Publish' }) as HTMLButtonElement
@@ -4915,7 +4916,8 @@ describe('feed and posting', () => {
           expect(cam.getUserMedia).not.toHaveBeenCalled()
           expect(cam.picks).not.toHaveBeenCalled()
           expect(text).toBeTruthy()
-          fireEvent.click(within(await screen.findByTestId('create-modes')).getByRole('button', { name: 'Text: write a text post' }))
+          // The group is drawn before the switches load: wait for the Text button itself.
+          fireEvent.click(await within(await screen.findByTestId('create-modes')).findByRole('button', { name: 'Text: write a text post' }))
           const box = screen.getByLabelText('Write a post')
           expect(screen.getAllByLabelText('Write a post')).toHaveLength(1)
           expect(document.activeElement).toBe(box)
