@@ -31,6 +31,17 @@ begin
   if cond is not true then raise exception 'FAIL: pkge: %', what; end if;
 end $$;
 create function pg_temp.err(r jsonb) returns text language sql as $$ select r ->> 'error' $$;
+-- v8.3 (20270131970000): reactions are videos. A stored video upload of member m's own, made directly (test only).
+create function pg_temp.vclip(m text) returns uuid language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into social.media_uploads (id, user_id, kind, full_path, feed_path, status, width, height, full_bytes, feed_bytes, stored_at,
+                                    duration_ms, codec, declared_bytes)
+  values (v, pg_temp.u(m), 'video', pg_temp.u(m) || '/' || v || '.mp4', pg_temp.u(m) || '/' || v || '-poster.jpg', 'stored', 1280, 720,
+          2000000, 60000, now(), 20000, 'avc1', 2000000);
+  return v;
+end $$;
+grant execute on function pg_temp.vclip(text) to authenticated;
 create function pg_temp.rq(rq text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-9000-0000000000' || rq)::uuid $$;
 grant execute on function pg_temp.rq(text) to authenticated, anon;
 -- A comment as member m on post p (a reply when parent is given), with request id rq.
@@ -67,6 +78,10 @@ create temp table live_before as
 select (select count(*) from sim.loyalty_awards) awards, (select count(*) from sim.loyalty_ledger) ledger,
        (select count(*) from sim.points_ledger) points, (select count(*) from sim.shadow_ledger) shadow;
 
+-- Video posts open (a take is a video since 20270131970000).
+update ops.media_settings set video_storage_cap_bytes = 53687091200 where id;
+update ops.feature_switches set enabled = true where feature = 'video_posts';
+
 \o
 do $$
 declare r jsonb; p1 uuid; b1 uuid; ac uuid; t1 uuid; bc uuid; kinds text[]; n jsonb;
@@ -100,7 +115,7 @@ begin
   bc := (r #>> '{}')::uuid;
   perform pg_temp.ok(pg_temp.err(pg_temp.q('04', pg_catalog.format('select to_jsonb(public.app_follow(%L::uuid))', pg_temp.u('02')))) is null, 'C follows A');
   perform pg_temp.ok(pg_temp.err(pg_temp.q('04', pg_catalog.format('select to_jsonb(public.app_repost(%L::uuid))', p1))) is null, 'C reposts');
-  r := pg_temp.q('03', pg_catalog.format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid))', p1, 'My take on the bread', pg_temp.rq('02')));
+  r := pg_temp.q('03', pg_catalog.format('select to_jsonb(public.app_create_reaction(%L::uuid, %L, %L::uuid, %L::uuid))', p1, 'My take on the bread', pg_temp.rq('02'), pg_temp.vclip('03')));
   perform pg_temp.ok(pg_temp.err(r) is null, 'B takes: ' || r::text);
   t1 := (r #>> '{}')::uuid;
   r := pg_temp.q('02', pg_catalog.format('select to_jsonb(public.app_add_conversation_comment(%L::uuid, %L, %L::uuid))', b1, 'A answers B', pg_temp.rq('03')));

@@ -53,6 +53,18 @@ $$;
 create function pg_temp.call(m text, sql text, variadic a text[]) returns jsonb language sql as $$
   select pg_temp.q(m, pg_catalog.format(sql, variadic a));
 $$;
+-- A stored video of member m's own (v8.3, 20270131970000: a take, a shared comment included, is a video).
+create function pg_temp.clip(m text) returns uuid language plpgsql as $$
+declare r jsonb; v uuid;
+begin
+  r := pg_temp.q(m, 'select to_jsonb(b.upload_id) from public.app_video_upload_begin(2000000, 20000, ''post'') b');
+  perform pg_temp.ok(pg_temp.err(r) is null, 'upload by ' || m || ': ' || r::text);
+  v := (r #>> '{}')::uuid;
+  set local role service_role;
+  perform public.svc_video_upload_stored(v, 2000000, 1280, 720, 20000, 'avc1');
+  reset role;
+  return v;
+end $$;
 
 set role supabase_auth_admin;
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, created_at)
@@ -207,10 +219,14 @@ begin
   -- 5. Sharing a comment as a take.
   perform pg_temp.ok(pg_temp.err(pg_temp.call('03', 'select to_jsonb(public.app_create_comment_reaction(%L::uuid, %L, %L::uuid))', c1::text, 'Quote', pg_temp.rq('16')::text)) = 'not_available',
                      'reactions off: no share');
-  update ops.feature_switches set enabled = true where feature = 'reactions';
+  update ops.feature_switches set enabled = true where feature in ('reactions', 'video_posts');
+  update ops.media_settings set video_storage_cap_bytes = 53687091200 where id;
   perform pg_temp.ok(pg_temp.err(pg_temp.call('03', 'select to_jsonb(public.app_create_comment_reaction(%L::uuid, %L, %L::uuid))', c2::text, 'Quote', pg_temp.rq('17')::text)) = 'not_found',
                      'a hidden comment is not shared');
-  r := pg_temp.call('03', 'select to_jsonb(public.app_create_comment_reaction(%L::uuid, %L, %L::uuid))', c1::text, 'C said it well', pg_temp.rq('18')::text);
+  -- v8.3 (20270131970000): a comment shared with no video of the member's own is a written reaction, refused.
+  perform pg_temp.ok(pg_temp.err(pg_temp.call('03', 'select to_jsonb(public.app_create_comment_reaction(%L::uuid, %L, %L::uuid))', c1::text, 'C said it well', pg_temp.rq('18')::text)) = 'reaction_video_required'
+                     and not exists (select 1 from social.comment_shares where comment_id = c1), 'a comment shared without a video is refused, nothing stored');
+  r := pg_temp.call('03', 'select to_jsonb(public.app_create_comment_reaction(%L::uuid, %L, %L::uuid, %L::uuid))', c1::text, 'C said it well', pg_temp.rq('18')::text, pg_temp.clip('03')::text);
   perform pg_temp.ok(pg_temp.err(r) is null, 'R shares C''s comment: ' || r::text);
   t1 := (r #>> '{}')::uuid;
   perform pg_temp.ok((select original_post_id = a1 and original_creator_id = pg_temp.u('02') and reactor_id = pg_temp.u('03') from social.reactions where post_id = t1)

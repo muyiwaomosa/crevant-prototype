@@ -754,7 +754,7 @@ const SWITCH_TEXT: Record<SwitchFeature, { title: string; body: string }> = {
   },
   comment_photos: {
     title: 'Photos in comments',
-    body: "Members can add one photo to a comment or a reply, with or without words, up to 20 a day; each also counts toward the shared 30 photo uploads a day (and none after 10 photo posts in a day). Photos are re-encoded with no location or camera details kept, follow the photo switch and audience, show only to people who can see the comment, and can be reported; a photo never earns points. Needs Conversations and Photos on. Keep this off until privacy notice 1.6 is published. Off: nobody can add a photo to a comment; photos already in comments still show.",
+    body: "Members can add one photo to a comment or a reply, with or without words, up to 20 a day; each also counts toward the shared 30 photo uploads a day (and none after 10 photo posts in a day). Photos are re-encoded with no location or camera details kept, follow the photo switch and audience, show only to people who can see the comment, and can be reported; a photo never earns points. Needs Conversations and Photos on. Keep this off until Production requires privacy notice 1.6 (the founder's policy requirement run is confirmed). Off: nobody can add a photo to a comment; photos already in comments still show.",
   },
 }
 

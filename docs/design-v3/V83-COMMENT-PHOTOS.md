@@ -2,7 +2,8 @@
 
 A member can add **one photo** to a comment or a reply, with or without words. The photo shows in the thread at its own
 shape and opens full screen. It is behind a new switch, **`comment_photos`**, which the migration creates **off**. It
-stays off until Member Privacy Notice 1.6 is published.
+stays off until the founder's `ops.set_policy_requirements` run for Member Privacy Notice 1.6-interim on member
+Production is confirmed (the 1.6 text itself is published in the app, PR 476).
 
 Founder decision, Dec 27, 2026: "Approve with defaults, draft the privacy wording". The defaults:
 
@@ -16,9 +17,9 @@ Founder decision, Dec 27, 2026: "Approve with defaults, draft the privacy wordin
 | 6 | Follow the photo audience setting | `social.comment_photo_gate`: photos must be on (`ops.photos_open()`) for the member. The tray says "Everyone who can see this post can see it." |
 | 7 | The description is optional | Up to 250 characters. Without one, the alt text is "Photo by <name>". |
 | 8 | Creators turning off photo comments | Later. Nothing in this release. |
-| 9 | Privacy notice 1.6 | Drafted separately. `comment_photos` is created off and stays off until 1.6 is published. |
-| 10 | Sharing a comment as a reaction | Nothing. |
-| 11 | No points change | The legacy points trigger counts words only (`social.meaningful_comment`). A photo never makes a comment earn. Tested in `99999`: words with or without a photo earn the same, and a photo alone earns nothing. |
+| 9 | Privacy notice 1.6 | Published in the app (1.6-interim, PR 476). `comment_photos` is created off and stays off until the founder's `ops.set_policy_requirements` run for 1.6-interim is confirmed (`docs/MEMBER-PRODUCTION.md`). |
+| 10 | Sharing a comment as a reaction | Nothing. (Reactions are videos only since 20270131970000 and PR 475: the app no longer offers "Share as your reaction" for any comment.) |
+| 11 | No points change | The legacy points trigger counts words only (`social.meaningful_comment`). A photo never makes a comment earn. Tested in `supabase/tests-local/9999_v83_comment_photos.sql`: words with or without a photo earn the same, and a photo alone earns nothing. |
 | 12 | Rollback | `scripts/db/staging-rollback-v83-comment-photos.sql` **soft-deletes photo-only comments**, with the body "Photo". The header says so. |
 | 13 | With the switch off, existing photos stay visible | `app_conversation` and `app_comment_photos` do not read the switch. Only adding a photo needs it. |
 
@@ -39,7 +40,7 @@ Founder decision, Dec 27, 2026: "Approve with defaults, draft the privacy wordin
   No existing signature, return shape, switch ID or analytics ID changed.
 * **Checks**:
   * `supabase/tests/157_v83_comment_photos.sql` (read only; also listed in `supabase/members-checks.txt`);
-  * `supabase/tests-local/99999_v83_comment_photos.sql`;
+  * `supabase/tests-local/9999_v83_comment_photos.sql`;
   * the member surface audit entry;
   * the rollback test `scripts/db/rollback-v83-comment-photos-test.sh`, which runs in `scripts/db/rollback-test.sh`
     and the staging acceptance chain.
@@ -68,10 +69,15 @@ Each step is a separate approval. This branch merges into `main` first: with `co
 see no change.
 
 1. **Migration on Staging, then member Production.**
+   This migration comes after **20270131970000** (reactions are videos, `docs/MEMBER-PRODUCTION.md`, "Prepared, not
+   applied: 20270131970000"). Each plan below lists what is not yet applied, oldest first: **exactly
+   `20270131970000` and `20270131980000`** if the video-only block has not been applied there yet (both are then
+   applied together, in that order), or **exactly `20270131980000`** if it has. Anything else listed: stop.
    * Staging: run **Deploy database to staging** (`docs/STAGING-DATABASE.md`) on `main`, mode `plan`. It must list
-     exactly `20270131980000`. Then run it in mode `apply`. `157_v83_comment_photos.sql` must pass.
+     what is said above. Then run it in mode `apply`. `157_v83_comment_photos.sql` (and `156_v83_video_only_reactions.sql`
+     when it was listed) must pass.
    * Member Production: run `deploy-db-members-production.yml` in mode `plan`, with `expected_commit` set to the full
-     40-character `main` SHA. It must list exactly `20270131980000`; if anything else is listed, stop. Confirm a
+     40-character `main` SHA. It must list what is said above; if anything else is listed, stop. Confirm a
      backup. Then run `release-db-members-production.yml` with the same SHA, `confirm_project_ref`
      `brfdqkondnnzsguailcc`, `confirm_phrase` `APPLY TO MEMBER PRODUCTION` and `backup_confirmed` ticked. After that,
      `deploy-db-members-production.yml` mode `check` must pass with 157 included (`docs/MEMBER-PRODUCTION.md`).
@@ -84,12 +90,15 @@ see no change.
    After each deploy, run **Verify Edge Functions** with the target, `post-media`, mode `deployed`, the commit and the
    version the script printed. Then record each deployment in `config/function-deployments.json` and
    `docs/function-evidence-log.md` by reviewed PR. The current approved post-media stays the rollback target.
-3. **Publish Member Privacy Notice 1.6** (photos in comments), drafted separately.
-4. **Switch on**: in Control Center on Staging first, then on Production, turn on "Photos in comments"
-   (`comment_photos`). Photos must already be on for the member.
+3. **Require Member Privacy Notice 1.6-interim on member Production.** The 1.6 text is already published in the app
+   (PR 476). The founder runs `ops.set_policy_requirements` for privacy 1.6-interim, as written in
+   `docs/MEMBER-PRODUCTION.md` ("Pending founder step: Member Privacy Notice 1.6-interim"), and the run is recorded
+   by its follow-up PR.
+4. **Switch on**, only once step 3's run is confirmed: in Control Center on Staging first, then on Production, turn on
+   "Photos in comments" (`comment_photos`). Photos must already be on for the member.
 
-Then make a ledger PR: `appliedThrough` set to `20270131980000`, and the `app_add_comment_photo` entry removed from
-`config/rpc-ahead-of-production.json`.
+Then make a ledger PR: `appliedThrough` set to `20270131980000` (with the 20270131970000 apply recorded too, if it was
+applied in the same run), and the `app_add_comment_photo` entry removed from `config/rpc-ahead-of-production.json`.
 
 ## Rollback
 
@@ -98,6 +107,8 @@ Then make a ledger PR: `appliedThrough` set to `20270131980000`, and the `app_ad
   (`scripts/functions/deploy.mjs rollback`). The app then shows "This photo couldn't load" for comment photos.
 * **Remove the database part.** Run `scripts/db/staging-rollback-v83-comment-photos.sql` with the phrase
   `REMOVE V83 COMMENT PHOTOS`, after the switch is off. It refuses while the switch is on or a later migration exists.
+  It runs before the 20270131970000 rollback (`scripts/db/staging-rollback-v83-video-only-reactions.sql`), if that one
+  is ever needed: rollbacks go newest first.
   It soft-deletes photo-only comments, keeps the words of the others, queues every comment photo's files for deletion,
   and restores the earlier `app_features`, `app_conversation` and `app_report` exactly.
 

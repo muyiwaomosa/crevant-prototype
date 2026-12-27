@@ -27,6 +27,7 @@ const ROLLBACK = 'scripts/db/staging-rollback-publishing-requests.sql'
 // Newest first.
 const LATER = [
   { version: '20270131980000', name: 'v83_comment_photos', file: 'supabase/migrations/20270131980000_v83_comment_photos.sql', rollback: 'scripts/db/staging-rollback-v83-comment-photos.sql', phrase: 'REMOVE V83 COMMENT PHOTOS' },
+  { version: '20270131970000', name: 'v83_video_only_reactions', file: 'supabase/migrations/20270131970000_v83_video_only_reactions.sql', rollback: 'scripts/db/staging-rollback-v83-video-only-reactions.sql', phrase: 'REMOVE V8.3 VIDEO-ONLY REACTIONS 20270131970000' },
   { version: '20270131800000', name: 'v81_reactions_member', file: 'supabase/migrations/20270131800000_v81_reactions_member.sql', rollback: 'scripts/db/rollback-v81-reactions-member.sql', phrase: 'REMOVE V8.1 REACTIONS 20270131800000' },
   { version: '20270131700000', name: 'v81_champions_member', file: 'supabase/migrations/20270131700000_v81_champions_member.sql', rollback: 'scripts/db/rollback-v81-champions-member.sql', phrase: 'REMOVE V8.1 CHAMPIONS 20270131700000' },
   { version: '20270131600000', name: 'v81_post_extras', file: 'supabase/migrations/20270131600000_v81_post_extras.sql', rollback: 'scripts/db/staging-rollback-v81-post-extras.sql', phrase: 'REMOVE V81 POST EXTRAS' },

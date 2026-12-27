@@ -10,8 +10,9 @@ SQL=scripts/db/staging-rollback-v83-comment-photos.sql
 PHRASE='REMOVE V83 COMMENT PHOTOS'
 V=20270131980000
 PRESENT="to_regprocedure('public.app_comment_photos(uuid[])') is not null"
-NEXT_SQL=scripts/db/rollback-v81-reactions-member.sql
-NEXT_LABEL='v8.1 reactions member'
+# The next older migration is 20270131970000 (the v8.3 video-only reactions), whose rollback runs after this one.
+NEXT_SQL=scripts/db/staging-rollback-v83-video-only-reactions.sql
+NEXT_LABEL='v8.3 video-only reactions'
 . scripts/db/rollback-ext-lib.sh
 U=00000000-0000-4000-8000-0000e8399001
 P=00000000-0000-4000-8000-0000e8399002

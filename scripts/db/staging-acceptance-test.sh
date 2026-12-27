@@ -140,11 +140,17 @@ echo "PASS: the runner passes with member documents required (row 23 included, 2
 # switches (20270127800000) and Home own posts (20270127700000) go first of all.
 vf_switches false
 # The Splitpost v8.3 photos in comments (20270131980000) go first of all, when they are recorded (comment_photos is
-# created off and nothing here turns it on), then
+# created off and nothing here turns it on), then the Splitpost v8.3 video-only reactions (20270131970000), when
+# recorded, then
 if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270131980000')")" = t ]; then
   psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE V83 COMMENT PHOTOS' \
     -f scripts/db/staging-rollback-v83-comment-photos.sql >/dev/null 2>&1 || fail "the v8.3 comment photos rollback"
   V83CP_ROLLED_BACK=1
+fi
+if [ "$(q "select exists (select 1 from supabase_migrations.schema_migrations where version = '20270131970000')")" = t ]; then
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -v mode=apply -v confirm='REMOVE V8.3 VIDEO-ONLY REACTIONS 20270131970000' \
+    -f scripts/db/staging-rollback-v83-video-only-reactions.sql >/dev/null 2>&1 || fail "the v8.3 video-only reactions rollback"
+  V83VR_ROLLED_BACK=1
 fi
 # the Splitpost v8.1 reactions (20270131800000) and Champions (20270131700000) for member Production,
 # when they are recorded (on this whole chain each removes only what it changed), then
@@ -543,6 +549,10 @@ fi
 if [ -n "${V81RX_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270131800000_v81_reactions_member.sql >/dev/null || fail "20270131800000 does not apply again"
   q "insert into supabase_migrations.schema_migrations values ('20270131800000') on conflict do nothing" >/dev/null
+fi
+if [ -n "${V83VR_ROLLED_BACK:-}" ]; then
+  "${P[@]}" -f supabase/migrations/20270131970000_v83_video_only_reactions.sql >/dev/null || fail "20270131970000 does not apply again"
+  q "insert into supabase_migrations.schema_migrations values ('20270131970000') on conflict do nothing" >/dev/null
 fi
 if [ -n "${V83CP_ROLLED_BACK:-}" ]; then
   "${P[@]}" -f supabase/migrations/20270131980000_v83_comment_photos.sql >/dev/null || fail "20270131980000 does not apply again"

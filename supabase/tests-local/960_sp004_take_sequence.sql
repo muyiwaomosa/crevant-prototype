@@ -158,9 +158,12 @@ begin
   perform pg_temp.ok(pg_temp.err(pg_temp.take('03', original, 'Again', '[{"placement":"after","text":"t"}]', '32')) = 'already_reacted', 'one take per member per post');
   perform pg_temp.ok(pg_temp.err(pg_temp.take('04', original, 'Mine', pg_catalog.format('[{"placement":"before","upload_id":"%s"}]', c1), '33')) = 'upload_not_ready', 'a published clip cannot be used again');
 
-  -- A text-only sequenced take on a text post (before and after need no video).
+  -- v8.3 (20270131970000): a text-only sequenced take is a written reaction, refused; with a clip of the member's own,
+  -- text pieces around a text post still work (before and after need no video in the original).
   r := pg_temp.take('04', textpost, 'Words on words', '[{"placement":"before","text":"First"},{"placement":"after","text":"Last"}]', '34');
-  perform pg_temp.ok(pg_temp.err(r) is null, 'text pieces around a text post: ' || r::text);
+  perform pg_temp.ok(pg_temp.err(r) = 'reaction_video_required', 'text pieces only are refused: ' || r::text);
+  r := pg_temp.take('04', textpost, 'Words on words', pg_catalog.format('[{"placement":"before","text":"First"},{"placement":"after","upload_id":"%s"}]', pg_temp.clip('04', 5000)), '35');
+  perform pg_temp.ok(pg_temp.err(r) is null, 'text and a clip around a text post: ' || r::text);
 
   -- 3. Reading.
   r := pg_temp.segs('04', t);

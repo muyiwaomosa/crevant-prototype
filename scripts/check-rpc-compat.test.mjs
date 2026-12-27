@@ -41,8 +41,8 @@ const laterHeld = (root) => [
     // older copies keep them held.
     .concat(['20270131700000 released later without ever being held (v8.1 Champions; older test copies only)',
       '20270131800000 released later without ever being held (v8.1 reactions; older test copies only)'])
-    // Migrations written after the v8.1 applies and listed as independent for their own release (Splitpost v8.3 photos
-    // in comments, 20270131980000, onwards): older copies keep them held too.
+    // Migrations written after the v8.1 applies and listed as independent for their own release (Splitpost v8.3 video-only
+    // reactions, 20270131970000, and photos in comments, 20270131980000, onwards): older copies keep them held too.
     .concat(readFileSync(join(root, 'supabase/members-independent-migrations.txt'), 'utf8').split('\n')
       .filter((l) => /^\d{14} /.test(l) && l.slice(0, 14) > '20270131800000')
       .map((l) => `${l.slice(0, 14)} written after the v8.1 applies, awaiting its own release (older test copies only)`))
