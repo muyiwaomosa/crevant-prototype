@@ -97,7 +97,9 @@ begin
                             -- author's acceptance, retained originals and permanent reactions)
                             'reaction_persistence_settings', 'reaction_permanence_acceptances', 'retained_originals', 'reaction_permanence',
                             -- Splitpost v8.1 (20270131600000), once applied: a post's colour skin and story, and their history
-                            'post_extras', 'post_extra_edits')
+                            'post_extras', 'post_extra_edits',
+                            -- Splitpost v8.3 (20270131980000), once applied: the photo of a comment
+                            'comment_media')
   ) then
     raise exception 'FAIL: the social schema has an unexpected table';
   end if;
@@ -332,6 +334,9 @@ declare
   -- Splitpost v8.1 (20270131600000): a post's colour skin and story (the author's own live original post; members only;
   -- checked in 148 and 99998).
   v81_post_extras text[] := array['app_post_extras', 'app_set_post_extras'];
+  -- Splitpost v8.3 photos in comments (20270131980000): add a comment or reply with a photo, the pre-upload check and
+  -- the photo paths of visible comments (members only; checked in 157 and 99999).
+  v83_comment_photos text[] := array['app_add_comment_photo', 'app_comment_photo_ready', 'app_comment_photos'];
   -- SP-PRODUCT-005A (20270129700000, held from member Production): the founder's invitation waves (checked in 133 and 9994).
   sp005_waves text[] := array['app_founder_waitlist_wave', 'app_founder_waitlist_waves'];
   -- SP-PRODUCT-005I revised (20270130000000, held from member Production): the member's own relationship multipliers and
@@ -570,6 +575,9 @@ begin
   if to_regprocedure('public.app_post_extras(uuid[])') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || v81_post_extras) x);
   end if;
+  if to_regprocedure('public.app_comment_photos(uuid[])') is not null then
+    expected := (select array_agg(x order by x collate "C") from unnest(expected || v83_comment_photos) x);
+  end if;
   if to_regclass('ops.waitlist_waves') is not null then
     expected := (select array_agg(x order by x collate "C") from unnest(expected || sp005_waves) x);
   end if;
@@ -754,13 +762,19 @@ begin
              where (to_regprocedure(fn.name) is null) <> (to_regprocedure('public.app_top_reactions(text, integer)') is null)) then
     raise exception 'FAIL: the 20270131200000 social helpers must exist exactly when that migration is applied';
   end if;
-  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
+  -- Splitpost v8.3 photos in comments (20270131980000) adds the comment photo helpers (caller's privileges).
+  if exists (select 1 from unnest(array['social.comment_media_json(uuid)', 'social.comment_photos_today(uuid)', 'social.comment_photo_gate(uuid)']) fn(name)
+             where (to_regprocedure(fn.name) is null) <> (to_regprocedure('public.app_comment_photos(uuid[])') is null)) then
+    raise exception 'FAIL: the 20270131980000 social helpers must exist exactly when that migration is applied';
+  end if;
+  if ((select array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_remove(array_agg(p.proname::text order by p.proname),
              'current_member_policy_exempt'), 'audience_figures'), 'cover_lock'), 'cover_rate_check'), 'post_insights_detail'), 'record_repost_first'),
              'post_viewer_counts'), 'discover_repost_lift'), 'discover_inferable_topics'), 'discover_learned_topics'), 'post_connection_scores'),
              'sample_creator_details'), 'is_new_creator'), 'member_interests_copy_legacy'), 'reaction_allowed'), 'reaction_refusal'), 'reactions_persistent'), 'comment_hidden'), 'conversation_state'), 'conversation_unread'), 'activity_items'), 'bell_unread_after'), 'valid_post_style'), 'clique_limit'), 'activity_item_key'),
              'reaction_original_state'), 'reaction_permanence_offered'), 'reaction_retention_sweep'), 'retained_original_visible'),
              'reaction_permanence_on_create'), 'reactions_creator_removed'), 'reaction_permanence_post_changed'), 'reaction_permanence_removed'),
-             'conversation_unread_comments'), 'post_listable'), 'post_listable_rule'), 'posts_listable_set'), 'reactions_listable_set'), 'official_listable_set'), 'reaction_visible_to'), 'reaction_rank_counted'), 'reaction_media_json')
+             'conversation_unread_comments'), 'post_listable'), 'post_listable_rule'), 'posts_listable_set'), 'reactions_listable_set'), 'official_listable_set'), 'reaction_visible_to'), 'reaction_rank_counted'), 'reaction_media_json'),
+             'comment_media_json'), 'comment_photos_today'), 'comment_photo_gate')
        from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'social')
      <> case when to_regclass('ops.content_reports') is null
           then array['clique_members_guard', 'current_access', 'current_member', 'history_is_append_only', 'is_member', 'post_views_are_permanent', 'rate_check']

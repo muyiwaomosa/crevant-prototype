@@ -678,6 +678,12 @@ begin
   if to_regprocedure('public.app_post_extras(uuid[])') is not null then
     expected := expected || array['public.app_post_extras(uuid[])', 'public.app_set_post_extras(uuid,text,text)'];
   end if;
+  -- Splitpost v8.3 (20270131980000): a comment or reply with a photo, the check before its upload, and the photo paths of
+  -- visible comments (members only; adding needs comment_photos); tested in 99999, checked in 157.
+  if to_regprocedure('public.app_comment_photos(uuid[])') is not null then
+    expected := expected || array['public.app_add_comment_photo(uuid,text,uuid,uuid,uuid,text)', 'public.app_comment_photo_ready()',
+                                  'public.app_comment_photos(uuid[])'];
+  end if;
   -- Wave 2 rewards consolidation (20270117000000): the founder's settlement view (founder only inside).
   if to_regclass('sim.settlement_entries') is not null then
     expected := expected || array['public.app_founder_settlements()'];
