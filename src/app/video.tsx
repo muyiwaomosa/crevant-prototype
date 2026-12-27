@@ -119,6 +119,22 @@ export function useVideoLinks(id: string | null): VideoLinks | null {
   return entry?.state === 'ok' ? entry.links : null
 }
 
+/**
+ * A video's poster from the same shared cache (nothing extra is read): the link, null when it settled without one (no
+ * poster made, or no links), or undefined while it is still coming.
+ */
+export function useVideoPoster(id: string | null): string | null | undefined {
+  const ctx = useContext(Ctx)
+  useEffect(() => {
+    if (id) ctx.request(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
+  if (!id) return null
+  const entry = ctx.get(id)
+  if (!entry || entry.state === 'loading') return undefined
+  return entry.state === 'ok' ? (entry.links?.poster ?? null) : null
+}
+
 // ---------------------------------------------------------------------------
 // A post's video.
 

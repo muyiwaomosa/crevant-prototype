@@ -7,7 +7,8 @@ import { useVideoLinks } from '../video'
 import { markMediaBroken } from '../mosaicGrid'
 import type { V8Field } from '../v8Colour'
 import { v8FieldStyle } from '../v8Primitives'
-import { useSequencePoster } from './reactionPoster'
+import { useSequencePoster, useTakeClipPicture, type TakeClipPicture } from './reactionPoster'
+import { useFeaturesState } from '../onboarding'
 import { VideoFrame } from './videoFrame'
 import './reactionThumb.css'
 
@@ -40,6 +41,10 @@ export type ReactionThumbData = {
   /** v8.3: a sequenced video reaction's media (its clips are pieces, so `own` is null): its first clip's poster is the
    * front card's picture (reactionPoster.ts). Absent for every other reaction. */
   sequence?: ReactionMediaInfo | null
+  /** v8.3: a take with no media of its own, from a read that does not say whether it is a recorded video reaction
+   * (thumbFromTake): its clip links are asked for (reactionPoster.ts useTakeClipPicture), and its first clip's poster or
+   * frame is the front card. Only a take with no clips keeps the words card. */
+  askClips?: boolean
 }
 
 const asPost = (id: string, author: MemberSummary, media: PostMedia | null): Post | null => (media ? ({ id, author, media, body: '' } as unknown as Post) : null)
@@ -78,6 +83,7 @@ export function thumbFromTake(p: Post, reaction: PostReaction | null): ReactionT
     own: p.media ? p : null,
     original: orig ? asPost(orig.id, orig.author, orig.media) : null,
     durationMs: p.media?.kind === 'video' && p.media.durationMs > 0 ? p.media.durationMs : 0,
+    askClips: !p.media,
   }
 }
 
@@ -148,6 +154,18 @@ function Ribbon({ d }: { d: ReactionThumbData }) {
 
 export type ThumbSize = 'tile' | 'hero' | 'mini'
 
+/** A take's first clip, when it may be a recorded video reaction (askClips) and take_sequencing is on; else null. */
+export function useTakeClip(d: ReactionThumbData): TakeClipPicture | null | undefined {
+  const sequencing = useFeaturesState()?.takeSequencing === true
+  return useTakeClipPicture(!d.own && d.askClips && sequencing ? d.id : null)
+}
+
+/** Whether the front card shows a picture (its own photo or video, or a recorded reaction's clip), not its words. */
+export function useFrontIsPicture(d: ReactionThumbData): boolean {
+  const clip = useTakeClip(d)
+  return !!d.own || d.sequence?.kind === 'video' || !!clip
+}
+
 /**
  * The thumbnail's picture area (it fills its box), the founder's pick of three (Dec 26, "Stacked"): the original as a
  * smaller card tilted behind (its picture, else its creator's face), the reaction in front (its picture or poster, else
@@ -158,7 +176,15 @@ export function ReactionThumbArt({ d, size, field }: { d: ReactionThumbData; siz
   // v8.3: a sequenced video reaction has no own media to sign; its first clip's poster stands in, so the front card
   // always has a picture when the database says there is one (else the neutral video card, as for any video).
   const seq = useSequencePoster(d.own ? null : d.id, d.sequence)
-  const seqPic: Pic | null = !d.own && d.sequence?.kind === 'video' ? { src: seq, video: true, placeholder: !seq } : null
+  // A take that may be a recorded video reaction (no own media, nothing said): its first clip's poster, else that
+  // clip's own frame, with a play badge. A take with no clips is a words reaction and keeps the words card.
+  const clip = useTakeClip(d)
+  const seqPic: Pic | null =
+    !d.own && d.sequence?.kind === 'video'
+      ? { src: seq, video: true, placeholder: !seq }
+      : !d.own && clip
+        ? { src: clip.poster, video: true, placeholder: !clip.poster, frame: clip.poster ? null : clip.frame }
+        : null
   return (
     <PicOf post={d.original}>
       {(orig) => (
@@ -191,10 +217,19 @@ function Stack({ d, size, orig, own }: { d: ReactionThumbData; size: ThumbSize; 
             <MemberAvatar member={d.reactor} size={size === 'hero' ? 56 : 40} />
           </span>
           <Ribbon d={d} />
-          {d.durationMs > 0 && <Dur ms={d.durationMs} />}
+          {d.durationMs > 0 ? <Dur ms={d.durationMs} /> : own.video && (own.src || own.frame) ? <PlayBadge /> : null}
         </>
       )}
     </>
+  )
+}
+
+/** A video front card whose length is not known here (a recorded reaction's first clip): a play mark only. */
+function PlayBadge() {
+  return (
+    <span className="v8rt-dur" data-testid="v8-reaction-play">
+      <Play className="size-3 fill-current" strokeWidth={2} />
+    </span>
   )
 }
 

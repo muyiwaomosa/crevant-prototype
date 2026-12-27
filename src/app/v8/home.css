@@ -1326,7 +1326,10 @@
   position: relative;
   flex: none;
   height: 236px;
-  background: color-mix(in srgb, var(--v8-f) 80%, #000);
+  /* v8.3 (founder, Dec 27: a thin line across a Trending card): the ground behind the picture is a shade darker for
+     loading, but it ends in the card's own colour under the soft edge, so a fractional pixel at the picture's foot (the
+     landscape picture area's height is whatever the words below leave) never shows a dark hairline at the seam. */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--v8-f) 80%, #000) calc(100% - 28px), var(--v8-f));
 }
 :root[data-design-v3] .v8h-tc-media img {
   position: absolute;
@@ -1350,6 +1353,22 @@
 :root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img {
   object-fit: contain;
 }
+/* v8.3 (founder, Dec 27: "a line in the post ... before the blurry part shows up"): the clean picture's box is the
+   picture's own shape (its stored ratio, else 16:9), centred, and its top and bottom edges are feathered into the
+   blurred copy, so there is no hard light-to-dark seam where the picture ends and the blur begins (it was shown with
+   contain over the whole picture area, so its edges cut sharply across the darkened blur). */
+:root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-pic {
+  inset: 50% 0 auto;
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: var(--v8h-tc-ratio, 16 / 9);
+  /* The box is the picture's shape, so this shows it whole; a record with a wrong or missing size is trimmed a little
+     rather than letterboxed with hard edges inside the feather. */
+  object-fit: cover;
+  transform: translateY(-50%);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
 :root[data-design-v3] .v8h-tc[data-shape='landscape'] .v8h-tc-media img.v8h-tc-fill {
   object-fit: cover;
   filter: blur(18px) saturate(1.1) brightness(0.85);
@@ -1364,10 +1383,12 @@
   font-size: 22px;
   line-height: 1;
 }
-/* The picture stays clean: only a short soft edge where it meets the colour, as the post page. */
+/* The picture stays clean: only a short soft edge where it meets the colour, as the post page. Above the picture and
+   its blurred copy (z-index), reaching the picture area's very foot. */
 :root[data-design-v3] .v8h-tc-media::after {
   content: '';
   position: absolute;
+  z-index: 1;
   inset: auto 0 0;
   height: 28px;
   background: linear-gradient(180deg, transparent, var(--v8-f));
