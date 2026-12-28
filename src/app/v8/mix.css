@@ -27,7 +27,9 @@
   color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover {
-  --v8f-edge: 28px;
+  /* Straight edges, right to the sides of the screen (founder, Dec 28, 2026: posts alone; reaction posts keep theirs). */
+  --v8f-edge: 0px;
+  margin: 0;
 }
 /* A landscape one at its own shape: with no words on it there is nothing to make room for. */
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cover[data-fit='fill'] [data-testid='post-video-sound-cue'] {
@@ -54,7 +56,7 @@
 
 /* The caption, under the photo. */
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-card > .v8f-cap {
-  padding: 12px 18px 0;
+  padding: 12px var(--v8f-g) 0;
   color: var(--v8-ink);
   font: 450 16px/23px var(--v8-font-body);
   letter-spacing: 0;
@@ -63,19 +65,12 @@
   color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8f-post[data-look='mix'] .v8f-cap-full {
-  padding: 12px 18px 0;
+  padding: 12px var(--v8f-g) 0;
 }
 
 /* The post's own page: Back sits in the row of who posted, then stays as the page scrolls. */
 :root[data-design-v3] .v8f-post[data-look='mix'].v8o-post .v8f-head {
   padding: calc(env(safe-area-inset-top) + 6px) 8px 10px 66px;
-}
-:root[data-design-v3] .v8f-post[data-look='mix'].v8o-post .v8f-cover {
-  margin: 0 8px;
-}
-:root[data-design-v3] .v8f-post[data-look='mix'].v8o-post .v8f-cover:is([data-fit], [data-kind]),
-:root[data-design-v3] .v8f-post[data-look='mix'].v8o-post .v8f-cover[data-fit] > .v8f-media {
-  border-radius: var(--v8f-edge);
 }
 
 /* Clique catch up: its own row says who, so only the menu of this one is shown, beside Close. */
@@ -86,7 +81,4 @@
   position: absolute;
   right: 50px;
   padding: 0;
-}
-:root[data-design-v3] .v8s-post .v8f-post[data-look='mix'] .v8f-cover {
-  margin: 0 12px;
 }
