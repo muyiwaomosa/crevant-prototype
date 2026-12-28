@@ -325,6 +325,7 @@ async function newContext(browser, options = {}) {
         ['/favicon.ico', 'image/'],
         ['/media/brand/apple-touch-icon.png', 'image/png'],
         ['/media/brand/icon-192.png', 'image/png'],
+        ['/media/brand/app-icon-192.png', 'image/png'],
         ['/media/brand/icon-512.png', 'image/png'],
         ['/media/brand/icon-maskable-512.png', 'image/png'],
         ['/media/brand/og-image.png', 'image/png'],

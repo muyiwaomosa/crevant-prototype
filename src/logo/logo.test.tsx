@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { inflateSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -16,6 +17,17 @@ const MASTER = read('src', 'logo', 'splitpost-logo.svg').toString('utf8')
 function pngSize(buf: Buffer) {
   expect(buf.subarray(1, 4).toString('ascii')).toBe('PNG')
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }
+}
+
+/** The colour of a PNG's top left pixel. (Every row filter leaves the very first pixel as it is.) */
+function cornerColour(buf: Buffer) {
+  const data: Buffer[] = []
+  for (let at = 8; at < buf.length; ) {
+    const length = buf.readUInt32BE(at)
+    if (buf.subarray(at + 4, at + 8).toString('ascii') === 'IDAT') data.push(buf.subarray(at + 8, at + 8 + length))
+    at += length + 12
+  }
+  return `#${inflateSync(Buffer.concat(data)).subarray(1, 4).toString('hex')}`
 }
 
 function sourceFiles(dir: string): string[] {
@@ -87,6 +99,11 @@ describe('logo derivatives (built by scripts/brand/build-icons.mjs)', () => {
     const ico = read('public', 'favicon.ico')
     expect(ico.readUInt16LE(2)).toBe(1)
     expect([0, 1, 2].map((i) => ico.readUInt8(6 + 16 * i))).toEqual([16, 32, 48])
+  })
+
+  it('the app icon is cobalt to its edge: no ivory round the logo on a phone’s home screen', () => {
+    for (const f of ['apple-touch-icon.png', 'app-icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) expect(cornerColour(read('public', 'media', 'brand', f)), f).toBe('#2447a6')
+    expect(pngSize(read('public', 'media', 'brand', 'app-icon-192.png'))).toEqual({ w: 192, h: 192 })
   })
 
   it('lists every icon in the web manifest, all under /media/ so the Vercel rewrite serves them as files', () => {
