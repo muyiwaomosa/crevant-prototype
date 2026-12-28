@@ -62,11 +62,11 @@
   --v8-dark-field-6: #2373d9;
 
   /* Radii. */
-  --v8-r-xs: 10px;
-  --v8-r-s: 14px;
-  --v8-r-m: 20px;
-  --v8-r-l: 28px;
-  --v8-r-xl: 34px;
+  --v8-r-xs: 0px;
+  --v8-r-s: 0px;
+  --v8-r-m: 0px;
+  --v8-r-l: 0px;
+  --v8-r-xl: 0px;
   --v8-r-pill: 999px;
   /* Spacing (4px steps). */
   --v8-s1: 4px;
@@ -838,7 +838,7 @@
 :root[data-design-v3] .v8-block {
   position: relative;
   overflow: hidden;
-  border-radius: var(--v8-r-xl);
+  border-radius: 0;
   background-color: var(--v8-f);
   color: var(--v8-t);
   box-shadow: var(--v8-pcsh);
@@ -890,7 +890,7 @@
 }
 :root[data-design-v3] .v8-block[data-layout='light'] .v8-block-media {
   height: 214px;
-  border-radius: 24px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8-block[data-layout='light'] .v8-block-actions {
   margin-top: 12px;
@@ -1045,7 +1045,7 @@
   margin: 0 auto;
   max-width: 600px;
   padding: 10px 0 calc(28px + env(safe-area-inset-bottom));
-  border-radius: var(--v8-r-xl) var(--v8-r-xl) 0 0;
+  border-radius: 0;
   background: var(--v8-sheet);
   color: var(--v8-ink);
   box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.4);
@@ -1217,7 +1217,7 @@
 :root[data-design-v3] .v8-skel {
   display: block;
   background: color-mix(in srgb, var(--v8-ink) 8%, transparent);
-  border-radius: 14px;
+  border-radius: 0;
   animation: v8-skel-pulse var(--v8-dur-xl) ease-in-out infinite alternate;
 }
 :root[data-design-v3][data-theme='dark'] .v8-skel {
@@ -1233,4 +1233,22 @@
   to {
     opacity: 0.55;
   }
+}
+
+/* Straight edges, like the posts: every box, picture, list, sheet and text field has square corners. Round on purpose:
+   people's pictures, buttons and small labels (rounded-full, the v8 pills). The utilities' tokens, then the arbitrary
+   sizes. The attribute goes on leaving the members' area, so the account screens keep their own shapes. */
+:root[data-design-v3] {
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-input: 0px;
+  --radius-picture: 0px;
+}
+:root[data-design-v3] :is([class*='rounded-[1'], [class*='rounded-[2'], [class*='rounded-t-[2']):not(.rounded-full, [data-avatar]) {
+  border-radius: 0;
+}
+:root[data-design-v3] :is(input[type='text'], input[type='search'], input[type='email'], input[type='url'], textarea, select),
+:root[data-design-v3] input:not([type]) {
+  border-radius: 0;
 }

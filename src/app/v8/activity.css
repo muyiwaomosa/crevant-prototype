@@ -71,7 +71,7 @@
   min-width: 0;
   min-height: 62px;
   padding: 6px 4px;
-  border-radius: 14px;
+  border-radius: 0;
   text-align: left;
 }
 :root[data-design-v3] .v8a-open:hover {
@@ -140,7 +140,7 @@
   overflow: hidden;
   width: 48px;
   height: 56px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--v8-surf);
 }
 :root[data-design-v3] .v8a-thumb[data-reaction] {

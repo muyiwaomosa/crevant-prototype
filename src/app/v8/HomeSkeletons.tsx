@@ -54,7 +54,7 @@ export function V8FeedSkeleton() {
           </div>
           <span className="v8-skel" style={{ width: '82%', height: 26, margin: '18px 8px 8px' }} />
           <span className="v8-skel" style={{ width: '56%', height: 26, margin: '0 8px 14px' }} />
-          {i === 0 && <span className="v8-skel" style={{ height: 220, borderRadius: 24 }} />}
+          {i === 0 && <span className="v8-skel" style={{ height: 220, borderRadius: 0 }} />}
           <div className="v8h-skel-head" style={{ marginTop: 12 }}>
             <span className="v8-skel" style={{ flex: 1, height: 46, borderRadius: 23, marginRight: 8 }} />
             <span className="v8-skel" style={{ width: 104, height: 46, borderRadius: 23 }} />

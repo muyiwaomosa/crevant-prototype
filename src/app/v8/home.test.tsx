@@ -911,7 +911,7 @@ describe('which post look shows', () => {
   })
   it('the mix’s styles match nothing in the other look, and white text on its shade is readable over a white photo', () => {
     const mix = readFileSync(join(__dirname, 'mix.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    for (const [, sel] of mix.matchAll(/([^{}]+)\{/g)) expect(sel).toContain("[data-look='mix']")
+    for (const [, sel] of mix.matchAll(/([^{}]+)\{/g)) if (!sel.trim().startsWith('@media')) expect(sel).toContain("[data-look='mix']")
     // Straight edges in the mix; the cover keeps its round ones.
     expect(mix).toMatch(/\.v8f-cover \{\s*--v8f-edge: 0px;/)
     expect(mix).toMatch(/\.v8rt\[data-size='home'\] \{\s*--r: 0px;\s*--q: 0px;/)
@@ -920,5 +920,15 @@ describe('which post look shows', () => {
     const behind = [...mix.matchAll(/rgb\(8 12 26 \/ (0\.[67]\d*)\)/g)].map((m) => Number(m[1]))
     expect(behind).toHaveLength(4)
     for (const a of behind) expect(contrastRatio('#ffffff', over(a)), String(a)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('straight edges across the members’ area: the shared sizes are square; round is only for people, buttons and labels', () => {
+    const v8 = readFileSync('src/app/designV8.css', 'utf8')
+    for (const t of ['xs', 's', 'm', 'l', 'xl']) expect(v8).toContain(`--v8-r-${t}: 0px;`)
+    for (const t of ['xl', '2xl', '3xl', 'input', 'picture']) expect(v8).toContain(`--radius-${t}: 0px;`)
+    expect(v8).toContain('--v8-r-pill: 999px;')
+    // Every rule stays behind the members' switch, so the account screens keep their own shapes.
+    expect(v8.slice(v8.indexOf('/* Straight edges, like the posts')).match(/^:root.*/gm)!.every((l) => l.startsWith(':root[data-design-v3]'))).toBe(true)
+    expect(readFileSync('src/app/v8/reactionThumb.css', 'utf8')).not.toMatch(/--[rq]: [1-9]/)
   })
 })

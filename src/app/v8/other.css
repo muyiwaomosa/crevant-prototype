@@ -82,7 +82,7 @@
   gap: 8px;
   margin: 18px 4px 0;
   padding: 28px 22px;
-  border-radius: var(--v8-r-l);
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
   text-align: center;
@@ -130,13 +130,13 @@
 :root[data-design-v3] .v8o-skel {
   display: block;
   height: 80px;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-surf);
   animation: v8o-pulse 1.4s var(--v8-ease) infinite alternate;
 }
 :root[data-design-v3] .v8o-skel[data-size='hero'] {
   height: 380px;
-  border-radius: var(--v8-r-xl);
+  border-radius: 0;
 }
 @keyframes v8o-pulse {
   to {
@@ -219,7 +219,7 @@
   max-height: 120px;
   padding: 12px 16px;
   border: 0;
-  border-radius: 23px;
+  border-radius: 0;
   background: var(--v8-input);
   color: var(--v8-ink);
   font: 500 15px/22px var(--v8-font-body);
@@ -325,7 +325,7 @@
 :root[data-design-v3] .v8o-postpage [data-testid='comment'] > div.min-w-0,
 :root[data-design-v3] .v8o-postpage [data-testid='conversation-threads'] [data-testid='comment-body'] {
   padding: 10px 14px;
-  border-radius: 4px 20px 20px 20px;
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
 }
@@ -385,7 +385,7 @@
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  border-radius: 18px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8o-rxs-i:focus-visible {
   outline: 2px solid var(--v8-focus);
@@ -400,7 +400,7 @@
   display: grid;
   place-items: center;
   border: 2px dashed var(--v8-line3);
-  border-radius: 18px;
+  border-radius: 0;
   color: var(--v8-link);
 }
 :root[data-design-v3] .v8o-rxs-n {
@@ -431,7 +431,7 @@
   min-height: 118px;
   padding: 14px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-wf);
   color: var(--v8-navy);
   font: 800 16px/1.15 var(--v8-font-body);
@@ -503,7 +503,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: var(--v8-r-xl);
+  border-radius: 0;
   background: var(--v8-f);
   color: var(--v8-t);
   text-decoration: none;
@@ -628,7 +628,7 @@
   gap: 12px;
   min-height: 80px;
   padding: 12px 14px 12px 10px;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-f);
   color: var(--v8-t);
   text-decoration: none;
@@ -723,7 +723,7 @@
   min-height: 52px;
   padding: 10px 18px 10px 12px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-navy);
   color: #ffffff;
   box-shadow: 0 18px 36px -14px rgb(16 26 54 / 0.6);
@@ -896,7 +896,7 @@
   width: 100%;
   height: 150px;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: 0;
   box-shadow: inset 0 0 0 1.5px var(--v8-line);
   transition: box-shadow var(--v8-dur-s) var(--v8-ease);
 }
@@ -917,12 +917,12 @@
   position: absolute;
   left: 12px;
   right: 12px;
-  border-radius: 12px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8o-mini i[data-part='bar'] {
   top: 12px;
   height: 14px;
-  border-radius: 7px;
+  border-radius: 0;
   background: #f3f4f8;
 }
 :root[data-design-v3] .v8o-mini[data-skin='dark'] i[data-part='bar'] {
@@ -931,7 +931,7 @@
 :root[data-design-v3] .v8o-mini i[data-part='a'] {
   top: 34px;
   height: 62px;
-  border-radius: 16px;
+  border-radius: 0;
   background: #2447a6;
 }
 :root[data-design-v3] .v8o-mini[data-skin='dark'] i[data-part='a'] {
@@ -951,7 +951,7 @@
 :root[data-design-v3] .v8o-mini i[data-part='b'] {
   top: 104px;
   height: 36px;
-  border-radius: 14px;
+  border-radius: 0;
   background: #ff6b4a;
 }
 :root[data-design-v3] .v8o-mini[data-skin='dark'] i[data-part='b'] {
@@ -975,7 +975,7 @@
 }
 :root[data-design-v3] .v8o-appear-device {
   margin-top: 14px;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   box-shadow: var(--v8-cardline);
   cursor: pointer;
@@ -996,7 +996,7 @@
 :root[data-design-v3] .v8o-settings [data-testid='settings-help'] {
   margin-top: 0;
   border: 0;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   color: var(--v8-ink);
   box-shadow: var(--v8-cardline);
@@ -1015,7 +1015,7 @@
   color: var(--v8-ink2);
 }
 :root[data-design-v3] .v8o-settings [data-testid='settings-help'] span.bg-brand-50 {
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--v8-saffron);
   color: var(--v8-navy);
 }
@@ -1060,7 +1060,7 @@
   min-height: 120px;
   padding: 16px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-tf, var(--v8-surf));
   color: var(--v8-tt, var(--v8-ink));
 }
@@ -1107,7 +1107,7 @@
   min-height: 120px;
   padding: 16px;
   border: 0;
-  border-radius: 26px;
+  border-radius: 0;
   background: var(--v8-block-5);
   color: #ffffff;
 }
@@ -1122,7 +1122,7 @@
 :root[data-design-v3] .v8o-insights [data-testid='hub-reached-split'] {
   padding: 18px;
   border: 0;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
 }
@@ -1135,7 +1135,7 @@
    Your Clique (O35 to O37): one grouped list, the add button. */
 :root[data-design-v3] .v8o-clique section > ul {
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   box-shadow: var(--v8-cardline);
 }
@@ -1283,7 +1283,7 @@
   flex-direction: column;
   min-height: 120px;
   padding: 16px;
-  border-radius: 26px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8o-trend {
   background: var(--v8-tf);
@@ -1335,7 +1335,7 @@
 :root[data-design-v3] .v8o-trend-chart {
   margin: 10px 0 0;
   padding: 18px;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--v8-surf);
   color: var(--v8-ink);
 }
@@ -1369,7 +1369,6 @@
 }
 :root[data-design-v3] .v8o-bar i {
   width: 100%;
-  border-radius: 10px;
   background: var(--v8-cobalt);
 }
 :root[data-design-v3][data-theme='dark'] .v8o-bar i {
@@ -1405,7 +1404,7 @@
   margin-top: 28px;
   margin-bottom: -30px;
   padding: 32px 20px 30px;
-  border-radius: 32px 32px 0 0;
+  border-radius: 0;
   background: var(--v8-bg);
   color: var(--v8-ink);
 }
