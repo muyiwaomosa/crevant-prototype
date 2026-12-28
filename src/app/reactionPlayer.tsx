@@ -11,6 +11,7 @@ import { TEXT_SHOW_MS } from './takeSequence'
 import { LOWERED_VOLUME } from './reactionQuestions'
 import { takeHandoff, useIsPostPage, writeHandoff } from './playbackHandoff'
 import { NEXT_REACTION_ORIGINAL_SOUND, reactionOriginalSound, setReactionOriginalSound, type ReactionOriginalSound } from './videoAutoplay'
+import { CinemaCards, useCinema } from './v8/cinemaCards'
 import { ReactionLayoutBar, reactionLayoutMode, useReactionLayoutMode } from './reactionLayout'
 
 /**
@@ -160,7 +161,7 @@ export function clipSource(src: string, poster: string | null | undefined): stri
 }
 /** The original's level for each choice of the original-sound control. */
 export const ORIGINAL_SOUND_VOLUME: Record<ReactionOriginalSound, number> = { full: 1, lowered: LOWERED_VOLUME, muted: 0 }
-const ORIGINAL_SOUND_WORD: Record<ReactionOriginalSound, string> = { full: 'full', lowered: 'lowered', muted: 'muted' }
+export const ORIGINAL_SOUND_WORD: Record<ReactionOriginalSound, string> = { full: 'full', lowered: 'lowered', muted: 'muted' }
 const first = (name: string) => name.trim().split(/\s+/)[0] || name
 
 export type PlayerOriginal004B =
@@ -168,11 +169,11 @@ export type PlayerOriginal004B =
   | { kind: 'still'; node: ReactNode; aspect?: number; bare?: boolean }
   | { kind: 'gone' }
 
-function play(el: HTMLMediaElement | null) {
+function play(el: HTMLMediaElement | null, refused?: () => void) {
   if (!el) return
   try {
     const p = el.play?.()
-    if (p && typeof p.catch === 'function') p.catch(() => undefined)
+    if (p && typeof p.catch === 'function') p.catch((e: unknown) => (e as { name?: string } | null)?.name === 'NotAllowedError' && refused?.())
   } catch {
     // Autoplay refused, or no media playback: the member can press play.
   }
@@ -245,6 +246,8 @@ export function ReactionPlayer({
   handoffId?: string
 }) {
   const reactorName = reactorNameGiven ?? 'The reaction'
+  // The calmer look (design_v3): on the reaction's own page, the two as Cinema cards (v8/reactionCinema.tsx).
+  const cinema = useCinema()
   // In a preview (no reactor named) the reaction is the member's own.
   const reactorChip = reactorNameGiven ?? 'Your reaction'
   const originalMs = original.kind === 'video' ? original.durationMs : null
@@ -327,7 +330,8 @@ export function ReactionPlayer({
       if (k !== i) return pause(el)
       if (!el) return
       if (Math.abs(nowMs(el) - (tRef.current - (seg?.startMs ?? 0))) > 400) seek(el, tRef.current - (seg?.startMs ?? 0))
-      if (playing) play(el)
+      // A browser that refuses to start it by itself (opened from Home) leaves it paused, with Play to press.
+      if (playing) play(el, cinema ? () => setPlaying(false) : undefined)
       else pause(el)
     })
     syncOriginal(tRef.current, playing, true)
@@ -642,6 +646,72 @@ export function ReactionPlayer({
       </button>
     </div>
   )
+  const originalVideo = original.kind !== 'video' ? null : (
+    <video
+      ref={origRef}
+      src={originalSrc}
+      poster={startAt > 0 ? undefined : (original.poster ?? undefined)}
+      playsInline
+      muted={!started || origSound === 'muted'}
+      preload={startAt > 0 && !started ? 'metadata' : preload(original.poster)}
+      aria-label={`Original by ${creditName}`}
+      onWaiting={originalWaiting}
+      onPlaying={originalPlaying}
+      className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[cinema ? 'cover' : fitOf(true, originalSmall)])}
+      data-fit={cinema ? 'cover' : fitOf(true, originalSmall)}
+      data-start-ms={startAt}
+      data-testid="reaction-original-video"
+    />
+  )
+  const clipVideos = clips === null ? (
+    <div className="absolute inset-0 animate-pulse bg-on-media/10 motion-reduce:animate-none" aria-hidden="true" data-testid="reaction-clips-loading" />
+  ) : (
+    list.map((c, k) =>
+      c ? (
+        <video
+          key={k}
+          ref={(el) => {
+            clipRefs.current[k] = el
+          }}
+          src={k === 0 ? clipSource(c, clipPosters[0]) : c}
+          poster={k === 0 ? (clipPosters[0] ?? undefined) : undefined}
+          playsInline
+          preload={k === 0 ? preload(clipPosters[0]) : started ? 'auto' : 'none'}
+          onLoadedMetadata={k === 0 && leadWithReaction ? (e) => e.currentTarget.videoWidth > 0 && setClipAspect(immersiveAspect(e.currentTarget.videoWidth, e.currentTarget.videoHeight)) : undefined}
+          onTimeUpdate={(e) => onTime(k, e.currentTarget)}
+          onWaiting={() => clipWaiting(k)}
+          onPlaying={() => clipPlaying(k)}
+          onEnded={() => k === i && next()}
+          className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[cinema ? 'cover' : fitOf(false, reactionSmall)], k !== i && 'invisible')}
+          data-fit={cinema ? 'cover' : fitOf(false, reactionSmall)}
+          data-testid="reaction-clip"
+          data-active={k === i ? '' : undefined}
+        />
+      ) : (
+        k === i && (
+          <p key={k} className={clsx('absolute inset-0 grid place-items-center p-2 text-center text-on-media', reactionSmall ? 'text-caption' : 'text-body')} data-testid="reaction-clip-missing">
+            This part isn&apos;t available right now.
+          </p>
+        )
+      ),
+    )
+  )
+  if (cinema)
+    return (
+      <CinemaCards
+        cinema={cinema}
+        label={label}
+        reaction={clipVideos}
+        original={original.kind === 'video' ? originalVideo : original.kind === 'still' ? <div className={original.bare ? 'cine-fill' : 'cine-words'}>{original.node}</div> : null}
+        state={ended ? 'ended' : playing ? 'playing' : started ? 'paused' : 'ready'}
+        onToggle={() => (!started || ended ? start() : setPlaying((p) => !p))}
+        t={t}
+        total={timeline.totalMs}
+        onSeek={scrub}
+        spoken={spokenTime}
+        sound={original.kind === 'video' ? { level: origSound, label: `${creditName}’s sound: ${ORIGINAL_SOUND_WORD[origSound]}`, onClick: changeOrigSound } : null}
+      />
+    )
   return (
     <section
       className={clsx(
@@ -681,23 +751,7 @@ export function ReactionPlayer({
           data-position={originalSmall ? 'small' : 'main'}
           data-corner={originalSmall ? pos : undefined}
         >
-          {original.kind === 'video' ? (
-            <video
-              ref={origRef}
-              src={originalSrc}
-              poster={startAt > 0 ? undefined : (original.poster ?? undefined)}
-              playsInline
-              muted={!started || origSound === 'muted'}
-              preload={startAt > 0 && !started ? 'metadata' : preload(original.poster)}
-              aria-label={`Original by ${creditName}`}
-              onWaiting={originalWaiting}
-              onPlaying={originalPlaying}
-              className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[fitOf(true, originalSmall)])}
-              data-fit={fitOf(true, originalSmall)}
-              data-start-ms={startAt}
-              data-testid="reaction-original-video"
-            />
-          ) : original.kind === 'still' ? (
+          {original.kind === 'video' ? originalVideo :  original.kind === 'still' ? (
             <div className={clsx('absolute inset-0 overflow-hidden', original.bare ? 'bg-surface-media' : 'bg-surface-card p-4 text-body text-text-primary')}>{original.node}</div>
           ) : (
             <p className="absolute inset-0 grid place-items-center bg-surface-card p-3 text-center text-meta text-text-secondary" data-testid="reaction-original-gone">
@@ -744,39 +798,7 @@ export function ReactionPlayer({
           data-position={reactionSmall ? 'small' : 'main'}
           data-corner={reactionSmall ? pos : undefined}
         >
-          {clips === null ? (
-            <div className="absolute inset-0 animate-pulse bg-on-media/10 motion-reduce:animate-none" aria-hidden="true" data-testid="reaction-clips-loading" />
-          ) : (
-            list.map((c, k) =>
-              c ? (
-                <video
-                  key={k}
-                  ref={(el) => {
-                    clipRefs.current[k] = el
-                  }}
-                  src={k === 0 ? clipSource(c, clipPosters[0]) : c}
-                  poster={k === 0 ? (clipPosters[0] ?? undefined) : undefined}
-                  playsInline
-                  preload={k === 0 ? preload(clipPosters[0]) : started ? 'auto' : 'none'}
-                  onLoadedMetadata={k === 0 && leadWithReaction ? (e) => e.currentTarget.videoWidth > 0 && setClipAspect(immersiveAspect(e.currentTarget.videoWidth, e.currentTarget.videoHeight)) : undefined}
-                  onTimeUpdate={(e) => onTime(k, e.currentTarget)}
-                  onWaiting={() => clipWaiting(k)}
-                  onPlaying={() => clipPlaying(k)}
-                  onEnded={() => k === i && next()}
-                  className={clsx('absolute inset-0 h-full w-full', FIT_CLASS[fitOf(false, reactionSmall)], k !== i && 'invisible')}
-                  data-fit={fitOf(false, reactionSmall)}
-                  data-testid="reaction-clip"
-                  data-active={k === i ? '' : undefined}
-                />
-              ) : (
-                k === i && (
-                  <p key={k} className={clsx('absolute inset-0 grid place-items-center p-2 text-center text-on-media', reactionSmall ? 'text-caption' : 'text-body')} data-testid="reaction-clip-missing">
-                    This part isn&apos;t available right now.
-                  </p>
-                )
-              ),
-            )
-          )}
+          {clipVideos}
           {identity && (
             <p
               className={clsx(
@@ -971,6 +993,7 @@ export function RecordedReaction({
   reactorName,
   identity = false,
   leadWithReaction = false,
+  autoStart = false,
 }: {
   takeId: string
   original: ReactionOriginal | null
@@ -981,8 +1004,11 @@ export function RecordedReaction({
   identity?: boolean
   /** Premium redesign (design_v3), passed to the player: the reaction leads, the original is the inset. */
   leadWithReaction?: boolean
+  /** Opened to be watched (Home's Play): it starts at once. */
+  autoStart?: boolean
 }) {
   const api = useAppApi()
+  const cinema = useCinema()
   const [clips, setClips] = useState<Record<string, VideoLinks> | null>(null)
   const isVideo = original?.media?.kind === 'video'
   const links = useVideoLinks(isVideo ? original!.id : null)
@@ -1012,8 +1038,7 @@ export function RecordedReaction({
         ? { kind: 'still', node: <PhotoThumb post={{ id: original.id, media } as Post} />, aspect, bare: true }
         : { kind: 'still', node: <p className="line-clamp-6 whitespace-pre-wrap">{original.body}</p>, aspect }
   const linksFor = (s: Timeline['segments'][number]) => clips?.[`${takeId}:${pieces[s.index].position}`] ?? null
-  return (
-    <div className="grid gap-1" data-testid="recorded-reaction">
+  const player = (
       <ReactionPlayer
         clips={clips === null ? null : timeline.segments.map((s) => linksFor(s)?.src ?? null)}
         clipPosters={timeline.segments.map((s) => linksFor(s)?.poster ?? null)}
@@ -1025,7 +1050,13 @@ export function RecordedReaction({
         identity={identity}
         leadWithReaction={leadWithReaction}
         handoffId={takeId}
+        autoStart={autoStart}
       />
+  )
+  if (cinema) return player
+  return (
+    <div className="grid gap-1" data-testid="recorded-reaction">
+      {player}
       {original && (
         <Link to={`/app/post/${original.id}`} className="inline-flex min-h-11 items-center text-meta font-semibold text-sp-link hover:underline" data-testid="watch-original">
           Watch {creditName}&apos;s original

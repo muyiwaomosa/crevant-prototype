@@ -1153,32 +1153,6 @@
   letter-spacing: -0.02em;
   color: var(--sp3-ink);
 }
-:root[data-design-v3] [data-testid='profile-tabs'] {
-  gap: 2px;
-  margin: 4px 0 8px;
-  padding: 3px;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--sp3-card);
-  box-shadow: inset 0 0 0 1px var(--sp3-line);
-}
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] {
-  margin: 0;
-  min-height: 44px;
-  flex-direction: row;
-  gap: 6px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 9999px;
-  font: 600 15px/1 var(--font-sans);
-  color: var(--sp3-ink2);
-}
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'][aria-selected='true'] {
-  background: var(--sp3-ground);
-  color: var(--sp3-ink);
-  box-shadow: 0 1px 3px rgb(16 26 54 / 0.12);
-}
-
 /* ---------------------------------------------------------------------------
  * PR B. My Split: the ring (cobalt on a quiet track, no tick), the balance in its centre, this week beneath.
  */
@@ -1517,16 +1491,6 @@
   outline: 2px solid var(--sp3-ring);
   outline-offset: 2px;
 }
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > svg {
-  display: none;
-}
-:root[data-design-v3] [data-testid='profile-tabs'] > [role='tab'] > span {
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-  white-space: nowrap;
-}
-
 /* ===========================================================================
  * My Split restructure (founder concept v6, Dec 24: "no change in My Split"). Under design_v3 My Split is the title,
  * the ring with "+N this week", How you earn as compact rows (each card's words in a sheet), one quiet disclaimer line,

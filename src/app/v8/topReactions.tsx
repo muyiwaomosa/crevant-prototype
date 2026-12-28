@@ -174,7 +174,7 @@ function TopHero({ r, kicker, field, split }: { r: TopReaction; kicker: string; 
       data-testid="v8-top-hero"
     >
       <span className="v8o-top-hero-media" aria-hidden="true" data-thumb="reaction">
-        <ReactionThumbArt d={thumbFromItem(r)} size="hero" field={field} />
+        <ReactionThumbArt d={thumbFromItem(r)} size="hero" />
         <span className="v8o-top-kicker">
           <Flame />
           {kicker}
@@ -216,7 +216,7 @@ function TopRow({ r, field, ring, split }: { r: TopReaction; field: V8Field; rin
         {r.rank}
       </span>
       <span className="v8o-top-mini" aria-hidden="true" data-testid="v8-top-thumb">
-        <ReactionThumbArt d={thumbFromItem(r)} size="mini" field={field} />
+        <ReactionThumbArt d={thumbFromItem(r)} size="mini" />
       </span>
       <span className="v8o-top-text" aria-hidden="true">
         <b>

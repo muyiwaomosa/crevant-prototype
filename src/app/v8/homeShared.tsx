@@ -83,8 +83,8 @@ export function V8Icon({ name, size = 18, stroke = 2 }: { name: 'react' | 'fire'
     case 'react':
       return (
         <svg {...common}>
-          <rect x="3" y="3" width="12" height="12" rx="4" />
-          <path d="M9 15v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4v-4a4 4 0 0 0-4-4h-2" />
+          <rect x="4" y="4" width="16" height="16" rx="5" />
+          <path d="M4 14.5c5.5 0 6.5-5 16-5" />
         </svg>
       )
     case 'fire':

@@ -170,7 +170,7 @@ function ReactionCard({ post, reaction, index, skin }: { post: Post; reaction: P
       data-testid="v8-home-trending-card"
     >
       <span className="v8h-tc-media" aria-hidden="true">
-        <ReactionThumbArt d={d} size="tile" field={field} />
+        <ReactionThumbArt d={d} size="tile" />
       </span>
       <CardFoot post={post} index={index} words={pictured ? words : ''} />
     </Link>

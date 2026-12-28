@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { Play } from 'lucide-react'
+import { Play, Search } from 'lucide-react'
 import type { Post, PostReactionInfo, ReactionOriginal, VideoLinks } from './api'
 import { useAppApi } from './AppApiContext'
 import { MemberAvatar } from './components'
@@ -122,7 +122,10 @@ export function TodayTitle({ now = new Date() }: { now?: Date }) {
  * The tab bar's own glyphs, where they differ from the shell's (NavIcons). None today: the founder kept the shell's My
  * Split icon (Dec 24, 2026), so every tab, My Split included, uses the shell's glyph under design_v3 too.
  */
-const TAB_ICONS: Record<string, () => ReactNode> = {}
+const TAB_ICONS: Record<string, () => ReactNode> = {
+  // Discover is where you search: the familiar magnifying glass.
+  '/app/discover': () => <Search strokeWidth={2} aria-hidden="true" />,
+}
 
 export type TabItem = {
   to: string

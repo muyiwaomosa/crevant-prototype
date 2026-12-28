@@ -208,7 +208,11 @@ export function clampRatio(r: number): number {
  * counted = false: the video plays but is never reported for a qualified completion (SP-PRODUCT-004 3.1: the original
  * shown on the take screen is a preview, not a new place to earn).
  */
-export function PostVideo({ post, bleed = false, overlay, counted = true }: { post: Post; bleed?: boolean; overlay?: ReactNode; counted?: boolean }) {
+/**
+ * `bare` (design_v3's Cinema cards, v8/reactionCinema.tsx): the video alone, filling its box, with no controls of its
+ * own (one control drives it and the video beside it) and never starting by itself. What counts is unchanged.
+ */
+export function PostVideo({ post, bleed = false, overlay, counted = true, bare = false }: { post: Post; bleed?: boolean; overlay?: ReactNode; counted?: boolean; bare?: boolean }) {
   const media = post.media as VideoMedia
   const ctx = useContext(Ctx)
   const api = useAppApi()
@@ -221,7 +225,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
   // SP-PRODUCT-004 (video_autoplay): muted autoplay while on screen. Only playback after the member engages is passed
   // to the completion tracker, so autoplay alone never opens a session or reports anything (videoAutoplay.ts).
   const featuresState = useFeaturesState()
-  const autoplayOn = featuresState?.videoAutoplay === true && counted
+  const autoplayOn = featuresState?.videoAutoplay === true && counted && !bare
   const resumeAt = useRef<number | null>(null)
   const retried = useRef(false)
   const [broken, setBroken] = useState(false)
@@ -370,13 +374,13 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
     if (auto.engage() && ref.current && !ref.current.paused && !ref.current.ended) completion.onPlay()
   }
   return (
-    <div className={bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={bare ? 'absolute inset-0' : bleed ? undefined : 'mt-3'} data-no-swipe data-testid="post-video" onTouchStart={bare ? undefined : (e) => e.stopPropagation()} onPointerDown={bare ? undefined : (e) => e.stopPropagation()}>
       {/* SP-PRODUCT-007 media consistency: in a feed card the frame is the photo's frame (full width, same radius, same
           shape bounds and height cap), and the video fills it (cover, centred), never stretched; full screen shows it whole. Bleed players
           (the take screen's original, the floating reaction player) keep their own sizing. */}
       <div
-        className={`relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`}
-        style={bleed ? { aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` } : { aspectRatio: String(frame.ratio), maxHeight: MEDIA_MAX_HEIGHT }}
+        className={bare ? 'absolute inset-0 overflow-hidden bg-surface-media' : `relative mx-auto w-full max-w-full overflow-hidden bg-surface-media ${bleed ? '' : 'rounded-media'}`}
+        style={bare ? undefined : bleed ? { aspectRatio: String(ratio), maxHeight: '75vh', width: `min(100%, calc(75vh * ${ratio.toFixed(4)}))` } : { aspectRatio: String(frame.ratio), maxHeight: MEDIA_MAX_HEIGHT }}
         data-ratio={ratio.toFixed(3)}
         data-frame={(bleed ? ratio : frame.ratio).toFixed(3)}
         data-media-frame={bleed ? undefined : 'video'}
@@ -426,7 +430,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             // the start of the file (metadata), never the whole video, until the member presses play.
             src={links.poster ? links.src : `${links.src}#t=0.1`}
             poster={links.poster ?? undefined}
-            controls
+            controls={!bare}
             playsInline
             preload={links.poster ? 'none' : 'metadata'}
             aria-label={label}
@@ -488,7 +492,7 @@ export function PostVideo({ post, bleed = false, overlay, counted = true }: { po
             data-testid="post-video-player"
           />
         )}
-        {links && mutedPlay && !broken && (
+        {links && mutedPlay && !broken && !bare && (
           <>
             <button
               type="button"

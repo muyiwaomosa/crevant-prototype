@@ -33,16 +33,25 @@ export function foldReactions(posts: readonly Post[], info: ReadonlyMap<string, 
   const ids = new Set(posts.map((p) => p.id))
   const folded = new Map<string, string>()
   const into = new Map<string, Post[]>()
+  // The first reaction to an original that is not itself in the feed: the later ones fold into it (one post, swiped).
+  const leads = new Map<string, string>()
   for (const p of posts) {
     const r = info.get(p.id)?.reaction
     const original = r && r.state === 'available' ? r.original : null
-    if (!original || original.id === p.id || !ids.has(original.id) || !rails.has(original.id)) continue
-    if (folded.has(p.id)) continue
-    folded.set(p.id, original.id)
-    const list = into.get(original.id)
+    if (!original || original.id === p.id || folded.has(p.id)) continue
+    const here = ids.has(original.id)
+    if (here && !rails.has(original.id)) continue
+    const lead = leads.get(original.id)
+    if (!here && (lead === undefined || lead === p.id)) {
+      leads.set(original.id, p.id)
+      continue
+    }
+    const target = here ? original.id : lead!
+    folded.set(p.id, target)
+    const list = into.get(target)
     if (list) {
       if (!list.some((x) => x.id === p.id)) list.push(p)
-    } else into.set(original.id, [p])
+    } else into.set(target, [p])
   }
   return { folded, into }
 }
@@ -196,5 +205,6 @@ export function useIsFoldedSet(): ReadonlySet<string> {
   return useContext(FoldContext)?.foldedIds ?? NONE
 }
 
-/** Set by a reactions strip around a reaction it opens inline (v8/HomeReactionCard.tsx draws it on the strip's colour). */
-export const InlineReaction = createContext(false)
+/** Around a reaction post that shares its card with others to the same video: which one shows, and the way to the rest. */
+export type ReactionGroup = { count: number; at: number; go: (to: number) => void; names: readonly string[] }
+export const ReactionGroupContext = createContext<ReactionGroup | null>(null)

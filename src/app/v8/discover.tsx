@@ -347,7 +347,7 @@ function V8ReactionTile({ d, index, skin, tall, rank = 0 }: { d: ReactionThumbDa
       style={v8FieldStyle(field)}
     >
       <span className="v8d-tile-media" aria-hidden="true">
-        <ReactionThumbArt d={d} size="tile" field={field} />
+        <ReactionThumbArt d={d} size="tile" />
       </span>
       {rank > 0 && (
         <i className="v8d-rank" aria-hidden="true" data-testid="v8-rank">

@@ -70,7 +70,7 @@ export function useDesignV2(features: Features | null | undefined): void {
 /** The design_v3 ground (designV3.css --sp3-ground), for the browser's theme colour. */
 export const V3_GROUND = { light: '#ffffff', dark: '#0c1631' } as const
 /** The v8 ground (designV8.css --v8-bg), which replaces it while design_v3 is on: the browser's theme colour. */
-export const V8_GROUND = { light: '#f3f6fc', dark: '#123566' } as const
+export const V8_GROUND = { light: '#ffffff', dark: '#123566' } as const
 
 /** Whether the new visual system is on, for the few screens whose markup (not only colours) changes with it. */
 export function useDesignV2On(): boolean {

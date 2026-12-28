@@ -101,19 +101,9 @@
  * 2. Tokens, light skin ("light but loud").
  */
 :root[data-design-v3] {
-  /* v8.1: a softly tinted ground (a cool porcelain) instead of plain white. v8.2 (founder: the light ground was still
-     too plain, "right now i prefer the other theme"): a visible brand mesh over it (--v8-mesh, section 4), fixed to the
-     screen: cobalt from the top left, seafoam from the top right with a touch of saffron between them, strongest under
-     the header and fading down the screen, then a breath of coral and seafoam lower down. White cards lift off it.
-     Every text token keeps AA on the deepest point of the mesh, all its layers stacked (designV8.test.tsx); ink3 and
-     the kicker were deepened a step for it. */
-  --v8-bg: #f3f6fc;
-  --v8-mesh:
-    radial-gradient(64% 30% at 10% 6%, rgb(36 71 166 / 0.14), rgb(36 71 166 / 0) 100%),
-    radial-gradient(70% 36% at 96% 9%, rgb(168 217 207 / 0.6), rgb(168 217 207 / 0) 100%),
-    radial-gradient(42% 18% at 56% 3%, rgb(255 194 51 / 0.22), rgb(255 194 51 / 0) 100%),
-    radial-gradient(52% 26% at 102% 58%, rgb(255 107 74 / 0.12), rgb(255 107 74 / 0) 100%),
-    radial-gradient(64% 30% at -4% 84%, rgb(168 217 207 / 0.3), rgb(168 217 207 / 0) 100%);
+  /* The calmer look (founder approved, Dec 28, 2026): a plain white ground, so the pictures and people are the colour. */
+  --v8-bg: #ffffff;
+  --v8-mesh: none;
   --v8-ink: #101a36;
   --v8-ink2: #4a5270;
   --v8-ink3: #485070;
@@ -132,9 +122,9 @@
   --v8-cnt: #101a36;
   --v8-cntt: #ffffff;
   --v8-focus: #2447a6;
-  --v8-topbg: rgb(255 255 255 / 0.86);
-  --v8-tbbg: rgb(255 255 255 / 0.84);
-  --v8-tbsh: 0 16px 36px -14px rgb(16 26 54 / 0.35), inset 0 0 0 1px rgb(16 26 54 / 0.07);
+  --v8-topbg: rgb(255 255 255 / 0.94);
+  --v8-tbbg: #ffffff;
+  --v8-tbsh: 0 -1px 0 #e3e5ec;
   --v8-tbi: #4a5270;
   --v8-tba: #2447a6;
   --v8-tcring: #ffffff;
@@ -218,8 +208,8 @@
   --v8-cntt: #ffffff;
   --v8-focus: #ffd166;
   --v8-topbg: rgb(18 53 102 / 0.84);
-  --v8-tbbg: rgb(8 16 36 / 0.82);
-  --v8-tbsh: 0 18px 40px -12px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --v8-tbbg: #0d2850;
+  --v8-tbsh: 0 -1px 0 rgb(255 255 255 / 0.1);
   --v8-tbi: #b3bdd6;
   --v8-tba: #ffffff;
   --v8-tcring: #0b1530;
@@ -355,10 +345,10 @@
 :root[data-design-v3]:not([data-theme='dark']) body {
   background: transparent;
 }
-/* Room under the content for the taller floating bar (phones only; the rail takes over from 700px). */
+/* Room under the content for the bottom bar (phones only; the rail takes over from 700px). */
 @media (max-width: 699.98px) {
   :root[data-design-v3] [data-testid='member-shell'] main#main {
-    padding-bottom: calc(env(safe-area-inset-bottom) + 124px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 92px);
   }
 }
 
@@ -387,7 +377,7 @@
 }
 :root[data-design-v3][data-design='v2'] .sp3-header [data-testid='member-brand'] .sp3-wordmark {
   font: 800 20px/1 var(--v8-font-display);
-  font-stretch: 100%;
+  font-stretch: 116%;
   letter-spacing: -0.02em;
   color: var(--v8-ink);
 }
@@ -477,12 +467,18 @@
   outline: 2px solid var(--v8-focus);
   outline-offset: 0;
 }
-/* The bell's count: coral with navy figures (light), saffron with navy figures (dark), ringed in the ground. */
+/* Something new: a coral dot (the count is in the bell's name, and on the Activity page). */
 :root[data-design-v3] .sp3-header [data-testid='activity-badge'] {
-  top: -7px;
-  right: -9px;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  min-width: 0;
+  height: 12px;
+  padding: 0;
+  overflow: hidden;
   background: var(--v8-dot);
-  color: var(--v8-dot-text);
+  color: transparent;
+  font-size: 0;
   border-color: var(--v8-dotring);
 }
 /* Below 375px the badge stands alone (designV3.css); below 360px the chip shows the number only. */
@@ -497,19 +493,19 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 6. The floating glass tab bar: Home, Discover, + Create (the cobalt and seafoam split, only here), My Split, Profile.
+ * 6. The bottom bar, edge to edge: Home, Discover, + Create (the cobalt and seafoam split, only here), My Split, Profile.
  */
 :root[data-design-v3] .sp3-tabbar {
-  left: 14px;
-  right: 14px;
-  bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
-  height: 70px;
-  border-radius: 35px;
-  padding: 0 6px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(68px + env(safe-area-inset-bottom));
+  border-radius: 0;
+  padding: 0 6px env(safe-area-inset-bottom);
   justify-content: space-around;
   background: var(--v8-tbbg);
-  -webkit-backdrop-filter: var(--v8-glass-blur-bar);
-  backdrop-filter: var(--v8-glass-blur-bar);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--v8-tbsh);
   transition:
     transform var(--v8-dur-l) var(--v8-spring),
@@ -546,14 +542,14 @@
   outline-offset: 1px;
 }
 :root[data-design-v3] .sp3-tabbar .sp3-create {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   margin: 0 2px;
 }
 :root[data-design-v3] nav.sp3-tabbar > a:nth-child(3) svg.sp3-split {
-  width: 56px;
-  height: 56px;
-  box-shadow: var(--v8-create-shadow);
+  width: 50px;
+  height: 50px;
+  box-shadow: none;
   transition: transform var(--v8-dur-s) var(--v8-spring);
 }
 :root[data-design-v3] .sp3-tabbar .sp3-create:active .sp3-split {
@@ -1114,35 +1110,42 @@
 
 /* The segmented control (Top reactions, Champions, Insights, Activity, Search; the profile tabs too): a pill track
    with a white "on" segment. Each segment is a 44px target. */
+/* Tabs (the calmer look): plain words over a hairline, the open one underlined in cobalt. */
 :root[data-design-v3] .v8-seg {
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 25px;
-  background: var(--v8-seg);
+  gap: 4px;
+  box-shadow: inset 0 -1px 0 var(--v8-line);
 }
 :root[data-design-v3] .v8-seg > button,
 :root[data-design-v3] .v8-seg > a {
+  position: relative;
   flex: 1;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 22px;
+  border-radius: 8px;
   background: none;
-  font: 700 14px/1 var(--v8-font-body);
+  font: 600 15px/1 var(--v8-font-body);
   color: var(--v8-ink2);
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color var(--v8-dur-s) var(--v8-ease),
-    color var(--v8-dur-s) var(--v8-ease);
+  transition: color var(--v8-dur-s) var(--v8-ease);
 }
 :root[data-design-v3] .v8-seg > [aria-selected='true'],
 :root[data-design-v3] .v8-seg > [aria-pressed='true'],
 :root[data-design-v3] .v8-seg > [aria-current='page'] {
-  background: var(--v8-segon);
-  color: var(--v8-segont);
-  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.3);
+  color: var(--v8-ink);
+  font-weight: 700;
+}
+:root[data-design-v3] .v8-seg > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page'])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--v8-link);
 }
 :root[data-design-v3] .v8-seg > button:focus-visible,
 :root[data-design-v3] .v8-seg > a:focus-visible {
