@@ -1,12 +1,11 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Camera, Film } from 'lucide-react'
 import { LinkedText } from '../../lib/linkify'
 import type { Post, PostReaction } from '../api'
 import { MemberAvatarLink, MemberLink, When } from '../components'
 import { useFeaturesState } from '../onboarding'
-import { PostPhoto } from '../media'
-import { PostVideo, useVideoStatus } from '../video'
+import { useVideoStatus } from '../video'
 import { takePath } from '../reactions'
 import { canReactWithVideo, firstName, originalNoun, reactionPath, reactionWays, type ReactionHow } from '../reactionChooser'
 import { startCameraRequest } from '../reactionRecorder'
@@ -21,11 +20,10 @@ import { isPostSkinId, skinField } from '../postSkins'
 import { V8Story, readLabel } from './story'
 import { V8BackBar, useV8Skin } from './otherShared'
 import { V8Icon } from './homeShared'
-import { CliqueBadge } from './HomeCard'
+import { V8Cover } from './cover'
 import { personStyle } from './person'
 import { PostReactionsRail } from './postReactions'
 import { V8ReactionCinema, V8ReactionLoading } from './reactionCinema'
-import { frameRatio } from './tileShape'
 import './feed.css'
 
 /**
@@ -59,12 +57,13 @@ export type V8PostParts = {
   onReact?: () => void
 }
 
+/** The longest caption a picture post's cover carries on its own page. */
+const COVER_WORDS = 160
+
 /**
- * A post's own page (design_v3), the calmer look (founder approved, Dec 28, 2026): the same post as on Home, on its own.
- * Who it is by, the photo or video edge to edge at the Home card's shape (nothing over it), the actions, then the whole
- * caption in ordinary text; the reactions and the comments follow. A words post is on the person's soft tint, or the
- * colour its creator chose. A post with a long-form story reads like an article below its actions ("Story, 4 min read":
- * story.tsx).
+ * A post's own page (design_v3), "The cover" (founder approved, Dec 28, 2026): the same cover as on Home (cover.tsx) at
+ * the top of the screen with Back on it, the actions, then the reactions and the comments. A post with a long-form story
+ * reads like an article below its actions ("Story, 4 min read": story.tsx).
  */
 export function V8PostDetail(p: V8PostParts) {
   const { post, body } = p
@@ -74,6 +73,8 @@ export function V8PostDetail(p: V8PostParts) {
   const media = post.media?.kind === 'photo' || post.media?.kind === 'video' ? post.media : null
   const chosen = !media && isPostSkinId(extras?.skin) ? skinField(extras.skin, skin, V8_LIGHT_BLOCKS[0]) : null
   const words = body.trim()
+  // The whole caption is always here: on the cover when it is short, in ordinary text under the actions when it is long.
+  const onCover = words !== '' && (!media || words.length <= COVER_WORDS)
   return (
     <article
       ref={p.watch}
@@ -86,39 +87,38 @@ export function V8PostDetail(p: V8PostParts) {
       data-story={story ? '' : undefined}
       style={personStyle(post.author.id)}
     >
-      <V8BackBar parent={p.parent} title="Post" testId="v8-post-bar" />
+      <V8BackBar parent={p.parent} title="Post" titleHidden clear testId="v8-post-bar" />
       <div className="v8f-card">
-        <header className="v8f-head" data-testid="v8-post-who">
-          <span className="v8f-face">
-            <MemberAvatarLink member={post.author} size={46} ring="none" />
-          </span>
-          <span className="v8f-who v8f-chip-w">
-            <span className="v8f-name">
-              <b>
-                <MemberLink member={post.author} />
-              </b>
-              {post.authorInMyClique && <CliqueBadge />}
-            </span>
-            <small>
-              <When iso={post.createdAt} />
-              {p.topic}
-            </small>
-          </span>
-          <span className="v8f-more">{p.menu}</span>
-        </header>
-        {media && (
-          // The picture at the Home card's shape and framing (frameRatio): opening a post never crops or zooms it.
-          <div className="v8f-media" data-testid="v8-post-hero" data-ratio={frameRatio(media, true).toFixed(3)} style={{ '--v8h-ratio': String(frameRatio(media, true)) } as CSSProperties}>
-            {media.kind === 'photo' ? <PostPhoto post={post} bleed={false} /> : <PostVideo post={post} />}
-          </div>
-        )}
-        {!media && words !== '' && (
-          <div className="v8f-words" data-long={words.length > 160 ? '' : undefined} data-skin-chosen={chosen ? '' : undefined} style={chosen ? ({ '--v8f-words': chosen.field, '--v8f-words-t': chosen.text } as CSSProperties) : undefined}>
-            <p data-testid="post-caption">
-              <LinkedText text={words} />
+        <V8Cover
+          post={post}
+          chosen={chosen}
+          testId="v8-post-hero"
+          head={
+            <header className="v8f-head" data-testid="v8-post-who">
+              <span className="v8f-face">
+                <MemberAvatarLink member={post.author} size={38} ring="none" />
+              </span>
+              <span className="v8f-who v8f-chip-w">
+                <b>
+                  <MemberLink member={post.author} />
+                </b>
+                <small>
+                  <When iso={post.createdAt} />
+                  {p.topic}
+                </small>
+              </span>
+              <span className="v8f-more">{p.menu}</span>
+            </header>
+          }
+        >
+          {onCover && (
+            <p className="v8f-cap" data-long={!media && words.length > 160 ? '' : undefined}>
+              <span className="v8f-cap-t" data-testid="post-caption">
+                <LinkedText text={words} />
+              </span>
             </p>
-          </div>
-        )}
+          )}
+        </V8Cover>
         <footer className="v8f-acts" data-testid="post-actions">
           {p.like}
           {p.comments}
@@ -131,9 +131,8 @@ export function V8PostDetail(p: V8PostParts) {
             </button>
           )}
         </footer>
-        {media && words !== '' && (
-          <p className="v8f-cap v8f-cap-full">
-            <b>{firstName(post.author.displayName)}</b>{' '}
+        {!onCover && words !== '' && (
+          <p className="v8f-cap-full">
             <span data-testid="post-caption">
               <LinkedText text={words} />
             </span>

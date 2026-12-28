@@ -17210,7 +17210,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
         .map((a) => a.getAttribute('href'))
         .sort(),
     ).toEqual([r1, r2].map((r) => `/app/post/${r}`).sort())
-    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Creator and Creator reactedWatch')
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('2 reactions')
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
     expect(card.dataset.variant).toBe('v8')
     const acts = within(card).getByTestId('post-actions')

@@ -211,20 +211,23 @@ describe('v8 Home styles', () => {
     expect(at(feedCss, '.v8f-more > div > button')).toMatch(/width: 44px;\s*height: 44px;/)
     expect(at(feedCss, ".v8f-acts [data-testid='share-action']")).toMatch(/min-width: 40px;\s*min-height: 44px;/)
   })
-  it('one soft blue header for everyone, on a plain post: the header, React and Watch never take a person’s colour, and all text on it is readable in both skins', () => {
-    for (const sel of ['.v8f-head', '.v8f-rx', '.v8f-rx-line em', '.v8f-react', '.v8f-words', '.v8f-badge']) expect(at(feedCss, sel), sel).not.toMatch(/var\(--p[ctio]\)/)
-    expect(at(feedCss, '.v8f-head')).toMatch(/background: var\(--v8f-card\);/)
-    expect(at(feedCss, '.v8f-card')).not.toMatch(/background/)
+  it('the cover: nothing on it takes a person’s colour, and white text reads on it even over a white photo', () => {
+    for (const sel of ['.v8f-cover', '.v8f-head', '.v8f-foot', '.v8f-rx', '.v8f-rx-line', '.v8f-react']) expect(at(feedCss, sel), sel).not.toMatch(/var\(--p[ctio]\)/)
+    const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0')
+    /** The shade at this strength over plain white. */
+    const over = (a: number) => `#${[8, 12, 26].map((c) => hex(c * a + 255 * (1 - a))).join('')}`
+    // The stops behind the text: the head's first two, the foot's first two, and the two round it on a video.
+    const stops = (sel: string) => [...at(feedCss, sel).matchAll(/rgb\(8 12 26 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]))
+    const behind = [...stops('.v8f-head').slice(0, 2), ...stops('.v8f-foot').slice(0, 2), ...stops(".v8f-cover[data-fit='fill'][data-kind='video'] > .v8f-foot").slice(2, 4)]
+    expect(behind).toHaveLength(6)
+    for (const a of behind) expect(contrastRatio('#ffffff', over(a)), String(a)).toBeGreaterThanOrEqual(4.5)
+    for (const blue of ['#2b54c4', '#16296b']) {
+      expect(at(feedCss, ".v8f-cover[data-fit='words']")).toContain(blue)
+      expect(contrastRatio('#ffffff', blue)).toBeGreaterThanOrEqual(4.5)
+    }
     const dark = feedCss.slice(feedCss.indexOf(":root[data-design-v3][data-theme='dark'] .v8f-post {"))
     const value = (block: string, name: string) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1]
-    // [the block, --v8-ink in that skin]
-    for (const [block, ink] of [[at(feedCss, '.v8f-post'), '#101a36'], [dark, '#ffffff']]) {
-      expect(contrastRatio(ink, value(block, 'v8f-card'))).toBeGreaterThanOrEqual(7)
-      expect(contrastRatio(ink, value(block, 'v8f-in'))).toBeGreaterThanOrEqual(7)
-      expect(contrastRatio(value(block, 'v8f-bt'), value(block, 'v8f-b'))).toBeGreaterThanOrEqual(4.5)
-      // The photo's ring and the buttons against the card.
-      expect(contrastRatio(value(block, 'v8f-b'), value(block, 'v8f-card'))).toBeGreaterThanOrEqual(3)
-    }
+    for (const block of [at(feedCss, '.v8f-post'), dark]) expect(contrastRatio(value(block, 'v8f-bt'), value(block, 'v8f-b'))).toBeGreaterThanOrEqual(4.5)
   })
   it('Your Clique as circles of the same size (104px), name under', () => {
     expect(at(css, '.v8h-cq-disc')).toMatch(/width: 104px;[^}]*height: 104px;[^}]*border-radius: 50%;/)
@@ -389,10 +392,10 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     expect(screen.queryByTestId('v8-react')).toBeNull()
     // Existing reactions are still there to read.
     const faces = await within(photo).findByTestId('v8-reaction-faces')
-    await waitFor(() => expect(faces.textContent).toContain('Lena and Marcus reacted'))
+    await waitFor(() => expect(faces.textContent).toContain('2 reactions'))
   })
 
-  it('a card: who posted, the picture, Like, Comment, Share and React, then the caption; no block of colour behind it', async () => {
+  it('a card: who posted, the picture and the caption on it, then Like, Comment, Share and React; no block of colour behind it', async () => {
     renderApp(makeApi())
     await loaded()
     await settle()
@@ -414,8 +417,8 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
       // The React pill is in the author's own colour, the same everywhere they show.
       expect(c.closest<HTMLElement>('[data-testid="post-flat"]')!.style.getPropertyValue('--pt')).toBe(personColour(p.author.id).tint)
     }
-    // A picture post reads author, picture, actions, caption; nothing sits on the picture.
-    const order = [within(photo).getByTestId('v8-card-chip'), within(photo).getByTestId('v8-card-media'), within(photo).getByTestId('post-actions'), within(photo).getByTestId('post-caption')]
+    // A picture post reads author, picture, caption, actions.
+    const order = [within(photo).getByTestId('v8-card-chip'), within(photo).getByTestId('v8-card-media'), within(photo).getByTestId('post-caption'), within(photo).getByTestId('post-actions')]
     for (let i = 1; i < order.length; i++) {
       expect(!!(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING), String(i)).toBe(true)
       expect(order[i - 1].contains(order[i])).toBe(false)
@@ -460,7 +463,7 @@ describe.each(['light', 'dark'] as const)('v8 Home, %s skin', (skin) => {
     const photo = cards.find((c) => c.dataset.postId === PHOTO.id)!
     const faces = await within(photo).findByTestId('v8-reaction-faces')
     const line = within(faces).getByTestId('v8-reaction-line')
-    await waitFor(() => expect(line.textContent).toBe('Lena and Marcus reactedWatch'))
+    await waitFor(() => expect(line.textContent).toBe('2 reactions'))
     expect(line.getAttribute('aria-label')).toBe('Lena and Marcus reacted. See the reactions')
     expect(line.getAttribute('href')).toBe('/app/post/t-1')
     const people = within(faces).getAllByTestId('v8-reaction-face')
@@ -621,7 +624,7 @@ describe.each(['light', 'dark'] as const)('reaction posts on Home, %s skin: the 
       ['Lena Example’s photo reaction', `/app/post/${R1.id}`],
       ['Marcus Example’s reaction', `/app/post/${R2.id}`],
     ])
-    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Lena and Marcus reactedWatch')
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('2 reactions')
   })
 
   it('a reaction whose original is not in the feed stays as a corner frame: who reacted, to whom, both pages linked, its own actions, and React answering the original', async () => {
@@ -732,7 +735,7 @@ describe.each(['light', 'dark'] as const)('chosen colours and stories on Home, %
     renderApp(makeApi({ extras: { [PHOTO.id]: { skin: 'berry', story }, [TEXT.id]: { skin: 'midnight', story: null } } }))
     await loaded()
     const { POST_SKINS } = await import('../postSkins')
-    const words = () => within(card(TEXT.id)).getByTestId('post-permalink')
+    const words = () => within(card(TEXT.id)).getByTestId('v8-cover')
     await waitFor(() => expect(words().style.getPropertyValue('--v8f-words')).toBe(POST_SKINS.midnight[skin].field))
     expect(words().style.getPropertyValue('--v8f-words-t')).toBe(POST_SKINS.midnight[skin].text)
     expect(card(PHOTO.id).innerHTML).not.toContain(POST_SKINS.berry[skin].field)
@@ -742,12 +745,12 @@ describe.each(['light', 'dark'] as const)('chosen colours and stories on Home, %
     expect(within(card(TEXT.id)).queryByTestId('v8-card-story')).toBeNull()
   })
 
-  it('without the read (before 20270131600000) a words post keeps its author’s tint and nothing says story', async () => {
+  it('without the read (before 20270131600000) a words post keeps the standard blue and nothing says story', async () => {
     renderApp(makeApi())
     await loaded()
     await settle()
     expect(within(card(PHOTO.id)).queryByTestId('v8-card-story')).toBeNull()
-    expect(within(card(TEXT.id)).getByTestId('post-permalink').style.getPropertyValue('--v8f-words')).toBe('')
+    expect(within(card(TEXT.id)).getByTestId('v8-cover').style.getPropertyValue('--v8f-words')).toBe('')
   })
 })
 
