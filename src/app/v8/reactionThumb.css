@@ -43,29 +43,29 @@
  */
 :root[data-design-v3] .v8rt {
   container-type: size;
-  --r: 18px;
+  --r: 0px;
   --k: 38cqw;
   --b: 4px;
-  --q: 12px;
+  --q: 0px;
   --drop: 0px;
   --cf: var(--cf-bg, var(--v8-bg));
 }
 :root[data-design-v3] .v8rt[data-size='mini'] {
-  --r: 12px;
+  --r: 0px;
   --b: 2.5px;
-  --q: 7px;
+  --q: 0px;
 }
 :root[data-design-v3] .v8rt[data-size='hero'] {
-  --r: 26px;
+  --r: 0px;
   --k: min(38cqw, 34cqh);
   --b: 7px;
-  --q: 20px;
+  --q: 0px;
 }
 :root[data-design-v3] .v8rt[data-size='home'] {
-  --r: 30px;
+  --r: 0px;
   --k: 38cqw;
   --b: 9px;
-  --q: 24px;
+  --q: 0px;
   /* Home: the original hangs below the reaction, so "Reacting to" sits beside it. */
   --drop: 44px;
 }
@@ -157,7 +157,7 @@
   width: 64px;
   height: 56px;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 0;
   box-shadow: 0 0 0 2.5px var(--v8-t);
 }
 :root[data-design-v3] .v8o-top-hero-media[data-thumb] {

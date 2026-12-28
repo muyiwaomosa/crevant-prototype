@@ -36,7 +36,7 @@
   height: 48px;
   width: 100%;
   border: 0;
-  border-radius: 18px;
+  border-radius: 0;
   padding: 0 48px;
   background: var(--v8-surf);
   color: var(--v8-ink);
@@ -370,7 +370,7 @@
   padding: 0;
   list-style: none;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-card);
   box-shadow: var(--v8-cardline);
 }
@@ -397,7 +397,7 @@
 :root[data-design-v3] .v8d-list-who:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
-  border-radius: 12px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8d-list-text {
   display: flex;
@@ -437,7 +437,7 @@
 :root[data-design-v3] .v8d-empty-card {
   margin-top: 22px;
   padding: 32px 22px;
-  border-radius: 28px;
+  border-radius: 0;
   border: 1.5px dashed var(--v8-line);
 }
 :root[data-design-v3] .v8d-empty-card .v8d-btn {
@@ -481,7 +481,7 @@
 :root[data-design-v3] .v8d-thero {
   margin: 0;
   padding: 18px;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--pt);
   color: #101a36;
 }
@@ -577,7 +577,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px;
-  border-radius: 22px;
+  border-radius: 0;
   background: var(--pt);
   color: #101a36;
   text-decoration: none;
@@ -672,7 +672,7 @@
   gap: 10px;
   margin-top: 12px;
   padding: 12px;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-surf);
 }
 :root[data-design-v3]:not([data-theme='dark']) .v8d-filter-panel {
@@ -704,7 +704,7 @@
   gap: 8px;
   width: 124px;
   padding: 12px 8px;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-surf);
 }
 :root[data-design-v3]:not([data-theme='dark']) .v8d-cy {
@@ -720,7 +720,7 @@
   min-height: 44px;
   color: var(--v8-ink);
   text-decoration: none;
-  border-radius: 16px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8d-cy-link:focus-visible {
   outline: 2px solid var(--v8-focus);

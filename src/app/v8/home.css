@@ -62,7 +62,7 @@
   gap: 7px;
   width: 104px;
   height: 131px;
-  border-radius: 26px;
+  border-radius: 0;
   color: var(--v8-ink);
   text-decoration: none;
 }
@@ -386,7 +386,7 @@
   right: 0;
   top: 64px;
   padding: 2px 0 14px;
-  border-radius: 0 0 var(--v8-r-l) var(--v8-r-l);
+  border-radius: 0;
   background: color-mix(in srgb, var(--v8-bg) 96%, transparent);
   -webkit-backdrop-filter: var(--v8-glass-blur);
   backdrop-filter: var(--v8-glass-blur);
@@ -410,7 +410,7 @@
 @media (min-width: 700px) {
   :root[data-design-v3] .v8h-cap-panel {
     top: 60px;
-    border-radius: var(--v8-r-l);
+    border-radius: 0;
   }
 }
 /* No "Today" in the v8 header: the wordmark stays while the header is lifted. */
@@ -485,7 +485,7 @@
   position: relative;
   display: block;
   width: 236px;
-  border-radius: 30px;
+  border-radius: 0;
   overflow: hidden;
   background: var(--v8-f);
   color: var(--v8-t);
@@ -520,7 +520,7 @@
   top: 0;
   z-index: 3;
   padding: 10px 16px 10px 14px;
-  border-radius: 0 0 22px 0;
+  border-radius: 0;
   background: var(--v8-f);
   color: var(--v8-t);
   font: 900 30px/1 var(--v8-font-display);
@@ -696,7 +696,7 @@
 :root[data-design-v3] [data-testid='home-feed'] ~ * [data-testid='skeleton-card'],
 :root[data-design-v3] main [data-testid='skeleton-card'] {
   border: 0;
-  border-radius: var(--v8-r-xl);
+  border-radius: 0;
   background: var(--v8-surf);
   box-shadow: none;
 }
@@ -705,7 +705,7 @@
   background: color-mix(in srgb, var(--v8-ink) 9%, transparent);
 }
 :root[data-design-v3] [data-testid='home-suggestions-welcome'] {
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--v8-seafoam);
   color: #101a36;
   padding: 16px 18px;
@@ -781,11 +781,11 @@
   flex: none;
   width: 236px;
   height: 360px;
-  border-radius: 30px;
+  border-radius: 0;
 }
 :root[data-design-v3] .v8h-skel-card {
   padding: 12px;
-  border-radius: var(--v8-r-xl, 36px);
+  border-radius: 0;
   background: color-mix(in srgb, var(--v8-ink) 4%, transparent);
 }
 :root[data-design-v3][data-theme='dark'] .v8h-skel-card {

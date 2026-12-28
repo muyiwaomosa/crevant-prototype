@@ -78,8 +78,8 @@
   --color-header-progress: #2447a6;
 
   /* Shape: 28px cards, 20px tiles; one soft lift for floating things only. */
-  --radius-media: 28px;
-  --radius-card: 28px;
+  --radius-media: 0px;
+  --radius-card: 0px;
   --shadow-nav: 0 10px 28px -12px rgb(16 26 54 / 0.2);
 
   /* Own tokens (sp3-*). */
@@ -429,7 +429,7 @@
 
 /* Your Clique (PR B, the founder's concept): one card on the ground, the header line with the chevron, circles. */
 .sp3-clique {
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--sp3-surface);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
   overflow: hidden;
@@ -441,7 +441,7 @@
   width: 100%;
   min-height: 52px;
   padding: 12px 16px 8px 20px;
-  border-radius: 28px;
+  border-radius: 0;
   text-align: left;
   -webkit-tap-highlight-color: transparent;
 }
@@ -498,7 +498,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  border-radius: 16px;
+  border-radius: 0;
   font: 500 14px/18px var(--font-sans);
   color: var(--sp3-ink);
   -webkit-tap-highlight-color: transparent;
@@ -565,7 +565,7 @@
   height: 40px;
   flex: none;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--sp3-sunken);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
 }
@@ -626,7 +626,7 @@
   width: 128px;
   display: flex;
   flex-direction: column;
-  border-radius: 20px;
+  border-radius: 0;
 }
 .sp3-tile:focus-visible {
   outline: 2px solid var(--sp3-ring);
@@ -636,7 +636,7 @@
   position: relative;
   display: block;
   height: 172px;
-  border-radius: 20px;
+  border-radius: 0;
   overflow: hidden;
   background: var(--sp3-sunken);
 }
@@ -686,7 +686,7 @@
 .sp3-media {
   position: relative;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--sp3-sunken);
 }
 .sp3-media [data-testid='post-photo'],
@@ -901,7 +901,7 @@
 .sp3-quote {
   margin-top: 12px;
   padding: 12px 14px 14px;
-  border-radius: 20px;
+  border-radius: 0;
   background: var(--sp3-surface);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
 }
@@ -959,7 +959,7 @@
 :root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] > button {
   aspect-ratio: auto;
   min-height: 96px;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--sp3-surface);
   color: var(--sp3-ink);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
@@ -968,7 +968,7 @@
 :root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] > button:first-child {
   grid-column: 1 / -1;
   min-height: 220px;
-  border-radius: 28px;
+  border-radius: 0;
 }
 :root[data-design-v3] form[data-design='v3'] [data-testid='create-modes'] > button:first-child svg {
   width: 40px;
@@ -1014,7 +1014,7 @@
 :root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='photo-attachment'] img,
 :root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='photo-attachment'] > div,
 :root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='video-attachment'] video {
-  border-radius: 28px;
+  border-radius: 0;
 }
 :root[data-design-v3] [data-testid='review-layer'][data-design='v3'] [data-testid='composer-publish'] {
   flex: 1;
@@ -1090,7 +1090,7 @@
   color: var(--sp3-link);
 }
 .sp3-card {
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--sp3-card);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
 }
@@ -1106,7 +1106,7 @@
   color: var(--sp3-ink2);
 }
 .sp3-help {
-  border-radius: 20px;
+  border-radius: 0;
   background: var(--sp3-card);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
   overflow: hidden;
@@ -1194,7 +1194,7 @@
   width: 100%;
   margin-top: 6px;
   padding: 14px 16px;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--sp3-card);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
 }
@@ -1272,10 +1272,10 @@
 }
 /* The reaction's floating window (the original, small) as an inset: rounded, a fine white edge, a soft lift. */
 :root[data-design-v3] [data-testid='reaction-frame'] {
-  border-radius: 28px;
+  border-radius: 0;
 }
 :root[data-design-v3] [data-testid='reaction-frame'] [data-position='small'] {
-  border-radius: 18px;
+  border-radius: 0;
   border-width: 2px;
   border-color: #ffffff;
   box-shadow: 0 14px 28px -10px rgb(0 0 0 / 0.5);
@@ -1330,7 +1330,7 @@
 :root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full) {
   background: var(--sp3-card) !important;
   border: 1px solid var(--sp3-line);
-  border-radius: 20px !important;
+  border-radius: 0 !important;
   color: var(--sp3-ink);
 }
 :root[data-design-v3] .sp3-split-page .bg-sp-secondary-tint:not(.rounded-full):has(.bg-card),
@@ -1357,11 +1357,11 @@
 :root[data-design-v3] .sp3-split-page [class*='rounded-[18px]'],
 :root[data-design-v3] .sp3-split-page [class*='rounded-[22px]'],
 :root[data-design-v3] .sp3-split-page .rounded-card {
-  border-radius: 20px !important;
+  border-radius: 0 !important;
 }
 :root[data-design-v3] .sp3-split-page [class*='rounded-[14px]'],
 :root[data-design-v3] .sp3-split-page [class*='rounded-[16px]'] {
-  border-radius: 16px !important;
+  border-radius: 0 !important;
 }
 :root[data-design-v3] .sp3-split-page .divide-hairline > * + *,
 :root[data-design-v3] .sp3-split-page .border-hairline {
@@ -1371,7 +1371,7 @@
 :root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] {
   background: var(--sp3-card) !important;
   border: 1px solid var(--sp3-line);
-  border-radius: 20px !important;
+  border-radius: 0 !important;
   color: var(--sp3-ink) !important;
 }
 :root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] .text-paper,
@@ -1387,7 +1387,7 @@
   color: var(--sp3-link) !important;
 }
 :root[data-design-v3] .sp3-split-page [data-testid='split-earn-card'] > span:first-child > span:first-child {
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--sp3-sunken) !important;
   color: var(--sp3-ink) !important;
 }
@@ -1529,7 +1529,7 @@
   min-height: 64px;
   padding: 8px 14px 8px 8px;
   border: 1px solid var(--sp3-line);
-  border-radius: 22px;
+  border-radius: 0;
   background: var(--sp3-ground);
   text-align: left;
   color: var(--sp3-ink);
@@ -1550,7 +1550,7 @@
 /* More's rows sit inside one card: the ring is drawn inside the row so the card's edge never clips it. */
 .sp3-more-row:focus-visible {
   outline-offset: -3px;
-  border-radius: 18px;
+  border-radius: 0;
 }
 .sp3-more-text {
   display: grid;
@@ -1587,7 +1587,7 @@
   margin: 0;
   padding: 14px 16px;
   border: 1px solid var(--sp3-line);
-  border-radius: 20px;
+  border-radius: 0;
   font: 400 15px/21px var(--font-sans);
   color: var(--sp3-ink2);
 }
@@ -1635,7 +1635,7 @@
 .sp3-more-list {
   gap: 0;
   border: 1px solid var(--sp3-line);
-  border-radius: 20px;
+  border-radius: 0;
   background: var(--sp3-card);
   overflow: hidden;
 }
@@ -1678,7 +1678,7 @@
 }
 :root[data-design-v3] .sp3-discover-head input[type='search'] {
   height: 52px;
-  border-radius: 16px;
+  border-radius: 0;
   background: var(--sp3-sunken);
   font-size: 17px;
 }
@@ -1721,7 +1721,7 @@
 .sp3-disc-hero {
   position: relative;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 0;
   aspect-ratio: 16 / 9;
   min-height: 200px;
   background: var(--sp3-tint);
@@ -1817,7 +1817,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-radius: 24px;
+  border-radius: 0;
   color: var(--sp3-ink);
 }
 .sp3-disc-creator-pic {
@@ -1826,7 +1826,7 @@
   place-items: center;
   height: 128px;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--sp3-sunken);
 }
 .sp3-disc-creator-name {
@@ -1862,7 +1862,7 @@
   gap: 10px;
 }
 .sp3-disc-grid [data-testid='mosaic-tile'] {
-  border-radius: 20px;
+  border-radius: 0;
 }
 /* An interest you might like. */
 .sp3-disc-suggest {
@@ -1870,7 +1870,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 18px;
-  border-radius: 24px;
+  border-radius: 0;
   background: var(--sp3-card);
   box-shadow: inset 0 0 0 1px var(--sp3-line);
 }

@@ -117,7 +117,7 @@ describe('the v8 token layer', () => {
     // Radii, spacing, motion and glass exist.
     for (const t of ['--v8-r-xs', '--v8-r-s', '--v8-r-m', '--v8-r-l', '--v8-r-xl', '--v8-r-pill', '--v8-s1', '--v8-s2', '--v8-s3', '--v8-s4', '--v8-s5', '--v8-s6', '--v8-s8', '--v8-spring', '--v8-ease', '--v8-dur-xs', '--v8-dur-s', '--v8-dur-m', '--v8-dur-l', '--v8-dur-xl', '--v8-glass-blur', '--v8-glass-blur-bar', '--v8-pcsh', '--v8-tbsh'])
       expect(() => token('light', t), t).not.toThrow()
-    expect(token('light', '--v8-r-xl')).toBe('34px')
+    expect(token('light', '--v8-r-xl')).toBe('0px')
   })
 
   it('replaces the design_v3 look: its ground, card, ink, line, link and ring tokens point at v8 in both skins', () => {
