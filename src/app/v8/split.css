@@ -2,8 +2,8 @@
  * My Split and Community Champions under design_v3: the calmer look (founder approved, Dec 28, 2026).
  *
  * Every selector starts with :root[data-design-v3], so with the switch off nothing here matches. Styling only: every
- * figure and gate is the page's own. My Split: one cobalt card with a ring, three tinted ways to earn, one row for
- * everything else. Champions: chips, a tinted podium, the member's own place, then one quiet list; other members' points
+ * figure and gate is the page's own. My Split: one cobalt card with a ring, a tinted row for each way to earn, then
+ * More, a row for each other section. Champions: chips, a tinted podium, the member's own place, then one quiet list; other members' points
  * stay rounded.
  */
 
@@ -20,21 +20,73 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 1. My Split: the card. One ring (saffron on a soft white track), one figure, the balance beneath.
+ * 1. My Split: the title, then the card: Simulated and this week, the ring (saffron on a soft white track) with the
+ *    balance, and what comes next.
  */
+:root[data-design-v3] .sp3-split-page .sp3-split-head {
+  padding: 4px 4px 12px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-h1 {
+  margin: 0;
+  font: 800 28px/34px var(--v8-font-body);
+  font-stretch: normal;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  color: var(--v8-ink);
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-sub {
+  margin: 2px 0 0;
+  font: 400 15px/21px var(--v8-font-body);
+  color: var(--v8-ink2);
+}
 :root[data-design-v3] .sp3-split-page .sp3-split-hero {
   position: relative;
   display: grid;
   justify-items: center;
   gap: 0;
-  padding: 24px 20px 20px;
+  padding: 16px 16px 20px;
   border-radius: 28px;
   background: var(--v8-cobalt);
   color: #ffffff;
   box-shadow: none;
 }
-:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-ring {
+:root[data-design-v3] .sp3-split-page .sp3-split-pills {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-chip {
+  padding: 0 0 0 4px;
+  border: 0;
+  background: none;
+  font: 600 14px/18px var(--v8-font-body);
+  text-transform: none;
+  letter-spacing: 0;
+  color: #ffffff;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-week-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
   margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--v8-saffron);
+  font: 700 14px/1 var(--v8-font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--v8-navy);
+}
+:root[data-design-v3] .sp3-split-page .v8s-pill-icon {
+  width: 15px;
+  height: 15px;
+}
+:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-ring {
+  margin: 6px 0 0;
   color: var(--v8-saffron);
 }
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-ring svg circle:first-child {
@@ -42,25 +94,22 @@
   stroke-opacity: 0.18;
 }
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-figure {
-  font: 800 40px/1 var(--v8-font-display);
+  font: 800 42px/1 var(--v8-font-display);
   font-stretch: var(--v8-title-stretch);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
 }
-:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-of {
-  margin-top: 8px;
+:root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-title {
+  margin: 8px 0 0;
   font: 500 14px/18px var(--v8-font-body);
   color: #ffffff;
 }
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .v8s-card-status {
-  margin: 16px 0 0;
-  font: 500 15px/20px var(--v8-font-body);
+  margin: 14px 0 0;
+  font: 700 16px/21px var(--v8-font-body);
   font-variant-numeric: tabular-nums;
   color: #ffffff;
-}
-:root[data-design-v3] .sp3-split-page .sp3-split-hero .v8s-card-status b {
-  font-weight: 800;
 }
 :root[data-design-v3] .sp3-split-page .sp3-split-hero .sp3-split-week-note {
   margin: 8px 0 0;
@@ -69,43 +118,62 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 2. My Split: Ways to earn. Three tinted tiles (icon, figure, a few words); the others are rows in History and rules.
- *    The sheet a tile opens takes the same tint for its figure. Colours: v8/person.ts (--pc, --pt, --pi).
+ * 2. My Split: How you earn. One soft tinted row for each way (icon, title and figure, the card's own words, chevron);
+ *    the sheet a row opens takes the same tint. Colours: v8/person.ts (--pc, --pt, --pi).
  */
 :root[data-design-v3] .sp3-split-page .sp3-earn {
-  gap: 12px;
+  gap: 10px;
   margin-top: 12px;
   scroll-margin-top: 88px;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-title {
+:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 0 4px;
-  font: 700 18px/24px var(--v8-font-body);
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-title,
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-title {
+  margin: 0;
+  padding: 0;
+  font: 700 19px/26px var(--v8-font-body);
+  text-transform: none;
   letter-spacing: -0.015em;
   color: var(--v8-ink);
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-rules {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: 600 15px/1 var(--v8-font-body);
+  color: var(--v8-link);
 }
 :root[data-design-v3] .sp3-split-page .sp3-earn-list {
   display: grid;
   gap: 8px;
   margin: 0;
   padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   list-style: none;
-}
-:root[data-design-v3] .sp3-split-page .sp3-earn-list[data-look='tiles'] {
-  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
 }
 :root[data-design-v3] .sp3-split-page .sp3-earn-list > li {
   display: grid;
+  border: 0;
 }
 :root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  min-height: 132px;
-  padding: 16px 12px 14px 14px;
+  min-height: 76px;
+  padding: 12px 12px 12px 14px;
   border: 0;
-  border-radius: 24px;
+  border-radius: 22px;
   background: var(--pt);
   color: var(--v8-navy);
   text-align: left;
@@ -116,44 +184,54 @@
   background: color-mix(in srgb, var(--pc) 26%, var(--v8-card));
   color: #ffffff;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn-list[data-look='rows'] .sp3-earn-row {
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 10px 16px;
-  border-radius: 18px;
-}
-:root[data-design-v3] .sp3-split-page .sp3-earn-list[data-look='rows'] .sp3-earn-figure {
-  order: 3;
-  margin-left: auto;
-  font-size: 15px;
-}
 :root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row:focus-visible {
+:root[data-design-v3] .sp3-split-page :is(.sp3-earn-list .sp3-earn-row, .sp3-earn-rules):focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: 2px;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn-icon {
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-tile {
+  display: grid;
   flex: none;
-  width: 22px;
-  height: 22px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: #ffffff;
   color: var(--pi);
 }
-:root[data-design-v3][data-theme='dark'] .sp3-split-page .sp3-earn-icon {
+:root[data-design-v3][data-theme='dark'] .sp3-split-page .sp3-earn-list .sp3-earn-tile {
+  background: rgb(255 255 255 / 0.14);
   color: #ffffff;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn-figure {
-  font: 800 24px/1.1 var(--v8-font-display);
-  font-stretch: var(--v8-title-stretch);
-  letter-spacing: -0.01em;
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn-list :is(.sp3-earn-row-title, .sp3-earn-value) {
+  font: 700 15.5px/20px var(--v8-font-body);
   color: inherit;
 }
-:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-row-title {
-  font: 600 14px/18px var(--v8-font-body);
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 400 13.5px/18px var(--v8-font-body);
+  white-space: normal;
   color: inherit;
+}
+:root[data-design-v3] .sp3-split-page .sp3-earn-list .sp3-earn-chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--pi);
+}
+:root[data-design-v3][data-theme='dark'] .sp3-split-page .sp3-earn-list .sp3-earn-chevron {
+  color: #ffffff;
 }
 /* Paused: one saffron-tinted card in place of the rows (the page's own words). */
 :root[data-design-v3] .sp3-split-page .sp3-earn .sp3-earn-paused {
@@ -221,25 +299,17 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 3. My Split: History and rules. One quiet row; open, a plain list of the page's own sections.
+ * 3. My Split: More. Every other section, one row each with its icon and a line of its own figures.
  */
 :root[data-design-v3] .sp3-split-page .sp3-more {
-  display: block;
-  margin-top: 4px;
-  border-radius: 24px;
-  background: var(--v8-surf);
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
 }
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 68px;
-  padding: 12px 16px;
-  border-radius: 24px;
-  text-align: left;
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-title {
+  padding: 0 4px;
 }
-:root[data-design-v3] .sp3-split-page .sp3-more :is(.sp3-more-head, .sp3-more-row):focus-visible {
+:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row:focus-visible {
   outline: 2px solid var(--v8-focus);
   outline-offset: -2px;
 }
@@ -279,16 +349,12 @@
 :root[data-design-v3] .sp3-split-page .sp3-more [aria-expanded='true'] > .sp3-more-chevron {
   transform: rotate(90deg);
 }
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-body:not([hidden]) {
-  display: grid;
-  gap: 10px;
-  padding: 0 12px 12px;
-}
 :root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-list {
-  overflow: visible;
+  overflow: hidden;
+  padding: 4px 14px;
   border: 0;
-  border-radius: 0;
-  background: none;
+  border-radius: 24px;
+  background: var(--v8-surf);
   box-shadow: none;
 }
 :root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-item + .sp3-more-item {
@@ -296,14 +362,8 @@
 }
 :root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row {
   gap: 12px;
-  min-height: 52px;
-  padding: 8px 4px;
-}
-:root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-row > .sp3-more-icon {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--v8-ink2);
+  min-height: 62px;
+  padding: 8px 0;
 }
 :root[data-design-v3] .sp3-split-page .sp3-more .sp3-more-panel {
   padding: 2px 0 14px;

@@ -85,8 +85,8 @@ const signatureItem = ({ isActive }: { isActive: boolean }) =>
  * action); Settings opens /app/settings. Saved stays in the Profile.
  */
 export function SignatureHeaderEnd({ quiet = false }: { quiet?: boolean } = {}) {
-  // The calmer look (design_v3, `quiet`; founder approved, Dec 28, 2026): only the bell beside Connection Points; Insights
-  // and Settings are on your profile (v8/profileV8.tsx).
+  // design_v3 (`quiet`): Insights, Settings, then the bell beside Connection Points (founder, Dec 28, 2026: Insights and
+  // Settings back at the top).
   const insights = (
     <NavLink key="insights" to="/app/insights" aria-label="Insights" title="Insights" data-testid="header-insights" className={signatureItem}>
       <NavIcons.insights />
@@ -100,7 +100,7 @@ export function SignatureHeaderEnd({ quiet = false }: { quiet?: boolean } = {}) 
   const bell = <ActivityBell key="bell" className={signatureItem} />
   return (
     <div className="flex items-center gap-0.5 max-[359.98px]:gap-0" data-testid="header-actions" data-design={quiet ? 'v3' : 'signature'}>
-      {quiet ? bell : [bell, insights, settings]}
+      {quiet ? [insights, settings, bell] : [bell, insights, settings]}
     </div>
   )
 }

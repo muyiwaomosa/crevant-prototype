@@ -432,7 +432,7 @@ describe("someone else's profile", () => {
 })
 
 describe('your own profile', () => {
-  it.each(SKINS)('%s: the numbers with your Clique, Edit profile, Insights and the Settings icon, Posts, Reactions, Stories and Saved, then Settings and Help & support', async (skin) => {
+  it.each(SKINS)('%s: the numbers with your Clique, Edit profile, Insights (Settings is in the top bar), Posts, Reactions, Stories and Saved, then Settings and Help & support', async (skin) => {
     setSkin(skin)
     const { api } = makeApi(V3, { postExtras: (async (ids: string[]) => (ids.includes('mr1') ? { mr1: { skin: null, story: 'How the leaf went.' } } : {})) as never })
     renderAt('/app/profile', api)
@@ -446,7 +446,7 @@ describe('your own profile', () => {
     await waitFor(() => expect(within(stats).getByTestId('v8-stat-posts').textContent).toBe('3Posts'))
     expect(within(header).getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe('/app/profile?edit=1')
     expect(within(header).getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/app/insights')
-    expect(within(header).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/app/settings')
+    expect(within(header).queryByRole('link', { name: 'Settings' })).toBeNull()
     expect(within(header).queryByTestId('v8-profile-clique-link')).toBeNull()
     expect(within(header).queryByTestId('support-creator-button')).toBeNull()
     await waitFor(() => expect(tabNames()).toEqual(['Posts', 'Reactions', 'Stories', 'Saved']))

@@ -16,6 +16,9 @@ describe('person colours', () => {
       expect(contrastRatio('#4A5270', c.tint), c.name).toBeGreaterThanOrEqual(4.5)
     }
   })
+  it('keeps text readable on the full colour (the author’s band, React, Watch)', () => {
+    for (const c of PERSON_COLOURS) expect(contrastRatio(c.on, c.ring), c.name).toBeGreaterThanOrEqual(6)
+  })
   it('never puts the same colour on two neighbours in a row', () => {
     const row = rowColours(['x', 'x', 'x', 'y', 'z', 'z'])
     for (let i = 1; i < row.length; i++) expect(row[i]).not.toBe(row[i - 1])

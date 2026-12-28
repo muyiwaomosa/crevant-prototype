@@ -24,8 +24,8 @@ import './feed.css'
  * soft tint, or on the colour its creator chose (postSkins.ts).
  *
  * The photo and video are the app's own (PostPhoto, PostVideo: the same links, lightbox, muted autoplay rules and
- * players); every control is the card's own, passed in by FullPost so it behaves exactly as before. Repost and Save are
- * in the More menu. A post with a long-form story says so above its caption ("Story · 4 min read").
+ * players); every control is the card's own, passed in by FullPost so it behaves exactly as before. After trying it live
+ * (founder, Dec 28) the author line is a band of their colour, and Repost and Save are back in the row. A post with a long-form story says so above its caption ("Story · 4 min read").
  */
 
 export { frameRatio }
@@ -38,6 +38,8 @@ type CardProps = {
   /** The card's own Like, Comment and Share buttons (FullPost). */
   like: ReactNode
   comment: ReactNode
+  repost: ReactNode
+  save: ReactNode
   share: ReactNode
   /** More (repost, save, report, show fewer; edit, delete on your own). */
   menu: ReactNode
@@ -50,7 +52,7 @@ type CardProps = {
   below?: ReactNode
 }
 
-export function V8HomeCard({ post, body, watch, tags, like, comment, share, menu, takeAllowed, identityOn, onReactUse, above, below }: CardProps) {
+export function V8HomeCard({ post, body, watch, tags, like, comment, repost, save, share, menu, takeAllowed, identityOn, onReactUse, above, below }: CardProps) {
   const skin = useV8Skin()
   const photo = post.media?.kind === 'photo'
   const video = post.media?.kind === 'video'
@@ -128,6 +130,8 @@ export function V8HomeCard({ post, body, watch, tags, like, comment, share, menu
         <div className="v8f-acts" data-testid="post-actions">
           {like}
           {comment}
+          {repost}
+          {save}
           {share}
           {takeAllowed && <V8HomeReact post={post} identityOn={identityOn} onUse={onReactUse} />}
         </div>

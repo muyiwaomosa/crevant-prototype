@@ -18,7 +18,7 @@ import { fmtMultiplier, fmtPoints, useRevisedEngine } from './revisedEngine'
 import { CreatorBreakdownPanel } from './splitByCreator'
 import { ActivityHistory, HeroSkeleton, LoyaltyActivity, type PointsHistory } from './splitNarrative'
 import { SplitSnapshot, dayEntryFromActivity, dayEntryFromHistory } from './splitSnapshot'
-import { EarnCardsV3, HowYouEarnV3, MoreGroupV3, SplitRingV3, SplitTitleV3, SplitWeekV3, mainEarnCards, weekSummary, type MoreItem } from './designV3Split'
+import { HowYouEarnV3, MoreGroupV3, SplitRingV3, SplitTitleV3, SplitWeekV3, weekSummary, type MoreItem } from './designV3Split'
 import { useDesignV2On, useDesignV3On } from './designV2'
 import {
   LIVE_PROGRESSION,
@@ -158,6 +158,15 @@ export function SplitJourneyPage({
     }
     el?.scrollIntoView?.({ block: 'start' })
   }, [ready, target])
+  const openMore = (key: string) => {
+    setMoreOpen(key)
+    window.setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-testid="v3-split-more-row"][data-key="${key}"]`)
+      row?.scrollIntoView?.({ block: 'start' })
+      row?.focus({ preventScroll: true })
+    }, 0)
+  }
+
   if (STAGING_PREVIEW_BUILD && previewKey) return <SplitSamplePreview example={previewKey} footer={footer} />
 
   return (
@@ -177,6 +186,19 @@ export function SplitJourneyPage({
           <HowYouEarnV3
             cards={cards}
             paused={paused}
+            onRules={() => openMore('how-points-work')}
+            disclaimer={
+              <p className="sp3-split-disclaimer" data-testid="v3-split-disclaimer">
+                {livePoints && !paused && cards.length > 0 && (
+                  <span data-testid="split-next-zero">
+                    {inForce
+                      ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
+                      : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.'}
+                  </span>
+                )}{' '}
+                <span data-testid="v3-split-disclaimer-simulated">{SPLIT_SIMULATED_LINE}</span>
+              </p>
+            }
           />
           {(() => {
             const items = (milestone: ReactNode, today: ReactNode | null): MoreItem[] => {
@@ -256,28 +278,7 @@ export function SplitJourneyPage({
               ]
               return list.filter((x): x is MoreItem => !!x)
             }
-            const group = (milestone: ReactNode, today: ReactNode | null) => (
-              <MoreGroupV3
-                items={items(milestone, today)}
-                open={moreOpen}
-                onToggle={setMoreOpen}
-                note={SPLIT_SIMULATED_LINE}
-                lead={
-                  <>
-                    {!paused && <EarnCardsV3 cards={cards.filter((c) => !mainEarnCards(cards).includes(c))} look="rows" />}
-                    {livePoints && !paused && cards.length > 0 && (
-                      <p className="sp3-split-disclaimer" data-testid="v3-split-disclaimer">
-                        <span data-testid="split-next-zero">
-                          {inForce
-                            ? 'Likes, comments, saves, reposts, scrolling, autoplay, previews and repeat engagement with the same post don’t earn points.'
-                            : 'Likes, comments, saves, reposts and scrolling past previews don’t earn points.'}
-                        </span>
-                      </p>
-                    )}
-                  </>
-                }
-              />
-            )
+            const group = (milestone: ReactNode, today: ReactNode | null) => <MoreGroupV3 items={items(milestone, today)} open={moreOpen} onToggle={setMoreOpen} />
             return porcelain ? (
               <SplitSnapshot
                 goal={goal}

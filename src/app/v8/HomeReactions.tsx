@@ -262,7 +262,8 @@ const FACES = 3
 
 /**
  * Under a post with reactions (`count`, from the cards' batched reaction read): the faces of whoever reacted, each in
- * their own colour, and "Lena and Marcus reacted". A face opens that person's reaction; the line opens the first, and
+ * their own colour, and "Lena and Marcus reacted", on a bar of the first one's colour with Watch at its end (founder,
+ * Dec 28: a plain line was easy to miss). A face opens that person's reaction; the line opens the first, and
  * from there the rest are a swipe away. The reactions are read once the row is near the screen (app_post_takes).
  *
  * The row registers itself (v8/homeFold.tsx), so reactions to this post that are also in Home's feed fold into it
@@ -299,16 +300,13 @@ export function V8ReactionFaces({ post, count }: { post: Post; count: number }) 
   const line = facesLine(people.map((t) => firstOf(t.author.displayName)), total)
   const said = line.map((l) => l.name ?? l.text).join('')
   return (
-    <div ref={ref} className="v8f-rx" data-testid="v8-reaction-faces" data-count={total} data-folded={folded.length}>
+    <div ref={ref} className="v8f-rx" style={personStyle(people[0]?.author.id ?? post.id)} data-testid="v8-reaction-faces" data-count={total} data-folded={folded.length}>
       {people.length > 0 && (
         <ul className="v8f-rx-faces">
           {people.slice(0, FACES).map((t) => (
             <li key={t.id}>
               <Link to={`/app/post/${t.id}`} className="v8f-rx-face" style={personStyle(t.author.id)} aria-label={`${t.author.displayName}’s ${noun(t)}`} data-testid="v8-reaction-face" data-post-id={t.id}>
                 <MemberAvatar member={t.author} size={38} ring="none" />
-                <i aria-hidden="true">
-                  <V8Icon name="play" size={9} />
-                </i>
               </Link>
             </li>
           ))}
@@ -316,7 +314,10 @@ export function V8ReactionFaces({ post, count }: { post: Post; count: number }) 
       )}
       <Link to={list[0] ? `/app/post/${list[0].id}` : takesPath(post.id)} className="v8f-rx-line" aria-label={`${said}. ${total === 1 ? 'See the reaction' : 'See the reactions'}`} data-testid="v8-reaction-line">
         <span>{line.map((l, i) => (l.name ? <b key={i}>{l.name}</b> : l.text))}</span>
-        <V8Icon name="chev" size={20} />
+        <em>
+          <V8Icon name="play" size={12} />
+          Watch
+        </em>
       </Link>
     </div>
   )

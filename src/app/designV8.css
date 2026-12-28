@@ -455,6 +455,30 @@
   outline: 2px solid var(--v8-focus);
   outline-offset: 0;
 }
+/* A phone: the wordmark and the chip give way so all three icons fit. */
+@media (max-width: 429.98px) {
+  :root[data-design-v3] .sp3-header > div {
+    padding: 0 4px 0 12px;
+  }
+  :root[data-design-v3][data-design='v2'] .sp3-header [data-testid='member-brand'] .sp3-wordmark {
+    font-size: 17px;
+  }
+  :root[data-design-v3] .sp3-header .sp3-cp {
+    padding: 0 9px;
+    margin-right: 0;
+  }
+  :root[data-design-v3] .sp3-header [data-testid='header-actions'] > a {
+    width: 40px;
+  }
+  :root[data-design-v3] .sp3-header [data-testid='header-actions'] > a::before {
+    inset: 4px 2px;
+  }
+}
+@media (max-width: 374.98px) {
+  :root[data-design-v3] .sp3-header .sp3-cp small {
+    display: none;
+  }
+}
 /* Something new: a coral dot (the count is in the bell's name, and on the Activity page). */
 :root[data-design-v3] .sp3-header [data-testid='activity-badge'] {
   top: -3px;

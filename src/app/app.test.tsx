@@ -17210,7 +17210,7 @@ describe('design_v3 (premium redesign, PR A)', () => {
         .map((a) => a.getAttribute('href'))
         .sort(),
     ).toEqual([r1, r2].map((r) => `/app/post/${r}`).sort())
-    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Creator and Creator reacted')
+    expect(within(faces).getByTestId('v8-reaction-line').textContent).toBe('Creator and Creator reactedWatch')
     const card = screen.getAllByTestId('post').find((p) => p.dataset.postId === photo)!
     expect(card.dataset.variant).toBe('v8')
     const acts = within(card).getByTestId('post-actions')
@@ -17229,7 +17229,9 @@ describe('design_v3 (premium redesign, PR A)', () => {
     const end = within(header).getByTestId('header-end')
     await within(end).findByTestId('header-points')
     await within(end).findByTestId('header-activity')
-    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-points', 'header-activity'])
+    expect([...end.querySelectorAll('a,button')].map((el) => el.getAttribute('data-testid'))).toEqual(['header-points', 'header-insights', 'header-settings', 'header-activity'])
+    expect(within(end).getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/app/insights')
+    expect(within(end).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/app/settings')
     const bell = within(end).getByTestId('header-activity')
     expect(bell.getAttribute('href')).toMatch(/^\/app\/activity/)
     expect(bell.getAttribute('aria-label')).toBeTruthy()
@@ -17237,15 +17239,14 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(bell.className.split(/\s+/)).toContain('size-11')
     cleanup()
     renderApp('/app/u/mia', f.api)
-    expect((await screen.findByTestId('header-settings')).getAttribute('href')).toBe('/app/settings')
-    expect(screen.getByTestId('header-settings').getAttribute('aria-label')).toBe('Settings')
-    expect(screen.getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/app/insights')
+    // Your profile adds its own Insights button; Settings stays in the bar (and in the rows at the foot).
+    expect((await screen.findByTestId('profile-insights')).getAttribute('href')).toBe('/app/insights')
+    expect(screen.getAllByTestId('header-settings')).toHaveLength(1)
     cleanup()
     renderApp('/app/u/creator_1', f.api)
     await screen.findByRole('heading', { level: 1, name: /Creator 1/ })
     await settle()
-    expect(screen.queryByTestId('header-settings')).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Insights' })).toBeNull()
+    expect(screen.queryByTestId('profile-insights')).toBeNull()
   })
 
   it('on (v8): scrolled, the header lifts (is-compact) with the wordmark kept and no Today; back at the top it settles', async () => {
@@ -17354,45 +17355,20 @@ describe('design_v3 (premium redesign, PR A)', () => {
     expect(screen.getByTestId('post-composer').dataset.design).toBeUndefined()
   })
 
-  it('PR B on: My Split leads with the ring (no tick): the points that qualify inside it, the balance beneath; one History and rules row says simulated, no cash value', async () => {
+  it('PR B on: My Split leads with the ring (no tick), the balance and this week; points simulated, no cash value', async () => {
     const { f } = setup(true)
-    f.gam.progress = { ...f.gam.progress!, unifiedEconomy: true }
     journey(f)
     renderApp('/app/split', f.api)
     const hero = await screen.findByTestId('v3-split-hero')
     expect(within(hero).getByTestId('v3-split-ring-svg')).toBeTruthy()
     expect(hero.querySelector('.lucide-check, [data-lucide="check"]')).toBeNull()
-    // The points that count toward qualifying, against their target, in the ring; the balance on its own line beneath.
-    const ring = within(hero).getByTestId('v3-split-ring')
-    await waitFor(() => expect(within(ring).getByTestId('v3-split-hero-status').textContent).toBe('of 2,500 to qualify'))
-    expect(within(ring).queryByTestId('v3-split-balance')).toBeNull()
-    expect(within(hero).getByTestId('v3-split-balance').closest('p')!.textContent).toBe('240 points in total')
+    expect(within(hero).getByText('Simulated')).toBeTruthy()
     expect(within(hero).getByRole('heading', { level: 2 }).textContent).toContain('Connection Points')
     // No new claim: nothing about money, cash or earning more in the hero.
     expect(hero.textContent).not.toMatch(/\$|cash|earn|guarantee|payout|paid/i)
-    // Everything else is behind one row, which says the points are simulated even while it is closed.
-    const more = screen.getByTestId('v3-split-more')
-    const row = within(more).getByRole('button', { name: /^History and rules/ })
-    expect(row.getAttribute('aria-expanded')).toBe('false')
-    expect(within(row).getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
-    const body = document.getElementById(row.getAttribute('aria-controls')!)!
-    expect(body.hidden).toBe(true)
-    fireEvent.click(row)
-    expect(row.getAttribute('aria-expanded')).toBe('true')
-    expect(body.hidden).toBe(false)
-    expect(within(body).getByTestId('split-snapshot')).toBeTruthy()
-  })
-
-  it('PR B on: with nothing to qualify for, the ring holds the balance and what comes next is beneath it', async () => {
-    const { f } = setup(true)
-    journey(f)
-    renderApp('/app/split', f.api)
-    const hero = await screen.findByTestId('v3-split-hero')
-    const ring = within(hero).getByTestId('v3-split-ring')
-    await waitFor(() => expect(within(ring).getByTestId('v3-split-balance').textContent).toBe('240'))
-    expect(ring.textContent).toBe('240 points in total')
-    expect(hero.textContent).not.toMatch(/qualify/)
-    expect(within(hero).getByTestId('v3-split-hero-status').textContent).toContain('Contributor')
+    // My Split restructure: the snapshot moved into More (its row opens it in place); the disclaimer stays in view.
+    expect(within(screen.getByTestId('v3-split-more')).getByTestId('split-snapshot')).toBeTruthy()
+    expect(screen.getByTestId('v3-split-disclaimer-simulated').textContent).toBe('Simulated points. No cash value.')
   })
 
   it('PR B off: My Split as before, no ring hero', async () => {

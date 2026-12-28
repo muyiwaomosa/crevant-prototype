@@ -383,18 +383,16 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
     ) : (
       <SharedBy by={sharer} others={resurfaced.otherSharers ?? 0} />
     ))
-  const menus = (placement: 'above' | 'below', extra?: React.ReactNode) => (
+  const menus = (placement: 'above' | 'below') => (
     <>
       {!post.isMine && (
         <OverflowMenu label={`More options for this post by ${post.author.displayName}`} className="-my-1 -mr-2" placement={placement}>
-          {extra}
           {post.suggestion?.topic && onShowFewer && <ShowFewerItem topic={post.suggestion.topic} onDone={onShowFewer} />}
           <ReportButton target="post" targetId={post.id} name={post.author.displayName} className="h-10 w-full justify-start rounded-input" />
         </OverflowMenu>
       )}
       {ownMenu && (
         <OverflowMenu label="More options for your post" className="-my-1 -mr-2" placement={placement} closeOnSelect buttonRef={ownMenuButton}>
-          {extra}
           <EditMenuItem post={post} onEdit={() => setEditing(true)} />
           <button type="button" onClick={() => setConfirming(true)} className={menuItemClass}>
             <Trash2 className="size-4" aria-hidden="true" /> Delete post
@@ -403,23 +401,6 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
       )}
     </>
   )
-  // The calmer Home (design_v3): Repost and Save are in the card's More menu; Like, Comment and Share stay on the card.
-  const homeMenu = () =>
-    menus(
-      'below',
-      <>
-        {!post.isMine && (
-          <span className="v8f-menu-act">
-            <RepostButton post={post} />
-            <span aria-hidden="true">Repost</span>
-          </span>
-        )}
-        <span className="v8f-menu-act">
-          <SaveButton post={post} />
-          <span aria-hidden="true">Save</span>
-        </span>
-      </>,
-    )
   const deleteSheet = (
     <ConfirmSheet
       open={confirming}
@@ -526,7 +507,7 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
   // v8 redesign (design_v3): a post's or a reaction's own page in the v8 layout (v8/otherPost.tsx), with the same
   // controls, menus, sheets and tracking as below. Editorial (creator-styled) posts and the official welcome keep theirs.
   if (v3 && !linkToPost && !editorial && !officialWelcome) {
-    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={homeMenu()} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} embed={!identityReaction} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
+    return <V8PostPage post={post} body={body} watch={watch} reaction={identityReaction} like={likeButton} comments={commentControl} menu={menus('below')} canReact={takeAllowed} onUse={markTipSeen} tags={<PostTags tags={tags} className="v8o-tags" />} views={<PostViewsButton post={post} placement="bar" />} after={<>{ownMenu && <EditPost post={{ ...post, body }} onEdited={setBody} open={editing} onOpenChange={setEditing} />}<LoyaltyCardLine post={post} subtle /><PostReactionLines post={post} embed={!identityReaction} />{error !== null && <div className="mt-2"><ErrorNote error={error} /></div>}{deleteSheet}</>} view={identityReaction ? <ReactionPostView post={post} reaction={identityReaction} body={body} editing={editing} menu={menus('below')} when={<When iso={post.createdAt} />} inClique={post.authorInMyClique} /> : null} />
   }
 
   // v8.1 (design_v3), Home only: a reaction post is a colour block too (v8/HomeReactionCard.tsx), with the same
@@ -540,13 +521,15 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         body={body}
         editing={editing}
         watch={watch}
-        menu={homeMenu()}
+        menu={menus('below')}
         plainMenu={menus('below')}
         when={permalink}
         views={layout ? <PostViewsButton post={post} placement="panel" /> : undefined}
         inClique={post.authorInMyClique}
         like={likeButton}
         comment={commentControl}
+        repost={<RepostButton post={post} />}
+        save={<SaveButton post={post} />}
         share={<ShareAction post={post} />}
         takeAllowed={takeAllowed}
         reactionsOpen={reactionsOn && videoReactions}
@@ -702,8 +685,10 @@ function FullPost({ post, onDeleted, linkToPost = true, linkState, onShowFewer, 
         tags={tags}
         like={likeButton}
         comment={commentButton}
+        repost={<RepostButton post={post} />}
+        save={<SaveButton post={post} />}
         share={<ShareAction post={post} />}
-        menu={homeMenu()}
+        menu={menus('below')}
         takeAllowed={takeAllowed}
         identityOn={identityOn}
         onReactUse={markTipSeen}

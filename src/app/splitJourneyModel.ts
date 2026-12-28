@@ -312,8 +312,6 @@ export type EarnCard = {
   detail: string
   /** The figure on the card ("+1 CP", "up to 3.75x"); null for none. */
   value: string | null
-  /** The figure a tile shows where `value` is left out because the words already say it. */
-  figure?: string
   /** The direct action's label and where it goes. */
   action: string
   to: string
@@ -380,7 +378,6 @@ export function earnMoreCards(i: EarnInputs): EarnCard[] {
       title: 'Create',
       detail: `Earn when others meaningfully engage with your content: ${fmt(r.basePoints)} CP for each qualified engagement, with the same multiplier.`,
       value: null,
-      figure: `+${fmt(r.basePoints)} CP`,
       action: 'Share something new',
       to: '/app/new',
       primary: false,

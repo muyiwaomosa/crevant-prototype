@@ -392,7 +392,7 @@ describe('the shell in both skins', () => {
     const header = screen.getByTestId('member-header')
     expect(header.className).toContain('sp3-header')
     expect(within(header).getByRole('link', { name: 'Splitpost home' })).toBeTruthy()
-    await waitFor(() => expect(within(within(header).getByTestId('header-actions')).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Activity']))
+    await waitFor(() => expect(within(within(header).getByTestId('header-actions')).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(['Insights', 'Settings', 'Activity']))
     const tabs = screen.getByTestId('member-bar')
     expect(tabs.getAttribute('aria-label')).toBe('Main')
     expect(tabs.className).toContain('sp3-tabbar')

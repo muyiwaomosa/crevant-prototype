@@ -9,7 +9,7 @@ import { useSignOut } from '../public/auth/AccountPage'
 import { useAuth } from '../auth/AuthProvider'
 import { clearSessionCaches, registerSessionCache } from './sessionCaches'
 import { formatCompact, formatNumber } from '../lib/format'
-import { AppApiError, LIMITS, SHARE_TOKEN, cursorOf, type Comment, type Member, type Me, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
+import { AppApiError, LIMITS, SHARE_TOKEN, cursorOf, type CliqueLatest, type Comment, type Member, type Me, type MemberPostCounts, type Post, type PostCursor, type ProfileDetails, type Relationship, type ResurfacedPost } from './api'
 import { useVideoStatus } from './video'
 import { useAppApi, useMaybeMyProfile, useMyProfile } from './AppApiContext'
 import { useRecognize } from './recognition'
@@ -65,7 +65,7 @@ import './v8/home.css'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from './theme'
 import { ConnectionScoreChip, LevelBadge, MemberConnectionPanel, useMemberConnection } from './connection'
 import { BackButton, NavBack, canGoBackInApp, useBack, useListCacheKey, useUx13 } from './navigation'
-import { CliqueStrip, latestPostTime } from './ux13Layout'
+import { CliqueStrip, latestPostTime, type StripMember } from './ux13Layout'
 import { MosaicGrid, MosaicSkeleton, useKeptGridScroll, useSignatureOn } from './mosaicGrid'
 import { HEADER_TITLE_CLASS, HeaderLead, useHeaderLead } from './headerLead'
 import { SIGNATURE_TAB_ICONS, SignatureProfileHeader, useShareProfile } from './profileSignature'
@@ -542,10 +542,13 @@ function CliqueRow() {
   const api = useAppApi()
   const relationships = useLoad(() => api.relationships(), [api], { cacheKey: useListCacheKey('clique:relationships') })
   const unseen = useLoad(() => api.unseenCreators(), [api], { cacheKey: useListCacheKey('clique:unseen') })
+  // design_v3: who posted last, counting only posts the app shows (the relationships read counts hidden text posts too).
+  const calm = useDesignV3On()
+  const latest = useLoad(() => (calm && api.cliqueLatest ? api.cliqueLatest().catch(() => null) : Promise.resolve(null)), [api, calm], { cacheKey: useListCacheKey(calm ? 'clique:latest' : 'clique:latest-off') })
   // SP-UX-002 v1.3 (ux13_layout): the compact strip, shown with an empty Clique too (with its hint line).
   const { layout } = useUx13()
   const v2 = useDesignV2On()
-  const v3 = useDesignV3On()
+  const v3 = calm
   // SP-ACT-001 R2.5: a sample creator is named as one to assistive technology (the strip shows avatars only).
   const samples = useSampleCreators().ids
   // Refresh a moment after views are recorded (at most every 2 seconds).
@@ -569,9 +572,10 @@ function CliqueRow() {
   // card. The cobalt band of the earlier concept is not used.
   // Premium redesign (design_v3; the founder's Clique concept, PR B): one card, "Your Clique" and its new posts over a
   // row of circular pictures (newest post first, as the strip), Manage Clique last; it folds and opens.
-  if (v3 && !relationships.data && relationships.loading) return <V8CliqueSkeleton />
+  // The row waits for its order, so nobody changes place under a finger.
+  if (v3 && ((!relationships.data && relationships.loading) || (latest.data === undefined && latest.loading))) return <V8CliqueSkeleton />
   if (v3 && relationships.data) {
-    const members = stripMembers(relationships.data, unseen.data ?? [], true)
+    const members = shownOrder(stripMembers(relationships.data, unseen.data ?? [], true), latest.data)
     return (
       <div className="mb-2">
         <V8HomeClique members={members} samples={samples} />
@@ -678,6 +682,23 @@ function stripMembers(
         y.latestUnseenAt.localeCompare(x.latestUnseenAt) ||
         (y.latestPostAt ?? '').localeCompare(x.latestPostAt ?? ''),
     )
+}
+
+/**
+ * The Clique row (design_v3; founder, Dec 28, 2026: "the first person hasn't posted since December 10 yet shows first"):
+ * whoever last posted something the app shows comes first. The relationships read's own time also counts text posts that
+ * visual_first hides, so it is used only as it stands without the feed's answer; with it, someone missing from the feed
+ * comes after everyone in it, as their last visible post is older than all of it (or there is none).
+ */
+export function shownOrder(members: StripMember[], latest: CliqueLatest | null | undefined): StripMember[] {
+  if (!latest) return members
+  const at = new Map(members.map((m) => [m.id, latestPostTime({ latestPostAt: latest.at[m.id] ?? null, latestUnseenAt: m.latestUnseenAt })]))
+  // Stable: people with nothing in the feed keep the order they came in.
+  return [...members].sort((x, y) => {
+    const a = at.get(x.id)!
+    const b = at.get(y.id)!
+    return a === b ? 0 : b > a ? 1 : -1
+  })
 }
 
 // ---------------------------------------------------------------------------

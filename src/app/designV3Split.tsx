@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
@@ -7,7 +7,6 @@ import {
   CalendarDays,
   ChevronRight,
   CircleHelp,
-  Clock,
   Gift,
   Handshake,
   Megaphone,
@@ -32,10 +31,19 @@ import type { DayEntry, EarnCard, EarnCardKey, JourneyGoal } from './splitJourne
 import './v8/split.css'
 
 /**
- * My Split under design_v3, the calmer look: the card (ring and balance), Ways to earn as three tiles, then one row,
- * History and rules, holding everything else. All from the member's own points as the page already reads them. Nothing
- * here is a promise or a new claim: points stay simulated with no cash value, and the rules are the page's own. With
- * design_v3 off none of this renders.
+ * Premium redesign, PR B (design_v3): the top of My Split. The ring (cobalt on its track, never a tick), the balance in
+ * its centre, "Simulated" beside the name, and this week in plain figures, all from the member's own points as the page
+ * already reads them (the loyalty activity, else the points history). Nothing here is a promise or a new claim: points
+ * stay simulated with no cash value, and the earning rules are the page's own (How you earn, below).
+ *
+ * My Split restructure (founder concept v6, Dec 24): under design_v3 the page is the title, the ring with "+N this week",
+ * "How you earn" as a few compact rows (each row's full card in a sheet), one quiet line of the existing disclaimer, then
+ * every other section folded into one "More" group, one row each, opening in place with its exact content. Nothing is
+ * reworded and every gate is the page's own; with design_v3 off none of this renders.
+ *
+ * Dec 28, 2026 (founder, after trying the calmer look live): the one-figure card and the folded "History and rules" lost
+ * the clarity needed to understand the page, so this structure stays, in the calmer look: one cobalt card, soft tinted
+ * rows, icons in the same tints (v8/person.ts).
  */
 
 const DAY = 24 * 60 * 60 * 1000
@@ -64,61 +72,70 @@ export function ringPct(goal: JourneyGoal | null): number {
   return goal && (goal.kind === 'qualify' || goal.kind === 'level') ? Math.max(0, Math.min(100, goal.pct)) : 0
 }
 
-/** The page's title under design_v3: the tab names the page, so it is said for screen readers only. */
+/** The pill under the ring: this week's confirmed points from the member's own entries; none while they are unknown. */
+export function weekPill(week: WeekSummary | null): string | null {
+  if (!week) return null
+  return week.confirmed > 0 ? `+${fmt(week.confirmed)} this week` : 'This week: 0'
+}
+
+/** The page's title under design_v3 (the shell header already shows the balance, so it is not repeated here). */
 export function SplitTitleV3() {
   return (
-    <h1 className="sr-only" data-testid="v3-split-head">
-      My Split
-    </h1>
+    <div className="sp3-split-head" data-testid="v3-split-head">
+      <h1 className="sp3-split-h1">My Split</h1>
+      <p className="sp3-split-sub" data-testid="v3-split-subtitle">
+        Points for showing up for your Clique.
+      </p>
+    </div>
   )
 }
 
-/**
- * The card (the calmer look, founder approved Dec 28, 2026): one ring, one figure. While qualifying applies, the points
- * counting toward it in the centre and the balance beneath; otherwise the balance in the centre and what comes next
- * beneath. This week's figures are a row in History and rules.
- */
-export function SplitRingV3({ balance, goal, entries, paused, status = null }: { balance: number | null; goal: JourneyGoal | null; entries: readonly DayEntry[] | null | undefined; paused: boolean; /** The milestone's own status line ("186.5 of 500 to qualify", "1,260 CP to Influencer"). */ status?: string | null }) {
+export function SplitRingV3({
+  balance,
+  goal,
+  entries,
+  paused,
+  status = null,
+}: {
+  balance: number | null
+  goal: JourneyGoal | null
+  entries: readonly DayEntry[] | null | undefined
+  paused: boolean
+  /** v8: the milestone's own status line (the More row's: "186.5 of 500 to qualify", "1,260 CP to Influencer"). */
+  status?: string | null
+}) {
   const week = weekSummary(entries)
   const pct = ringPct(goal)
-  const qualifying = goal?.kind === 'qualify' && !goal.qualified && !paused ? goal : null
-  const total = balance === null ? '–' : fmt(balance)
+  const pill = weekPill(week)
   return (
     <section aria-labelledby="sp3-split-title" className="sp3-split-hero" data-testid="v3-split-hero">
-      <h2 id="sp3-split-title" className="sr-only">
-        Your Connection Points
-      </h2>
+      <div className="sp3-split-pills">
+        <span className="sp3-split-chip" data-testid="v3-split-simulated">
+          Simulated
+        </span>
+        {pill && (
+          <span className="sp3-split-week-pill" data-testid="v3-split-week-pill">
+            <Sparkles aria-hidden="true" className="v8s-pill-icon" />
+            {pill}
+          </span>
+        )}
+      </div>
       <div className="sp3-split-ring" data-testid="v3-split-ring" data-pct={pct}>
-        <ProgressRing pct={pct} size={200} stroke={16} testId="v3-split-ring-svg" />
+        <ProgressRing pct={pct} size={208} stroke={16} testId="v3-split-ring-svg" />
         <span className="sp3-split-centre">
-          {qualifying ? (
-            <>
-              <span className="sp3-split-figure">{fmt(qualifying.value)}</span>{' '}
-              <span className="sp3-split-of" data-testid="v3-split-hero-status">
-                of {fmt(qualifying.target)} to qualify
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="sp3-split-figure" data-testid="v3-split-balance">
-                {total}
-              </span>{' '}
-              <span className="sp3-split-of">points in total</span>
-            </>
-          )}
+          <span className="sp3-split-figure" data-testid="v3-split-balance" aria-hidden="true">
+            {balance === null ? '–' : fmt(balance)}
+          </span>
+          <h2 id="sp3-split-title" className="sp3-split-title">
+            Connection Points
+          </h2>
         </span>
       </div>
-      {qualifying ? (
-        <p className="v8s-card-status">
-          <b data-testid="v3-split-balance">{total}</b> points in total
+      <p className="sr-only">{balance === null ? 'Your Connection Points will show here.' : `${fmt(balance)} Connection Points, simulated.`}</p>
+      {status && !paused && (
+        <p className="v8s-card-status" data-testid="v3-split-hero-status">
+          {status}
         </p>
-      ) : (
-        status &&
-        !paused && (
-          <p className="v8s-card-status" data-testid="v3-split-hero-status">
-            {status}
-          </p>
-        )
       )}
       {week && week.pending > 0 && <p className="sp3-split-week-note">{fmt(week.pending)} CP being checked, not counted yet.</p>}
       {paused && <p className="sp3-split-week-note">Earning is paused right now.</p>}
@@ -151,44 +168,60 @@ export function SplitWeekV3({ entries }: { entries: readonly DayEntry[] | null |
   )
 }
 
+/** Each way to earn has its own soft colour, its icon in the same one (person.ts places). */
+const EARN_COLOUR: Record<EarnCardKey, number> = { connect: 1, engage: 3, stay: 2, create: 4, invite: 0 }
+
 const EARN_ICON: Record<EarnCardKey, typeof UserPlus> = { connect: UserPlus, engage: MessageCircleHeart, stay: Handshake, create: PenLine, invite: Megaphone }
 
-const EARN_COLOUR: Record<EarnCardKey, number> = { connect: 0, engage: 0, create: 4, invite: 1, stay: 3 }
-/** The tiles' own short words (the card's title and full words are in its sheet). */
-const EARN_TILE: Record<EarnCardKey, string> = { connect: 'Build your Clique', engage: 'Engage with your Clique', create: 'Create posts', invite: 'Invite a friend', stay: 'Stay connected' }
-
-/** The three ways shown first: building a Clique while it is empty, else engaging with it; then creating and inviting. */
-export function mainEarnCards(cards: readonly EarnCard[]): EarnCard[] {
-  const first: EarnCardKey = cards.find((c) => c.key === 'connect')?.primary ? 'connect' : 'engage'
-  return ([first, 'create', 'invite'] as EarnCardKey[]).flatMap((k) => cards.find((c) => c.key === k) ?? [])
-}
-
 /**
- * The page's own earn cards (earnMoreCards, gated as today): tiles (Ways to earn) or rows (the others, in History and
- * rules). Tapping one opens its full card (figure, words and action) in a sheet; focus goes back when it closes.
+ * How you earn: the page's own earn cards (earnMoreCards, gated as today) as compact rows: an icon tile, the title, the
+ * card's own words on one line, a chevron. Tapping a row opens its full card (figure, words and action) in a sheet;
+ * focus goes back to the row when it closes. "Rules" opens How points work in More.
  */
-export function EarnCardsV3({ cards, look }: { cards: EarnCard[]; look: 'tiles' | 'rows' }) {
+export function HowYouEarnV3({ cards, paused, onRules, disclaimer }: { cards: EarnCard[]; paused: boolean; onRules: () => void; disclaimer: ReactNode }) {
   const [open, setOpen] = useState<EarnCardKey | null>(null)
   const card = open ? (cards.find((c) => c.key === open) ?? null) : null
-  if (cards.length === 0) return null
   return (
-    <>
-      <ul className="sp3-earn-list" data-look={look} style={{ '--n': cards.length } as CSSProperties} data-testid={look === 'tiles' ? 'v3-split-earn-list' : 'v3-split-earn-more'}>
-        {cards.map((c) => {
-          const Icon = EARN_ICON[c.key]
-          const figure = c.figure ?? c.value
-          return (
-            <li key={c.key}>
-              <button type="button" className="sp3-earn-row" style={colourStyle(EARN_COLOUR[c.key])} onClick={() => setOpen(c.key)} data-testid="v3-split-earn-row" data-card={c.key} aria-haspopup="dialog">
-                <Icon className="sp3-earn-icon" aria-hidden="true" />
-                {figure && <span className="sp3-earn-figure">{figure.replace(/ CP$/, '')}</span>}
-                {figure && / CP$/.test(figure) && <span className="sr-only"> CP, </span>}
-                <span className="sp3-earn-row-title">{EARN_TILE[c.key]}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+    <section aria-labelledby="sp3-earn-title" className="sp3-earn" data-testid="v3-split-earn">
+      <div className="sp3-earn-head">
+        <h2 id="sp3-earn-title" className="sp3-earn-title">
+          How you earn
+        </h2>
+        <button type="button" className="sp3-earn-rules" onClick={onRules} data-testid="v3-split-rules">
+          Rules
+        </button>
+      </div>
+      {paused ? (
+        <p className="sp3-earn-paused" data-testid="split-next-paused">
+          Earning is paused right now. Points you already have are never touched by a pause.
+        </p>
+      ) : (
+        cards.length > 0 && (
+          <ul className="sp3-earn-list" data-testid="v3-split-earn-list">
+            {cards.map((c) => {
+              const Icon = EARN_ICON[c.key]
+              return (
+                <li key={c.key}>
+                  <button type="button" className="sp3-earn-row" style={colourStyle(EARN_COLOUR[c.key])} onClick={() => setOpen(c.key)} data-testid="v3-split-earn-row" data-card={c.key} aria-haspopup="dialog">
+                    <span className="sp3-earn-tile" aria-hidden="true">
+                      <Icon className="size-[22px]" />
+                    </span>
+                    <span className="sp3-earn-text">
+                      <span className="sp3-earn-row-title">
+                        {c.title}
+                        {c.value && <span className="sp3-earn-value"> · {c.value}</span>}
+                      </span>
+                      <span className="sp3-earn-line">{c.detail}</span>
+                    </span>
+                    <ChevronRight className="sp3-earn-chevron" aria-hidden="true" />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )
+      )}
+      {disclaimer}
       <Sheet open={card !== null} onClose={() => setOpen(null)} title={card?.title ?? ''} testId="v3-split-earn-sheet">
         {card && (
           <div className="sp3-earn-sheet" style={colourStyle(EARN_COLOUR[card.key])} data-testid="split-earn-card" data-card={card.key}>
@@ -207,30 +240,12 @@ export function EarnCardsV3({ cards, look }: { cards: EarnCard[]; look: 'tiles' 
           </div>
         )}
       </Sheet>
-    </>
-  )
-}
-
-export function HowYouEarnV3({ cards, paused }: { cards: EarnCard[]; paused: boolean }) {
-  return (
-    <section aria-labelledby="sp3-earn-title" className="sp3-earn" data-testid="v3-split-earn">
-      <h2 id="sp3-earn-title" className="sp3-earn-title">
-        Ways to earn
-      </h2>
-      {paused ? (
-        <p className="sp3-earn-paused" data-testid="split-next-paused">
-          Earning is paused right now. Points you already have are never touched by a pause.
-        </p>
-      ) : (
-        <EarnCardsV3 cards={mainEarnCards(cards)} look="tiles" />
-      )}
     </section>
   )
 }
 
-/**
- * Each row's icon in History and rules, by the row's key.
- */
+/** Each More row's icon and its soft colour, by the row's key. */
+const MORE_COLOUR: Record<string, number> = { connection: 2, today: 3, week: 5, connections: 1, levels: 4, alongside: 0, sources: 3, creators: 1, achievements: 2, activity: 4, referrals: 5, 'how-points-work': 3 }
 const MORE_ICON: Record<string, LucideIcon> = {
   connection: Star,
   today: BarChart3,
@@ -257,52 +272,21 @@ export type MoreItem = {
 }
 
 /**
- * History and rules: one row that says the points are simulated, opening every other section of the page, one row each.
- * A row opens in place (a disclosure button) with the section's exact content; the content stays mounted (hidden while
- * closed), so its reads, anchors and gates are the page's own, and a row whose section draws nothing is not shown. A
- * link to a section (#activity, "Rules") opens the group with it. `lead`: the other ways to earn and what earns nothing.
+ * More: every other section of the page, one row each. A row opens in place (a disclosure button) with the section's
+ * exact content; the content stays mounted (hidden while closed), so its reads, anchors and gates are the page's own,
+ * and a row whose section draws nothing is not shown.
  */
-export function MoreGroupV3({ items, open, onToggle, note, lead }: { items: MoreItem[]; open: string | null; onToggle: (key: string | null) => void; note: string; lead?: ReactNode }) {
-  const [shown, setShown] = useState(false)
-  const id = useId()
-  const on = shown || open !== null
-  useEffect(() => {
-    if (open !== null) setShown(true)
-  }, [open])
+export function MoreGroupV3({ items, open, onToggle }: { items: MoreItem[]; open: string | null; onToggle: (key: string | null) => void }) {
   return (
-    <section aria-label="History and rules" className="sp3-more" data-testid="v3-split-more" data-open={on ? 'true' : undefined}>
-      <h2 className="contents">
-        <button
-          type="button"
-          className="sp3-more-head"
-          aria-expanded={on}
-          aria-controls={id}
-          onClick={() => {
-            if (on && open !== null) onToggle(null)
-            setShown(!on)
-          }}
-          data-testid="v3-split-more-toggle"
-        >
-          <span className="v8s-tile" style={colourStyle(2)} aria-hidden="true">
-            <Clock className="size-5" />
-          </span>
-          <span className="sp3-more-text">
-            <span className="sp3-more-row-title">History and rules</span>
-            <span className="sp3-more-status" data-testid="v3-split-disclaimer-simulated">
-              {note}
-            </span>
-          </span>
-          <ChevronRight className="sp3-more-chevron" aria-hidden="true" />
-        </button>
+    <section aria-labelledby="sp3-more-title" className="sp3-more" data-testid="v3-split-more">
+      <h2 id="sp3-more-title" className="sp3-more-title">
+        More
       </h2>
-      <div id={id} hidden={!on} className="sp3-more-body">
-        {lead}
-        <ul className="sp3-more-list">
-          {items.map((it) => (
-            <MoreRow key={it.key} item={it} open={open === it.key} onToggle={() => onToggle(open === it.key ? null : it.key)} />
-          ))}
-        </ul>
-      </div>
+      <ul className="sp3-more-list">
+        {items.map((it) => (
+          <MoreRow key={it.key} item={it} open={open === it.key} onToggle={() => onToggle(open === it.key ? null : it.key)} />
+        ))}
+      </ul>
     </section>
   )
 }
@@ -315,7 +299,9 @@ function MoreRow({ item, open, onToggle }: { item: MoreItem; open: boolean; onTo
   return (
     <li className="sp3-more-item" hidden={empty} data-testid="v3-split-more-item" data-key={item.key} data-open={open ? 'true' : undefined}>
       <button type="button" className="sp3-more-row" aria-expanded={open} aria-controls={panelId} onClick={onToggle} data-testid="v3-split-more-row" data-key={item.key}>
-        <Icon className="sp3-more-icon" aria-hidden="true" />
+        <span className="v8s-tile" style={colourStyle(MORE_COLOUR[item.key] ?? 0)} aria-hidden="true">
+          <Icon className="size-[19px]" />
+        </span>
         <span className="sp3-more-text">
           <span className="sp3-more-row-title">{item.title}</span>
           {item.status && <span className="sp3-more-status">{item.status}</span>}
