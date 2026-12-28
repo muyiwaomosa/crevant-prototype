@@ -14,6 +14,7 @@ import { personStyle } from './person'
 import { readLabel } from './story'
 import { V8Icon, clock, useV8Skin } from './homeShared'
 import { CoverCaption, V8Cover } from './cover'
+import { postLook } from './postLook'
 import './feed.css'
 
 /**
@@ -60,6 +61,7 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
   const to = profilePath(post.author)
   const words = body.trim()
   const durationMs = media?.kind === 'video' ? media.durationMs : null
+  const look = postLook()
   const chipBody = (
     <>
       <span aria-hidden="true" className="v8f-face">
@@ -75,6 +77,7 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
               {clock(durationMs / 1000)}
             </span>
           ) : null}
+          {look === 'mix' && post.authorInMyClique && ' · In your Clique'}
         </small>
       </span>
     </>
@@ -85,7 +88,7 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
     </span>
   ) : null
   return (
-    <div className="v8f-post" data-testid="post-flat" data-design="v8" style={personStyle(post.author.id)}>
+    <div className="v8f-post" data-testid="post-flat" data-design="v8" data-look={look} style={personStyle(post.author.id)}>
       <article ref={watch} aria-label={`Post by ${post.author.displayName}`} className="v8f-card" data-testid="post" data-post-id={post.id} data-variant="v8" data-skin={skin} data-media={media ? media.kind : 'text'}>
         {above && <div className="v8f-above">{above}</div>}
         <V8Cover
@@ -106,8 +109,7 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
               <span className="v8f-more">{menu}</span>
             </header>
           }
-        >
-          {(words !== '' || story) && (
+          caption={(words !== '' || story) && (
             <Link
               to={`/app/post/${post.id}`}
               className="v8f-cap"
@@ -119,6 +121,7 @@ export function V8HomeCard({ post, body, watch, like, comment, repost, save, sha
               {words !== '' && <CoverCaption>{words}</CoverCaption>}
             </Link>
           )}
+        >
           {takes > 0 && <V8ReactionFaces post={post} count={takes} />}
         </V8Cover>
         <div className="v8f-acts" data-testid="post-actions">

@@ -3,7 +3,9 @@ import type { Post } from '../api'
 import { PostPhoto, usePhotoLinks } from '../media'
 import { PostVideo } from '../video'
 import { TILE_LANDSCAPE_FROM, frameRatio } from './tileShape'
+import { postLook } from './postLook'
 import './feed.css'
+import './mix.css'
 
 /**
  * "The cover" (design_v3; founder approved, Dec 28, 2026): one post as one picture, on Home and on its own page. `head`
@@ -14,12 +16,16 @@ import './feed.css'
  *   stage   a landscape one is shown whole at its own shape, never cropped to fit (founder, Dec 26), inside a tall cover;
  *           behind a photo is the same photo, blurred
  *   words   no picture: the words are the cover, on the standard blue or the colour the creator chose
+ *
+ * In "the mix" (postLook.ts) the head is above the picture and the caption under it: only who reacted is on it, and every
+ * picture is at its own shape.
  */
 export function V8Cover({
   post,
   chosen,
   head,
   testId,
+  caption,
   children,
 }: {
   post: Post
@@ -27,12 +33,15 @@ export function V8Cover({
   chosen?: { field: string; text: string } | null
   head: ReactNode
   testId: string
+  caption?: ReactNode
+  /** Who reacted. */
   children?: ReactNode
 }) {
+  const mix = postLook() === 'mix'
   const media = post.media?.kind === 'photo' || post.media?.kind === 'video' ? post.media : null
   const ratio = media ? frameRatio(media, true) : 0
-  const fit = !media ? 'words' : ratio >= TILE_LANDSCAPE_FROM ? 'stage' : 'fill'
-  return (
+  const fit = !media ? 'words' : ratio >= TILE_LANDSCAPE_FROM && !mix ? 'stage' : 'fill'
+  const cover = (
     <div
       className="v8f-cover"
       data-fit={fit}
@@ -41,7 +50,7 @@ export function V8Cover({
       data-testid="v8-cover"
       style={chosen ? ({ '--v8f-words': chosen.field, '--v8f-words-t': chosen.text } as CSSProperties) : undefined}
     >
-      {head}
+      {!mix && head}
       {fit === 'stage' && media?.kind === 'photo' && <Backdrop postId={post.id} />}
       {media && (
         // The picture at the same shape and framing everywhere (frameRatio): opening a post never crops or zooms it.
@@ -49,8 +58,19 @@ export function V8Cover({
           {media.kind === 'photo' ? <PostPhoto post={post} bleed={false} /> : <PostVideo post={post} />}
         </div>
       )}
-      <div className="v8f-foot">{children}</div>
+      <div className="v8f-foot">
+        {(!mix || !media) && caption}
+        {children}
+      </div>
     </div>
+  )
+  if (!mix) return cover
+  return (
+    <>
+      {head}
+      {cover}
+      {media && caption}
+    </>
   )
 }
 

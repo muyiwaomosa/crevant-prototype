@@ -21,6 +21,7 @@ import { V8Story, readLabel } from './story'
 import { V8BackBar, useV8Skin } from './otherShared'
 import { V8Icon } from './homeShared'
 import { V8Cover } from './cover'
+import { postLook } from './postLook'
 import { personStyle } from './person'
 import { PostReactionsRail } from './postReactions'
 import { V8ReactionCinema, V8ReactionLoading } from './reactionCinema'
@@ -73,13 +74,22 @@ export function V8PostDetail(p: V8PostParts) {
   const media = post.media?.kind === 'photo' || post.media?.kind === 'video' ? post.media : null
   const chosen = !media && isPostSkinId(extras?.skin) ? skinField(extras.skin, skin, V8_LIGHT_BLOCKS[0]) : null
   const words = body.trim()
+  const look = postLook()
   // The whole caption is always here: on the cover when it is short, in ordinary text under the actions when it is long.
-  const onCover = words !== '' && (!media || words.length <= COVER_WORDS)
+  const onCover = words !== '' && (!media || (look === 'cover' && words.length <= COVER_WORDS))
+  const full = !onCover && words !== '' && (
+    <p className="v8f-cap-full">
+      <span data-testid="post-caption">
+        <LinkedText text={words} />
+      </span>
+    </p>
+  )
   return (
     <article
       ref={p.watch}
       aria-label={`Post by ${post.author.displayName}`}
       className="v8o-post v8f-post"
+      data-look={look}
       data-testid="post"
       data-post-id={post.id}
       data-variant="v8-detail"
@@ -110,15 +120,15 @@ export function V8PostDetail(p: V8PostParts) {
               <span className="v8f-more">{p.menu}</span>
             </header>
           }
-        >
-          {onCover && (
+          caption={onCover && (
             <p className="v8f-cap" data-long={!media && words.length > 160 ? '' : undefined}>
               <span className="v8f-cap-t" data-testid="post-caption">
                 <LinkedText text={words} />
               </span>
             </p>
           )}
-        </V8Cover>
+        />
+        {look === 'mix' && full}
         <footer className="v8f-acts" data-testid="post-actions">
           {p.like}
           {p.comments}
@@ -131,13 +141,7 @@ export function V8PostDetail(p: V8PostParts) {
             </button>
           )}
         </footer>
-        {!onCover && words !== '' && (
-          <p className="v8f-cap-full">
-            <span data-testid="post-caption">
-              <LinkedText text={words} />
-            </span>
-          </p>
-        )}
+        {look === 'cover' && full}
       </div>
       <div className="v8f-after">
         {p.tags}
